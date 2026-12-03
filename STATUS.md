@@ -167,8 +167,9 @@ rendering in `fpp/src/reference_emitter.rs` is right for the common cases (578
   step with `fpp_parser`; there is no test yet that both accept the same
   inputs.
 - The fpp-tools workflows (`python.yml`, `pip.yml`, the editor workflows,
-  `release.yml`) are imported unchanged and still refer to upstream names
-  (PyPI project, VS Code publisher, `master` branch filters).
+  `release.yml`) build and test here; their publishing jobs (crates.io, PyPI,
+  VS Code Marketplace, release assets) only run in fprime-community/fpp-tools,
+  because the packages still carry the upstream names.
 
 ### Command-line layer (foundation)
 

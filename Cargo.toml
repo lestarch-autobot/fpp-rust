@@ -31,9 +31,12 @@ resolver = "2"
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
+# The authors of the crates that come from fprime-community/fpp-tools; the
+# compiler crates of this repository (fpp, fpp_codegen, fpp_*_writer) set
+# their own. See NOTICE.
 authors = ["Andrei Tumbar"]
 license = "Apache-2.0"
-repository = "https://github.com/fprime-community/fpp-tools"
+repository = "https://github.com/lestarch-autobot/fpp-rust"
 
 [workspace.lints.clippy]
 all = "warn"

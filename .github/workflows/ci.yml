@@ -193,6 +193,7 @@ jobs:
       - name: Measure coverage of the unit tests and the reference and supplemental suites
         run: scripts/coverage.sh
       - name: Report
+        if: always()
         run: |
           {
             echo '### Coverage per crate (unit tests + reference and supplemental suites)'
@@ -201,6 +202,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage

@@ -3,7 +3,7 @@ name = "fpp_layout_writer"
 description = "The FPP topology layout generator (fpp-to-layout)"
 
 version.workspace = true
-authors.workspace = true
+authors = ["The fpp-rust contributors"]
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

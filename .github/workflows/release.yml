@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   publish:
+    # Publishing under the fpp-tools names is for the upstream repository only.
+    if: github.repository == 'fprime-community/fpp-tools'
     name: Publish to crates.io
     runs-on: ubuntu-latest
     steps:

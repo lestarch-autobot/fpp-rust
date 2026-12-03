@@ -10,6 +10,10 @@
 # line, function and region coverage per crate. With --no-unit-tests the
 # numbers show what the reference and supplemental suites alone cover.
 #
+# Fails if the line coverage of a crate is below its floor in
+# conformance/coverage-floor.txt. Raise a floor when coverage has grown;
+# lowering one needs a reason in the commit message.
+#
 # Output:
 #   target/coverage/summary.txt   the per-crate table
 #   target/coverage/html/         line-by-line report (open index.html)
@@ -41,5 +45,9 @@ mkdir -p "$out"
 cargo llvm-cov report $branch --json --summary-only --output-path "$out/summary.json"
 cargo llvm-cov report $branch --lcov --output-path "$out/lcov.info"
 cargo llvm-cov report $branch --html --output-dir "$out"
-python3 scripts/coverage-summary.py "$out/summary.json" | tee "$out/summary.txt"
+# No pipe: a coverage below the floor must fail this script.
+if python3 scripts/coverage-summary.py "$out/summary.json" --floor conformance/coverage-floor.txt > "$out/summary.txt"
+then status=0; else status=$?; fi
+cat "$out/summary.txt"
 echo "Line-by-line report: $out/html/index.html"
+exit $status

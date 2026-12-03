@@ -71,7 +71,7 @@ jobs:
       # "v"). Gradle picks this up as the `pluginVersion` project property via
       # the ORG_GRADLE_PROJECT_ convention, overriding gradle.properties.
       - name: Set plugin version from release tag
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' && github.repository == 'fprime-community/fpp-tools'
         run: |
           VERSION="${{ github.event.release.tag_name }}"
           echo "ORG_GRADLE_PROJECT_pluginVersion=${VERSION#v}" >> "$GITHUB_ENV"
@@ -112,7 +112,7 @@ jobs:
       # assets are stored as-is, so this file can be uploaded straight to the
       # JetBrains Marketplace without unzipping.
       - name: Attach plugin to GitHub release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' && github.repository == 'fprime-community/fpp-tools'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "${{ github.event.release.tag_name }}" build/distributions/*.zip --clobber
