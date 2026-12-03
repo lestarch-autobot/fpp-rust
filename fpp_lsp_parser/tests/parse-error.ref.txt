@@ -1,0 +1,19 @@
+ROOT@0..14
+  ERROR@0..7
+    IDENT@0..7 "onstant"
+  WHITESPACE@7..8 " "
+  ERROR@8..9
+    IDENT@8..9 "x"
+  WHITESPACE@9..10 " "
+  ERROR@10..12
+    EQUALS@10..11 "="
+    WHITESPACE@11..12 " "
+  ERROR@12..13
+    LITERAL_INT@12..13 "1"
+  ERROR@13..14
+    EOL@13..14 "\n"
+error 0..0: module member expected
+error 8..8: unexpected token
+error 10..10: module member expected
+error 12..12: unexpected token
+error 13..13: module member expected

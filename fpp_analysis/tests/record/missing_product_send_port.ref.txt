@@ -1,0 +1,9 @@
+  --> [ local path prefix ]/record/missing_product_send_port.fpp:5:1
+   |
+ 5 | / passive component C {
+ 6 | |
+ 7 | |   product record R: U32
+...  |
+11 | | }
+   | |_^ component with data product specifiers must have product send port
+

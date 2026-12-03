@@ -1,0 +1,28 @@
+// Place your settings in this file to overwrite default and user settings.
+{
+    "files.exclude": {
+        "out": false // set this to true to hide the "out" folder with the compiled JS files
+    },
+    "search.exclude": {
+        "out": true // set this to false to include "out" folder in search results
+    },
+    "python-envs.defaultEnvManager": "ms-python.python:venv",
+    "python.defaultInterpreterPath": "${workspaceFolder}/fpp_python/venv/bin/python",
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}/fpp_python",
+        "./fpp_python/python"
+    ],
+    "python.testing.pytestArgs": [
+        "fpp_python"
+    ],
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": true,
+    "rust-analyzer.check.extraArgs": [
+        "--exclude",
+        "fpp_python",
+        "--exclude",
+        "fpp_python_bindgen",
+        "--exclude",
+        "fpp_python_macros"
+    ]
+}

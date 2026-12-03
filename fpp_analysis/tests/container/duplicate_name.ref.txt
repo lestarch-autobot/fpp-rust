@@ -1,0 +1,10 @@
+ --> [ local path prefix ]/container/duplicate_name.fpp:4:3
+  |
+4 |   product container C
+  |   ^^^^^^^^^^^^^^^^^^^ duplicate container name C
+  |
+ ::: [ local path prefix ]/container/duplicate_name.fpp:3:3
+  |
+3 |   product container C
+  |   ------------------- previous occurrence is here
+

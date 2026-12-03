@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/text_event_two_source_ports.fpp:19:37
+   |
+19 |     text event connections instance textEvents { c }
+   |                                     ^^^^^^^^^^ ambiguous pattern: instance textEvents has text event input ports textEventIn, textEventIn1
+

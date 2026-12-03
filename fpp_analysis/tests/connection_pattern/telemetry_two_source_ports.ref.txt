@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/telemetry_two_source_ports.fpp:19:36
+   |
+19 |     telemetry connections instance $telemetry { c }
+   |                                    ^^^^^^^^^^ ambiguous pattern: instance telemetry has telemetry input ports tlmIn, tlmIn1
+

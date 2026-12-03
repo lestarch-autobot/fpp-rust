@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/health_missing_port.fpp:17:33
+   |
+17 |     health connections instance $health { c }
+   |                                 ^^^^^^^ instance health has no ping input port
+

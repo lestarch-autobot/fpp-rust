@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/include-missing-file.fpp:1:9
+  |
+1 | include "this-file-should-not-exist.fppi"
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot open file [ local path prefix ]/this-file-should-not-exist.fppi
+

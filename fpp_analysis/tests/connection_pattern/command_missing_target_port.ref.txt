@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/command_missing_target_port.fpp:21:45
+   |
+21 |     command connections instance commands { c }
+   |                                             ^ instance c has no command reg port
+

@@ -1,0 +1,39 @@
+[workspace]
+members = [
+    "fpp",
+    "fpp_analysis",
+    "fpp_ast",
+    "fpp_core",
+    "fpp_errors",
+    "fpp_fs",
+    "fpp_lexer",
+    "fpp_lsp_server",
+    "fpp_lsp_parser",
+    "fpp_macros",
+    "fpp_parser",
+    "fpp_query",
+    "fpp_util",
+    "fpp_format",
+    "fpp_diagram",
+    "fpp_python",
+    "fpp_python_bindgen",
+    "fpp_python_macros",
+]
+
+resolver = "2"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+authors = ["Andrei Tumbar"]
+license = "Apache-2.0"
+repository = "https://github.com/fprime-community/fpp-tools"
+
+[workspace.lints.clippy]
+all = "warn"
+pedantic = "warn"
+cargo = "warn"
+
+[profile.release]
+strip = "debuginfo"
+lto = true

@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_direct/instance_not_in_topology.fpp:13:16
+   |
+13 |     c1.pOut -> c2.pIn
+   |                ^^^^^^ instance c2 is not a member of topology T
+

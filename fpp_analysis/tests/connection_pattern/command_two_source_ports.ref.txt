@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/command_two_source_ports.fpp:23:34
+   |
+23 |     command connections instance commands { c }
+   |                                  ^^^^^^^^ ambiguous pattern: instance commands has command reg input ports cmdRegIn, cmdRegIn1
+

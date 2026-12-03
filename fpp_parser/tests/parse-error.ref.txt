@@ -1,0 +1,8 @@
+ --> [ local path prefix ]/parse-error.fpp:1:1
+  |
+1 | onstant x = 1
+  | ^^^^^^^ syntax error: module member expected
+  |
+  = note: expected one of dictionary, type, array, constant, enum, struct, active, passive, queued, instance, interface, module, port, state, system, deployment, topology, include, locate, expand
+  = note: got identifier
+

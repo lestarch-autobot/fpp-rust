@@ -1,0 +1,7 @@
+ --> [ local path prefix ]/framework_defs/dp_state_not_enum.fpp:2:5
+  |
+2 | /     struct DpState {
+3 | |      
+4 | |     }
+  | |_____^ the F Prime framework type Fw.DpState must be an enum
+

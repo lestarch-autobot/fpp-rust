@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/state_machine/transition_graph/unreachable_state.fpp:5:3
+  |
+5 |   state T
+  |   ^^^^^^^ state T is unreachable
+

@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/connection_direct/invalid_port_instance.fpp:6:7
+  |
+6 |     c.out -> c.in
+  |       ^^^ out is not a port instance of component c
+

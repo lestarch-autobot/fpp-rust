@@ -1,0 +1,15 @@
+[package]
+name = "fpp_lexer"
+description = "Lexical analyzer (tokenizer) for the FPP compiler"
+
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+unicode-ident = "1.0.22"
+
+[dev-dependencies]
+pretty_assertions = "1.4.1"

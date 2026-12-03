@@ -1,0 +1,7 @@
+ --> [ local path prefix ]/top_import/undef_topology.fpp:3:10
+  |
+3 |   import A
+  |          ^ symbol A is not defined
+  |
+  = note: looking for a component instance or topology here
+

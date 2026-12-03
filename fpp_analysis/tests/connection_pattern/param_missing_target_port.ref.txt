@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/param_missing_target_port.fpp:18:45
+   |
+18 |     param connections instance parameters { c }
+   |                                             ^ instance c has no param get port
+

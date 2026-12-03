@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/text_event_missing_source_port.fpp:18:37
+   |
+18 |     text event connections instance textEvents { c }
+   |                                     ^^^^^^^^^^ instance textEvents has no text event input port
+

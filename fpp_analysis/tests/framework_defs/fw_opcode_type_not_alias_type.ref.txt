@@ -1,0 +1,7 @@
+ --> [ local path prefix ]/framework_defs/fw_opcode_type_not_alias_type.fpp:1:1
+  |
+1 | / enum FwOpcodeType {
+2 | |     X
+3 | | }
+  | |_^ the F Prime framework type FwOpcodeType must be an alias of an integer type
+

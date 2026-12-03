@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/time_two_source_ports.fpp:17:31
+   |
+17 |     time connections instance $time { c }
+   |                               ^^^^^ ambiguous pattern: instance time has time get input ports timeGetIn, timeGetIn1
+

@@ -1,0 +1,34 @@
+use std::io::Read;
+use std::process::exit;
+
+fn compiler_main() -> String {
+    let mut stdin = String::new();
+    std::io::stdin()
+        .read_to_string(&mut stdin)
+        .expect("Failed to read input stream");
+
+    let src = fpp_core::SourceFile::new("<stdin>", stdin);
+    let mut ast = fpp_parser::parse(src, |p| p.trans_unit(), None);
+
+    let mut a = fpp_analysis::Analysis::new();
+
+    let _ = fpp_analysis::CheckSemantics::tu_list(
+        &mut a,
+        fpp_fs::FsReader {},
+        std::slice::from_mut(&mut ast),
+    );
+
+    format!("{:#?}", ast)
+}
+
+fn main() {
+    let mut diagnostics = fpp_errors::ConsoleEmitter::color();
+    let mut ctx = fpp_core::CompilerContext::new(&mut diagnostics);
+    let out = fpp_core::run(&mut ctx, compiler_main);
+
+    if diagnostics.has_errors() {
+        exit(1)
+    }
+
+    println!("{}", out);
+}

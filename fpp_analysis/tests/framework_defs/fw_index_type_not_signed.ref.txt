@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/framework_defs/fw_index_type_not_signed.fpp:1:1
+  |
+1 | type FwIndexType = U32
+  | ^^^^^^^^^^^^^^^^^^^^^^ the F Prime framework type FwIndexType must be an alias of a signed integer type
+

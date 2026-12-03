@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/expr/add_error.fpp:1:16
+  |
+1 | constant a = 1 + "abc"
+  |                ^^^^^^^ cannot compute common type of Integer and string
+

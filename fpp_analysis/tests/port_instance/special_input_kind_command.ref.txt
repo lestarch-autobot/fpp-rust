@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/port_instance/special_input_kind_command.fpp:9:3
+  |
+9 |   sync command recv port cmdIn
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ command recv port may not specify input kind
+

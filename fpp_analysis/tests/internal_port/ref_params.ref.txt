@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/internal_port/ref_params.fpp:3:3
+  |
+3 |   internal port p(ref a: U32)
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ internal port may not have ref parameters
+

@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/command/sync_priority.fpp:3:27
+  |
+3 |   sync command C priority 10
+  |                           ^^ only async input may have a priority
+

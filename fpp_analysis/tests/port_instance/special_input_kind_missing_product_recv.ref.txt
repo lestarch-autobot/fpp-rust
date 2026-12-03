@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/port_instance/special_input_kind_missing_product_recv.fpp:9:3
+  |
+9 |   product recv port productRecvIn
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ product recv port must specify input kind
+

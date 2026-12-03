@@ -1,0 +1,12 @@
+# Ignore everything and then selectively bring things back in
+.*
+**/*
+
+!syntaxes/*
+!language-configuration.json
+!dist/*
+!fprime-logo.png
+!CHANGELOG.md
+!README.md
+!package.json
+!LICENSE.txt

@@ -1,0 +1,7 @@
+ --> [ local path prefix ]/system/undefined.fpp:1:11
+  |
+1 | system S: T
+  |           ^ symbol T is not defined
+  |
+  = note: looking for a component instance or topology here
+

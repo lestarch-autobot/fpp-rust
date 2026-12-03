@@ -1,0 +1,7 @@
+  --> [ local path prefix ]/template/interfaces_invalid_port_instance.fpp:42:30
+   |
+42 |             b.aOut[idx] -> i.aIn2[idx]
+   |                              ^^^^ aIn2 is not a port instance of interface A_I
+   |
+   = note: expanded at [ local path prefix ]/template/interfaces_invalid_port_instance.fpp:49:5
+

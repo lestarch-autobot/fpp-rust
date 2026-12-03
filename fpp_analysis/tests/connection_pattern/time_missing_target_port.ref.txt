@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/time_missing_target_port.fpp:16:39
+   |
+16 |     time connections instance $time { c }
+   |                                       ^ instance c has no time get port
+

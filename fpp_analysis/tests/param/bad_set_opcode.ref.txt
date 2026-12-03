@@ -1,0 +1,15 @@
+ --> [ local path prefix ]/param/bad_set_opcode.fpp:3:27
+  |
+3 |   param P: U32 set opcode "abc"
+  |                           ^^^^^ cannot convert string to a numeric type
+
+ --> [ local path prefix ]/param/bad_set_opcode.fpp:3:3
+  |
+3 |   param P: U32 set opcode "abc"
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate opcode value (0 dec, 0 hex)
+  |
+ ::: [ local path prefix ]/param/bad_set_opcode.fpp:3:3
+  |
+3 |   param P: U32 set opcode "abc"
+  |   ----------------------------- previous occurrence is here
+

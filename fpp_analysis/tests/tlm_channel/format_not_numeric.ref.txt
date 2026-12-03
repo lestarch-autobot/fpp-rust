@@ -1,0 +1,14 @@
+ --> [ local path prefix ]/tlm_channel/format_not_numeric.fpp:3:29
+  |
+3 |   telemetry T: bool format "{x}"
+  |                             ^^^ invalid format string: bool is not an integer type
+
+ --> [ local path prefix ]/tlm_channel/format_not_numeric.fpp:1:1
+  |
+1 | / passive component C {
+2 | |
+3 | |   telemetry T: bool format "{x}"
+4 | |
+5 | | }
+  | |_^ component with telemetry specifiers must have telemetry port
+

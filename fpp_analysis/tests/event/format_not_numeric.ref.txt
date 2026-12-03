@@ -1,0 +1,14 @@
+ --> [ local path prefix ]/event/format_not_numeric.fpp:3:50
+  |
+3 |   event E(a: bool) severity activity low format "{x}"
+  |                                                  ^^^ invalid format string: bool is not an integer type
+
+ --> [ local path prefix ]/event/format_not_numeric.fpp:1:1
+  |
+1 | / passive component C {
+2 | |
+3 | |   event E(a: bool) severity activity low format "{x}"
+4 | |
+5 | | }
+  | |_^ component with event specifiers must have event port
+

@@ -1,0 +1,198 @@
+name: Pip Packages
+
+# Builds pip wheels + sdists for the FPP Rust distributions:
+#   - fprime-fpp-lsp     (from fpp_lsp_server)  — executable
+#   - fprime-fpp-format  (from fpp_format)      — executable
+#   - fprime-fpp-query   (from fpp_query)       — executable
+#   - fprime-fpp-python  (from fpp_python)      — abi3 PyO3 extension (import `fpp`)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+concurrency:
+  group: pip-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wheels:
+    name: Wheel ${{ matrix.package.name }} (${{ matrix.platform.target }})
+    runs-on: ${{ matrix.platform.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # One runner per OS; architectures other than the runner's own are
+        # cross-compiled (Linux in maturin's manylinux cross images, macOS and
+        # Windows with the host toolchain).
+        platform:
+          - runner: ubuntu-latest
+            target: x86_64
+          - runner: ubuntu-latest
+            target: aarch64
+          - runner: macos-latest
+            target: aarch64
+          - runner: macos-latest
+            target: x86_64
+          - runner: windows-latest
+            target: x64
+          - runner: windows-latest
+            target: aarch64
+        package:
+          - name: fprime-fpp-lsp
+            dir: fpp_lsp_server
+          - name: fprime-fpp-format
+            dir: fpp_format
+          - name: fprime-fpp-query
+            dir: fpp_query
+          - name: fprime-fpp-python
+            dir: fpp_python
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # On a release, stamp the workspace version from the tag so maturin builds
+      # wheels with the released version (strips a leading "v"). Uses perl for
+      # portability across the Linux/macOS/Windows runners (BSD sed differs).
+      - name: Set version from release tag
+        if: github.event_name == 'release'
+        shell: bash
+        run: |
+          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="${VERSION#v}"
+          echo "Setting workspace version to $VERSION"
+          VERSION="$VERSION" perl -pi -e 's/^version = ".*"/version = "$ENV{VERSION}"/' Cargo.toml
+          # Pin every internal path dependency (which carries a `version = "=0.0.0"`
+          # placeholder) to the exact released version. Without this, the workspace
+          # version bump above leaves crates depending on the nonexistent =0.0.0.
+          git ls-files '*Cargo.toml' | while IFS= read -r manifest; do
+            VERSION="$VERSION" perl -pi -e 's/version = "=0\.0\.0"/version = "=$ENV{VERSION}"/g' "$manifest"
+          done
+          grep -rn '^version = \|version = "=' Cargo.toml */Cargo.toml
+
+      - name: Build wheels
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          target: ${{ matrix.platform.target }}
+          args: --release --out dist
+          working-directory: ${{ matrix.package.dir }}
+          manylinux: auto
+
+      - name: Upload wheels
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.package.name }}-${{ runner.os }}-${{ matrix.platform.target }}
+          path: ${{ matrix.package.dir }}/dist/*
+
+  sdist:
+    name: sdist ${{ matrix.package.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - name: fprime-fpp-lsp
+            dir: fpp_lsp_server
+          - name: fprime-fpp-format
+            dir: fpp_format
+          - name: fprime-fpp-query
+            dir: fpp_query
+          - name: fprime-fpp-python
+            dir: fpp_python
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set version from release tag
+        if: github.event_name == 'release'
+        shell: bash
+        run: |
+          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="${VERSION#v}"
+          echo "Setting workspace version to $VERSION"
+          VERSION="$VERSION" perl -pi -e 's/^version = ".*"/version = "$ENV{VERSION}"/' Cargo.toml
+          # Pin every internal path dependency (which carries a `version = "=0.0.0"`
+          # placeholder) to the exact released version. Without this, the workspace
+          # version bump above leaves crates depending on the nonexistent =0.0.0.
+          git ls-files '*Cargo.toml' | while IFS= read -r manifest; do
+            VERSION="$VERSION" perl -pi -e 's/version = "=0\.0\.0"/version = "=$ENV{VERSION}"/g' "$manifest"
+          done
+          grep -rn '^version = \|version = "=' Cargo.toml */Cargo.toml
+
+      - name: Build sdist
+        uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist
+          working-directory: ${{ matrix.package.dir }}
+
+      - name: Upload sdist
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdist-${{ matrix.package.name }}
+          path: ${{ matrix.package.dir }}/dist/*
+
+  # Publish every package on a GitHub release
+  publish:
+    name: Publish ${{ matrix.package.name }}
+    if: github.event_name == 'release'
+    needs: [ wheels, sdist ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - name: fprime-fpp-lsp
+          - name: fprime-fpp-format
+          - name: fprime-fpp-query
+          - name: fprime-fpp-python
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*${{ matrix.package.name }}*"
+          path: dist
+          merge-multiple: true
+
+      - name: List distributions
+        run: ls -l dist
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check distributions
+        run: |
+          pip install -U twine
+          twine check dist/*
+
+      - name: Attach distributions to GitHub release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # This job does not check out the repo, so `gh` cannot infer the target
+          # repository from a local .git dir; point it at the repo explicitly.
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
+
+      - name: Publish distributions to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist
+
+      - name: Clean up attestations
+        run: rm -f dist/*.attestation
+
+      - name: Publish distributions to PyPI
+        if: github.event.release.prerelease == false
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist

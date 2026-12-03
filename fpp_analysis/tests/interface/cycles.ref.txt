@@ -1,0 +1,12 @@
+ --> [ local path prefix ]/interface/cycles.fpp:1:1
+  |
+1 | / interface I {
+2 | |     import I
+3 | | }
+  | |_^ encountered a use-def cycle
+  |
+ ::: [ local path prefix ]/interface/cycles.fpp:2:12
+  |
+2 |       import I
+  |              - use I refers to definition I
+

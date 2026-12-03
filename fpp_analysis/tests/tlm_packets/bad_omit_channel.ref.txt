@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/tlm_packets/bad_omit_channel.fpp:8:8
+  |
+8 |     c1.N
+  |        ^ N is not a telemetry channel of component C
+

@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/param_missing_source_port.fpp:18:32
+   |
+18 |     param connections instance parameters { c }
+   |                                ^^^^^^^^^^ instance parameters has no param get input port
+

@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/event_missing_target_port.fpp:17:41
+   |
+17 |     event connections instance events { c }
+   |                                         ^ instance c has no event port
+

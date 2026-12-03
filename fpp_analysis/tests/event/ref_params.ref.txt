@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/event/ref_params.fpp:3:3
+  |
+3 |   event e(ref a: U32) severity activity low format "a={}"
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ event may not have ref parameters
+

@@ -1,0 +1,10 @@
+ --> [ local path prefix ]/port/duplicate_param.fpp:3:3
+  |
+3 |   a: F32
+  |   ^^^^^^ duplicate parameter a
+  |
+ ::: [ local path prefix ]/port/duplicate_param.fpp:2:3
+  |
+2 |   a: U32
+  |   ------ previous parameter is here
+

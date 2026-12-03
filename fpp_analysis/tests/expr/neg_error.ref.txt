@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/expr/neg_error.fpp:1:14
+  |
+1 | constant a = - { x = 1 }
+  |              ^^^^^^^^^^^ cannot convert { x: Integer } to a numeric type
+

@@ -1,0 +1,10 @@
+ --> [ local path prefix ]/record/duplicate_name.fpp:4:3
+  |
+4 |   product record R: U32
+  |   ^^^^^^^^^^^^^^^^^^^^^ duplicate record name R
+  |
+ ::: [ local path prefix ]/record/duplicate_name.fpp:3:3
+  |
+3 |   product record R: U32
+  |   --------------------- previous occurrence is here
+

@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/expr/array_error.fpp:3:16
+  |
+3 | constant c = [ a, b ]
+  |                ^ cannot compute common type of { x: Integer, y: F64 } and [2] F64
+

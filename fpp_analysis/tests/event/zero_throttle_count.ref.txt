@@ -1,0 +1,6 @@
+ --> [ local path prefix ]/event/zero_throttle_count.fpp:3:3
+  |
+3 | /   event E severity activity low \
+4 | |     format "" throttle 0
+  | |________________________^ event throttle count must be greater than zero
+

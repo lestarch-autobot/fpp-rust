@@ -1,0 +1,7 @@
+ --> [ local path prefix ]/array/default_error.fpp:2:25
+  |
+2 | array B = [3] A default [ 1, 2 ]
+  |                         ^^^^^^^^ cannot convert [2] Integer to array B
+  |
+  = note: array sizes do not match 2 != 3
+

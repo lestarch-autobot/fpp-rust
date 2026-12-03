@@ -1,0 +1,7 @@
+ --> [ local path prefix ]/component/queued_no_async_input.fpp:1:1
+  |
+1 | / queued component C {
+2 | |
+3 | | }
+  | |_^ queued component must have async input
+

@@ -1,0 +1,10 @@
+  --> [ local path prefix ]/instance_spec/duplicate_instance.fpp:10:3
+   |
+10 |   instance c
+   |   ^^^^^^^^^^ duplicate instance c
+   |
+  ::: [ local path prefix ]/instance_spec/duplicate_instance.fpp:9:3
+   |
+ 9 |   instance c
+   |   ---------- previous instance is here
+

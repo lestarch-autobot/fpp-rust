@@ -1,0 +1,17 @@
+ --> [ local path prefix ]/event/bad_throttle_interval.fpp:3:61
+  |
+3 |   event E severity activity low format "" throttle 10 every false
+  |                                                             ^^^^^ cannot convert bool to { seconds: U32, useconds: U32 }
+  |
+  = note: struct member `seconds` type cannot be converted
+  = note: bool cannot be converted to U32
+
+ --> [ local path prefix ]/event/bad_throttle_interval.fpp:1:1
+  |
+1 | / active component C {
+2 | |
+3 | |   event E severity activity low format "" throttle 10 every false
+4 | |
+5 | | }
+  | |_^ active component must have async input
+

@@ -1,0 +1,17 @@
+ --> [ local path prefix ]/event/bad_throttle_interval_extra_member.fpp:5:11
+  |
+5 |     every {seconds=1,minutes=10}
+  |           ^^^^^^^^^^^^^^^^^^^^^^ cannot convert { seconds: Integer, minutes: Integer } to { seconds: U32, useconds: U32 }
+  |
+  = note: no member `minutes` in the struct type
+
+ --> [ local path prefix ]/event/bad_throttle_interval_extra_member.fpp:1:1
+  |
+1 | / active component C {
+2 | |
+3 | |   event E severity activity low \
+4 | |     format "" throttle 10 \
+... |
+7 | | }
+  | |_^ active component must have async input
+

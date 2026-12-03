@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/container/missing_record.fpp:16:3
+   |
+16 |   product container Container
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ component that specifies containers must specify at least one record
+

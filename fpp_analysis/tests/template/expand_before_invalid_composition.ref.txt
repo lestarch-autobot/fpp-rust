@@ -1,0 +1,10 @@
+ --> [ local path prefix ]/template/expand_before_invalid_composition.fpp:7:23
+  |
+7 | module template A() { expand X() }
+  |                       ^^^^^^^^^^ template expansion specifiers cannot appear inside a module template
+  |
+ ::: [ local path prefix ]/template/expand_before_invalid_composition.fpp:7:1
+  |
+7 | module template A() { expand X() }
+  | ---------------------------------- enclosing template is defined here
+

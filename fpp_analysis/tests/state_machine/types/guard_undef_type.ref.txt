@@ -1,0 +1,16 @@
+ --> [ local path prefix ]/state_machine/types/guard_undef_type.fpp:3:12
+  |
+3 |   guard g: T
+  |            ^ symbol T is not defined
+  |
+  = note: looking for a type here
+
+ --> [ local path prefix ]/state_machine/types/guard_undef_type.fpp:1:1
+  |
+1 | / state machine M {
+2 | |
+3 | |   guard g: T
+4 | |
+5 | | }
+  | |_^ state machine must have initial transition
+

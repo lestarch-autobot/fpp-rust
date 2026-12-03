@@ -1,0 +1,10 @@
+ --> [ local path prefix ]/event/duplicate_id_implicit.fpp:7:3
+  |
+7 |   event E3 severity activity low format ""
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate identifier value (17 dec, 11 hex)
+  |
+ ::: [ local path prefix ]/event/duplicate_id_implicit.fpp:3:3
+  |
+3 |   event E1 severity activity low id 0x11 format ""
+  |   ------------------------------------------------ previous occurrence is here
+

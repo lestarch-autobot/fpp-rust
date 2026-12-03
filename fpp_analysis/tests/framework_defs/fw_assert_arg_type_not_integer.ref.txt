@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/framework_defs/fw_assert_arg_type_not_integer.fpp:3:1
+  |
+3 | type FwAssertArgType = string
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the F Prime framework type FwAssertArgType must be an alias of an integer type
+

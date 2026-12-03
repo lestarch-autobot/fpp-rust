@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/port_instance/async_input_passive.fpp:5:3
+  |
+5 |   async input port p: P
+  |   ^^^^^^^^^^^^^^^^^^^^^ passive component may not have async input
+

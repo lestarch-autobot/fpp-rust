@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/telemetry_missing_target_port.fpp:17:49
+   |
+17 |     telemetry connections instance $telemetry { c }
+   |                                                 ^ instance c has no telemetry port
+

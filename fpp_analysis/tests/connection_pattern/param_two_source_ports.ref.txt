@@ -1,0 +1,5 @@
+  --> [ local path prefix ]/connection_pattern/param_two_source_ports.fpp:20:32
+   |
+20 |     param connections instance parameters { c }
+   |                                ^^^^^^^^^^ ambiguous pattern: instance parameters has param get input ports prmGetIn, prmGetIn1
+

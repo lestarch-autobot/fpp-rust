@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/state_machine_instance/inside_passive.fpp:4:3
+  |
+4 |   state machine instance s1: S
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ passive component may not have a state machine instance
+

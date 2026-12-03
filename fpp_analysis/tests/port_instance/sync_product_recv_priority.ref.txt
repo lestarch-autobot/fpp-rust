@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/port_instance/sync_product_recv_priority.fpp:9:49
+  |
+9 |   sync product recv port productRecvIn priority 10
+  |                                                 ^^ only async input may have a priority
+

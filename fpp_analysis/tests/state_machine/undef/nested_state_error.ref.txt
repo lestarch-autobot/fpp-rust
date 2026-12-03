@@ -1,0 +1,7 @@
+ --> [ local path prefix ]/state_machine/undef/nested_state_error.fpp:4:19
+  |
+4 |     initial enter T
+  |                   ^ symbol T is not defined
+  |
+  = note: looking for a state here
+

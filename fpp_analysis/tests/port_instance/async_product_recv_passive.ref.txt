@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/port_instance/async_product_recv_passive.fpp:9:3
+  |
+9 |   async product recv port productRecvIn
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ passive component may not have async input
+

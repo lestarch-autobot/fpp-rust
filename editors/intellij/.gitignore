@@ -1,0 +1,10 @@
+.DS_Store
+.gradle
+.idea
+.intellijPlatform
+.kotlin
+.qodana
+build
+
+# Webview bundle is built from ../code at build time, not committed
+src/main/resources/webview/
