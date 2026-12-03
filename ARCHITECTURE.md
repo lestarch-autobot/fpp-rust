@@ -1,0 +1,216 @@
+# Architecture
+
+fpp-rust is a Rust implementation of the FPP tools of
+[nasa/fpp](https://github.com/nasa/fpp) (Scala). It is a fork-style import of
+[fprime-community/fpp-tools](https://github.com/fprime-community/fpp-tools),
+which provides the front end and the developer tools, extended with the
+command-line tools and code generators of the reference implementation.
+
+The reference is `nasa/fpp` at commit `55fe3cc69a6ca10865f87deb9efa7cd0afc9c177`,
+checked out as the submodule `reference/fpp`. "Matches the reference" always
+means byte-identical standard output, standard error, exit status and generated
+files.
+
+## The single-implementation rule
+
+There is exactly one lexer, one parser, one AST and one semantic analysis. The
+compiler tools (`fpp-check`, `fpp-to-cpp`, ...) and the developer tools (the
+language server behind the VS Code, IntelliJ, Neovim and Emacs plugins, the
+diagram generator behind the visualizers, the formatter, the query tool, the
+Python bindings) all use the same crates. A conformance fix in `fpp_parser` or
+`fpp_analysis` is therefore a fix for the editors too, and nobody may copy one
+of these crates to change its behavior for one consumer.
+
+```text
+                 fpp_lexer ── fpp_parser ── fpp_ast ── fpp_analysis          (shared front end)
+                     │            │                        │
+      ┌──────────────┼────────────┴───────┬────────────────┼──────────────────┐
+      │              │                    │                │                  │
+ fpp_lsp_parser   fpp_query          fpp_diagram     fpp_*_writer         fpp_python
+ fpp_format                               │          (code generators)    (bindings)
+      └────────── fpp_lsp_server ─────────┘                │
+                  (editors/)                          fpp (the tools)
+```
+
+`fpp_lsp_parser` is the one exception inherited from fpp-tools: a lossless
+(comment- and whitespace-preserving) syntax tree on top of the shared
+`fpp_lexer`, which the formatter and the editor features need. It must accept
+the same language as `fpp_parser`; keeping the two in step is part of unit F.
+
+## The pipeline
+
+Every compiler tool is a prefix of the same pipeline, as in the reference:
+
+```text
+source text
+  → lex          fpp_lexer                         tokens
+  → parse        fpp_parser                        AST (fpp_ast), one TransUnit per file
+  → transforms   fpp_parser::resolve_spec_include `include` specifiers inlined
+                 fpp_analysis::transform           templates expanded
+                 fpp_parser::add_state_enums       state enums of state machines (C++ only)
+  → analysis     fpp_analysis::passes              symbols, uses, types, values, semantics
+                 (CheckSemantics::tu_list)         result: fpp_analysis::Analysis
+  → codegen      fpp_*_writer crates               Lines (fpp_codegen) → files / stdout
+```
+
+`fpp_core` underlies all stages: source files, spans, AST node identities and
+diagnostics, held in a `CompilerContext` that is installed for the duration of
+a run (`fpp_core::run`).
+
+## Crates
+
+| Crate | Responsibility | Origin |
+| --- | --- | --- |
+| `fpp_core` | Source files, spans, node ids, diagnostics, compiler context | fpp-tools |
+| `fpp_lexer` | Tokens | fpp-tools |
+| `fpp_parser` | Recursive-descent parser, include resolution, state enums | fpp-tools |
+| `fpp_ast` | AST and visitors | fpp-tools |
+| `fpp_analysis` | Analysis data structure, analyzers, check passes, semantic model, dependencies | fpp-tools |
+| `fpp_errors` | Rich (snippet) diagnostic rendering for the developer tools | fpp-tools |
+| `fpp_fs`, `fpp_util`, `fpp_macros` | File reading for includes, helpers, derive macros | fpp-tools |
+| `fpp_lsp_parser`, `fpp_format`, `fpp_query`, `fpp_diagram`, `fpp_lsp_server`, `fpp_python*`, `editors/` | Developer tools: lossless parser, formatter, query, diagrams, language server, Python bindings, editor plugins | fpp-tools |
+| `fpp_codegen` | Shared code-generation infrastructure: `Line`, indentation, line utilities | new |
+| `fpp_fpp_writer` | AST dump, FPP source writer, location-specifier writer | new (skeleton) |
+| `fpp_cpp_writer` | C++ generator | new (skeleton) |
+| `fpp_dict_writer` | JSON dictionary generator | new (skeleton) |
+| `fpp_layout_writer` | Topology layout generator | new (skeleton) |
+| `fpp_xml_fpp_writer` | F Prime XML to FPP translator | new (skeleton) |
+| `fpp` | The command-line tools: one binary per reference tool plus the `fpp` multi-tool | new (replaces the fpp-tools demo binary) |
+
+### The `fpp` crate (command-line tools)
+
+```text
+fpp/src/
+  bin/<tool>.rs          one three-line binary per tool: `fpp::main("<tool>")`
+  lib.rs                 dispatch from a tool name to its module
+  scopt.rs               option parser that reproduces scopt (usage text, errors)
+  tool.rs                Tool, ToolError, the run frame, input-file parsing
+  reference_emitter.rs   diagnostics rendered in the reference format
+  version.rs             the version string
+  tools/<tool>.rs        one module per tool: TOOL = name + command line + run()
+  tools/multi.rs         the `fpp <command>` multi-tool
+```
+
+A tool module is deliberately thin: it declares the command line (the same
+options, in the same order, as the Scala `OParser` of the tool), calls the
+pipeline stages, and maps the result to `ToolResult`. All real work lives in
+the library crates so that the LSP and the Python bindings can reuse it.
+
+`Tool::main` parses the options, installs a `CompilerContext` whose emitter is
+the `ReferenceEmitter`, runs the tool, prints the first error on standard error
+and returns the exit status (0, or 1 on any error).
+
+## From Scala to Rust
+
+Paths are relative to `reference/fpp/compiler`.
+
+| Scala | Rust |
+| --- | --- |
+| `lib/.../syntax` (`Lexer`, `Token`) | `fpp_lexer` |
+| `lib/.../syntax` (`Parser`, `ParserState`) | `fpp_parser` |
+| `lib/.../ast` (`Ast`, `AstNode`, `Locations`, visitors, transformers) | `fpp_ast`; locations and node data in `fpp_core` |
+| `lib/.../transform/ResolveSpecInclude` | `fpp_parser::resolve_spec_include` |
+| `lib/.../transform/AddStateEnums` | `fpp_parser::add_state_enums` |
+| `lib/.../transform/ExpandTemplates` | `fpp_analysis::transform` |
+| `lib/.../analysis/Analysis.scala`, `UsedSymbols.scala` | `fpp_analysis::analysis`, `fpp_analysis::used_symbols` |
+| `lib/.../analysis/Analyzers` | `fpp_analysis::analyzers` |
+| `lib/.../analysis/CheckSemantics` | `fpp_analysis::passes` (one module per pass, same names in snake case) |
+| `lib/.../analysis/ComputeDependencies` | `fpp_analysis::passes::compute_dependencies` |
+| `lib/.../analysis/Semantics` | `fpp_analysis::semantics` |
+| `lib/.../codegen/Line.scala`, `Indentation.scala`, `LineUtils.scala` | `fpp_codegen` |
+| `lib/.../codegen/AstWriter.scala`, `FppWriter.scala`, `LocateDefsFppWriter.scala` | `fpp_fpp_writer` |
+| `lib/.../codegen/CppWriter`, `ComputeGeneratedFiles.scala`, `TypeUtils.scala` | `fpp_cpp_writer` |
+| `lib/.../codegen/DictionaryJsonWriter` | `fpp_dict_writer` |
+| `lib/.../codegen/LayoutWriter` | `fpp_layout_writer` |
+| `lib/.../codegen/XmlFppWriter` | `fpp_xml_fpp_writer` |
+| `lib/.../util/Error.scala` | error text: `fpp_analysis::errors` and the pass that reports it; rendering: `fpp::reference_emitter` |
+| `lib/.../util/Location.scala` | `fpp_core` spans; rendering in `fpp::reference_emitter` |
+| `lib/.../util/Tool.scala`, `Options.scala`, `Version.scala` | `fpp::tool`, `fpp::scopt`, `fpp::version` |
+| `lib/.../util/File.scala` | `fpp_core::File`, `fpp::tool` |
+| `lib/.../util/Result.scala` | `Result` / `ControlFlow`; errors are emitted as diagnostics |
+| `tools/fpp/.../fpp-<tool>.scala` | `fpp/src/tools/<tool>.rs` |
+| `tools/fpp/.../fpp.scala` | `fpp/src/tools/multi.rs` |
+
+## Shared code generation: `fpp_codegen`
+
+All generators produce `Vec<Line>` and write it once. This is a direct port of
+the Scala `Line`/`LineUtils`, with the same function names in snake case, so
+generator code can be ported almost line by line:
+
+- `Line { string, indent }`; `Display` writes the indentation (none for a
+  blank line); `write_lines` writes lines with `\n`.
+- `Line::join_lists`, `add_prefix`, `add_prefix_indent`, `add_suffix`,
+  `add_prefix_and_suffix`, `add_prefix_line`, `add_postfix_line`, `flatten`,
+  `blank_separated`, `flatten_with_prefix_line`.
+- `line_utils`: `INDENT_INCREMENT` (2), `indent_in`, `line`, `lines` (Scala
+  `stripMargin` + `split`), `lines_opt`, `add_blank_prefix`,
+  `add_blank_postfix`, `add_separators`, `flatten_with_blank_prefix`,
+  `intersperse_list`, `intersperse_blank_lines`.
+
+Rules: indentation is always a property of a `Line`, never spaces inside its
+string; a generator that needs a helper that more than one crate will use adds
+it here (in a small PR of its own). The C++ document model (`CppDoc`) is
+specific to C++ and lives in `fpp_cpp_writer::cpp_doc`, shared by units C1–C3.
+
+## Errors and locations
+
+The reference prints an error as
+
+```text
+fpp-check
+/abs/path/file.fpp:2.25
+array B = [3] A default [ 1, 2 ]
+                        ^
+error: cannot convert [2] Integer to array B
+```
+
+- Library crates report errors as `fpp_core::Diagnostic`s (`.emit()`), and
+  return `ControlFlow::Break` / `Err`. They never print and never exit.
+- The **message** of a diagnostic is the reference text after `error: `
+  (`Error.scala`). A related location is a `span_note` whose text is the line
+  the reference prints before that location (for example
+  `previous occurrence is here`).
+- `fpp::reference_emitter` renders the first error diagnostic in the reference
+  format — tool name, location, source line, caret, `error: ` message — and
+  drops the rest: the reference tools stop at the first error.
+- Locations are `file:line.column`, 1-based; a file is named by its absolute
+  normalized path, standard input by `stdin`; a location in an included file
+  or template expansion is followed by `  included at ...` / `  expanded at ...`.
+- Errors without a location (a file that cannot be opened) are
+  `ToolError::Message` and print as `<tool>` / `error: <message>`.
+- Option errors come from `fpp::scopt` (`Error: ...` /
+  `Try --help for more information.`).
+- The developer tools keep using `fpp_errors` (snippets with annotations) on
+  the same diagnostics. Extra notes that help in an editor but that the
+  reference does not print must be distinguishable so that the reference
+  emitter can drop them (open item, see STATUS.md).
+
+## Unit ownership
+
+Units work in parallel; each owns the files below and does not edit the files
+of another unit. Shared files (marked) change only in small dedicated PRs.
+
+| Unit | Scope | Files |
+| --- | --- | --- |
+| 0 Foundation (shared) | Workspace, CLI frame, codegen infrastructure, harness, CI | `fpp/src/{lib,scopt,tool,reference_emitter,version}.rs`, `fpp/src/tools/{mod,multi}.rs`, `fpp/src/bin/`, `fpp_codegen/`, `scripts/`, `conformance/`, `.github/workflows/ci.yml`, `*.md` |
+| A Syntax | Lexer/parser/AST conformance, `fpp-syntax`, `fpp-to-fpp`, lex/parse performance | `fpp_lexer/`, `fpp_parser/`, `fpp_ast/`, `fpp_fpp_writer/src/{ast_writer,fpp_writer}*`, `fpp/src/tools/{syntax,to_fpp}.rs` |
+| B Analysis | `fpp-check`, `fpp-depend`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-filenames` | `fpp_analysis/`, `fpp_fpp_writer/src/locate_defs_writer*`, `fpp_cpp_writer/src/computed_names*`, `fpp/src/tools/{check,depend,locate_defs,locate_uses,filenames}.rs` |
+| C1 C++: constants, types, ports | `fpp-to-cpp` driver and shared C++ infrastructure | `fpp_cpp_writer/src/{lib.rs,cpp_doc,utils,constant,alias,array,enumeration,structure,port}*` (`lib.rs`, `cpp_doc`, `utils` shared with C2/C3), `fpp/src/tools/to_cpp.rs` |
+| C2 C++: components | Component base classes, test harness, templates | `fpp_cpp_writer/src/component*` |
+| C3 C++: state machines, topologies | | `fpp_cpp_writer/src/{state_machine,topology}*` |
+| D Dictionary, layout, XML | `fpp-to-dict`, `fpp-to-layout`, `fpp-from-xml` | `fpp_dict_writer/`, `fpp_layout_writer/`, `fpp_xml_fpp_writer/`, `fpp/src/tools/{to_dict,to_layout,from_xml}.rs` |
+| E Integration | F Prime builds, packaging (wheels), benchmarks | new top-level directories for packaging and benchmarks, release workflows |
+| F Developer tools | LSP, diagrams/visualizers, formatter, query, Python bindings | `fpp_lsp_parser/`, `fpp_lsp_server/`, `fpp_format/`, `fpp_query/`, `fpp_diagram/`, `fpp_python*/`, `fpp_errors/`, `editors/`, the fpp-tools workflows in `.github/workflows/` |
+
+`fpp_core`, `fpp_fs`, `fpp_util` and `fpp_macros` are shared by everyone:
+change them in small dedicated PRs. Units A and B change crates that unit F's
+tools consume; the workspace tests (`cargo test --workspace`) are the contract
+between them.
+
+## Relation to fpp-tools
+
+The fpp-tools crates sit at the repository root, unchanged in layout, with
+their complete git history (imported at fpp-tools `6e61120`). Synchronizing is
+an ordinary merge: `scripts/sync-fpp-tools.sh`. To keep merges cheap, changes
+to imported crates should be conformance fixes rather than reorganizations, and
+are candidates for contribution back upstream.

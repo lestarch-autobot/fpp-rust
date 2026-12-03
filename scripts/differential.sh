@@ -1,0 +1,87 @@
+#!/bin/sh
+# ----------------------------------------------------------------------
+# Run one tool of the reference (Scala) implementation and of fpp-rust on
+# the same command line and compare everything observable: standard
+# output, standard error, the exit status and the files written.
+#
+# usage: scripts/differential.sh [-k] <tool> [tool arguments ...]
+#
+#   scripts/differential.sh fpp-check model.fpp
+#   scripts/differential.sh fpp-to-cpp -d out -p "$PWD" model.fpp
+#   scripts/differential.sh fpp-syntax -a < model.fpp
+#
+# Each implementation runs in its own copy of the current directory, so
+# relative paths in the arguments (inputs, -d output directories) work,
+# and files written below the current directory are compared. The path of
+# the copy is replaced by the path of the current directory in the
+# output, so absolute paths in error messages compare equal. Paths outside
+# the current directory are shared by both runs and are not compared.
+#
+# Exit status: 0 if the implementations agree, 1 if they differ, 2 on a
+# usage or setup error. With -k the two run directories are kept.
+#
+# Environment:
+#   FPP_REFERENCE_BIN  reference tools  (default: target/reference/bin)
+#   FPP_RUST_BIN       fpp-rust tools   (default: target/release)
+# ----------------------------------------------------------------------
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
+rust_bin=${FPP_RUST_BIN:-$root/target/release}
+
+keep=false
+if test "$1" = "-k"; then keep=true; shift; fi
+if test $# -lt 1
+then
+  echo "usage: $0 [-k] <tool> [tool arguments ...]" 1>&2
+  exit 2
+fi
+tool=$1
+shift
+
+for bin in "$reference_bin" "$rust_bin"
+do
+  if ! test -x "$bin/$tool"
+  then
+    echo "error: $bin/$tool does not exist (see AGENTS.md: building the tools)" 1>&2
+    exit 2
+  fi
+done
+
+here=$(pwd -P)
+work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential.XXXXXX")
+work=$(cd "$work" && pwd -P)
+cat > "$work/stdin"
+
+# run <name> <bin-dir> <arguments ...>: run the tool in a copy of the
+# current directory and record its results in $work/<name>.
+run()
+{
+  name=$1
+  bin=$2
+  shift 2
+  mkdir -p "$work/$name/files"
+  cp -R "$here/." "$work/$name/files"
+  (cd "$work/$name/files" && "$bin/$tool" "$@" < "$work/stdin" > "$work/$name/stdout.raw" 2> "$work/$name/stderr.raw")
+  echo $? > "$work/$name/status"
+  for stream in stdout stderr
+  do
+    sed "s|$work/$name/files|$here|g" "$work/$name/$stream.raw" > "$work/$name/$stream"
+    rm "$work/$name/$stream.raw"
+  done
+}
+
+run reference "$reference_bin" "$@"
+run rust "$rust_bin" "$@"
+
+if diff -r "$work/reference" "$work/rust"
+then
+  echo "IDENTICAL: $tool (exit status $(cat "$work/rust/status"))"
+  status=0
+else
+  echo "DIFFERENT: $tool (diff above: < reference, > fpp-rust)"
+  status=1
+fi
+
+if $keep; then echo "results kept in $work"; else rm -rf "$work"; fi
+exit $status

@@ -1,0 +1,129 @@
+name: CI
+
+# Checks for the whole workspace: the compiler tools and the fpp-tools crates
+# (LSP server, diagrams, formatter, query, Python bindings) that share the
+# lexer, parser, AST and analysis with them. The Python, pip and editor
+# workflows next to this file come from fpp-tools and cover its other tests.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  fmt:
+    name: Rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      # Pinned to the Swatinem/rust-cache v2.9.2 release commit.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: clippy
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-bin: false
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  build-test:
+    name: Build & Test (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, runner: ubuntu-latest }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
+          - { name: macos, runner: macos-latest }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: build-test-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-bin: false
+      - name: Build
+        run: cargo build --workspace
+      - name: Test
+        run: cargo test --workspace
+
+  conformance:
+    name: Conformance (reference test suites)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Check the reference pin
+        run: |
+          . scripts/reference.sh
+          test "$(git -C reference/fpp rev-parse HEAD)" = "$FPP_REFERENCE_COMMIT"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: conformance
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-bin: false
+      - name: Build the tools
+        run: cargo build --release -p fpp
+      - name: Run the reference test suites against the baseline
+        run: |
+          python3 scripts/conformance.py | tee conformance.txt
+          {
+            echo '### Conformance: reference tests passed per tool'
+            echo '```'
+            sed -n '/^tool/,/^all/p' conformance.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the status of every test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-results
+          path: target/conformance/results.txt
+
+  differential:
+    name: Differential (reference jar vs fpp-rust)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: conformance
+          save-if: false
+          cache-bin: false
+      - name: Build the tools
+        run: cargo build --release -p fpp
+      - name: Fetch the reference tools
+        run: scripts/fetch-reference.sh
+      - name: Compare the command-line interface of every tool
+        run: scripts/differential-cli.sh

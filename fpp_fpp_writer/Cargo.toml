@@ -1,0 +1,11 @@
+[package]
+name = "fpp_fpp_writer"
+description = "FPP generators that write FPP source and AST dumps (fpp-to-fpp, fpp-syntax, fpp-locate-defs)"
+
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

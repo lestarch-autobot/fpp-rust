@@ -2,6 +2,12 @@
 members = [
     "fpp",
     "fpp_analysis",
+    "fpp_codegen",
+    "fpp_cpp_writer",
+    "fpp_dict_writer",
+    "fpp_fpp_writer",
+    "fpp_layout_writer",
+    "fpp_xml_fpp_writer",
     "fpp_ast",
     "fpp_core",
     "fpp_errors",
