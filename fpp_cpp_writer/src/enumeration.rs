@@ -15,6 +15,7 @@ use crate::utils::{
     wrap_class_members_in_if_directive, wrap_in_enum, wrap_in_namespaces, wrap_in_scope,
     write_ostream_operator,
 };
+use crate::utils::{function, serial_buffer_params};
 use fpp_analysis::semantics::{Primitive, PrimitiveInt, Signedness, Type as FppType, Value};
 use fpp_ast::{AstNode, DefEnum, IntegerKind};
 use fpp_codegen::{Line, add_blank_prefix, indent_in, line, lines};
@@ -591,39 +592,6 @@ impl<'a> EnumCppWriter<'a> {
             _ => panic!("internal error: the representation type of an enum is an integer type"),
         }
     }
-}
-
-/// A member function with a comment that is neither static, virtual nor
-/// const.
-fn function(
-    comment: &str,
-    name: &str,
-    params: Vec<Param>,
-    ret_type: &str,
-    body: Vec<Line>,
-) -> Function {
-    Function {
-        comment: Some(comment.to_string()),
-        name: name.to_string(),
-        params,
-        ret_type: Type::new(ret_type),
-        body,
-        sv_qualifier: SvQualifier::NonSv,
-        is_const: false,
-        cpp_file_name_base: None,
-    }
-}
-
-/// The parameters of `serializeTo` and `deserializeFrom`.
-fn serial_buffer_params() -> Vec<Param> {
-    vec![
-        Param::new(Type::new("Fw::SerialBufferBase&"), "buffer").with_comment("The serial buffer"),
-        Param {
-            default: Some("Fw::Endianness::BIG".to_string()),
-            ..Param::new(Type::new("Fw::Endianness"), "mode")
-                .with_comment("Endianness of serialized buffer")
-        },
-    ]
 }
 
 /// The least and the greatest value of an integer type.

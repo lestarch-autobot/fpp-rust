@@ -62,7 +62,7 @@ pub fn write_struct_members(s: &CppWriterState, v: &StructValue) -> String {
 
 /// Whether two values are equal, as the values of the reference are: same
 /// kind, same type and same content.
-fn equal(v1: &Value, v2: &Value) -> bool {
+pub fn equal(v1: &Value, v2: &Value) -> bool {
     match (v1, v2) {
         (Value::PrimitiveInteger(a), Value::PrimitiveInteger(b)) => {
             a.value == b.value && a.kind == b.kind
