@@ -583,6 +583,11 @@ fpp-syntax/include_missing_file
 fpp-syntax/numeric_shift
 fpp-syntax/syntax
 fpp-syntax/syntax_kwd_names
+fpp-to-cpp/array/duplicate
+fpp-to-cpp/enum/duplicate
+fpp-to-cpp/port/duplicate
+fpp-to-cpp/struct/duplicate
+fpp-to-cpp/template/duplicate
 fpp-to-layout/top_pattern/param/pattern_param
 fpp-to-layout/top_pattern/param_list/pattern_param_list
 fpp-to-layout/top_pattern/telemetry/pattern_telemetry

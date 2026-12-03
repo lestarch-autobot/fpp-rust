@@ -71,7 +71,7 @@ a run (`fpp_core::run`).
 | `fpp_lsp_parser`, `fpp_format`, `fpp_query`, `fpp_diagram`, `fpp_lsp_server`, `fpp_python*`, `editors/` | Developer tools: lossless parser, formatter, query, diagrams, language server, Python bindings, editor plugins | fpp-tools |
 | `fpp_codegen` | Shared code-generation infrastructure: `Line`, indentation, line utilities | new |
 | `fpp_fpp_writer` | AST dump, FPP source writer, location-specifier writer | new (skeleton) |
-| `fpp_cpp_writer` | C++ generator | new (skeleton) |
+| `fpp_cpp_writer` | C++ generator | new (shared writer layer; generators in progress) |
 | `fpp_dict_writer` | JSON dictionary generator | new (skeleton) |
 | `fpp_layout_writer` | Topology layout generator | new (skeleton) |
 | `fpp_xml_fpp_writer` | F Prime XML to FPP translator | new (skeleton) |
@@ -152,6 +152,28 @@ string; a generator that needs a helper that more than one crate will use adds
 it here (in a small PR of its own). The C++ document model (`CppDoc`) is
 specific to C++ and lives in `fpp_cpp_writer::cpp_doc`, shared by units C1–C3.
 
+## The C++ writer layer (`fpp_cpp_writer`)
+
+Shared by units C1–C3; each module names the Scala file it ports. A generator
+for one kind of definition is a module with a `write(&mut CppWriterState, &def)
+-> CppWriterResult` function that builds a `CppDoc` and hands it to
+`cpp_writer::write_cpp_doc`.
+
+| Module | Scala | API |
+| --- | --- | --- |
+| `cpp_doc` | `CppDoc.scala` | The document model: `CppDoc`, `HppFile`, `Member` (`Class`, `Lines`, `Function`, `Namespace`), `ClassMember` (also `Constructor`, `Destructor`), `Param`, `Type` (hpp and cpp spelling), `SvQualifier`, `LinesOutput` (`Hpp` by default), `FileBanner`. |
+| `cpp_doc::hpp_writer`, `cpp_doc::cpp_writer` | `CppDocHppWriter`, `CppDocCppWriter` | `write(&CppDoc) -> Vec<Line>` and `write(&CppDoc, cpp_file_name_base) -> Vec<Line>`: the lines of the hpp file and of one cpp file. Members with a `cpp_file_name_base` go to that cpp file only. |
+| `cpp_doc::writer` | `CppDocWriter` | Comments and bodies: `write_banner_comment`, `write_comment`, `write_doxygen_comment`, `write_doxygen_post_comment`, `write_function_body`, `left_align_directive`. |
+| `cpp_writer_state` | `CppWriterState` | `CppWriterState`: the analysis plus the options (`dir`, `guard_prefix`, `path_prefixes`, `tool_name`) and the `location_map` of generated files. Names: `get_name`, `get_namespace`, `get_namespace_ident_list`, `write_symbol`, `write_symbol_as_ident`. Include guards: `include_guard_from_qualified_name`, `include_guard_from_prefix`. Paths: `get_relative_path`, `get_include_path`, `write_include_directives` (the `#include`s of the symbols a definition uses). |
+| `compute_cpp_files` | `ComputeCppFiles`, `ComputeAutocodeCppFiles` | `file_names::*` (the base name of every generated file), `add_mappings` / `add_hpp_mapping` / `add_cpp_mapping` (record a file; a second definition generating it is the error `duplicate C++ file`), `autocode_files`. |
+| `cpp_writer` | `CppWriter`, `AutocodeCppWriter` | `CppWriterError`, `CppWriterResult`, `Mode`, `TestHelperMode`, `phases`, `create_cpp_doc`, `write_cpp_doc` / `write_hpp_file` / `write_cpp_file`, `write_id`, `header_line`, `system_header_string`, and `autocode_tu_list`, which calls the `write` function of each construct module. |
+| `utils` | `CppWriterUtils` | `wrap_in_*` (scopes, namespaces, enums, `if`, `for`, `switch`, `#if` directives), `add_access_tag`, `add_*_comment`, `lines_member`, `lines_class_member`, `write_enum_constant`, `write_function_call`, `write_sum`, `write_var_decl`, `write_member_decl`, `write_string_size`, `write_static_serialized_size_expr`, `write_ostream_operator`, the standard header lists. |
+| `type_cpp_writer`, `value_cpp_writer`, `format_cpp_writer` | same names | `get_name(&state, &type)`; `write(&state, &value)`, `write_struct_members`; `write(&format, &type)`, `write_field`. |
+
+Rules: a generator never writes to a file itself and never formats
+indentation; an unfinished generator returns `CppWriterError::NotImplemented`.
+Changes to these modules after units C2/C3 started are additive.
+
 ## Errors and locations
 
 The reference prints an error as
@@ -210,7 +232,7 @@ of another unit. Shared files (marked) change only in small dedicated PRs.
 | 0 Foundation (shared) | Workspace, CLI frame, codegen infrastructure, harness, CI | `fpp/src/{lib,scopt,tool,reference_emitter,version}.rs`, `fpp/src/tools/{mod,multi}.rs`, `fpp/src/bin/`, `fpp_codegen/`, `scripts/`, `conformance/` (the baseline is edited by every unit, by script), `tests/supplemental/fpp/`, `.github/workflows/ci.yml`, `*.md` |
 | A Syntax | Lexer/parser/AST conformance, `fpp-syntax`, `fpp-to-fpp`, lex/parse performance | `fpp_lexer/`, `fpp_parser/`, `fpp_ast/`, `fpp_fpp_writer/src/{ast_writer,fpp_writer}*`, `fpp/src/tools/{syntax,to_fpp}.rs` |
 | B Analysis | `fpp-check`, `fpp-depend`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-filenames` | `fpp_analysis/`, `fpp_fpp_writer/src/locate_defs_writer*`, `fpp_cpp_writer/src/computed_names*`, `fpp/src/tools/{check,depend,locate_defs,locate_uses,filenames}.rs` |
-| C1 C++: constants, types, ports | `fpp-to-cpp` driver and shared C++ infrastructure | `fpp_cpp_writer/src/{lib.rs,cpp_doc,utils,constant,alias,array,enumeration,structure,port}*` (`lib.rs`, `cpp_doc`, `utils` shared with C2/C3), `fpp/src/tools/to_cpp.rs` |
+| C1 C++: constants, types, ports | `fpp-to-cpp` driver and shared C++ infrastructure | `fpp_cpp_writer/src/{lib.rs,cpp_doc,cpp_writer,cpp_writer_state,compute_cpp_files,utils,type_cpp_writer,value_cpp_writer,format_cpp_writer,constant,alias,array,enumeration,structure,port}*` (all but the last six shared with C2/C3, see "The C++ writer layer"), `fpp/src/tools/to_cpp.rs` |
 | C2 C++: components | Component base classes, test harness, templates | `fpp_cpp_writer/src/component*` |
 | C3 C++: state machines, topologies | | `fpp_cpp_writer/src/{state_machine,topology}*` |
 | D Dictionary, layout, XML | `fpp-to-dict`, `fpp-to-layout`, `fpp-from-xml` | `fpp_dict_writer/`, `fpp_layout_writer/`, `fpp_xml_fpp_writer/`, `fpp/src/tools/{to_dict,to_layout,from_xml}.rs` |

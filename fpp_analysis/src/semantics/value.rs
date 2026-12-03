@@ -652,7 +652,7 @@ impl fmt::Display for AnonStructValue {
 /// identifies the value, with at least one digit after the decimal point, in
 /// plain notation when the magnitude is in `[10^-3, 10^7)` and in computerized
 /// scientific notation (`1.0E10`, `1.5E-5`) otherwise.
-fn java_double_to_string(v: f64) -> String {
+pub fn java_double_to_string(v: f64) -> String {
     if v.is_nan() {
         return "NaN".to_string();
     }
