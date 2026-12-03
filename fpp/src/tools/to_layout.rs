@@ -1,11 +1,9 @@
 //! `fpp-to-layout`: write layout text files for the connection graphs of F Prime topologies.
-//!
-//! Not implemented yet (owned by unit D): the command line is complete, and
-//! running the tool reports an error.
 
 use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult};
+use crate::tool::{Tool, ToolError, ToolResult, check, parse_files};
+use fpp_analysis::{Analysis, CheckSemantics};
 
 /// The `fpp-to-layout` tool.
 pub const TOOL: Tool = Tool {
@@ -22,6 +20,17 @@ fn spec() -> Parser {
         .value('d', "directory", "<dir>", "output directory")
 }
 
-fn run(_matches: &Matches) -> ToolResult {
-    Err(ToolError::NotImplemented(TOOL.name))
+fn run(matches: &Matches) -> ToolResult {
+    let files = matches.arguments();
+    let mut tul = parse_files(files, &matches.values("imports"))?;
+    let mut analysis = Analysis::new();
+    check(CheckSemantics::tu_list(
+        &mut analysis,
+        fpp_fs::FsReader {},
+        &mut tul,
+    ))?;
+    let dir = matches.value("directory").unwrap_or(".");
+    let input_tul = &tul[..files.len().max(1)];
+    fpp_layout_writer::write_layouts(&analysis, dir, input_tul)
+        .map_err(|error| ToolError::Message(format!("cannot open file {}", error.path.display())))
 }

@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.3
+  deployment topology Basic {
+  ^
+error: redefinition of symbol Basic
+previous definition is here:
+[ local path prefix ]/model.fpp:3.3
+  deployment topology Basic {
+  ^

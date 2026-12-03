@@ -1,11 +1,17 @@
 //! `fpp-to-dict`: write JSON dictionaries for F Prime topologies.
 //!
-//! Not implemented yet (owned by unit D): the command line is complete, and
-//! running the tool reports an error.
+//! Ports `tools/fpp/src/main/scala/fpp-to-dict.scala` of the Scala
+//! implementation.
 
 use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult};
+use crate::tool::{Tool, ToolError, ToolResult, check, parse_files};
+use fpp_analysis::{Analysis, CheckSemantics};
+use fpp_core::{Diagnostic, Level};
+use fpp_dict_writer::{DictionaryError, DictionaryMetadata, write_dictionaries};
+
+/// The version of the dictionary specification that the dictionaries follow.
+const DICTIONARY_SPEC_VERSION: &str = "1.0.0";
 
 /// The `fpp-to-dict` tool.
 pub const TOOL: Tool = Tool {
@@ -35,6 +41,38 @@ fn spec() -> Parser {
         )
 }
 
-fn run(_matches: &Matches) -> ToolResult {
-    Err(ToolError::NotImplemented(TOOL.name))
+fn run(matches: &Matches) -> ToolResult {
+    let files = matches.arguments();
+    let mut tul = parse_files(files, &matches.values("imports"))?;
+    let mut analysis = Analysis::new();
+    analysis.dictionary_generation = true;
+    check(CheckSemantics::tu_list(
+        &mut analysis,
+        fpp_fs::FsReader {},
+        &mut tul,
+    ))?;
+    let metadata = DictionaryMetadata {
+        deployment_name: String::new(),
+        project_version: matches.value("projectVersion").unwrap_or("").to_string(),
+        framework_version: matches.value("frameworkVersion").unwrap_or("").to_string(),
+        library_versions: matches.values("libraryVersions"),
+        dictionary_spec_version: DICTIONARY_SPEC_VERSION.to_string(),
+    };
+    let dir = matches.value("directory").unwrap_or(".");
+    let input_tul = &tul[..files.len().max(1)];
+    write_dictionaries(&analysis, dir, &metadata, input_tul).map_err(|error| match error {
+        DictionaryError::DuplicateJsonFile {
+            file,
+            loc,
+            prev_loc,
+        } => {
+            Diagnostic::new(loc, Level::Error, format!("duplicate JSON file {file}"))
+                .span_note(prev_loc, "previous file would be generated here")
+                .emit();
+            ToolError::Reported
+        }
+        DictionaryError::CannotOpenFile(path) => {
+            ToolError::Message(format!("cannot open file {}", path.display()))
+        }
+    })
 }
