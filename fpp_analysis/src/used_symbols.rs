@@ -35,6 +35,26 @@ impl<'ast> UsedSymbols<'ast> {
     }
 }
 
+impl UsedSymbols<'_> {
+    /// Shallow resolution: the symbols that `node` uses directly.
+    pub fn shallow<'n, N: Visitable<'n, UsedSymbols<'n>>>(
+        a: &mut Analysis,
+        node: &'n N,
+    ) -> HashSet<Symbol> {
+        let saved = std::mem::take(&mut a.used_symbol_set);
+        let _ = node.visit(a, &UsedSymbols::new());
+        std::mem::replace(&mut a.used_symbol_set, saved)
+    }
+
+    /// Shallow resolution: the symbols that the definition of `symbol` uses
+    /// directly.
+    pub fn shallow_of_symbol(a: &mut Analysis, symbol: &Symbol) -> HashSet<Symbol> {
+        let saved = std::mem::take(&mut a.used_symbol_set);
+        let _ = UsedSymbols::new().visit_symbol(a, symbol);
+        std::mem::replace(&mut a.used_symbol_set, saved)
+    }
+}
+
 impl<'ast> Visitor<'ast> for UsedSymbols<'ast> {
     type Break = ();
     type State = Analysis;

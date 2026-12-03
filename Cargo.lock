@@ -382,6 +382,7 @@ dependencies = [
  "fpp_analysis",
  "fpp_ast",
  "fpp_core",
+ "fpp_cpp_writer",
  "fpp_fs",
  "fpp_parser",
 ]
@@ -428,6 +429,13 @@ dependencies = [
 [[package]]
 name = "fpp_cpp_writer"
 version = "0.0.0"
+dependencies = [
+ "fpp_analysis",
+ "fpp_ast",
+ "fpp_codegen",
+ "fpp_core",
+ "rustc-hash 2.1.3",
+]
 
 [[package]]
 name = "fpp_diagram"
