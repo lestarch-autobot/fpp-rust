@@ -584,7 +584,13 @@ fpp-syntax/numeric_shift
 fpp-syntax/syntax
 fpp-syntax/syntax_kwd_names
 fpp-to-cpp/array/duplicate
+fpp-to-cpp/enum/alias_serial_type
+fpp-to-cpp/enum/default
 fpp-to-cpp/enum/duplicate
+fpp-to-cpp/enum/explicit
+fpp-to-cpp/enum/implicit
+fpp-to-cpp/enum/serialize_type
+fpp-to-cpp/enum/singleton_range
 fpp-to-cpp/port/duplicate
 fpp-to-cpp/struct/duplicate
 fpp-to-cpp/template/duplicate

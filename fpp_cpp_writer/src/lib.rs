@@ -6,6 +6,7 @@
 //! build `fpp_codegen::Line`s; see `ARCHITECTURE.md`.
 
 pub mod alias;
+pub mod annotation_cpp_writer;
 pub mod array;
 pub mod component;
 pub mod compute_cpp_files;
