@@ -11,8 +11,11 @@ checked-in reference output. This script
 2. links `compiler/bin/<tool>` to the Rust binaries;
 3. executes every `run` script unmodified and collects the PASSED / FAILED
    line of each test;
-4. prints the pass matrix per tool and compares it with the checked-in
-   baseline (`conformance/baseline.txt`): a test listed there must still pass.
+4. runs the supplemental tests of this repository (`tests/supplemental`, see
+   `scripts/supplemental.py`), whose ids start with `supplemental/`;
+5. prints one pass matrix per tool for the reference suites and one for the
+   supplemental tests, and compares the results with the checked-in baseline
+   (`conformance/baseline.txt`): a test listed there must still pass.
 
 Usage:
   scripts/conformance.py [--bin-dir DIR] [--tool TOOL ...] [--update-baseline]
@@ -27,11 +30,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import supplemental
+
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE = ROOT / "reference" / "fpp" / "compiler"
 BASELINE = ROOT / "conformance" / "baseline.txt"
 SCRATCH = ROOT / "target" / "conformance" / "fpp"
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
+SUPPLEMENTAL = "supplemental/"
 RESULT_LINE = re.compile(r"^(\S+)\s+(PASSED|FAILED)$")
 SUITE_TIMEOUT_SECONDS = 1800
 
@@ -44,6 +50,8 @@ def parse_args():
                         help="run only the suites of this tool, e.g. fpp-check (repeatable)")
     parser.add_argument("--update-baseline", action="store_true",
                         help="rewrite the baseline with the tests that pass now")
+    parser.add_argument("--no-baseline", action="store_true",
+                        help="only report; do not compare with the baseline (coverage runs)")
     parser.add_argument("--jobs", type=int, default=os.cpu_count(),
                         help="number of suites to run in parallel")
     parser.add_argument("--results", type=Path, default=ROOT / "target" / "conformance" / "results.txt",
@@ -122,13 +130,17 @@ def write_baseline(results):
     BASELINE.write_text("\n".join(header + passing) + "\n")
 
 
-def print_matrix(results):
-    tools = sorted({test.split("/")[0] for test in results})
-    print(f"{'tool':<18}{'passed':>8}{'total':>8}")
-    for tool in tools:
-        statuses = [passed for test, passed in results.items() if test.split("/")[0] == tool]
+def tool_of(test):
+    """The tool that the test with id `test` exercises."""
+    return test.removeprefix(SUPPLEMENTAL).split("/")[0]
+
+
+def print_matrix(title, results):
+    print(f"{title:<18}{'passed':>8}{'total':>8}")
+    for tool in sorted({tool_of(test) for test in results}):
+        statuses = [passed for test, passed in results.items() if tool_of(test) == tool]
         print(f"{tool:<18}{sum(statuses):>8}{len(statuses):>8}")
-    print(f"{'all':<18}{sum(results.values()):>8}{len(results):>8}")
+    print(f"{'all':<18}{sum(results.values()):>8}{len(results):>8}\n")
 
 
 def main():
@@ -140,11 +152,20 @@ def main():
         for suite_results in pool.map(lambda suite: run_suite(compiler, *suite), suites):
             results.update(suite_results)
 
+    print_matrix("reference tests", results)
+    extra = {
+        SUPPLEMENTAL + test: passed
+        for test, passed in supplemental.run_all(args.bin_dir.resolve()).items()
+        if not args.tool or tool_of(test) in args.tool
+    }
+    print_matrix("supplemental tests", extra)
+    results.update(extra)
+
     args.results.parent.mkdir(parents=True, exist_ok=True)
     args.results.write_text("".join(
         f"{'PASSED' if passed else 'FAILED'} {test}\n" for test, passed in sorted(results.items())))
-    print_matrix(results)
-    print(f"\nStatus of every test: {args.results}")
+    print(f"Status of every test: {args.results}")
+
 
     if args.update_baseline:
         if args.tool:
@@ -153,9 +174,11 @@ def main():
         print(f"Baseline updated: {BASELINE}")
         return
 
+    if args.no_baseline:
+        return
     baseline = read_baseline()
     if args.tool:
-        baseline = {test for test in baseline if test.split("/")[0] in args.tool}
+        baseline = {test for test in baseline if tool_of(test) in args.tool}
     regressions = sorted(test for test in baseline if not results.get(test, False))
     new_passes = sorted(test for test, passed in results.items() if passed and test not in baseline)
     if new_passes:

@@ -72,7 +72,7 @@ jobs:
         run: cargo test --workspace
 
   conformance:
-    name: Conformance (reference test suites)
+    name: Conformance (reference and supplemental suites)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -90,13 +90,13 @@ jobs:
           cache-bin: false
       - name: Build the tools
         run: cargo build --release -p fpp
-      - name: Run the reference test suites against the baseline
+      - name: Run the reference and supplemental suites against the baseline
         run: |
           python3 scripts/conformance.py | tee conformance.txt
           {
-            echo '### Conformance: reference tests passed per tool'
+            echo '### Conformance: tests passed per tool'
             echo '```'
-            sed -n '/^tool/,/^all/p' conformance.txt
+            sed -n '/^reference tests/,/^Status of every test/p' conformance.txt | sed '$d'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the status of every test
@@ -127,3 +127,40 @@ jobs:
         run: scripts/fetch-reference.sh
       - name: Compare the command-line interface of every tool
         run: scripts/differential-cli.sh
+
+  coverage:
+    name: Coverage (per crate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: coverage
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-bin: false
+      - name: Measure coverage of the unit tests and the reference and supplemental suites
+        run: scripts/coverage.sh
+      - name: Report
+        run: |
+          {
+            echo '### Coverage per crate (unit tests + reference and supplemental suites)'
+            echo '```'
+            cat target/coverage/summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            target/coverage/summary.txt
+            target/coverage/lcov.info
+            target/coverage/html

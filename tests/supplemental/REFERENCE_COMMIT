@@ -1,0 +1,3 @@
+# The nasa/fpp commit whose Scala tools generated the expected output
+# of these tests (scripts/supplemental.py --update).
+55fe3cc69a6ca10865f87deb9efa7cd0afc9c177

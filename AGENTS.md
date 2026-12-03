@@ -47,6 +47,53 @@ python3 scripts/conformance.py --update-baseline  # after making more tests pass
   special-case a test input. If the reference looks wrong, match it and say so
   in `STATUS.md`.
 
+## Supplemental tests: coverage the reference suites miss
+
+When behavior of the reference tools is not covered by a reference test, add a
+supplemental test. It ships with this repository in `tests/supplemental`, in
+the style of the reference suites (input plus expected output), and is kept
+apart from them. **The expected output always comes from the original Scala
+tools**, never from the Rust tools and never from an editor.
+
+```text
+tests/supplemental/<tool>/<test>/
+  args        arguments of the tool, split as a shell would (optional)
+  stdin       standard input (optional)
+  *.fpp ...   input files
+  expected/   generated: stdout, stderr, status, files/ (files the tool wrote)
+tests/supplemental/REFERENCE_COMMIT   the nasa/fpp commit that generated expected/
+```
+
+```sh
+mkdir -p tests/supplemental/fpp-check/my_case      # 1. write args and inputs
+scripts/fetch-reference.sh                         # 2. reference tools (once)
+python3 scripts/supplemental.py --update fpp-check/my_case   # 3. expected/ from Scala
+python3 scripts/supplemental.py                    # run them against target/release
+```
+
+`scripts/conformance.py` runs the supplemental tests after the reference
+suites, reports them in a separate table, and ratchets them through the same
+baseline (ids start with `supplemental/`). A supplemental test may be committed
+before the Rust tool passes it; it then simply is not in the baseline yet.
+After moving the reference pin, run `--update` for all tests and review the
+diff.
+
+## Coverage
+
+```sh
+cargo install cargo-llvm-cov --locked && rustup component add llvm-tools-preview
+scripts/coverage.sh                  # unit tests + reference and supplemental suites
+scripts/coverage.sh --no-unit-tests  # what the suites alone cover
+```
+
+This prints line, function and region coverage per crate
+(`target/coverage/summary.txt`) and writes a line-by-line HTML report
+(`target/coverage/html/index.html`) and `lcov.info`. Branch coverage needs a
+nightly toolchain (`RUSTUP_TOOLCHAIN=nightly FPP_COVERAGE_BRANCH=1`). CI runs
+the script on every PR and attaches the reports. Use the report to find code
+that no test reaches, then add a supplemental test (for tool behavior) or a
+unit test (for internals).
+
 ## Differential testing against the reference tools
 
 "Identical" means byte for byte: standard output, standard error, exit status

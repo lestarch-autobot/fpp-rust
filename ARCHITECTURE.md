@@ -185,6 +185,21 @@ error: cannot convert [2] Integer to array B
   reference does not print must be distinguishable so that the reference
   emitter can drop them (open item, see STATUS.md).
 
+## Tests
+
+| Kind | Where | Expected output comes from | Run by |
+| --- | --- | --- | --- |
+| Reference suites | `reference/fpp/compiler/tools/*/test` (submodule, never edited) | nasa/fpp | `scripts/conformance.py` |
+| Supplemental tests | `tests/supplemental/<tool>/<test>/` | the Scala tools at the pinned commit, via `scripts/supplemental.py --update` | `scripts/conformance.py`, reported separately |
+| Unit tests | next to the code (`#[cfg(test)]`, `tests/` of a crate) | the author | `cargo test --workspace` |
+| CLI differential | `scripts/differential-cli.sh` | the Scala tools, live | CI |
+
+`conformance/baseline.txt` lists every reference and supplemental test that
+passes; CI fails when one of them stops passing. `scripts/coverage.sh` reports
+coverage per crate over all of the above, which is how units find behavior
+that needs a supplemental test. Each unit owns `tests/supplemental/<tool>/` of
+its tools.
+
 ## Unit ownership
 
 Units work in parallel; each owns the files below and does not edit the files
@@ -192,7 +207,7 @@ of another unit. Shared files (marked) change only in small dedicated PRs.
 
 | Unit | Scope | Files |
 | --- | --- | --- |
-| 0 Foundation (shared) | Workspace, CLI frame, codegen infrastructure, harness, CI | `fpp/src/{lib,scopt,tool,reference_emitter,version}.rs`, `fpp/src/tools/{mod,multi}.rs`, `fpp/src/bin/`, `fpp_codegen/`, `scripts/`, `conformance/`, `.github/workflows/ci.yml`, `*.md` |
+| 0 Foundation (shared) | Workspace, CLI frame, codegen infrastructure, harness, CI | `fpp/src/{lib,scopt,tool,reference_emitter,version}.rs`, `fpp/src/tools/{mod,multi}.rs`, `fpp/src/bin/`, `fpp_codegen/`, `scripts/`, `conformance/` (the baseline is edited by every unit, by script), `tests/supplemental/fpp/`, `.github/workflows/ci.yml`, `*.md` |
 | A Syntax | Lexer/parser/AST conformance, `fpp-syntax`, `fpp-to-fpp`, lex/parse performance | `fpp_lexer/`, `fpp_parser/`, `fpp_ast/`, `fpp_fpp_writer/src/{ast_writer,fpp_writer}*`, `fpp/src/tools/{syntax,to_fpp}.rs` |
 | B Analysis | `fpp-check`, `fpp-depend`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-filenames` | `fpp_analysis/`, `fpp_fpp_writer/src/locate_defs_writer*`, `fpp_cpp_writer/src/computed_names*`, `fpp/src/tools/{check,depend,locate_defs,locate_uses,filenames}.rs` |
 | C1 C++: constants, types, ports | `fpp-to-cpp` driver and shared C++ infrastructure | `fpp_cpp_writer/src/{lib.rs,cpp_doc,utils,constant,alias,array,enumeration,structure,port}*` (`lib.rs`, `cpp_doc`, `utils` shared with C2/C3), `fpp/src/tools/to_cpp.rs` |
