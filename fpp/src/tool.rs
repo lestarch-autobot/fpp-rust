@@ -60,7 +60,7 @@ impl Tool {
                 render_message(self.name, "internal error: failure without a diagnostic")
             }
         };
-        eprint!("{error}");
+        crate::output::write_stderr(&error);
         1
     }
 }
