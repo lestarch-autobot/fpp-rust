@@ -11,7 +11,7 @@ together with `conformance/baseline.txt` whenever the numbers change.
 | `fpp-check` | 578 | 732 | wired to `fpp_analysis`; failures are listed under "Gaps" |
 | `fpp-depend` | 0 | 76 | command line only (unit B) |
 | `fpp-filenames` | 0 | 15 | command line only (unit B) |
-| `fpp-from-xml` | 0 | 25 | command line only (unit D) |
+| `fpp-from-xml` | 0 | 25 | command line only (unit D); waits for `FppWriter`, see "Gaps" |
 | `fpp-locate-defs` | 0 | 5 | command line only (unit B) |
 | `fpp-locate-uses` | 0 | 3 | command line only (unit B) |
 | `fpp-syntax` | 5 | 28 | parses and expands; `--ast` output not implemented (unit A) |
@@ -42,7 +42,8 @@ listed under "Gaps".
 Coverage at this commit, reference and supplemental suites only
 (`scripts/coverage.sh --no-unit-tests`), lines: `fpp` 97.7%, `fpp_analysis`
 86.9%, `fpp_parser` 81.1%, `fpp_lexer` 78.7%, `fpp_core` 77.0%, `fpp_ast`
-66.5%, `fpp_fs` 7.4%. Crates not linked into the tools yet are not listed.
+66.5%, `fpp_fs` 7.4%. Measured with unit D: `fpp_dict_writer` 96.1%,
+`fpp_layout_writer` 97.0%. Crates not linked into the tools yet are not listed.
 
 "Command line only" means: options, usage text, version and option errors match
 the reference (checked by `scripts/differential-cli.sh` in CI), and running the
@@ -130,6 +131,13 @@ rendering in `fpp/src/reference_emitter.rs` is right for the common cases (578
 - **No AST writer.** `fpp-syntax --ast` and `fpp-to-fpp` need `AstWriter` and
   `FppWriter` (`fpp_fpp_writer`), which fpp-tools does not have (`fpp_format`
   formats the lossless tree; it is a different output).
+- **`fpp-from-xml` is not implemented.** The reference translates XML to an
+  FPP AST and prints it with `FppWriter`, so the tool needs
+  `fpp_fpp_writer::fpp_writer` (unit A) first; a second FPP printer inside
+  `fpp_xml_fpp_writer` would duplicate it. What remains then is the port of
+  `codegen/XmlFppWriter/*.scala` (about 1700 lines) onto an XML reader that
+  reproduces `scala.xml` (`Node.toString` appears in error messages, and
+  `syntax/parse_error` expects the Xerces message for malformed input).
 - Include handling and template expansion exist (`fpp-syntax -e` runs
   `ExpandSyntaxAndEnterSymbols`); most of their tests need the AST writer, so
   their conformance is unmeasured.
