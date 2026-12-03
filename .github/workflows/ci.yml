@@ -117,7 +117,7 @@ jobs:
       - name: "Self-test: the harness must reject tools that do nothing"
         run: |
           if python3 scripts/conformance.py --bin-dir target/conformance/stubs/silent \
-            --results target/conformance/stub-results.txt > target/conformance/stub.txt
+            --results target/conformance/stub-results.txt > target/conformance/stub.txt 2>&1
           then
             echo "::error::the conformance run passed with stub tools"
             exit 1
