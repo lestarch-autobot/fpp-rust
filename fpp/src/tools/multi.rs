@@ -61,8 +61,14 @@ pub fn main(args: &[String]) -> i32 {
         Parsed::Exit(status) => status,
         Parsed::Matches(matches) => {
             let command = &matches.arguments()[0];
-            let tool = super::find(&format!("fpp-{command}")).expect("validated command");
-            tool.main(rest)
+            match super::find(&format!("fpp-{command}")) {
+                Some(tool) => tool.main(rest),
+                None => {
+                    let error = format!("{NAME}\nerror: no tool for command {command}\n");
+                    crate::output::write_stderr(&error);
+                    1
+                }
+            }
         }
     }
 }
