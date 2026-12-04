@@ -1,0 +1,1 @@
+<serializable name="S"><members><member name="m" type="string" default="line1&#10;line2"></member></members></serializable>

@@ -428,29 +428,48 @@ All 25 reference tests pass. The 928 distinct XML files of nasa/fprime at the
 tags NASA-v1.00, NASA-v1.3, NASA-v1.5.3, v2.1.0, v3.0.0 and v3.4.3 translate
 byte-identically (`scripts/differential-corpus.py --xml <dir>`).
 
-Of the 509 supplemental tests of the tool (expected output from the Scala
-tool), 11 are known failures:
+Of the 1836 supplemental tests of the tool (expected output from the Scala
+tool; the 1327 `rev_*` tests are the inputs of the external adversarial
+review), 81 are known failures:
 
 - The reference crashes with a JVM stack trace; fpp-rust reports the message
-  of the exception as an error of the file and exits with the same status 1:
+  of the exception as an error of the file and exits with the same status 1
+  (13 tests):
   - an empty qualified name (`""`, `"::"`, `"."`) as a type, a port type, an
     instance or a channel name: `internal error: node list should not be
     empty` (`struct_type_colons`, `pkt_channel_name_{0,1,3}`,
     `pkt_ignore_name_{0,1,3}`);
-  - such a name as the value of an array default: `scala.MatchError`
-    (`array_values_untranslatable`).
-- Of the charsets of the Java runtime, the reader has UTF-8, UTF-16,
-  US-ASCII and the 65 single-byte charsets that extend US-ASCII (ISO-8859,
-  windows-125x, KOI8, the IBM and Mac code pages; table in
-  `xml/charsets.rs`, generated from the runtime), with their aliases. The
-  reference reads every charset of its JVM. A document in a multi-byte
-  charset (`xml_encoding_shift_jis`) or in EBCDIC
-  (`xml_encoding_cp037_ebcdic`) is rejected with
-  `java.io.UnsupportedEncodingException: <name>`, the error of the
-  reference for a charset that Java does not have.
+  - such a name as the value of an array, parameter or channel default:
+    `scala.MatchError` (`array_values_untranslatable`, `rev_dv_array_35`,
+    `rev_dv_param_35`, `rev_dv_tlm_35`);
+  - an imported dictionary whose path has only separators (`/`, `//`):
+    `java.util.NoSuchElementException: head of empty list` (`rev_imp_02`,
+    `rev_imp_03`).
+- Charsets (65 tests). Of the charsets of the Java runtime, the reader has
+  UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, US-ASCII and the 65
+  single-byte charsets that extend US-ASCII (ISO-8859, windows-125x, KOI8,
+  the IBM and Mac code pages; table in `xml/charsets.rs`, generated from the
+  runtime by `tools/Charsets.java`; CI does not regenerate it), with their
+  aliases. The reference reads every charset of its JVM. Not read, and
+  rejected with `java.io.UnsupportedEncodingException: <name>` (the error of
+  the reference for a charset that Java does not have):
+  - the multi-byte charsets: GBK, GB2312, GB18030, Big5 and Big5-HKSCS,
+    EUC-JP, EUC-KR, EUC-TW, Shift_JIS and windows-31j, the ISO-2022
+    family, the windows-93x/94x/95x code pages, Johab, ISCII91, JIS X 0208
+    and 0212 (`xml_encoding_shift_jis`, `rev_ok_sjis_real`,
+    `rev_ok_gbk_ascii`, `rev_ok_eucjp_real`, 40 of `rev_enc_ascii_*`, 8 of
+    `rev_enc_real_*`);
+  - EBCDIC: IBM037, IBM273, IBM500, IBM1047, IBM01140, IBM-Thai, IBM930
+    (`xml_encoding_cp037_ebcdic`, 10 of `rev_enc_ascii_*`, 2 of
+    `rev_enc_real_*`).
+
+  They need mapping tables of the JDK (those of `encoding_rs` are the
+  WHATWG ones, which differ); no F Prime XML file uses one.
 - `xml_encoding_cp924_unsupported`: for a name that Xerces maps to a charset
   that Java does not have, the reference reports the mapped name (`CP924`),
   the reader the name of the document (`IBM00924`).
+- `rev_utf8_f5_long`, `rev_utf8_over_max_long`: the position of a malformed
+  UTF-8 sequence far into a document (see below).
 
 Matched behavior of the reference that looks wrong:
 
@@ -464,15 +483,34 @@ Matched behavior of the reference that looks wrong:
 - `%%d` and other formats with `%%` next to a conversion are not translated
   (a note is written instead).
 
-Known difference without a test, from a differential run on 1100 mutated
-documents (50 differences): in a document with a malformed UTF-8 sequence,
-the message of the error is that of the reference, but its column can
-differ by a few characters. Xerces reports the position of its scanner when
-it refills its buffer, which depends on the construct being scanned; the
-reader reproduces this for the cases of the F Prime corpus only.
+Malformed UTF-8: the message of the error is that of the reference. Its
+position is that of the scanner of Xerces when it reads the block of bytes
+that holds the sequence. Reproduced: a sequence in the first block (in a
+name, the start of the name: Xerces advances the column after the whole
+name), and the cases of the F Prime corpus. Not reproduced: a sequence in a
+later block, whose bounds move with every name or literal that crosses the
+end of the 8192-character buffer; the line and column then differ (2 `rev_`
+tests, and 50 of 1100 documents of a differential fuzz run).
 
-Not reproduced: the other limits of the JDK (total entity size and the
-like), which need documents of several megabytes.
+A carriage return without a line feed counts as two line ends for the column
+of Xerces, so its columns after one are too small, down to negative ones (at
+-1 the exception text has no column at all); this is reproduced.
+
+Of the other limits of the JDK, the one on general entities is reproduced:
+the 100,001st reference to a predefined entity (`&amp;` and the like) in a
+document is an error (`jdk.xml.maxGeneralEntitySizeLimit`); character
+references do not count.
+
+Review inputs not shipped as tests: `cli_upper` (the name of an existing
+file in another case, which exists on a case-insensitive file system) and
+the eight large (100 kB to 1 MB) or empty inputs; all match the
+reference on Linux.
+
+Large input: the document is held in memory as characters and as a tree
+before it is translated. A 17 MB enumeration of 460,000 constants takes
+4.0 s and 1.04 GB (0.85 s and 0.46 GB of it to read the XML), about the
+time of the reference on the JVM; the largest file of the reference suite
+takes 7 ms. Not optimized: F Prime XML files are a few kilobytes.
 
 ### Components (unit C2)
 

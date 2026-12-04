@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/kw_enum_all.xml
+error: missing attribute value for node <item name="action"/>

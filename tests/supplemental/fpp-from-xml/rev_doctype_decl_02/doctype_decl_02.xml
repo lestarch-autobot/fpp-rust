@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE enum PUBLIC "-//X//Y" "file:///etc/passwd">
+<enum name="E"><item name="A"/></enum>

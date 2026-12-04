@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enumv_inline_space.xml
+error: invalid value  5 for node <item name="A" value=" 5"/>

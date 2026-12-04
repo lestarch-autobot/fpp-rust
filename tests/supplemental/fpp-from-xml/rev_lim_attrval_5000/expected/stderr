@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/lim_attrval_5000.xml
+error: missing attribute value for node <item name="A"/>

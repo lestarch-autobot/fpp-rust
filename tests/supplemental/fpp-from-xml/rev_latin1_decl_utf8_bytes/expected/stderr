@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/latin1_decl_utf8_bytes.xml
+error: missing attribute value for node <item name="A"/>

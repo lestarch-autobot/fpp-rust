@@ -123,8 +123,12 @@ fn translate_type(file: &File, node: &Node) -> Result<TypeName> {
 fn include(file: &File, xml_node: &Node) -> Result<Vec<ComponentMember>> {
     let path = file.get_unique_child(xml_node)?.to_string();
     let fpp_path = java::replace_suffix(&path, ".xml", ".fppi");
-    // The reference fails on a path that has only separators
-    let file_name = java::split(&fpp_path, "/").pop().unwrap_or("");
+    // The reference crashes on a path that has only separators
+    let Some(file_name) = java::split(&fpp_path, "/").pop() else {
+        return Err(
+            file.semantic_error("java.util.NoSuchElementException: head of empty list".into())
+        );
+    };
     let annotation = if file_name == fpp_path {
         Vec::new()
     } else {

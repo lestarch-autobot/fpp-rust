@@ -1,0 +1,7 @@
+@ <n:a xmlns:n="u"><n:b/></n:a>
+passive component C {
+
+  @ <n:a xmlns:n="u"><n:b/></n:a>
+  output port p: P
+
+}

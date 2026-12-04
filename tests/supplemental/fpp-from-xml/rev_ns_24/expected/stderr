@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ns_24.xml
+error: missing attribute name for node <enum><![CDATA[x]]><item/>text<?pi d?><!-- c -->&amp;<item/><item> </item></enum>

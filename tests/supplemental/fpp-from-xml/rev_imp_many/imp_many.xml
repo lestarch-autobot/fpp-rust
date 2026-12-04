@@ -1,0 +1,1 @@
+<component name="C" kind="passive"><import_dictionary>a.xml</import_dictionary><import_port_type>p.xml</import_port_type><import_dictionary>b/c.xml</import_dictionary><import_serializable_type>s</import_serializable_type><import_enum_type>s</import_enum_type><import_array_type>s</import_array_type></component>

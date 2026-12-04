@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enumv_inline_superscript.xml
+error: invalid value ² for node <item name="A" value="²"/>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/utf8_4byte_trunc_text.xml
+error: org.xml.sax.SAXParseException; systemId: file:[ local path prefix ]/utf8_4byte_trunc_text.xml; lineNumber: 1; columnNumber: 25; Invalid byte 4 of 4-byte UTF-8 sequence.

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/doctype_decl_06.xml
+error: org.xml.sax.SAXParseException; systemId: file:[ local path prefix ]/doctype_decl_06.xml; lineNumber: 2; columnNumber: 3; The markup in the document preceding the root element must be well-formed.

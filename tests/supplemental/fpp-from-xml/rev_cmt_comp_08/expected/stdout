@@ -1,0 +1,7 @@
+@ &lt;escaped&gt; &amp; &quot;q&quot; 'a'
+passive component C {
+
+  @ &lt;escaped&gt; &amp; &quot;q&quot; 'a'
+  output port p: P
+
+}

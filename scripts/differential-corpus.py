@@ -8,8 +8,9 @@ For every `.fpp` file found (with `--xml`: for fpp-from-xml and every `.xml`
 file), each tool runs once with the reference (Scala)
 implementation and once with fpp-rust, in the directory of the file, and
 standard output, standard error, the exit status and the files written are
-compared byte for byte. The command lines that differ are printed; the exit
-status is 1 if there are any.
+compared byte for byte. The command lines that differ are printed, and what
+both implementations produced is kept below target/differential-corpus; the
+exit status is 1 if there are any.
 
 Environment: FPP_REFERENCE_BIN (default target/reference/bin) and
 FPP_RUST_BIN (default target/release).
@@ -17,6 +18,7 @@ FPP_RUST_BIN (default target/release).
 
 import argparse
 import concurrent.futures
+import hashlib
 import os
 import pathlib
 import subprocess
@@ -26,6 +28,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
 RUST_BIN = pathlib.Path(os.environ.get("FPP_RUST_BIN", ROOT / "target/release"))
+KEEP = ROOT / "target/differential-corpus"
 
 # Tool name -> arguments before the input file. `@OUT@` is a scratch
 # directory for the files the tool writes.
@@ -79,7 +82,26 @@ def compare(job):
         return None
     parts = ["status", "stdout", "stderr", "files"]
     what = ", ".join(p for p, a, b in zip(parts, reference, rust) if a != b)
-    return f"{tool} {' '.join(args)} {file}: {what} differ"
+    kept = keep(job, {"reference": reference, "rust": rust})
+    return f"{tool} {' '.join(args)} {file}: {what} differ (kept in {kept})"
+
+
+def keep(job, results):
+    """Save what both implementations produced for `job`, so that a difference
+    that does not reproduce can still be examined; return the directory."""
+    tool, args, file = job
+    digest = hashlib.sha256(repr((tool, args, str(file))).encode()).hexdigest()[:12]
+    directory = KEEP / f"{tool}-{file.stem}-{digest}"
+    for name, (status, stdout, stderr, files) in results.items():
+        target = directory / name
+        (target / "files").mkdir(parents=True, exist_ok=True)
+        (target / "status").write_text(f"{status}\n")
+        (target / "stdout").write_bytes(stdout)
+        (target / "stderr").write_bytes(stderr)
+        for file_name, content in files.items():
+            (target / "files" / file_name).write_bytes(content)
+    (directory / "command").write_text(f"{tool} {' '.join(args)} {file}\n")
+    return directory.relative_to(ROOT)
 
 
 def main():

@@ -1,0 +1,10 @@
+array A = [2] string default [
+                               """
+
+                               \"a
+                               """
+                               """
+
+                               \"a
+                               """
+                             ]

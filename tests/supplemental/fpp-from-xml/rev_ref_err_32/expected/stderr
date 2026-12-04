@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ref_err_32.xml
+error: missing attribute name for node <enum nam="E "><z> </z></enum>

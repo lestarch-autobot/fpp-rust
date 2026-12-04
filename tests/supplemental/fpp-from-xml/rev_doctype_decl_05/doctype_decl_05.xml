@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE enum [<!ENTITY % p SYSTEM "http://127.0.0.1:9/p"> %p;]>
+<enum name="E"><item name="A"/></enum>

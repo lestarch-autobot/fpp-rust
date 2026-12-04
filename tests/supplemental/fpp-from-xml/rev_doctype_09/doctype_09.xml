@@ -1,0 +1,1 @@
+<!DOCTYPE enum [<!ELEMENT enum ANY><!ATTLIST enum name CDATA "dflt">]><enum name="E"><comment>&x;&d;</comment><item name="A"/></enum>

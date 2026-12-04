@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/imp_empty.xml
+error: missing child for node <import_dictionary/>

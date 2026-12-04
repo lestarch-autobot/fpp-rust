@@ -1,0 +1,4 @@
+@ FPP from XML: could not translate format string "%.٣f"
+array A = [3] U32 default [
+                            1
+                          ]

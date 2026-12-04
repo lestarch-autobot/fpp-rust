@@ -1,0 +1,8 @@
+enum E {
+  A = 123
+  B = 124
+}
+
+struct S {
+  m: E
+}

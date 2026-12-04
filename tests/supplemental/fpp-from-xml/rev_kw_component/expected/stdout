@@ -1,0 +1,46 @@
+module $active {
+
+  module $passive {
+
+    active component $component {
+
+      output port $port: [size] $port.$port
+
+      async input port $async: serial \
+        priority high \
+        drop
+
+      internal port $internal \
+        priority p \
+        assert
+
+      async command $command(
+                              $type: string size size
+                            ) \
+        opcode opcode \
+        priority priority \
+        block
+
+      event $event \
+        severity fatal \
+        id id \
+        format "format" \
+        throttle throttle
+
+      param $param: $default default $default.value id x \
+        set opcode set \
+        save opcode save
+
+      telemetry $telemetry: F32 id id update on change \
+        low {
+          red red
+        } \
+        high {
+          yellow yellow
+        }
+
+    }
+
+  }
+
+}

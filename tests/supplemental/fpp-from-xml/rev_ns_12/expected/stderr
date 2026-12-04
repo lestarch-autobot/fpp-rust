@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ns_12.xml
+error: java.lang.IllegalArgumentException: prefix of zero length, use null instead

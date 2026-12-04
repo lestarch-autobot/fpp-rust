@@ -1,0 +1,4 @@
+struct S {
+  @ FPP from XML: could not translate format string "%.3lf"
+  m: F32
+}

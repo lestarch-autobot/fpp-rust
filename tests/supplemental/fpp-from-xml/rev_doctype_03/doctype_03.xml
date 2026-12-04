@@ -1,0 +1,1 @@
+<!DOCTYPE enum [<!ENTITY x SYSTEM "file:///etc/passwd">]><enum name="E"><comment>&x;&d;</comment><item name="A"/></enum>

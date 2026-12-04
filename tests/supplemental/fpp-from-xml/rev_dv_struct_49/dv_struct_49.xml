@@ -1,0 +1,1 @@
+<serializable name="S"><members><member name="m" type="A::B" default="X"></member></members></serializable>

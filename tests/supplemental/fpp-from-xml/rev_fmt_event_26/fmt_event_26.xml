@@ -1,0 +1,1 @@
+<events><event name="E" id="1" severity="FATAL" format_string="%lX"><args><arg name="a" type="U32"/></args></event></events>

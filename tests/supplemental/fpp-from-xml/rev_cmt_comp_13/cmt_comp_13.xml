@@ -1,0 +1,7 @@
+<component name="C" kind="passive"><comment><b>
+ x 
+</b>
+<i/></comment><ports><port name="p" data_type="P" kind="output"><comment><b>
+ x 
+</b>
+<i/></comment></port></ports></component>

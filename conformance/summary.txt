@@ -17,7 +17,7 @@ fpp                       70        7      77
 fpp-check                288       35     335
 fpp-depend                38        0      38
 fpp-filenames             17        4      21
-fpp-from-xml             492        6     509
+fpp-from-xml            1749        6    1836
 fpp-locate-defs           18        2      20
 fpp-locate-uses           21        1      22
 fpp-syntax               151       21     173
@@ -25,4 +25,4 @@ fpp-to-cpp               604       17     626
 fpp-to-dict               81       10      91
 fpp-to-fpp                19        0      19
 fpp-to-layout             26        1      27
-all                     1825      104    1958
+all                     3082      104    3285

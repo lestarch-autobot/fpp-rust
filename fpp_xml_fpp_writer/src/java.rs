@@ -82,7 +82,8 @@ impl BigInt {
         }
     }
 
-    /// `new BigInteger(text)`: an optional sign, then one or more digits.
+    /// `new BigInteger(text)`: an optional sign, then one or more decimal
+    /// digits of any script.
     pub fn parse(text: &str) -> Option<BigInt> {
         let (negative, digits) = match text.strip_prefix('-') {
             Some(digits) => (true, digits),
@@ -91,10 +92,7 @@ impl BigInt {
         if digits.is_empty() {
             return None;
         }
-        let digits: Option<Vec<u8>> = digits
-            .chars()
-            .map(|c| c.to_digit(10).and_then(|digit| u8::try_from(digit).ok()))
-            .collect();
+        let digits: Option<Vec<u8>> = digits.chars().map(decimal_digit).collect();
         let mut digits = digits?;
         let leading_zeros = digits.iter().take_while(|&&digit| digit == 0).count();
         digits.drain(..leading_zeros.min(digits.len() - 1));
@@ -151,6 +149,26 @@ impl std::fmt::Display for BigInt {
     }
 }
 
+/// The digits zero of the Basic Multilingual Plane (Unicode 16, as in JDK
+/// 25): the nine characters after each are the digits one to nine.
+const ZERO_DIGITS: [u16; 37] = [
+    0x30, 0x660, 0x6F0, 0x7C0, 0x966, 0x9E6, 0xA66, 0xAE6, 0xB66, 0xBE6, 0xC66, 0xCE6, 0xD66,
+    0xDE6, 0xE50, 0xED0, 0xF20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90,
+    0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0, 0xFF10,
+];
+
+/// `Character.digit(c, 10)` for one UTF-16 code unit, as `BigInteger` calls
+/// it: a digit outside the Basic Multilingual Plane is not a digit.
+fn decimal_digit(c: char) -> Option<u8> {
+    let c = u16::try_from(u32::from(c)).ok()?;
+    let index = ZERO_DIGITS
+        .partition_point(|&zero| zero <= c)
+        .checked_sub(1)?;
+    u8::try_from(c - ZERO_DIGITS[index])
+        .ok()
+        .filter(|&digit| digit < 10)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,6 +205,10 @@ mod tests {
         assert_eq!(parse("-0").as_deref(), Some("0"));
         assert_eq!(parse("+12").as_deref(), Some("12"));
         assert_eq!(parse("0x10"), None);
+        assert_eq!(parse("\u{663}").as_deref(), Some("3"));
+        assert_eq!(parse("-\u{FF11}2\u{96F}").as_deref(), Some("-129"));
+        assert_eq!(parse("\u{1D7CF}"), None);
+        assert_eq!(parse("\u{B2}"), None);
         assert_eq!(parse(""), None);
         assert_eq!(parse("-"), None);
         let next = |text: &str| BigInt::parse(text).map(|value| value.successor().to_string());

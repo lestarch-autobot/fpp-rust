@@ -1,0 +1,7 @@
+@ FPP from XML: could not translate format string "%05.2f"
+event E(
+         a: U32
+       ) \
+  severity fatal \
+  id 1 \
+  format "{}"
