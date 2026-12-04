@@ -255,8 +255,8 @@ impl Parser {
         let mut out = String::new();
         let mut err = String::new();
         let parsed = self.parse_to(args, &mut out, &mut err);
-        print!("{out}");
-        eprint!("{err}");
+        crate::output::write_stdout(&out);
+        crate::output::write_stderr(&err);
         parsed
     }
 
@@ -274,7 +274,8 @@ impl Parser {
         let mut args = args.iter();
         while let Some(arg) = args.next() {
             if arg == "--" {
-                for arg in args.by_ref() {
+                // scopt drops every `--`, also those after the first.
+                for arg in args.by_ref().filter(|arg| *arg != "--") {
                     state.argument(arg);
                 }
             } else if !arg.starts_with('-') || arg == "-" {
@@ -445,8 +446,19 @@ impl ParseState<'_> {
             self.error(&format!("Unknown option {token}"));
             return None;
         };
-        self.option_token(&first, rest)
-            .or_else(|| self.option_token(&format!("-{remainder}"), rest))
+        if let Some(exit) = self.option_token(&first, rest) {
+            return Some(exit);
+        }
+        let remainder = format!("-{remainder}");
+        // An option that takes a value cannot be the last letter of a group.
+        if matches!(
+            self.parser.find_option(&remainder),
+            Some((OptionKind::Value, _))
+        ) {
+            self.error(&format!("Unknown option {remainder}"));
+            return None;
+        }
+        self.option_token(&remainder, rest)
     }
 
     /// Check the required arguments and finish the parse.
@@ -503,6 +515,20 @@ mod tests {
     }
 
     #[test]
+    fn every_double_dash_is_dropped() {
+        assert_eq!(matches(&["--", "--", "a.fpp"]).arguments(), ["a.fpp"]);
+        assert_eq!(matches(&["--", "-a", "--"]).arguments(), ["-a"]);
+        assert!(matches(&["--", "--"]).arguments().is_empty());
+    }
+
+    #[test]
+    fn value_option_cannot_end_a_group() {
+        let (_, out, err) = parse(&["-au"]);
+        assert_eq!(out, "");
+        assert!(err.starts_with("Error: Unknown option -u\n"), "{err}");
+    }
+
+    #[test]
     fn usage_wraps_long_options() {
         assert_eq!(
             parser().usage(),
@@ -549,10 +575,10 @@ Usage: fpp-test [options] [file ...]
 
     #[test]
     fn short_option_groups() {
-        assert_eq!(
-            matches(&["-au", "u.txt"]).value("unconnected"),
-            Some("u.txt")
-        );
+        let (parsed, out, err) = parse(&["-ah"]);
+        assert_eq!(parsed, Parsed::Exit(0));
+        assert!(out.starts_with("fpp-test v1\nUsage:"), "{out}");
+        assert_eq!(err, "");
     }
 
     #[test]

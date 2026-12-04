@@ -44,24 +44,34 @@ impl Tool {
             Parsed::Matches(matches) => matches,
             Parsed::Exit(status) => return status,
         };
+        match self.error(&matches) {
+            None => 0,
+            Some(error) => {
+                crate::output::write_stderr(&error);
+                1
+            }
+        }
+    }
+
+    /// Run the tool on a parsed command line inside a compiler context and
+    /// return the text of its error, in the reference format, if it failed.
+    fn error(&self, matches: &Matches) -> Option<String> {
         let mut emitter = ReferenceEmitter::new(self.name);
         let mut context = fpp_core::CompilerContext::new(&mut emitter);
-        let result = fpp_core::run(&mut context, || (self.run)(&matches));
+        let result = fpp_core::run(&mut context, || (self.run)(matches));
         drop(context);
-        let error = match (emitter.first_error(), result) {
-            (Some(error), _) => error.to_string(),
-            (None, Ok(())) => return 0,
-            (None, Err(ToolError::Message(message))) => render_message(self.name, &message),
-            (None, Err(ToolError::NotImplemented(what))) => render_message(
-                self.name,
-                &format!("{what} is not implemented yet in fpp-rust"),
-            ),
+        let message = match (emitter.first_error(), result) {
+            (Some(error), _) => return Some(error.to_string()),
+            (None, Ok(())) => return None,
+            (None, Err(ToolError::Message(message))) => message,
+            (None, Err(ToolError::NotImplemented(what))) => {
+                format!("{what} is not implemented yet in fpp-rust")
+            }
             (None, Err(ToolError::Reported)) => {
-                render_message(self.name, "internal error: failure without a diagnostic")
+                "internal error: failure without a diagnostic".to_string()
             }
         };
-        eprint!("{error}");
-        1
+        Some(render_message(self.name, &message))
     }
 }
 
@@ -82,6 +92,7 @@ pub fn parse_files(files: &[String], imports: &[String]) -> Result<Vec<TransUnit
     }
     for file in files.iter().chain(imports) {
         let path = File::get_path(file).to_string_lossy().into_owned();
+        // As in the reference, a file that is not UTF-8 "cannot be opened".
         let content = std::fs::read_to_string(&path).map_err(|_| cannot_open(&path))?;
         sources.push(SourceFile::new(&path, content));
     }
@@ -108,5 +119,136 @@ pub fn check(flow: std::ops::ControlFlow<()>) -> ToolResult {
     match flow {
         std::ops::ControlFlow::Continue(()) if !error_reported() => Ok(()),
         _ => Err(ToolError::Reported),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tools::check;
+    use std::ops::ControlFlow;
+    use std::path::PathBuf;
+
+    /// A directory for the files of the test `name`, empty at the start.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("fpp-rust-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("scratch directory");
+        dir
+    }
+
+    fn matches(tool: &Tool, args: &[&str]) -> Matches {
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+        let (mut out, mut err) = (String::new(), String::new());
+        match (tool.spec)().parse_to(&args, &mut out, &mut err) {
+            Parsed::Matches(matches) => matches,
+            Parsed::Exit(status) => panic!("exit {status}: {err}"),
+        }
+    }
+
+    fn tool(run: fn(&Matches) -> ToolResult) -> Tool {
+        Tool {
+            name: "fpp-test",
+            spec: || Parser::new("fpp-test", "v1").optional_arguments("file ...", "input files"),
+            run,
+        }
+    }
+
+    #[test]
+    fn success_has_no_error() {
+        let tool = tool(|_| Ok(()));
+        assert_eq!(tool.error(&matches(&tool, &[])), None);
+    }
+
+    #[test]
+    fn errors_without_location() {
+        let tool = tool(|_| Err(ToolError::Message("cannot open file x".to_string())));
+        assert_eq!(
+            tool.error(&matches(&tool, &[])).as_deref(),
+            Some("fpp-test\nerror: cannot open file x\n")
+        );
+        let tool = self::tool(|_| Err(ToolError::NotImplemented("code generation")));
+        assert_eq!(
+            tool.error(&matches(&tool, &[])).as_deref(),
+            Some("fpp-test\nerror: code generation is not implemented yet in fpp-rust\n")
+        );
+    }
+
+    #[test]
+    fn missing_file_is_named_by_its_absolute_path() {
+        let dir = scratch("tool_missing_file");
+        let file = dir.join("sub/../missing.fpp");
+        let tool = tool(|matches| parse_files(matches.arguments(), &[]).map(|_| ()));
+        assert_eq!(
+            tool.error(&matches(&tool, &[file.to_str().expect("path")])),
+            Some(format!(
+                "fpp-test\nerror: cannot open file {}/missing.fpp\n",
+                dir.display()
+            ))
+        );
+    }
+
+    #[test]
+    fn file_that_is_not_utf8_cannot_be_opened() {
+        let file = scratch("tool_not_utf8").join("latin1.fpp");
+        std::fs::write(&file, b"constant a = 1 # \xe9\n").expect("write");
+        let tool = tool(|matches| parse_files(matches.arguments(), &[]).map(|_| ()));
+        assert_eq!(
+            tool.error(&matches(&tool, &[file.to_str().expect("path")])),
+            Some(format!(
+                "fpp-test\nerror: cannot open file {}\n",
+                file.display()
+            ))
+        );
+    }
+
+    /// The diagnostic of a pass is rendered with its location and the
+    /// location of the related definition; the tool stops before its output.
+    #[test]
+    fn reported_error_is_rendered_and_stops_the_tool() {
+        let dir = scratch("tool_reported_error");
+        let (model, report) = (dir.join("model.fpp"), dir.join("unconnected.txt"));
+        std::fs::write(&model, "constant a = 1\nconstant a = 2\n").expect("write");
+        let args = [
+            "-u",
+            report.to_str().expect("path"),
+            model.to_str().expect("path"),
+        ];
+        let error = check::TOOL.error(&matches(&check::TOOL, &args));
+        let model = model.display();
+        assert_eq!(
+            error,
+            Some(format!(
+                "fpp-check\n{model}:2.1\nconstant a = 2\n^\nerror: redefinition of symbol a\n\
+                 previous definition is here:\n{model}:1.1\nconstant a = 1\n^\n"
+            ))
+        );
+        assert!(!report.exists(), "output written for an erroneous model");
+    }
+
+    /// A location in an included file names the place of the inclusion.
+    #[test]
+    fn location_in_an_included_file() {
+        let dir = scratch("tool_included_file");
+        let (outer, inner) = (dir.join("outer.fpp"), dir.join("inner.fppi"));
+        std::fs::write(&outer, "module M {\n  include \"inner.fppi\"\n}\n").expect("write");
+        std::fs::write(&inner, "constant b = 1\nconstant b = 2\n").expect("write");
+        let error = check::TOOL.error(&matches(&check::TOOL, &[outer.to_str().expect("path")]));
+        let (outer, inner) = (outer.display(), inner.display());
+        assert_eq!(
+            error,
+            Some(format!(
+                "fpp-check\n{inner}:2.1\nconstant b = 2\n^\n  included at {outer}:2.11\n\
+                 error: redefinition of symbol b\nprevious definition is here:\n\
+                 {inner}:1.1\nconstant b = 1\n^\n  included at {outer}:2.11\n"
+            ))
+        );
+    }
+
+    #[test]
+    fn check_fails_when_an_error_was_reported() {
+        assert_eq!(check(ControlFlow::Break(())), Err(ToolError::Reported));
+        let tool = tool(|_| check(ControlFlow::Continue(())));
+        assert_eq!(tool.error(&matches(&tool, &[])), None);
     }
 }
