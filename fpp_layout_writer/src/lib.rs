@@ -5,6 +5,14 @@
 //! graph. A file lists the connections of the graph, seven lines each: the
 //! instance, the port and the port number of the source, the same for the
 //! target, and a blank line.
+//!
+//! # Invariant
+//!
+//! The generator runs on a model that passed the semantic checks without any
+//! error (`fpp::tool::check` stops the tool otherwise), so the analysis has a
+//! symbol and a resolved topology for every topology definition. The lookups
+//! of the generator rely on it and panic if it is broken, like the reference,
+//! which throws an internal error at the same points.
 
 mod layout;
 

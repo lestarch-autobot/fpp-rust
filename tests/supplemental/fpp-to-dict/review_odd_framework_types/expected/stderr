@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.1
+struct FwChanIdType { x: U8 }
+^
+error: the F Prime framework type FwChanIdType must be an alias of an integer type

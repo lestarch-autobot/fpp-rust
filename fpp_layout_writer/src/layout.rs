@@ -9,10 +9,10 @@ use fpp_ast::{DefTopology, ModuleMember, TransUnit};
 use fpp_codegen::{Line, line, write_lines};
 use std::path::{Path, PathBuf};
 
-/// A layout file that could not be written.
+/// A layout file whose directory could not be created.
 #[derive(Debug, PartialEq, Eq)]
 pub struct LayoutError {
-    /// The file that could not be opened for writing.
+    /// The file that could not be written.
     pub path: PathBuf,
 }
 
@@ -40,6 +40,8 @@ fn write_members(a: &Analysis, dir: &str, members: &[ModuleMember]) -> Result<()
 }
 
 /// Write the layout directory of one topology, replacing an existing one.
+/// The topology has a symbol and an entry in the topology map (see the
+/// invariant in the crate documentation).
 fn write_topology(a: &Analysis, dir: &str, node: &DefTopology) -> Result<(), LayoutError> {
     let symbol = a
         .get_symbol(node)
@@ -99,14 +101,82 @@ fn connection_layout_lines(topology: &Topology, connections: &[Connection]) -> V
 
 /// Write `lines` to the file `file_name` in `directory`, creating the
 /// directory first.
+///
+/// Like the reference, a file that cannot be opened or written (for example
+/// because a directory has its name) is skipped silently, and the remaining
+/// files are still written. Only a directory that cannot be created is an
+/// error; the reference dies there with an uncaught Java exception.
 fn write_lines_to_file(
     directory: &Path,
     file_name: &str,
     lines: &[Line],
 ) -> Result<(), LayoutError> {
-    let path = directory.join(file_name);
-    let error = |_| LayoutError { path: path.clone() };
-    std::fs::create_dir_all(directory).map_err(error)?;
-    let mut file = std::io::BufWriter::new(std::fs::File::create(&path).map_err(error)?);
-    write_lines(&mut file, lines).map_err(error)
+    std::fs::create_dir_all(directory).map_err(|_| LayoutError {
+        path: directory.join(file_name),
+    })?;
+    if let Ok(file) = std::fs::File::create(directory.join(file_name)) {
+        let _ = write_lines(&mut std::io::BufWriter::new(file), lines);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fresh scratch directory for one test.
+    fn scratch(test: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("fpp-layout-{}-{test}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("scratch directory");
+        dir
+    }
+
+    #[test]
+    fn names_follow_the_reference() {
+        assert_eq!(topology_directory_name("M_T"), "M_TLayout");
+        assert_eq!(connection_graph_file_name("Graph"), "Graph.txt");
+    }
+
+    #[test]
+    fn writes_lines_and_creates_the_directory() {
+        let dir = scratch("write").join("a").join("TLayout");
+        write_lines_to_file(&dir, "G.txt", &[line("x"), line("")]).expect("written");
+        assert_eq!(std::fs::read_to_string(dir.join("G.txt")).unwrap(), "x\n\n");
+    }
+
+    #[test]
+    fn skips_a_file_that_cannot_be_opened() {
+        let dir = scratch("skip");
+        std::fs::create_dir(dir.join("G.txt")).unwrap();
+        assert_eq!(write_lines_to_file(&dir, "G.txt", &[line("x")]), Ok(()));
+        assert!(dir.join("G.txt").is_dir());
+    }
+
+    #[test]
+    fn reports_a_directory_that_cannot_be_created() {
+        let dir = scratch("blocked").join("TLayout");
+        std::fs::write(&dir, "a file").unwrap();
+        let path = dir.join("G.txt");
+        assert_eq!(
+            write_lines_to_file(&dir, "G.txt", &[]),
+            Err(LayoutError { path })
+        );
+    }
+
+    #[test]
+    fn deletes_files_and_keeps_a_directory_with_subdirectories() {
+        let dir = scratch("delete");
+        let (plain, nested) = (dir.join("ALayout"), dir.join("BLayout"));
+        std::fs::create_dir_all(&plain).unwrap();
+        std::fs::create_dir_all(nested.join("sub")).unwrap();
+        std::fs::write(plain.join("old.txt"), "").unwrap();
+        std::fs::write(nested.join("old.txt"), "").unwrap();
+        delete_layout_directory(&plain);
+        delete_layout_directory(&nested);
+        delete_layout_directory(&dir.join("missing"));
+        assert!(!plain.exists());
+        assert!(nested.join("sub").is_dir());
+        assert!(!nested.join("old.txt").exists());
+    }
 }

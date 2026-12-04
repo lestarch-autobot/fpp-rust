@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:32.9
+        constant CONTAINER_USER_DATA_SIZE = "s"
+        ^
+error: the F Prime framework constant Fw.DpCfg.CONTAINER_USER_DATA_SIZE must have an integer type
