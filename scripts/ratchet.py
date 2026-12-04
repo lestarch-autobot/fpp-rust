@@ -11,6 +11,7 @@ supplemental tests start with `supplemental/`.
 """
 
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -68,12 +69,16 @@ def uninformative(vacuous, stub_names):
 
 
 def baseline_at(git_ref):
-    """The baseline as committed at `git_ref` (empty if it has none)."""
+    """The baseline as committed at `git_ref`. A commit that cannot be read
+    ends the run: an unreadable base must not pass as an empty baseline."""
+    path = BASELINE.relative_to(ROOT).as_posix()
     shown = subprocess.run(
-        ["git", "-C", str(ROOT), "show", f"{git_ref}:{BASELINE.relative_to(ROOT).as_posix()}"],
+        ["git", "-C", str(ROOT), "show", f"{git_ref}:{path}"],
         capture_output=True, text=True, check=False,
     )
-    return set(content_lines(shown.stdout)) if shown.returncode == 0 else set()
+    if shown.returncode != 0:
+        sys.exit(f"error: cannot read {path} at {git_ref}: {shown.stderr.strip()}")
+    return set(content_lines(shown.stdout))
 
 
 def tool_of(test):
