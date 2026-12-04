@@ -66,13 +66,15 @@ trait PatternResolver {
         let is_general_port =
             |pi: &&PortInstance| self.a().is_general_port(pi, direction, port_type_name);
         let (ci, loc) = ci_use;
-        let ports: Vec<PortInstance> = ci
-            .component(self.a())
-            .port_map()
-            .values()
-            .filter(is_general_port)
-            .cloned()
-            .collect();
+        // The reference filters `portMap.values`, a `Map[Name, PortInstance]`
+        // (PatternResolver.scala, resolveToSinglePort): the order in which
+        // the error for an ambiguous pattern names the ports
+        let ports: Vec<PortInstance> =
+            fpp_scala::collections::string_map_values(ci.component(self.a()).port_map())
+                .into_iter()
+                .filter(is_general_port)
+                .cloned()
+                .collect();
         let pii = resolve_to_single_port(
             ports,
             &format!("{} {}", kind, Direction::show(&Some(direction))),

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/cycles_2.fpp:11.2
+ choice Aa1 { if g enter n2 else enter n7 }
+ ^
+error: choice Aa1 is unreachable

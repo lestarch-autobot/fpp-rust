@@ -1,0 +1,286 @@
+def constant
+  ident before
+  expr paren
+    literal int 1
+spec include
+  file inc_a.fppi
+def module
+  ident M
+  spec include
+    file inc_a2.fppi
+  def constant
+    ident mid
+    expr paren
+      literal int 2
+@ pre
+def constant
+  ident a
+  expr binop
+    expr paren
+      expr paren
+        literal int 1
+    binop +
+    expr binop
+      expr binop
+        expr unop
+          unop -
+          literal int 2
+        binop *
+        expr paren
+          expr binop
+            literal int 3
+            binop -
+            literal int 4
+      binop /
+      literal int 5
+@< post
+def constant
+  ident b
+  expr array
+    expr array
+      literal int 1
+      literal int 2
+    expr array
+      literal int 3
+      literal int 4
+def constant
+  ident c
+  expr struct
+    struct member
+      ident x
+      expr struct
+        struct member
+          ident y
+          literal int 1
+    struct member
+      ident z
+      expr array
+        expr dot
+          ident a
+          ident x
+def constant
+  ident d
+  expr dot
+    expr dot
+      expr dot
+        ident a
+        ident b
+      ident c
+    ident d
+def constant
+  ident e
+  literal string ü
+def constant
+  ident f
+  literal string multi "q"
+def module
+  ident M
+  def module
+    ident N
+    def alias type
+      ident T
+      type name qual ident M.N.U
+    def alias type
+      ident U
+      type name string
+        size expr binop
+               ident a
+               binop +
+               literal int 1
+def enum
+  ident E
+  type name U8
+  def enum constant
+    ident A
+    literal int 1
+  def enum constant
+    ident B
+    expr binop
+      expr dot
+        ident E
+        ident A
+      binop +
+      literal int 1
+  default expr dot
+            ident E
+            ident A
+def struct
+  ident S
+  struct type member
+    ident x
+    array size literal int 3
+    type name U32
+    format {x}
+  struct type member
+    ident y
+    type name qual ident M.N.T
+  expr struct
+    struct member
+      ident x
+      literal int 1
+def array
+  ident A
+  size expr binop
+         literal int 2
+         binop *
+         literal int 3
+  type name qual ident S
+  default expr array
+            expr struct
+              struct member
+                ident x
+                literal int 1
+            expr struct
+              struct member
+                ident y
+                literal string 
+            expr struct
+            expr struct
+            expr struct
+            expr struct
+  format {}
+def port
+  ident P
+  formal param
+    kind ref
+    ident a
+    type name U32
+  formal param
+    kind value
+    ident b
+    type name string
+      size literal int 3
+  return type name qual ident M.N.T
+def state machine
+  ident SM
+  def action
+    ident a
+    type name U32
+  def guard
+    ident g
+  def signal
+    ident s
+    type name U32
+  spec initial
+    action ident a
+    action ident a
+    target qual ident X
+  def state
+    ident X
+    spec state transition
+      signal ident s
+      guard ident g
+      action ident a
+      target qual ident Y
+    spec state entry
+      action ident a
+    spec state exit
+      action ident a
+    def choice
+      ident C
+      guard ident g
+      action ident a
+      target qual ident Y
+      action ident a
+      target qual ident X
+  def state
+    ident Y
+    spec initial
+      target qual ident Z
+    def state
+      ident Z
+    spec state transition
+      signal ident s
+      action ident a
+def component
+  kind active
+  ident C
+  spec port instance general
+    kind async input
+    ident p
+    array size literal int 2
+    port type qual ident P
+    priority expr binop
+               literal int 1
+               binop +
+               literal int 2
+    queue full assert
+  spec port instance general
+    kind output
+    ident o
+    port type qual ident P
+  spec port matching
+    ident o
+    ident p
+  spec internal port
+    ident i
+    formal param
+      kind value
+      ident a
+      type name U32
+    priority literal int 3
+    queue full drop
+  spec state machine instance
+    ident sm
+    state machine qual ident SM
+    priority literal int 1
+    queue full hook
+  spec container
+    ident K
+    id literal int 0x10
+    default priority literal int 3
+  spec record
+    ident R
+    type name U32 array
+    id literal int 1
+def component instance
+  ident c
+  component qual ident C
+  base id literal int 0x100
+  queue size literal int 10
+  stack size literal int 1024
+  priority literal int 3
+  cpu literal int 1
+  spec init
+    phase expr dot
+            ident Phases
+            ident x
+    code code 
+def topology
+  ident T
+  spec interface instance
+    qual ident c
+  spec connection graph direct
+    ident X
+    connection
+      from port qual ident c.o
+      index literal int 0
+      to port qual ident c.p
+      index literal int 1
+    unmatched connection
+      from port qual ident c.o
+      index literal int 1
+      to port qual ident c.p
+      index literal int 0
+  spec connection graph pattern
+    kind health
+    source qual ident c
+  spec tlm packet set
+    ident Pk
+    members
+      spec tlm packet
+        ident A
+        id literal int 1
+        group literal int 2
+        tlm channel identifier
+          qual ident c.x
+    omitted
+      qual ident c.y
+spec loc
+  kind constant
+  symbol qual ident q
+  file q.fpp
+spec loc
+  kind type
+  symbol qual ident M.T
+  file t.fpp

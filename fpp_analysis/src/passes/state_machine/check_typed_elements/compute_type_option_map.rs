@@ -49,12 +49,7 @@ impl SmTypedElementAnalyzer for ComputeTypeOptionMap<'_> {
         };
         let soc = StateOrChoice::Choice(sym);
         let node = TgNode { soc };
-        let arcs: Vec<_> = sma
-            .reverse_transition_graph
-            .arc_map
-            .get(&node)
-            .map(|set| set.iter().cloned().collect())
-            .unwrap_or_default();
+        let arcs = sma.reverse_transition_graph.arcs(&node);
         match arcs.split_first() {
             None => {
                 // Handle the case where no arc comes into J.

@@ -285,6 +285,7 @@ fpp_python_macros::fpp_sem_bindings! {
             get_end_node -> ref entity(TransitionGraphNode),
             get_start_node -> entity(TransitionGraphNode),
             get_typed_element -> union(StateMachineTypedElement),
+            scala_hash -> usize,
             show_kind -> ref str,
             show_transition -> str,
         }
@@ -1122,6 +1123,7 @@ fpp_python_macros::fpp_sem_bindings! {
             add_arc(arc: union(TransitionGraphArc)) -> entity(TransitionGraph),
             add_node(node: entity(TransitionGraphNode)) -> entity(TransitionGraph),
             add_reverse_arc(arc: union(TransitionGraphArc)) -> entity(TransitionGraph),
+            arcs(node: ref entity(TransitionGraphNode)) -> list(union(TransitionGraphArc)),
             get_reverse_graph -> entity(TransitionGraph),
             nodes -> list(entity(TransitionGraphNode)),
         }

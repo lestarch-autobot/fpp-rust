@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s4.fpp:12.27
+array T1 = [2] U32 format "{} {}"
+                          ^
+error: invalid format string: too many replacement fields

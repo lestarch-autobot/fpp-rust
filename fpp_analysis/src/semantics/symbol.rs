@@ -99,9 +99,7 @@ impl Symbol {
             Symbol::EnumType(d) => definition("Enum", annotated_node(&**d)),
             Symbol::EnumConstant(d) => definition("EnumConstant", annotated_node(&**d)),
             Symbol::Interface(d) => definition("Interface", annotated_node(&**d)),
-            Symbol::Module(d) => {
-                definition("Module", d.node_id.reference_id().map_or(0, |id| id as i32))
-            }
+            Symbol::Module(d) => definition("Module", fpp_ast::scala_hash::reference_id(d.node_id)),
             Symbol::Port(d) => definition("Port", annotated_node(&**d)),
             Symbol::StateMachine(d) => definition("StateMachine", annotated_node(&**d)),
             Symbol::StructType(d) => definition("Struct", annotated_node(&**d)),

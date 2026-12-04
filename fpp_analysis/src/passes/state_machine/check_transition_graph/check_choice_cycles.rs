@@ -56,12 +56,7 @@ impl CheckChoiceCycles {
         s1.path_set.insert(c.clone());
         let soc = StateOrChoice::Choice(c.clone());
         let node = TgNode { soc };
-        let arcs: Vec<TgArc> = sma
-            .transition_graph
-            .arc_map
-            .get(&node)
-            .map(|set| set.iter().cloned().collect())
-            .unwrap_or_default();
+        let arcs: Vec<TgArc> = sma.transition_graph.arcs(&node);
         let mut s = s1;
         for a in arcs {
             if let StateOrChoice::Choice(c1) = &a.get_end_node().soc {

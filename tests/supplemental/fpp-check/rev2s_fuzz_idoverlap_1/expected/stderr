@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/idoverlap_1.fpp:3.1
+passive component C { event port eventOut
+^
+error: component with event specifiers must have text event port

@@ -14,15 +14,15 @@ all                      894      199    1093
 
 supplemental tests      real  vacuous   total
 fpp                       70        7      77
-fpp-check                288       35     335
+fpp-check                329       37     378
 fpp-depend                38        0      38
 fpp-filenames             17        4      21
 fpp-from-xml             492        6     509
 fpp-locate-defs           18        2      20
 fpp-locate-uses           21        1      22
-fpp-syntax               151       21     173
-fpp-to-cpp               604       17     626
-fpp-to-dict               81       10      91
+fpp-syntax               152       21     174
+fpp-to-cpp               608       17     630
+fpp-to-dict               93       10     103
 fpp-to-fpp                19        0      19
 fpp-to-layout             26        1      27
-all                     1825      104    1958
+all                     1883      106    2018

@@ -21,6 +21,16 @@ pub trait ScalaHash {
     fn scala_hash(&self) -> i32;
 }
 
+/// The identifier of `node` in the reference (`AstNode.id`), which every
+/// hash of a node covers. Each node that the reference creates has one; a
+/// node without one is an internal error, which the tools report as such.
+pub fn reference_id(node: fpp_core::Node) -> i32 {
+    let id = node
+        .reference_id()
+        .expect("a node that the reference hashes has an identifier");
+    id as i32
+}
+
 /// The hash of the `AstNode` that holds `data`
 pub fn node<T: ScalaHash + AstNode>(data: &T) -> i32 {
     node_hash(data.id(), data.scala_hash())
@@ -29,10 +39,8 @@ pub fn node<T: ScalaHash + AstNode>(data: &T) -> i32 {
 /// The hash of the `AstNode` with the identity `node` whose data hashes to
 /// `data`: `AstNode(data, id)`
 fn node_hash(node: fpp_core::Node, data: i32) -> i32 {
-    let id = node
-        .reference_id()
-        .expect("internal error: a node of the reference has an identifier");
-    let hash = product_hash("AstNode", &[data, id as i32]);
+    let id = reference_id(node);
+    let hash = product_hash("AstNode", &[data, id]);
     TRACE.with_borrow_mut(|trace| {
         if let Some(trace) = trace {
             trace.push(NodeHash { id, hash, data });
@@ -44,7 +52,7 @@ fn node_hash(node: fpp_core::Node, data: i32) -> i32 {
 /// The hashes of a node of the reference
 pub struct NodeHash {
     /// The identifier of the node
-    pub id: usize,
+    pub id: i32,
     /// The hash of the node
     pub hash: i32,
     /// The hash of the data of the node

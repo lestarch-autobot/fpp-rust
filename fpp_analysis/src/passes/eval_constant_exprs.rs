@@ -629,7 +629,13 @@ impl<'p, 'ast> TypeVisitor for FinalizeType<'p, 'ast> {
     fn struct_(&self, a: &mut Analysis, t: &Arc<StructType>) -> ControlFlow<()> {
         let node = t.node.clone();
         self.0.visit_def_struct(a, &node)?;
-        for (_, t1) in &t.anon_struct.members {
+        // The reference iterates over `anonStruct.members`, a
+        // `Map[Name, Type]` (EvalConstantExprs.scala, FinalizeType.struct)
+        let members = fpp_scala::collections::collection_order(
+            t.anon_struct.members.iter().collect(),
+            |(name, _)| fpp_scala::hash::string_hash(name),
+        );
+        for (_, t1) in members {
             self.finalize_if_needed(a, t1)?;
         }
         FinalizeTypeDefs::new().visit_def_struct(a, &node)

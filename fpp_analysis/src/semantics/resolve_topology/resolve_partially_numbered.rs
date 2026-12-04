@@ -8,7 +8,7 @@ use crate::semantics::{
     Topology, TopologyPort,
 };
 use fpp_core::Span;
-use fpp_scala::collections::{collection_order, string_map_values};
+use fpp_scala::collections::{Collection, collection_order, string_map_values};
 use fpp_scala::hash::{case_object_hash, string_hash};
 use indexmap::{IndexMap, IndexSet};
 use std::collections::{BTreeMap, VecDeque};
@@ -63,13 +63,22 @@ fn check_pattern_instances(t: &Topology, pattern: &ConnectionPattern) -> Semanti
 
 /// Compute the transitively imported topologies
 fn compute_transitive_imports(a: &Analysis, t: &mut Topology) {
-    let mut tis: IndexSet<Symbol> = IndexSet::default();
+    // The reference folds `tis.union(t.transitiveImportSet) + ts` over the
+    // imported topologies (ResolvePartiallyNumbered.scala)
+    let set_of = |symbols: &IndexSet<Symbol>| {
+        let mut set = Collection::new();
+        for symbol in symbols {
+            set.insert(symbol.clone(), symbol.scala_hash());
+        }
+        set
+    };
+    let mut tis = Collection::new();
     for ts in t.get_imported_topology_symbols(a) {
-        let imported = &a.topology_map[&ts];
-        tis.extend(imported.transitive_import_set.iter().cloned());
-        tis.insert(ts);
+        tis.concat_set(set_of(&a.topology_map[&ts].transitive_import_set));
+        let hash = ts.scala_hash();
+        tis.insert(ts, hash);
     }
-    t.transitive_import_set = tis;
+    t.transitive_import_set = tis.into_ordered().into_iter().collect();
 }
 
 /// Resolve the connection patterns of t
@@ -113,7 +122,7 @@ fn resolve_imported_connections(a: &Analysis, t: &mut Topology) {
     };
     // Import connections from transitively imported topologies
     let symbols: Vec<Symbol> = t.transitive_import_set.iter().cloned().collect();
-    for s in collection_order(symbols, Symbol::scala_hash) {
+    for s in symbols {
         let graphs = &a.topology_map[&s].local_connection_map;
         for (name, cs) in collection_order(graphs.iter().collect(), |(name, _)| string_hash(name)) {
             for c in cs {

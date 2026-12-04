@@ -86,7 +86,7 @@ impl ImpliedUse {
                 string_hash(self.name.base()),
             ],
         );
-        let id = self.id.reference_id().map_or(0, |id| id as i32);
+        let id = fpp_ast::scala_hash::reference_id(self.id);
         product_hash(
             "ImpliedUse",
             &[name, id, strings(&mut self.annotations.iter())],

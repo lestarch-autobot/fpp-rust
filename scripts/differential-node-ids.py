@@ -2,9 +2,11 @@
 """Differential test of the node identifiers and structural hashes that the
 order of the Scala hash collections depends on.
 
-usage: scripts/differential-node-ids.py [--jobs N] [--every N] [--allow-locations] <dir or file> ...
+usage: scripts/differential-node-ids.py [--jobs N] [--every N [--offset K]] [--allow-locations] <dir or file> ...
 
-For every `.fpp` file found, two oracles that run inside the reference (Scala)
+For every `.fpp` file found, and for the files of every directory that holds
+several taken together in both orders (the identifiers count across the files
+of a command line), two oracles that run inside the reference (Scala)
 implementation are compared with the examples of the `fpp` crate that print
 the same from fpp-rust:
 
@@ -13,12 +15,14 @@ the same from fpp-rust:
   ast-hashes  AstHashes.java  the Scala hash code of every syntax node and of
                               its data (fpp_ast/src/scala_hash.rs)
 
-A file that either implementation rejects is skipped for that comparison (the
-conformance suites compare the errors). The files that differ are printed; the
-exit status is 1 if there are any. With `--allow-locations`, a file whose
-identifiers agree and whose locations differ is reported but is not a failure
-(STATUS.md: the node of a qualifier of several parts). `--every N` takes one
-file in N: each file costs two starts of the JVM.
+An input that both implementations reject is compared up to the error and
+counted as rejected; one that only one of them rejects differs. The inputs
+that differ are printed; the exit status is 1 if there are any, or if there
+is no input. With `--allow-locations`, an input whose identifiers
+agree and whose locations differ is reported but is not a failure (STATUS.md:
+the node of a qualifier of several parts). `--every N` takes one input in N,
+starting at the input `--offset K`: each costs two starts of the JVM, and a
+caller that varies the offset covers every input over N runs.
 
 The oracles are compiled into target/oracle with `javac` and the examples are
 built with cargo. Environment: FPP_REFERENCE_BIN (default target/reference/bin)
@@ -65,25 +69,29 @@ def build():
 
 
 def run(command, cwd):
-    """The sorted output lines of a command, or None if it failed"""
+    """Whether a command succeeded, and its sorted output lines"""
     env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
     done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
-    return sorted(done.stdout.splitlines()) if done.returncode == 0 else None
+    return done.returncode == 0, sorted(done.stdout.splitlines())
 
 
-def compare(path):
-    """The result of each comparison on one file: same, skipped, locations or differs"""
+def compare(files):
+    """The result of each comparison on the files of one command line: same,
+    rejected, locations or differs"""
     classpath = f"{REFERENCE_BIN / 'fpp.jar'}:{ORACLE_CLASSES}"
+    cwd, names = files[0].parent, [path.name for path in files]
     results = {}
     for example, oracle in COMPARISONS.items():
-        reference = run([java_tool("java"), "-cp", classpath, oracle, path.name], path.parent)
-        rust = run([str(EXAMPLES / example), path.name], path.parent)
-        if reference is None or rust is None:
-            results[example] = "skipped"
+        accepted, reference = run([java_tool("java"), "-cp", classpath, oracle, *names], cwd)
+        rust_accepted, rust = run([str(EXAMPLES / example), *names], cwd)
+        # A rejected input is compared too: the nodes up to the error
+        same = "same" if accepted else "rejected"
+        if accepted != rust_accepted:
+            results[example] = "differs"
         elif example == "ast-hashes":
             # The oracle names the class of the data after the two hashes
             reference = [" ".join(line.split(" ")[:3]) for line in reference]
-            results[example] = "same" if reference == rust else "differs"
+            results[example] = same if reference == rust else "differs"
         else:
             # The reference prints every identifier it allocated; fpp-rust
             # prints those of the nodes it kept
@@ -91,12 +99,29 @@ def compare(path):
             extra = [line for line in rust if line not in reference]
             identifiers = {line.split(" ", 1)[0] for line in reference}
             if not extra:
-                results[example] = "same"
+                results[example] = same
             elif all(line.split(" ", 1)[0] in identifiers for line in extra):
                 results[example] = "locations"
             else:
                 results[example] = "differs"
-    return path, results
+    return files, results
+
+
+def inputs(paths):
+    """The command lines to compare: each file alone, then the files of each
+    directory that has two to eight of them, in both orders"""
+    files = []
+    for path in paths:
+        path = path.resolve()
+        files += sorted(path.rglob("*.fpp")) if path.is_dir() else [path]
+    lines = [[path] for path in files]
+    directories = {}
+    for path in files:
+        directories.setdefault(path.parent, []).append(path)
+    for group in directories.values():
+        if 2 <= len(group) <= 8:
+            lines += [group, group[::-1]]
+    return lines
 
 
 def main():
@@ -105,26 +130,26 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--allow-locations", action="store_true")
     parser.add_argument("--every", type=int, default=1)
+    parser.add_argument("--offset", type=int, default=0)
     args = parser.parse_args()
     build()
-    files = []
-    for path in args.paths:
-        path = path.resolve()
-        files += sorted(path.rglob("*.fpp")) if path.is_dir() else [path]
-    files = files[:: args.every]
+    lines = inputs(args.paths)[args.offset % args.every :: args.every]
     counts = {example: {} for example in COMPARISONS}
     failed = False
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        for path, results in pool.map(compare, files):
+        for files, results in pool.map(compare, lines):
             for example, result in results.items():
                 counts[example][result] = counts[example].get(result, 0) + 1
                 if result in ("differs", "locations"):
-                    print(f"{example}: {result}: {path}")
+                    print(f"{example}: {result}: {' '.join(str(path) for path in files)}")
                 if result == "differs" or (result == "locations" and not args.allow_locations):
                     failed = True
     for example, count in counts.items():
         summary = ", ".join(f"{n} {result}" for result, n in sorted(count.items()))
-        print(f"{example}: {len(files)} files: {summary}")
+        print(f"{example}: {len(lines)} inputs: {summary}")
+        if not lines:
+            print(f"{example}: no input was compared")
+            failed = True
     sys.exit(1 if failed else 0)
 
 

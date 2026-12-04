@@ -90,7 +90,7 @@ a run (`fpp_core::run`).
 | `fpp_errors` | Rich (snippet) diagnostic rendering for the developer tools | fpp-tools |
 | `fpp_fs`, `fpp_util`, `fpp_macros` | File reading for includes, helpers, derive macros | fpp-tools |
 | `fpp_lsp_parser`, `fpp_format`, `fpp_query`, `fpp_diagram`, `fpp_lsp_server`, `fpp_python*`, `editors/` | Developer tools: lossless parser, formatter, query, diagrams, language server, Python bindings, editor plugins | fpp-tools |
-| `fpp_scala` | Scala compatibility: the hash codes of the Scala runtime (MurmurHash3 products, strings, lists, options, big integers, doubles) and the iteration order of its immutable sets and maps (`Set1`..`Set4`, CHAMP tries). `fpp_ast::scala_hash` and `fpp_analysis::semantics::scala_hash` hash the syntax tree and the semantic objects with it; a site that iterates such a collection in the reference cites the Scala site. | new |
+| `fpp_scala` | Scala compatibility: the hash codes of the Scala runtime (MurmurHash3 products, strings, lists, options, big integers, doubles) and the iteration order of its immutable sets and maps (`Set1`..`Set4`, CHAMP tries). `fpp_ast::scala_hash` and `fpp_analysis::semantics::scala_hash` hash the syntax tree and the semantic objects with it; a site that iterates such a collection in the reference cites the Scala site, and [docs/SCALA-COLLECTIONS.md](docs/SCALA-COLLECTIONS.md) lists every such site of the reference with its handling. | new |
 | `fpp_codegen` | Shared code-generation infrastructure: `Line`, indentation, line utilities | new |
 | `fpp_fpp_writer` | AST dump (`ast_writer`), FPP source writer (`fpp_writer`), location-specifier writer | new |
 | `fpp_cpp_writer` | C++ generator | new (shared writer layer; generators in progress) |

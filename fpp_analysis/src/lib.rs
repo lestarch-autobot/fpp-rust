@@ -223,7 +223,7 @@ pub mod semantics {
     pub use param::*;
 
     mod record;
-    mod scala_hash;
+    pub(crate) mod scala_hash;
     pub use record::*;
     pub use scala_hash::big_int_scala_hash;
 

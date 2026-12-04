@@ -40,8 +40,8 @@ impl CheckTopologyInstances {
         a.topology = prev;
         result?;
         // Resolve topologies directly imported by top, updating a
-        let tops: Vec<Symbol> = top.direct_topologies.keys().cloned().collect();
-        for symbol in tops {
+        // in the order of the Scala `Map` `directTopologies`
+        for (symbol, _) in Topology::in_map_order(&top.direct_topologies) {
             let Symbol::Topology(def) = symbol else {
                 unreachable!("a directly imported topology has a topology symbol");
             };

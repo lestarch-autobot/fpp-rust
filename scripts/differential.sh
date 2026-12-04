@@ -93,20 +93,26 @@ do
   shift
 done
 
+# Both runs start from one snapshot of the current directory: a file that
+# another process changes meanwhile (the output of a concurrent run of this
+# script, say) is then the same for both.
+mkdir "$work/snapshot"
+if ! cp -R -P "$here/." "$work/snapshot"
+then
+  echo "error: cannot copy $here" 1>&2
+  rm -rf "$work"
+  exit 2
+fi
+
 # run <name> <bin-dir> <arguments ...>: run the tool in a copy of the
-# current directory at $copy and record its results in $work/<name>.
+# snapshot at $copy and record its results in $work/<name>.
 run()
 {
   name=$1
   bin=$2
   shift 2
   mkdir -p "$work/$name" "$copy"
-  if ! cp -R -P "$here/." "$copy"
-  then
-    echo "error: cannot copy $here" 1>&2
-    rm -rf "$work"
-    exit 2
-  fi
+  cp -R -P "$work/snapshot/." "$copy"
   (cd "$copy" && "$bin/$tool" "$@" < "$work/stdin" > "$work/$name/stdout.raw" 2> "$work/$name/stderr.raw")
   echo $? > "$work/$name/status"
   for stream in stdout stderr
@@ -119,6 +125,7 @@ run()
 
 run reference "$reference_bin" "$@"
 run rust "$rust_bin" "$@"
+rm -rf "$work/snapshot"
 
 if diff -r --no-dereference "$work/reference" "$work/rust"
 then

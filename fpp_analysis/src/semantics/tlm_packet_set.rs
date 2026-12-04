@@ -72,8 +72,11 @@ impl TlmPacketSet {
 
     /// Gets the used ID location map for the packet set
     pub fn get_used_id_location_map(&self) -> HashMap<TlmChannelId, Span> {
-        self.packet_map
-            .values()
+        // The reference builds the map from `packetMap.values`, a
+        // `Map[TlmPacket.Id, TlmPacket]`: the last packet that uses a
+        // channel gives its location (TlmPacketSet.scala)
+        crate::semantics::scala_hash::big_int_map_values(&self.packet_map)
+            .into_iter()
             .flat_map(|p| {
                 p.member_location_map
                     .iter()

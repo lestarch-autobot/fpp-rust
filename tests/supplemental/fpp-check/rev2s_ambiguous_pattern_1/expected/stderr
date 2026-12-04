@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a1.fpp:14.34
+ health connections instance h { c } }
+                                 ^
+error: ambiguous pattern: instance c has ping output ports AaBBAa, BBBB, BBAa

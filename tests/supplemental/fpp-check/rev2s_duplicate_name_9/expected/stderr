@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/d9.fpp:15.3
+  sync command N5 opcode 119
+  ^
+error: duplicate command name N5
+previous occurrence is here:
+[ local path prefix ]/d9.fpp:20.3
+  sync command N5 opcode 48
+  ^
