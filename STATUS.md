@@ -345,6 +345,16 @@ when the address space is limited (`ulimit -v`); 500 levels fit in the stack of
 a main thread. The separate parser of the LSP server (`fpp_lsp_parser`) has no
 such bound yet.
 
+The 129 `adv2_*` tests are the command lines of the second review that were
+not shipped yet (45 of its 178 were), again with expected output from the Scala
+tools. The 4 that fail need a tool that is not implemented yet:
+`fpp-from-xml/adv2_missing_xml` and
+`fpp-syntax/adv2_{a_colon_1,a_eq_1,long_ast_eq_true_ok_fpp}`.
+Not shipped: `link.fpp` and `subl/ok.fpp` (symbolic links), `~/nonexistent.fpp`
+and `//tmp/../nonexistent/x.fpp` (paths outside the test directory), and the
+generated inputs of `gen_large.py`: the nested ones overflow the JVM stack of
+the reference, the others are several megabytes.
+
 ### Command-line layer (foundation)
 
 - `fpp::scopt` reproduces the scopt behavior that the differential CLI check

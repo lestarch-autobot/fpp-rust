@@ -199,6 +199,10 @@ fpp-to-layout/top_pattern/param_list/pattern_param_list failing silent
 fpp-to-layout/top_pattern/telemetry/pattern_telemetry failing silent
 fpp-to-layout/top_pattern/telemetry_list/pattern_telemetry_list failing silent
 fpp-to-layout/top_pattern/time_list/pattern_time_list failing silent
+supplemental/fpp-check/adv2_dash_dash_fpp_2 silent
+supplemental/fpp-check/adv2_noeol_fpp silent
+supplemental/fpp-check/adv2_ok_fpp silent
+supplemental/fpp-check/adv2_sp_ace_o_k_fpp silent
 supplemental/fpp-check/adv_bad_escape_fpp silent
 supplemental/fpp-check/adv_comment_only_fpp silent
 supplemental/fpp-check/adv_dash silent
@@ -210,9 +214,16 @@ supplemental/fpp-check/adv_empty_fpp silent
 supplemental/fpp-check/adv_no_arguments_stdin_ok silent
 supplemental/fpp-check/adv_topo_fpp silent
 supplemental/fpp-check/stdin_ok silent
+supplemental/fpp-filenames/adv2_long_template_eq_x silent
+supplemental/fpp-filenames/adv2_t_eq_1 silent
 supplemental/fpp-filenames/adv_at silent
 supplemental/fpp-filenames/adv_ta silent
+supplemental/fpp-locate-defs/adv2_d_h silent
 supplemental/fpp-locate-defs/stdin silent
+supplemental/fpp-locate-uses/adv2_i_comma silent
+supplemental/fpp-syntax/adv2_a_colon_1 silent
+supplemental/fpp-syntax/adv2_a_eq_1 silent
+supplemental/fpp-syntax/adv2_e_eq_ok_fpp silent
 supplemental/fpp-syntax/adv_a_colon silent
 supplemental/fpp-syntax/adv_dev_null silent
 supplemental/fpp-syntax/adv_dup_fpp silent
@@ -232,6 +243,13 @@ supplemental/fpp-syntax/adv_ok_fpp_ok_fpp silent
 supplemental/fpp-to-cpp/adv_g_x silent
 supplemental/fpp-to-cpp/adv_p_empty silent
 supplemental/fpp-to-cpp/adv_ta silent
+supplemental/fpp-to-dict/adv2_l_a_colon_b_colon_c_ok_fpp silent
+supplemental/fpp-to-dict/adv2_l_a_colon_b_comma_c_ok_fpp silent
+supplemental/fpp-to-dict/adv2_l_a_colon_ok_fpp silent
+supplemental/fpp-to-dict/adv2_l_a_ok_fpp silent
+supplemental/fpp-to-dict/adv2_l_colon_b_ok_fpp silent
+supplemental/fpp-to-dict/adv2_l_empty_ok_fpp silent
+supplemental/fpp-to-dict/adv2_l_eq_a_colon_b_ok_fpp silent
 supplemental/fpp-to-dict/no_topology silent
 supplemental/fpp-to-dict/review_stdin_empty silent
 supplemental/fpp-to-layout/no_topology silent
