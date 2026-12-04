@@ -43,13 +43,70 @@ impl Default for FormatOptions {
 /// Errors that can occur during formatting
 #[derive(Debug)]
 pub enum FormatError {
-    /// Parse errors occurred while parsing the input
-    ParseError(Vec<SyntaxError>),
+    /// The input has a syntax error; nothing was formatted
+    ParseError(SyntaxFailure),
     /// I/O error occurred while reading or writing files
     IoError(io::Error),
     /// An `include` cycle was detected while formatting recursively. The vector
     /// is the include chain, ending with the file that closes the cycle.
     IncludeCycle(Vec<PathBuf>),
+}
+
+impl FormatError {
+    /// Name the file of a syntax error that was found in text read from `path`
+    pub fn in_file(self, path: &Path) -> Self {
+        match self {
+            FormatError::ParseError(failure) => FormatError::ParseError(failure.in_file(path)),
+            other => other,
+        }
+    }
+}
+
+/// The first syntax error of an input, located as the compiler tools locate
+/// errors: file, `line.column` (columns count UTF-16 code units), the source
+/// line and a caret under the column.
+///
+/// The errors after the first are not reported: they come from the recovery
+/// of the parser, and `fpp-check` stops at the first one as well.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyntaxFailure {
+    /// The message of the error, e.g. `expression expected`
+    pub message: String,
+    /// The byte offset of the error in the input
+    pub offset: usize,
+    file: Option<PathBuf>,
+    text: String,
+    at_end: bool,
+}
+
+impl SyntaxFailure {
+    /// The first of `errors`, found in `text`; `None` if there is none
+    pub(crate) fn first(text: &str, errors: &[SyntaxError]) -> Option<Self> {
+        let error = errors.first()?;
+        Some(SyntaxFailure {
+            message: error.to_string(),
+            offset: error.range().start().into(),
+            file: None,
+            text: text.to_string(),
+            at_end: error.range().is_empty(),
+        })
+    }
+
+    fn in_file(mut self, path: &Path) -> Self {
+        self.file = Some(path.canonicalize().unwrap_or_else(|_| path.to_path_buf()));
+        self
+    }
+}
+
+impl std::fmt::Display for SyntaxFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let file = match &self.file {
+            Some(path) => path.display().to_string(),
+            None => "stdin".to_string(),
+        };
+        let location = fpp_core::reference_location_in(&file, &self.text, self.offset, self.at_end);
+        write!(f, "{location}\nerror: {}", self.message)
+    }
 }
 
 impl From<io::Error> for FormatError {
@@ -61,13 +118,7 @@ impl From<io::Error> for FormatError {
 impl std::fmt::Display for FormatError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            FormatError::ParseError(errors) => {
-                write!(f, "Parse errors: ")?;
-                for err in errors {
-                    write!(f, "{}, ", err)?;
-                }
-                Ok(())
-            }
+            FormatError::ParseError(failure) => write!(f, "{failure}"),
             FormatError::IoError(err) => write!(f, "I/O error: {}", err),
             FormatError::IncludeCycle(chain) => {
                 write!(f, "include cycle detected: ")?;
@@ -99,9 +150,8 @@ pub fn format_text(
     let parse = parse(text, entry);
 
     // Check for parse errors - fail if the input cannot be parsed
-    let errors = parse.errors();
-    if !errors.is_empty() {
-        return Err(FormatError::ParseError(errors));
+    if let Some(failure) = SyntaxFailure::first(text, &parse.errors()) {
+        return Err(FormatError::ParseError(failure));
     }
 
     // Get the syntax tree root
@@ -133,7 +183,7 @@ pub(crate) fn restore_line_endings(original: &str, formatted: String) -> String 
 /// modifying the original file.
 pub fn format_file(path: &Path, entry: TopEntryPoint) -> Result<String, FormatError> {
     let text = fs::read_to_string(path)?;
-    format_text(&text, entry, FormatOptions::default())
+    format_text(&text, entry, FormatOptions::default()).map_err(|error| error.in_file(path))
 }
 
 #[cfg(test)]

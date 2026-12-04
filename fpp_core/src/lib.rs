@@ -10,6 +10,7 @@ mod span;
 pub mod stack;
 
 pub use line_index::{LineCol, LineIndex, TextRange, TextSize, WideEncoding, WideLineCol};
+pub use reference_location::reference_location_in;
 
 pub use context::*;
 pub use diagnostic::*;

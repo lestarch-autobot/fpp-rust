@@ -71,6 +71,19 @@ impl SpanData {
     }
 }
 
+/// The location of the byte offset `start` of `content`, a file that shows as
+/// `uri`, as [`SpanData::reference_location`] renders it. For tools that have
+/// the text of a file but no span in the compiler context. `at_end` says that
+/// the location is the end of the input rather than a character of it.
+pub fn reference_location_in(uri: &str, content: &str, start: usize, at_end: bool) -> String {
+    let start = start.min(content.len());
+    if at_end && start == content.len() {
+        return format!("{uri}: end of input");
+    }
+    let (line, column, text, padding) = position(content, start, false);
+    format!("{uri}:{line}.{column}\n{text}\n{padding}^")
+}
+
 /// The position of the byte offset `start` of `content` as the JVM sees it:
 /// the one-based line and column, the text of the line, and the padding that
 /// puts a caret under the column. Lines end at `\n` only, so the text keeps a
