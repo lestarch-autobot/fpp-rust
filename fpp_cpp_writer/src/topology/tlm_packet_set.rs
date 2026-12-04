@@ -274,11 +274,11 @@ impl Context<'_, '_> {
     }
 
     fn write_omitted_entry_array(&self) -> Vec<Line> {
-        // The reference iterates over a hash set of channel entries here. The
-        // hash of an entry covers the AST node identifiers of its component,
-        // so with more than four omitted channels, the order of those with
-        // equal names cannot be reproduced; they stay in the order of the
-        // omitted list, which is the order of the reference up to four.
+        // The reference sorts a hash set of channel entries by name. Up to
+        // four entries, the set keeps the order of the omitted list. Beyond
+        // that, the order of entries with equal names follows hashes over
+        // the AST node identifiers of the reference parser, which are not
+        // reproduced (see STATUS.md); they stay in the order of the list.
         let mut entries: Vec<&TlmChannelEntry> = self
             .tps
             .omitted_id_set

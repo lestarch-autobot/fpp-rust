@@ -192,14 +192,34 @@ Reference behavior that looks wrong and is matched on purpose:
   merged in, the generated `*StateMachineAc`, `*TopologyAc` and
   `*TlmPacketsAc` files of every reference test and of the F Prime models
   (`Svc`, `Ref`) are identical to the reference.
-- Known difference: the array `omittedArray` of a telemetry packet set. The
-  reference sorts a hash set of channel entries by channel name. The hash of
-  an entry covers the whole definition of its component instance, so for more
-  than four omitted channels, the order of channels with the same name in
-  different instances is not reproduced; they are written in the order of the
-  `omit` list. The supplemental test `fpp-to-cpp/topology_omitted_order`
-  records the reference output and is not in the baseline. `Ref` (93 omitted
-  channels, no equal names in the list) is identical.
+- Known difference: the array `omittedArray` of a telemetry packet set, when
+  more than four channels are omitted and the same channel name is omitted
+  in several instances. The reference sorts a hash set of
+  `Dictionary.TlmChannelEntry` by channel name, so equal names keep the
+  iteration order of the set. The hash of an entry is the structural hash of
+  its component instance and channel: the semantic `Component`, the AST of
+  the component definition, and every `AstNode.id` in them. The identifiers
+  count every node the parser combinators allocate, including those of
+  abandoned parses (the last element of a sequence is parsed three times),
+  across all files in command-line order. Appending an unrelated constant
+  to an imported file therefore changes the reference order
+  (`fpp-to-cpp/topology_omitted_order` and `topology_omitted_order_shifted`
+  differ by one constant). These two supplemental tests record the reference
+  output and are not in the baseline; fpp-rust writes equal names in the
+  order of the `omit` list. Up to four omitted channels
+  (`topology_omitted_four_repeated`), distinct names
+  (`topology_omitted_unique_names`), and `Ref` (93 omitted channels, no
+  equal names) are identical. Reproducing the rest needs the node
+  identifiers of the Scala parser and the hash of every case class reachable
+  from a component instance; `scripts/scala-oracle` prints both from the
+  reference jar, to check a port against.
+- Wider differential of `fpp-to-cpp` (units C1, C2 and C3 merged locally):
+  every `.fpp` file of the reference test tree on its own (1124 runs, 365
+  successful, 1945 files) and nasa/fprime `devel` at 83221ba per directory
+  (334 files, 190 runs, 1382 files). Exit status and generated files are
+  identical in every run, standard output and error in every F Prime run;
+  159 failing runs of the test tree differ in the text of analysis and
+  syntax errors only (units A and B).
 
 ### Components (unit C2)
 

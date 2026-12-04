@@ -1192,6 +1192,8 @@ supplemental/fpp-to-cpp/component_unit_test_duplicate
 supplemental/fpp-to-cpp/component_unit_test_duplicate_autocode
 supplemental/fpp-to-cpp/help
 supplemental/fpp-to-cpp/topologies
+supplemental/fpp-to-cpp/topology_omitted_four_repeated
+supplemental/fpp-to-cpp/topology_omitted_unique_names
 supplemental/fpp-to-cpp/unknown_option
 supplemental/fpp-to-dict/adv_f_1_f_2
 supplemental/fpp-to-dict/adv_l
