@@ -5,7 +5,7 @@
 //! implementation. A tool is a [`Tool`] value: its name, its command-line
 //! specification and the function that does the work.
 
-use crate::reference_emitter::{ReferenceEmitter, render_message};
+use crate::reference_emitter::{ReferenceEmitter, error_reported, render_message};
 use crate::scopt::{Matches, Parsed, Parser};
 use fpp_ast::TransUnit;
 use fpp_core::{File, SourceFile};
@@ -102,10 +102,12 @@ fn cannot_open(name: &str) -> ToolError {
 }
 
 /// Convert the outcome of a compiler pass, which has reported its errors as
-/// diagnostics, to a tool result.
+/// diagnostics, to a tool result. A pass that reported an error and carried
+/// on has failed too: the tool must not act on its result.
 pub fn check(flow: std::ops::ControlFlow<()>) -> ToolResult {
-    match flow {
-        std::ops::ControlFlow::Continue(()) => Ok(()),
-        std::ops::ControlFlow::Break(()) => Err(ToolError::Reported),
+    if flow.is_break() || error_reported() {
+        Err(ToolError::Reported)
+    } else {
+        Ok(())
     }
 }

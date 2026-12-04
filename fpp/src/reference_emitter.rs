@@ -24,6 +24,20 @@ use fpp_core::{
     SpanData,
 };
 
+thread_local! {
+    /// Whether a compilation on this thread has reported an error.
+    static ERROR_REPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the compilation has reported an error so far.
+///
+/// The analysis passes are shared with the developer tools, so some of them
+/// report an error and carry on. A tool asks here before it acts on the
+/// result of a pass: the reference tools stop at the first error.
+pub fn error_reported() -> bool {
+    ERROR_REPORTED.with(std::cell::Cell::get)
+}
+
 /// Collects the first error of a compilation, rendered in the reference format.
 #[derive(Debug)]
 pub struct ReferenceEmitter {
@@ -34,6 +48,7 @@ pub struct ReferenceEmitter {
 impl ReferenceEmitter {
     /// Create an emitter for the tool named `tool`.
     pub fn new(tool: &'static str) -> ReferenceEmitter {
+        ERROR_REPORTED.with(|reported| reported.set(false));
         ReferenceEmitter {
             tool,
             first_error: None,
@@ -50,6 +65,7 @@ impl DiagnosticEmitter for &mut ReferenceEmitter {
     fn emit(&mut self, diagnostic: DiagnosticData) {
         if diagnostic.level == Level::Error && self.first_error.is_none() {
             self.first_error = Some(render(self.tool, &diagnostic));
+            ERROR_REPORTED.with(|reported| reported.set(true));
         }
     }
 }
