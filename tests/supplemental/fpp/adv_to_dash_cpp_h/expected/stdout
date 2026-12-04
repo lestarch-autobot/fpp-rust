@@ -1,0 +1,16 @@
+fpp-to-cpp v4.0.0a2-9-g55fe3cc69
+Usage: fpp-to-cpp [options] [file ...]
+
+  -h, --help               print this message and exit
+  -a, --auto-test-helpers  enable automatic generation of test helper code
+  -d, --directory <dir>    output directory
+  -i, --imports <file1>,<file2>...
+                           files to import
+  -g, --guard-prefix <prefix>
+                           prefix for generated include guards
+  -n, --names <file>       write names of generated files to <file>
+  -p, --path-prefixes <prefix1>,<prefix2>...
+                           prefixes to delete from generated file paths
+  -t, --template           emit template code
+  -u, --unit-test          emit unit test code
+  file ...                 files to translate

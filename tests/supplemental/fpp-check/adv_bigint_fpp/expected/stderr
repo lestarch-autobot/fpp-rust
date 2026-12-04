@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/bigint.fpp:2.18
+constant b = a + c
+                 ^
+error: symbol c is not defined
+note: looking for a constant here

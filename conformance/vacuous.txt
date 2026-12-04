@@ -199,7 +199,44 @@ fpp-to-layout/top_pattern/param_list/pattern_param_list failing silent
 fpp-to-layout/top_pattern/telemetry/pattern_telemetry failing silent
 fpp-to-layout/top_pattern/telemetry_list/pattern_telemetry_list failing silent
 fpp-to-layout/top_pattern/time_list/pattern_time_list failing silent
+supplemental/fpp-check/adv_bad_escape_fpp silent
+supplemental/fpp-check/adv_comment_only_fpp silent
+supplemental/fpp-check/adv_dash silent
+supplemental/fpp-check/adv_dash_dash silent
+supplemental/fpp-check/adv_dash_dash_ok_fpp silent
+supplemental/fpp-check/adv_dash_ok_fpp_dash silent
+supplemental/fpp-check/adv_dash_stdin_ok silent
+supplemental/fpp-check/adv_empty_fpp silent
+supplemental/fpp-check/adv_no_arguments_stdin_ok silent
+supplemental/fpp-check/adv_topo_fpp silent
 supplemental/fpp-check/stdin_ok silent
+supplemental/fpp-filenames/adv_at silent
+supplemental/fpp-filenames/adv_ta silent
+supplemental/fpp-syntax/adv_a_colon silent
+supplemental/fpp-syntax/adv_dev_null silent
+supplemental/fpp-syntax/adv_dup_fpp silent
+supplemental/fpp-syntax/adv_e_colon_1_ok_fpp silent
+supplemental/fpp-syntax/adv_e_eq_true_ok_fpp silent
+supplemental/fpp-syntax/adv_e_inc_bad_fpp silent
+supplemental/fpp-syntax/adv_e_inc_chain_fpp silent
+supplemental/fpp-syntax/adv_ea_eq_1 silent
+supplemental/fpp-syntax/adv_linecont_fpp silent
+supplemental/fpp-syntax/adv_long_expand_eq_false_ok_fpp silent
+supplemental/fpp-syntax/adv_no_arguments_stdin_err silent
+supplemental/fpp-syntax/adv_no_arguments_stdin_ok silent
+supplemental/fpp-syntax/adv_ok_fpp silent
+supplemental/fpp-syntax/adv_ok_fpp_2 silent
+supplemental/fpp-syntax/adv_ok_fpp_e silent
+supplemental/fpp-syntax/adv_ok_fpp_ok_fpp silent
+supplemental/fpp-to-cpp/adv_g_x silent
+supplemental/fpp-to-cpp/adv_p_empty silent
+supplemental/fpp-to-cpp/adv_ta silent
 supplemental/fpp-to-dict/no_topology silent
 supplemental/fpp-to-layout/no_topology silent
+supplemental/fpp/adv_check silent
+supplemental/fpp/adv_check_dash silent
+supplemental/fpp/adv_check_dash_ok_fpp silent
+supplemental/fpp/adv_check_stdin_ok silent
+supplemental/fpp/adv_syntax silent
+supplemental/fpp/adv_syntax_ok_fpp silent
 supplemental/fpp/check_ok silent

@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/cycle2.fpp:1.12
+module A { constant x = B.y }
+           ^
+error: encountered a use-def cycle:
+  use B.y at [ local path prefix ]/cycle2.fpp:1.25 refers to definition y at [ local path prefix ]/cycle2.fpp:2.12
+  use A.x at [ local path prefix ]/cycle2.fpp:2.25 refers to definition x at [ local path prefix ]/cycle2.fpp:1.12
