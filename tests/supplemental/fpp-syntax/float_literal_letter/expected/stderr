@@ -1,0 +1,20 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.14
+constant a = 1.5x
+             ^
+error: invalid token: Invalid literal number
+fpp-syntax
+[ local path prefix ]/model.fpp:2.14
+constant b = 0x
+             ^
+error: invalid token: invalid literal number
+fpp-syntax
+[ local path prefix ]/model.fpp:3.14
+constant c = 1e
+             ^
+error: invalid token: Invalid literal number
+fpp-syntax
+[ local path prefix ]/model.fpp:4.14
+constant d = 2.0e+
+             ^
+error: invalid token: Invalid literal number

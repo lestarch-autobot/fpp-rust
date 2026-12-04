@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/b.fpp:2.12
+  constant = 2
+           ^
+error: identifier expected

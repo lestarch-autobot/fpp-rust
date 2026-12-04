@@ -83,6 +83,18 @@ fn def_state_machine(node: &mut DefStateMachine) {
     }
 }
 
+/// Whether `def` is a state enum that [`add_state_enums`] added: unlike an
+/// enum of the source, it has a zero-width location.
+///
+/// The copy of a state enum in a template expansion does not count. The Scala
+/// implementation records the node of each enum it adds (`stateEnumIdSet`),
+/// and the copies that `ExpandTemplates` makes are new nodes, so `fpp-to-fpp
+/// -e` writes them out.
+pub fn is_state_enum(def: &DefEnum) -> bool {
+    let span = def.span();
+    span.is_empty() && span.expanding_span().is_none()
+}
+
 /// The representation type of a state enum with `n` constants: the smallest
 /// unsigned integer type that holds them
 fn get_state_enum_type(n: usize, loc: Span) -> TypeName {

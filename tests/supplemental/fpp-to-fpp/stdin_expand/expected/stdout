@@ -1,0 +1,19 @@
+module template T(
+                   type X
+                 ) {
+
+  array A = [2] X
+
+}
+
+module M {
+
+  expand T(
+            type U8
+          ) {
+
+    array A = [2] X
+
+  }
+
+}

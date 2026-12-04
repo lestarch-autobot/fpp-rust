@@ -1,0 +1,54 @@
+module template T(
+                   constant c: U32
+                 ) {
+
+  state machine M {
+
+    state S {
+
+      state T
+
+    }
+
+    state U
+
+    initial enter U
+
+  }
+
+}
+
+state machine N {
+
+  state S
+
+  initial enter S
+
+}
+
+expand T(
+          constant 1
+        ) {
+
+  state machine M {
+
+    enum State: U8 {
+      @ The uninitialized state
+      __FPRIME_UNINITIALIZED
+      S_T
+      U
+    }
+
+    state S {
+
+      state T
+
+    }
+
+    state U
+
+    initial enter U
+
+  }
+
+}

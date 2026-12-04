@@ -243,6 +243,7 @@ supplemental/fpp-syntax/adv_ok_fpp silent
 supplemental/fpp-syntax/adv_ok_fpp_2 silent
 supplemental/fpp-syntax/adv_ok_fpp_e silent
 supplemental/fpp-syntax/adv_ok_fpp_ok_fpp silent
+supplemental/fpp-syntax/long_operator_chain silent
 supplemental/fpp-to-cpp/adv_g_x silent
 supplemental/fpp-to-cpp/adv_p_empty silent
 supplemental/fpp-to-cpp/adv_ta silent

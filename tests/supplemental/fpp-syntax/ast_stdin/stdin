@@ -1,0 +1,2 @@
+@ Pre
+module M { enum E { A, B = 2 } } @< Post
