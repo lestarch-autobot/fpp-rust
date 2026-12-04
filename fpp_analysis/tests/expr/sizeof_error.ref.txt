@@ -6,5 +6,5 @@
  ::: [ local path prefix ]/expr/sizeof_error.fpp:1:1
   |
 1 | type T
-  | ------ type is defined here
+  | ------ Type is defined here
 

@@ -6,5 +6,5 @@
   ::: [ local path prefix ]/instance_spec/duplicate_instance.fpp:9:3
    |
  9 |   instance c
-   |   ---------- previous instance is here
+   |   ---------- previous occurrence is here
 

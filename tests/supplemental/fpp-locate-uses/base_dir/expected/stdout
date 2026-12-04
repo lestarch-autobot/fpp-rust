@@ -1,0 +1,7 @@
+locate constant M.deep at "defs.fpp"
+locate constant a at "defs.fpp"
+locate instance c at "defs.fpp"
+locate port P at "defs.fpp"
+locate state machine SM at "defs.fpp"
+locate type E at "defs.fpp"
+locate type T at "defs.fpp"

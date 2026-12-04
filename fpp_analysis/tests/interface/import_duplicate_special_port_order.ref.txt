@@ -11,7 +11,7 @@
   ::: [ local path prefix ]/interface/import_duplicate_special_port_order.fpp:14:5
    |
 14 |     import A
-   |     -------- port imported from here
+   |     ^^^^^^^^ port imported from here
    |
   ::: [ local path prefix ]/interface/import_duplicate_special_port_order.fpp:12:5
    |

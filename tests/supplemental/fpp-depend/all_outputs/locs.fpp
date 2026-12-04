@@ -1,0 +1,7 @@
+locate constant a at "defs/a.fpp"
+locate type T at "defs/T.fpp"
+locate port P at "defs/P.fpp"
+locate component C at "defs/C.fpp"
+locate instance c at "defs/inst.fpp"
+locate constant missing at "defs/missing.fpp"
+locate type U at "defs/U.fpp"

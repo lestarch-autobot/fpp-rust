@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/constant_1.fpp:1:1
   |
 1 | constant a = b
-  | ^^^^^^^^^^^^^^ encountered a use-def cycle
+  | ^^^^^^^^^^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/constant_1.fpp:1:14
   |

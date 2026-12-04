@@ -9,7 +9,7 @@
   | ^^^^ invalid token: unicode value 9, hex 0x9
   |
   = note: embedded tab characters are not allowed in FPP source files
-  = note: try configuring your editor to convert tabs to spaces
+          try configuring your editor to convert tabs to spaces
 
  --> [ local path prefix ]/illegal-character.fpp:4:8
   |

@@ -28,6 +28,25 @@ impl ExpandSyntaxAndEnterSymbols {
         Self::enter_symbols_and_expand_templates(a, tul)
     }
 
+    /// Resolve the include specifiers, add the state enums and enter the
+    /// symbols, without expanding the templates.
+    ///
+    /// This is what `fpp-filenames` does: it names no file for a definition
+    /// that a template expansion generates.
+    pub fn tu_list_unexpanded<R: FileReader>(
+        a: &mut Analysis,
+        reader: R,
+        tul: &mut [TransUnit],
+    ) -> ControlFlow<()> {
+        for tu in tul.iter_mut() {
+            crate::resolve_includes(a, ReaderRef(&reader), tu)?;
+        }
+        for tu in tul.iter_mut() {
+            crate::add_state_enums(tu);
+        }
+        EnterSymbols.visit_trans_units(a, tul.iter())
+    }
+
     /// The steps of [`ExpandSyntaxAndEnterSymbols::tu_list`] that follow include
     /// resolution and the synthesis of the state enums: enter the symbols, check
     /// the template definitions and the expanded templates, match each template

@@ -1,112 +1,107 @@
 #!/usr/bin/env python3
-"""Run fpp-to-cpp of the reference and of fpp-rust on every .fpp file below
-the given directories and compare standard output, standard error, the exit
-status and the generated files, byte for byte.
+"""Differential test of the analysis tools on a corpus of FPP files.
 
-usage: scripts/differential-corpus.py [--imports] [--jobs N] <directory> ...
+usage: scripts/differential-corpus.py [--tools t1,t2] [--jobs N] <dir or file> ...
 
-Each file is translated on its own, from its own directory, with
-`-d <scratch> -p <directory of the file>`. With --imports, all other files
-of the corpus are imported (`-i`), which is what a model that is spread
-over many files needs (F Prime).
+For every `.fpp` file found, each tool runs once with the reference (Scala)
+implementation and once with fpp-rust, in the directory of the file, and
+standard output, standard error, the exit status and the files written are
+compared byte for byte. The command lines that differ are printed; the exit
+status is 1 if there are any.
 
-A file for which fpp-rust reports "not implemented yet" is counted as
-skipped. Exit status: 0 if no file differs, 1 otherwise.
-
-Environment: FPP_REFERENCE_BIN, FPP_RUST_BIN as in differential.sh.
+Environment: FPP_REFERENCE_BIN (default target/reference/bin) and
+FPP_RUST_BIN (default target/release).
 """
 
 import argparse
 import concurrent.futures
-import filecmp
 import os
-import shutil
+import pathlib
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-REFERENCE_BIN = Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
-RUST_BIN = Path(os.environ.get("FPP_RUST_BIN", ROOT / "target/release"))
-TOOL = "fpp-to-cpp"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
+RUST_BIN = pathlib.Path(os.environ.get("FPP_RUST_BIN", ROOT / "target/release"))
+
+# Tool name -> arguments before the input file. `@OUT@` is a scratch
+# directory for the files the tool writes.
+COMMANDS = {
+    "fpp-check": [[], ["-u", "@OUT@/unconnected.txt"]],
+    "fpp-depend": [
+        [],
+        [
+            "-d", "@OUT@/direct.txt",
+            "-f", "@OUT@/framework.txt",
+            "-g", "@OUT@/generated.txt",
+            "-i", "@OUT@/included.txt",
+            "-m", "@OUT@/missing.txt",
+            "-u", "@OUT@/unit-test.txt",
+        ],
+        ["-a", "-u", "@OUT@/unit-test.txt"],
+    ],
+    "fpp-filenames": [[], ["-u"], ["-u", "-a"], ["-t"], ["-t", "-u"]],
+    "fpp-locate-defs": [[], ["-d", "/"]],
+    "fpp-locate-uses": [[]],
+}
 
 
-def run(bin_dir, out_dir, fpp_file, imports):
-    """Run the tool; return (status, stdout, stderr)."""
-    command = [str(bin_dir / TOOL), "-d", str(out_dir), "-p", str(fpp_file.parent)]
-    if imports:
-        command += ["-i", ",".join(str(f) for f in imports)]
-    command.append(fpp_file.name)
-    result = subprocess.run(command, cwd=fpp_file.parent, capture_output=True)
-    return result.returncode, result.stdout, result.stderr
+def run(binary, args, file, out):
+    """Run one implementation; return everything observable."""
+    args = [arg.replace("@OUT@", out) for arg in args]
+    env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
+    try:
+        result = subprocess.run(
+            [str(binary), *args, file.name],
+            cwd=file.parent,
+            env=env,
+            capture_output=True,
+            timeout=300,
+        )
+        status, stdout, stderr = result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired:
+        status, stdout, stderr = "timeout", b"", b""
+    files = {p.name: p.read_bytes() for p in sorted(pathlib.Path(out).iterdir())}
+    return status, stdout, stderr.replace(out.encode(), b"@OUT@"), files
 
 
-def same_files(left, right):
-    """Whether two directories hold the same files with the same content."""
-    names = sorted(p.name for p in left.iterdir())
-    if names != sorted(p.name for p in right.iterdir()):
-        return False
-    _, mismatch, errors = filecmp.cmpfiles(left, right, names, shallow=False)
-    return not mismatch and not errors
-
-
-def compare(fpp_file, imports, scratch):
-    """Return "same", "skipped" or a description of the difference."""
-    with tempfile.TemporaryDirectory(dir=scratch) as work:
-        # Both runs write to the same path, so that it cannot show up as a
-        # difference in the output.
-        out_dir = Path(work) / "out"
-        reference_dir = Path(work) / "reference"
-        out_dir.mkdir()
-        reference = run(REFERENCE_BIN, out_dir, fpp_file, imports)
-        out_dir.rename(reference_dir)
-        out_dir.mkdir()
-        rust = run(RUST_BIN, out_dir, fpp_file, imports)
-        if b"is not implemented yet in fpp-rust" in rust[2]:
-            return "skipped"
-        # A difference on a model that the reference rejects is a difference
-        # in the analysis, not in the generator
-        suffix = " (the reference reports an error)" if reference[0] != 0 else ""
-        for index, what in enumerate(("exit status", "standard output", "standard error")):
-            if reference[index] != rust[index]:
-                return f"{what} differs{suffix}"
-        if not same_files(reference_dir, out_dir):
-            return f"generated files differ{suffix}"
-        return "same"
+def compare(job):
+    """Return a description of the difference for one command, or None."""
+    tool, args, file = job
+    with tempfile.TemporaryDirectory() as ref_out, tempfile.TemporaryDirectory() as rust_out:
+        reference = run(REFERENCE_BIN / tool, args, file, ref_out)
+        rust = run(RUST_BIN / tool, args, file, rust_out)
+    if reference == rust:
+        return None
+    parts = ["status", "stdout", "stderr", "files"]
+    what = ", ".join(p for p, a, b in zip(parts, reference, rust) if a != b)
+    return f"{tool} {' '.join(args)} {file}: {what} differ"
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--imports", action="store_true")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("paths", nargs="+", type=pathlib.Path)
+    parser.add_argument("--tools", default=",".join(COMMANDS))
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
-    parser.add_argument("directories", nargs="+", type=Path)
-    args = parser.parse_args()
-    for bin_dir in (REFERENCE_BIN, RUST_BIN):
-        if not (bin_dir / TOOL).exists():
-            sys.exit(f"error: {bin_dir / TOOL} does not exist (see AGENTS.md)")
-
-    files = sorted(f.resolve() for d in args.directories for f in d.rglob("*.fpp"))
-    scratch = ROOT / "target/differential-corpus"
-    shutil.rmtree(scratch, ignore_errors=True)
-    scratch.mkdir(parents=True)
-
-    def job(fpp_file):
-        imports = [f for f in files if f != fpp_file] if args.imports else []
-        return compare(fpp_file, imports, scratch)
-
-    with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        results = list(pool.map(job, files))
-    for fpp_file, result in zip(files, results):
-        if result not in ("same", "skipped"):
-            print(f"{fpp_file}: {result}")
-    different = sum(r not in ("same", "skipped") for r in results)
-    print(
-        f"{len(files)} files: {results.count('same')} identical, "
-        f"{different} different, {results.count('skipped')} skipped (not implemented)"
-    )
-    sys.exit(1 if different else 0)
+    options = parser.parse_args()
+    files = []
+    for path in options.paths:
+        path = path.resolve()
+        files += sorted(path.rglob("*.fpp")) if path.is_dir() else [path]
+    jobs = [
+        (tool, args, file)
+        for tool in options.tools.split(",")
+        for args in COMMANDS[tool]
+        for file in files
+    ]
+    with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
+        differences = [d for d in pool.map(compare, jobs) if d]
+    for difference in differences:
+        print(difference)
+    print(f"{len(jobs)} commands on {len(files)} files, {len(differences)} differ")
+    return 1 if differences else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

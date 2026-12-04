@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/struct.fpp:1:1
   |
 1 | struct A { x: B }
-  | ^^^^^^^^^^^^^^^^^ encountered a use-def cycle
+  | ^^^^^^^^^^^^^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/struct.fpp:1:15
   |

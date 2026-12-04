@@ -179,6 +179,20 @@ impl<'ast> UsedSymbols<'ast> {
         ControlFlow::Continue(())
     }
 
+    /// Shallow resolution of the symbols used in a list of translation
+    /// units: the definitions that the units use directly.
+    ///
+    /// The analysis must have checked the semantics of the model
+    /// ([`crate::CheckSemantics`]).
+    pub fn tu_list(
+        a: &mut Analysis,
+        tul: impl Iterator<Item = &'ast TransUnit>,
+    ) -> HashSet<Symbol> {
+        let saved = std::mem::take(&mut a.used_symbol_set);
+        let _ = UsedSymbols::new().visit_trans_units(a, tul);
+        std::mem::replace(&mut a.used_symbol_set, saved)
+    }
+
     /// Deep resolution of used symbols
     /// Replaces uses of enum constants with uses of the corresponding enums
     pub fn resolve_uses(&self, a: &mut Analysis, ss: &HashSet<Symbol>) -> HashSet<Symbol> {

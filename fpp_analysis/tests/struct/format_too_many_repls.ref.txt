@@ -1,5 +1,10 @@
- --> [ local path prefix ]/struct/format_too_many_repls.fpp:1:30
+ --> [ local path prefix ]/struct/format_too_many_repls.fpp:1:26
   |
 1 | struct s { x: U32 format "{} {} {}" }
-  |                              ^^ invalid format string: too many replacement fields
+  |                          ^^^^^^^^^^ invalid format string: too many replacement fields
+  |
+ ::: [ local path prefix ]/struct/format_too_many_repls.fpp:1:30
+  |
+1 | struct s { x: U32 format "{} {} {}" }
+  |                              -- too many replacement fields
 

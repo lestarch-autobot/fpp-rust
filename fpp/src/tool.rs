@@ -60,7 +60,7 @@ impl Tool {
         let mut context = fpp_core::CompilerContext::new(&mut emitter);
         let result = fpp_core::run(&mut context, || (self.run)(matches));
         drop(context);
-        let message = match (emitter.first_error(), result) {
+        let message = match (emitter.rendered(), result) {
             (Some(error), _) => return Some(error.to_string()),
             (None, Ok(())) => return None,
             (None, Err(ToolError::Message(message))) => message,
@@ -110,6 +110,19 @@ pub fn create_file(name: &str) -> Result<std::fs::File, ToolError> {
 
 fn cannot_open(name: &str) -> ToolError {
     ToolError::Message(format!("cannot open file {name}"))
+}
+
+/// Sort strings as the reference tools do: `String.compareTo` of Java orders
+/// by UTF-16 code unit.
+pub fn sort_strings(strings: &mut [String]) {
+    strings.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+}
+
+/// The text of `lines`, sorted, one per line.
+pub fn sorted_lines(lines: impl IntoIterator<Item = String>) -> String {
+    let mut lines: Vec<String> = lines.into_iter().collect();
+    sort_strings(&mut lines);
+    lines.iter().map(|line| format!("{line}\n")).collect()
 }
 
 /// Convert the outcome of a compiler pass, which has reported its errors as

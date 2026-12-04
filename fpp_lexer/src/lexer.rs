@@ -317,22 +317,25 @@ impl<'a> Lexer<'a> {
             ']' => RightSquare,
 
             ch => {
-                // Print out the unicode value, in case the console can't
-                // display it as a character
-                let msg = format!("unicode value {}, hex 0x{:x}", ch as u32, ch as u32);
-
                 // Generate a special error message for tab characters
                 // These are especially tricky and also somewhat common
                 let notes = if ch == '\t' {
                     vec![
-                        "embedded tab characters are not allowed in FPP source files".to_string(),
-                        "try configuring your editor to convert tabs to spaces".to_string(),
+                        "embedded tab characters are not allowed in FPP source files\n\
+                         try configuring your editor to convert tabs to spaces"
+                            .to_string(),
                     ]
                 } else {
                     vec![]
                 };
 
-                self.error_at(self.offset, self.pos - self.offset, msg, notes);
+                // Print out the unicode value, in case the console can't
+                // display it as a character. As the reference implementation
+                // does, report each UTF-16 code unit of the character.
+                for unit in ch.encode_utf16(&mut [0; 2]) {
+                    let msg = format!("unicode value {unit}, hex 0x{unit:x}");
+                    self.error_at(self.offset, self.pos - self.offset, msg, notes.clone());
+                }
                 Unknown
             }
         }

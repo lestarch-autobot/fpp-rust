@@ -1,4 +1,5 @@
 use crate::semantics::{QualifiedName, Symbol, SymbolInterface};
+use fpp_core::Spanned;
 use std::fmt::{Display, Formatter};
 
 /// A matching between a use and its definition
@@ -21,6 +22,20 @@ impl Display for UseDefMatching {
             "use {} refers to definition {}",
             self.qualified_name,
             self.symbol.name().data
+        )
+    }
+}
+
+impl UseDefMatching {
+    /// The text of the reference implementation, which gives the locations
+    /// of the use and of the definition inline
+    pub fn reference_string(&self) -> String {
+        format!(
+            "use {} at {} refers to definition {} at {}",
+            self.qualified_name,
+            self.node_id.span().reference_position(),
+            self.symbol.name().data,
+            self.symbol.get_loc().reference_position()
         )
     }
 }

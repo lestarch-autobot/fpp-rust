@@ -11,7 +11,7 @@
   ::: [ local path prefix ]/interface/import_conflict_order.fpp:13:5
    |
 13 |     import A
-   |     -------- port imported from here
+   |     ^^^^^^^^ port imported from here
    |
   ::: [ local path prefix ]/interface/import_conflict_order.fpp:12:5
    |

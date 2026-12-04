@@ -6,5 +6,5 @@
   ::: [ local path prefix ]/param/not_displayable.fpp:6:1
    |
  6 | type T
-   | ------ type is defined here
+   | ------ Type is defined here
 

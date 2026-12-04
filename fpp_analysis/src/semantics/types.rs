@@ -837,28 +837,28 @@ impl TypeConversionError {
     pub fn annotate(&self, diagnostic: Diagnostic) -> Diagnostic {
         match self {
             TypeConversionError::ArraySizeMismatch { from, to } => {
-                diagnostic.note(format!("array sizes do not match {} != {}", from, to))
+                diagnostic.editor_note(format!("array sizes do not match {} != {}", from, to))
             }
             TypeConversionError::ArrayElement(err) => {
-                err.annotate(diagnostic.note("array element type cannot be converted"))
+                err.annotate(diagnostic.editor_note("array element type cannot be converted"))
             }
-            TypeConversionError::ArrayElementDuringPromotion(err) => {
-                err.annotate(diagnostic.note("single element could not be promoted to array"))
-            }
+            TypeConversionError::ArrayElementDuringPromotion(err) => err
+                .annotate(diagnostic.editor_note("single element could not be promoted to array")),
             TypeConversionError::NotPromotableToArray(ty) => {
-                diagnostic.note(format!("{} cannot be promoted to array", ty))
+                diagnostic.editor_note(format!("{} cannot be promoted to array", ty))
             }
             TypeConversionError::NotPromotableToStruct(ty) => {
-                diagnostic.note(format!("{} cannot be promoted to struct", ty))
+                diagnostic.editor_note(format!("{} cannot be promoted to struct", ty))
             }
             TypeConversionError::MissingStructMember(name) => {
-                diagnostic.note(format!("no member `{}` in the struct type", name))
+                diagnostic.editor_note(format!("no member `{}` in the struct type", name))
             }
             TypeConversionError::StructMember { name, err } => err.annotate(
-                diagnostic.note(format!("struct member `{}` type cannot be converted", name)),
+                diagnostic
+                    .editor_note(format!("struct member `{}` type cannot be converted", name)),
             ),
             TypeConversionError::Mismatch { from, to } => {
-                diagnostic.note(format!("{} cannot be converted to {}", from, to))
+                diagnostic.editor_note(format!("{} cannot be converted to {}", from, to))
             }
         }
     }

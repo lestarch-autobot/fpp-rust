@@ -11,7 +11,7 @@
  ::: [ local path prefix ]/interface/conflict_name.fpp:9:5
   |
 9 |     import I
-  |     -------- port imported from here
+  |     ^^^^^^^^ port imported from here
   |
  ::: [ local path prefix ]/interface/conflict_name.fpp:8:5
   |

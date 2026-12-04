@@ -1,5 +1,10 @@
- --> [ local path prefix ]/component/array_format_not_numeric.fpp:5:25
+ --> [ local path prefix ]/component/array_format_not_numeric.fpp:5:24
   |
 5 | array A = [3] S format "{.3f}"
-  |                         ^^^^^ invalid format string: struct S is not a floating-point type
+  |                        ^^^^^^^ invalid format string: struct S is not a floating-point type
+  |
+ ::: [ local path prefix ]/component/array_format_not_numeric.fpp:5:25
+  |
+5 | array A = [3] S format "{.3f}"
+  |                         ----- struct S is not a floating-point type
 

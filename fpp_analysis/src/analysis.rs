@@ -10,6 +10,7 @@ use fpp_ast::{AstNode, Expr, FormalParam, FormalParamKind, QueueFull, SpecLoc};
 use fpp_core::{SourceFile, Span, Spanned};
 use indexmap::IndexMap;
 use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// The analysis data structure
@@ -17,6 +18,23 @@ use std::sync::Arc;
 pub struct Analysis {
     /// The mapping from included files `.fppi` to the context they were included in
     pub include_context_map: HashMap<SourceFile, fpp_parser::IncludeParentKind>,
+    /// The paths of the files on the command line: these are not dependencies
+    pub input_file_set: BTreeSet<String>,
+    /// The nesting level of the dependency analysis: 1 while analyzing the
+    /// input files, and one more for each dependency file followed
+    pub level: u32,
+    /// The paths of the dependency files
+    pub dependency_file_set: BTreeSet<String>,
+    /// The paths of the files the input files depend on directly, including
+    /// the files they include
+    pub direct_dependency_file_set: BTreeSet<String>,
+    /// The paths of the dependency files that cannot be opened
+    pub missing_dependency_file_set: BTreeSet<String>,
+    /// The dependency files parsed so far, by path
+    pub dependency_tu_map: BTreeMap<String, fpp_ast::TransUnit>,
+    /// Whether the dependency analysis follows the dictionary location
+    /// specifiers: it does after the first deployment
+    pub include_dictionary_deps: bool,
     /// A map from pairs (spec loc kind, qualified name) to spec locs.
     pub location_specifier_map: HashMap<(fpp_ast::SpecLocKind, QualifiedName), Arc<SpecLoc>>,
     /// A list of unqualified names representing the enclosing scope names,
@@ -124,6 +142,13 @@ impl Analysis {
 
         Analysis {
             include_context_map: Default::default(),
+            input_file_set: Default::default(),
+            level: 0,
+            dependency_file_set: Default::default(),
+            direct_dependency_file_set: Default::default(),
+            missing_dependency_file_set: Default::default(),
+            dependency_tu_map: Default::default(),
+            include_dictionary_deps: false,
             location_specifier_map: Default::default(),
             scope_name_list: Vec::new(),
             dictionary_generation: false,
@@ -168,6 +193,14 @@ impl Analysis {
     /// Gets the qualified name of a symbol
     pub fn get_qualified_name(&self, symbol: &Symbol) -> String {
         Analysis::get_qualified_name_from_map(&self.parent_symbol_map, symbol).to_string()
+    }
+
+    /// The paths of the files included so far
+    pub fn included_file_set(&self) -> BTreeSet<String> {
+        self.include_context_map
+            .keys()
+            .map(|file| file.uri())
+            .collect()
     }
 
     /// Gets the short name of a symbol
@@ -792,7 +825,7 @@ impl Analysis {
                 }
             }
             Some(ty) => match ty.def_node_id() {
-                Some(def_node) => vec![(def_node.span(), "type is defined here".to_string())],
+                Some(def_node) => vec![(def_node.span(), "Type is defined here".to_string())],
                 None => Vec::new(),
             },
             None => Vec::new(),
@@ -961,21 +994,24 @@ impl Analysis {
                 loc,
                 msg: "missing replacement field".to_string(),
                 context: None,
+                field_loc: None,
             });
         }
         if format.fields.len() > ts.len() {
             return Err(SemanticError::InvalidFormatString {
-                loc: format.fields[ts.len()].1,
+                loc,
                 msg: "too many replacement fields".to_string(),
                 context: None,
+                field_loc: Some(format.fields[ts.len()].1),
             });
         }
         // Check each numeric field against its type
         for (t, (field, field_loc, _)) in ts.iter().zip(format.fields.iter()) {
             let error = |msg: String| SemanticError::InvalidFormatString {
-                loc: *field_loc,
+                loc,
                 msg,
                 context: None,
+                field_loc: Some(*field_loc),
             };
             let u = Type::underlying_type(t);
             if field.is_integer() && !u.is_int() {

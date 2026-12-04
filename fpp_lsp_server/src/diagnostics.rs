@@ -148,6 +148,8 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
             diagnostic
                 .children
                 .into_iter()
+                // Text of the reference format: an editor note says the same
+                .filter(|sub| sub.kind != fpp_core::DiagnosticMessageKind::ReferenceLine)
                 .map(|sub| {
                     let location = match sub.span {
                         None => Location::new(uri_c.clone(), range),

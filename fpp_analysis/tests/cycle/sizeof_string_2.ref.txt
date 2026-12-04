@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/sizeof_string_2.fpp:2:1
   |
 2 | constant FW_FIXED_LENGTH_STRING_SIZE = sizeof(string)
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/sizeof_string_2.fpp:2:47
   |

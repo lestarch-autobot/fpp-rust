@@ -122,8 +122,10 @@ impl From<IncludeError> for Diagnostic {
                 paths.into_iter().enumerate().fold(
                     Diagnostic::new(loc, Level::Error, "include cycle:"),
                     |diag, (i, path)| match i == last {
-                        true => diag.note(path),
-                        false => diag.note(format!("{path} includes")),
+                        true => diag.reference_line(format!("  {path}")).editor_note(path),
+                        false => diag
+                            .reference_line(format!("  {path} includes"))
+                            .editor_note(format!("{path} includes")),
                     },
                 )
             }

@@ -1,5 +1,10 @@
- --> [ local path prefix ]/array/format_precision_huge.fpp:1:27
+ --> [ local path prefix ]/array/format_precision_huge.fpp:1:26
   |
 1 | array A = [1] F32 format "{.99999999999f}"
-  |                           ^^^^^^^^^^^^^^^ invalid format string: precision value 99999999999 is out of range
+  |                          ^^^^^^^^^^^^^^^^^ invalid format string: precision value 99999999999 is out of range
+  |
+ ::: [ local path prefix ]/array/format_precision_huge.fpp:1:27
+  |
+1 | array A = [1] F32 format "{.99999999999f}"
+  |                           --------------- precision value 99999999999 is out of range
 

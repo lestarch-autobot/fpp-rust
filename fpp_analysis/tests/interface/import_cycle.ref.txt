@@ -3,7 +3,7 @@
 1 | / interface A {
 2 | |     import B
 3 | | }
-  | |_^ encountered a use-def cycle
+  | |_^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/interface/import_cycle.fpp:2:12
   |

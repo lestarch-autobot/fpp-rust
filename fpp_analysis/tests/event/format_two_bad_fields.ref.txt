@@ -1,7 +1,12 @@
- --> [ local path prefix ]/event/format_two_bad_fields.fpp:2:57
+ --> [ local path prefix ]/event/format_two_bad_fields.fpp:2:56
   |
 2 |   event E(x: F32, y: F32) severity activity low format "{d} {x}"
-  |                                                         ^^^ invalid format string: F32 is not an integer type
+  |                                                        ^^^^^^^^^ invalid format string: F32 is not an integer type
+  |
+ ::: [ local path prefix ]/event/format_two_bad_fields.fpp:2:57
+  |
+2 |   event E(x: F32, y: F32) severity activity low format "{d} {x}"
+  |                                                         --- F32 is not an integer type
 
  --> [ local path prefix ]/event/format_two_bad_fields.fpp:1:1
   |

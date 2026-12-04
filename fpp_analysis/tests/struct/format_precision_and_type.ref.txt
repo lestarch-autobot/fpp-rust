@@ -1,5 +1,10 @@
- --> [ local path prefix ]/struct/format_precision_and_type.fpp:1:27
+ --> [ local path prefix ]/struct/format_precision_and_type.fpp:1:26
   |
 1 | struct S { x: U32 format "{.200f}" }
-  |                           ^^^^^^^ invalid format string: precision value 200 is out of range
+  |                          ^^^^^^^^^ invalid format string: precision value 200 is out of range
+  |
+ ::: [ local path prefix ]/struct/format_precision_and_type.fpp:1:27
+  |
+1 | struct S { x: U32 format "{.200f}" }
+  |                           ------- precision value 200 is out of range
 

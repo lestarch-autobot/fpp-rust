@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/uni_emoji_tok.fpp:2.14
+constant a = 😀
+             ^
+error: invalid token: unicode value 55357, hex 0xd83d
+fpp-check
+[ local path prefix ]/uni_emoji_tok.fpp:2.15
+constant a = 😀
+              ^
+error: invalid token: unicode value 56832, hex 0xde00

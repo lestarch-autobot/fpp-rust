@@ -1,7 +1,12 @@
- --> [ local path prefix ]/event/format_alias_not_numeric.fpp:5:47
+ --> [ local path prefix ]/event/format_alias_not_numeric.fpp:5:46
   |
 5 |   event E(a: T) severity activity low format "{x}"
-  |                                               ^^^ invalid format string: T is not an integer type
+  |                                              ^^^^^ invalid format string: T is not an integer type
+  |
+ ::: [ local path prefix ]/event/format_alias_not_numeric.fpp:5:47
+  |
+5 |   event E(a: T) severity activity low format "{x}"
+  |                                               --- T is not an integer type
 
  --> [ local path prefix ]/event/format_alias_not_numeric.fpp:1:1
   |

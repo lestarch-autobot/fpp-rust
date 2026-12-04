@@ -11,5 +11,5 @@
  ::: [ local path prefix ]/array/dictionary_not_displayable.fpp:1:1
   |
 1 | type T
-  | ------ type is defined here
+  | ------ Type is defined here
 
