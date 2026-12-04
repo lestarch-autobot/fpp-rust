@@ -406,8 +406,11 @@ Open:
 - `fpp_lsp_parser` is a second, lossless parser (shared lexer, separate
   grammar) used by the formatter and the language server. The test
   `corpus_parity` checks that it and `fpp_parser` accept and reject the same
-  files: all `.fpp` files of the reference checkout and of nasa/fprime `devel`
-  agree (1472 accepted, 14 rejected).
+  texts and build the same expression trees: all `.fpp` files of the reference
+  checkout and of nasa/fprime `devel` agree (1472 accepted, 14 rejected), and
+  so do 14,620 random edits of them (4298 accepted, 10322 rejected). Why there
+  are two parsers, and what is not compared (the trees after a syntax error),
+  is in ARCHITECTURE.md.
 - The `Developer tools` workflow runs the end-to-end checks listed in
   [docs/developer-tools.md](docs/developer-tools.md) on the three platforms:
   the language server over LSP stdio on the F Prime `Ref` model (diagnostics
