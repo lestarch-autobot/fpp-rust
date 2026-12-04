@@ -35,18 +35,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - name: Check out F Prime
-        uses: actions/checkout@v4
-        with:
-          repository: nasa/fprime
-          ref: ${{ env.FPRIME_COMMIT }}
-          path: target/fprime
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
           key: devtools-${{ matrix.name }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-bin: false
+      # After the cache step and outside of `target`: restoring the Rust cache
+      # replaces `target`, which emptied a model checked out below it.
+      - name: Check out F Prime
+        uses: actions/checkout@v4
+        with:
+          repository: nasa/fprime
+          ref: ${{ env.FPRIME_COMMIT }}
+          path: fprime-model
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -62,13 +64,13 @@ jobs:
       - name: The lossless parser and the compiler parser accept the same language
         run: cargo test --release -p fpp_lsp_parser --test corpus_parity -- --ignored --nocapture
         env:
-          FPP_PARITY_CORPUS: ${{ github.workspace }}/target/fprime
+          FPP_PARITY_CORPUS: ${{ github.workspace }}/fprime-model
 
       - name: Language server on the Ref deployment (LSP over stdio, diagnostics against fpp-check)
-        run: python3 scripts/lsp-smoke.py --fprime target/fprime
+        run: python3 scripts/lsp-smoke.py --fprime fprime-model
 
       - name: Diagrams of the Ref deployment
-        run: python3 scripts/diagram-smoke.py --fprime target/fprime --out target/diagrams
+        run: python3 scripts/diagram-smoke.py --fprime fprime-model --out target/diagrams
 
       - name: Python bindings
         run: |
