@@ -1384,6 +1384,21 @@ supplemental/fpp-check/lexer_errors_two_files
 supplemental/fpp-check/missing_file
 supplemental/fpp-check/overlapping_ids_included
 supplemental/fpp-check/repeated_option
+supplemental/fpp-check/revs_gen2_seed1
+supplemental/fpp-check/revs_gen2_seed2
+supplemental/fpp-check/revs_gen2_seed3
+supplemental/fpp-check/revs_gen2_seed4
+supplemental/fpp-check/revs_gen2_seed5
+supplemental/fpp-check/revs_gen2_seed6
+supplemental/fpp-check/revs_gen2_seed7
+supplemental/fpp-check/revs_gen2_seed8
+supplemental/fpp-check/revs_pattern_implicit
+supplemental/fpp-check/revs_pattern_targets_valid
+supplemental/fpp-check/revs_qualifier_loc_a
+supplemental/fpp-check/revs_qualifier_loc_b
+supplemental/fpp-check/revs_qualifier_loc_c
+supplemental/fpp-check/revs_qualifier_loc_d
+supplemental/fpp-check/revs_state_enum
 supplemental/fpp-check/stdin_error
 supplemental/fpp-check/stdin_ok
 supplemental/fpp-check/tlm_packets_many_uncovered
@@ -1427,6 +1442,7 @@ supplemental/fpp-depend/auto_test_helpers
 supplemental/fpp-depend/dictionary_deployment
 supplemental/fpp-depend/duplicate_generated_file
 supplemental/fpp-depend/help
+supplemental/fpp-depend/revs_depend_many
 supplemental/fpp-depend/stdin
 supplemental/fpp-depend/syntax_error_in_dependency
 supplemental/fpp-depend/template_param_direct
@@ -1450,6 +1466,7 @@ supplemental/fpp-filenames/model_t_u
 supplemental/fpp-filenames/model_t_u_a
 supplemental/fpp-filenames/model_u
 supplemental/fpp-filenames/model_u_a
+supplemental/fpp-filenames/revs_depend_many
 supplemental/fpp-filenames/stdin
 supplemental/fpp-filenames/unknown_option
 supplemental/fpp-from-xml/adv2_dash_dash
@@ -1967,6 +1984,7 @@ supplemental/fpp-locate-defs/base_dir_elsewhere
 supplemental/fpp-locate-defs/help
 supplemental/fpp-locate-defs/no_base_dir
 supplemental/fpp-locate-defs/redefinition
+supplemental/fpp-locate-defs/revs_depend_many
 supplemental/fpp-locate-defs/stdin
 supplemental/fpp-locate-defs/unknown_option
 supplemental/fpp-locate-uses/adv2_di
@@ -1988,6 +2006,7 @@ supplemental/fpp-locate-uses/advb2_eol6
 supplemental/fpp-locate-uses/base_dir
 supplemental/fpp-locate-uses/help
 supplemental/fpp-locate-uses/imports
+supplemental/fpp-locate-uses/revs_depend_many
 supplemental/fpp-locate-uses/undefined
 supplemental/fpp-locate-uses/unknown_option
 supplemental/fpp-syntax/adv2_a_colon_1
@@ -2141,6 +2160,7 @@ supplemental/fpp-syntax/option_group_help
 supplemental/fpp-syntax/parse_error
 supplemental/fpp-syntax/parse_error_recovery
 supplemental/fpp-syntax/post_annotation_element
+supplemental/fpp-syntax/revs_depend_many
 supplemental/fpp-syntax/state_machine
 supplemental/fpp-syntax/state_machine_defs
 supplemental/fpp-syntax/state_machine_dictionary
@@ -2771,6 +2791,8 @@ supplemental/fpp-to-cpp/options_names_missing_directory
 supplemental/fpp-to-cpp/options_path_prefix
 supplemental/fpp-to-cpp/port_misc
 supplemental/fpp-to-cpp/quirks
+supplemental/fpp-to-cpp/revs_pattern_implicit
+supplemental/fpp-to-cpp/revs_state_enum
 supplemental/fpp-to-cpp/state_machine_types
 supplemental/fpp-to-cpp/stdin_model
 supplemental/fpp-to-cpp/struct_misc
@@ -2867,6 +2889,7 @@ supplemental/fpp-to-dict/review_template
 supplemental/fpp-to-dict/review_tricky_order_dupes
 supplemental/fpp-to-dict/review_userdata_string
 supplemental/fpp-to-dict/review_values
+supplemental/fpp-to-dict/revs_pattern_targets_valid
 supplemental/fpp-to-dict/stdin_input
 supplemental/fpp-to-dict/unknown_option
 supplemental/fpp-to-dict/values
@@ -2912,6 +2935,7 @@ supplemental/fpp-to-layout/review_layout_opt_d_nested
 supplemental/fpp-to-layout/review_layout_stale
 supplemental/fpp-to-layout/review_layout_stdin
 supplemental/fpp-to-layout/review_layout_two_inputs
+supplemental/fpp-to-layout/revs_pattern_targets_valid
 supplemental/fpp-to-layout/stale_files
 supplemental/fpp-to-layout/stdin_input
 supplemental/fpp-to-layout/unknown_option

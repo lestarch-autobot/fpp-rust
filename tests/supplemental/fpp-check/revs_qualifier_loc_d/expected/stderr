@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/d.fpp:2.16
+array R = [3] A.
+               ^
+error: unexpected token

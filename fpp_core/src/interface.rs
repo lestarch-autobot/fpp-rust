@@ -33,6 +33,10 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
         self.ctx.borrow_mut().node_number(node)
     }
 
+    fn node_set_span(&self, node: &Node, span: &Span) {
+        self.ctx.borrow_mut().node_set_span(node, span)
+    }
+
     fn reference_id_count(&self) -> usize {
         self.ctx.borrow().reference_id_count()
     }
@@ -198,6 +202,10 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
         panic!("cannot number a node under a read-only compiler context")
     }
 
+    fn node_set_span(&self, _node: &Node, _span: &Span) {
+        panic!("cannot relocate a node under a read-only compiler context")
+    }
+
     fn reference_id_count(&self) -> usize {
         self.ctx.borrow().reference_id_count()
     }
@@ -330,6 +338,7 @@ pub(crate) trait CompilerInterface {
     fn node_add(&self, span: &Span, numbered: bool) -> Node;
     fn node_reference_id(&self, node: &Node) -> Option<usize>;
     fn node_number(&self, node: &Node);
+    fn node_set_span(&self, node: &Node, span: &Span);
     fn reference_id_count(&self) -> usize;
     fn reference_ids_renew(&self, ids: Range<usize>);
     fn node_span(&self, node: &Node) -> Span;

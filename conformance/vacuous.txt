@@ -231,6 +231,8 @@ supplemental/fpp-check/advb_sm_t4 silent
 supplemental/fpp-check/advb_sm_t5 silent
 supplemental/fpp-check/advb_sm_t6 silent
 supplemental/fpp-check/advb_sys_6 silent
+supplemental/fpp-check/revs_pattern_implicit silent
+supplemental/fpp-check/revs_pattern_targets_valid silent
 supplemental/fpp-check/stdin_ok silent
 supplemental/fpp-filenames/adv2_long_template_eq_x silent
 supplemental/fpp-filenames/adv2_t_eq_1 silent
@@ -265,6 +267,7 @@ supplemental/fpp-syntax/adv_ok_fpp_2 silent
 supplemental/fpp-syntax/adv_ok_fpp_e silent
 supplemental/fpp-syntax/adv_ok_fpp_ok_fpp silent
 supplemental/fpp-syntax/long_operator_chain silent
+supplemental/fpp-syntax/revs_depend_many silent
 supplemental/fpp-to-cpp/adv_g_x silent
 supplemental/fpp-to-cpp/adv_p_empty silent
 supplemental/fpp-to-cpp/adv_ta silent
@@ -291,6 +294,7 @@ supplemental/fpp-to-dict/adv2_l_empty_ok_fpp silent
 supplemental/fpp-to-dict/adv2_l_eq_a_colon_b_ok_fpp silent
 supplemental/fpp-to-dict/no_topology silent
 supplemental/fpp-to-dict/review_stdin_empty silent
+supplemental/fpp-to-dict/revs_pattern_targets_valid silent
 supplemental/fpp-to-layout/no_topology silent
 supplemental/fpp/adv_check silent
 supplemental/fpp/adv_check_dash silent

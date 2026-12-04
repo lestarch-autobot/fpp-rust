@@ -271,14 +271,23 @@ Open:
   having no identifiers), imports of interfaces, ports of passive components
   and of interfaces, patterns and port numbering of topologies, template
   expansions and their parameters.
-- **Unmatched connections of matched ports: the reference is not
-  deterministic.** `MatchedPortNumbering.scala` iterates a
-  `Set[Connection]`, whose hash covers the identity hash of token positions
-  (`TokenPosition` has no `hashCode`). With five or more unmatched
-  connections, the one the reference reports first changes with the Java
-  version, the JVM options and the working directory. fpp-rust reports them
-  in the order of the connections in the topology, which is the order of
-  the reference up to four.
+- **Two errors whose location the reference chooses at random.** Two sets
+  of the reference hold source locations, whose hash is the identity hash of
+  a token position (`TokenPosition` has no `hashCode`); no other `Set` or
+  `Map` of `analysis/**` holds a `Location` or a `Connection`:
+  - `Topology.unmatchedConnectionSet`, a `Set[Connection]`
+    (`MatchedPortNumbering.scala`): with five or more unmatched connections
+    that are in error, which one is reported.
+  - `ConnectionPattern.targets`, a `Set[(ComponentInstance, Location)]`
+    (`PatternResolver.resolveExplicitTargets`): with five or more explicit
+    targets of a pattern that are in error, which one is reported.
+
+  On the JVM the choice is stable in one directory and changes with the
+  Java version, the JVM options and the working directory. The external
+  review of unit S observed the native binary of `fprime-fpp` 3.4.0 change
+  it from run to run (not re-measured here). There is no order to match: fpp-rust reports a member of the set the
+  reference chooses from (`fpp/tests/identity_hash_order.rs`), and equals
+  the reference up to four elements and on every valid model.
 - The location of the node of a qualifier with two or more parts (`A.B` in
   `A.B.c`) is that of its first part here and of its last part in the
   reference. No error of the reference is reported at such a node
@@ -338,7 +347,7 @@ Open:
   merged in, the generated `*StateMachineAc`, `*TopologyAc` and
   `*TlmPacketsAc` files of every reference test and of the F Prime models
   (`Svc`, `Ref`) are identical to the reference.
-- Known difference: the array `omittedArray` of a telemetry packet set, when
+- The array `omittedArray` of a telemetry packet set, when
   more than four channels are omitted and the same channel name is omitted
   in several instances. The reference sorts a hash set of
   `Dictionary.TlmChannelEntry` by channel name, so equal names keep the
@@ -350,15 +359,12 @@ Open:
   across all files in command-line order. Appending an unrelated constant
   to an imported file therefore changes the reference order
   (`fpp-to-cpp/topology_omitted_order` and `topology_omitted_order_shifted`
-  differ by one constant). These two supplemental tests record the reference
-  output and are not in the baseline; fpp-rust writes equal names in the
-  order of the `omit` list. Up to four omitted channels
+  differ by one constant). fpp-rust reproduces this order (unit S: the node
+  identifiers of the Scala parser and the hashes of `fpp_scala`); both tests
+  pass, as do up to four omitted channels
   (`topology_omitted_four_repeated`), distinct names
   (`topology_omitted_unique_names`), and `Ref` (93 omitted channels, no
-  equal names) are identical. Reproducing the rest needs the node
-  identifiers of the Scala parser and the hash of every case class reachable
-  from a component instance; `scripts/scala-oracle` prints both from the
-  reference jar, to check a port against.
+  equal names).
 - Wider differential of `fpp-to-cpp` (units C1, C2 and C3 merged locally):
   every `.fpp` file of the reference test tree on its own (1124 runs, 365
   successful, 1945 files) and nasa/fprime `devel` at 83221ba per directory

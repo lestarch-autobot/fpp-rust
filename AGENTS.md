@@ -123,6 +123,7 @@ scripts/differential-cli.sh      # usage text and option errors of every tool
 scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and fpp-to-layout, live
 scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory
 scripts/differential-cpp-corpus.py reference/fpp/compiler/tools   # fpp-to-cpp on every .fpp file
+scripts/differential-node-ids.py --allow-locations reference/fpp   # node identifiers and Scala hashes of the syntax tree
 ```
 
 `fetch-reference.sh` downloads the jar built from the pinned commit (a release
@@ -133,7 +134,15 @@ rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 `FPP_REF_JAVA`, then `JAVA_HOME`, then `PATH`.
 
 To move the pin: update the submodule, `scripts/reference.sh`, rebuild and
-publish the jar as a new release, and re-measure the baseline.
+publish the jar as a new release, and re-measure the baseline. Then check the
+port of the Scala hashes, which mirrors the case classes of the reference
+field by field (`fpp_ast/src/scala_hash.rs`,
+`fpp_analysis/src/semantics/scala_hash.rs`): run
+`scripts/differential-node-ids.py` on the reference tree, regenerate the
+tables of `fpp_scala/tests` (commands in `fpp_scala/src/lib.rs`; the Scala
+library may have changed), and compare the semantic hashes with the other
+oracles of `scripts/scala-oracle` (each names the example of the `fpp` crate
+that prints the same).
 
 ## Conventions
 

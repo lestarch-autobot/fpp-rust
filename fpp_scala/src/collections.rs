@@ -20,6 +20,10 @@ const MAX_SMALL_COLLECTION: usize = 4;
 /// Order `elements`, given in insertion order without duplicates, as a Scala
 /// immutable `Set` (or the keys of an immutable `Map`) iterates over them:
 /// up to four elements in insertion order, more in hash order.
+///
+/// This holds for a collection that only grew, one element at a time. For
+/// one that also shrank or was merged with another (`-`, `--`, `filter`,
+/// `++`), replay the operations on a [`Collection`].
 pub fn collection_order<T>(elements: Vec<T>, hash: impl Fn(&T) -> i32) -> Vec<T> {
     if elements.len() <= MAX_SMALL_COLLECTION {
         return elements;
@@ -44,6 +48,8 @@ pub fn hash_set_order<T>(elements: Vec<T>, hash: impl Fn(&T) -> i32) -> Vec<T> {
 /// The keys of a Scala immutable `Set` or `Map` that is built step by
 /// step, for the sites where the reference adds to and removes from a
 /// collection and the kind of the collection depends on that history.
+/// Merging two hashed collections also decides the order among elements
+/// with equal hashes.
 ///
 /// The collection starts as a specialized small one. Adding a fifth element
 /// makes it a hashed one, and it stays so when elements are removed.
@@ -85,8 +91,122 @@ impl<T: PartialEq> Collection<T> {
         self.elements.retain(|(_, e)| e != element);
     }
 
-    /// Make the collection a hashed one, as `map`, `filter` and `collect` on
-    /// a hashed collection and `HashSet.from` do
+    /// Add the elements of the set `other`: `++` or `concat` (`Set.scala`,
+    /// `HashSet.scala`)
+    pub fn concat_set(&mut self, other: Collection<T>) {
+        self.concat(other, false)
+    }
+
+    /// Add the keys of the map `other`: `++` or `concat` (`Map.scala`,
+    /// `HashMap.scala`)
+    pub fn concat_map(&mut self, other: Collection<T>) {
+        if self.elements.is_empty() && !self.hashed {
+            // The empty `Map` returns the other map
+            *self = other;
+        } else {
+            self.concat(other, true)
+        }
+    }
+
+    fn concat(&mut self, other: Collection<T>, map: bool) {
+        if !(self.hashed && other.hashed) {
+            // The elements are added one by one, in the order of `other`
+            for (hash, element) in other.into_ordered_entries() {
+                self.insert(element, hash);
+            }
+            return;
+        }
+        // The two trees are merged. That decides the order among elements
+        // with equal hashes, the only order a hashed collection keeps.
+        let (left_depths, right_depths) = (self.depths(), other.depths());
+        let left = std::mem::take(&mut self.elements);
+        let mut right: Vec<Option<(i32, T)>> = other.elements.into_iter().map(Some).collect();
+        let mut merged: Vec<(i32, T)> = Vec::new();
+        let mut hashes: Vec<i32> = Vec::new();
+        for (hash, _) in left.iter().chain(right.iter().flatten()) {
+            if !hashes.contains(hash) {
+                hashes.push(*hash);
+            }
+        }
+        let mut left: Vec<Option<(i32, T)>> = left.into_iter().map(Some).collect();
+        for hash in hashes {
+            let take = |side: &mut Vec<Option<(i32, T)>>, depths: &[u32]| {
+                let mut depth = 0;
+                let mut group = Vec::new();
+                for (entry, entry_depth) in side.iter_mut().zip(depths) {
+                    if entry.as_ref().is_some_and(|(h, _)| *h == hash) {
+                        depth = *entry_depth;
+                        group.extend(entry.take());
+                    }
+                }
+                (group, depth)
+            };
+            let (left, left_depth) = take(&mut left, &left_depths);
+            let (right, right_depth) = take(&mut right, &right_depths);
+            // A group of several elements is a collision node; one element is
+            // an entry of the node at its depth, and a node absorbs an entry
+            let right_first = match (left.len(), right.len()) {
+                (0, _) => true,
+                (_, 0) => false,
+                (1, 1) => left_depth < right_depth,
+                (1, _) => true,
+                (_, 1) => false,
+                // Collision nodes: `HashCollisionSetNode.concat` keeps the
+                // left content first, `HashCollisionMapNode.concat` the right
+                _ => map,
+            };
+            let (first, second) = if right_first {
+                (right, left)
+            } else {
+                (left, right)
+            };
+            let at = merged.len();
+            merged.extend(first);
+            for entry in second {
+                if !merged[at..].iter().any(|(_, e)| *e == entry.1) {
+                    merged.push(entry);
+                }
+            }
+        }
+        self.elements = merged;
+    }
+
+    /// For each element, the depth of the tree node that holds it: the
+    /// number of five-bit digits its hash shares with the hash of another
+    /// element
+    fn depths(&self) -> Vec<u32> {
+        let improved: Vec<u32> = self.elements.iter().map(|(h, _)| improve(*h)).collect();
+        let shared = |a: u32, b: u32| ((a ^ b).trailing_zeros() / 5).min(7);
+        (0..improved.len())
+            .map(|i| {
+                let others = (0..improved.len()).filter(|j| *j != i);
+                others
+                    .map(|j| shared(improved[i], improved[j]))
+                    .max()
+                    .unwrap_or(0)
+            })
+            .collect()
+    }
+
+    /// Remove the elements of `other`: `--` or `removedAll`
+    pub fn remove_all(&mut self, other: Collection<T>) {
+        self.elements
+            .retain(|(_, e)| !other.elements.iter().any(|(_, o)| o == e));
+    }
+
+    /// Keep the elements that `keep` holds for: `filter`. The collection
+    /// stays of its kind.
+    pub fn retain(&mut self, keep: impl Fn(&T) -> bool) {
+        self.elements.retain(|(_, e)| keep(e));
+    }
+
+    /// The collection that `map` and `collect` build from the elements in
+    /// iteration order: of the same kind, in the same order
+    pub fn rebuilt(self) -> Self {
+        self
+    }
+
+    /// Make the collection a hashed one, as `HashSet.from` does
     pub fn into_hashed(mut self) -> Self {
         self.hashed = true;
         self
@@ -94,13 +214,19 @@ impl<T: PartialEq> Collection<T> {
 
     /// The elements in iteration order
     pub fn into_ordered(self) -> Vec<T> {
+        let entries = self.into_ordered_entries();
+        entries.into_iter().map(|(_, e)| e).collect()
+    }
+
+    /// The hash codes and the elements in iteration order
+    fn into_ordered_entries(self) -> Vec<(i32, T)> {
         if !self.hashed {
-            return self.elements.into_iter().map(|(_, e)| e).collect();
+            return self.elements;
         }
         let hashed = self
             .elements
             .into_iter()
-            .map(|(hash, element)| (improve(hash), element))
+            .map(|(hash, element)| (improve(hash), (hash, element)))
             .collect();
         let mut ordered = Vec::new();
         champ_order(hashed, 0, &mut ordered);

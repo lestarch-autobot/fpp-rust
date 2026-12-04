@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/b.fpp:2.15
+constant y = A.
+              ^
+error: unexpected token

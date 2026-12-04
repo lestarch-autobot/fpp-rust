@@ -414,6 +414,11 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         self.reference_id_count = id.saturating_add(1);
     }
 
+    /// Change the location of a node
+    pub(crate) fn node_set_span(&mut self, node: &Node, span: &Span) {
+        self.nodes.get_mut(node.handle).span_handle = span.handle;
+    }
+
     /// Give the next reference identifier to a node that has none
     pub(crate) fn node_number(&mut self, node: &Node) {
         let id = self.reference_id_count;

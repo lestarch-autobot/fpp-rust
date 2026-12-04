@@ -1,0 +1,10 @@
+fpp-to-cpp
+error: base ID 256 for instance i6 lies inside the ID range [256, 257] for instance i3
+i6 is defined here
+[ local path prefix ]/model.fpp:24.1
+instance i6: C base id 256 queue size 10 stack size 1024 priority 1
+^
+i3 is defined here
+[ local path prefix ]/model.fpp:21.1
+instance i3: C base id 256 queue size 10 stack size 1024 priority 1
+^

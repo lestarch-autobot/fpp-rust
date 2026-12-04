@@ -46,6 +46,12 @@ impl Node {
         with(|w| w.node_number(node))
     }
 
+    /// Move `node` to `span`: for a node that takes its reference identifier
+    /// before the end of its syntax is parsed
+    pub fn relocate(node: &Node, span: Span) {
+        with(|w| w.node_set_span(node, &span))
+    }
+
     /// The identifier of the node in the reference implementation
     /// (`AstNode.id`): the number of nodes its parser and transformations
     /// created before this one, abandoned parses included. The hash codes of
