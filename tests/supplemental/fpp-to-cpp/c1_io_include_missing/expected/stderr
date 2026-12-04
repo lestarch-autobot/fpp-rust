@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.9
+include "nope.fppi"
+        ^
+error: cannot open file [ local path prefix ]/nope.fppi

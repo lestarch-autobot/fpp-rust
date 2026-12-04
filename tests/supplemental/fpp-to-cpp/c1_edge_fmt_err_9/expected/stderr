@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.26
+array A = [2] F32 format "{.101f}"
+                         ^
+error: invalid format string: precision value 101 is out of range

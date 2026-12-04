@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/s.fpp:3.81
+struct S4 { a: U8, b: string, c: [2] U8, d: S0, e: E, f: F32, g: bool } default { a = 1, b = "x\"y", c = [1, 2], d = { x = 9 }, e = E.Y, f = 1.5, g = true }
+                                                                                ^
+error: cannot convert { e: enum E, f: F64, a: Integer, b: string, g: bool, c: [2] Integer, d: { x: Integer } } to struct S4

@@ -243,6 +243,13 @@ supplemental/fpp-syntax/adv_ok_fpp_ok_fpp silent
 supplemental/fpp-to-cpp/adv_g_x silent
 supplemental/fpp-to-cpp/adv_p_empty silent
 supplemental/fpp-to-cpp/adv_ta silent
+supplemental/fpp-to-cpp/c1_opt_nofile silent
+supplemental/fpp-to-cpp/c1_opt_stdin_empty silent
+supplemental/fpp-to-cpp/c1_opt_t silent
+supplemental/fpp-to-cpp/c1_opt_tu silent
+supplemental/fpp-to-cpp/c1_opt_tua silent
+supplemental/fpp-to-cpp/c1_opt_u silent
+supplemental/fpp-to-cpp/c1_opt_ua silent
 supplemental/fpp-to-dict/adv2_l_a_colon_b_colon_c_ok_fpp silent
 supplemental/fpp-to-dict/adv2_l_a_colon_b_comma_c_ok_fpp silent
 supplemental/fpp-to-dict/adv2_l_a_colon_ok_fpp silent

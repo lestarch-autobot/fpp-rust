@@ -1,0 +1,8 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.25
+array A = [2] U8 format "{ d}"
+                        ^
+error: invalid format string: 
+{ d}
+ ^
+invalid replacement field

@@ -1,0 +1,28 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:2.5
+enum	E	{	X	}
+    ^
+error: invalid token: unicode value 9, hex 0x9
+note: embedded tab characters are not allowed in FPP source files
+try configuring your editor to convert tabs to spaces
+fpp-to-cpp
+[ local path prefix ]/m.fpp:2.7
+enum	E	{	X	}
+    	 ^
+error: invalid token: unicode value 9, hex 0x9
+note: embedded tab characters are not allowed in FPP source files
+try configuring your editor to convert tabs to spaces
+fpp-to-cpp
+[ local path prefix ]/m.fpp:2.9
+enum	E	{	X	}
+    	 	 ^
+error: invalid token: unicode value 9, hex 0x9
+note: embedded tab characters are not allowed in FPP source files
+try configuring your editor to convert tabs to spaces
+fpp-to-cpp
+[ local path prefix ]/m.fpp:2.11
+enum	E	{	X	}
+    	 	 	 ^
+error: invalid token: unicode value 9, hex 0x9
+note: embedded tab characters are not allowed in FPP source files
+try configuring your editor to convert tabs to spaces

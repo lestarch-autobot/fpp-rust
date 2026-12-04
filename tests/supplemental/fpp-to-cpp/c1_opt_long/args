@@ -1,0 +1,1 @@
+--directory out --guard-prefix G --names n.txt --path-prefixes $PWD --imports $F/config/FpConfig.fpp,$F/config/FpConstants.fpp,$F/config/ComCfg.fpp,$F/Platform/PlatformTypes.fpp m.fpp

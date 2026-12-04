@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.27
+array A = [2] bool format "{d}"
+                          ^
+error: invalid format string: bool is not an integer type

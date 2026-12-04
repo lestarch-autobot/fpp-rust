@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.27
+array A = [2] string size 4294967296
+                          ^
+error: invalid string size 4294967296

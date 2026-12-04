@@ -38,3 +38,32 @@ pub fn get_name_with_string_type(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fpp_analysis::Analysis;
+    use fpp_ast::{FloatKind, IntegerKind};
+
+    #[test]
+    fn primitive_types_have_their_fpp_names() {
+        let mut a = Analysis::new();
+        let s = CppWriterState::new(&mut a);
+        let name = |t: Type| get_name(&s, &Arc::new(t));
+        assert_eq!(name(Type::Boolean), "bool");
+        assert_eq!(name(Type::PrimitiveInt(IntegerKind::U16)), "U16");
+        assert_eq!(name(Type::Float(FloatKind::F32)), "F32");
+    }
+
+    #[test]
+    fn a_string_type_has_the_name_asked_for() {
+        let mut a = Analysis::new();
+        let s = CppWriterState::new(&mut a);
+        let string = Arc::new(Type::String(Some(80)));
+        assert_eq!(get_name(&s, &string), "Fw::StringBase");
+        assert_eq!(
+            get_name_with_string_type(&s, &string, "Fw::String"),
+            "Fw::String"
+        );
+    }
+}

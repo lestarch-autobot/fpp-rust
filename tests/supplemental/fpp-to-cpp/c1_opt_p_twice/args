@@ -1,0 +1,1 @@
+-d out -p $PWD/sub -p $PWD -i $F/config/FpConfig.fpp,$F/config/FpConstants.fpp,$F/config/ComCfg.fpp,$F/Platform/PlatformTypes.fpp sub/deep/m.fpp
