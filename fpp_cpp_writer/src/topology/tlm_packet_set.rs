@@ -13,6 +13,7 @@ use crate::utils::{
 use fpp_analysis::semantics::{
     Dictionary, Symbol, TlmChannelEntry, TlmChannelId, TlmPacket, TlmPacketId, TlmPacketSet,
 };
+use fpp_codegen::scala_collections::{big_int_hash, collection_order};
 use fpp_codegen::{Line, add_blank_postfix, add_blank_prefix, line, lines};
 
 /// What the generators of one telemetry packet set share.
@@ -45,7 +46,8 @@ pub fn cpp_doc(
         tps.packet_map.iter().map(|(id, tp)| (*id, tp)).collect();
     packets_with_id.sort_by(|a, b| a.1.get_name().cmp(b.1.get_name()));
     let top_qualified_name = format!("{}_{name}", topology_symbol.unqualified_name());
-    let mut channel_entries: Vec<&TlmChannelEntry> = d.tlm_channel_entry_map.values().collect();
+    let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().copied().collect();
+    let mut channel_entries = entries_in_scala_order(d, ids);
     sort_by_channel_name(&mut channel_entries);
     let c = Context {
         s,
@@ -64,6 +66,16 @@ pub fn cpp_doc(
         c.get_members(symbol_headers),
         s.tool_name.as_deref(),
     )
+}
+
+/// The channel entries with the given identifiers, in the order in which a
+/// Scala hash map or set iterates when these identifiers are inserted as
+/// keys in the given order. The reference starts from that order.
+fn entries_in_scala_order(d: &Dictionary, ids: Vec<TlmChannelId>) -> Vec<&TlmChannelEntry> {
+    collection_order(ids, |id| big_int_hash(*id))
+        .iter()
+        .map(|id| &d.tlm_channel_entry_map[id])
+        .collect()
 }
 
 /// Sorts channel entries by the unqualified name of the channel. The sort is
@@ -262,11 +274,8 @@ impl Context<'_, '_> {
     }
 
     fn write_omitted_entry_array(&self) -> Vec<Line> {
-        // Start from identifier order, which does not depend on a hash
-        let mut ids: Vec<&TlmChannelId> = self.tps.omitted_id_set.iter().collect();
-        ids.sort();
-        let mut entries: Vec<&TlmChannelEntry> =
-            ids.into_iter().map(|id| self.channel_entry(id)).collect();
+        let ids = self.tps.omitted_id_set.iter().copied().collect();
+        let mut entries = entries_in_scala_order(self.d, ids);
         sort_by_channel_name(&mut entries);
         add_blank_prefix(Line::add_prefix_line(
             line("// The omitted channel entries"),
