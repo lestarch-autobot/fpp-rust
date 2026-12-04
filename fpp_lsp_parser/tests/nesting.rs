@@ -94,17 +94,74 @@ fn very_deep_input_is_one_error() {
     .unwrap();
 }
 
-/// A sum of many terms nests as deep as it is long, since the operators
-/// associate to the left; so does a long array. Both parsers accept them.
+/// A long array is not nested, and both parsers accept it. A sum of as many
+/// terms nests as deep as it is long, since the operators associate to the
+/// left: the compiler parser accepts it, the lossless parser has a limit
+/// (`long_chains_are_one_error`).
 #[test]
 fn long_expressions_are_accepted() {
     fpp_core::stack::with_large_stack(|| {
         let sum = format!("constant a = {}1\n", "1 + ".repeat(100_000));
         let array = format!("constant a = [{}1]\n", "1, ".repeat(100_000));
+        assert_eq!(lossless_parser_errors(&array), [] as [&str; 0]);
+        assert_eq!(lossless_parser_errors(&sum), ["expression too long"]);
         for text in [sum, array] {
-            assert_eq!(lossless_parser_errors(&text), [] as [&str; 0]);
             assert!(compiler_parser_accepts(&text));
         }
     })
     .unwrap();
+}
+
+/// The chains of the re-review of unit F (finding 3), as (name, text):
+/// `inputs/long/dot_chain_20000.fpp`, `unary_minus_200000.fpp` and
+/// `binary_chain_300000.fpp`, and a chain of subscripts.
+fn chains(length: usize) -> Vec<(&'static str, String)> {
+    vec![
+        (
+            "members",
+            format!("constant a = x{}\n", ".y".repeat(length)),
+        ),
+        (
+            "subscripts",
+            format!("constant a = x{}\n", "[0]".repeat(length)),
+        ),
+        // Two signs are one operator: the second one is a term without operand
+        (
+            "minus signs",
+            format!("constant a = {}1\n", "--".repeat(length + 1)),
+        ),
+        (
+            "terms",
+            format!("constant a = 1{}\n", " + 1".repeat(length)),
+        ),
+        (
+            "factors",
+            format!("constant a = 1{}\n", "*1".repeat(length)),
+        ),
+    ]
+}
+
+/// A chain makes a tree as deep as it is long, so its length is limited; the
+/// longest chains accepted and chains longer than those of the review take
+/// seconds together (one of them took from 5 s to more than 2 minutes).
+#[test]
+fn long_chains_are_one_error() {
+    let start = std::time::Instant::now();
+    for (chain, text) in chains(1024) {
+        if chain != "minus signs" {
+            assert_eq!(lossless_parser_errors(&text), [""; 0], "{chain}");
+        }
+    }
+    for length in [1025, 20_000, 300_000] {
+        for (chain, text) in chains(length) {
+            let errors = lossless_parser_errors(&text);
+            assert_eq!(
+                errors.last().map(String::as_str),
+                Some("expression too long"),
+                "{chain} of {length}"
+            );
+        }
+    }
+    let elapsed = start.elapsed();
+    assert!(elapsed.as_secs() < 20, "long chains took {elapsed:?}");
 }
