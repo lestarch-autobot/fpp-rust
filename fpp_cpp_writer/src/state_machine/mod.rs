@@ -1,0 +1,394 @@
+//! Writes C++ for state machine definitions.
+//!
+//! Ports `codegen/CppWriter/StateMachineCppWriter/` of the Scala
+//! implementation: this module is `StateMachineCppWriter.scala`.
+
+mod entry_fns;
+mod utils;
+
+use crate::cpp_doc::writer::{write_banner_comment, write_doxygen_comment};
+use crate::cpp_doc::{
+    Class, ClassMember, Constructor, CppDoc, Destructor, LinesOutput, Member, Param, SvQualifier,
+    Type,
+};
+use crate::cpp_writer::{CppWriterResult, create_cpp_doc, write_cpp_doc};
+use crate::cpp_writer_state::{CppWriterState, header_string};
+use crate::utils::{
+    STANDARD_USER_CPP_HEADERS, STANDARD_USER_HPP_HEADERS, add_access_tag_and_comment,
+    lines_class_member, lines_member, wrap_in_enum_class, wrap_in_namespaces, wrap_in_switch,
+};
+use fpp_analysis::UsedSymbols;
+use fpp_analysis::semantics::state_machine::{StateMachine, StateMachineSymbol};
+use fpp_ast::{DefStateMachine, StateMachineMember};
+use fpp_codegen::{Line, add_blank_prefix, indent_in, line, lines};
+pub(crate) use utils::annotation_as_string_opt;
+use utils::{Context, INITIAL_TRANSITION_NAME, function_class_member};
+
+/// Writes the files of an internal state machine.
+pub fn write(s: &mut CppWriterState, def: &DefStateMachine) -> CppWriterResult {
+    let used_symbols = UsedSymbols::shallow(s.a, def);
+    let symbol_headers = s.write_include_directives(&used_symbols);
+    let cpp_doc = cpp_doc(&Context::new(s, def), symbol_headers);
+    write_cpp_doc(s, &cpp_doc, &[])
+}
+
+fn cpp_doc(c: &Context, symbol_headers: Vec<String>) -> CppDoc {
+    let include_guard =
+        c.s.include_guard_from_qualified_name(&c.symbol, &c.file_name);
+    create_cpp_doc(
+        &format!("{} state machine", c.name),
+        &c.file_name,
+        &include_guard,
+        get_members(c, symbol_headers),
+        c.s.tool_name.as_deref(),
+    )
+}
+
+fn get_members(c: &Context, symbol_headers: Vec<String>) -> Vec<Member> {
+    let cls = Member::Class(Class {
+        comment: annotation_as_string_opt(c.def),
+        name: c.class_name.clone(),
+        superclass_decls: None,
+        members: get_class_members(c),
+        is_final: false,
+    });
+    let mut members = vec![get_hpp_includes(symbol_headers), get_cpp_includes(c)];
+    members.extend(wrap_in_namespaces(
+        &c.s.get_namespace_ident_list(&c.symbol),
+        vec![cls],
+    ));
+    members
+}
+
+fn get_hpp_includes(symbol_headers: Vec<String>) -> Member {
+    let mut user_headers: Vec<String> = STANDARD_USER_HPP_HEADERS
+        .iter()
+        .map(|header| header_string(header))
+        .chain(symbol_headers)
+        .collect();
+    user_headers.sort();
+    lines_member(
+        add_blank_prefix(user_headers.into_iter().map(line).collect()),
+        LinesOutput::Hpp,
+    )
+}
+
+fn get_cpp_includes(c: &Context) -> Member {
+    let own_header = c.s.get_include_path(&c.symbol, &c.file_name);
+    let mut user_headers: Vec<String> = STANDARD_USER_CPP_HEADERS
+        .iter()
+        .map(|header| header_string(header))
+        .chain([header_string(&own_header)])
+        .collect();
+    user_headers.sort();
+    lines_member(
+        add_blank_prefix(user_headers.into_iter().map(line).collect()),
+        LinesOutput::Cpp,
+    )
+}
+
+fn get_class_members(c: &Context) -> Vec<ClassMember> {
+    [
+        get_friend_class_members(c),
+        get_type_members(c),
+        get_constructor_destructor_members(),
+        get_init_members(c),
+        get_getter_members(c),
+        get_send_signal_members(c),
+        get_action_members(c),
+        get_guard_members(c),
+        get_entry_members(c),
+        get_variable_members(),
+    ]
+    .concat()
+}
+
+fn get_friend_class_members(c: &Context) -> Vec<ClassMember> {
+    let mut ll = write_banner_comment("Friend classes");
+    ll.push(Line::blank());
+    ll.extend(lines(&format!(
+        "//! Tester class for the state machine\nfriend class {}Tester;",
+        c.name
+    )));
+    vec![lines_class_member(ll, LinesOutput::Hpp)]
+}
+
+fn get_type_members(c: &Context) -> Vec<ClassMember> {
+    add_access_tag_and_comment(
+        "public",
+        "Types",
+        vec![
+            get_state_enum_class_member(c),
+            get_signal_enum_class_member(c),
+        ],
+        LinesOutput::Hpp,
+        None,
+    )
+}
+
+/// The alias for the enumeration of the leaf states, which the front end
+/// adds to the state machine as its first member.
+fn get_state_enum_class_member(c: &Context) -> ClassMember {
+    let state_enum_symbol = c
+        .def
+        .members
+        .iter()
+        .flatten()
+        .find_map(|member| match member {
+            StateMachineMember::DefEnum(def) if def.name.data == "State" => {
+                Some(c.s.a.symbol_map[&def.node_id].clone())
+            }
+            _ => None,
+        })
+        .expect("an internal state machine has a state enumeration");
+    let enum_name = c.s.write_symbol(&state_enum_symbol);
+    let mut ll = write_doxygen_comment("The state type");
+    ll.extend(lines(&format!("using State = {enum_name};")));
+    lines_class_member(ll, LinesOutput::Hpp)
+}
+
+fn get_signal_enum_class_member(c: &Context) -> ClassMember {
+    let initial_pair = (
+        lines("//! The initial transition"),
+        INITIAL_TRANSITION_NAME.to_string(),
+    );
+    let pairs = std::iter::once(initial_pair).chain(c.commented_signal_names());
+    let enum_lines = pairs
+        .flat_map(|(mut comment, name)| {
+            comment.extend(lines(&format!("{name},")));
+            comment
+        })
+        .collect();
+    let mut ll = write_doxygen_comment("The signal type");
+    ll.extend(wrap_in_enum_class(
+        "Signal",
+        enum_lines,
+        Some("FwEnumStoreType"),
+    ));
+    lines_class_member(ll, LinesOutput::Hpp)
+}
+
+fn get_constructor_destructor_members() -> Vec<ClassMember> {
+    add_access_tag_and_comment(
+        "protected",
+        "Constructors and Destructors",
+        vec![
+            ClassMember::Constructor(Constructor {
+                comment: Some("Constructor".to_string()),
+                params: Vec::new(),
+                initializers: Vec::new(),
+                body: Vec::new(),
+                is_explicit: false,
+                cpp_file_name_base: None,
+            }),
+            ClassMember::Destructor(Destructor {
+                comment: Some("Destructor".to_string()),
+                body: Vec::new(),
+                is_virtual: true,
+                cpp_file_name_base: None,
+            }),
+        ],
+        LinesOutput::Both,
+        None,
+    )
+}
+
+fn get_init_members(c: &Context) -> Vec<ClassMember> {
+    add_access_tag_and_comment(
+        "protected",
+        "Initialization",
+        vec![get_init_member(c)],
+        LinesOutput::Both,
+        None,
+    )
+}
+
+fn get_init_member(c: &Context) -> ClassMember {
+    let sma = &c.state_machine.sma;
+    let transition = &StateMachine::get_initial_specifier(c.def).transition;
+    let signal = format!("Signal::{INITIAL_TRANSITION_NAME}");
+    let action_lines: Vec<Line> = transition
+        .actions
+        .iter()
+        .flat_map(|e| &e.actions)
+        .flat_map(|action| c.write_action_call(&signal, None, &sma.get_action_symbol(action)))
+        .collect();
+    let target_symbol = &sma.use_def_map[&fpp_ast::AstNode::id(&transition.target)];
+    let enter_lines = c.write_enter_call(&signal, None, target_symbol);
+    let mut body = vec![line("this->m_id = id;")];
+    body.extend(Line::add_prefix_line(
+        line("// Do the actions for the state machine initial transition"),
+        action_lines,
+    ));
+    body.extend(Line::add_prefix_line(
+        line("// Enter the initial target of the state machine"),
+        enter_lines,
+    ));
+    function_class_member(
+        Some("Initialize the state machine".to_string()),
+        "initBase".to_string(),
+        vec![
+            Param::new(Type::new("const FwEnumStoreType"), "id")
+                .with_comment("The state machine ID"),
+        ],
+        "void",
+        body,
+        SvQualifier::NonSv,
+        false,
+    )
+}
+
+fn get_getter_members(c: &Context) -> Vec<ClassMember> {
+    let get_state = function_class_member(
+        Some("Get the state".to_string()),
+        "getState".to_string(),
+        Vec::new(),
+        &format!("{}::State", c.class_name),
+        lines("return this->m_state;"),
+        SvQualifier::NonSv,
+        true,
+    );
+    add_access_tag_and_comment(
+        "public",
+        "Getter functions",
+        vec![get_state],
+        LinesOutput::Both,
+        None,
+    )
+}
+
+fn get_send_signal_members(c: &Context) -> Vec<ClassMember> {
+    let members = c
+        .state_machine
+        .signals
+        .iter()
+        .map(|sym| get_send_signal_member(c, sym))
+        .collect();
+    add_access_tag_and_comment(
+        "public",
+        "Send signal functions",
+        members,
+        LinesOutput::Both,
+        None,
+    )
+}
+
+fn get_send_signal_member(c: &Context, sym: &StateMachineSymbol) -> ClassMember {
+    let StateMachineSymbol::Signal(def) = sym else {
+        unreachable!("signals are signal symbols")
+    };
+    function_class_member(
+        annotation_as_string_opt(&**def),
+        c.get_send_signal_function_name(sym),
+        c.get_value_params_with_type_name_opt(def.type_name.as_ref()),
+        "void",
+        get_send_signal_member_lines(c, sym),
+        SvQualifier::NonSv,
+        false,
+    )
+}
+
+fn get_send_signal_member_lines(c: &Context, signal: &StateMachineSymbol) -> Vec<Line> {
+    let mut body: Vec<Line> = c
+        .leaf_state_symbols
+        .iter()
+        .flat_map(|state| get_send_signal_member_case_lines(c, signal, state))
+        .collect();
+    body.extend(lines(
+        "default:\n  FW_ASSERT(false, static_cast<FwAssertArgType>(this->m_state));\n  break;",
+    ));
+    wrap_in_switch("this->m_state", body)
+}
+
+fn get_send_signal_member_case_lines(
+    c: &Context,
+    signal: &StateMachineSymbol,
+    state: &StateMachineSymbol,
+) -> Vec<Line> {
+    let transition_map = &c.state_machine.sma.flattened_state_transition_map;
+    let guarded_transition = transition_map.get(signal).and_then(|m| m.get(state));
+    let mut ll = vec![line(format!("case {}:", c.write_state_name(state)))];
+    ll.extend(
+        guarded_transition
+            .map(|gt| c.write_guarded_transition(signal, gt))
+            .unwrap_or_default()
+            .into_iter()
+            .chain(lines("break;"))
+            .map(indent_in),
+    );
+    ll
+}
+
+fn get_action_members(c: &Context) -> Vec<ClassMember> {
+    let members = c
+        .state_machine
+        .actions
+        .iter()
+        .map(|sym| {
+            let StateMachineSymbol::Action(def) = sym else {
+                unreachable!("actions are action symbols")
+            };
+            function_class_member(
+                annotation_as_string_opt(&**def),
+                c.get_action_function_name(sym),
+                c.get_params_with_type_name_opt(def.type_name.as_ref()),
+                "void",
+                Vec::new(),
+                SvQualifier::PureVirtual,
+                false,
+            )
+        })
+        .collect();
+    add_access_tag_and_comment("protected", "Actions", members, LinesOutput::Hpp, None)
+}
+
+fn get_guard_members(c: &Context) -> Vec<ClassMember> {
+    let members = c
+        .state_machine
+        .guards
+        .iter()
+        .map(|sym| {
+            let StateMachineSymbol::Guard(def) = sym else {
+                unreachable!("guards are guard symbols")
+            };
+            function_class_member(
+                annotation_as_string_opt(&**def),
+                c.get_guard_function_name(sym),
+                c.get_params_with_type_name_opt(def.type_name.as_ref()),
+                "bool",
+                Vec::new(),
+                SvQualifier::PureVirtual,
+                true,
+            )
+        })
+        .collect();
+    add_access_tag_and_comment("protected", "Guards", members, LinesOutput::Hpp, None)
+}
+
+fn get_entry_members(c: &Context) -> Vec<ClassMember> {
+    add_access_tag_and_comment(
+        "private",
+        "State and choice entry",
+        entry_fns::write(c),
+        LinesOutput::Both,
+        None,
+    )
+}
+
+fn get_variable_members() -> Vec<ClassMember> {
+    let mut ll = vec![Line::blank()];
+    ll.extend(lines(
+        "//! The state machine ID\n\
+         FwEnumStoreType m_id = 0;\n\
+         \n\
+         //! The state\n\
+         State m_state = State::__FPRIME_UNINITIALIZED;",
+    ));
+    add_access_tag_and_comment(
+        "protected",
+        "Member variables",
+        vec![lines_class_member(ll, LinesOutput::Hpp)],
+        LinesOutput::Hpp,
+        None,
+    )
+}

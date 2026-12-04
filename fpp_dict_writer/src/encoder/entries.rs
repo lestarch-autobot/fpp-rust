@@ -3,12 +3,12 @@
 
 use super::{DictionaryJsonEncoder, annotation, with_optional_values};
 use crate::json::Json;
-use crate::scala_hash::{big_int_hash, collection_order};
 use fpp_analysis::semantics::{
     Command, CommandEntry, ContainerEntry, EventEntry, Limits, NonParamKind, ParamEntry, ParamKind,
     RecordEntry, Throttle, TlmChannelEntry, TlmPacketSet,
 };
 use fpp_ast::{AstNode, EventSeverity, FormalParam, FormalParamKind, TlmChannelLimit, TypeName};
+use fpp_codegen::scala_collections::{big_int_hash, collection_order};
 
 impl DictionaryJsonEncoder<'_> {
     pub(super) fn command_as_json(&self, opcode: i128, entry: &CommandEntry) -> Json {

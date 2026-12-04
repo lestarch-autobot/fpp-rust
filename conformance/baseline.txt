@@ -606,6 +606,17 @@ fpp-to-cpp/struct/duplicate
 fpp-to-cpp/template/duplicate
 fpp-to-cpp/template/expansion_template
 fpp-to-cpp/template/expansion_test
+fpp-to-cpp/top/basic
+fpp-to-cpp/top/commands
+fpp-to-cpp/top/dp
+fpp-to-cpp/top/events
+fpp-to-cpp/top/health
+fpp-to-cpp/top/nested_namespaces
+fpp-to-cpp/top/no_namespace
+fpp-to-cpp/top/params
+fpp-to-cpp/top/ports
+fpp-to-cpp/top/tlm
+fpp-to-cpp/top/tlm_packets
 fpp-to-dict/top/basic
 fpp-to-dict/top/dataProducts
 fpp-to-dict/top/dictionaryDefs
@@ -672,6 +683,7 @@ supplemental/fpp-to-cpp/component_unit_test_auto_helpers
 supplemental/fpp-to-cpp/component_unit_test_duplicate
 supplemental/fpp-to-cpp/component_unit_test_duplicate_autocode
 supplemental/fpp-to-cpp/help
+supplemental/fpp-to-cpp/topologies
 supplemental/fpp-to-cpp/unknown_option
 supplemental/fpp-to-dict/array_constant
 supplemental/fpp-to-dict/component

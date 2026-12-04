@@ -19,7 +19,7 @@ achieves as well (`conformance/vacuous.txt`).
 | `fpp-locate-defs` | command line only (unit B) |
 | `fpp-locate-uses` | command line only (unit B) |
 | `fpp-syntax` | parses and expands; `--ast` output not implemented (unit A) |
-| `fpp-to-cpp` | driver and shared C++ writer layer; components (unit C2): implementation templates, unit test harness and test templates pass (`component/impl` 7/7, `component/test-base` 4/4, `component/test-impl` 4/4); the component base classes are complete, but `component/base` (1/8) waits for the struct, port, enum, array and state machine generators (units C1, C3), which still report "not implemented" |
+| `fpp-to-cpp` | driver, shared C++ writer layer, components (unit C2), state machines and topologies (unit C3). Implementation templates, unit test harness and test templates pass (`component/impl` 7/7, `component/test-base` 4/4, `component/test-impl` 4/4); `component/base` and the tests of state machines also need the struct, port, enum and array generators (unit C1) |
 | `fpp-to-dict` | complete; the failing test is a diagnostic of `fpp_analysis` (non-displayable types, see "Gaps") |
 | `fpp-to-fpp` | command line only (unit A) |
 | `fpp-to-layout` | complete |
@@ -161,6 +161,19 @@ rendering in `fpp/src/reference_emitter.rs` is right for the common cases (578
 
 - fpp-tools has no code generators. `fpp_codegen` provides the shared line
   infrastructure; the generator crates are skeletons.
+- State machines and topologies (unit C3) are generated
+  (`fpp_cpp_writer::{state_machine,topology}`). With the generators of unit C1
+  merged in, the generated `*StateMachineAc`, `*TopologyAc` and
+  `*TlmPacketsAc` files of every reference test and of the F Prime models
+  (`Svc`, `Ref`) are identical to the reference.
+- Known difference: the array `omittedArray` of a telemetry packet set. The
+  reference sorts a hash set of channel entries by channel name. The hash of
+  an entry covers the whole definition of its component instance, so for more
+  than four omitted channels, the order of channels with the same name in
+  different instances is not reproduced; they are written in the order of the
+  `omit` list. The supplemental test `fpp-to-cpp/topology_omitted_order`
+  records the reference output and is not in the baseline. `Ref` (93 omitted
+  channels, no equal names in the list) is identical.
 
 ### Components (unit C2)
 
@@ -168,7 +181,7 @@ rendering in `fpp/src/reference_emitter.rs` is right for the common cases (578
   nasa/fprime `devel` (`Fw`, `Svc`, `Drv`, `Ref`, `FppTest`): `-t`, `-u`,
   `-u -t`, `-u -a` and `-u -t -a` (generated files and `-n` output), and the
   238 `*ComponentAc` files in a local build where the unfinished generators of
-  units C1 and C3 were skipped. The same local build passes 7 of 8
+  unit C1 were skipped. The same local build passes 7 of 8
   `component/base` tests; `types` needs the port generator.
 - Line coverage of `fpp_cpp_writer/src/component` under the reference and
   supplemental suites: 96.0% (test harness modules 99.7%). The uncovered part

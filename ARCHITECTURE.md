@@ -170,6 +170,21 @@ for one kind of definition is a module with a `write(&mut CppWriterState, &def)
 | `utils` | `CppWriterUtils` | `wrap_in_*` (scopes, namespaces, enums, `if`, `for`, `switch`, `#if` directives), `add_access_tag`, `add_*_comment`, `lines_member`, `lines_class_member`, `write_enum_constant`, `write_function_call`, `write_sum`, `write_var_decl`, `write_member_decl`, `write_string_size`, `write_static_serialized_size_expr`, `write_ostream_operator`, the standard header lists. |
 | `type_cpp_writer`, `value_cpp_writer`, `format_cpp_writer` | same names | `get_name(&state, &type)`; `write(&state, &value)`, `write_struct_members`; `write(&format, &type)`, `write_field`. |
 
+State machines and topologies (unit C3) follow the Scala sources file by
+file:
+
+| Module | Scala | Content |
+| --- | --- | --- |
+| `state_machine` | `StateMachineCppWriter` | The class `<Name>StateMachineBase` of an external state machine: state and signal enumerations, `initBase`, one `sendSignal_*` function per signal, pure virtual actions and guards. |
+| `state_machine::entry_fns` | `StateMachineEntryFns` | The `enter_*` functions of states and choices. |
+| `state_machine::utils` | `StateMachineCppWriterUtils` | Names, parameter types, calls of actions and guards, transitions. |
+| `topology` | `TopologyCppWriter` | The files `<Name>TopologyAc.{hpp,cpp}`; one submodule per Scala file: `constants` (`TopConstants`), `config_objects` (`TopConfigObjects`), `component_instances` (`TopComponentInstances`), `helper_fns` (`TopHelperFns`), `setup_teardown_fns` (`TopSetupTeardownFns`), `components` and `top_component` (`TopComponents`: the direct port calls under `FW_DIRECT_PORT_CALLS`), `utils` (`TopologyCppWriterUtils`). |
+| `topology::tlm_packet_set` | `TlmPacketSetCppWriter` | The files `<Name>TlmPacketsAc.{hpp,cpp}` of a telemetry packet set. |
+
+Where the reference iterates over a Scala hash set or hash map, the generator
+reproduces the order with `fpp_codegen::scala_collections` (the hash functions
+and the traversal order of the Scala immutable collections).
+
 Rules: a generator never writes to a file itself and never formats
 indentation; an unfinished generator returns `CppWriterError::NotImplemented`.
 Changes to these modules after units C2/C3 started are additive.
@@ -211,7 +226,7 @@ libraries behind the Scala writer, not just the encoder:
   `deep_merge` is Circe's, and `print` is `Printer.spaces2`.
 - `number` prints doubles as `java.lang.Double.toString` does.
 - Type definitions and constants are Scala immutable `Set`s of JSON values,
-  and the reference prints them in the iteration order of that set. `scala_hash`
+  and the reference prints them in the iteration order of that set. `fpp_codegen::scala_collections`
   ports the hashes (MurmurHash3, `String.hashCode`, `BigInteger.hashCode`) and
   the iteration order of `Set1`..`Set4` and of the CHAMP `HashSet`;
   `json_hash` ports the Circe `Json` hash codes. Their unit tests hold values
