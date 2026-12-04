@@ -588,6 +588,17 @@ fpp-to-cpp/enum/duplicate
 fpp-to-cpp/port/duplicate
 fpp-to-cpp/struct/duplicate
 fpp-to-cpp/template/duplicate
+fpp-to-cpp/top/basic
+fpp-to-cpp/top/commands
+fpp-to-cpp/top/dp
+fpp-to-cpp/top/events
+fpp-to-cpp/top/health
+fpp-to-cpp/top/nested_namespaces
+fpp-to-cpp/top/no_namespace
+fpp-to-cpp/top/params
+fpp-to-cpp/top/ports
+fpp-to-cpp/top/tlm
+fpp-to-cpp/top/tlm_packets
 fpp-to-layout/top_pattern/param/pattern_param
 fpp-to-layout/top_pattern/param_list/pattern_param_list
 fpp-to-layout/top_pattern/telemetry/pattern_telemetry
@@ -617,6 +628,7 @@ supplemental/fpp-syntax/help
 supplemental/fpp-syntax/option_group_help
 supplemental/fpp-syntax/unknown_option
 supplemental/fpp-to-cpp/help
+supplemental/fpp-to-cpp/topologies
 supplemental/fpp-to-cpp/unknown_option
 supplemental/fpp-to-dict/help
 supplemental/fpp-to-dict/unknown_option
