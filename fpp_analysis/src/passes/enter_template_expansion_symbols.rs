@@ -8,6 +8,7 @@ use fpp_ast::{
     TemplateParam, Visitable, Visitor, Walkable,
 };
 use fpp_core::Spanned;
+use fpp_scala::collections::{collection_order, string_map_values};
 use rustc_hash::FxHashMap as HashMap;
 use std::ops::ControlFlow;
 use std::sync::Arc;
@@ -245,8 +246,12 @@ impl EnterTemplateExpansionSymbols {
     /// Copy the bindings of `src` into `dest`, in the order the name groups and
     /// the names were entered into `src`
     fn merge_scope(a: &mut Analysis, dest: &mut Scope, src: &Scope) -> SemanticResult {
-        for (ng, nsm) in src.iter() {
-            for (_, symbol) in nsm.iter() {
+        // The name groups and the names of each in the iteration order of
+        // the Scala maps of the scope (EnterTemplateExpansionSymbols.scala,
+        // `mergeScope`)
+        let groups = collection_order(src.iter().collect(), |(ng, _)| ng.scala_hash());
+        for (ng, nsm) in groups {
+            for symbol in string_map_values(nsm.iter()) {
                 let symbol = symbol.clone();
                 match dest.get(ng, &symbol.name().data) {
                     // The name is already bound to this symbol, for example

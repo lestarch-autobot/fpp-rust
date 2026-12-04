@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/model.fpp:8.3
+  enum k21 { A }
+  ^
+  expanded at [ local path prefix ]/model.fpp:37.1
+error: redefinition of symbol k21
+previous definition is here:
+[ local path prefix ]/model.fpp:40.1
+array k21 = [2] U32
+^

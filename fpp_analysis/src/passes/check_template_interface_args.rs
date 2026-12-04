@@ -3,6 +3,7 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{Interface, InterfaceInstance, Symbol};
 use fpp_ast::AstNode;
 use fpp_core::Spanned;
+use fpp_scala::collections::collection_order;
 use rustc_hash::FxHashSet;
 
 /// Check that the argument bound to each port interface instance template
@@ -23,9 +24,15 @@ impl CheckTemplateInterfaceArgs {
             .values()
             .flat_map(|t| t.direct_template_args.keys())
             .collect();
-        for t in a.template_expansion_map.values() {
-            let args = t
-                .params
+        // The expansions in the iteration order of the Scala map from node
+        // identifiers to expansions, and the arguments of each in that of the
+        // map of its parameters (CheckTemplateInterfaceArgs.scala, `check`)
+        let expansions = collection_order(a.template_expansion_map.iter().collect(), |entry| {
+            entry.0.reference_id().map_or(0, |id| id as i32)
+        });
+        for (_, t) in expansions {
+            let params = t.params_in_map_order();
+            let args = params
                 .iter()
                 .filter(|param| matches!(param, Symbol::TemplateInterfaceArg { .. }));
             for arg in args {

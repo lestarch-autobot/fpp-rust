@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:5.49
+expand T(constant "s0", constant "s1", constant "s2", constant "s3", constant "s4")
+                                                ^
+error: cannot convert string to U32

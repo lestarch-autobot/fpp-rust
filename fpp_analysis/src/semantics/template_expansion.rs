@@ -1,4 +1,6 @@
-use crate::semantics::{NameGroup, Scope, Symbol};
+use crate::semantics::{NameGroup, Scope, Symbol, SymbolInterface};
+use fpp_scala::collections::collection_order;
+use fpp_scala::hash::{string_hash, tuple_hash};
 use rustc_hash::FxHashMap as HashMap;
 use std::sync::Arc;
 
@@ -29,5 +31,29 @@ impl TemplateExpansion {
             Symbol::TemplateInterfaceArg { .. } => NameGroup::PortInterfaceInstance,
             _ => panic!("not a template argument symbol"),
         }
+    }
+
+    /// The positions of the parameters in the iteration order of the Scala
+    /// map `params`, whose keys are pairs of a name group and a parameter
+    /// name (TemplateExpansion.scala): the order of the declarations for up
+    /// to four parameters, the order of the key hashes beyond.
+    pub fn param_indices_in_map_order(&self) -> Vec<usize> {
+        collection_order((0..self.params.len()).collect(), |index| {
+            let param = &self.params[*index];
+            tuple_hash(&[
+                Self::name_group(param).scala_hash(),
+                string_hash(&param.name().data),
+            ])
+        })
+    }
+
+    /// The arguments bound to the parameters, in the iteration order of the
+    /// Scala map `params` (see [`Self::param_indices_in_map_order`])
+    pub fn params_in_map_order(&self) -> Vec<Symbol> {
+        let indices = self.param_indices_in_map_order();
+        indices
+            .into_iter()
+            .map(|index| self.params[index].clone())
+            .collect()
     }
 }

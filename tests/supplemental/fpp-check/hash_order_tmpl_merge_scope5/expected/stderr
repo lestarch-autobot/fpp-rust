@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/model.fpp:3.3
+  constant k0 = 1
+  ^
+  expanded at [ local path prefix ]/model.fpp:9.1
+error: redefinition of symbol k0
+previous definition is here:
+[ local path prefix ]/model.fpp:11.1
+constant k0 = 2
+^
