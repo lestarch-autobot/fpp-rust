@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.3
+  passive component C { 
+  ^
+error: redefinition of symbol C
+previous definition is here:
+[ local path prefix ]/model.fpp:2.3
+  passive component C { 
+  ^

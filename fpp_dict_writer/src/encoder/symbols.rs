@@ -5,7 +5,7 @@ use crate::json::Json;
 use crate::json_hash::json_hash;
 use fpp_analysis::semantics::{Symbol, SymbolInterface, Type, Value};
 use fpp_ast::{AstNode, DefAliasType, DefArray, DefConstant, DefEnum, DefStruct, IntegerKind};
-use fpp_codegen::scala_collections::collection_order;
+use fpp_codegen::scala_collections::hash_set_order;
 
 impl DictionaryJsonEncoder<'_> {
     /// The array, enum, struct and alias type definitions of the dictionary.
@@ -30,12 +30,12 @@ impl DictionaryJsonEncoder<'_> {
     }
 
     /// The encodings of the used symbols that `f` selects, in the order of
-    /// the Scala implementation, which collects them in a set of JSON values.
-    /// A set of more than four values iterates in the order of their hashes.
-    /// A smaller set iterates in the order of a set of symbols, which depends
-    /// on the internals of the Scala implementation; here, it is the order of
-    /// the definitions. It does not occur in practice, since the framework
-    /// definitions that every dictionary uses are more than four.
+    /// the Scala implementation, which maps the set of used symbols to a set
+    /// of JSON values. The used symbols always include the framework
+    /// definitions, which are more than four, so they are a Scala `HashSet`,
+    /// and so is every set derived from it: the JSON values iterate in the
+    /// order of their hashes, however few they are. Values with equal hashes
+    /// are in the order of the definitions.
     fn symbol_set_as_json(&self, f: impl Fn(&Symbol) -> Option<Json>) -> Json {
         let mut symbols: Vec<&Symbol> = self.dictionary.used_symbol_set.iter().collect();
         symbols.sort_by_key(|symbol| symbol.node());
@@ -45,7 +45,7 @@ impl DictionaryJsonEncoder<'_> {
                 elements.push(json);
             }
         }
-        Json::Array(collection_order(elements, json_hash))
+        Json::Array(hash_set_order(elements, json_hash))
     }
 
     fn array_as_json(&self, symbol: &Symbol, node: &DefArray) -> Json {

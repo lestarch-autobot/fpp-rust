@@ -1,0 +1,9 @@
+fpp-to-layout
+[ local path prefix ]/model.fpp:1.13
+module Fw { port Cmd
+            ^
+error: redefinition of symbol Cmd
+previous definition is here:
+[ local path prefix ]/model.fpp:1.13
+module Fw { port Cmd
+            ^

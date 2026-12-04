@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:56.40
+constant FW_FIXED_LENGTH_STRING_SIZE = 99999999999999999999999999
+                                       ^
+error: invalid string size 99999999999999999999999999
+note: framework definition FW_FIXED_LENGTH_STRING_SIZE must be a string size constant

@@ -1,0 +1,10 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:105.16
+  telemetry X: T
+               ^
+error: type of telemetry channel is not displayable
+
+[ local path prefix ]/model.fpp:99.1
+type T
+^
+Type is defined here

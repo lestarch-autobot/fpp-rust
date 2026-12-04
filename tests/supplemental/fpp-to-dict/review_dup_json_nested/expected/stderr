@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:10.14
+  module Z { deployment topology D1 { instance A.B.c } }
+             ^
+error: duplicate JSON file D1TopologyDictionary.json
+previous file would be generated here:
+[ local path prefix ]/model.fpp:9.3
+  deployment topology D1 { import Sub }
+  ^
