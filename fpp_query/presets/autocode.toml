@@ -1,5 +1,7 @@
-# The files `fpp-to-cpp` generates, reproducing upstream `fpp-filenames`'s default
-# mode byte for byte. Copy this into your project and pass it as `--rules`.
+# The files `fpp-to-cpp` generates. This reproduces upstream `fpp-filenames`'s
+# default mode byte for byte, except that it also names the files of the
+# definitions a template expansion contributes, which `fpp-filenames` omits and
+# `fpp-to-cpp` writes. Copy this into your project and pass it as `--rules`.
 #
 #   fpp-query --rules autocode.toml -d "$OUT" --filenames "$OUT/names.txt" -- *.fpp
 #

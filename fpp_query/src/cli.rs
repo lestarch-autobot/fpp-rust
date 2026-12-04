@@ -57,7 +57,8 @@ EXAMPLES
   fpp-query --fields DefTopology
 
 The crate README documents the rules file in full, and `presets/` ships the files
-that reproduce upstream `fpp-filenames` byte for byte.
+that reproduce upstream `fpp-filenames` (plus the files of template expansions,
+which `fpp-to-cpp` writes and `fpp-filenames` omits).
 ";
 
 #[derive(Parser, Debug)]
