@@ -19,7 +19,7 @@ achieves as well (`conformance/vacuous.txt`).
 | `fpp-locate-defs` | command line only (unit B) |
 | `fpp-locate-uses` | command line only (unit B) |
 | `fpp-syntax` | parses and expands; `--ast` output not implemented (unit A) |
-| `fpp-to-cpp` | driver, shared C++ writer layer, constants, aliases, arrays, enums, structs and ports (unit C1), state machines and topologies (unit C3); components report "not implemented" (unit C2) |
+| `fpp-to-cpp` | complete: driver, shared C++ writer layer, constants, aliases, arrays, enums, structs and ports (unit C1), components, implementation templates, unit test harness and test templates (unit C2), state machines and topologies (unit C3) |
 | `fpp-to-dict` | complete; the failing test is a diagnostic of `fpp_analysis` (non-displayable types, see "Gaps") |
 | `fpp-to-fpp` | command line only (unit A) |
 | `fpp-to-layout` | complete |
@@ -29,10 +29,13 @@ Scala tools) cover the command-line layer of every tool (help,
 unknown options, option groups, `--`, standard input, missing files), two
 `fpp-check` cases, and:
 
-- `fpp-to-cpp` (19 tests): every kind of alias, array, struct, enum, constant
-  and port parameter that the reference suites do not reach, the options (`-n`,
-  `-d`, `-g`, `-i`, `-p`, `-a`, standard input) and the error paths (missing
-  directory, missing file, error in the model, duplicate generated file).
+- `fpp-to-cpp` (19 tests of unit C1): every kind of alias, array, struct, enum,
+  constant and port parameter that the reference suites do not reach, the
+  options (`-n`, `-d`, `-g`, `-i`, `-p`, `-a`, standard input) and the error
+  paths (missing directory, missing file, error in the model, duplicate
+  generated file).
+- `fpp-to-cpp` (five component cases of unit C2): duplicate files in `-t`, `-u`
+  and `-u -t`, and `-u -a -n` with used and unused special ports.
 - `fpp-to-dict` (8 tests) and `fpp-to-layout` (7 tests): number and string
   formatting, every kind of dictionary entry and its options, metadata options,
   standard input, imports, nested modules, output directories that do not
@@ -214,6 +217,21 @@ rendering in `fpp/src/reference_emitter.rs` is right for the common cases (578
   `omit` list. The supplemental test `fpp-to-cpp/topology_omitted_order`
   records the reference output and is not in the baseline. `Ref` (93 omitted
   channels, no equal names in the list) is identical.
+
+### Components (unit C2)
+
+- Verified byte-identical against the reference on 119 components of
+  nasa/fprime `devel` (`Fw`, `Svc`, `Drv`, `Ref`, `FppTest`): `-t`, `-u`,
+  `-u -t`, `-u -a` and `-u -t -a` (generated files and `-n` output), and the
+  238 `*ComponentAc` files in a local build where the unfinished generators of
+  unit C1 were skipped. The same local build passes 7 of 8
+  `component/base` tests; `types` needs the port generator.
+- Line coverage of `fpp_cpp_writer/src/component` under the reference and
+  supplemental suites: 96.0% (test harness modules 99.7%). The uncovered part
+  is mostly `external_state_machines` and `data_products`, whose reference
+  tests stop at the first unfinished generator of another unit.
+- Templates (`-t`) carry the user name as author, so supplemental tests cannot
+  hold generated template files; the reference suites cover them.
 
 ### Developer tools (unit F)
 

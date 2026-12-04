@@ -18,14 +18,6 @@ pub fn write_pre_comment(a: &impl Annotated) -> Vec<Line> {
         .collect()
 }
 
-/// Write an annotation as a Doxygen comment after a declaration.
-pub fn write_post_comment(a: &impl Annotated) -> Vec<Line> {
-    annotation_lines(a)
-        .iter()
-        .map(|s| line(format!("//!< {s}")))
-        .collect()
-}
-
 /// An annotation as a newline-separated string; `None` if it is empty.
 pub fn as_string_opt(a: &impl Annotated) -> Option<String> {
     let lines = annotation_lines(a);

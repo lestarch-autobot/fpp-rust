@@ -169,7 +169,7 @@ for one kind of definition is a module with a `write(&mut CppWriterState, &def)
 | `cpp_writer` | `CppWriter`, `AutocodeCppWriter` | `CppWriterError`, `CppWriterResult`, `Mode`, `TestHelperMode`, `phases`, `create_cpp_doc`, `write_cpp_doc` / `write_hpp_file` / `write_cpp_file`, `write_id`, `header_line`, `system_header_string`, and `autocode_tu_list`, which calls the `write` function of each construct module. |
 | `utils` | `CppWriterUtils` | `wrap_in_*` (scopes, namespaces, enums, `if`, `for`, `switch`, `#if` directives), `add_access_tag`, `add_*_comment`, `lines_member`, `lines_class_member`, `write_enum_constant`, `write_function_call`, `write_sum`, `write_var_decl`, `write_member_decl`, `write_string_size`, `write_static_serialized_size_expr`, `write_ostream_operator`, `function` (a plain member function), `serial_buffer_params`, the standard header lists. |
 | `type_cpp_writer`, `value_cpp_writer`, `format_cpp_writer` | same names | `get_name(&state, &type)`; `write(&state, &value)`, `write_struct_members`, `equal` (two values are the same); `write(&format, &type)`, `write_field`. |
-| `annotation_cpp_writer`, `formal_params_cpp_writer` | same names | The annotation of a definition as comment lines or as a string (`write_pre_comment`, `write_post_comment`, `as_string`, `as_string_opt`); formal parameters as `Param`s (`write`, `get_formal_param_type`). |
+| `annotation_cpp_writer`, `formal_params_cpp_writer` | same names | The annotation of a definition as comment lines or as a string (`write_pre_comment`, `as_string`, `as_string_opt`); formal parameters as `Param`s (`write`, `get_formal_param_type`). |
 | `port` | `PortCppWriter/*` | Besides `write`: the names of the classes of a port (`get_input_port_class_name`, `get_output_port_class_name`, `get_port_buffer_name`, `get_port_serializer_name`) and of its parameters (`write_param_names`, `get_serializer_param_names`, ...). |
 
 State machines and topologies (unit C3) follow the Scala sources file by
@@ -190,6 +190,31 @@ and the traversal order of the Scala immutable collections).
 Rules: a generator never writes to a file itself and never formats
 indentation; an unfinished generator returns `CppWriterError::NotImplemented`.
 Changes to these modules after units C2/C3 started are additive.
+
+### Components (unit C2, `fpp_cpp_writer::component`)
+
+One module per Scala writer of `ComponentCppWriter/`; every function takes the
+shared `ComponentCppWriterUtils` (`utils`, the port of
+`ComponentCppWriterUtils.scala`: the component, its sorted ports, commands,
+events, channels, parameters, containers, records and state machine instances,
+and the names of everything generated for them).
+
+| Module | Scala | Writes |
+| --- | --- | --- |
+| `component` (`mod.rs`) | `ComponentCppWriter` | `write`: the base class `<C>ComponentAc.{hpp,cpp}`; `write_port_connections` (shared with the tester base); `for_each_component` |
+| `ports`, `input_ports`, `output_ports`, `internal_port` | `ComponentPorts`, `ComponentInputPorts`, `ComponentOutputPorts`, `ComponentInternalPort` | port getters, connectors, handlers, handler bases, invokers, hooks, variables |
+| `commands`, `events`, `telemetry`, `parameters`, `data_products` | `ComponentCommands`, ... | the members for each dictionary element kind |
+| `state_machines`, `internal_state_machines`, `external_state_machines` | `ComponentStateMachines`, ... | state machine instances inside a component |
+| `impl_writer` | `ComponentImplWriter`, `ImplCppWriter`, `ComputeImplCppFiles` | `-t`: `<C>.template.{hpp,cpp}` |
+| `test` (`mod.rs`) | `TestCppWriter`, `TestImplCppWriter`, `ComputeTestCppFiles`, `ComputeTestImplCppFiles` | `-u` and `-u -t`: which files exist and which writer writes them, by `TestHelperMode` |
+| `test::utils` | `ComponentTestUtils` | names and parameters of the test harness |
+| `test::tester_base_writer`, `test::tester_base_functions`, `test::tester_base_static_functions`, `test::external_parameter_delegate`, `test::history` | `ComponentTesterBaseWriter`, `ComponentHistory` | `<C>TesterBase.{hpp,cpp}` |
+| `test::gtest_base_writer` | `ComponentGTestBaseWriter` | `<C>GTestBase.{hpp,cpp}` |
+| `test::impl_writer`, `test::main_writer` | `ComponentTestImplWriter`, `ComponentTestMainWriter` | `<C>Tester.{hpp,cpp}`, `<C>TesterHelpers.cpp`, `<C>TestMain.cpp` |
+
+`fpp-to-cpp -u` records the autocode files before the test harness files (as
+the reference does), so duplicate checks and `-n` cover both, but it writes
+only the test harness.
 
 ## The JSON dictionary: `fpp_dict_writer`
 
