@@ -6,7 +6,6 @@ use crate::span::Span;
 use crate::{BytePos, Diagnostic, DiagnosticMessageKind, Level, Node, Position};
 use line_index::{LineCol, LineIndex};
 use rustc_hash::FxHashSet;
-use std::collections::BTreeMap;
 use std::ops::{Deref, Range};
 use std::sync::{Arc, Weak};
 
@@ -297,14 +296,10 @@ pub struct CompilerContext<E: DiagnosticEmitter> {
     /// saturates rather than overflows on inputs that the reference cannot
     /// parse in any practical time.
     reference_id_count: usize,
-    /// The node that holds each reference identifier in use, by identifier.
-    /// A node that was since collected is stale.
-    reference_holders: BTreeMap<usize, usize>,
-    /// The identifiers given to new nodes, each with its node, and the
-    /// replays (the identifiers replayed and the first fresh identifier), in
-    /// the order they happened: the history that [`Self::node_spans`] reports
-    reference_creations: Vec<(usize, usize)>,
-    reference_replays: Vec<(Range<usize>, usize)>,
+    /// The reference identifiers in use, each with the node that holds it,
+    /// in the order of the identifiers. A node that was since collected is
+    /// stale.
+    reference_holders: Vec<(usize, usize)>,
     emitter: E,
 
     gc: Option<GarbageCollectionSet>,
@@ -317,9 +312,7 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
             files: Default::default(),
             nodes: Default::default(),
             reference_id_count: 0,
-            reference_holders: BTreeMap::new(),
-            reference_creations: Vec::new(),
-            reference_replays: Vec::new(),
+            reference_holders: Vec::new(),
             emitter,
 
             gc: Default::default(),
@@ -362,6 +355,8 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         self.files.extract_if(|k, _| gc.files.contains(k));
         self.spans.extract_if(|k, _| gc.spans.contains(k));
         self.nodes.extract_if(|k, _| gc.nodes.contains(k));
+        self.reference_holders
+            .retain(|(_, handle)| !gc.nodes.contains(handle));
     }
 
     pub fn files(&self) -> impl Iterator<Item = &SourceFileData> {
@@ -415,8 +410,7 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
     /// the node is not in the context.
     /// Record that the node `handle` took the next reference identifier, `id`
     fn reference_id_take(&mut self, id: usize, handle: usize) {
-        self.reference_holders.insert(id, handle);
-        self.reference_creations.push((id, handle));
+        self.reference_holders.push((id, handle));
         self.reference_id_count = id.saturating_add(1);
     }
 
@@ -440,42 +434,32 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
     /// any more, so the cost is that of the nodes and not of the identifiers.
     pub(crate) fn reference_ids_renew(&mut self, ids: Range<usize>) {
         let first = self.reference_id_count;
-        let held: Vec<(usize, usize)> = self
-            .reference_holders
-            .range(ids.clone())
-            .map(|(id, handle)| (*id, *handle))
-            .collect();
+        let holders = &self.reference_holders;
+        let from = holders.partition_point(|(id, _)| *id < ids.start);
+        let to = holders.partition_point(|(id, _)| *id < ids.end);
+        // The replayed nodes are the last ones or nearly so, and their fresh
+        // identifiers are beyond all others, so the holders stay in order
+        let held: Vec<(usize, usize)> = self.reference_holders.drain(from..to).collect();
         for (id, handle) in held {
-            self.reference_holders.remove(&id);
             let fresh = first.saturating_add(id - ids.start);
             if let Some(data) = self.nodes.try_get_mut(handle) {
                 data.reference_id = Some(fresh);
-                self.reference_holders.insert(fresh, handle);
+                self.reference_holders.push((fresh, handle));
             }
         }
         self.reference_id_count = first.saturating_add(ids.len());
-        self.reference_replays.push((ids, first));
     }
 
-    /// The location of the node that took each reference identifier, in the
-    /// order of the identifiers, but for the nodes that were collected. A
-    /// node that was replayed is there once for each of its identifiers, so
-    /// the result grows as the identifiers do: this is for comparing the
-    /// identifiers with those of the reference.
+    /// The reference identifiers in use, in order, each with the location
+    /// of the node that holds it, but for the nodes that were collected. The
+    /// identifiers that a replay superseded are not there: the reference
+    /// gave them to nodes of parses that it abandoned.
     pub(crate) fn node_spans(&self) -> Vec<(usize, Span)> {
-        let mut takers: BTreeMap<usize, usize> = self.reference_creations.iter().copied().collect();
-        for (ids, first) in &self.reference_replays {
-            let replayed: Vec<(usize, usize)> = takers
-                .range(ids.clone())
-                .map(|(id, handle)| (first.saturating_add(id - ids.start), *handle))
-                .collect();
-            takers.extend(replayed);
-        }
-        let span = |(id, handle): (usize, usize)| {
-            let handle = self.nodes.try_get(handle)?.span_handle;
-            Some((id, Span { handle }))
+        let span = |(id, handle): &(usize, usize)| {
+            let handle = self.nodes.try_get(*handle)?.span_handle;
+            Some((*id, Span { handle }))
         };
-        takers.into_iter().filter_map(span).collect()
+        self.reference_holders.iter().filter_map(span).collect()
     }
 
     pub fn node_get(&self, node: &Node) -> &NodeData {

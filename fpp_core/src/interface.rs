@@ -434,10 +434,10 @@ pub(crate) fn with<R>(f: impl FnOnce(&'static dyn CompilerInterface) -> R) -> R 
     })
 }
 
-/// The location of the node that took each reference identifier
-/// ([`Node::reference_id`]), in the order of the identifiers. This includes
-/// the identifiers that no node of the syntax tree holds: those of abandoned
-/// parses.
+/// The reference identifiers in use ([`Node::reference_id`]), in order, each
+/// with the location of the node that holds it. This includes the nodes that
+/// are not in the syntax tree, those of abandoned parses, but not the
+/// identifiers that the replay of a parse superseded.
 pub fn node_spans() -> Vec<(usize, Span)> {
     with(|w| w.node_spans())
 }
