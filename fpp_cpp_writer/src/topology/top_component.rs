@@ -151,7 +151,11 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
         let body = [
             write_port_num_assertion(&num_ports_constant_name(port_instance)),
             lines("bool result = false;"),
-            self.write_instance_switch(component_instance_map, &|_, _| lines("result = true;"), &[]),
+            self.write_instance_switch(
+                component_instance_map,
+                &|_, _| lines("result = true;"),
+                &[],
+            ),
             lines("return result;"),
         ]
         .concat();
@@ -283,8 +287,11 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
         to_port_num: String,
     ) -> Vec<Line> {
         let port_name = self.s.write_symbol(&Symbol::Port(from_port.clone()));
-        let port_param_names: Vec<&str> =
-            from_port.params.iter().map(|p| p.name.data.as_str()).collect();
+        let port_param_names: Vec<&str> = from_port
+            .params
+            .iter()
+            .map(|p| p.name.data.as_str())
+            .collect();
         let port_param_names = port_param_names.join(", ");
         let mut ll = lines(&format!("{port_name}PortBuffer _buffer;"));
         if !from_port.params.is_empty() {

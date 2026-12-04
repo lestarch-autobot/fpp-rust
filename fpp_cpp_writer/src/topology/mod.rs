@@ -11,14 +11,13 @@ mod config_objects;
 mod constants;
 mod helper_fns;
 mod setup_teardown_fns;
+mod tlm_packet_set;
 mod top_component;
 mod utils;
 
 use crate::compute_cpp_files::file_names;
 use crate::cpp_doc::{CppDoc, LinesOutput, Member};
-use crate::cpp_writer::{
-    CppWriterError, CppWriterResult, create_cpp_doc, header_line, write_cpp_doc,
-};
+use crate::cpp_writer::{CppWriterResult, create_cpp_doc, header_line, write_cpp_doc};
 use crate::cpp_writer_state::{CppWriterState, header_string};
 use crate::utils::{lines_member, wrap_in_namespaces};
 use fpp_analysis::semantics::ComponentInstance;
@@ -33,13 +32,15 @@ pub fn write(s: &mut CppWriterState, def: &fpp_ast::DefTopology) -> CppWriterRes
 
 /// Writes the files of a telemetry packet set of a deployment topology.
 pub fn write_tlm_packet_set(
-    _s: &mut CppWriterState,
-    _topology: &fpp_ast::DefTopology,
-    _set: &fpp_ast::SpecTlmPacketSet,
+    s: &mut CppWriterState,
+    topology: &fpp_ast::DefTopology,
+    set: &fpp_ast::SpecTlmPacketSet,
 ) -> CppWriterResult {
-    Err(CppWriterError::NotImplemented(
-        "C++ generation for telemetry packet sets",
-    ))
+    let topology_symbol = s.a.symbol_map[&topology.node_id].clone();
+    let used_symbols = s.a.dictionary_map[&topology_symbol].used_symbol_set.clone();
+    let symbol_headers = s.write_include_directives(&used_symbols);
+    let cpp_doc = tlm_packet_set::cpp_doc(s, &topology_symbol, set, symbol_headers);
+    write_cpp_doc(s, &cpp_doc, &[])
 }
 
 fn cpp_doc(c: &Context) -> CppDoc {
