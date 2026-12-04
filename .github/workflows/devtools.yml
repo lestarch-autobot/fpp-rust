@@ -1,0 +1,98 @@
+name: Developer tools
+
+# End-to-end checks of the tools that editors and visualizers use (language
+# server, diagrams, formatter, Python bindings, VS Code extension) on every
+# supported platform, against the FPP model of F Prime.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: devtools-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # nasa/fprime `devel` at the time the smoke tests were last updated. The
+  # tests edit named definitions of the Ref deployment, so the model is pinned.
+  FPRIME_COMMIT: 6d76adb952ebc56b4c74e629dd9ac8cfa21b8e3b
+
+jobs:
+  e2e:
+    name: End to end (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, runner: ubuntu-latest }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
+          - { name: macos, runner: macos-latest }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Check out F Prime
+        uses: actions/checkout@v4
+        with:
+          repository: nasa/fprime
+          ref: ${{ env.FPRIME_COMMIT }}
+          path: target/fprime
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: devtools-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-bin: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+          cache-dependency-path: editors/code/yarn.lock
+
+      - name: Build the tools
+        run: cargo build --release -p fpp -p fpp_lsp_server -p fpp_format -p fpp_diagram
+
+      - name: The lossless parser and the compiler parser accept the same language
+        run: cargo test --release -p fpp_lsp_parser --test corpus_parity -- --ignored --nocapture
+        env:
+          FPP_PARITY_CORPUS: ${{ github.workspace }}/target/fprime
+
+      - name: Language server on the Ref deployment (LSP over stdio, diagnostics against fpp-check)
+        run: python3 scripts/lsp-smoke.py --fprime target/fprime
+
+      - name: Diagrams of the Ref deployment
+        run: python3 scripts/diagram-smoke.py --fprime target/fprime --out target/diagrams
+
+      - name: Python bindings
+        run: |
+          python3 -m pip install ./fpp_python pytest
+          cd fpp_python && pytest tests -q
+
+      - name: Build the VS Code extension
+        working-directory: editors/code
+        run: |
+          yarn install --frozen-lockfile
+          yarn test
+
+      - name: VS Code extension against the language server
+        working-directory: editors/code
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a yarn test:e2e
+          else
+            yarn test:e2e
+          fi
+
+      - name: Upload the diagrams
+        if: matrix.name == 'linux-x86_64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ref-diagrams
+          path: target/diagrams

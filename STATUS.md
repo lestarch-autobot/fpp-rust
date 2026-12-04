@@ -336,9 +336,21 @@ Open:
 ### Developer tools (unit F)
 
 - `fpp_lsp_parser` is a second, lossless parser (shared lexer, separate
-  grammar) used by the formatter and the language server. It must be kept in
-  step with `fpp_parser`; there is no test yet that both accept the same
-  inputs.
+  grammar) used by the formatter and the language server. The test
+  `corpus_parity` checks that it and `fpp_parser` accept and reject the same
+  files: all `.fpp` files of the reference checkout and of nasa/fprime `devel`
+  agree (1472 accepted, 14 rejected).
+- The `Developer tools` workflow runs the end-to-end checks listed in
+  [docs/developer-tools.md](docs/developer-tools.md) on the three platforms:
+  the language server over LSP stdio on the F Prime `Ref` model (diagnostics
+  equal to `fpp-check` for the clean model and four injected errors; hover,
+  definition, references, completion, formatting), the diagrams of its 5
+  topologies, 88 components and 4 state machines, the Python tests, and the VS
+  Code extension in a headless VS Code.
+- Diagnostics are compared one error at a time: `fpp-check` stops at the first
+  error, the server also reports the errors that follow from it.
+- These tools have no Scala counterpart, so they have no supplemental tests;
+  their expected results come from `fpp-check` and `fpp-format`.
 - The fpp-tools workflows (`python.yml`, `pip.yml`, the editor workflows,
   `release.yml`) build and test here; their publishing jobs (crates.io, PyPI,
   VS Code Marketplace, release assets) only run in fprime-community/fpp-tools,
