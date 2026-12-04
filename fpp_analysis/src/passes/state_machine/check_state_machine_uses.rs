@@ -82,7 +82,11 @@ impl StateMachineAnalysisVisitor for CheckStateMachineUses {
 
     fn def_state(&self, sma: &mut StateMachineAnalysis, node: &DefState) -> SmResult {
         let symbol = StateMachineSymbol::State(Arc::new(node.clone()));
-        let scope = sma.symbol_scope_map.get(&symbol).unwrap().clone();
+        let scope = sma
+            .symbol_scope_map
+            .get(&symbol)
+            .expect("the symbol of a state has a scope")
+            .clone();
         sma.nested_scope.push(scope);
         state_analyzer::def_state(self, sma, node)?;
         sma.nested_scope.pop();

@@ -65,6 +65,8 @@ pub struct GlobalState {
     /// Computed compiler analysis
     pub(crate) analysis: Arc<Analysis>,
     pub(crate) analysis_diagnostics: FxHashSet<usize>,
+    /// What the last analysis added to the compiler context
+    pub(crate) analysis_gc: fpp_core::GarbageCollectionSet,
     /// Set when a cached translation unit has been reprocessed and the current
     /// `analysis` snapshot is stale. The main loop coalesces these into a single
     /// debounced `Task::Analysis` so a burst of edits triggers analysis only once.
@@ -108,6 +110,7 @@ impl GlobalState {
             files: Default::default(),
             analysis: Arc::new(Analysis::new()),
             analysis_diagnostics: Default::default(),
+            analysis_gc: Default::default(),
             analysis_dirty: false,
             published_uris: Default::default(),
             capabilities: Arc::new(capabilities),

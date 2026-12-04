@@ -76,7 +76,19 @@ impl SpanData {
 /// puts a caret under the column. Lines end at `\n` only, so the text keeps a
 /// `\r`. A column is a UTF-16 code unit. The padding keeps tabs so that the
 /// caret lines up in a terminal.
+///
+/// A position on a `\n` is that of an end-of-line token. The reference lexer
+/// has already moved to the next line when it makes that token, so the
+/// position is column 0 of the line after the `\n`.
 fn position(content: &str, start: usize, is_low_surrogate: bool) -> (usize, usize, &str, String) {
+    if content[start..].starts_with('\n') {
+        let line_start = start + 1;
+        let line_end = content[line_start..]
+            .find('\n')
+            .map_or(content.len(), |i| line_start + i);
+        let line = content[..line_start].matches('\n').count() + 1;
+        return (line, 0, &content[line_start..line_end], String::new());
+    }
     let line_start = content[..start].rfind('\n').map_or(0, |i| i + 1);
     let line_end = content[start..]
         .find('\n')
@@ -117,6 +129,14 @@ mod tests {
             (line, column, text, padding.as_str()),
             (2, 2, "\tb\r", "\t")
         );
+    }
+
+    #[test]
+    fn position_on_a_newline_is_column_zero_of_the_next_line() {
+        let content = "a\r\n\nb\n";
+        assert_eq!(position(content, 2, false), (2, 0, "", String::new()));
+        assert_eq!(position(content, 3, false), (3, 0, "b", String::new()));
+        assert_eq!(position(content, 5, false), (4, 0, "", String::new()));
     }
 
     #[test]

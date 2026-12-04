@@ -127,10 +127,12 @@ impl CheckActionAndGuardTypes<'_> {
         let a = self.a;
         let get_type_option = |sym: &StateMachineSymbol| -> Option<Arc<Type>> {
             match sym {
-                StateMachineSymbol::Action(node) => node
-                    .type_name
-                    .as_ref()
-                    .map(|tn| a.type_map.get(&tn.node_id).unwrap().clone()),
+                StateMachineSymbol::Action(node) => node.type_name.as_ref().map(|tn| {
+                    a.type_map
+                        .get(&tn.node_id)
+                        .expect("the type of the node is in the type map")
+                        .clone()
+                }),
                 _ => panic!("expected action symbol"),
             }
         };
@@ -147,10 +149,12 @@ impl CheckActionAndGuardTypes<'_> {
         let a = self.a;
         let get_type_option = |sym: &StateMachineSymbol| -> Option<Arc<Type>> {
             match sym {
-                StateMachineSymbol::Guard(node) => node
-                    .type_name
-                    .as_ref()
-                    .map(|tn| a.type_map.get(&tn.node_id).unwrap().clone()),
+                StateMachineSymbol::Guard(node) => node.type_name.as_ref().map(|tn| {
+                    a.type_map
+                        .get(&tn.node_id)
+                        .expect("the type of the node is in the type map")
+                        .clone()
+                }),
                 _ => panic!("expected guard symbol"),
             }
         };
@@ -172,10 +176,18 @@ impl CheckActionAndGuardTypes<'_> {
         get_type_option: impl Fn(&StateMachineSymbol) -> Option<Arc<Type>>,
     ) -> SmResult {
         let te_kind = te.show_kind().to_string();
-        let te_to = sma.type_option_map.get(te).cloned().unwrap();
+        let te_to = sma
+            .type_option_map
+            .get(te)
+            .cloned()
+            .expect("the typed element has a type option");
         for cs in call_sites {
             let loc = cs.span();
-            let sym = sma.use_def_map.get(&cs.id()).unwrap().clone();
+            let sym = sma
+                .use_def_map
+                .get(&cs.id())
+                .expect("the use was resolved to its definition")
+                .clone();
             let site_to = get_type_option(&sym);
             // Non-blocking: a mismatch is emitted in place and analysis continues.
             sma.convert_type_options_at_call_site(loc, &te_kind, &te_to, site_kind, &site_to);
