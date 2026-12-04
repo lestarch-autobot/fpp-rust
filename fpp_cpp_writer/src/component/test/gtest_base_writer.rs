@@ -14,6 +14,7 @@ use crate::utils::{add_access_tag_and_comment, lines_member, wrap_in_namespaces}
 use fpp_analysis::semantics::{Event, TlmChannel};
 use fpp_ast::AstNode;
 use fpp_codegen::{Line, add_blank_prefix, lines};
+use num_bigint::BigInt;
 
 fn file_name(c: &ComponentCppWriterUtils) -> String {
     file_names::get_component_gtest_base(&c.component_name)
@@ -483,11 +484,11 @@ fn get_cmd_assert_functions() -> Vec<ClassMember> {
 
 fn write_event_assert_funcs(
     c: &ComponentCppWriterUtils,
-    id: i128,
+    id: &BigInt,
     event: &Event,
 ) -> Vec<ClassMember> {
     let event_name = event.get_name();
-    let param_types = &c.event_param_type_map[&id];
+    let param_types = &c.event_param_type_map[id];
     let events_size = if param_types.is_empty() {
         event_size_name(event_name)
     } else {
@@ -561,7 +562,7 @@ fn get_event_assert_functions(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
     members.extend(
         c.sorted_events
             .iter()
-            .flat_map(|(id, event)| write_event_assert_funcs(c, *id, event)),
+            .flat_map(|(id, event)| write_event_assert_funcs(c, id, event)),
     );
     protected_members("Events", members)
 }

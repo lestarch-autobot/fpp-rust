@@ -83,7 +83,7 @@ impl CheckComponentInstanceDefs {
         );
         let mut instances: Vec<&ComponentInstance> =
             entries.into_iter().map(|(_, ci)| ci).collect();
-        instances.sort_by_key(|ci| ci.base_id);
+        instances.sort_by_key(|ci| &ci.base_id);
 
         let mut idx = 0;
         while idx + 1 < instances.len() {
@@ -93,11 +93,11 @@ impl CheckComponentInstanceDefs {
                 // Error: i2 has a nonempty ID range, and
                 // base id for i1 lies in the ID range of i2
                 SemanticError::OverlappingIdRanges {
-                    base_id1: i1.base_id,
+                    base_id1: Box::new(i1.base_id.clone()),
                     name1: i1.get_unqualified_name().to_string(),
                     loc1: i1.get_loc(),
-                    base_id2: i2.base_id,
-                    max_id2: i2.max_id,
+                    base_id2: Box::new(i2.base_id.clone()),
+                    max_id2: Box::new(i2.max_id.clone()),
                     name2: i2.get_unqualified_name().to_string(),
                     loc2: i2.get_loc(),
                 }
@@ -109,11 +109,11 @@ impl CheckComponentInstanceDefs {
             } else {
                 // Error: Base id for i2 lies in the ID range of i1
                 SemanticError::OverlappingIdRanges {
-                    base_id1: i2.base_id,
+                    base_id1: Box::new(i2.base_id.clone()),
                     name1: i2.get_unqualified_name().to_string(),
                     loc1: i2.get_loc(),
-                    base_id2: i1.base_id,
-                    max_id2: i1.max_id,
+                    base_id2: Box::new(i1.base_id.clone()),
+                    max_id2: Box::new(i1.max_id.clone()),
                     name2: i1.get_unqualified_name().to_string(),
                     loc2: i1.get_loc(),
                 }

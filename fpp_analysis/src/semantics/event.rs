@@ -6,6 +6,7 @@ use crate::semantics::{
 };
 use fpp_ast::{EventThrottle, Expr, FormalParam, IntegerKind, SpecEvent};
 use fpp_core::{Span, Spanned};
+use num_bigint::BigInt;
 use num_traits::ToPrimitive;
 use std::sync::Arc;
 
@@ -18,7 +19,7 @@ pub struct Event {
 }
 
 /// An event ID
-pub type EventId = i128;
+pub type EventId = BigInt;
 
 impl Event {
     /// Gets the name of the event

@@ -18,7 +18,7 @@ impl ConstructDictionaryMap {
     /// Construct a telemetry packet and add it to the packet set under
     /// construction
     fn add_packet(a: &mut Analysis, node: &SpecTlmPacket) -> SemanticResult {
-        let id_opt = a.get_nonnegative_model_int_value_opt(&node.id)?;
+        let id_opt = a.get_nonnegative_big_int_value_opt(&node.id)?;
         let packet = TlmPacket::from_spec_tlm_packet(
             a,
             a.dictionary

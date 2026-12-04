@@ -147,14 +147,3 @@ pub fn string_map_values<'a, K: AsRef<str> + 'a, V: 'a>(
     });
     entries.into_iter().map(|(_, value)| value).collect()
 }
-
-/// The values of a Scala `Map[BigInt, V]` in iteration order, given its
-/// entries in insertion order.
-pub fn big_int_map_values<'a, V: 'a>(
-    entries: impl IntoIterator<Item = (&'a i128, &'a V)>,
-) -> Vec<&'a V> {
-    let entries = collection_order(entries.into_iter().collect(), |(key, _)| {
-        crate::hash::big_int_hash(**key)
-    });
-    entries.into_iter().map(|(_, value)| value).collect()
-}

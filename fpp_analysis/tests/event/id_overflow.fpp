@@ -1,6 +1,5 @@
-# Identifiers are kept as 128-bit integers. Event E has the largest one, so the
-# default identifier after it, which event F would get, is out of that range:
-# the error is reported at E.
+# Identifiers are arbitrary-precision integers, as in the reference: event F
+# gets the default identifier after the 127-bit identifier of event E.
 
 module Fw {
   port Log

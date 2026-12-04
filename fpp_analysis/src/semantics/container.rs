@@ -2,17 +2,18 @@ use crate::Analysis;
 use crate::errors::SemanticResult;
 use fpp_ast::SpecContainer;
 use fpp_core::{Span, Spanned};
+use num_bigint::BigInt;
 use std::sync::Arc;
 
 /// An FPP data product container
 #[derive(Debug, Clone)]
 pub struct Container {
     pub node: Arc<SpecContainer>,
-    pub default_priority: Option<i128>,
+    pub default_priority: Option<BigInt>,
 }
 
 /// A container ID
-pub type ContainerId = i128;
+pub type ContainerId = BigInt;
 
 impl Container {
     /// Gets the name of the container
@@ -27,7 +28,7 @@ impl Container {
 
     /// Creates a container from a container specifier
     pub fn from_spec_container(a: &Analysis, node: &SpecContainer) -> SemanticResult<Container> {
-        let default_priority = a.get_nonnegative_model_int_value_opt(&node.default_priority)?;
+        let default_priority = a.get_nonnegative_big_int_value_opt(&node.default_priority)?;
         Ok(Container {
             node: Arc::new(node.clone()),
             default_priority,

@@ -130,7 +130,7 @@ fn duplicate_name_descending_ids() {
     run_test("event/duplicate_name_descending_ids")
 }
 
-/// A default identifier past the 128-bit integer range is an error
+/// A default identifier past the 128-bit integer range is accepted
 #[test]
 fn id_overflow() {
     run_test("event/id_overflow")

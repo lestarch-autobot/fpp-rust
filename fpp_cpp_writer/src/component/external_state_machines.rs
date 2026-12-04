@@ -182,7 +182,7 @@ fn get_signal_send_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
                 let send_logic_code = c.write_send_message_logic(
                     "_msg",
                     &smi.queue_full,
-                    smi.priority,
+                    smi.priority.as_ref(),
                     MessageType::StateMachine,
                     name,
                     &params,

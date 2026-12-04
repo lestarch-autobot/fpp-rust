@@ -213,6 +213,9 @@ supplemental/fpp-check/adv_dash_stdin_ok silent
 supplemental/fpp-check/adv_empty_fpp silent
 supplemental/fpp-check/adv_no_arguments_stdin_ok silent
 supplemental/fpp-check/adv_topo_fpp silent
+supplemental/fpp-check/advb2_big_base silent
+supplemental/fpp-check/advb2_big_prio silent
+supplemental/fpp-check/advb2_big_queue silent
 supplemental/fpp-check/advb_bigint_enum_out_of_range silent
 supplemental/fpp-check/advb_min_idoverlap5 silent
 supplemental/fpp-check/advb_num_const_range silent

@@ -6,6 +6,7 @@ use crate::cpp_doc::{self, CppDoc, DefaultFileBanner, FileBanner, HppFile, Membe
 use crate::cpp_writer_state::CppWriterState;
 use fpp_ast::{ComponentMember, ModuleMember, StateMachineMember, TopologyMember, TransUnit};
 use fpp_codegen::{Line, line, write_lines};
+use num_bigint::BigInt;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
@@ -205,12 +206,8 @@ pub fn header_line(s: &str) -> Line {
 }
 
 /// Write an identifier of a dictionary element (`0x1F`).
-pub fn write_id(id: i128) -> String {
-    if id < 0 {
-        format!("0x-{:X}", id.unsigned_abs())
-    } else {
-        format!("0x{id:X}")
-    }
+pub fn write_id(id: &BigInt) -> String {
+    format!("0x{id:X}")
 }
 
 /// Write the hpp file and the default cpp file of a document, and the cpp
@@ -322,8 +319,8 @@ mod tests {
 
     #[test]
     fn identifiers_are_upper_case_hexadecimal() {
-        assert_eq!(write_id(0), "0x0");
-        assert_eq!(write_id(0x1f), "0x1F");
+        assert_eq!(write_id(&0.into()), "0x0");
+        assert_eq!(write_id(&0x1f.into()), "0x1F");
     }
 
     #[test]

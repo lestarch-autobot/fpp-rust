@@ -3,6 +3,7 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{Symbol, SymbolInterface, state_machine};
 use fpp_ast::{AstNode, DefStateMachine, QueueFull, SpecStateMachineInstance};
 use fpp_core::{Node, Span, Spanned};
+use num_bigint::BigInt;
 use std::sync::Arc;
 
 /// An FPP state machine instance
@@ -11,7 +12,7 @@ pub struct StateMachineInstance {
     pub node: Arc<SpecStateMachineInstance>,
     /// The state machine this is an instance of
     pub state_machine: Arc<DefStateMachine>,
-    pub priority: Option<i128>,
+    pub priority: Option<BigInt>,
     pub queue_full: QueueFull,
 }
 
@@ -50,7 +51,7 @@ impl StateMachineInstance {
         node: &SpecStateMachineInstance,
     ) -> SemanticResult<Option<StateMachineInstance>> {
         let qid = &node.state_machine;
-        let priority = a.get_model_int_value_opt(&node.priority)?;
+        let priority = a.get_big_int_value_opt(&node.priority);
         let queue_full = Analysis::get_queue_full(&node.queue_full);
         let state_machine = match a.use_def_map.get(&qid.id()) {
             Some(Symbol::StateMachine(sm)) => sm.clone(),

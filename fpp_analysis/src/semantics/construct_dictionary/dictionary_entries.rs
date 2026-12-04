@@ -4,6 +4,7 @@ use crate::semantics::{
     RecordEntry, TlmChannelEntry, Topology,
 };
 use indexmap::IndexMap;
+use num_bigint::BigInt;
 use rustc_hash::FxBuildHasher;
 
 /// Fills in the dictionary entries
@@ -27,14 +28,14 @@ impl<'a> DictionaryEntries<'a> {
         d.update_reverse_tlm_channel_entry_map();
     }
 
-    fn get_command_entry_map(&self) -> IndexMap<i128, CommandEntry, FxBuildHasher> {
+    fn get_command_entry_map(&self) -> IndexMap<BigInt, CommandEntry, FxBuildHasher> {
         self.get_entry_map(
             |c| &c.command_map,
             |instance, command| CommandEntry { instance, command },
         )
     }
 
-    fn get_tlm_channel_entry_map(&self) -> IndexMap<i128, TlmChannelEntry, FxBuildHasher> {
+    fn get_tlm_channel_entry_map(&self) -> IndexMap<BigInt, TlmChannelEntry, FxBuildHasher> {
         self.get_entry_map(
             |c| &c.tlm_channel_map,
             |instance, tlm_channel| TlmChannelEntry {
@@ -44,28 +45,28 @@ impl<'a> DictionaryEntries<'a> {
         )
     }
 
-    fn get_event_entry_map(&self) -> IndexMap<i128, EventEntry, FxBuildHasher> {
+    fn get_event_entry_map(&self) -> IndexMap<BigInt, EventEntry, FxBuildHasher> {
         self.get_entry_map(
             |c| &c.event_map,
             |instance, event| EventEntry { instance, event },
         )
     }
 
-    fn get_param_entry_map(&self) -> IndexMap<i128, ParamEntry, FxBuildHasher> {
+    fn get_param_entry_map(&self) -> IndexMap<BigInt, ParamEntry, FxBuildHasher> {
         self.get_entry_map(
             |c| &c.param_map,
             |instance, param| ParamEntry { instance, param },
         )
     }
 
-    fn get_record_entry_map(&self) -> IndexMap<i128, RecordEntry, FxBuildHasher> {
+    fn get_record_entry_map(&self) -> IndexMap<BigInt, RecordEntry, FxBuildHasher> {
         self.get_entry_map(
             |c| &c.record_map,
             |instance, record| RecordEntry { instance, record },
         )
     }
 
-    fn get_container_entry_map(&self) -> IndexMap<i128, ContainerEntry, FxBuildHasher> {
+    fn get_container_entry_map(&self) -> IndexMap<BigInt, ContainerEntry, FxBuildHasher> {
         self.get_entry_map(
             |c| &c.container_map,
             |instance, container| ContainerEntry {
@@ -79,14 +80,14 @@ impl<'a> DictionaryEntries<'a> {
         &self,
         get_spec_map: impl Fn(&'a Component) -> &'a M,
         construct_entry: impl Fn(ComponentInstance, S) -> E,
-    ) -> IndexMap<i128, E, FxBuildHasher>
+    ) -> IndexMap<BigInt, E, FxBuildHasher>
     where
-        &'a M: IntoIterator<Item = (&'a i128, &'a S)>,
+        &'a M: IntoIterator<Item = (&'a BigInt, &'a S)>,
     {
         let add_entries_for_instance =
-            |entry_map: &mut IndexMap<i128, E, FxBuildHasher>, ci: &ComponentInstance| {
+            |entry_map: &mut IndexMap<BigInt, E, FxBuildHasher>, ci: &ComponentInstance| {
                 for (local_id, s) in get_spec_map(ci.component(self.a)) {
-                    add_entry(entry_map, &construct_entry, ci, *local_id, s);
+                    add_entry(entry_map, &construct_entry, ci, local_id, s);
                 }
             };
         let mut entry_map = IndexMap::default();
@@ -98,13 +99,13 @@ impl<'a> DictionaryEntries<'a> {
 }
 
 fn add_entry<S: Clone, E>(
-    m: &mut IndexMap<i128, E, FxBuildHasher>,
+    m: &mut IndexMap<BigInt, E, FxBuildHasher>,
     construct_entry: impl Fn(ComponentInstance, S) -> E,
     ci: &ComponentInstance,
-    local_id: i128,
+    local_id: &BigInt,
     s: &S,
 ) {
-    let id = ci.base_id + local_id;
+    let id = &ci.base_id + local_id;
     let entry = construct_entry(ci.clone(), s.clone());
     m.insert(id, entry);
 }

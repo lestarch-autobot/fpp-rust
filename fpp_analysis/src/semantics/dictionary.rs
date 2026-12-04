@@ -35,7 +35,7 @@ impl Dictionary {
     pub fn update_reverse_tlm_channel_entry_map(&mut self) {
         let mut map: HashMap<TlmChannelEntry, TlmChannelId> = HashMap::default();
         for (id, entry) in &self.tlm_channel_entry_map {
-            map.insert(entry.clone(), *id);
+            map.insert(entry.clone(), id.clone());
         }
         self.reverse_tlm_channel_entry_map = map;
     }
@@ -48,7 +48,7 @@ impl Dictionary {
     ) -> SemanticResult<TlmChannelId> {
         let entry = TlmChannelEntry::from_tlm_channel_identifier(channel_id);
         match self.reverse_tlm_channel_entry_map.get(&entry) {
-            Some(id) => Ok(*id),
+            Some(id) => Ok(id.clone()),
             None => Err(SemanticError::ChannelNotInDictionary {
                 loc: channel_id.get_loc(),
                 channel_name: channel_id.get_qualified_name(),
@@ -155,6 +155,12 @@ mod tests {
     use crate::semantics::Symbol;
     use crate::{Analysis, CheckSemantics};
     use fpp_core::SourceFile;
+    use num_bigint::BigInt;
+
+    /// Identifiers as the dictionary stores them.
+    fn ids(ids: &[i32]) -> Vec<BigInt> {
+        ids.iter().copied().map(BigInt::from).collect()
+    }
 
     /// Two instances of one component, each providing a command, an event, a
     /// parameter, two telemetry channels, a record and a container. The
@@ -278,57 +284,75 @@ deployment topology T {
     #[test]
     fn entry_maps_are_keyed_by_global_id() {
         with_dictionary(|_, d| {
-            let names = |ids: Vec<&i128>| ids.into_iter().copied().collect::<Vec<i128>>();
+            let names = |ids: Vec<&BigInt>| ids.into_iter().cloned().collect::<Vec<BigInt>>();
             // CMD plus the two commands implied by PRM, for each instance.
             assert_eq!(
                 names(d.command_entry_map.keys().collect()),
-                vec![0x100, 0x101, 0x102, 0x200, 0x201, 0x202]
+                ids(&[0x100, 0x101, 0x102, 0x200, 0x201, 0x202])
             );
             assert_eq!(
-                d.command_entry_map[&0x100].command.get_name(),
+                d.command_entry_map[&BigInt::from(0x100)].command.get_name(),
                 "CMD".to_string()
             );
             assert_eq!(
-                d.command_entry_map[&0x100].instance.get_qualified_name(),
+                d.command_entry_map[&BigInt::from(0x100)]
+                    .instance
+                    .get_qualified_name(),
                 "c1"
             );
             assert_eq!(
-                d.command_entry_map[&0x200].instance.get_qualified_name(),
+                d.command_entry_map[&BigInt::from(0x200)]
+                    .instance
+                    .get_qualified_name(),
                 "c2"
             );
 
             assert_eq!(
                 names(d.tlm_channel_entry_map.keys().collect()),
-                vec![0x100, 0x101, 0x200, 0x201]
+                ids(&[0x100, 0x101, 0x200, 0x201])
             );
             assert_eq!(
-                d.tlm_channel_entry_map[&0x101].get_qualified_name(),
+                d.tlm_channel_entry_map[&BigInt::from(0x101)].get_qualified_name(),
                 "c1.T2"
             );
 
             assert_eq!(
                 names(d.event_entry_map.keys().collect()),
-                vec![0x100, 0x200]
+                ids(&[0x100, 0x200])
             );
-            assert_eq!(d.event_entry_map[&0x200].event.get_name(), "EV");
+            assert_eq!(
+                d.event_entry_map[&BigInt::from(0x200)].event.get_name(),
+                "EV"
+            );
 
             assert_eq!(
                 names(d.param_entry_map.keys().collect()),
-                vec![0x100, 0x200]
+                ids(&[0x100, 0x200])
             );
-            assert_eq!(d.param_entry_map[&0x100].param.get_name(), "PRM");
+            assert_eq!(
+                d.param_entry_map[&BigInt::from(0x100)].param.get_name(),
+                "PRM"
+            );
 
             assert_eq!(
                 names(d.record_entry_map.keys().collect()),
-                vec![0x100, 0x200]
+                ids(&[0x100, 0x200])
             );
-            assert_eq!(d.record_entry_map[&0x100].record.get_name(), "R");
+            assert_eq!(
+                d.record_entry_map[&BigInt::from(0x100)].record.get_name(),
+                "R"
+            );
 
             assert_eq!(
                 names(d.container_entry_map.keys().collect()),
-                vec![0x100, 0x200]
+                ids(&[0x100, 0x200])
             );
-            assert_eq!(d.container_entry_map[&0x200].container.get_name(), "CONT");
+            assert_eq!(
+                d.container_entry_map[&BigInt::from(0x200)]
+                    .container
+                    .get_name(),
+                "CONT"
+            );
         })
     }
 
@@ -353,12 +377,18 @@ deployment topology T {
     fn packet_set_map_holds_the_completed_set() {
         with_dictionary(|_, d| {
             let set = d.tlm_packet_set_map.get("PK").expect("packet set PK");
-            assert_eq!(set.packet_map.keys().collect::<Vec<&i128>>(), vec![&0]);
-            assert_eq!(set.packet_map[&0].get_name(), "Pa");
-            assert_eq!(set.packet_map[&0].member_id_list, vec![0x100, 0x101, 0x200]);
             assert_eq!(
-                set.omitted_id_set.iter().copied().collect::<Vec<i128>>(),
-                vec![0x201]
+                set.packet_map.keys().collect::<Vec<&BigInt>>(),
+                vec![&BigInt::from(0)]
+            );
+            assert_eq!(set.packet_map[&BigInt::from(0)].get_name(), "Pa");
+            assert_eq!(
+                set.packet_map[&BigInt::from(0)].member_id_list,
+                ids(&[0x100, 0x101, 0x200])
+            );
+            assert_eq!(
+                set.omitted_id_set.iter().cloned().collect::<Vec<BigInt>>(),
+                ids(&[0x201])
             );
         })
     }

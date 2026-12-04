@@ -7,6 +7,7 @@ use fpp_ast::{
     SpecTopPort, SpecialPortInstanceKind,
 };
 use fpp_core::{Node, Span, Spanned};
+use num_bigint::BigInt;
 use std::sync::Arc;
 
 /// An FPP port instance signature: the parts of a port instance that must
@@ -200,7 +201,7 @@ impl PortInstance {
                 Ok(())
             }
         };
-        let priority = a.get_model_int_value_opt(&node.priority)?;
+        let priority = a.get_big_int_value_opt(&node.priority);
         Analysis::check_for_duplicate_parameter(&node.params)?;
         check_ref_params(&node.params)?;
         Ok(InternalPortInstance {
@@ -235,7 +236,7 @@ impl PortInstance {
         // Get the size
         let size = get_array_size(a, &specifier.size)?;
         // Get the priority
-        let priority = a.get_model_int_value_opt(&specifier.priority)?;
+        let priority = a.get_big_int_value_opt(&specifier.priority);
         // Get the type
         let ty = match &specifier.port {
             Some(qid) => match a.use_def_map.get(&qid.id()) {
@@ -330,7 +331,7 @@ impl PortInstance {
             }
         }
         // Get the priority
-        let priority = a.get_model_int_value_opt(&specifier.priority)?;
+        let priority = a.get_big_int_value_opt(&specifier.priority);
         let queue_full = match specifier.kind {
             SpecialPortInstanceKind::ProductRecv => Some(Analysis::get_queue_full(
                 &specifier.queue_full.as_ref().map(|q| q.kind.clone()),
@@ -478,7 +479,7 @@ impl std::fmt::Display for Direction {
 #[derive(Debug, Clone)]
 pub enum GeneralKind {
     AsyncInput {
-        priority: Option<i128>,
+        priority: Option<BigInt>,
         queue_full: QueueFull,
     },
     GuardedInput,
@@ -610,7 +611,7 @@ pub struct SpecialPortInstance {
     /// The definition of the port that the special port's implied use names
     pub def: Arc<fpp_ast::DefPort>,
     /// The queue priority, for an async special port
-    pub priority: Option<i128>,
+    pub priority: Option<BigInt>,
     /// The queue-full behavior, for a product receive port
     pub queue_full: Option<QueueFull>,
     /// The node IDs of the import specifiers this port came through
@@ -692,7 +693,7 @@ pub struct InternalPortInstance {
     /// The specifier defining the port instance
     pub node: Arc<SpecInternalPort>,
     /// The queue priority
-    pub priority: Option<i128>,
+    pub priority: Option<BigInt>,
     /// The queue-full behavior
     pub queue_full: QueueFull,
 }

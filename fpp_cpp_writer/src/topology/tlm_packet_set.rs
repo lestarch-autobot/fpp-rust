@@ -10,12 +10,12 @@ use crate::utils::{
     lines_member, wrap_in_anonymous_namespace, wrap_in_named_struct, wrap_in_namespace,
     wrap_in_namespaces, wrap_in_scope, write_static_serialized_size_expr,
 };
+use fpp_analysis::semantics::big_int_scala_hash as big_int_hash;
 use fpp_analysis::semantics::{
     Dictionary, Symbol, TlmChannelEntry, TlmChannelId, TlmPacket, TlmPacketId, TlmPacketSet,
 };
 use fpp_codegen::{Line, add_blank_postfix, add_blank_prefix, line, lines};
 use fpp_scala::collections::collection_order;
-use fpp_scala::hash::big_int_hash;
 
 /// What the generators of one telemetry packet set share.
 struct Context<'s, 'a> {
@@ -43,11 +43,14 @@ pub fn cpp_doc(
     let name = set.name.data.as_str();
     let d = &s.a.dictionary_map[topology_symbol];
     let tps = &d.tlm_packet_set_map[name];
-    let mut packets_with_id: Vec<(TlmPacketId, &TlmPacket)> =
-        tps.packet_map.iter().map(|(id, tp)| (*id, tp)).collect();
+    let mut packets_with_id: Vec<(TlmPacketId, &TlmPacket)> = tps
+        .packet_map
+        .iter()
+        .map(|(id, tp)| (id.clone(), tp))
+        .collect();
     packets_with_id.sort_by(|a, b| a.1.get_name().cmp(b.1.get_name()));
     let top_qualified_name = format!("{}_{name}", topology_symbol.unqualified_name());
-    let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().copied().collect();
+    let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().cloned().collect();
     let mut channel_entries = entries_in_scala_order(d, ids);
     sort_by_channel_name(&mut channel_entries);
     let c = Context {
@@ -73,7 +76,7 @@ pub fn cpp_doc(
 /// Scala hash map or set iterates when these identifiers are inserted as
 /// keys in the given order. The reference starts from that order.
 fn entries_in_scala_order(d: &Dictionary, ids: Vec<TlmChannelId>) -> Vec<&TlmChannelEntry> {
-    collection_order(ids, |id| big_int_hash(*id))
+    collection_order(ids, big_int_hash)
         .iter()
         .map(|id| &d.tlm_channel_entry_map[id])
         .collect()
@@ -201,7 +204,7 @@ impl Context<'_, '_> {
         let write_channel_id = |entry: &&TlmChannelEntry| {
             let name = entry.get_qualified_name();
             let name_str = channel_ident(entry);
-            let id_str = write_id(self.d.reverse_tlm_channel_entry_map[*entry]);
+            let id_str = write_id(&self.d.reverse_tlm_channel_entry_map[*entry]);
             lines(&format!(
                 "\n//! The identifier for channel {name}\n\
                  static constexpr FwChanIdType {name_str} = {id_str};"
@@ -405,7 +408,7 @@ impl Context<'_, '_> {
     fn write_packet_ids(&self) -> Vec<Line> {
         let write_packet_id = |(id, tp): &(TlmPacketId, &TlmPacket)| {
             let name = tp.get_name();
-            let id_str = write_id(*id);
+            let id_str = write_id(id);
             lines(&format!(
                 "\n//! The identifier for packet {name}\n\
                  static constexpr FwTlmPacketizeIdType {name} = {id_str};"

@@ -5,6 +5,7 @@ use crate::semantics::{
 };
 use fpp_ast::{AstNode, ComponentKind, DefComponentInstance, Expr, LitString};
 use fpp_core::{File, Span, Spanned};
+use num_bigint::BigInt;
 use rustc_hash::FxHashMap as HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -15,13 +16,13 @@ pub struct ComponentInstance {
     pub node: Arc<DefComponentInstance>,
     pub qualified_name: String,
     pub component_symbol: Symbol,
-    pub base_id: i128,
-    pub max_id: i128,
+    pub base_id: BigInt,
+    pub max_id: BigInt,
     pub file: Option<String>,
-    pub queue_size: Option<i128>,
-    pub stack_size: Option<i128>,
-    pub priority: Option<i128>,
-    pub cpu: Option<i128>,
+    pub queue_size: Option<BigInt>,
+    pub stack_size: Option<BigInt>,
+    pub priority: Option<BigInt>,
+    pub cpu: Option<BigInt>,
     pub init_specifier_map: HashMap<i128, InitSpecifier>,
 }
 
@@ -139,8 +140,7 @@ impl ComponentInstance {
         let component_kind = component.node.kind.clone();
 
         a.check_numeric_type(&node.base_id)?;
-        let base_id =
-            a.get_nonnegative_model_int_value(node.base_id.node_id, node.base_id.span())?;
+        let base_id = a.get_nonnegative_big_int_value(node.base_id.node_id, node.base_id.span())?;
 
         let file = node.file.as_ref().map(get_file);
         let queue_size = get_queue_size(a, &name, loc, &component_kind, &node.queue_size)?;
@@ -150,7 +150,7 @@ impl ComponentInstance {
             "stack size",
             |node_opt| {
                 a.check_numeric_type_opt(node_opt)?;
-                a.get_nonnegative_model_int_value_opt(node_opt)
+                a.get_nonnegative_big_int_value_opt(node_opt)
             },
             &node.stack_size,
         )?;
@@ -160,7 +160,7 @@ impl ComponentInstance {
             "priority",
             |node_opt| {
                 a.check_numeric_type_opt(node_opt)?;
-                a.get_model_int_value_opt(node_opt)
+                Ok(a.get_big_int_value_opt(node_opt))
             },
             &node.priority,
         )?;
@@ -170,7 +170,7 @@ impl ComponentInstance {
             "CPU affinity",
             |node_opt| {
                 a.check_numeric_type_opt(node_opt)?;
-                a.get_model_int_value_opt(node_opt)
+                Ok(a.get_big_int_value_opt(node_opt))
             },
             &node.cpu,
         )?;
@@ -179,16 +179,7 @@ impl ComponentInstance {
             return Ok(None);
         };
         let qualified_name = a.get_qualified_name(&symbol);
-        let max_id = base_id.checked_add(component.get_max_id()).ok_or_else(|| {
-            SemanticError::InvalidIntValue {
-                loc: node.base_id.span(),
-                v: None,
-                msg: format!(
-                    "the ID range starting at base ID {} is out of range",
-                    base_id
-                ),
-            }
-        })?;
+        let max_id = &base_id + component.get_max_id();
 
         Ok(Some(ComponentInstance {
             node: Arc::new(node.clone()),
@@ -246,7 +237,7 @@ fn get_queue_size(
     loc: Span,
     component_kind: &ComponentKind,
     node_opt: &Option<Expr>,
-) -> SemanticResult<Option<i128>> {
+) -> SemanticResult<Option<BigInt>> {
     match (component_kind, node_opt) {
         (ComponentKind::Passive, Some(node)) => Err(invalid(
             name,
@@ -255,7 +246,7 @@ fn get_queue_size(
         )),
         (_, Some(node)) => {
             a.check_numeric_type(node)?;
-            a.get_nonnegative_model_int_value_opt(node_opt)
+            a.get_nonnegative_big_int_value_opt(node_opt)
         }
         (ComponentKind::Passive, None) => Ok(None),
         (component_kind, None) => Err(invalid(
@@ -271,9 +262,9 @@ fn get_active_attribute(
     name: &str,
     component_kind: &ComponentKind,
     kind: &str,
-    get_value: impl FnOnce(&Option<Expr>) -> SemanticResult<Option<i128>>,
+    get_value: impl FnOnce(&Option<Expr>) -> SemanticResult<Option<BigInt>>,
     node_opt: &Option<Expr>,
-) -> SemanticResult<Option<i128>> {
+) -> SemanticResult<Option<BigInt>> {
     match (component_kind, node_opt) {
         (ComponentKind::Active, Some(_)) => get_value(node_opt),
         (_, Some(node)) => Err(invalid(
@@ -400,11 +391,14 @@ mod tests {
                     "c",
                     kind,
                     "priority",
-                    |node_opt| a.get_model_int_value_opt(node_opt),
+                    |node_opt| Ok(a.get_big_int_value_opt(node_opt)),
                     node_opt,
                 )
             };
-            assert_eq!(attribute(&ComponentKind::Active, &e).ok(), Some(Some(3)));
+            assert_eq!(
+                attribute(&ComponentKind::Active, &e).ok(),
+                Some(Some(3.into()))
+            );
             // An unspecified attribute is `None`.
             assert_eq!(attribute(&ComponentKind::Active, &None).ok(), Some(None));
             assert!(attribute(&ComponentKind::Passive, &e).is_err());

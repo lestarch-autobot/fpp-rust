@@ -1,0 +1,10 @@
+  --> [ local path prefix ]/param/default_opcode_after_32_bits.fpp:30:3
+   |
+30 |   param P: U32
+   |   ^^^^^^^^^^^^ duplicate opcode value (0 dec, 0 hex)
+   |
+  ::: [ local path prefix ]/param/default_opcode_after_32_bits.fpp:26:3
+   |
+26 |   sync command A opcode 0
+   |   ----------------------- previous occurrence is here
+

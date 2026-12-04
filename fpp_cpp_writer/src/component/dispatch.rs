@@ -3,6 +3,7 @@
 //! `ComponentCppWriter.scala`).
 
 use super::*;
+use num_bigint::BigInt;
 
 impl ComponentCppWriter<'_, '_, '_> {
     fn write_async_port_dispatch(&self, p: &PortInstance) -> Vec<Line> {
@@ -69,13 +70,13 @@ impl ComponentCppWriter<'_, '_, '_> {
         out
     }
 
-    fn write_async_command_dispatch(&self, opcode: i128, cmd: &Command) -> Vec<Line> {
+    fn write_async_command_dispatch(&self, opcode: &BigInt, cmd: &Command) -> Vec<Line> {
         let c = self.c;
         let cmd_resp_port = c
             .cmd_resp_port()
             .unwrap_or_else(|| internal_error("commands require a response port"));
         let is_connected = output_port_is_connected_name(cmd_resp_port.get_unqualified_name());
-        let params = &c.cmd_param_type_map[&opcode];
+        let params = &c.cmd_param_type_map[opcode];
         let param_names: Vec<String> = params.iter().map(|(n, _, _)| n.clone()).collect();
         let call = [
             vec![line("// Call handler function")],
@@ -245,7 +246,7 @@ impl ComponentCppWriter<'_, '_, '_> {
             intersperse_blank_lines(
                 c.async_cmds
                     .iter()
-                    .map(|(opcode, cmd)| self.write_async_command_dispatch(*opcode, cmd))
+                    .map(|(opcode, cmd)| self.write_async_command_dispatch(opcode, cmd))
                     .collect(),
             ),
             intersperse_blank_lines(

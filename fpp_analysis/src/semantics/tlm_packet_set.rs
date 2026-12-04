@@ -7,6 +7,7 @@ use crate::semantics::{
 use fpp_ast::{SpecTlmPacketSet, TlmPacketMember, TlmPacketSetMember};
 use fpp_core::{Span, Spanned};
 use indexmap::{IndexMap, IndexSet};
+use num_bigint::BigInt;
 use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
 use std::sync::Arc;
 
@@ -33,7 +34,7 @@ impl TlmPacketSet {
         TlmPacketSet {
             node,
             packet_map: IndexMap::default(),
-            default_packet_id: 0,
+            default_packet_id: BigInt::from(0),
             omitted_id_set: IndexSet::default(),
             omitted_location_map: HashMap::default(),
         }
@@ -53,7 +54,7 @@ impl TlmPacketSet {
     pub fn add_packet(&mut self, id_opt: Option<TlmPacketId>, packet: TlmPacket) -> SemanticResult {
         let next = Analysis::add_element_to_id_map(
             &mut self.packet_map,
-            id_opt.unwrap_or(self.default_packet_id),
+            id_opt.unwrap_or_else(|| self.default_packet_id.clone()),
             packet,
             TlmPacket::get_loc,
         )?;
@@ -65,7 +66,7 @@ impl TlmPacketSet {
     pub fn get_used_id_set(&self) -> HashSet<TlmChannelId> {
         self.packet_map
             .values()
-            .flat_map(|p| p.member_id_list.iter().copied())
+            .flat_map(|p| p.member_id_list.iter().cloned())
             .collect()
     }
 
@@ -73,7 +74,11 @@ impl TlmPacketSet {
     pub fn get_used_id_location_map(&self) -> HashMap<TlmChannelId, Span> {
         self.packet_map
             .values()
-            .flat_map(|p| p.member_location_map.iter().map(|(id, loc)| (*id, *loc)))
+            .flat_map(|p| {
+                p.member_location_map
+                    .iter()
+                    .map(|(id, loc)| (id.clone(), *loc))
+            })
             .collect()
     }
 
@@ -136,7 +141,7 @@ impl TlmPacketSet {
             let Some(id) = TlmChannelIdentifier::get_numeric_id_for_node(a, d, t, node)? else {
                 continue;
             };
-            self.omitted_id_set.insert(id);
+            self.omitted_id_set.insert(id.clone());
             self.omitted_location_map.insert(id, node.span());
         }
         Ok(())
@@ -157,9 +162,10 @@ impl TlmPacketSet {
         let is_used_and_omitted =
             |id: &TlmChannelId| used_id_set.contains(id) && self.omitted_id_set.contains(id);
         // The reference checks the channels in the order of a Scala map
-        let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().copied().collect();
-        let ids =
-            fpp_scala::collections::collection_order(ids, |id| fpp_scala::hash::big_int_hash(*id));
+        let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().cloned().collect();
+        let ids = fpp_scala::collections::collection_order(ids, |id| {
+            crate::semantics::big_int_scala_hash(id)
+        });
         let Some(first_id) = ids
             .iter()
             .find(|id| !is_used_or_omitted(id) || is_used_and_omitted(id))
@@ -173,7 +179,7 @@ impl TlmPacketSet {
             let covered_id_set = used_id_set
                 .iter()
                 .chain(&self.omitted_id_set)
-                .copied()
+                .cloned()
                 .collect();
             return Err(SemanticError::TlmPacketSetChannelsNotCovered {
                 loc: self.get_loc(),

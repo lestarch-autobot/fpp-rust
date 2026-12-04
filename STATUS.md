@@ -285,10 +285,13 @@ Open:
   reference. No error of the reference is reported at such a node
   (unverified beyond the tests).
 - **Integers are arbitrary precision** (`num_bigint::BigInt`), as in the
-  reference. The semantic model stores identifiers, priorities, queue sizes
-  and the like as `i128`: a value of these beyond 127 bits is reported as
-  `invalid integer value ...: value out of range`, where the reference
-  accepts it. No test reaches this.
+  reference: expression values and the identifiers, opcodes, priorities,
+  queue sizes, stack sizes and CPUs of the semantic model
+  (`fpp-check/advb2_big_*`).
+- **The default opcode of a parameter is narrowed to 32 bits.** The
+  reference passes `component.defaultOpcode.toInt` when it derives the set
+  and save opcodes of a parameter, so a default opcode beyond 32 bits wraps
+  (`fpp-check/advb2_big_param_range`). Matched.
 - **A state machine with a body can be used as a type** and then names its
   state enum; an external state machine cannot. This is a quirk of the
   reference (the implied use of the state enum carries the node of the state

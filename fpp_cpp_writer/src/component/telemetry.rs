@@ -27,7 +27,7 @@ pub fn get_constant_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
             let name = channel.get_name();
             write_enum_constant(
                 &channel_id_constant_name(name),
-                *id,
+                id,
                 Some(&format!("Channel ID for {name}")),
                 Radix::Hex,
             )

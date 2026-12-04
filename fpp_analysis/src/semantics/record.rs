@@ -3,6 +3,7 @@ use crate::errors::SemanticResult;
 use crate::semantics::Type;
 use fpp_ast::SpecRecord;
 use fpp_core::{Span, Spanned};
+use num_bigint::BigInt;
 use std::sync::Arc;
 
 /// An FPP data product record
@@ -14,7 +15,7 @@ pub struct Record {
 }
 
 /// A record ID
-pub type RecordId = i128;
+pub type RecordId = BigInt;
 
 impl Record {
     /// Gets the name of the record

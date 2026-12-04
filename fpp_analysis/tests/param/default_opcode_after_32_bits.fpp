@@ -1,7 +1,7 @@
-# The default set and save opcodes of a parameter follow the previous opcode,
-# as the spec says, also past 32 bits. Command B has opcode 0xFFFFFFFF, so
-# the parameter has set opcode 0x100000000 and save opcode 0x100000001, and
-# no opcode is duplicated.
+# The reference narrows the default opcode to 32 bits (`toInt`) before it
+# derives the set and save opcodes of a parameter. Command B has opcode
+# 0xFFFFFFFF, so the default set opcode of the parameter wraps to 0, the
+# opcode of command A.
 
 module Fw {
   port Cmd

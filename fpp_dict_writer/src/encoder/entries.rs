@@ -3,16 +3,17 @@
 
 use super::{DictionaryJsonEncoder, annotation, with_optional_values};
 use crate::json::Json;
+use fpp_analysis::semantics::big_int_scala_hash as big_int_hash;
 use fpp_analysis::semantics::{
     Command, CommandEntry, ContainerEntry, EventEntry, Limits, NonParamKind, ParamEntry, ParamKind,
     RecordEntry, Throttle, TlmChannelEntry, TlmPacketSet,
 };
 use fpp_ast::{AstNode, EventSeverity, FormalParam, FormalParamKind, TlmChannelLimit, TypeName};
 use fpp_scala::collections::collection_order;
-use fpp_scala::hash::big_int_hash;
+use num_bigint::BigInt;
 
 impl DictionaryJsonEncoder<'_> {
-    pub(super) fn command_as_json(&self, opcode: i128, entry: &CommandEntry) -> Json {
+    pub(super) fn command_as_json(&self, opcode: &BigInt, entry: &CommandEntry) -> Json {
         let name = format!(
             "{}.{}",
             entry.instance.qualified_name,
@@ -22,7 +23,7 @@ impl DictionaryJsonEncoder<'_> {
             Json::obj([
                 ("name", Json::string(&name)),
                 ("commandKind", Json::string(kind)),
-                ("opcode", Json::int(opcode)),
+                ("opcode", Json::int(opcode.clone())),
                 ("formalParams", formal_params),
             ])
         };
@@ -32,7 +33,7 @@ impl DictionaryJsonEncoder<'_> {
                     NonParamKind::Async {
                         priority,
                         queue_full,
-                    } => ("async", *priority, Some(queue_full)),
+                    } => ("async", priority.clone(), Some(queue_full)),
                     NonParamKind::Guarded => ("guarded", None, None),
                     NonParamKind::Sync => ("sync", None, None),
                 };
@@ -85,7 +86,7 @@ impl DictionaryJsonEncoder<'_> {
         Json::Array(params.collect())
     }
 
-    pub(super) fn param_as_json(&self, id: i128, entry: &ParamEntry) -> Json {
+    pub(super) fn param_as_json(&self, id: &BigInt, entry: &ParamEntry) -> Json {
         let param = &entry.param;
         let json = Json::obj([
             (
@@ -93,7 +94,7 @@ impl DictionaryJsonEncoder<'_> {
                 entry_name(&entry.instance.qualified_name, param.get_name()),
             ),
             ("type", self.type_as_json(&param.param_type)),
-            ("id", Json::int(id)),
+            ("id", Json::int(id.clone())),
         ]);
         let default = param.default.as_ref();
         with_optional_values(
@@ -105,7 +106,7 @@ impl DictionaryJsonEncoder<'_> {
         )
     }
 
-    pub(super) fn event_as_json(&self, id: i128, entry: &EventEntry) -> Json {
+    pub(super) fn event_as_json(&self, id: &BigInt, entry: &EventEntry) -> Json {
         let event = &entry.event;
         let node = &*event.node;
         let severity = match &node.severity {
@@ -122,7 +123,7 @@ impl DictionaryJsonEncoder<'_> {
             ),
             ("severity", Json::String(severity)),
             ("formalParams", self.formal_params_as_json(&node.params)),
-            ("id", Json::int(id)),
+            ("id", Json::int(id.clone())),
             ("format", Json::string(&node.format.data)),
         ]);
         with_optional_values(
@@ -134,7 +135,7 @@ impl DictionaryJsonEncoder<'_> {
         )
     }
 
-    pub(super) fn channel_as_json(&self, id: i128, entry: &TlmChannelEntry) -> Json {
+    pub(super) fn channel_as_json(&self, id: &BigInt, entry: &TlmChannelEntry) -> Json {
         let channel = &entry.tlm_channel;
         let node = &*channel.node;
         let json = Json::obj([
@@ -143,7 +144,7 @@ impl DictionaryJsonEncoder<'_> {
                 entry_name(&entry.instance.qualified_name, channel.get_name()),
             ),
             ("type", self.type_as_json(&channel.channel_type)),
-            ("id", Json::int(id)),
+            ("id", Json::int(id.clone())),
             ("telemetryUpdate", Json::string(channel.update.to_string())),
         ]);
         let format = node.format.as_ref().map(|f| Json::string(&f.data));
@@ -174,7 +175,7 @@ impl DictionaryJsonEncoder<'_> {
         }))
     }
 
-    pub(super) fn record_as_json(&self, id: i128, entry: &RecordEntry) -> Json {
+    pub(super) fn record_as_json(&self, id: &BigInt, entry: &RecordEntry) -> Json {
         let record = &entry.record;
         let json = Json::obj([
             (
@@ -183,24 +184,27 @@ impl DictionaryJsonEncoder<'_> {
             ),
             ("type", self.type_as_json(&record.record_type)),
             ("array", Json::Bool(record.is_array)),
-            ("id", Json::int(id)),
+            ("id", Json::int(id.clone())),
         ]);
         with_optional_values(json, [("annotation", annotation(&*record.node))])
     }
 
-    pub(super) fn container_as_json(&self, id: i128, entry: &ContainerEntry) -> Json {
+    pub(super) fn container_as_json(&self, id: &BigInt, entry: &ContainerEntry) -> Json {
         let container = &entry.container;
         let json = Json::obj([
             (
                 "name",
                 entry_name(&entry.instance.qualified_name, container.get_name()),
             ),
-            ("id", Json::int(id)),
+            ("id", Json::int(id.clone())),
         ]);
         with_optional_values(
             json,
             [
-                ("defaultPriority", container.default_priority.map(Json::int)),
+                (
+                    "defaultPriority",
+                    container.default_priority.clone().map(Json::int),
+                ),
                 ("annotation", annotation(&*container.node)),
             ],
         )
@@ -220,18 +224,16 @@ impl DictionaryJsonEncoder<'_> {
     /// A telemetry packet set. Its packets are in the iteration order of the
     /// Scala map from packet identifiers to packets.
     fn tlm_packet_set_as_json(&self, name: &str, set: &TlmPacketSet) -> Json {
-        let packets = collection_order(set.packet_map.iter().collect(), |(id, _)| {
-            big_int_hash(**id)
-        });
+        let packets = collection_order(set.packet_map.iter().collect(), |(id, _)| big_int_hash(id));
         let packets = packets.into_iter().map(|(id, packet)| {
             let members = packet.member_id_list.iter();
             let json = Json::obj([
                 ("name", Json::string(packet.get_name())),
-                ("id", Json::int(*id)),
+                ("id", Json::int(id.clone())),
                 ("group", Json::int(packet.group)),
                 (
                     "members",
-                    Json::strings(members.map(|id| self.channel_name(*id))),
+                    Json::strings(members.map(|id| self.channel_name(id))),
                 ),
             ]);
             with_optional_values(json, [("annotation", annotation(&*packet.node))])
@@ -239,7 +241,7 @@ impl DictionaryJsonEncoder<'_> {
         let mut omitted: Vec<String> = set
             .omitted_id_set
             .iter()
-            .map(|id| self.channel_name(*id))
+            .map(|id| self.channel_name(id))
             .collect();
         omitted.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
         let json = Json::obj([
@@ -251,8 +253,8 @@ impl DictionaryJsonEncoder<'_> {
     }
 
     /// The qualified name of the telemetry channel with the given identifier.
-    fn channel_name(&self, id: i128) -> String {
-        let entry = &self.dictionary.tlm_channel_entry_map[&id];
+    fn channel_name(&self, id: &BigInt) -> String {
+        let entry = &self.dictionary.tlm_channel_entry_map[id];
         format!(
             "{}.{}",
             entry.instance.qualified_name,
