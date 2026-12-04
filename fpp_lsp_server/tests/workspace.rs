@@ -141,3 +141,30 @@ fn no_project_configuration() {
     assert!(notices[0].contains(".fpp-lsp"), "{notices:?}");
     client.stop();
 }
+
+/// Of two definitions of one name, the one in the file that sorts later is
+/// the redefinition, like `fpp-check a.fpp b.fpp` (finding 4 of the re-review
+/// of unit F, `inputs/lsp/dup_a.fpp` and `dup_b.fpp`): the order of the
+/// analysis was that of a hash map of the absolute paths. The names of the
+/// directories give those paths different hashes.
+#[test]
+fn redefinition_is_in_the_later_file() {
+    for name in ["dup", "dup_1", "dup_22", "dup_333", "dup_4444", "dup_55555"] {
+        let files = [
+            ("dup_a.fpp", "constant a = 1\n"),
+            ("dup_b.fpp", "constant a = 2\n"),
+        ];
+        let workspace = Workspace::new(name, &files);
+        let (a, b) = (workspace.uri("dup_a.fpp"), workspace.uri("dup_b.fpp"));
+        let mut client = Client::start(&workspace);
+        client.open(&a, files[0].1);
+        let redefinition = client.diagnostics_when(&b, |d| !d.is_empty());
+        assert_eq!(
+            redefinition,
+            [(0, 0, 0, 14, "redefinition of symbol a".to_string())],
+            "{name}"
+        );
+        assert_eq!(client.diagnostics(&a), [], "{name}");
+        client.stop();
+    }
+}
