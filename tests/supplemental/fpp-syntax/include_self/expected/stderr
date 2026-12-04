@@ -1,2 +1,7 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/include-self.fpp:1.9
+include "./include-self.fpp"
+        ^
+error: include cycle:
+  [ local path prefix ]/include-self.fpp includes
+  [ local path prefix ]/include-self.fpp

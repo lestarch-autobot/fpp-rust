@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/dangling-annotation.fpp:4.1
+}
+^
+error: module member expected

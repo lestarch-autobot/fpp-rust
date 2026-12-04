@@ -1,0 +1,9 @@
+def topology
+  ident T
+  spec tlm packet set
+    ident P
+    members
+      spec tlm packet
+        ident A
+        group literal int 0
+    omitted

@@ -1,1 +1,1 @@
--i -a stray-brace.fpp
+-e -a stray-brace.fpp

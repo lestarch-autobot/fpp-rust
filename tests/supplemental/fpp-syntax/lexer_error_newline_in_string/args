@@ -1,1 +1,1 @@
--i -a newline-in-string.fpp
+-e -a newline-in-string.fpp

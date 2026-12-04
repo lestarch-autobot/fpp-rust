@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/missing-separator.fpp:1.20
+constant a = [1, 2 3]
+                   ^
+error: ] expected

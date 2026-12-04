@@ -1,2 +1,6 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/packet-leading-comment.fppi:3.1
+c.t
+^
+  included at [ local path prefix ]/include-packet-leading-comment.fpp:4.15
+error: unexpected token

@@ -1,0 +1,301 @@
+def module
+  ident Ref
+  def enum
+    ident Ports_RateGroups
+    def enum constant
+      ident rateGroup1
+    def enum constant
+      ident rateGroup2
+    def enum constant
+      ident rateGroup3
+  def topology
+    ident Ref
+    spec interface instance
+      qual ident CdhCore.Subtopology
+    spec interface instance
+      qual ident ComCcsds.Subtopology
+    spec interface instance
+      qual ident FileHandling.Subtopology
+    spec interface instance
+      qual ident DataProducts.Subtopology
+    spec interface instance
+      qual ident SG1
+    spec interface instance
+      qual ident SG2
+    spec interface instance
+      qual ident SG3
+    spec interface instance
+      qual ident SG4
+    spec interface instance
+      qual ident SG5
+    spec interface instance
+      qual ident blockDrv
+    spec interface instance
+      qual ident posixTime
+    spec interface instance
+      qual ident pingRcvr
+    spec interface instance
+      qual ident rateGroup1Comp
+    spec interface instance
+      qual ident rateGroup2Comp
+    spec interface instance
+      qual ident rateGroup3Comp
+    spec interface instance
+      qual ident rateGroupDriverComp
+    spec interface instance
+      qual ident recvBuffComp
+    spec interface instance
+      qual ident sendBuffComp
+    spec interface instance
+      qual ident typeDemo
+    spec interface instance
+      qual ident systemResources
+    spec interface instance
+      qual ident dpDemo
+    spec interface instance
+      qual ident linuxTimer
+    spec interface instance
+      qual ident comDriver
+    spec interface instance
+      qual ident cmdSeq
+    spec connection graph pattern
+      kind command
+      source qual ident CdhCore.cmdDisp
+    spec connection graph pattern
+      kind event
+      source qual ident CdhCore.events
+    spec connection graph pattern
+      kind telemetry
+      source qual ident CdhCore.tlmSend
+    spec connection graph pattern
+      kind text event
+      source qual ident CdhCore.textLogger
+    spec connection graph pattern
+      kind health
+      source qual ident CdhCore.health
+    spec connection graph pattern
+      kind param
+      source qual ident FileHandling.prmDb
+    spec connection graph pattern
+      kind time
+      source qual ident posixTime
+    spec connection graph direct
+      ident RateGroups
+      connection
+        from port qual ident linuxTimer.CycleOut
+        to port qual ident rateGroupDriverComp.CycleIn
+      connection
+        from port qual ident rateGroupDriverComp.CycleOut
+        index expr dot
+                ident Ports_RateGroups
+                ident rateGroup1
+        to port qual ident rateGroup1Comp.CycleIn
+      connection
+        from port qual ident rateGroup1Comp.RateGroupMemberOut
+        index literal int 0
+        to port qual ident SG1.schedIn
+      connection
+        from port qual ident rateGroup1Comp.RateGroupMemberOut
+        index literal int 1
+        to port qual ident SG2.schedIn
+      connection
+        from port qual ident rateGroup1Comp.RateGroupMemberOut
+        index literal int 2
+        to port qual ident CdhCore.tlmSend.Run
+      connection
+        from port qual ident rateGroup1Comp.RateGroupMemberOut
+        index literal int 3
+        to port qual ident FileHandling.fileDownlink.Run
+      connection
+        from port qual ident rateGroup1Comp.RateGroupMemberOut
+        index literal int 4
+        to port qual ident systemResources.run
+      connection
+        from port qual ident rateGroup1Comp.RateGroupMemberOut
+        index literal int 5
+        to port qual ident ComCcsds.comQueue.run
+      connection
+        from port qual ident rateGroup1Comp.RateGroupMemberOut
+        index literal int 6
+        to port qual ident CdhCore.cmdDisp.run
+      connection
+        from port qual ident rateGroup1Comp.RateGroupMemberOut
+        index literal int 7
+        to port qual ident ComCcsds.aggregator.timeout
+      connection
+        from port qual ident rateGroupDriverComp.CycleOut
+        index expr dot
+                ident Ports_RateGroups
+                ident rateGroup2
+        to port qual ident rateGroup2Comp.CycleIn
+      connection
+        from port qual ident rateGroup2Comp.RateGroupMemberOut
+        index literal int 1
+        to port qual ident sendBuffComp.SchedIn
+      connection
+        from port qual ident rateGroup2Comp.RateGroupMemberOut
+        index literal int 2
+        to port qual ident SG3.schedIn
+      connection
+        from port qual ident rateGroup2Comp.RateGroupMemberOut
+        index literal int 3
+        to port qual ident SG4.schedIn
+      connection
+        from port qual ident rateGroup2Comp.RateGroupMemberOut
+        index literal int 4
+        to port qual ident dpDemo.run
+      connection
+        from port qual ident rateGroup2Comp.RateGroupMemberOut
+        index literal int 5
+        to port qual ident FileHandling.fileManager.schedIn
+      connection
+        from port qual ident rateGroupDriverComp.CycleOut
+        index expr dot
+                ident Ports_RateGroups
+                ident rateGroup3
+        to port qual ident rateGroup3Comp.CycleIn
+      connection
+        from port qual ident rateGroup3Comp.RateGroupMemberOut
+        index literal int 0
+        to port qual ident CdhCore.health.Run
+      connection
+        from port qual ident rateGroup3Comp.RateGroupMemberOut
+        index literal int 1
+        to port qual ident SG5.schedIn
+      connection
+        from port qual ident rateGroup3Comp.RateGroupMemberOut
+        index literal int 2
+        to port qual ident blockDrv.Sched
+      connection
+        from port qual ident rateGroup3Comp.RateGroupMemberOut
+        index literal int 3
+        to port qual ident ComCcsds.commsBufferManager.schedIn
+      connection
+        from port qual ident rateGroup3Comp.RateGroupMemberOut
+        index literal int 4
+        to port qual ident DataProducts.dpBufferManager.schedIn
+      connection
+        from port qual ident rateGroup3Comp.RateGroupMemberOut
+        index literal int 5
+        to port qual ident DataProducts.dpWriter.schedIn
+      connection
+        from port qual ident rateGroup3Comp.RateGroupMemberOut
+        index literal int 6
+        to port qual ident DataProducts.dpMgr.schedIn
+    spec connection graph direct
+      ident Communications
+      connection
+        from port qual ident comDriver.allocate
+        to port qual ident ComCcsds.commsBufferManager.bufferGetCallee
+      connection
+        from port qual ident comDriver.deallocate
+        to port qual ident ComCcsds.commsBufferManager.bufferSendIn
+      connection
+        from port qual ident comDriver.recv
+        to port qual ident ComCcsds.comStub.drvReceiveIn
+      connection
+        from port qual ident ComCcsds.comStub.drvReceiveReturnOut
+        to port qual ident comDriver.recvReturnIn
+      connection
+        from port qual ident ComCcsds.comStub.drvSendOut
+        to port qual ident comDriver.send
+      connection
+        from port qual ident comDriver.ready
+        to port qual ident ComCcsds.comStub.drvConnected
+    spec connection graph direct
+      ident Ref
+      connection
+        from port qual ident sendBuffComp.Data
+        to port qual ident blockDrv.BufferIn
+      connection
+        from port qual ident blockDrv.BufferOut
+        to port qual ident recvBuffComp.Data
+      connection
+        from port qual ident SG1.productGetOut
+        to port qual ident DataProducts.dpMgr.productGetIn
+      connection
+        from port qual ident SG1.productRequestOut
+        to port qual ident DataProducts.dpMgr.productRequestIn
+      connection
+        from port qual ident DataProducts.dpMgr.productResponseOut
+        to port qual ident SG1.productRecvIn
+      connection
+        from port qual ident SG1.productSendOut
+        to port qual ident DataProducts.dpMgr.productSendIn
+      connection
+        from port qual ident dpDemo.productGetOut
+        to port qual ident DataProducts.dpMgr.productGetIn
+      connection
+        from port qual ident dpDemo.productSendOut
+        to port qual ident DataProducts.dpMgr.productSendIn
+      connection
+        from port qual ident dpDemo.productRequestOut
+        to port qual ident DataProducts.dpMgr.productRequestIn
+      connection
+        from port qual ident DataProducts.dpMgr.productResponseOut
+        to port qual ident dpDemo.productRecvIn
+    spec connection graph direct
+      ident ComCcsds_CdhCore
+      connection
+        from port qual ident CdhCore.events.PktSend
+        to port qual ident ComCcsds.comQueue.comPacketQueueIn
+        index expr dot
+                expr dot
+                  ident ComCcsds
+                  ident Ports_ComPacketQueue
+                ident EVENTS
+      connection
+        from port qual ident CdhCore.tlmSend.PktSend
+        to port qual ident ComCcsds.comQueue.comPacketQueueIn
+        index expr dot
+                expr dot
+                  ident ComCcsds
+                  ident Ports_ComPacketQueue
+                ident TELEMETRY
+      connection
+        from port qual ident ComCcsds.fprimeRouter.commandOut
+        to port qual ident CdhCore.cmdDisp.seqCmdBuff
+      connection
+        from port qual ident CdhCore.cmdDisp.seqCmdStatus
+        to port qual ident ComCcsds.fprimeRouter.cmdResponseIn
+      connection
+        from port qual ident cmdSeq.cmdOut
+        to port qual ident CdhCore.cmdDisp.seqCmdBuff
+      connection
+        from port qual ident CdhCore.cmdDisp.seqCmdStatus
+        to port qual ident cmdSeq.cmdResponseIn
+      connection
+        from port qual ident cmdSeq.getTlmChan
+        to port qual ident CdhCore.tlmSend.TlmGet
+    spec connection graph direct
+      ident ComCcsds_FileHandling
+      connection
+        from port qual ident FileHandling.fileDownlink.bufferSendOut
+        to port qual ident ComCcsds.comQueue.bufferQueueIn
+        index expr dot
+                expr dot
+                  ident ComCcsds
+                  ident Ports_ComBufferQueue
+                ident FILE
+      connection
+        from port qual ident ComCcsds.comQueue.bufferReturnOut
+        index expr dot
+                expr dot
+                  ident ComCcsds
+                  ident Ports_ComBufferQueue
+                ident FILE
+        to port qual ident FileHandling.fileDownlink.bufferReturn
+      connection
+        from port qual ident ComCcsds.fprimeRouter.fileOut
+        to port qual ident FileHandling.fileUplink.bufferSendIn
+      connection
+        from port qual ident FileHandling.fileUplink.bufferSendOut
+        to port qual ident ComCcsds.fprimeRouter.fileBufferReturnIn
+    spec connection graph direct
+      ident FileHandling_DataProducts
+      connection
+        from port qual ident DataProducts.dpCat.fileOut
+        to port qual ident FileHandling.fileDownlink.SendFile
+      connection
+        from port qual ident FileHandling.fileDownlink.FileComplete
+        to port qual ident DataProducts.dpCat.fileDone

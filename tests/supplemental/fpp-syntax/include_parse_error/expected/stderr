@@ -1,2 +1,6 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/parse-error.fpp:1.1
+onstant x = 1
+^
+  included at [ local path prefix ]/include-parse-error.fpp:1.9
+error: unexpected token

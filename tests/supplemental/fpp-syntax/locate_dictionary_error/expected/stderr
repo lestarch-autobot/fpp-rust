@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/locate-dictionary-error.fpp:1.19
+locate dictionary component C at "c.fpp"
+                  ^
+error: type expected

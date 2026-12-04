@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/parse-error-recovery.fpp:5.1
++ c
+^
+error: unexpected token

@@ -1,1 +1,1 @@
--i -a parse-error.fpp
+-e -a parse-error.fpp

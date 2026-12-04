@@ -77,6 +77,8 @@ tests/supplemental/<tool>/<test>/
   expected/   generated: stdout, stderr, status, files/ (files the tool wrote),
               written (permissions and paths of what it created or wrote to)
 tests/supplemental/REFERENCE_COMMIT   the nasa/fpp commit that generated expected/
+tests/supplemental/option-errors.txt  the tests that are about an unknown option; any
+                                      other test that expects that error fails the run
 ```
 
 ```sh
