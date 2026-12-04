@@ -96,10 +96,16 @@ pub fn parse_files(files: &[String], imports: &[String]) -> Result<Vec<TransUnit
         let content = std::fs::read_to_string(&path).map_err(|_| cannot_open(&path))?;
         sources.push(SourceFile::new(&path, content));
     }
-    Ok(sources
+    let tul = sources
         .into_iter()
         .map(|source| fpp_parser::parse(source, |parser| parser.trans_unit(), None))
-        .collect())
+        .collect();
+    // The parser recovers from a syntax error for the developer tools; the
+    // compiler tools stop
+    if error_reported() {
+        return Err(ToolError::Reported);
+    }
+    Ok(tul)
 }
 
 /// Open the output file `name` for writing, as `File.openWrite` does.

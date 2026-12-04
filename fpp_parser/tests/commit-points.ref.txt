@@ -1,72 +1,45 @@
  --> [ local path prefix ]/commit-points.fpp:6:3
   |
 6 |   initial enter 3
-  |   ^^^^^^^ syntax error: unexpected token
-  |
-  = note: expected }
-  = note: got initial
+  |   ^^^^^^^ } expected
 
-  --> [ local path prefix ]/commit-points.fpp:11:5
+  --> [ local path prefix ]/commit-points.fpp:11:11
    |
 11 |     entry foo
-   |     ^^^^^ syntax error: unexpected token
-   |
-   = note: expected }
-   = note: got entry
+   |           ^^^ do expected
 
-  --> [ local path prefix ]/commit-points.fpp:16:3
+  --> [ local path prefix ]/commit-points.fpp:16:11
    |
 16 |   param p U32
-   |   ^^^^^ syntax error: unexpected token
-   |
-   = note: expected }
-   = note: got param
+   |           ^^^ : expected
 
-  --> [ local path prefix ]/commit-points.fpp:20:3
+  --> [ local path prefix ]/commit-points.fpp:20:13
    |
 20 |   telemetry 3: U32
-   |   ^^^^^^^^^ syntax error: unexpected token
-   |
-   = note: expected }
-   = note: got telemetry
+   |             ^ identifier expected
 
-  --> [ local path prefix ]/commit-points.fpp:24:3
+  --> [ local path prefix ]/commit-points.fpp:24:11
    |
 24 |   command foo port p
-   |   ^^^^^^^ syntax error: unexpected token
-   |
-   = note: expected }
-   = note: got command
+   |           ^^^ resp expected
 
   --> [ local path prefix ]/commit-points.fpp:28:23
    |
 28 |   product container C default 3
-   |                       ^^^^^^^ syntax error: unexpected token
-   |
-   = note: expected }
-   = note: got default
+   |                       ^^^^^^^ unexpected token
 
   --> [ local path prefix ]/commit-points.fpp:32:10
    |
 32 |   type T = 1
-   |          ^ syntax error: unexpected token
-   |
-   = note: expected }
-   = note: got =
+   |          ^ unexpected token
 
   --> [ local path prefix ]/commit-points.fpp:36:18
    |
 36 |   constant a = 1 constant b = 2
-   |                  ^^^^^^^^ syntax error: unexpected token
-   |
-   = note: expected }
-   = note: got constant
+   |                  ^^^^^^^^ unexpected token
 
-  --> [ local path prefix ]/commit-points.fpp:40:3
+  --> [ local path prefix ]/commit-points.fpp:40:17
    |
 40 |   state machine 3
-   |   ^^^^^ syntax error: unexpected token
-   |
-   = note: expected }
-   = note: got state
+   |                 ^ identifier expected
 

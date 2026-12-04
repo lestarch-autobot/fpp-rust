@@ -1,8 +1,10 @@
  --> [ local path prefix ]/implements-newline-error.fpp:3:3
   |
 3 |   I {
-  |   ^ syntax error: unexpected token
+  |   ^ { expected
+
+ --> [ local path prefix ]/implements-newline-error.fpp:3:5
   |
-  = note: expected {
-  = note: got identifier
+3 |   I {
+  |     ^ unexpected token
 

@@ -4,6 +4,8 @@ use super::HELP;
 use crate::scopt::{Matches, Parser};
 use crate::tool::{Tool, ToolError, ToolResult, check, parse_files};
 use fpp_analysis::{Analysis, ExpandSyntaxAndEnterSymbols};
+use fpp_codegen::Line;
+use fpp_fpp_writer::ast_writer;
 
 /// The `fpp-syntax` tool.
 pub const TOOL: Tool = Tool {
@@ -30,8 +32,14 @@ fn run(matches: &Matches) -> ToolResult {
         ))?;
     }
     if matches.flag("ast") {
-        // Owned by unit A: write the AST with `fpp_fpp_writer::ast_writer`
-        return Err(ToolError::NotImplemented("fpp-syntax --ast"));
+        let lines: Vec<Line> = tul.iter().flat_map(ast_writer::trans_unit).collect();
+        write_stdout(&lines)?;
     }
     Ok(())
+}
+
+/// Write `lines` to standard output.
+pub(super) fn write_stdout(lines: &[Line]) -> ToolResult {
+    fpp_codegen::write_lines(&mut std::io::stdout().lock(), lines)
+        .map_err(|error| ToolError::Message(format!("cannot write standard output: {error}")))
 }

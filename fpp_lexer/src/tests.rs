@@ -145,7 +145,7 @@ fn exponent_without_digits() {
     );
     assert_eq!(
         errors("1e-x"),
-        expected_errors(&[("1e", "invalid literal number")])
+        expected_errors(&[("1e", "Invalid literal number")])
     );
 }
 
@@ -195,9 +195,9 @@ fn letter_after_float_literal() {
     assert_eq!(
         errors("1ee 1.5x 1e1e"),
         expected_errors(&[
-            ("1e", "invalid literal number"),
-            ("1.5x", "invalid literal number"),
-            ("1e1e", "invalid literal number"),
+            ("1e", "Invalid literal number"),
+            ("1.5x", "Invalid literal number"),
+            ("1e1e", "Invalid literal number"),
         ])
     );
 }
@@ -212,7 +212,7 @@ fn identifier_part_after_float_literal() {
         assert_eq!(
             errors(s),
             expected_errors(&[
-                (s, "invalid literal number"),
+                (s, "Invalid literal number"),
                 (ch, &format!("unicode value {code}, hex 0x{code:x}")),
             ]),
             "{s:?}"
@@ -506,4 +506,34 @@ fn symbols() {
             TokenStr(">>", ShiftRight),
         ]
     );
+}
+
+#[test]
+fn token_kind_names() {
+    let names: Vec<String> =
+        crate::Lexer::new("@ a\na = [ (1, 2.0, \"s\") ] : b.c -> { x; -1 + 2 * 3 / 4 } @< b")
+            .map(|token| token.kind.to_string())
+            .filter(|name| name != "<whitespace>")
+            .collect();
+    assert_eq!(
+        names.join(" "),
+        "pre-annotation end of line identifier = [ ( literal integer , literal float , \
+         literal string ) ] : identifier . identifier -> { identifier ; - literal integer + \
+         literal integer * literal integer / literal integer } post-annotation"
+    );
+    let rest: Vec<String> = crate::Lexer::new("<< >> # c\n\"\"\"m\"\"\" module $")
+        .map(|token| token.kind.to_string())
+        .filter(|name| name != "<whitespace>")
+        .collect();
+    assert_eq!(
+        rest.join(" "),
+        "<< >> comment end of line literal multiline string module <unknown>"
+    );
+}
+
+#[test]
+fn remaining_text() {
+    let mut lexer = crate::Lexer::new("a b");
+    lexer.next();
+    assert_eq!(lexer.as_str(), " b");
 }

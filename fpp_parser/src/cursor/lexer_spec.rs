@@ -17,9 +17,10 @@ fn list(s: &str) -> Result<Vec<(TokenKind, String)>, String> {
     let tokens = fpp_core::run(&mut ctx, || {
         let file = SourceFile::new("<stdin>", s.to_string());
         let mut cursor = Cursor::new(file, s, None);
+        cursor.emit_errors();
         let mut tokens = vec![];
         while let Some(token) = cursor.next() {
-            tokens.push((token.kind(), token.str().to_string()));
+            tokens.push((token.kind, token.str().to_string()));
         }
 
         tokens

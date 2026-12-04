@@ -1,0 +1,5 @@
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.22
+struct S { x: U32, y }
+                     ^
+error: : expected

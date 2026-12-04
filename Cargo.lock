@@ -498,6 +498,7 @@ dependencies = [
  "fpp_codegen",
  "fpp_core",
  "fpp_lexer",
+ "fpp_parser",
 ]
 
 [[package]]

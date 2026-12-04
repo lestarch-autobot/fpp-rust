@@ -474,7 +474,8 @@ impl<'a> Lexer<'a> {
         LiteralFloat
     }
 
-    /// Check that no letter follows a floating point number
+    /// Check that no letter follows a floating point number. The message is
+    /// capitalized in the Scala lexer, unlike the one of a hexadecimal literal.
     fn check_no_letter(&mut self) {
         let ch = self.first();
         if is_identifier_part(ch) && ch >= ' ' && !self.is_at_end() {
@@ -482,7 +483,7 @@ impl<'a> Lexer<'a> {
             self.error_at(
                 self.offset,
                 self.pos - self.offset + ch.len_utf8(),
-                "invalid literal number",
+                "Invalid literal number",
                 vec![],
             );
         }
