@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.1
+system M: T
+^
+error: duplicate system definition
+previous definition is here:
+[ local path prefix ]/a.fpp:5.12
+module M { system S: T }
+           ^
+note: each model may have at most one system definition
