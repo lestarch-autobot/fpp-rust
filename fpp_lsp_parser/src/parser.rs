@@ -19,7 +19,17 @@ pub(crate) struct Parser<'t> {
     pos: usize,
     events: Vec<Event>,
     steps: Cell<u32>,
+    /// The number of enclosing productions that can contain themselves
+    depth: usize,
+    /// Whether the input was cut off at [`MAX_NESTING`]; the productions that
+    /// were open then find nothing of what they expect, which is not reported
+    too_deep: bool,
 }
+
+/// The deepest nesting of expressions, modules and states: the limit of
+/// `fpp_parser`, so that both parsers accept the same language and neither
+/// overflows the stack.
+const MAX_NESTING: usize = 256;
 
 const PARSER_STEP_LIMIT: usize = if cfg!(debug_assertions) {
     150_000
@@ -34,6 +44,8 @@ impl<'t> Parser<'t> {
             pos: 0,
             events: Vec::new(),
             steps: Cell::new(0),
+            depth: 0,
+            too_deep: false,
         }
     }
 
@@ -92,6 +104,25 @@ impl<'t> Parser<'t> {
         kinds.contains(self.current())
     }
 
+    /// Run a production that can contain itself, one level deeper. Input
+    /// nested deeper than [`MAX_NESTING`] is an error: the rest of it becomes
+    /// one error node, and it is the last error reported.
+    pub(crate) fn nested(&mut self, production: impl FnOnce(&mut Self)) {
+        if self.depth == MAX_NESTING {
+            let m = self.start();
+            self.error("nesting too deep");
+            self.too_deep = true;
+            while !self.at(EOF) {
+                self.bump_any();
+            }
+            m.complete(self, ERROR);
+            return;
+        }
+        self.depth += 1;
+        production(self);
+        self.depth -= 1;
+    }
+
     /// Starts a new node in the syntax tree. All nodes and tokens
     /// consumed between the `start` and the corresponding `Marker::complete`
     /// belong to the same node.
@@ -120,8 +151,10 @@ impl<'t> Parser<'t> {
     /// structured errors with spans and notes, like rustc
     /// does.
     pub(crate) fn error<T: Into<String>>(&mut self, message: T) {
-        let msg = message.into();
-        self.push_event(Event::Error { msg });
+        if !self.too_deep {
+            let msg = message.into();
+            self.push_event(Event::Error { msg });
+        }
     }
 
     /// Consume the next token if it is `kind` or emit an error
@@ -130,7 +163,9 @@ impl<'t> Parser<'t> {
         if self.eat(kind) {
             return true;
         }
-        self.push_event(Event::ErrorExpected { kind });
+        if !self.too_deep {
+            self.push_event(Event::ErrorExpected { kind });
+        }
         false
     }
 

@@ -206,12 +206,21 @@ impl Parse {
 }
 
 impl Parse {
+    /// The tree, one node or token per line, followed by the errors.
     pub fn debug_dump(&self) -> String {
-        let mut buf = format!("{:#?}", self.syntax_node());
+        let mut dump = Vec::new();
+        // Writing to a vector cannot fail
+        let _ = self.write_debug_dump(&mut dump);
+        String::from_utf8_lossy(&dump).into_owned()
+    }
+
+    /// Write [`Parse::debug_dump`] to `out` without building it in memory.
+    pub fn write_debug_dump(&self, out: &mut impl std::io::Write) -> std::io::Result<()> {
+        write!(out, "{:#?}", self.syntax_node())?;
         for err in self.errors() {
-            buf = buf + &format!("error {:?}: {}\n", err.range(), err);
+            writeln!(out, "error {:?}: {}", err.range(), err)?;
         }
-        buf
+        Ok(())
     }
 }
 

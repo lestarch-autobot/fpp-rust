@@ -14,13 +14,15 @@ fn entry(
 }
 
 pub(crate) fn module_entry(p: &mut Parser) {
-    entry(
-        p,
-        module::module_member,
-        SEMI,
-        true,
-        "module member expected",
-    );
+    p.nested(|p| {
+        entry(
+            p,
+            module::module_member,
+            SEMI,
+            true,
+            "module member expected",
+        )
+    });
 }
 
 pub(crate) fn component_entry(p: &mut Parser) {
@@ -74,11 +76,13 @@ pub(crate) fn state_machine_entry(p: &mut Parser) {
 }
 
 pub(crate) fn state_entry(p: &mut Parser) {
-    entry(
-        p,
-        state_machine::state_member,
-        SEMI,
-        true,
-        "state member expected",
-    );
+    p.nested(|p| {
+        entry(
+            p,
+            state_machine::state_member,
+            SEMI,
+            true,
+            "state member expected",
+        )
+    });
 }

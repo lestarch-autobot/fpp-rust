@@ -3,7 +3,14 @@
 use fpp_query::{Failed, Output, cli, diag, emit, model};
 use std::process::exit;
 
+/// The tool recurses over its input, so it runs on a large stack.
 fn main() {
+    if let Err(panic) = fpp_core::stack::with_large_stack(run) {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+fn run() {
     let args = cli::parse();
 
     // `--json` and `--fields` report the model rather than selecting from it, so

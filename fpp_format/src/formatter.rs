@@ -157,7 +157,12 @@ impl Formatter {
                 parts.push(self.lower_token(node, t));
                 prev = Some(t.clone());
             } else if let Some(n) = child.as_node() {
-                if let (Some(p), Some(f)) = (&prev, first_token(n)) {
+                // The first token is looked up only when there is something
+                // to separate it from: finding it costs the depth of `n`, and
+                // the operands of a long expression nest on the left.
+                if let Some(p) = &prev
+                    && let Some(f) = first_token(n)
+                {
                     parts.push(sep_doc(p, &f));
                 }
                 parts.push(self.lower(n));
@@ -596,17 +601,24 @@ fn is_trivia(kind: SyntaxKind) -> bool {
     }
 }
 
+/// The first token of `node` that is not trivia.
+///
+/// This and [`last_token`] walk from the end of the node instead of over its
+/// descendants: an expression of `n` operators nests `n` deep, and visiting
+/// every descendant of every level takes quadratic time.
 fn first_token(node: &SyntaxNode) -> Option<SyntaxToken> {
-    node.descendants_with_tokens()
-        .filter_map(|e| e.into_token())
+    let range = node.text_range();
+    std::iter::successors(node.first_token(), |t| t.next_token())
+        .take_while(|t| range.contains_range(t.text_range()))
         .find(|t| !is_trivia(t.kind()))
 }
 
+/// The last token of `node` that is not trivia.
 fn last_token(node: &SyntaxNode) -> Option<SyntaxToken> {
-    node.descendants_with_tokens()
-        .filter_map(|e| e.into_token())
-        .filter(|t| !is_trivia(t.kind()))
-        .last()
+    let range = node.text_range();
+    std::iter::successors(node.last_token(), |t| t.prev_token())
+        .take_while(|t| range.contains_range(t.text_range()))
+        .find(|t| !is_trivia(t.kind()))
 }
 
 /// Inter-token separator as a `Doc`. A line comment or annotation swallows the
