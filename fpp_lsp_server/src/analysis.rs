@@ -1,7 +1,7 @@
 use crate::global_state::{GlobalState, TranslationUnitCache, Workspace};
 use fpp_analysis::Analysis;
 use fpp_ast::MutVisitor;
-use fpp_core::{CompilerContext, Diagnostic, GarbageCollectionSet, Level, SourceFile, Spanned};
+use fpp_core::{CompilerContext, Diagnostic, GarbageCollectionSet, Level, SourceFile};
 use lsp_types::Uri;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
@@ -161,6 +161,20 @@ impl GlobalState {
                 match self.workspace.clone() {
                     Workspace::None => {
                         tracing::info!("no .fpp-lsp project config found; workspace not indexed");
+                        // Without a project there is nothing to analyze, and an
+                        // editor without diagnostics looks like a clean model.
+                        if !mem::replace(&mut self.no_project_notice_sent, true) {
+                            self.send_notification::<lsp_types::notification::ShowMessage>(
+                                lsp_types::ShowMessageParams {
+                                    typ: lsp_types::MessageType::WARNING,
+                                    message: "FPP: no .fpp-lsp project configuration found in the \
+                                              workspace; files are not analyzed and no errors are \
+                                              reported. Run `fpp_lsp_server --generate-config` in \
+                                              the project root."
+                                        .to_string(),
+                                },
+                            );
+                        }
                     }
                     Workspace::LocsFile(uri) => self.task(Task::LoadLocsFile(uri)),
                     Workspace::Full => self.task(Task::LoadFullWorkspace),
@@ -193,8 +207,6 @@ impl GlobalState {
 
                 let mut ctx = CompilerContext::new(self.diagnostics.clone());
                 self.cache = fpp_core::run(&mut ctx, || {
-                    let mut file_locs = FxHashMap::default();
-
                     GarbageCollectionSet::start();
                     let locs_tu = fpp_parser::parse(
                         SourceFile::new(locs_uri.as_str(), locs_content),
@@ -211,10 +223,7 @@ impl GlobalState {
                         })
                         .filter_map(|loc| {
                             match vfs.resolve_uri_relative_path(locs_uri.as_str(), &loc.file.data) {
-                                Ok(file_uri) => {
-                                    file_locs.insert(file_uri.clone(), loc);
-                                    Some(file_uri)
-                                }
+                                Ok(file_uri) => Some(file_uri),
                                 Err(err) => {
                                     Diagnostic::new(
                                         loc,
@@ -241,14 +250,12 @@ impl GlobalState {
                             tracing::debug!(uri = %file_uri, "processing file from locs");
                             match self.new_translation_unit_cache(&file_uri) {
                                 Ok(tu_cache) => Some((tu_cache.file, Arc::new(tu_cache))),
+                                // A location specifier may name a file that
+                                // does not exist: fpp-check accepts that as
+                                // long as nothing uses the symbol, and reports
+                                // the use as undefined otherwise.
                                 Err(err) => {
-                                    Diagnostic::new(
-                                        file_locs.get(&file_uri).unwrap().span(),
-                                        Level::Error,
-                                        "failed to process location specifier",
-                                    )
-                                    .annotation(err.to_string())
-                                    .emit();
+                                    tracing::warn!(uri = %file_uri, err = ?err, "cannot read a located file");
                                     None
                                 }
                             }
@@ -375,6 +382,28 @@ impl GlobalState {
 
                 // Check if this file is currently part of the compiler context
                 match self.files.get(uri.as_str()) {
+                    // A document that the project does not name (it is not in
+                    // the locs file, or it is new) is analyzed with the project
+                    // while it is open, as `fpp-check <project files> <file>`.
+                    None if self.workspace != Workspace::None && self.vfs.is_open(uri.as_str()) => {
+                        let mut ctx = mem::replace(
+                            &mut self.context,
+                            CompilerContext::new(self.diagnostics.clone()),
+                        );
+                        let cache = fpp_core::run(&mut ctx, || {
+                            self.new_translation_unit_cache(uri.as_str())
+                        });
+                        self.context = ctx;
+                        match cache {
+                            Ok(cache) => {
+                                self.cache.insert(cache.file, Arc::new(cache));
+                                self.analysis_dirty = true;
+                            }
+                            Err(err) => {
+                                tracing::error!(uri = %uri.as_str(), err = ?err, "failed to process an opened file");
+                            }
+                        }
+                    }
                     None => {
                         tracing::warn!("not part of the compiler context, ignoring analysis");
                     }

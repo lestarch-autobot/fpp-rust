@@ -73,6 +73,8 @@ pub struct Client {
     next_id: u64,
     /// The latest diagnostics published for each URI
     diagnostics: HashMap<String, Vec<Diagnostic>>,
+    /// The texts of the `window/showMessage` notifications
+    shown: Vec<String>,
 }
 
 impl Client {
@@ -101,6 +103,7 @@ impl Client {
             messages,
             next_id: 0,
             diagnostics: HashMap::new(),
+            shown: vec![],
         }
     }
 
@@ -170,6 +173,9 @@ impl Client {
             } else if let Some(request) = message.get("id") {
                 // A request of the server (progress token, configuration)
                 self.send(json!({"jsonrpc": "2.0", "id": request, "result": null}));
+            } else if message["method"] == "window/showMessage" {
+                let text = message["params"]["message"].as_str().unwrap();
+                self.shown.push(text.to_string());
             } else if message["method"] == "textDocument/publishDiagnostics" {
                 let params = &message["params"];
                 let diagnostics = params["diagnostics"]
@@ -214,6 +220,29 @@ impl Client {
     pub fn diagnostics(&mut self, uri: &str) -> Vec<Diagnostic> {
         self.sync();
         self.diagnostics.get(uri).cloned().unwrap_or_default()
+    }
+
+    /// The diagnostics of the file `uri` once they satisfy `accept`. Reloading
+    /// a workspace takes several tasks of the server, so its outcome is
+    /// awaited; this gives up after a minute and returns what there is.
+    pub fn diagnostics_when(
+        &mut self,
+        uri: &str,
+        accept: impl Fn(&[Diagnostic]) -> bool,
+    ) -> Vec<Diagnostic> {
+        for _ in 0..150 {
+            let diagnostics = self.diagnostics(uri);
+            if accept(&diagnostics) {
+                return diagnostics;
+            }
+        }
+        self.diagnostics(uri)
+    }
+
+    /// The messages the server asked the editor to show so far.
+    pub fn messages_shown(&mut self) -> Vec<String> {
+        self.sync();
+        self.shown.clone()
     }
 
     pub fn open(&mut self, uri: &str, text: &str) {

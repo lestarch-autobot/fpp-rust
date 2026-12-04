@@ -101,6 +101,19 @@ impl Vfs {
         }
     }
 
+    /// Drop the text of `path` that was read from disk, if any.
+    pub(crate) fn forget_fs(&self, path: &str) {
+        let mut files = self.files.write().unwrap();
+        if matches!(files.get(path), Some(file) if matches!(file.content, FileContent::Fs(_))) {
+            files.remove(path);
+        }
+    }
+
+    /// True if `path` is open in the editor.
+    pub(crate) fn is_open(&self, path: &str) -> bool {
+        matches!(self.files.read().unwrap().get(path), Some(file) if matches!(file.content, FileContent::Lsp(_)))
+    }
+
     pub fn clear(&self) {
         let _ = self
             .files
