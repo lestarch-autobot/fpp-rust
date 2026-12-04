@@ -75,11 +75,16 @@ impl Interface {
     }
 
     /// The interfaces imported by this one, as (symbol, import specifier node)
-    /// pairs in the order of the import specifiers. Rust-only: a copy of the
-    /// imports that the resolution can iterate while it updates the interface.
-    pub fn imports_in_source_order(&self) -> Vec<(Symbol, Node)> {
-        self.import_map
-            .iter()
+    /// pairs in the iteration order of the Scala map `importMap`
+    /// (Interface.scala): the order of the import specifiers for up to four
+    /// imports, the order of the symbol hashes beyond.
+    pub fn imports_in_map_order(&self) -> Vec<(Symbol, Node)> {
+        let entries =
+            fpp_scala::collections::collection_order(self.import_map.iter().collect(), |entry| {
+                entry.0.scala_hash()
+            });
+        entries
+            .into_iter()
             .map(|(symbol, (node, _))| (symbol.clone(), *node))
             .collect()
     }
@@ -91,11 +96,11 @@ mod tests {
     use crate::{Analysis, CheckSemantics};
     use fpp_core::{SourceFile, Spanned};
 
-    /// `Interface::imports_in_source_order` lists the imports in the order of
-    /// the import specifiers, so `resolve_topology::resolve_interface::resolve`
+    /// `Interface::imports_in_map_order` lists up to four imports in the
+    /// order of the import specifiers, so `resolve_topology::resolve_interface::resolve`
     /// merges them in that order.
     #[test]
-    fn imports_are_merged_in_source_order() {
+    fn few_imports_are_merged_in_source_order() {
         const IMPORTS: &str = r#"
 interface A {}
 interface B {}
@@ -126,7 +131,7 @@ interface I {
                 .values()
                 .find(|i| i.get_unqualified_name() == "I")
                 .expect("interface I was resolved");
-            let imports = interface.imports_in_source_order();
+            let imports = interface.imports_in_map_order();
             let names: Vec<&str> = imports
                 .iter()
                 .map(|(symbol, _)| symbol.name().data.as_str())

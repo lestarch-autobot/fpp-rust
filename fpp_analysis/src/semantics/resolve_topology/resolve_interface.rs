@@ -17,7 +17,7 @@ pub fn resolve(a: &Analysis, i: &mut Interface) -> SemanticResult {
             .expect("an imported interface is in the interface map");
         i.add_imported_interface(imported, node)
     };
-    for ii in i.imports_in_source_order() {
+    for ii in i.imports_in_map_order() {
         resolve_import(i, ii)?;
     }
     Ok(())

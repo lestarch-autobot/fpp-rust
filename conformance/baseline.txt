@@ -1283,6 +1283,11 @@ supplemental/fpp-check/hash_order_idoverlap33
 supplemental/fpp-check/hash_order_idoverlap33_shifted
 supplemental/fpp-check/hash_order_idoverlap5
 supplemental/fpp-check/hash_order_idoverlap8
+supplemental/fpp-check/hash_order_iface_imports210
+supplemental/fpp-check/hash_order_iface_imports33
+supplemental/fpp-check/hash_order_iface_imports33_shifted
+supplemental/fpp-check/hash_order_iface_imports5
+supplemental/fpp-check/hash_order_iface_imports8
 supplemental/fpp-check/hash_order_impl_mismatch
 supplemental/fpp-check/hash_order_impl_missing
 supplemental/fpp-check/hash_order_impl_special1

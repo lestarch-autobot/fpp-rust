@@ -790,7 +790,7 @@ fpp_python_macros::fpp_sem_bindings! {
             add_imported_interface_symbol(symbol: union(Symbol), import: ref astnode(SpecInterfaceImport)) throws(SemanticError) -> entity(Interface),
             add_port_instance(instance: union(PortInstance)) throws(SemanticError) -> entity(Interface),
             get_unqualified_name -> ref str,
-            imports_in_source_order -> list(tuple(union(Symbol), node)),
+            imports_in_map_order -> list(tuple(union(Symbol), node)),
         }
     }
 
