@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: multiple child nodes members for node <serializable name="S" namespace="N"><members/><members/></serializable>

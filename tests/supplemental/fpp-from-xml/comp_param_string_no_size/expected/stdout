@@ -1,0 +1,9 @@
+module M {
+
+  active component C {
+
+    param P: string id 0
+
+  }
+
+}

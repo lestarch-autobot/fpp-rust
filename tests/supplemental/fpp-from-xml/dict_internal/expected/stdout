@@ -1,0 +1,20 @@
+enum IE {
+  X = 0
+}
+
+@ i1
+internal port i1(
+                  a: U32
+                  e: IE
+                ) \
+  priority 1 \
+  drop
+
+internal port i2
+
+internal port i3 \
+  block
+
+internal port i4 \
+  priority P \
+  assert

@@ -1,0 +1,6 @@
+telemetry packets P {
+
+  packet A group 1 {
+  }
+
+}

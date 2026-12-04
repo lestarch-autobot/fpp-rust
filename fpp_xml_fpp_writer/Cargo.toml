@@ -9,3 +9,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+fpp_ast = { path = "../fpp_ast", version = "=0.0.0" }
+fpp_codegen = { path = "../fpp_codegen", version = "=0.0.0" }
+fpp_core = { path = "../fpp_core", version = "=0.0.0" }
+fpp_fpp_writer = { path = "../fpp_fpp_writer", version = "=0.0.0" }

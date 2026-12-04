@@ -1,0 +1,7 @@
+module N {
+
+  struct S {
+    a: string
+  }
+
+}

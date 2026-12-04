@@ -1,0 +1,16 @@
+enum X {
+  A = 0
+}
+
+@ e
+event E(
+         a: X
+       ) \
+  severity fatal \
+  id 1 \
+  format "x {}"
+
+event F \
+  severity command \
+  id 2 \
+  format "{}"

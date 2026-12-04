@@ -1,0 +1,1 @@
+<array name="A" namespace="N"><type size="10">A::B</type><size>2</size><format>%d %%</format><default><value>true</value><value>A::B</value></default></array>

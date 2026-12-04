@@ -1,0 +1,10 @@
+instance c: A.C base id 1
+
+topology T {
+
+  instance c
+
+  connections XML {
+  }
+
+}

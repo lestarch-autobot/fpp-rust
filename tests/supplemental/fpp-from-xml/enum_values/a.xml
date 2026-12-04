@@ -1,0 +1,12 @@
+<enum name="E" namespace="A::B::C" serialize_type="U8" default="B">
+  <comment>ignored</comment>
+  <item name="A" value="3" comment="  first  "/>
+  <item name="B"/>
+  <item name="C" value="-10" comment=""/>
+  <item name="D"/>
+  <item name="E" value="0x10"/>
+  <item name="F"/>
+  <item name="G" value="99999999999999999999999999"/>
+  <item name="H"/>
+  <other name="Z"/>
+</enum>

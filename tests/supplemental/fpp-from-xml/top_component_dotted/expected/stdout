@@ -1,0 +1,7 @@
+topology T {
+
+  connections XML {
+    a.b.p.q[0] -> .[0]
+  }
+
+}

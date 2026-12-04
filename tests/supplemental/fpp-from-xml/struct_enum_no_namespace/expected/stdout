@@ -1,0 +1,8 @@
+enum E {
+  X = 0
+}
+
+struct S {
+  a: E
+  b: U8
+}

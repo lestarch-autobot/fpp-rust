@@ -1,0 +1,15 @@
+module N {
+
+  enum A {
+    X = 0
+  }
+
+  enum R {
+    X = 0
+  }
+
+  port P(
+          a: A
+        ) -> R
+
+}

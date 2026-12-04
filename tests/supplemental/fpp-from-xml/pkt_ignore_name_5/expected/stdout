@@ -1,0 +1,6 @@
+telemetry packets P {
+
+
+} omit {
+  a..b
+}

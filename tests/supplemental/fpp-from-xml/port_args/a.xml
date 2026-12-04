@@ -1,0 +1,7 @@
+<interface name="P" namespace="N"><comment>port</comment><args>
+  <arg name="a" type="U32"/>
+  <arg name="b" type="string" size="10" pass_by="reference"><comment>b</comment></arg>
+  <arg name="c" type="T" pass_by="value"/>
+  <arg name="d" type="ENUM" pass_by="reference"><enum name="E"><item name="X" comment="x"/></enum></arg>
+  <arg name="e" type="Fw::Buffer" pass_by="pointer"/>
+</args><return type="U32" pass_by="value"/></interface>

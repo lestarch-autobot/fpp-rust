@@ -1,0 +1,1 @@
+<p:enum xmlns:p="urn:p" xmlns="urn:d" p:a="1" b="2"><p:item q="&lt;&amp;&gt;&quot;&apos;&#9;&#10;"><c xmlns="" xmlns:z="urn:z"/><p:d xmlns:p="urn:other"/></p:item></p:enum>

@@ -1,0 +1,6 @@
+@   a  
+@  b 
+@ 　
+array A = [1] U8 default [
+                           1
+                         ]

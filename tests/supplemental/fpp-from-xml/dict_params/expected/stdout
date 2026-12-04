@@ -1,0 +1,35 @@
+@ p1
+param P1: U8 default 12 id 0 \
+  set opcode 0x80 \
+  save opcode 0x81
+
+param P2: string size 20 default "&quot;abc&quot;" id 0x1 \
+  set opcode 1 \
+  save opcode 2
+
+param P3: F64
+
+param P4: bool default true id 3
+
+param P5: bool default maybe id 4 \
+  set opcode 9
+
+enum PE {
+  X = 0
+}
+
+param P6: PE default X id 5 \
+  save opcode 10
+
+param P7: A.B default A.C.D id 6
+
+@ FPP from XML: could not translate default value T()
+param P8: T id 7
+
+param P9: T default  id 8
+
+external param P10: T id 9
+
+external param P11: T id 10
+
+external param P12: U32 default 0x10 id 11

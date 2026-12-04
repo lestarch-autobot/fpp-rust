@@ -96,7 +96,7 @@ a run (`fpp_core::run`).
 | `fpp_cpp_writer` | C++ generator | new (shared writer layer; generators in progress) |
 | `fpp_dict_writer` | JSON dictionary generator | new |
 | `fpp_layout_writer` | Topology layout generator | new |
-| `fpp_xml_fpp_writer` | F Prime XML to FPP translator | new (skeleton) |
+| `fpp_xml_fpp_writer` | F Prime XML to FPP translator, with its XML reader | new |
 | `fpp` | The command-line tools: one binary per reference tool plus the `fpp` multi-tool | new (replaces the fpp-tools demo binary) |
 
 ### The `fpp` crate (command-line tools)
@@ -269,6 +269,41 @@ libraries behind the Scala writer, not just the encoder:
   reference throws an internal error. The crate documentation lists the
   facts; the `invariant_*` supplemental tests pin the inputs that the checks
   must reject.
+
+## F Prime XML to FPP: `fpp_xml_fpp_writer`
+
+A port of `codegen/XmlFppWriter`: one module per Scala file (`array_`,
+`component_`, `enum_`, `formal_params_`, `port_`, `struct_`,
+`tlm_packet_set_`, `topology_xml_fpp_writer.rs`), and `xml_fpp_writer.rs` for
+`XmlFppWriter.scala` (`File` with its node queries, `fpp_builder`). The modules
+build `fpp_ast` nodes with empty spans and print them with
+`fpp_fpp_writer::fpp_writer`; there is no second printer.
+
+- **The XML reader is hand-written** (`xml/`, about 2100 lines, no
+  dependency). The reference reads with Xerces of the JDK through `scala.xml`,
+  and what it observes reaches the output: the text of `Node.toString` is in
+  error messages and annotations, and a malformed document is reported with
+  the message, line and column of Xerces. No XML crate reproduces these (a
+  crate has its own messages and positions, and most drop what `scala.xml`
+  keeps or keep what it drops), so a wrapper around one would be a second
+  reader anyway. `xml/reader.rs` follows the scanners of Xerces (declaration,
+  prolog, content, attribute values, references, the limits of the JDK on
+  depth, name length and attributes; a DOCTYPE is rejected), `xml/decode.rs`
+  its readers (UTF-8, UTF-16, ISO-8859-1, US-ASCII and where each reports a
+  malformed byte or an unpaired surrogate), `xml/charsets.rs` the other
+  single-byte charsets of the Java runtime (a table generated from it by
+  `tools/Charsets.java`; a crate such as `encoding_rs` follows the WHATWG
+  tables, which differ from those of Java), `xml/chars.rs` the character classes of
+  XML 1.0 and 1.1, and `xml/node.rs` the tree of `scala.xml` with `text`,
+  the namespace scope and `toString`.
+- `java.rs` holds the pieces of the Java runtime the reference relies on:
+  `String.split`, `trim`, and integers of any size.
+- Where the reference throws on a document (an empty qualified name), the
+  port returns an error with the message of the exception: no input makes
+  it panic.
+- The tool (`fpp/src/tools/from_xml.rs`) reads the bytes and renders the
+  errors: the system identifier of a document is the URI that Java makes of
+  its path, and a directory is read as the listing that Java reads from it.
 
 ## The parser (`fpp_parser`)
 

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: multiple child nodes enum for node <member name="a" type="ENUM"><enum name="A"/><enum name="B"/></member>

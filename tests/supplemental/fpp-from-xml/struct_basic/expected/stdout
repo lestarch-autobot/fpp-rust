@@ -1,0 +1,23 @@
+module N {
+
+  enum E {
+    X = 1
+    Y = 2
+  }
+
+  enum E2 {
+    X = 0
+  }
+
+  @ A struct
+  struct S {
+    a: U32 @< member a
+    b: [3] string size 0x10
+    c: E
+    d: [2] E2
+    e: A.B.C format "{} {}"
+    f: F64 format "{f}" @< c1
+                        @< c2
+  }
+
+}

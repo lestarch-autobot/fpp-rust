@@ -2,8 +2,10 @@
 """Differential test of the analysis tools on a corpus of FPP files.
 
 usage: scripts/differential-corpus.py [--tools t1,t2] [--jobs N] <dir or file> ...
+       scripts/differential-corpus.py --xml <dir or file> ...
 
-For every `.fpp` file found, each tool runs once with the reference (Scala)
+For every `.fpp` file found (with `--xml`: for fpp-from-xml and every `.xml`
+file), each tool runs once with the reference (Scala)
 implementation and once with fpp-rust, in the directory of the file, and
 standard output, standard error, the exit status and the files written are
 compared byte for byte. The command lines that differ are printed; the exit
@@ -45,6 +47,7 @@ COMMANDS = {
     "fpp-locate-defs": [[], ["-d", "/"]],
     "fpp-locate-uses": [[]],
 }
+XML_COMMANDS = {"fpp-from-xml": [[]]}
 
 
 def run(binary, args, file, out):
@@ -83,16 +86,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("paths", nargs="+", type=pathlib.Path)
     parser.add_argument("--tools", default=",".join(COMMANDS))
+    parser.add_argument("--xml", action="store_true", help="fpp-from-xml on .xml files")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     options = parser.parse_args()
+    commands, suffix = (XML_COMMANDS, "*.xml") if options.xml else (COMMANDS, "*.fpp")
+    tools = commands if options.xml else options.tools.split(",")
     files = []
     for path in options.paths:
         path = path.resolve()
-        files += sorted(path.rglob("*.fpp")) if path.is_dir() else [path]
+        files += sorted(path.rglob(suffix)) if path.is_dir() else [path]
     jobs = [
         (tool, args, file)
-        for tool in options.tools.split(",")
-        for args in COMMANDS[tool]
+        for tool in tools
+        for args in commands[tool]
         for file in files
     ]
     with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:

@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: multiple child nodes telemetry for node <component name="C" kind="active" namespace="M">
+<telemetry/><telemetry/>
+</component>

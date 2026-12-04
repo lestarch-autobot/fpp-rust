@@ -1,0 +1,1 @@
+<array name="A" namespace="N"><type>bool</type><size>3</size><format>%d</format><default><value>true</value><value>false</value><value>TRUE</value></default></array>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing child source for node <connection><target component="c" port="d" num="0"/></connection>

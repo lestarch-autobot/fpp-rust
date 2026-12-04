@@ -1,0 +1,8 @@
+module N {
+
+  array A = [2] F32 default [
+                              true
+                              A::B
+                            ] format "{} %"
+
+}
