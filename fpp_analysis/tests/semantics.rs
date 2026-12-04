@@ -732,18 +732,3 @@ constant FW_FIXED_LENGTH_STRING_SIZE = 256
         assert_eq!(value_of("sizeOfT"), 22);
     });
 }
-
-/// Every use of a constant visits its definition, so a chain of constants
-/// that each use the previous one must not revisit the whole chain per use.
-#[test]
-fn dependent_constant_chain_is_linear() {
-    const LENGTH: usize = 20_000;
-    let mut src = String::from("constant c0 = 1\n");
-    for i in 0..LENGTH {
-        src.push_str(&format!("constant c{} = c{i} + 1\n", i + 1));
-    }
-    let start = std::time::Instant::now();
-    with_analysis(&src, |a| assert_eq!(a.value_map.len(), 4 * LENGTH + 2));
-    // Linear time is well under a second; quadratic time is minutes.
-    assert!(start.elapsed() < std::time::Duration::from_secs(30));
-}

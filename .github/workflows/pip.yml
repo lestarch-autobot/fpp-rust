@@ -66,8 +66,20 @@ jobs:
           - name: fprime-fpp-python
             dir: fpp_python
     steps:
+      # The supplemental tests have file names with a colon, which git on
+      # Windows refuses even to index. The wheels do not need those tests:
+      # they are left out of the checkout, and the index may name them.
+      - name: Let git index file names that Windows cannot have
+        if: runner.os == 'Windows'
+        run: git config --global core.protectNTFS false
+
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/supplemental/
 
       # On a release, stamp the workspace version from the tag so maturin builds
       # wheels with the released version (strips a leading "v"). Uses perl for
