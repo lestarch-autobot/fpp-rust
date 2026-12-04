@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/uni_bmp.fpp:1.10
+constant é = "ü"; constant a = b
+         ^
+error: invalid token: unicode value 233, hex 0xe9

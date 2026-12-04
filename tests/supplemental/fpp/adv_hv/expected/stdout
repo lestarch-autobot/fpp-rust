@@ -1,0 +1,23 @@
+fpp v4.0.0a2-9-g55fe3cc69
+Usage: fpp [options] COMMAND
+
+FPP Commands:
+
+check       performs semantic checking of FPP models
+depend      computes dependencies for FPP source files
+filenames   writes out the names of C++ files generated from FPP source files
+from-xml    parses older F Prime XML files and converts them to FPP files
+locate-defs parses FPP source files and reports the locations of symbol definitions
+locate-uses parses FPP source files and reports the locations of symbols used in the files
+syntax      parses FPP source files into an abstract syntax tree (AST) and optionally writes out the AST
+to-cpp      parses FPP models, performs semantic checking on them, and writes out C++ files
+to-dict     writes JSON dictionaries corresponding to F Prime topologies
+to-fpp      parses FPP source files optionally expands source and writes out FPP source files
+to-layout   writes layout text files for connection graphs within F Prime topologies
+
+  -h, --help     print this message and exit
+  -v, --version  print version and exit
+  COMMAND
+
+Run 'fpp COMMAND --help' for more information on a command.
+

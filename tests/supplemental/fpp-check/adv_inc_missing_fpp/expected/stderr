@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/inc_missing.fpp:1.9
+include "missing.fppi"
+        ^
+error: cannot open file [ local path prefix ]/missing.fppi

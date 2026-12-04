@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/sp ace.fpp:1.14
+constant z = zz
+             ^
+error: symbol zz is not defined
+note: looking for a constant here

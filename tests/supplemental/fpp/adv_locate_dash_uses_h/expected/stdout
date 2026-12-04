@@ -1,0 +1,8 @@
+fpp-locate-uses v4.0.0a2-9-g55fe3cc69
+Usage: fpp-locate-uses [options] [file ...]
+
+  -d, --directory <dir>    base directory
+  -i, --imports <file1>,<file2>...
+                           files to import
+  -h, --help               print this message and exit
+  file ...                 files to analyze

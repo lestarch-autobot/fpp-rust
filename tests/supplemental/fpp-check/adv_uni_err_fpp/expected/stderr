@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/uni_err.fpp:1.41
+constant s = "héllo ✓ 😀"; constant a = b
+                                        ^
+error: symbol b is not defined
+note: looking for a constant here

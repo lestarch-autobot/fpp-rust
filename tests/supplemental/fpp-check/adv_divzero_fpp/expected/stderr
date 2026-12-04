@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/divzero.fpp:1.18
+constant a = 1 / 0
+                 ^
+error: division by zero

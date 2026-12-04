@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/ünï cödé.fpp:1.14
+constant a = b
+             ^
+error: symbol b is not defined
+note: looking for a constant here
