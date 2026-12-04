@@ -605,6 +605,7 @@ fpp-to-cpp/port/duplicate
 fpp-to-cpp/struct/duplicate
 fpp-to-cpp/template/duplicate
 fpp-to-cpp/template/expansion_template
+fpp-to-cpp/template/expansion_test
 fpp-to-layout/top_pattern/param/pattern_param
 fpp-to-layout/top_pattern/param_list/pattern_param_list
 fpp-to-layout/top_pattern/telemetry/pattern_telemetry
@@ -633,6 +634,11 @@ supplemental/fpp-syntax/double_dash
 supplemental/fpp-syntax/help
 supplemental/fpp-syntax/option_group_help
 supplemental/fpp-syntax/unknown_option
+supplemental/fpp-to-cpp/component_impl_duplicate
+supplemental/fpp-to-cpp/component_test_impl_duplicate
+supplemental/fpp-to-cpp/component_unit_test_auto_helpers
+supplemental/fpp-to-cpp/component_unit_test_duplicate
+supplemental/fpp-to-cpp/component_unit_test_duplicate_autocode
 supplemental/fpp-to-cpp/help
 supplemental/fpp-to-cpp/unknown_option
 supplemental/fpp-to-dict/help

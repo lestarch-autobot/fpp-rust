@@ -174,6 +174,31 @@ Rules: a generator never writes to a file itself and never formats
 indentation; an unfinished generator returns `CppWriterError::NotImplemented`.
 Changes to these modules after units C2/C3 started are additive.
 
+### Components (unit C2, `fpp_cpp_writer::component`)
+
+One module per Scala writer of `ComponentCppWriter/`; every function takes the
+shared `ComponentCppWriterUtils` (`utils`, the port of
+`ComponentCppWriterUtils.scala`: the component, its sorted ports, commands,
+events, channels, parameters, containers, records and state machine instances,
+and the names of everything generated for them).
+
+| Module | Scala | Writes |
+| --- | --- | --- |
+| `component` (`mod.rs`) | `ComponentCppWriter` | `write`: the base class `<C>ComponentAc.{hpp,cpp}`; `write_port_connections` (shared with the tester base); `for_each_component` |
+| `ports`, `input_ports`, `output_ports`, `internal_port` | `ComponentPorts`, `ComponentInputPorts`, `ComponentOutputPorts`, `ComponentInternalPort` | port getters, connectors, handlers, handler bases, invokers, hooks, variables |
+| `commands`, `events`, `telemetry`, `parameters`, `data_products` | `ComponentCommands`, ... | the members for each dictionary element kind |
+| `state_machines`, `internal_state_machines`, `external_state_machines` | `ComponentStateMachines`, ... | state machine instances inside a component |
+| `impl_writer` | `ComponentImplWriter`, `ImplCppWriter`, `ComputeImplCppFiles` | `-t`: `<C>.template.{hpp,cpp}` |
+| `test` (`mod.rs`) | `TestCppWriter`, `TestImplCppWriter`, `ComputeTestCppFiles`, `ComputeTestImplCppFiles` | `-u` and `-u -t`: which files exist and which writer writes them, by `TestHelperMode` |
+| `test::utils` | `ComponentTestUtils` | names and parameters of the test harness |
+| `test::tester_base_writer`, `test::tester_base_functions`, `test::tester_base_static_functions`, `test::external_parameter_delegate`, `test::history` | `ComponentTesterBaseWriter`, `ComponentHistory` | `<C>TesterBase.{hpp,cpp}` |
+| `test::gtest_base_writer` | `ComponentGTestBaseWriter` | `<C>GTestBase.{hpp,cpp}` |
+| `test::impl_writer`, `test::main_writer` | `ComponentTestImplWriter`, `ComponentTestMainWriter` | `<C>Tester.{hpp,cpp}`, `<C>TesterHelpers.cpp`, `<C>TestMain.cpp` |
+
+`fpp-to-cpp -u` records the autocode files before the test harness files (as
+the reference does), so duplicate checks and `-n` cover both, but it writes
+only the test harness.
+
 ## Errors and locations
 
 The reference prints an error as

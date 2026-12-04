@@ -618,11 +618,6 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
         self.product_get_port().is_some()
     }
 
-    /// Whether the component has a data product receive port.
-    pub fn has_product_recv_port(&self) -> bool {
-        self.product_recv_port().is_some()
-    }
-
     /// Whether the component has a data product request port.
     pub fn has_product_request_port(&self) -> bool {
         self.product_request_port().is_some()
@@ -755,14 +750,6 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
     /// The return type of the invoker of a port.
     pub fn get_invoker_return_type(&self, p: &PortInstance) -> CppType {
         CppType::new(self.get_invoker_return_type_as_string(p))
-    }
-
-    /// The return type of the handler of a port.
-    pub fn get_handler_return_type_as_string(&self, p: &PortInstance) -> String {
-        match p.get_type() {
-            Some(PortInstanceType::Serial) => "void".to_string(),
-            _ => self.get_port_return_type_as_string(p),
-        }
     }
 
     /// Whether the invoker of a port returns a value.

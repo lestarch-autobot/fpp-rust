@@ -84,6 +84,8 @@ fn run(matches: &Matches) -> ToolResult {
             impl_writer::compute_files(&mut state, tul_files).map_err(tool_error)?;
         }
         Mode::UnitTest => {
+            // The unit test harness is generated next to the autocode
+            compute_cpp_files::autocode_files(&mut state, tul_files).map_err(tool_error)?;
             test::compute_files(&mut state, tul_files, test_helper_mode).map_err(tool_error)?;
         }
         Mode::UnitTestTemplate => {

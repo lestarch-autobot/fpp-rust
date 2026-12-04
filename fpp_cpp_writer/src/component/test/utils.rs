@@ -7,7 +7,7 @@ use crate::cpp_writer_state::is_primitive;
 use crate::type_cpp_writer;
 use fpp_analysis::semantics::{Direction, Event, PortInstance, Type};
 use fpp_ast::SpecialPortInstanceKind;
-use fpp_codegen::{Line, lines};
+use fpp_codegen::Line;
 use std::sync::Arc;
 
 /// The name of the constant for the history size.
@@ -170,11 +170,6 @@ pub fn write_cpp_type(
     }
 }
 
-/// The lines of a macro: every line ends with a backslash.
-pub fn write_macro(s: &str) -> Vec<Line> {
-    Line::add_suffix(lines(s), "\\")
-}
-
 /// The name of the tester input port for an output port.
 pub fn input_port_name(name: &str) -> String {
     format!("from_{name}")
@@ -332,11 +327,6 @@ pub fn tlm_size_assertion_func_name(name: &str) -> String {
 /// The name of the variable of a parameter.
 pub fn param_variable_name(name: &str) -> String {
     format!("m_param_{name}")
-}
-
-/// The name of the validity flag of a parameter in the tester.
-pub fn tester_param_validity_flag_name(name: &str) -> String {
-    format!("m_param_{name}_valid")
 }
 
 /// The name of the setter of a parameter.
