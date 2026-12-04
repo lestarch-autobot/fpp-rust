@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/constant/array_index_enum_error.fpp:4:16
+  |
+4 | constant c = a[E.Y]
+  |                ^^^ type of index should be an integer type
+

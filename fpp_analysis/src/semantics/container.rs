@@ -27,7 +27,7 @@ impl Container {
 
     /// Creates a container from a container specifier
     pub fn from_spec_container(a: &Analysis, node: &SpecContainer) -> SemanticResult<Container> {
-        let default_priority = a.get_nonnegative_big_int_value_opt(&node.default_priority)?;
+        let default_priority = a.get_nonnegative_model_int_value_opt(&node.default_priority)?;
         Ok(Container {
             node: Arc::new(node.clone()),
             default_priority,

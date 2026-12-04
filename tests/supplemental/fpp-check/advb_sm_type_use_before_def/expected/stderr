@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.15
+struct S { x: SM }
+              ^
+error: invalid use of symbol SM: not a type symbol
+symbol is defined here:
+[ local path prefix ]/a.fpp:2.1
+state machine SM { initial enter A
+^

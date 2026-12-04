@@ -1,5 +1,6 @@
 use crate::semantics::{TypeConversionError, UseDefMatching};
 use fpp_core::{Diagnostic, Level, Span, Spanned};
+use num_bigint::BigInt;
 use std::cell::RefCell;
 
 /// A semantic error
@@ -247,7 +248,7 @@ pub enum SemanticError {
     /// Invalid integer value
     InvalidIntValue {
         loc: Span,
-        v: Option<i128>,
+        v: Option<BigInt>,
         msg: String,
     },
     /// Invalid internal port
@@ -312,7 +313,7 @@ pub enum SemanticError {
     /// Invalid string size
     InvalidStringSize {
         loc: Span,
-        size: i128,
+        size: BigInt,
     },
     /// Invalid qualifier
     InvalidQualifier {
@@ -841,7 +842,7 @@ impl From<SemanticError> for Diagnostic {
             } => Diagnostic::new(
                 loc,
                 Level::Error,
-                format!("duplicate state machine instance {}", name),
+                format!("duplicate state machine instance name {}", name),
             )
             .prev_loc_note(prev_loc),
             SemanticError::DuplicateStructMember {

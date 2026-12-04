@@ -116,42 +116,6 @@ fn add_enum_error() {
     run_test("expr/add_enum_error")
 }
 
-/// An addition past the 128-bit integer range is an error
-#[test]
-fn arith_overflow_add() {
-    run_test("expr/arith_overflow_add")
-}
-
-/// A subtraction past the 128-bit integer range is an error
-#[test]
-fn arith_overflow_sub() {
-    run_test("expr/arith_overflow_sub")
-}
-
-/// A multiplication past the 128-bit integer range is an error
-#[test]
-fn arith_overflow_mul() {
-    run_test("expr/arith_overflow_mul")
-}
-
-/// A division past the 128-bit integer range is an error
-#[test]
-fn arith_overflow_div() {
-    run_test("expr/arith_overflow_div")
-}
-
-/// A negation past the 128-bit integer range is an error
-#[test]
-fn arith_overflow_neg() {
-    run_test("expr/arith_overflow_neg")
-}
-
-/// An overflow in an array default is reported before the conversion
-#[test]
-fn arith_overflow_typed_context() {
-    run_test("expr/arith_overflow_typed_context")
-}
-
 /// Negating an enum constant yields type Integer
 #[test]
 fn neg_enum_ok() {
@@ -282,12 +246,6 @@ fn subscript_use_chain() {
 #[test]
 fn binop_type_use_chain() {
     run_test("expr/binop_type_use_chain")
-}
-
-/// An arithmetic overflow is reported once, however often the constant is used
-#[test]
-fn arith_overflow_use_chain() {
-    run_test("expr/arith_overflow_use_chain")
 }
 
 /// A negative string size is an error in a sizeof operand

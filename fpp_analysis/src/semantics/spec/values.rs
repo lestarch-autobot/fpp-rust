@@ -14,7 +14,10 @@ use std::sync::Arc;
 
 /// A primitive integer value of kind `kind`
 fn create_primitive_int(v: i128, kind: IntegerKind) -> Value {
-    Value::PrimitiveInteger(PrimitiveIntegerValue { value: v, kind })
+    Value::PrimitiveInteger(PrimitiveIntegerValue {
+        value: v.into(),
+        kind,
+    })
 }
 
 pub fn create_i8(v: i128) -> Value {
@@ -68,7 +71,7 @@ pub fn default_u64() -> Value {
 }
 
 pub fn default_integer() -> Value {
-    Value::Integer(IntegerValue(0))
+    Value::Integer(IntegerValue(0.into()))
 }
 
 pub fn create_f32(v: f64) -> Value {
@@ -127,7 +130,7 @@ pub fn array_type() -> Arc<Type> {
 pub fn enumeration_value() -> Value {
     Value::EnumConstant(EnumConstantValue::new(
         "X".to_string(),
-        0,
+        0.into(),
         as_enum_ty(&enum_type()),
     ))
 }
@@ -165,7 +168,7 @@ pub fn struct_value() -> Value {
 
 /// An `Integer` value
 pub fn create_integer(v: i128) -> Value {
-    Value::Integer(IntegerValue(v))
+    Value::Integer(IntegerValue(v.into()))
 }
 
 /// A Boolean value
@@ -182,7 +185,7 @@ pub fn create_string(s: &str) -> Value {
 pub fn create_enum_constant(member: &str, value: i128) -> Value {
     Value::EnumConstant(EnumConstantValue::new(
         member.to_string(),
-        value,
+        value.into(),
         as_enum_ty(&default_enum()),
     ))
 }

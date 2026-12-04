@@ -11,6 +11,7 @@ use fpp_ast::{
     TemplateParam, TypeName, TypeNameKind, Visitor,
 };
 use fpp_core::Spanned;
+use num_traits::ToPrimitive;
 use std::ops::{ControlFlow, Deref};
 use std::sync::Arc;
 
@@ -332,8 +333,11 @@ impl<'ast> FinalizeTypeDefs<'ast> {
                 _ => None,
             },
             TypeNameKind::String(Some(size)) => match a.get_big_int_value(size.node_id) {
-                Some(size_v) => {
-                    if !Type::is_valid_string_size(size_v) {
+                Some(size_v) => match size_v.to_i128() {
+                    Some(size_v) if Type::is_valid_string_size(size_v) => {
+                        Some(Arc::new(Type::String(Some(size_v))))
+                    }
+                    _ => {
                         SemanticError::InvalidStringSize {
                             loc: size.span(),
                             size: size_v,
@@ -341,8 +345,7 @@ impl<'ast> FinalizeTypeDefs<'ast> {
                         .emit();
                         return ControlFlow::Break(());
                     }
-                    Some(Arc::new(Type::String(Some(size_v))))
-                }
+                },
                 None => None,
             },
             _ => None,

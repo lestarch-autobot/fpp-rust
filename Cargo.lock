@@ -408,6 +408,7 @@ name = "fpp_analysis"
 version = "0.0.0"
 dependencies = [
  "fpp_ast",
+ "fpp_codegen",
  "fpp_core",
  "fpp_errors",
  "fpp_fs",
@@ -415,6 +416,9 @@ dependencies = [
  "fpp_parser",
  "fpp_util",
  "indexmap",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
  "pretty_assertions",
  "rustc-hash 2.1.3",
 ]
@@ -451,6 +455,7 @@ dependencies = [
  "fpp_codegen",
  "fpp_core",
  "nix",
+ "num-bigint",
  "rustc-hash 2.1.3",
 ]
 
@@ -479,6 +484,7 @@ dependencies = [
  "fpp_ast",
  "fpp_codegen",
  "fpp_core",
+ "num-bigint",
 ]
 
 [[package]]
@@ -611,6 +617,7 @@ dependencies = [
  "fpp_fs",
  "fpp_parser",
  "fpp_python_macros",
+ "num-bigint",
  "pyo3",
  "pyo3-stub-gen",
  "rustc-hash 2.1.3",
@@ -1227,6 +1234,8 @@ checksum = "700d18fa267b73b9b521fd7e13580e2f446916f176cacee1ab63fcc8191f1655"
 dependencies = [
  "inventory",
  "libc",
+ "num-bigint",
+ "num-traits",
  "once_cell",
  "portable-atomic",
  "pyo3-build-config",

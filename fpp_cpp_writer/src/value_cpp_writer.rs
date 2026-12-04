@@ -103,7 +103,7 @@ fn equal_enum_constants(a: &EnumConstantValue, b: &EnumConstantValue) -> bool {
 }
 
 fn equal_anon_arrays(a: &AnonArrayValue, b: &AnonArrayValue) -> bool {
-    a.elements.len() == b.elements.len()
+    a.len() == b.len()
         && a.iter().zip(b.iter()).all(|(a, b)| equal(a, b))
         && equal_options(&a.scalar, &b.scalar, |a, b| equal(a, b))
 }
@@ -198,9 +198,9 @@ mod tests {
     #[test]
     fn scalars_are_written_as_cpp_literals() {
         assert_eq!(written(Value::Boolean(BooleanValue(true))), "true");
-        assert_eq!(written(Value::Integer(IntegerValue(-12))), "-12");
+        assert_eq!(written(Value::Integer(IntegerValue((-12).into()))), "-12");
         let primitive = PrimitiveIntegerValue {
-            value: 255,
+            value: 255.into(),
             kind: IntegerKind::U8,
         };
         assert_eq!(written(Value::PrimitiveInteger(primitive)), "255");
@@ -222,9 +222,9 @@ mod tests {
 
     #[test]
     fn equality_compares_values_and_their_types() {
-        let one = Value::Integer(IntegerValue(1));
-        assert!(equal(&one, &Value::Integer(IntegerValue(1))));
-        assert!(!equal(&one, &Value::Integer(IntegerValue(2))));
+        let one = Value::Integer(IntegerValue(1.into()));
+        assert!(equal(&one, &Value::Integer(IntegerValue(1.into()))));
+        assert!(!equal(&one, &Value::Integer(IntegerValue(2.into()))));
         assert!(!equal(&one, &float(1.0, FloatKind::F64)));
         assert!(!equal(
             &float(1.0, FloatKind::F32),

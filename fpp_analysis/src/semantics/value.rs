@@ -2,7 +2,11 @@ use crate::semantics::{
     AbsType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
 };
 use fpp_ast::{FloatKind, IntegerKind};
+use fpp_codegen::scala_collections::{collection_order, string_hash};
 use indexmap::IndexMap;
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_traits::{ToPrimitive, Zero};
 use std::fmt;
 use std::fmt::Formatter;
 use std::ops::Deref;
@@ -29,7 +33,7 @@ impl Value {
     pub fn add(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| v1.checked_add(*v2).ok_or(MathError::Overflow),
+                int_op: |v1, v2| Ok(v1 + v2),
                 double_op: |v1, v2| Ok(v1 + v2),
                 string_op_opt: Some(|v1, v2| Ok(format!("{v1}{v2}"))),
             },
@@ -42,9 +46,9 @@ impl Value {
     pub fn is_zero(&self) -> bool {
         match self {
             Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. })
-            | Value::Integer(IntegerValue(value)) => *value == 0,
+            | Value::Integer(IntegerValue(value)) => value.is_zero(),
             Value::Float(FloatValue { value, .. }) => value.abs() < FloatValue::EPSILON,
-            Value::EnumConstant(EnumConstantValue { value: (_, v), .. }) => *v == 0,
+            Value::EnumConstant(EnumConstantValue { value: (_, v), .. }) => v.is_zero(),
             _ => false,
         }
     }
@@ -58,15 +62,15 @@ impl Value {
             | Value::Integer(IntegerValue(from)) => match ty.deref() {
                 Type::PrimitiveInt(to_kind) => {
                     Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                        value: *from,
+                        value: from.clone(),
                         kind: *to_kind,
                     }))
                 }
                 Type::Float(to_kind) => Some(Value::Float(FloatValue {
-                    value: *from as f64,
+                    value: int_to_double(from),
                     kind: *to_kind,
                 })),
-                Type::Integer => Some(Value::Integer(IntegerValue(*from))),
+                Type::Integer => Some(Value::Integer(IntegerValue(from.clone()))),
                 _ => None,
             },
 
@@ -167,9 +171,7 @@ impl Value {
         }
         self.binop(
             Binop {
-                // `i128::MIN / -1` is the one integer division whose exact
-                // result is out of range
-                int_op: |v1, v2| v1.checked_div(*v2).ok_or(MathError::Overflow),
+                int_op: |v1, v2| Ok(v1 / v2),
                 double_op: |v1, v2| Ok(v1 / v2),
                 string_op_opt: None,
             },
@@ -202,7 +204,7 @@ impl Value {
                     Ok(Value::Integer(IntegerValue((op.int_op)(left, right)?)))
                 }
                 Value::Float(FloatValue { value: right, .. }) => Ok(Value::Float(FloatValue {
-                    value: single_precision((op.double_op)(&f64::from(*left as f32), right)?),
+                    value: single_precision((op.double_op)(&f64::from(int_to_float(left)), right)?),
                     kind: FloatKind::F64,
                 })),
                 Value::EnumConstant(enum_constant) => {
@@ -217,7 +219,7 @@ impl Value {
                     Ok(Value::Integer(IntegerValue((op.int_op)(left, right)?)))
                 }
                 Value::Float(FloatValue { value: right, .. }) => Ok(Value::Float(FloatValue {
-                    value: single_precision((op.double_op)(&f64::from(*left as f32), right)?),
+                    value: single_precision((op.double_op)(&f64::from(int_to_float(left)), right)?),
                     kind: FloatKind::F64,
                 })),
                 Value::EnumConstant(enum_constant) => {
@@ -233,12 +235,12 @@ impl Value {
                 // A float and an integral value give an F64
                 Value::PrimitiveInteger(PrimitiveIntegerValue { value: right, .. }) => {
                     Ok(Value::Float(FloatValue {
-                        value: single_precision((op.double_op)(left, &(*right as f64))?),
+                        value: single_precision((op.double_op)(left, &int_to_double(right))?),
                         kind: FloatKind::F64,
                     }))
                 }
                 Value::Integer(IntegerValue(right)) => Ok(Value::Float(FloatValue {
-                    value: (op.double_op)(left, &(*right as f64))?,
+                    value: (op.double_op)(left, &int_to_double(right))?,
                     kind: FloatKind::F64,
                 })),
                 Value::Float(FloatValue {
@@ -283,12 +285,12 @@ impl Value {
             Value::PrimitiveInteger(PrimitiveIntegerValue { value, kind }) => match other {
                 Value::PrimitiveInteger(PrimitiveIntegerValue { value: amount, .. }) => {
                     Ok(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                        value: op(*value, *amount)?,
+                        value: op(value, amount)?,
                         kind: *kind,
                     }))
                 }
                 Value::Integer(IntegerValue(amount)) => {
-                    Ok(Value::Integer(IntegerValue(op(*value, *amount)?)))
+                    Ok(Value::Integer(IntegerValue(op(value, amount)?)))
                 }
                 Value::EnumConstant(enum_constant) => {
                     self.int_shift_op(op, &enum_constant.convert_to_rep_type())
@@ -298,7 +300,7 @@ impl Value {
             Value::Integer(IntegerValue(value)) => match other {
                 Value::PrimitiveInteger(PrimitiveIntegerValue { value: amount, .. })
                 | Value::Integer(IntegerValue(amount)) => {
-                    Ok(Value::Integer(IntegerValue(op(*value, *amount)?)))
+                    Ok(Value::Integer(IntegerValue(op(value, amount)?)))
                 }
                 Value::EnumConstant(enum_constant) => {
                     self.int_shift_op(op, &enum_constant.convert_to_rep_type())
@@ -324,8 +326,8 @@ impl Value {
             Value::AbsType(AbsTypeValue { ty }) => Arc::new(Type::Abs(ty.clone())),
             Value::Array(ArrayValue { ty, .. }) => Arc::new(Type::Array(ty.clone())),
             Value::Struct(StructValue { ty, .. }) => Arc::new(Type::Struct(ty.clone())),
-            Value::AnonArray(AnonArrayValue { elements, scalar }) => {
-                match (scalar, elements.first()) {
+            Value::AnonArray(anon_array) => {
+                match (&anon_array.scalar, anon_array.get(0)) {
                     // A scalar value promoted to an array whose size is not yet
                     // known
                     (Some(scalar), _) => Arc::new(Type::AnonArray(AnonArrayType {
@@ -333,7 +335,7 @@ impl Value {
                         elt_type: scalar.get_type(),
                     })),
                     (None, Some(elt)) => Arc::new(Type::AnonArray(AnonArrayType {
-                        size: Some(elements.len()),
+                        size: Some(anon_array.len()),
                         elt_type: elt.get_type(),
                     })),
                     // An empty array value has no element type
@@ -362,7 +364,7 @@ impl Value {
     pub fn mul(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| v1.checked_mul(*v2).ok_or(MathError::Overflow),
+                int_op: |v1, v2| Ok(v1 * v2),
                 double_op: |v1, v2| Ok(v1 * v2),
                 string_op_opt: None,
             },
@@ -383,20 +385,17 @@ impl Value {
     /// Negate a value
     ///
     /// Reports [`MathError::InvalidInputs`] for values that cannot be negated
-    /// (strings, booleans, aggregates) and [`MathError::Overflow`] for
-    /// `i128::MIN`, whose negation is out of range. Enums negate through their
-    /// integer representation type.
+    /// (strings, booleans, aggregates). Enums negate through their integer
+    /// representation type.
     pub fn negate(&self) -> MathResult {
         match self {
             Value::PrimitiveInteger(PrimitiveIntegerValue { value, kind }) => {
                 Ok(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                    value: value.checked_neg().ok_or(MathError::Overflow)?,
+                    value: -value,
                     kind: *kind,
                 }))
             }
-            Value::Integer(IntegerValue(value)) => Ok(Value::Integer(IntegerValue(
-                value.checked_neg().ok_or(MathError::Overflow)?,
-            ))),
+            Value::Integer(IntegerValue(value)) => Ok(Value::Integer(IntegerValue(-value))),
             Value::Float(FloatValue { value, kind }) => Ok(Value::Float(FloatValue {
                 value: -value,
                 kind: *kind,
@@ -458,7 +457,7 @@ impl Value {
     pub fn sub(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| v1.checked_sub(*v2).ok_or(MathError::Overflow),
+                int_op: |v1, v2| Ok(v1 - v2),
                 double_op: |v1, v2| Ok(v1 - v2),
                 string_op_opt: None,
             },
@@ -475,7 +474,7 @@ impl Value {
         match self {
             Value::PrimitiveInteger(PrimitiveIntegerValue { value, kind }) => {
                 Value::PrimitiveInteger(PrimitiveIntegerValue {
-                    value: truncate_int(*value, *kind),
+                    value: truncate_int(value, *kind),
                     kind: *kind,
                 })
             }
@@ -504,11 +503,11 @@ impl Value {
 
     /// Extract an integer value for use as a shift operand or shift amount.
     /// Returns `None` for non-integer values.
-    pub fn as_shift_int(&self) -> Option<i128> {
+    pub fn as_shift_int(&self) -> Option<&BigInt> {
         match self {
-            Value::Integer(IntegerValue(v)) => Some(*v),
-            Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }) => Some(*value),
-            Value::EnumConstant(EnumConstantValue { value: (_, v), .. }) => Some(*v),
+            Value::Integer(IntegerValue(v)) => Some(v),
+            Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }) => Some(value),
+            Value::EnumConstant(EnumConstantValue { value: (_, v), .. }) => Some(v),
             _ => None,
         }
     }
@@ -516,21 +515,38 @@ impl Value {
 
 /// Truncates an integer to the width and signedness of `kind`, wrapping modulo
 /// the type's range.
-///
-/// Wrapping is the operation itself here, not an accident of the `i128`
-/// representation: every truncated value fits in an `i128`, so no result is
-/// inexpressible.
-fn truncate_int(value: i128, kind: IntegerKind) -> i128 {
-    match kind {
-        IntegerKind::I8 => value as i8 as i128,
-        IntegerKind::I16 => value as i16 as i128,
-        IntegerKind::I32 => value as i32 as i128,
-        IntegerKind::I64 => value as i64 as i128,
-        IntegerKind::U8 => value as u8 as i128,
-        IntegerKind::U16 => value as u16 as i128,
-        IntegerKind::U32 => value as u32 as i128,
-        IntegerKind::U64 => value as u64 as i128,
+fn truncate_int(value: &BigInt, kind: IntegerKind) -> BigInt {
+    let (bits, signed) = match kind {
+        IntegerKind::I8 => (8, true),
+        IntegerKind::I16 => (16, true),
+        IntegerKind::I32 => (32, true),
+        IntegerKind::I64 => (64, true),
+        IntegerKind::U8 => (8, false),
+        IntegerKind::U16 => (16, false),
+        IntegerKind::U32 => (32, false),
+        IntegerKind::U64 => (64, false),
+    };
+    let modulus = BigInt::from(1) << bits;
+    let truncated = value.mod_floor(&modulus);
+    if signed && truncated >= (&modulus >> 1) {
+        truncated - modulus
+    } else {
+        truncated
     }
+}
+
+/// The double nearest to an integer; infinite if the integer is beyond the
+/// range of a double
+fn int_to_double(value: &BigInt) -> f64 {
+    // The conversion of a `BigInt` always yields a value
+    value.to_f64().unwrap_or(f64::NAN)
+}
+
+/// The single-precision float nearest to an integer; infinite if the integer
+/// is beyond the range of a float
+fn int_to_float(value: &BigInt) -> f32 {
+    // The conversion of a `BigInt` always yields a value
+    value.to_f32().unwrap_or(f32::NAN)
 }
 
 /// Narrows a float to an integer value, rounding towards zero.
@@ -540,49 +556,32 @@ fn truncate_int(value: i128, kind: IntegerKind) -> i128 {
 /// is part of the language's constant semantics, not an artifact: a subsequent
 /// [`Value::truncate`] to the target kind reduces the retained bits modulo the
 /// kind's width, so keeping more of the value would change the constant.
-/// `array A = [1] I32 default [1.0e300]` is `2147483647`, but would be `-1` if
-/// the conversion saturated at `i128::MAX` instead.
-fn float_to_int(value: f64) -> i128 {
+/// `array A = [1] I32 default [1.0e300]` is `2147483647`.
+fn float_to_int(value: f64) -> BigInt {
     // `as` on a float is a saturating cast in Rust, so this cannot trap however
     // large the float is
-    value as i32 as i128
+    BigInt::from(value as i32)
+}
+
+/// The amount of a shift as a machine integer
+///
+/// The constant evaluator accepts only the amounts 0 to 255, so the guard is
+/// reachable only from direct callers of the `Value` layer.
+fn shift_amount(amount: &BigInt) -> Result<u32, MathError> {
+    amount
+        .to_u32()
+        .filter(|amount| *amount <= 255)
+        .ok_or(MathError::InvalidInputs)
 }
 
 /// Shifts `value` left by `amount` bits.
-///
-/// A left shift whose mathematical result does not fit in `i128` reports
-/// [`MathError::ShiftOverflow`].
-fn shift_left(value: i128, amount: i128) -> Result<i128, MathError> {
-    // The constant evaluator rejects a negative shift amount before applying the
-    // operator, so this guard is only reachable from direct callers of the
-    // `Value` layer
-    if amount < 0 {
-        return Err(MathError::InvalidInputs);
-    }
-    // Shifting zero is zero for any amount, however large
-    if value == 0 {
-        return Ok(0);
-    }
-    let amount = u32::try_from(amount).map_err(|_| MathError::ShiftOverflow)?;
-    let shifted = value.checked_shl(amount).ok_or(MathError::ShiftOverflow)?;
-    if (shifted >> amount) == value {
-        Ok(shifted)
-    } else {
-        Err(MathError::ShiftOverflow)
-    }
+fn shift_left(value: &BigInt, amount: &BigInt) -> Result<BigInt, MathError> {
+    Ok(value << shift_amount(amount)?)
 }
 
-/// Shifts `value` right by `amount` bits.
-///
-/// Right shifts are arithmetic, and an amount at or beyond the width of `i128`
-/// saturates to `0` (non-negative values) or `-1` (negative values), which is
-/// what an arbitrary-precision arithmetic shift by any larger amount produces.
-fn shift_right(value: i128, amount: i128) -> Result<i128, MathError> {
-    // See shift_left
-    if amount < 0 {
-        return Err(MathError::InvalidInputs);
-    }
-    Ok(value >> (amount.min(127) as u32))
+/// Shifts `value` right by `amount` bits, arithmetically.
+fn shift_right(value: &BigInt, amount: &BigInt) -> Result<BigInt, MathError> {
+    Ok(value >> shift_amount(amount)?)
 }
 
 impl fmt::Display for Value {
@@ -640,7 +639,9 @@ impl fmt::Display for AnonStructValue {
             0 => f.write_str("{ }"),
             _ => {
                 f.write_str("{ ")?;
-                for (i, (name, v)) in self.members.iter().enumerate() {
+                // The reference keeps the members in a Scala map
+                let members = collection_order(self.members.iter().collect(), |m| string_hash(m.0));
+                for (i, (name, v)) in members.into_iter().enumerate() {
                     if i > 0 {
                         f.write_str(", ")?;
                     }
@@ -670,14 +671,6 @@ pub enum MathError {
     InvalidInputs,
     /// The divisor is zero
     DivByZero,
-    /// The mathematical result of an addition, subtraction, multiplication,
-    /// division, or negation does not fit in an `i128`, the representation of
-    /// an integer value, so it is reported rather than silently wrapped.
-    Overflow,
-    /// The mathematical result of a left shift does not fit in an `i128`, the
-    /// representation of an integer value, so it is reported rather than
-    /// silently wrapped.
-    ShiftOverflow,
 }
 
 /// The result of an operation on values
@@ -686,13 +679,13 @@ pub type MathResult = Result<Value, MathError>;
 /// Primitive integer values
 #[derive(Debug, Clone)]
 pub struct PrimitiveIntegerValue {
-    pub value: i128,
+    pub value: BigInt,
     pub kind: fpp_ast::IntegerKind,
 }
 
-/// Integer values
+/// Integer values, of arbitrary precision
 #[derive(Debug, Clone)]
-pub struct IntegerValue(pub i128);
+pub struct IntegerValue(pub BigInt);
 
 /// Floating-point values
 #[derive(Debug, Clone)]
@@ -717,31 +710,42 @@ pub struct StringValue(pub String);
 /// Anonymous array values
 #[derive(Debug, Clone)]
 pub struct AnonArrayValue {
-    /// The elements, in order. Use [`AnonArrayValue::iter`] to read them as
-    /// `&Value`.
-    pub elements: Vec<Arc<Value>>,
+    /// The elements, in order
+    elements: Elements,
     /// The single element that this value was promoted from, when the array
     /// size was not known.
     pub scalar: Option<Arc<Value>>,
+}
+
+/// The elements of an anonymous array value
+///
+/// An array filled with one element (the default value of an array type, or a
+/// scalar promoted to an array) stores the element once, whatever its size:
+/// the size of an array may be as large as 2^31 - 1.
+#[derive(Debug, Clone)]
+enum Elements {
+    /// One value per element
+    List(Vec<Value>),
+    /// `size` copies of one element
+    Repeated { element: Arc<Value>, size: usize },
 }
 
 impl AnonArrayValue {
     /// An anonymous array value with the given elements
     pub fn new(elements: Vec<Value>) -> AnonArrayValue {
         AnonArrayValue {
-            elements: elements.into_iter().map(Arc::new).collect(),
+            elements: Elements::List(elements),
             scalar: None,
         }
     }
 
     /// An anonymous array value of `size` copies of one element
-    ///
-    /// The element is stored once, so this costs one pointer per element rather
-    /// than one deep copy per element.
-    #[allow(clippy::rc_clone_in_vec_init)]
     pub fn repeated(elt: Value, size: usize) -> AnonArrayValue {
         AnonArrayValue {
-            elements: vec![Arc::new(elt); size],
+            elements: Elements::Repeated {
+                element: Arc::new(elt),
+                size,
+            },
             scalar: None,
         }
     }
@@ -750,19 +754,56 @@ impl AnonArrayValue {
     /// the element is recorded as the array's scalar and there are no elements
     pub fn promoted(elt: Value) -> AnonArrayValue {
         AnonArrayValue {
-            elements: vec![],
+            elements: Elements::List(vec![]),
             scalar: Some(Arc::new(elt)),
         }
     }
 
-    /// The elements, as `&Value`
+    /// The number of elements
+    pub fn len(&self) -> usize {
+        match &self.elements {
+            Elements::List(elements) => elements.len(),
+            Elements::Repeated { size, .. } => *size,
+        }
+    }
+
+    /// Whether there are no elements
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The elements, in order
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &Value> {
-        self.elements.iter().map(|e| e.deref())
+        (0..self.len()).map(|index| self.element(index))
+    }
+
+    /// All the elements, in order, as a list of `len()` references. Prefer
+    /// [`AnonArrayValue::iter`] and [`AnonArrayValue::repeated_element`],
+    /// which do not allocate.
+    pub fn elements(&self) -> Vec<&Value> {
+        self.iter().collect()
     }
 
     /// The element at `index`, if any
     pub fn get(&self, index: usize) -> Option<&Value> {
-        self.elements.get(index).map(|e| e.deref())
+        (index < self.len()).then(|| self.element(index))
+    }
+
+    /// The one element that fills the array, if it is stored once: see
+    /// [`AnonArrayValue::repeated`]
+    pub fn repeated_element(&self) -> Option<&Value> {
+        match &self.elements {
+            Elements::List(_) => None,
+            Elements::Repeated { element, .. } => Some(element),
+        }
+    }
+
+    /// The element at `index`, which is in bounds
+    fn element(&self, index: usize) -> &Value {
+        match &self.elements {
+            Elements::List(elements) => &elements[index],
+            Elements::Repeated { element, .. } => element,
+        }
     }
 
     /// Convert this value to an anonymous array type
@@ -779,7 +820,7 @@ impl AnonArrayValue {
                 *size,
             )),
             None => {
-                if ArrayType::sizes_match(Some(self.elements.len()), *size) {
+                if ArrayType::sizes_match(Some(self.len()), *size) {
                     Some(AnonArrayValue {
                         elements: self.try_map_elements(|e| e.convert(elt_type))?,
                         scalar: None,
@@ -799,47 +840,26 @@ impl AnonArrayValue {
         })
     }
 
-    /// Applies `f` to each element, preserving sharing: elements that are one
-    /// shared value map to one shared result. A repeated element (an array
-    /// default) is therefore mapped once, whatever the array's size. Returns
-    /// `None` as soon as `f` does.
-    fn try_map_elements(
-        &self,
-        mut f: impl FnMut(&Value) -> Option<Value>,
-    ) -> Option<Vec<Arc<Value>>> {
-        let mut out = Vec::with_capacity(self.elements.len());
-        // The last element mapped, and its result. Repeated elements are all the
-        // same `Arc`, so a single-entry cache is enough to keep them shared.
-        let mut last: Option<(&Arc<Value>, Arc<Value>)> = None;
-        for e in &self.elements {
-            let shared = match &last {
-                Some((prev, mapped)) if Arc::ptr_eq(prev, e) => Some(mapped.clone()),
-                _ => None,
-            };
-            let mapped = match shared {
-                Some(mapped) => mapped,
-                None => {
-                    let mapped = Arc::new(f(e)?);
-                    last = Some((e, mapped.clone()));
-                    mapped
-                }
-            };
-            out.push(mapped);
-        }
-
-        Some(out)
+    /// Applies `f` to each element; a repeated element is mapped once,
+    /// whatever the array's size. Returns `None` as soon as `f` does.
+    fn try_map_elements(&self, mut f: impl FnMut(&Value) -> Option<Value>) -> Option<Elements> {
+        Some(match &self.elements {
+            Elements::List(elements) => {
+                Elements::List(elements.iter().map(f).collect::<Option<_>>()?)
+            }
+            Elements::Repeated { element, size } => Elements::Repeated {
+                element: Arc::new(f(element)?),
+                size: *size,
+            },
+        })
     }
 
-    /// Applies an infallible `f` to each element, preserving sharing
-    fn map_elements(&self, mut f: impl FnMut(&Value) -> Value) -> Vec<Arc<Value>> {
-        self.try_map_elements(|v| Some(f(v)))
-            .expect("an infallible mapping cannot fail")
-    }
-
-    /// Truncates elementwise, preserving sharing
+    /// Truncates elementwise
     fn truncate(&self) -> AnonArrayValue {
         AnonArrayValue {
-            elements: self.map_elements(|e| e.truncate()),
+            elements: self
+                .try_map_elements(|e| Some(e.truncate()))
+                .expect("an infallible mapping cannot fail"),
             scalar: self.scalar.as_ref().map(|s| Arc::new(s.truncate())),
         }
     }
@@ -855,13 +875,13 @@ pub struct ArrayValue {
 /// Enum constant values
 #[derive(Debug, Clone)]
 pub struct EnumConstantValue {
-    pub value: (String, i128),
+    pub value: (String, BigInt),
     pub ty: Arc<EnumType>,
 }
 
 impl EnumConstantValue {
     /// The constant named `member_name` with value `value` of an enum type
-    pub fn new(member_name: String, value: i128, ty: Arc<EnumType>) -> EnumConstantValue {
+    pub fn new(member_name: String, value: BigInt, ty: Arc<EnumType>) -> EnumConstantValue {
         EnumConstantValue {
             value: (member_name, value),
             ty,
@@ -871,7 +891,7 @@ impl EnumConstantValue {
     /// Convert the enum to the representation type
     pub fn convert_to_rep_type(&self) -> Value {
         Value::PrimitiveInteger(PrimitiveIntegerValue {
-            value: self.value.1,
+            value: self.value.1.clone(),
             kind: self.ty.rep_type,
         })
     }
@@ -949,7 +969,7 @@ fn anon_array_of_element(elt: Value, size: Option<usize>) -> AnonArrayValue {
 #[derive(Clone, Copy)]
 struct Binop {
     /// The integer operation
-    int_op: Op<i128>,
+    int_op: Op<BigInt>,
     /// The double-precision floating point operation
     double_op: Op<f64>,
     /// The optional string operation
@@ -960,7 +980,7 @@ struct Binop {
 type Op<T> = fn(&T, &T) -> Result<T, MathError>;
 
 /// A shift operation
-type IntShiftOp = fn(i128, i128) -> Result<i128, MathError>;
+type IntShiftOp = fn(&BigInt, &BigInt) -> Result<BigInt, MathError>;
 
 #[cfg(test)]
 mod tests {
@@ -984,7 +1004,7 @@ mod tests {
     /// `16777217 + 0.0` (supplemental test `fpp-to-cpp/c1_float_arith`).
     #[test]
     fn an_integer_on_the_left_of_a_float_is_computed_in_single_precision() {
-        let integer = |value| Value::Integer(IntegerValue(value));
+        let integer = |value: i64| Value::Integer(IntegerValue(BigInt::from(value)));
         let add = |left: &Value, right: &Value| as_f64(left.add(right).expect("a sum"));
         assert_eq!(add(&integer(1), &float(0.1)), 1.100000023841858);
         assert_eq!(add(&float(0.1), &integer(1)), 1.1);
@@ -997,7 +1017,7 @@ mod tests {
     #[test]
     fn a_float_and_a_primitive_integer_give_a_single_precision_result() {
         let primitive = Value::PrimitiveInteger(PrimitiveIntegerValue {
-            value: 1,
+            value: BigInt::from(1),
             kind: fpp_ast::IntegerKind::U32,
         });
         let sum = float(0.1).add(&primitive).expect("a sum");

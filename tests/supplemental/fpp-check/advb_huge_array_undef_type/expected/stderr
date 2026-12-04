@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.24
+array A = [2147483647] T
+                       ^
+error: symbol T is not defined
+note: looking for a type here

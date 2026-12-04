@@ -50,24 +50,24 @@ fpp_python_macros::fpp_sem_bindings! {
             expansion_at(node: node) -> ref entity(TemplateExpansion),
             get_array_size(node: node, loc: span) throws(SemanticError) -> i128,
             get_array_size_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> i128,
-            get_big_int_value(node: node) -> opt(i128),
-            get_big_int_value_opt(expr: ref opt(astnode(Expr))) -> opt(i128),
+            get_big_int_value(node: node) -> opt(bigint),
             get_component(id: node) throws(SemanticError) -> opt(entity(Component)),
             get_component_instance(id: node) throws(SemanticError) -> opt(rewrap(InterfaceInstance::Component)),
             get_component_instance_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
             get_dictionary(id: node) throws(SemanticError) -> opt(entity(Dictionary)),
             get_enclosing_names(symbol: ref union(Symbol)) -> list(str),
             get_finalized_type(node: node) -> opt(union(Type)),
-            get_int_value(node: node) -> opt(i128),
+            get_int_value(node: node) -> opt(bigint),
             get_int_value_checked(node: node, loc: span) throws(SemanticError) -> i128,
             get_interface(id: node) throws(SemanticError) -> opt(entity(Interface)),
             get_interface_instance(id: node) throws(SemanticError) -> opt(union(InterfaceInstance)),
             get_interface_instance_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
             get_interface_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
-            get_nonnegative_big_int_value(node: node, loc: span) throws(SemanticError) -> i128,
-            get_nonnegative_big_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(i128),
+            get_model_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(i128),
             get_nonnegative_int_value(node: node, loc: span) throws(SemanticError) -> i128,
             get_nonnegative_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(i128),
+            get_nonnegative_model_int_value(node: node, loc: span) throws(SemanticError) -> i128,
+            get_nonnegative_model_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(i128),
             get_qualified_name(symbol: ref union(Symbol)) -> str,
             get_reason_for_non_displayable_type_at(node: node) -> list(tuple(span, str)),
             get_represented_component_instance(id: node) throws(SemanticError) -> opt(rewrap(InterfaceInstance::Component)),
@@ -333,7 +333,7 @@ fpp_python_macros::fpp_sem_bindings! {
         variants {
             PrimitiveInteger => PrimitiveIntegerValue : payload,
             AbsType => AbsTypeValue : payload,
-            Integer => IntegerValue : newtype(i128),
+            Integer => IntegerValue : newtype(bigint),
             Float => FloatValue : payload,
             Boolean => BooleanValue : newtype(bool),
             String => StringValue : newtype(str),
@@ -345,7 +345,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
         methods {
             add(other: ref union(Value)) throws(MathError) -> union(Value),
-            as_shift_int -> opt(i128),
+            as_shift_int -> opt(bigint),
             convert(ty_a: ref arc(union(Type))) -> opt(union(Value)),
             div(other: ref union(Value)) throws(MathError) -> union(Value),
             get_type -> union(Type),
@@ -387,11 +387,14 @@ fpp_python_macros::fpp_sem_bindings! {
 
     payload AnonArrayValue native fpp_analysis::semantics::AnonArrayValue {
         fields {
-            elements: list(union(Value)),
             scalar: opt(union(Value)),
         }
         methods {
+            elements -> list(union(Value)),
             get(index: usize) -> opt(union(Value)),
+            is_empty -> bool,
+            len -> usize,
+            repeated_element -> opt(union(Value)),
         }
     }
 
@@ -453,7 +456,7 @@ fpp_python_macros::fpp_sem_bindings! {
 
     payload EnumConstantValue native fpp_analysis::semantics::EnumConstantValue {
         fields {
-            value: tuple(str, i128),
+            value: tuple(str, bigint),
             ty: rewrap(Type::Enum),
         }
         methods {
@@ -518,7 +521,7 @@ fpp_python_macros::fpp_sem_bindings! {
 
     payload PrimitiveIntegerValue native fpp_analysis::semantics::PrimitiveIntegerValue {
         fields {
-            value: i128,
+            value: bigint,
             kind: leaf(crate::ast::IntegerKind),
         }
     }

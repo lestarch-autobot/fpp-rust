@@ -267,10 +267,41 @@ Open:
   themselves are identical (checked on the F Prime framework plus `Ref`: 19
   topologies, same 19 blocks, different order). Measured by the supplemental
   test `fpp-check/unconnected_six_topologies`, which fails.
-- Scala `Map` iteration order is reproduced for the packet-set checks only.
-  Other places where the reference picks the first of several errors from an
-  unordered map or set of more than four entries may report a different one
-  of them first.
+- Scala `Map` iteration order is reproduced for the packet-set checks and for
+  the members of an anonymous struct in a message (keys that are integers or
+  strings). Where the key is a symbol, the hash covers the syntax tree as for
+  the `-u` file, and fpp-rust reports another of the same errors first. Known
+  cases, each with supplemental tests that fail: unreachable states and
+  choices of a state machine with five or more of them
+  (`fpp-check/advb_min_sm_unreach*`), and the `-u` file
+  (`fpp-check/advb_u_n5`, `advb_u_n7`). Overlapping identifiers of five or
+  more instances differ for some inputs (`many_idoverlap*` of the review).
+- **Integers are arbitrary precision** (`num_bigint::BigInt`), as in the
+  reference. The semantic model stores identifiers, priorities, queue sizes
+  and the like as `i128`: a value of these beyond 127 bits is reported as
+  `invalid integer value ...: value out of range`, where the reference
+  accepts it. No test reaches this.
+- **A state machine with a body can be used as a type** and then names its
+  state enum; an external state machine cannot. This is a quirk of the
+  reference (the implied use of the state enum carries the node of the state
+  machine), matched and tested (`fpp-check/advb_sm_*`).
+- **`fpp-depend -f/-g/-u` to a file that cannot be written** succeeds without
+  a message, as in the reference, which drops the result of the write
+  (`fpp-depend/advb_dep_1*`).
+- **Inputs on which the reference ends with a JVM exception** and fpp-rust
+  reports an error with status 1 (the supplemental tests fail on the text):
+  - an array index that is not an integer, `a[1.5]` or `a[E.X]`: internal
+    error in the reference, `type of index should be an integer type` here
+    (`fpp-check/advb_num_idx3`, `advb_num_idx7`);
+  - a member of an enum constant, `E.A.x`: `NoSuchElementException` in the
+    reference (`fpp-check/advb_num_dot5`).
+- **Default value of a very large array.** For a valid model with an array of
+  about 2^31 elements (`array A = [2147483647] U32`, or a floating-point size
+  such as `1e10`, which saturates to that) the reference runs out of Java
+  heap and ends with `OutOfMemoryError`. fpp-rust keeps one element and a
+  count, uses a few megabytes and succeeds. Not shipped as a test: the
+  outcome of the reference depends on the heap size of the JVM. Errors that
+  precede the default value are identical (`fpp-check/advb_huge_array_*`).
 
 ### Code generation (units C1–C3, D)
 

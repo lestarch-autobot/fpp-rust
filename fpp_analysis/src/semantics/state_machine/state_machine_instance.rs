@@ -50,7 +50,7 @@ impl StateMachineInstance {
         node: &SpecStateMachineInstance,
     ) -> SemanticResult<Option<StateMachineInstance>> {
         let qid = &node.state_machine;
-        let priority = a.get_big_int_value_opt(&node.priority);
+        let priority = a.get_model_int_value_opt(&node.priority)?;
         let queue_full = Analysis::get_queue_full(&node.queue_full);
         let state_machine = match a.use_def_map.get(&qid.id()) {
             Some(Symbol::StateMachine(sm)) => sm.clone(),

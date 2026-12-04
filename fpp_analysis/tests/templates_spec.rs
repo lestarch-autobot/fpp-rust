@@ -176,7 +176,8 @@ fn topology_at<'a>(a: &'a Analysis, name: &str) -> &'a Topology {
 
 /// The integer value of a node
 fn int_value(a: &Analysis, node: fpp_core::Node) -> i128 {
-    a.get_int_value(node)
+    a.get_big_int_value(node)
+        .and_then(|v| i128::try_from(v).ok())
         .unwrap_or_else(|| panic!("node should have an integer value"))
 }
 

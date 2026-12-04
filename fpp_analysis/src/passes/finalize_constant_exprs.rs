@@ -5,10 +5,11 @@ use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::SemanticError;
 use crate::semantics::{
     AnonArrayType, AnonArrayValue, AnonStructType, AnonStructValue, ArrayValue, IntegerValue,
-    QualifiedName, StructValue, Symbol, SymbolInterface, Type, Value,
+    PrimitiveIntegerValue, QualifiedName, StructValue, Symbol, SymbolInterface, Type, Value,
 };
 use fpp_ast::{DefConstant, Expr, ExprKind, Node, Visitable, Visitor};
 use fpp_core::Spanned;
+use num_traits::{Signed, ToPrimitive};
 use std::ops::{ControlFlow, Deref};
 use std::sync::Arc;
 
@@ -108,13 +109,10 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             _ => return ControlFlow::Continue(()),
         };
 
-        // The index is converted to Integer (spec, Array Subscript Expressions)
-        let index = match a
-            .value_map
-            .get(&e2.node_id)
-            .and_then(|v| v.convert(&Arc::new(Type::Integer)))
-        {
-            Some(Value::Integer(IntegerValue(index))) => index,
+        // `EvalConstantExprs` has reported an index that is not an integer
+        let index = match a.value_map.get(&e2.node_id) {
+            Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }))
+            | Some(Value::Integer(IntegerValue(value))) => value,
             _ => return ControlFlow::Continue(()),
         };
 
@@ -122,27 +120,28 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         // For a scalar value promoted to an array, the size is not known until
         // the array type is finalized, so this is the first place where the upper
         // bound can be checked
-        if index < 0 {
+        if index.is_negative() {
             SemanticError::InvalidIntValue {
                 loc: e2.span(),
-                v: Some(index),
+                v: Some(index.clone()),
                 msg: "value may not be negative".to_string(),
             }
             .emit();
             return ControlFlow::Break(());
         }
-        if index >= anon_array.elements.len() as i128 {
+        let Some(element) = index.to_usize().and_then(|index| anon_array.get(index)) else {
             SemanticError::InvalidIntValue {
                 loc: e2.span(),
-                v: Some(index),
+                v: Some(index.clone()),
                 msg: format!(
                     "index value is not in the range [0, {}]",
-                    anon_array.elements.len().saturating_sub(1)
+                    anon_array.len().saturating_sub(1)
                 ),
             }
             .emit();
             return ControlFlow::Break(());
-        }
+        };
+        let element = element.clone();
 
         // Update the element type, in case the type of the array was finalized
         let elt_type = match a.type_map.get(&e1.node_id).map(Type::underlying_type) {
@@ -156,7 +155,6 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         if let Some(elt_type) = elt_type {
             a.assign_type(node.node_id, elt_type);
         }
-        let element = anon_array.get(index as usize).expect("in bounds").clone();
         a.assign_value(node.node_id, element);
         ControlFlow::Continue(())
     }

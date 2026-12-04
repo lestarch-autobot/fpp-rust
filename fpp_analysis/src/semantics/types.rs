@@ -4,8 +4,11 @@ use crate::semantics::{
     SymbolInterface, TypeVisitor, Value,
 };
 use fpp_ast::{FloatKind, IntegerKind};
+use fpp_codegen::scala_collections::{collection_order, string_hash};
 use fpp_core::Diagnostic;
 use indexmap::IndexMap;
+use num_bigint::BigInt;
+use num_traits::ToPrimitive;
 use rustc_hash::FxHashMap as HashMap;
 use std::fmt::{Debug, Display, Formatter};
 use std::ops::Deref;
@@ -48,7 +51,7 @@ impl Type {
     pub fn default_value(self: &Arc<Type>) -> Option<Value> {
         match self.deref() {
             Type::PrimitiveInt(kind) => Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                value: 0,
+                value: BigInt::ZERO,
                 kind: *kind,
             })),
             Type::Float(kind) => Some(Value::Float(FloatValue {
@@ -57,7 +60,7 @@ impl Type {
             })),
             Type::String(_) => Some(Value::String(StringValue("".to_string()))),
             Type::Boolean => Some(Value::Boolean(BooleanValue(false))),
-            Type::Integer => Some(Value::Integer(IntegerValue(0))),
+            Type::Integer => Some(Value::Integer(IntegerValue(BigInt::ZERO))),
             Type::Alias(ty) => ty.alias_type.default_value(),
             // An abstract type always has a default value: the opaque value of
             // the type itself.
@@ -313,7 +316,11 @@ impl Display for Type {
                 0 => f.write_str("{ }"),
                 _ => {
                     f.write_str("{ ")?;
-                    for (i, (name, member_ty)) in anon_struct.members.iter().enumerate() {
+                    // The reference keeps the members in a Scala map
+                    let members = collection_order(anon_struct.members.iter().collect(), |m| {
+                        string_hash(&m.0)
+                    });
+                    for (i, (name, member_ty)) in members.into_iter().enumerate() {
                         if i > 0 {
                             f.write_str(", ")?;
                         }
@@ -966,8 +973,10 @@ impl TypeVisitor for SerializedSize {
                     .constant_map
                     .get("FW_FIXED_LENGTH_STRING_SIZE")
                     .ok_or(Unavailable)?;
-                a.get_int_value(default_string_size_symbol.node())
+                a.get_big_int_value(default_string_size_symbol.node())
                     .ok_or(Unavailable)?
+                    .to_i128()
+                    .ok_or(SerializedSizeError::TooLarge)?
             }
         };
         length_size

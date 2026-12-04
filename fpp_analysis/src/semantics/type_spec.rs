@@ -572,7 +572,7 @@ fn sizeof_test_analysis() -> Analysis {
         Symbol::Constant(Arc::new(const_def)),
     );
     a.value_map
-        .insert(node_for(const_id), Value::Integer(IntegerValue(256)));
+        .insert(node_for(const_id), Value::Integer(IntegerValue(256.into())));
 
     a
 }
@@ -872,7 +872,7 @@ fn type_default_values() {
 
         // Sized anon array of a scalar has a default (repeated element).
         match anon_array(Some(3), u32()).default_value() {
-            Some(Value::AnonArray(a)) => assert_eq!(a.elements.len(), 3),
+            Some(Value::AnonArray(a)) => assert_eq!(a.len(), 3),
             other => panic!("expected AnonArray default, got {other:?}"),
         }
         // Unsized anon array has no default.

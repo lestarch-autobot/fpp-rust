@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:5.15
+ constant c = SM
+              ^
+error: invalid use of symbol SM: not a constant symbol
+symbol is defined here:
+[ local path prefix ]/a.fpp:1.1
+state machine SM {
+^

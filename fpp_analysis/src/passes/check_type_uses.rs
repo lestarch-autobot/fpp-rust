@@ -36,10 +36,8 @@ impl<'ast> CheckTypeUses<'ast> {
     /// Visit the definition a type use refers to, and give the type name the
     /// type of the definition.
     ///
-    /// A symbol that is not a type definition or a type parameter is rejected
-    /// before its node is looked up in the type map. A state machine is in the
-    /// type name group, and the implied use of its state enum gives its node
-    /// a type.
+    /// As in the reference, the use is rejected only when the node of the
+    /// symbol has no type.
     fn visit_use(&self, a: &mut Analysis, node: &TypeName) -> ControlFlow<()> {
         let symbol = match a.use_def_map.get(&node.node_id) {
             // The use did not resolve, which CheckUses reported
@@ -55,25 +53,25 @@ impl<'ast> CheckTypeUses<'ast> {
             Symbol::StructType(def) => def.visit(a, self)?,
             // A bound type parameter names the type its argument names, so
             // compute the type of the argument
-            Symbol::TemplateTypeArg { value, .. } => {
-                if !a.type_map.contains_key(&value.node_id) {
-                    self.template_type_arg(a, &symbol)?;
-                }
+            Symbol::TemplateTypeArg { value, .. } if !a.type_map.contains_key(&value.node_id) => {
+                self.template_type_arg(a, &symbol)?;
             }
-            _ => {
-                SemanticError::InvalidSymbol {
-                    name: symbol.unqualified_name().to_string(),
-                    loc: node.span(),
-                    msg: "not a type symbol".to_string(),
-                    def_loc: symbol.get_loc(),
-                }
-                .emit();
-                return ControlFlow::Continue(());
-            }
+            // Any other symbol is a type only if its node has a type: the
+            // implied use of the state enum of a state machine carries the
+            // node of the state machine, so a state machine with a body
+            // names its state enum (a quirk of the reference).
+            _ => {}
         };
 
-        if let Some(ty) = a.type_map.get(&symbol.node()).cloned() {
-            a.assign_type(node.node_id, ty);
+        match a.type_map.get(&symbol.node()).cloned() {
+            Some(ty) => a.assign_type(node.node_id, ty),
+            None => SemanticError::InvalidSymbol {
+                name: symbol.unqualified_name().to_string(),
+                loc: node.span(),
+                msg: "not a type symbol".to_string(),
+                def_loc: symbol.get_loc(),
+            }
+            .emit(),
         }
 
         ControlFlow::Continue(())
