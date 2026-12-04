@@ -226,13 +226,23 @@ libraries behind the Scala writer, not just the encoder:
   duplicate-file check of `ComputeGeneratedFiles`.
 - `json` is the Circe document model: objects keep insertion order,
   `deep_merge` is Circe's, and `print` is `Printer.spaces2`.
-- `number` prints doubles as `java.lang.Double.toString` does.
-- Type definitions and constants are Scala immutable `Set`s of JSON values,
-  and the reference prints them in the iteration order of that set. `fpp_codegen::scala_collections`
-  ports the hashes (MurmurHash3, `String.hashCode`, `BigInteger.hashCode`) and
-  the iteration order of `Set1`..`Set4` and of the CHAMP `HashSet`;
-  `json_hash` ports the Circe `Json` hash codes. Their unit tests hold values
-  computed with the reference jar.
+- `number` prints doubles as `java.lang.Double.toString` does (JDK 19 and
+  later): the shortest decimal that rounds to the double, the closest one if
+  there are several. Its unit test holds a table computed by a JVM.
+- Type definitions and constants are Scala immutable sets of JSON values, and
+  the reference prints them in the iteration order of that set. The set
+  derives from the hash set of used symbols, so it is a CHAMP `HashSet`
+  whatever its size. `fpp_codegen::scala_collections` ports the hashes (MurmurHash3,
+  `String.hashCode`, `BigInteger.hashCode`) and the iteration order of the
+  CHAMP `HashSet` and of `Set1`..`Set4` (used where the reference builds a
+  small set or map directly); `json_hash` ports the Circe `Json` hash codes.
+  Their unit tests hold values computed with the reference jar.
+- Invariant: the generators (`fpp_dict_writer`, `fpp_layout_writer`) run only
+  after `tool::check` saw no error, so they index the maps of the analysis
+  directly and panic if a fact the checks establish is broken, where the
+  reference throws an internal error. The crate documentation lists the
+  facts; the `invariant_*` supplemental tests pin the inputs that the checks
+  must reject.
 
 ## Errors and locations
 

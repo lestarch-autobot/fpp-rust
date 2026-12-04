@@ -36,10 +36,19 @@ unknown options, option groups, `--`, standard input, missing files), two
   generated file).
 - `fpp-to-cpp` (five component cases of unit C2): duplicate files in `-t`, `-u`
   and `-u -t`, and `-u -a -n` with used and unused special ports.
-- `fpp-to-dict` (8 tests) and `fpp-to-layout` (7 tests): number and string
-  formatting, every kind of dictionary entry and its options, metadata options,
-  standard input, imports, nested modules, output directories that do not
-  exist, stale layout files, and inputs without a topology.
+- `fpp-to-dict` (69 tests) and `fpp-to-layout` (19
+  tests): number and string formatting, every kind of dictionary entry and its
+  options, metadata options, standard input, imports, nested modules, output
+  directories that do not exist, stale layout files, and inputs without a
+  topology. The `review_*` and `invariant_*` tests are the inputs of the external
+  adversarial review of unit D: sets of one to four constants and type
+  definitions in several definition orders, a double halfway between two
+  shortest decimals, obstructed output paths, missing framework definitions,
+  option combinations, and models that come closest to breaking the invariants
+  of the generators. Three of them fail; they are listed under the notes below
+  (`review_hash_collision_*`). CI also runs every
+  `fpp-to-dict` and `fpp-to-layout` supplemental test live through both
+  implementations (`scripts/differential-supplemental.sh`).
 
 `fpp-to-dict` and `fpp-to-layout` were also compared with the reference tools
 (standard output, standard error, exit status, generated files) on every
@@ -116,18 +125,30 @@ Notes on the numbers:
   without the package only 7 of the 14 tests are counted and the baseline
   check reports the others as missing: `python3 -m pip install jsonschema`.
 - `fpp-to-dict` prints type definitions and constants in the iteration order
-  of a Scala hash set. The port of that order is exact for the cases compared
-  (see above) but is derived from the Scala 3.x / Circe versions of the pinned
-  reference; moving the pin to other library versions needs a re-check.
-  For a set of at most four elements Scala keeps insertion order, which is the
-  iteration order of the set of used symbols; `fpp-to-dict` uses definition
-  order there. That agrees with the reference in every case compared, and is
-  not proven in general.
-- The reference `compiler/test` script also runs the Scala unit tests of the
-  library (`sbt test`). They test Scala internals and have no counterpart here.
-- Compiling the generated C++ against F Prime (the `check-cpp` scripts of the
-  reference `fpp-to-cpp` tests) is not part of this matrix; it belongs to
-  units C and E.
+  of a Scala hash set of their JSON values, whatever their number (the set
+  derives from the hash set of used symbols). The port of that order is
+  derived from the Scala 3.x / Circe versions of the pinned reference; moving
+  the pin to other library versions needs a re-check.
+- Known deviations of `fpp-to-dict` and `fpp-to-layout`. The first two come
+  from Scala hash sets whose hashes include AST node identifiers, which count
+  every node the Scala parser allocates; inserting an unrelated definition
+  such as `type Q` before the model changes the output of the reference.
+  - Two definitions whose JSON values have the same 32-bit hash (for example
+    constants of equal value named `Aa` and `BB`, whose names have the same
+    `String.hashCode`) are printed by the reference in the iteration order of
+    the set of symbols; `fpp-to-dict` prints them in definition order
+    (`review_hash_collision_*`).
+  - When several framework types that a dictionary needs are missing, the
+    reference reports one chosen by the iteration order of a set of implied
+    uses; `fpp-to-dict` reports the first in the order of
+    `ImpliedUse.getTopologyTypes`. Both fail with exit status 1 at the same
+    location; the symbol named may differ. With one missing definition, or
+    with missing constants, the output is identical (`review_missing_*`).
+  - If a regular file has the name of a layout directory, the reference dies
+    with an uncaught `java.nio.file.FileAlreadyExistsException` and its stack
+    trace; `fpp-to-layout` prints `error: cannot open file <path>`. Both exit
+    with status 1. A graph file that cannot be written is skipped silently
+    by both.
 
 ## Behavior of the reference that looks wrong and is matched
 

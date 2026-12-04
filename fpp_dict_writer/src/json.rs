@@ -190,6 +190,28 @@ mod tests {
         );
     }
 
+    /// Strings with the output of the Circe printer, computed by a JVM.
+    #[test]
+    fn strings_print_like_circe() {
+        let cases = [
+            ("", r#""""#),
+            ("é \u{2603} \u{1f600}", "\"é \u{2603} \u{1f600}\""),
+            ("quote\"back\\slash", r#""quote\"back\\slash""#),
+            ("tab\tnl\ncr\rbs\u{8}ff\u{c}", r#""tab\tnl\ncr\rbs\bff\f""#),
+            (
+                "\0\u{1}\u{1f}\u{7f}\u{80}\u{9f}\u{a0}",
+                "\"\\u0000\\u0001\\u001f\\u007f\\u0080\\u009f\u{a0}\"",
+            ),
+            (
+                "</script>\u{2028}\u{2029}a/b",
+                "\"</script>\u{2028}\u{2029}a/b\"",
+            ),
+        ];
+        for (string, expected) in cases {
+            assert_eq!(Json::string(string).print(), expected, "{string:?}");
+        }
+    }
+
     #[test]
     fn deep_merge_appends_new_fields_and_keeps_positions() {
         let json = Json::obj([("a", Json::int(1)), ("b", Json::int(2))]);

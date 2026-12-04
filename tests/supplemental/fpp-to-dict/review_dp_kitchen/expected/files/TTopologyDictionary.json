@@ -1,0 +1,724 @@
+{
+  "metadata" : {
+    "deploymentName" : "M.T",
+    "projectVersion" : "1.0",
+    "frameworkVersion" : "2.0",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "M.Al2",
+      "type" : {
+        "name" : "M.Al",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "M.Deep",
+        "kind" : "qualifiedIdentifier"
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "M.Deep2",
+      "members" : {
+        "v" : {
+          "type" : {
+            "name" : "F64",
+            "kind" : "float",
+            "size" : 64
+          },
+          "index" : 0
+        }
+      },
+      "default" : {
+        "v" : 0.0
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "M.Deep",
+      "members" : {
+        "c" : {
+          "type" : {
+            "name" : "M.Color",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 0
+        },
+        "s" : {
+          "type" : {
+            "name" : "M.Str",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 1
+        },
+        "n" : {
+          "type" : {
+            "name" : "M.Deep2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 2,
+          "size" : 3,
+          "format" : "{}",
+          "annotation" : "m post"
+        }
+      },
+      "default" : {
+        "c" : "M.Color.GREEN",
+        "s" : [
+          "",
+          "",
+          ""
+        ],
+        "n" : [
+          {
+            "v" : 0.0
+          },
+          {
+            "v" : 0.0
+          },
+          {
+            "v" : 0.0
+          }
+        ]
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "M.Al",
+      "type" : {
+        "name" : "M.Deep",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "M.Deep",
+        "kind" : "qualifiedIdentifier"
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "M.Color",
+      "representationType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "RED",
+          "value" : 1
+        },
+        {
+          "name" : "GREEN",
+          "value" : 6,
+          "annotation" : "post1\npost2"
+        },
+        {
+          "name" : "BLUE",
+          "value" : 65535
+        }
+      ],
+      "default" : "M.Color.GREEN",
+      "annotation" : "line one\nline two\n\nafter blank"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M.Str",
+      "size" : 3,
+      "elementType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 6
+      },
+      "default" : [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "M.Opaque",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "N",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 3
+    }
+  ],
+  "commands" : [
+    {
+      "name" : "M.dp.X",
+      "commandKind" : "async",
+      "opcode" : 4099,
+      "formalParams" : [
+        {
+          "name" : "c",
+          "type" : {
+            "name" : "M.Color",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        },
+        {
+          "name" : "s",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 3
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.dp2.X",
+      "commandKind" : "async",
+      "opcode" : 8195,
+      "formalParams" : [
+        {
+          "name" : "c",
+          "type" : {
+            "name" : "M.Color",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        },
+        {
+          "name" : "s",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 3
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    }
+  ],
+  "parameters" : [
+  ],
+  "events" : [
+    {
+      "name" : "M.dp.Ev",
+      "severity" : "ACTIVITY_LO",
+      "formalParams" : [
+        {
+          "name" : "o",
+          "type" : {
+            "name" : "M.Opaque",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        },
+        {
+          "name" : "al",
+          "type" : {
+            "name" : "M.Al2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 4100,
+      "format" : "{} {}"
+    },
+    {
+      "name" : "M.dp2.Ev",
+      "severity" : "ACTIVITY_LO",
+      "formalParams" : [
+        {
+          "name" : "o",
+          "type" : {
+            "name" : "M.Opaque",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        },
+        {
+          "name" : "al",
+          "type" : {
+            "name" : "M.Al2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 8196,
+      "format" : "{} {}"
+    }
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "M.dp.Tq",
+      "type" : {
+        "name" : "M.Opaque",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4096,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.dp2.Tq",
+      "type" : {
+        "name" : "M.Opaque",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8192,
+      "telemetryUpdate" : "always"
+    }
+  ],
+  "records" : [
+    {
+      "name" : "M.dp.R5",
+      "type" : {
+        "name" : "M.Str",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 4096
+    },
+    {
+      "name" : "M.dp.R1",
+      "type" : {
+        "name" : "M.Al2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 4112,
+      "annotation" : "rec ann"
+    },
+    {
+      "name" : "M.dp.R2",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "array" : true,
+      "id" : 4113
+    },
+    {
+      "name" : "M.dp.R3",
+      "type" : {
+        "name" : "M.Deep2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 4144
+    },
+    {
+      "name" : "M.dp.R4",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "array" : false,
+      "id" : 4145
+    },
+    {
+      "name" : "M.dp2.R5",
+      "type" : {
+        "name" : "M.Str",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 8192
+    },
+    {
+      "name" : "M.dp2.R1",
+      "type" : {
+        "name" : "M.Al2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 8208,
+      "annotation" : "rec ann"
+    },
+    {
+      "name" : "M.dp2.R2",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "array" : true,
+      "id" : 8209
+    },
+    {
+      "name" : "M.dp2.R3",
+      "type" : {
+        "name" : "M.Deep2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 8240
+    },
+    {
+      "name" : "M.dp2.R4",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "array" : false,
+      "id" : 8241
+    }
+  ],
+  "containers" : [
+    {
+      "name" : "M.dp.Cn1",
+      "id" : 4352,
+      "defaultPriority" : 10,
+      "annotation" : "cont ann"
+    },
+    {
+      "name" : "M.dp.Cn2",
+      "id" : 4353
+    },
+    {
+      "name" : "M.dp.Cn3",
+      "id" : 4354,
+      "defaultPriority" : 0
+    },
+    {
+      "name" : "M.dp2.Cn1",
+      "id" : 8448,
+      "defaultPriority" : 10,
+      "annotation" : "cont ann"
+    },
+    {
+      "name" : "M.dp2.Cn2",
+      "id" : 8449
+    },
+    {
+      "name" : "M.dp2.Cn3",
+      "id" : 8450,
+      "defaultPriority" : 0
+    }
+  ],
+  "telemetryPacketSets" : [
+  ]
+}

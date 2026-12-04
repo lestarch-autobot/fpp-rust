@@ -1,0 +1,1 @@
+--imports prelude.fpp --directory out --frameworkVersion v4.0.0-é --projectVersion 'p 1"x\\' --libraryVersions a-1,b-2,,c model.fpp
