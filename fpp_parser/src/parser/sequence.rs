@@ -10,12 +10,14 @@ use super::no_success::NoSuccess;
 use super::{Commit, ParseResult, Parsed, Parser, alt};
 use fpp_ast::AstNode;
 use fpp_lexer::TokenKind::{self, *};
+use std::ops::Range;
 
 /// The parses of the element of an annotated element sequence. The Scala
 /// parser parses an element up to three times: as a terminated element in two
 /// ways, and as an unterminated one. Here the element is parsed once at each
 /// position, and its result is replayed, so that nested sequences take linear
-/// time.
+/// time. A replay gives the nodes of the parse the identifiers that parsing
+/// again would have given them ([`fpp_core::Node::reference_id`]).
 struct ElementMemo<T> {
     parses: Vec<ElementParse<T>>,
 }
@@ -32,6 +34,8 @@ struct ElementParse<T> {
     no_success: Option<NoSuccess>,
     /// The last failure of the parse
     last_failure: Option<NoSuccess>,
+    /// The reference identifiers of the nodes that the parse created
+    node_ids: Range<usize>,
 }
 
 /// A terminated or unterminated element: its pre-annotations, the index of
@@ -160,9 +164,15 @@ impl<'a> Parser<'a> {
         memo: &mut ElementMemo<T>,
     ) -> ParseResult<usize> {
         let start = self.pos;
-        let parse = match memo.parses.iter().find(|parse| parse.start == start) {
-            Some(parse) => parse,
+        let parse = match memo.parses.iter_mut().find(|parse| parse.start == start) {
+            Some(parse) => {
+                let first = fpp_core::reference_id_count();
+                fpp_core::reference_ids_renew(parse.node_ids.clone());
+                parse.node_ids = first..fpp_core::reference_id_count();
+                &*parse
+            }
             None => {
+                let first = fpp_core::reference_id_count();
                 let scope = self.enter();
                 let result = elt(self);
                 let parsed = self.leave_alternative(scope, result);
@@ -176,6 +186,7 @@ impl<'a> Parser<'a> {
                     element,
                     no_success,
                     last_failure: parsed.last_failure,
+                    node_ids: first..fpp_core::reference_id_count(),
                 });
                 memo.parses.last().expect("a parse was added")
             }

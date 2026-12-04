@@ -35,7 +35,7 @@ impl CheckInterfaceDefs {
         a.interface = saved;
 
         // Resolve interfaces directly imported by iface, updating a
-        for (import_symbol, _) in iface.imports_in_source_order() {
+        for (import_symbol, _) in iface.imports_in_map_order() {
             self.def_interface(a, &import_symbol);
         }
 

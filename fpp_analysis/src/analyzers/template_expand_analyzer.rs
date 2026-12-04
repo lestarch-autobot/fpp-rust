@@ -30,7 +30,14 @@ impl<A> TemplateExpandAnalyzer<A> {
     where
         V: Visitor<'ast, State = Analysis>,
     {
-        for arg in &node.args {
+        // The arguments of a resolved expansion in the iteration order of the
+        // Scala map of its parameters (TemplateExpandAnalyzer.scala,
+        // `specTemplateExpandAnnotatedNode`)
+        let indices = match a.template_expansion_map.get(&node.node_id) {
+            Some(expansion) => expansion.param_indices_in_map_order(),
+            None => (0..node.args.len()).collect(),
+        };
+        for arg in indices.into_iter().filter_map(|index| node.args.get(index)) {
             match &arg.kind {
                 TemplateArgKind::Constant(e) => e.visit(a, visitor)?,
                 TemplateArgKind::Type(tn) => tn.visit(a, visitor)?,

@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/model.fpp:8.3
+  enum k5 { A }
+  ^
+  expanded at [ local path prefix ]/model.fpp:38.1
+error: redefinition of symbol k5
+previous definition is here:
+[ local path prefix ]/model.fpp:53.1
+array k5 = [2] U32
+^

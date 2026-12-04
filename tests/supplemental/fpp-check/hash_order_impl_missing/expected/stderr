@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/model.fpp:11.23
+topology A implements I {
+                      ^
+error: port interface not implemented
+fpp-check
+[ local path prefix ]/model.fpp:4.3
+  output port alpha: P
+  ^
+error: port instance missing

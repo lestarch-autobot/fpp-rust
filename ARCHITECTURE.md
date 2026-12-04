@@ -90,6 +90,7 @@ a run (`fpp_core::run`).
 | `fpp_errors` | Rich (snippet) diagnostic rendering for the developer tools | fpp-tools |
 | `fpp_fs`, `fpp_util`, `fpp_macros` | File reading for includes, helpers, derive macros | fpp-tools |
 | `fpp_lsp_parser`, `fpp_format`, `fpp_query`, `fpp_diagram`, `fpp_lsp_server`, `fpp_python*`, `editors/` | Developer tools: lossless parser, formatter, query, diagrams, language server, Python bindings, editor plugins | fpp-tools |
+| `fpp_scala` | Scala compatibility: the hash codes of the Scala runtime (MurmurHash3 products, strings, lists, options, big integers, doubles) and the iteration order of its immutable sets and maps (`Set1`..`Set4`, CHAMP tries). `fpp_ast::scala_hash` and `fpp_analysis::semantics::scala_hash` hash the syntax tree and the semantic objects with it; a site that iterates such a collection in the reference cites the Scala site. | new |
 | `fpp_codegen` | Shared code-generation infrastructure: `Line`, indentation, line utilities | new |
 | `fpp_fpp_writer` | AST dump (`ast_writer`), FPP source writer (`fpp_writer`), location-specifier writer | new |
 | `fpp_cpp_writer` | C++ generator | new (shared writer layer; generators in progress) |
@@ -205,7 +206,7 @@ file:
 | `topology::tlm_packet_set` | `TlmPacketSetCppWriter` | The files `<Name>TlmPacketsAc.{hpp,cpp}` of a telemetry packet set. |
 
 Where the reference iterates over a Scala hash set or hash map, the generator
-reproduces the order with `fpp_codegen::scala_collections` (the hash functions
+reproduces the order with `fpp_scala` (the hash functions
 and the traversal order of the Scala immutable collections).
 
 Rules: a generator never writes to a file itself and never formats
@@ -257,7 +258,7 @@ libraries behind the Scala writer, not just the encoder:
 - Type definitions and constants are Scala immutable sets of JSON values, and
   the reference prints them in the iteration order of that set. The set
   derives from the hash set of used symbols, so it is a CHAMP `HashSet`
-  whatever its size. `fpp_codegen::scala_collections` ports the hashes (MurmurHash3,
+  whatever its size. `fpp_scala` ports the hashes (MurmurHash3,
   `String.hashCode`, `BigInteger.hashCode`) and the iteration order of the
   CHAMP `HashSet` and of `Set1`..`Set4` (used where the reference builds a
   small set or map directly); `json_hash` ports the Circe `Json` hash codes.
@@ -354,9 +355,8 @@ error: cannot convert [2] Integer to array B
   the same diagnostics.
 - Where the reference iterates over an unordered Scala `Map`, the order of the
   Scala standard library decides which error comes first.
-  `fpp_codegen::scala_collections` reproduces that order where it is
-  observable; the analysis uses it too, so there is one port of the Scala
-  hashes.
+  `fpp_scala` reproduces that order where it is
+  observable.
 
 ## Analysis API for the tools and generators
 

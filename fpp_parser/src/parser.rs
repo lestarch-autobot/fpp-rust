@@ -511,6 +511,12 @@ impl<'a> Parser<'a> {
         fpp_core::Node::new(self.span_from(start))
     }
 
+    /// The node of a part of the syntax that is not a node in the Scala
+    /// parser, which therefore takes none of its identifiers
+    fn plain_node(&self, start: usize) -> fpp_core::Node {
+        fpp_core::Node::new_unnumbered(self.span_from(start))
+    }
+
     /// The span from the token `start` to the last token consumed
     fn span_from(&self, start: usize) -> Span {
         let first = match self.tokens.get(start) {

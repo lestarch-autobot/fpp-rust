@@ -209,7 +209,7 @@ Reference behavior that looks wrong and is matched on purpose:
 - The packet-set checks (`channel is neither used nor marked as omitted`,
   `both used and marked omitted`) report the first failing channel in the
   iteration order of a Scala `Map`: insertion order up to four channels, hash
-  order above (`fpp_analysis::scala_collections`).
+  order above (`fpp_scala`).
 - `fpp-depend` reports a dependency file that includes a missing file as
   missing, and then does not list the files it includes.
 - The reference crashes on some inputs (stack overflow on deeply nested
@@ -257,25 +257,33 @@ Open:
 - The message, location and order of every error the reference test suites
   exercise match. Errors that no reference or supplemental test reaches are
   ported from `Error.scala` by reading, and are unverified.
-- **Order of the topologies in the `fpp-check -u` file.** The reference
-  writes the topologies in the iteration order of a Scala
-  `Map[Symbol.Topology, _]`. Up to four topologies this is the order in which
-  the analysis completes them, and fpp-rust matches. Above four it is the
-  order of a hash over the whole syntax tree of each topology, including the
-  node identifiers that the Scala parser allocates while it backtracks;
-  fpp-rust does not reproduce it and keeps the analysis order. The blocks
-  themselves are identical (checked on the F Prime framework plus `Ref`: 19
-  topologies, same 19 blocks, different order). Measured by the supplemental
-  test `fpp-check/unconnected_six_topologies`, which fails.
-- Scala `Map` iteration order is reproduced for the packet-set checks and for
-  the members of an anonymous struct in a message (keys that are integers or
-  strings). Where the key is a symbol, the hash covers the syntax tree as for
-  the `-u` file, and fpp-rust reports another of the same errors first. Known
-  cases, each with supplemental tests that fail: unreachable states and
-  choices of a state machine with five or more of them
-  (`fpp-check/advb_min_sm_unreach*`), and the `-u` file
-  (`fpp-check/advb_u_n5`, `advb_u_n7`). Overlapping identifiers of five or
-  more instances differ for some inputs (`many_idoverlap*` of the review).
+- Scala `Set` and `Map` iteration order is reproduced where it chooses the
+  error that is reported first or the order of a report (`fpp_scala`): the
+  order of insertion up to four elements, the order of the hashes beyond.
+  The hash of a symbol covers its syntax tree and the identifiers of its
+  nodes, which the parser gives as the Scala parser does, the nodes of
+  abandoned alternatives included (compared with
+  `scripts/scala-oracle/NodeIds.java` on the reference tree and F Prime).
+  Tested with 5, 8, 33 and more than 200 elements and with definitions that
+  shift the identifiers (`fpp-check/hash_order_*`, `advb_min_*`, `advb_u_*`,
+  `unconnected_six_topologies`): unreachable states and choices, choice
+  cycles, the `-u` file, overlapping identifiers of instances
+  (`advb_min_idoverlap5` reports no error in the reference, its component
+  having no identifiers), imports of interfaces, ports of passive components
+  and of interfaces, patterns and port numbering of topologies, template
+  expansions and their parameters.
+- **Unmatched connections of matched ports: the reference is not
+  deterministic.** `MatchedPortNumbering.scala` iterates a
+  `Set[Connection]`, whose hash covers the identity hash of token positions
+  (`TokenPosition` has no `hashCode`). With five or more unmatched
+  connections, the one the reference reports first changes with the Java
+  version, the JVM options and the working directory. fpp-rust reports them
+  in the order of the connections in the topology, which is the order of
+  the reference up to four.
+- The location of the node of a qualifier with two or more parts (`A.B` in
+  `A.B.c`) is that of its first part here and of its last part in the
+  reference. No error of the reference is reported at such a node
+  (unverified beyond the tests).
 - **Integers are arbitrary precision** (`num_bigint::BigInt`), as in the
   reference. The semantic model stores identifiers, priorities, queue sizes
   and the like as `i128`: a value of these beyond 127 bits is reported as

@@ -4,7 +4,6 @@ use crate::semantics::{
     SymbolInterface, TypeVisitor, Value,
 };
 use fpp_ast::{FloatKind, IntegerKind};
-use fpp_codegen::scala_collections::{collection_order, string_hash};
 use fpp_core::Diagnostic;
 use indexmap::IndexMap;
 use num_bigint::BigInt;
@@ -345,10 +344,13 @@ impl Display for Type {
                 0 => f.write_str("{ }"),
                 _ => {
                     f.write_str("{ ")?;
-                    // The reference keeps the members in a Scala map
-                    let members = collection_order(anon_struct.members.iter().collect(), |m| {
-                        string_hash(&m.0)
-                    });
+                    // The members are a Scala `Map` from names to types,
+                    // written in its iteration order (Type.scala,
+                    // `AnonStruct.toString`)
+                    let members = fpp_scala::collections::collection_order(
+                        anon_struct.members.iter().collect(),
+                        |(name, _)| fpp_scala::hash::string_hash(name),
+                    );
                     for (i, (name, member_ty)) in members.into_iter().enumerate() {
                         if i > 0 {
                             f.write_str(", ")?;

@@ -6,26 +6,26 @@
 
 use crate::json::Json;
 use crate::number::JsonNumber;
-use fpp_codegen::scala_collections::{
-    big_integer_hash, case_class_hash, indexed_seq_hash, map_hash, string_hash,
+use fpp_scala::hash::{
+    big_integer_hash, boolean_hash, indexed_seq_hash, map_hash, product_hash, string_hash,
 };
 
 /// `Json.hashCode`.
 pub fn json_hash(json: &Json) -> i32 {
     match json {
         Json::Null => string_hash("JNull"),
-        Json::Bool(value) => case_class_hash("JBoolean", if *value { 1231 } else { 1237 }),
-        Json::Number(number) => case_class_hash("JNumber", number_hash(number)),
-        Json::String(value) => case_class_hash("JString", string_hash(value)),
+        Json::Bool(value) => product_hash("JBoolean", &[boolean_hash(*value)]),
+        Json::Number(number) => product_hash("JNumber", &[number_hash(number)]),
+        Json::String(value) => product_hash("JString", &[string_hash(value)]),
         Json::Array(elements) => {
             let hashes: Vec<i32> = elements.iter().map(json_hash).collect();
-            case_class_hash("JArray", indexed_seq_hash(&hashes))
+            product_hash("JArray", &[indexed_seq_hash(&hashes)])
         }
         Json::Object(fields) => {
             let entries = fields
                 .iter()
                 .map(|(key, value)| (string_hash(key), json_hash(value)));
-            case_class_hash("JObject", map_hash(entries))
+            product_hash("JObject", &[map_hash(entries)])
         }
     }
 }
@@ -49,7 +49,7 @@ fn number_hash(number: &JsonNumber) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fpp_codegen::scala_collections::collection_order;
+    use fpp_scala::collections::collection_order;
 
     /// JSON values with the hash codes that circe 0.14.3 on Scala 3.9.0
     /// computes for them.

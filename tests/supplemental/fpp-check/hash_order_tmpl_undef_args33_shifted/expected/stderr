@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/model.fpp:6.207
+expand T(constant undef0, constant undef1, constant undef2, constant undef3, constant undef4, constant undef5, constant undef6, constant undef7, constant undef8, constant undef9, constant undef10, constant undef11, constant undef12, constant undef13, constant undef14, constant undef15, constant undef16, constant undef17, constant undef18, constant undef19, constant undef20, constant undef21, constant undef22, constant undef23, constant undef24, constant undef25, constant undef26, constant undef27, constant undef28, constant undef29, constant undef30, constant undef31, constant undef32)
+                                                                                                                                                                                                              ^
+error: symbol undef11 is not defined
+note: looking for a constant here

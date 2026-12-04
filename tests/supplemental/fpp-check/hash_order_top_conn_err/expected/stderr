@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:16.34
+  connections Galpha { zeta.o -> alpha.i }
+                                 ^
+error: instance alpha is not a member of topology Top

@@ -13,6 +13,20 @@ pub enum StateMachineSymbol {
 }
 
 impl StateMachineSymbol {
+    /// The hash code of the symbol in the reference: the structural hash of
+    /// the case class that wraps the annotated definition
+    pub fn scala_hash(&self) -> i32 {
+        use fpp_ast::scala_hash::annotated_node;
+        use fpp_scala::hash::product_hash;
+        match self {
+            StateMachineSymbol::Action(node) => product_hash("Action", &[annotated_node(&**node)]),
+            StateMachineSymbol::Guard(node) => product_hash("Guard", &[annotated_node(&**node)]),
+            StateMachineSymbol::Choice(node) => product_hash("Choice", &[annotated_node(&**node)]),
+            StateMachineSymbol::Signal(node) => product_hash("Signal", &[annotated_node(&**node)]),
+            StateMachineSymbol::State(node) => product_hash("State", &[annotated_node(&**node)]),
+        }
+    }
+
     /// Gets the unqualified name of the symbol
     pub fn get_unqualified_name(&self) -> &str {
         self.name().data.as_str()

@@ -76,6 +76,52 @@ pub enum Symbol {
 }
 
 impl Symbol {
+    /// The hash code of the symbol in the reference implementation
+    /// (`Symbol.scala`): the structural hash of the case class of the same
+    /// kind, which covers the syntax tree of the definition and the
+    /// identifiers of its nodes. It decides the iteration order of the sets
+    /// and maps of symbols of the reference (`fpp_scala::collections`).
+    ///
+    /// A module symbol holds no members here (see [`DefModuleStub`]), so its
+    /// hash is not that of the reference. No output depends on the place of
+    /// a module in a hashed collection.
+    pub fn scala_hash(&self) -> i32 {
+        use fpp_ast::scala_hash::{ScalaHash, annotated_node, node};
+        use fpp_scala::hash::product_hash;
+        let definition = |class: &str, node: i32| product_hash(class, &[node]);
+        match self {
+            Symbol::AbsType(d) => definition("AbsType", annotated_node(&**d)),
+            Symbol::AliasType(d) => definition("AliasType", annotated_node(&**d)),
+            Symbol::ArrayType(d) => definition("Array", annotated_node(&**d)),
+            Symbol::Component(d) => definition("Component", annotated_node(&**d)),
+            Symbol::ComponentInstance(d) => definition("ComponentInstance", annotated_node(&**d)),
+            Symbol::Constant(d) => definition("Constant", annotated_node(&**d)),
+            Symbol::EnumType(d) => definition("Enum", annotated_node(&**d)),
+            Symbol::EnumConstant(d) => definition("EnumConstant", annotated_node(&**d)),
+            Symbol::Interface(d) => definition("Interface", annotated_node(&**d)),
+            Symbol::Module(d) => {
+                definition("Module", d.node_id.reference_id().map_or(0, |id| id as i32))
+            }
+            Symbol::Port(d) => definition("Port", annotated_node(&**d)),
+            Symbol::StateMachine(d) => definition("StateMachine", annotated_node(&**d)),
+            Symbol::StructType(d) => definition("Struct", annotated_node(&**d)),
+            Symbol::System(d) => definition("System", annotated_node(&**d)),
+            Symbol::Template(d) => definition("Template", annotated_node(&**d)),
+            Symbol::Topology(d) => definition("Topology", annotated_node(&**d)),
+            Symbol::TemplateConstantArg { param_def, value } => product_hash(
+                "TemplateConstantArg",
+                &[param_def.scala_hash(), node(&**value)],
+            ),
+            Symbol::TemplateTypeArg { param_def, value } => {
+                product_hash("TemplateTypeArg", &[param_def.scala_hash(), node(&**value)])
+            }
+            Symbol::TemplateInterfaceArg { param_def, value } => product_hash(
+                "TemplateInterfaceArg",
+                &[param_def.scala_hash(), node(&**value)],
+            ),
+        }
+    }
+
     /// Gets the unqualified name of the symbol
     pub fn unqualified_name(&self) -> &str {
         &self.name().data

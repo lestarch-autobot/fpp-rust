@@ -5,7 +5,6 @@ use crate::semantics::{
     Topology,
 };
 use fpp_ast::{SpecTlmPacketSet, TlmPacketMember, TlmPacketSetMember};
-use fpp_codegen::scala_collections::{big_int_hash, collection_order};
 use fpp_core::{Span, Spanned};
 use indexmap::{IndexMap, IndexSet};
 use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
@@ -159,7 +158,8 @@ impl TlmPacketSet {
             |id: &TlmChannelId| used_id_set.contains(id) && self.omitted_id_set.contains(id);
         // The reference checks the channels in the order of a Scala map
         let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().copied().collect();
-        let ids = collection_order(ids, |id| big_int_hash(*id));
+        let ids =
+            fpp_scala::collections::collection_order(ids, |id| fpp_scala::hash::big_int_hash(*id));
         let Some(first_id) = ids
             .iter()
             .find(|id| !is_used_or_omitted(id) || is_used_and_omitted(id))

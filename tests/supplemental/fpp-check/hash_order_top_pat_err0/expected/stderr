@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:18.30
+  event connections instance mu
+                             ^
+error: instance mu is not a member of topology Top

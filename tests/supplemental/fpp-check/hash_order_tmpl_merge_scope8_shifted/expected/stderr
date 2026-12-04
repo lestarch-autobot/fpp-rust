@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/model.fpp:7.3
+  port k2
+  ^
+  expanded at [ local path prefix ]/model.fpp:13.1
+error: redefinition of symbol k2
+previous definition is here:
+[ local path prefix ]/model.fpp:17.1
+port k2
+^

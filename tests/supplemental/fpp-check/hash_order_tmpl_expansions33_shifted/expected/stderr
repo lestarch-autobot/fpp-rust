@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/model.fpp:104.20
+ expand T(instance c9)
+                   ^
+error: port interface not implemented
+fpp-check
+[ local path prefix ]/model.fpp:4.5
+    output port pOut: P
+    ^
+error: port instance missing

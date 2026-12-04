@@ -1,0 +1,11 @@
+[package]
+name = "fpp_scala"
+description = "Hash codes and hashed-collection iteration order of the Scala runtime, for output identical to the reference FPP tools"
+
+version.workspace = true
+authors = ["The fpp-rust contributors"]
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

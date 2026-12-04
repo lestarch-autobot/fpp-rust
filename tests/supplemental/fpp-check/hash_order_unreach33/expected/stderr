@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:33.3
+  state s993473
+  ^
+error: state s993473 is unreachable

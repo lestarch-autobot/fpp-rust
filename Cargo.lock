@@ -401,6 +401,7 @@ dependencies = [
  "fpp_fs",
  "fpp_layout_writer",
  "fpp_parser",
+ "fpp_scala",
  "nix",
 ]
 
@@ -409,12 +410,12 @@ name = "fpp_analysis"
 version = "0.0.0"
 dependencies = [
  "fpp_ast",
- "fpp_codegen",
  "fpp_core",
  "fpp_errors",
  "fpp_fs",
  "fpp_macros",
  "fpp_parser",
+ "fpp_scala",
  "fpp_util",
  "indexmap",
  "num-bigint",
@@ -430,6 +431,7 @@ version = "0.0.0"
 dependencies = [
  "fpp_core",
  "fpp_macros",
+ "fpp_scala",
  "serde",
 ]
 
@@ -458,6 +460,7 @@ dependencies = [
  "fpp_errors",
  "fpp_fs",
  "fpp_parser",
+ "fpp_scala",
  "nix",
  "num-bigint",
  "rustc-hash 2.1.3",
@@ -488,6 +491,7 @@ dependencies = [
  "fpp_ast",
  "fpp_codegen",
  "fpp_core",
+ "fpp_scala",
  "num-bigint",
 ]
 
@@ -665,6 +669,10 @@ dependencies = [
  "serde_json",
  "toml 1.1.6+spec-1.1.0",
 ]
+
+[[package]]
+name = "fpp_scala"
+version = "0.0.0"
 
 [[package]]
 name = "fpp_util"

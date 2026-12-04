@@ -83,6 +83,7 @@ fpp_python_macros::fpp_sem_bindings! {
             lookup_scope(symbol: ref union(Symbol)) -> opt(entity(Scope)),
             nested_scope_at(symbol: ref union(Symbol)) -> entity(NestedScope),
             template_expansion_params(node: node) -> opt(list(union(Symbol))),
+            tlm_channel_entry_scala_hash(entry: ref entity(TlmChannelEntry)) -> usize,
         }
     }
 
@@ -200,6 +201,7 @@ fpp_python_macros::fpp_sem_bindings! {
         methods {
             get_unqualified_name -> ref str,
             node -> node,
+            scala_hash -> usize,
         }
     }
 
@@ -257,6 +259,7 @@ fpp_python_macros::fpp_sem_bindings! {
             node -> node,
             parent(a: analysis) -> opt(union(Symbol)),
             qualified_name(a: analysis) -> str,
+            scala_hash -> usize,
             unqualified_name -> ref str,
         }
     }
@@ -762,6 +765,7 @@ fpp_python_macros::fpp_sem_bindings! {
             annotations -> ref list(str),
             id -> node,
             name -> ref entity(QualifiedName),
+            scala_hash -> usize,
         }
     }
 
@@ -790,7 +794,7 @@ fpp_python_macros::fpp_sem_bindings! {
             add_imported_interface_symbol(symbol: union(Symbol), import: ref astnode(SpecInterfaceImport)) throws(SemanticError) -> entity(Interface),
             add_port_instance(instance: union(PortInstance)) throws(SemanticError) -> entity(Interface),
             get_unqualified_name -> ref str,
-            imports_in_source_order -> list(tuple(union(Symbol), node)),
+            imports_in_map_order -> list(tuple(union(Symbol), node)),
         }
     }
 
@@ -972,6 +976,10 @@ fpp_python_macros::fpp_sem_bindings! {
             scope: entity(Scope),
             local_scope_map: map(union(Symbol), entity(Scope)),
         }
+        methods {
+            param_indices_in_map_order -> list(usize),
+            params_in_map_order -> list(union(Symbol)),
+        }
     }
 
     entity Throttle native fpp_analysis::semantics::Throttle {
@@ -1115,12 +1123,16 @@ fpp_python_macros::fpp_sem_bindings! {
             add_node(node: entity(TransitionGraphNode)) -> entity(TransitionGraph),
             add_reverse_arc(arc: union(TransitionGraphArc)) -> entity(TransitionGraph),
             get_reverse_graph -> entity(TransitionGraph),
+            nodes -> list(entity(TransitionGraphNode)),
         }
     }
 
     entity TransitionGraphNode native fpp_analysis::semantics::transition_graph::Node {
         fields {
             soc: union(StateOrChoice),
+        }
+        methods {
+            scala_hash -> usize,
         }
     }
 

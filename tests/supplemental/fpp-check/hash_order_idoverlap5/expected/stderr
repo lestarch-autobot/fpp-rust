@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 512 for instance i1 lies inside the ID range [512, 513] for instance i3
+i1 is defined here
+[ local path prefix ]/model.fpp:10.1
+instance i1: C base id 512
+^
+i3 is defined here
+[ local path prefix ]/model.fpp:12.1
+instance i3: C base id 512
+^

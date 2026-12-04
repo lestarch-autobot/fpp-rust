@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:19.30
+  event connections instance beta
+                             ^
+error: instance beta is not a member of topology Top

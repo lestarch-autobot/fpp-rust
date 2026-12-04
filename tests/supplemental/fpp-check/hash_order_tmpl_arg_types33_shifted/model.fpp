@@ -1,0 +1,6 @@
+constant pad = [1,2]
+
+module template T(constant p26: U32, constant p32: U32, constant p7: U32, constant p13: U32, constant p15: U32, constant p16: U32, constant p19: U32, constant p30: U32, constant p9: U32, constant p29: U32, constant p8: U32, constant p2: U32, constant p31: U32, constant p10: U32, constant p5: U32, constant p23: U32, constant p0: U32, constant p4: U32, constant p1: U32, constant p28: U32, constant p24: U32, constant p22: U32, constant p12: U32, constant p20: U32, constant p21: U32, constant p6: U32, constant p14: U32, constant p11: U32, constant p17: U32, constant p27: U32, constant p18: U32, constant p25: U32, constant p3: U32) {
+ constant z = 0
+}
+expand T(constant "s0", constant "s1", constant "s2", constant "s3", constant "s4", constant "s5", constant "s6", constant "s7", constant "s8", constant "s9", constant "s10", constant "s11", constant "s12", constant "s13", constant "s14", constant "s15", constant "s16", constant "s17", constant "s18", constant "s19", constant "s20", constant "s21", constant "s22", constant "s23", constant "s24", constant "s25", constant "s26", constant "s27", constant "s28", constant "s29", constant "s30", constant "s31", constant "s32")

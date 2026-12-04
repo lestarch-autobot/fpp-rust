@@ -36,7 +36,21 @@ impl Replicator {
 
     /// The identity to give a copy of the node at `node`
     pub fn node(&self, node: Node) -> Node {
-        let out = Node::new(self.span(node.span()));
+        // A part of the syntax that is no node in the reference stays so
+        match node.reference_id() {
+            Some(_) => self.annotated(node, Node::new(self.span(node.span()))),
+            None => self.plain_node(node),
+        }
+    }
+
+    /// The identity to give a copy of the node at `node` that is no node in
+    /// the reference, and so takes none of its identifiers
+    pub fn plain_node(&self, node: Node) -> Node {
+        self.annotated(node, Node::new_unnumbered(self.span(node.span())))
+    }
+
+    /// The copy `out` of `node`, with the annotations of `node`
+    fn annotated(&self, node: Node, out: Node) -> Node {
         Node::annotate(
             &out,
             fpp_core::Annotated::pre_annotation(&node),

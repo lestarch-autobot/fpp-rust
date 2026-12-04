@@ -616,7 +616,12 @@ impl Analysis {
     /// Gets the implied uses for an AST node
     pub fn get_implied_uses(&self, kind: ImpliedUseKind, id: fpp_core::Node) -> Vec<ImpliedUse> {
         match self.implied_use_map.get(&id) {
-            Some(uses) => uses.get(kind).to_vec(),
+            // The implied uses of a kind are a Scala `Set`, filled in the
+            // order of `uses` (ConstructImpliedUseMap.scala)
+            Some(uses) => fpp_scala::collections::collection_order(
+                uses.get(kind).to_vec(),
+                ImpliedUse::scala_hash,
+            ),
             None => Vec::new(),
         }
     }

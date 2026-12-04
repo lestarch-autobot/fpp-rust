@@ -11,7 +11,7 @@ pub struct CheckChoiceCycles;
 
 impl CheckChoiceCycles {
     pub fn state_machine_analysis(sma: &mut StateMachineAnalysis) -> SmResult {
-        let nodes: Vec<TgNode> = sma.transition_graph.arc_map.keys().cloned().collect();
+        let nodes: Vec<TgNode> = sma.transition_graph.nodes();
         let mut reported_cycles: Vec<HashSet<TgArc>> = Vec::new();
         for node in nodes {
             if let StateOrChoice::Choice(c) = node.soc {

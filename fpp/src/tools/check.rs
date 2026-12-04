@@ -4,6 +4,7 @@ use super::HELP;
 use crate::scopt::{Matches, Parser};
 use crate::tool::{Tool, ToolError, ToolResult, check, create_file, parse_files};
 use fpp_analysis::{Analysis, CheckSemantics};
+use fpp_scala::collections::Collection;
 use std::io::Write;
 
 /// The `fpp-check` tool.
@@ -43,7 +44,14 @@ fn run(matches: &Matches) -> ToolResult {
 /// the topology and the sorted qualified names of those ports.
 fn write_unconnected_ports(analysis: &Analysis, file_name: &str) -> ToolResult {
     let mut report = String::new();
-    for (symbol, topology) in &analysis.topology_map {
+    // The reference iterates over `a.topologyMap`, a Scala `Map` of the
+    // topology symbols (fpp-check.scala, `writeUnconnectedPorts`)
+    let mut topologies = Collection::new();
+    for symbol in analysis.topology_map.keys() {
+        topologies.insert(symbol, symbol.scala_hash());
+    }
+    for symbol in topologies.into_ordered() {
+        let topology = &analysis.topology_map[symbol];
         if topology.unconnected_port_set.is_empty() {
             continue;
         }

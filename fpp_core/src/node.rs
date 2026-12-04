@@ -27,9 +27,31 @@ pub struct Node {
 }
 
 impl Node {
-    /// Create a new node with a fresh identifier, located at `span`
+    /// Create a new node with a fresh identifier, located at `span`. It
+    /// takes the next reference identifier: call this exactly where the
+    /// reference implementation calls `AstNode.create`.
     pub fn new(span: Span) -> Node {
-        with(|w| w.node_add(&span))
+        with(|w| w.node_add(&span, true))
+    }
+
+    /// Create a node for a part of the syntax that is not an `AstNode` in the
+    /// reference implementation, such as the name of a definition
+    pub fn new_unnumbered(span: Span) -> Node {
+        with(|w| w.node_add(&span, false))
+    }
+
+    /// Give the next reference identifier to `node`, which has none: the
+    /// reference implementation creates its node only now
+    pub fn number(node: &Node) {
+        with(|w| w.node_number(node))
+    }
+
+    /// The identifier of the node in the reference implementation
+    /// (`AstNode.id`): the number of nodes its parser and transformations
+    /// created before this one, abandoned parses included. The hash codes of
+    /// the reference, and so the order of its hash collections, depend on it.
+    pub fn reference_id(&self) -> Option<usize> {
+        with(|w| w.node_reference_id(self))
     }
 
     /// Record the pre and post annotations of a node

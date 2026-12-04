@@ -78,6 +78,11 @@ impl<V> IdMap<V> {
         self.store.get(&key)
     }
 
+    /// Fallible variant of [`IdMap::get_mut`]
+    pub fn try_get_mut(&mut self, key: usize) -> Option<&mut V> {
+        self.store.get_mut(&key)
+    }
+
     pub fn get_mut(&mut self, key: usize) -> &mut V {
         self.store.get_mut(&key).unwrap()
     }

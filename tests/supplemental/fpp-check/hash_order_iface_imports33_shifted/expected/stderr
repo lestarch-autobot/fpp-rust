@@ -1,0 +1,18 @@
+fpp-check
+[ local path prefix ]/model.fpp:76.3
+  import J7_a
+  ^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/model.fpp:73.18
+interface J7_a { sync input port qJ7: P }
+                 ^
+error: duplicate port instance qJ7
+port imported from here
+[ local path prefix ]/model.fpp:76.3
+  import J7_a
+  ^
+previous instance is here:
+[ local path prefix ]/model.fpp:75.3
+  sync input port qJ7: P
+  ^

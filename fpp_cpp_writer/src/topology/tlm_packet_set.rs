@@ -13,8 +13,9 @@ use crate::utils::{
 use fpp_analysis::semantics::{
     Dictionary, Symbol, TlmChannelEntry, TlmChannelId, TlmPacket, TlmPacketId, TlmPacketSet,
 };
-use fpp_codegen::scala_collections::{big_int_hash, collection_order};
 use fpp_codegen::{Line, add_blank_postfix, add_blank_prefix, line, lines};
+use fpp_scala::collections::collection_order;
+use fpp_scala::hash::big_int_hash;
 
 /// What the generators of one telemetry packet set share.
 struct Context<'s, 'a> {
@@ -274,17 +275,19 @@ impl Context<'_, '_> {
     }
 
     fn write_omitted_entry_array(&self) -> Vec<Line> {
-        // The reference sorts a hash set of channel entries by name. Up to
-        // four entries, the set keeps the order of the omitted list. Beyond
-        // that, the order of entries with equal names follows hashes over
-        // the AST node identifiers of the reference parser, which are not
-        // reproduced (see STATUS.md); they stay in the order of the list.
-        let mut entries: Vec<&TlmChannelEntry> = self
+        // The reference maps the set of omitted identifiers to a set of
+        // channel entries and sorts its elements by name, so entries with
+        // equal names keep the iteration order of that set
+        // (TlmPacketSetCppWriter.scala, `writeOmittedEntryArray`)
+        let entries: Vec<&TlmChannelEntry> = self
             .tps
             .omitted_id_set
             .iter()
             .map(|id| self.channel_entry(id))
             .collect();
+        let mut entries = collection_order(entries, |entry| {
+            self.s.a.tlm_channel_entry_scala_hash(entry)
+        });
         sort_by_channel_name(&mut entries);
         add_blank_prefix(Line::add_prefix_line(
             line("// The omitted channel entries"),

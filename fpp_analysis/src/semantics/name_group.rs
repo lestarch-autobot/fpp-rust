@@ -32,6 +32,23 @@ impl NameGroup {
         NameGroup::Type,
         NameGroup::Value,
     ];
+
+    /// The hash code of the name group in the reference: that of a Scala
+    /// case object, the hash of its name (NameGroup.scala)
+    pub fn scala_hash(self) -> i32 {
+        fpp_scala::hash::case_object_hash(match self {
+            NameGroup::PortInterfaceInstance => "PortInterfaceInstance",
+            NameGroup::Component => "Component",
+            NameGroup::Port => "Port",
+            NameGroup::PortInterface => "PortInterface",
+            NameGroup::StateMachine => "StateMachine",
+            NameGroup::System => "System",
+            NameGroup::Topology => "Topology",
+            NameGroup::Type => "Type",
+            NameGroup::Template => "Template",
+            NameGroup::Value => "Value",
+        })
+    }
 }
 
 impl Display for NameGroup {

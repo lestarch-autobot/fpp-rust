@@ -52,7 +52,8 @@ impl ImpliedUse {
             .to_ident_list()
             .into_iter()
             .map(|data| fpp_ast::Ident {
-                node_id: ImpliedUse::replicate_id(self.id),
+                // The reference gives these nodes the id of the implied use
+                node_id: fpp_core::Node::new_unnumbered(self.id.span()),
                 data,
             })
             .collect();
@@ -69,6 +70,27 @@ impl ImpliedUse {
             kind: fpp_ast::TypeNameKind::QualIdent(self.as_qual_ident_node()),
             node_id: self.id,
         }
+    }
+
+    /// The hash code of the implied use in the reference implementation
+    /// (`ImpliedUse.scala`), which decides its place in a set of implied uses
+    pub fn scala_hash(&self) -> i32 {
+        use fpp_scala::hash::{list_hash, product_hash, string_hash};
+        let strings = |strings: &mut dyn Iterator<Item = &String>| {
+            list_hash(&strings.map(|s| string_hash(s)).collect::<Vec<_>>())
+        };
+        let name = product_hash(
+            "Qualified",
+            &[
+                strings(&mut self.name.qualifier().iter()),
+                string_hash(self.name.base()),
+            ],
+        );
+        let id = self.id.reference_id().map_or(0, |id| id as i32);
+        product_hash(
+            "ImpliedUse",
+            &[name, id, strings(&mut self.annotations.iter())],
+        )
     }
 
     /// Annotates an error result with the notes of this implied use

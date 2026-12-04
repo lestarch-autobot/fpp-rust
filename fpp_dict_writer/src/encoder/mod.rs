@@ -4,7 +4,7 @@
 //! Scala implementation. The order of the fields of an object and of the
 //! elements of an array is part of the output; where the Scala implementation
 //! goes through an immutable `Set` or `Map`, the order is the iteration order
-//! of that collection (see [`fpp_codegen::scala_collections`]).
+//! of that collection (see [`fpp_scala`]).
 
 mod entries;
 mod symbols;
@@ -14,8 +14,9 @@ mod values;
 use crate::json::Json;
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::{Dictionary, SymbolInterface, Value};
-use fpp_codegen::scala_collections::{collection_order, string_hash};
 use fpp_core::Annotated;
+use fpp_scala::collections::collection_order;
+use fpp_scala::hash::string_hash;
 use num_bigint::BigInt;
 
 /// The size in bits of a `bool` in the dictionary.

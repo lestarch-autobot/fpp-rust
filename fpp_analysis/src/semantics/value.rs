@@ -2,7 +2,8 @@ use crate::semantics::{
     AbsType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
 };
 use fpp_ast::{FloatKind, IntegerKind};
-use fpp_codegen::scala_collections::{collection_order, string_hash};
+use fpp_scala::collections::collection_order;
+use fpp_scala::hash::string_hash;
 use indexmap::IndexMap;
 use num_bigint::BigInt;
 use num_integer::Integer;
