@@ -5,7 +5,7 @@ use crate::json::Json;
 use crate::json_hash::json_hash;
 use fpp_analysis::semantics::{Symbol, SymbolInterface, Type, Value};
 use fpp_ast::{AstNode, DefAliasType, DefArray, DefConstant, DefEnum, DefStruct, IntegerKind};
-use fpp_codegen::scala_collections::hash_set_order;
+use fpp_scala::collections::hash_set_order;
 
 impl DictionaryJsonEncoder<'_> {
     /// The array, enum, struct and alias type definitions of the dictionary.

@@ -3,6 +3,7 @@ members = [
     "fpp",
     "fpp_analysis",
     "fpp_codegen",
+    "fpp_scala",
     "fpp_cpp_writer",
     "fpp_dict_writer",
     "fpp_fpp_writer",

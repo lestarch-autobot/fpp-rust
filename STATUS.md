@@ -208,7 +208,7 @@ Reference behavior that looks wrong and is matched on purpose:
 - The packet-set checks (`channel is neither used nor marked as omitted`,
   `both used and marked omitted`) report the first failing channel in the
   iteration order of a Scala `Map`: insertion order up to four channels, hash
-  order above (`fpp_analysis::scala_collections`).
+  order above (`fpp_scala`).
 - `fpp-depend` reports a dependency file that includes a missing file as
   missing, and then does not list the files it includes.
 - The reference crashes on some inputs (stack overflow on deeply nested

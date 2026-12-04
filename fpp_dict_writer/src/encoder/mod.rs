@@ -14,8 +14,9 @@ mod values;
 use crate::json::Json;
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::{Dictionary, SymbolInterface, Value};
-use fpp_codegen::scala_collections::{collection_order, string_hash};
 use fpp_core::Annotated;
+use fpp_scala::collections::collection_order;
+use fpp_scala::hash::string_hash;
 
 /// The size in bits of a `bool` in the dictionary.
 const BOOL_SIZE: u32 = 8;

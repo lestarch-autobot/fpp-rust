@@ -13,8 +13,9 @@ use crate::utils::{
 use fpp_analysis::semantics::{
     Dictionary, Symbol, TlmChannelEntry, TlmChannelId, TlmPacket, TlmPacketId, TlmPacketSet,
 };
-use fpp_codegen::scala_collections::{big_int_hash, collection_order};
 use fpp_codegen::{Line, add_blank_postfix, add_blank_prefix, line, lines};
+use fpp_scala::collections::collection_order;
+use fpp_scala::hash::big_int_hash;
 
 /// What the generators of one telemetry packet set share.
 struct Context<'s, 'a> {

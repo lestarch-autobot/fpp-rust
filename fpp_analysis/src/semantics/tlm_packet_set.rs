@@ -158,7 +158,8 @@ impl TlmPacketSet {
             |id: &TlmChannelId| used_id_set.contains(id) && self.omitted_id_set.contains(id);
         // The reference checks the channels in the order of a Scala map
         let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().copied().collect();
-        let ids = crate::scala_collections::map_key_order(&ids);
+        let ids =
+            fpp_scala::collections::collection_order(ids, |id| fpp_scala::hash::big_int_hash(*id));
         let Some(first_id) = ids
             .iter()
             .find(|id| !is_used_or_omitted(id) || is_used_and_omitted(id))

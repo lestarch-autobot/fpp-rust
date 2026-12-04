@@ -14,7 +14,6 @@
 
 mod analysis;
 mod errors;
-mod scala_collections;
 pub mod used_symbols;
 pub use used_symbols::UsedSymbols;
 

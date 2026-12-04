@@ -184,7 +184,7 @@ file:
 | `topology::tlm_packet_set` | `TlmPacketSetCppWriter` | The files `<Name>TlmPacketsAc.{hpp,cpp}` of a telemetry packet set. |
 
 Where the reference iterates over a Scala hash set or hash map, the generator
-reproduces the order with `fpp_codegen::scala_collections` (the hash functions
+reproduces the order with `fpp_scala` (the hash functions
 and the traversal order of the Scala immutable collections).
 
 Rules: a generator never writes to a file itself and never formats
@@ -232,7 +232,7 @@ libraries behind the Scala writer, not just the encoder:
 - Type definitions and constants are Scala immutable sets of JSON values, and
   the reference prints them in the iteration order of that set. The set
   derives from the hash set of used symbols, so it is a CHAMP `HashSet`
-  whatever its size. `fpp_codegen::scala_collections` ports the hashes (MurmurHash3,
+  whatever its size. `fpp_scala` ports the hashes (MurmurHash3,
   `String.hashCode`, `BigInteger.hashCode`) and the iteration order of the
   CHAMP `HashSet` and of `Set1`..`Set4` (used where the reference builds a
   small set or map directly); `json_hash` ports the Circe `Json` hash codes.
@@ -324,7 +324,7 @@ error: cannot convert [2] Integer to array B
   the same diagnostics.
 - Where the reference iterates over an unordered Scala `Map`, the order of the
   Scala standard library decides which error comes first.
-  `fpp_analysis::scala_collections` reproduces that order where it is
+  `fpp_scala` reproduces that order where it is
   observable.
 
 ## Analysis API for the tools and generators
