@@ -205,8 +205,9 @@ and the names of everything generated for them).
 | --- | --- | --- |
 | `component` (`mod.rs`) | `ComponentCppWriter` | `write`: the base class `<C>ComponentAc.{hpp,cpp}`; `write_port_connections` (shared with the tester base); `for_each_component` |
 | `dispatch` | `ComponentCppWriter` (dispatch part) | `doDispatch` and `dispatchCurrentMessages` of a queued or active component |
-| `utils`, `port_types`, `names`, `members` | `ComponentCppWriterUtils` | the data of a component shared by its writers; types, parameters and return types of its ports; generated names; constructors of class members |
-| `internal_error` | `InternalError` (`util/Error.scala`) | `internal_error` stops on a broken analysis invariant; the entry points run in `catching`, so the tool reports `internal error: ...` with status 1 and never panics |
+| `utils` (`utils::accessors`, `utils::messages`, `utils::helpers`), `port_types`, `names`, `members` | `ComponentCppWriterUtils` | the data of a component shared by its writers (`utils`); its lookups and type names (`accessors`); event formats, queue-full behavior and message sending (`messages`); free helper functions (`helpers`); types, parameters and return types of its ports; generated names; constructors of class members |
+| `internal_error` | `InternalError` (`util/Error.scala`) | `internal_error` stops on a broken analysis invariant; the entry points run in `catching`, so the tool reports `internal error: ...` with status 1 and never panics; this needs unwinding, so the crate does not compile with `panic = "abort"` (rationale in the module) |
+| `fixture` (tests only) | | analyzes an inline model and hands its component to a unit test |
 | `ports`, `input_ports`, `output_ports`, `internal_port` | `ComponentPorts`, `ComponentInputPorts`, `ComponentOutputPorts`, `ComponentInternalPort` | port getters, connectors, handlers, handler bases, invokers, hooks, variables |
 | `commands`, `events`, `telemetry`, `parameters`, `data_products` | `ComponentCommands`, ... | the members for each dictionary element kind |
 | `state_machines`, `internal_state_machines`, `external_state_machines` | `ComponentStateMachines`, ... | state machine instances inside a component |

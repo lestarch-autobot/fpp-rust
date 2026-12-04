@@ -7,11 +7,11 @@
 #ifndef GuardedProductRecvComponentAc_HPP
 #define GuardedProductRecvComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Dp/DpRequestPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpResponsePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpSendPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Time/TimePortAc.hpp"
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpRequestPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpResponsePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpSendPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Time/TimePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/Dp/DpContainer.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"

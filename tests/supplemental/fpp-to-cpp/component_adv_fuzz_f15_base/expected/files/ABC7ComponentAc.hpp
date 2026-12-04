@@ -9,12 +9,12 @@
 
 #include <atomic>
 
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Log/LogPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Log/LogTextPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Time/TimePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Svc/Sched/SchedPortAc.hpp"
 #include "[ local path prefix ]/AAUAliasAc.hpp"
 #include "[ local path prefix ]/P0PortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Log/LogPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Log/LogTextPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Time/TimePortAc.hpp"
-#include "[ local path prefix ]/fprime/Svc/Sched/SchedPortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #include "Fw/Log/LogString.hpp"

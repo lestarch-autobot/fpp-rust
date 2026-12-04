@@ -7,7 +7,7 @@
 #ifndef NComponentAc_HPP
 #define NComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Dp/DpGetPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpGetPortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #if !FW_DIRECT_PORT_CALLS

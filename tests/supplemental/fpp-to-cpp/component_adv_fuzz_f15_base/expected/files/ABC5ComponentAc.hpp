@@ -9,6 +9,12 @@
 
 #include <atomic>
 
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Log/LogPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Log/LogTextPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Time/TimePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Tlm/TlmPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Svc/Sched/SchedPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "[ local path prefix ]/AEAliasAc.hpp"
 #include "[ local path prefix ]/ASAliasAc.hpp"
 #include "[ local path prefix ]/AStrAliasAc.hpp"
@@ -18,12 +24,6 @@
 #include "[ local path prefix ]/PRefPortAc.hpp"
 #include "[ local path prefix ]/RSPortAc.hpp"
 #include "[ local path prefix ]/RStrPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Log/LogPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Log/LogTextPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Time/TimePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Tlm/TlmPortAc.hpp"
-#include "[ local path prefix ]/fprime/Svc/Sched/SchedPortAc.hpp"
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #include "Fw/Log/LogString.hpp"

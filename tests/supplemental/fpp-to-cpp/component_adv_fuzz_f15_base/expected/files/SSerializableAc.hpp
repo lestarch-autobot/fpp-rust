@@ -7,8 +7,8 @@
 #ifndef T_SSerializableAc_HPP
 #define T_SSerializableAc_HPP
 
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "[ local path prefix ]/EEnumAc.hpp"
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #include "Fw/Types/ExternalString.hpp"
 #include "Fw/Types/Serializable.hpp"
