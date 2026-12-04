@@ -22,7 +22,7 @@ else java=java
 fi
 unset JDK_JAVA_OPTIONS
 exec "\$java" --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED \\
-  -jar "\$(dirname "\$0")/fpp.jar" $2 "\$@"
+  -jar "$(cd "$(dirname "$1")" && pwd)/fpp.jar" $2 "\$@"
 WRAPPER
   chmod +x "$1"
 }

@@ -29,8 +29,9 @@ cargo build --release -p fpp && python3 scripts/conformance.py
 `scripts/conformance.py` runs the test scripts of the reference
 (`reference/fpp/compiler/tools/*/test/**/run`) exactly as written, with
 `compiler/bin` pointing at our binaries, in a scratch copy under
-`target/conformance`. It prints passed/total per tool and fails if a test
-listed in `conformance/baseline.txt` no longer passes.
+`target/conformance`, then the supplemental tests. It prints the tests passed
+per tool and fails unless the passing tests are exactly those listed in
+`conformance/baseline.txt`.
 
 ```sh
 python3 scripts/conformance.py                    # everything (a few seconds)
@@ -38,12 +39,22 @@ python3 scripts/conformance.py --tool fpp-check   # one tool
 python3 scripts/conformance.py --update-baseline  # after making more tests pass
 ```
 
+The files in `conformance/` make the numbers a ratchet (CI enforces each):
+
+| File | Content | Rule |
+| --- | --- | --- |
+| `manifest.txt` | every test of the reference suites | a test that reports no result (its suite died) has failed; regenerated from a run of the reference tools, which must pass all of them |
+| `baseline.txt` | the tests that pass | a regression fails, a pass that is not recorded fails, and a PR may not remove a test that the base branch lists |
+| `vacuous.txt` | tests that a tool doing nothing passes (`scripts/vacuous.py`) | counted apart from the real passes; a test that no tool can fail is not in the baseline |
+| `summary.txt` | the pass matrix | must match the run; quote it instead of copying numbers |
+
+- When your change makes more tests pass, run `--update-baseline` and commit
+  `conformance/baseline.txt` and `conformance/summary.txt`. The command
+  refuses to drop a test; a test that is not in the baseline is a known
+  failure.
 - The status of every test is in `target/conformance/results.txt`; the diff of
   a failing test is next to the test in the scratch copy, e.g.
   `target/conformance/fpp/compiler/tools/fpp-check/test/array/default_error.diff.txt`.
-- When your change makes more tests pass, run `--update-baseline` and commit
-  `conformance/baseline.txt` together with the new numbers in `STATUS.md`. The
-  baseline only grows: never remove a test from it.
 - Never edit the reference tests or their expected output, and never
   special-case a test input. If the reference looks wrong, match it and say so
   in `STATUS.md`.
@@ -75,7 +86,7 @@ python3 scripts/supplemental.py                    # run them against target/rel
 `scripts/conformance.py` runs the supplemental tests after the reference
 suites, reports them in a separate table, and ratchets them through the same
 baseline (ids start with `supplemental/`). A supplemental test may be committed
-before the Rust tool passes it; it then simply is not in the baseline yet.
+before the Rust tool passes it; it then is not in the baseline: a known failure.
 After moving the reference pin, run `--update` for all tests and review the
 diff.
 
