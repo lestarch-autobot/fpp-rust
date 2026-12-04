@@ -139,7 +139,8 @@ jobs:
   # Publish every package on a GitHub release
   publish:
     name: Publish ${{ matrix.package.name }}
-    if: github.event_name == 'release'
+    # Publishing under the fpp-tools names is for the upstream repository only.
+    if: github.repository == 'fprime-community/fpp-tools' && github.event_name == 'release'
     needs: [ wheels, sdist ]
     runs-on: ubuntu-latest
     permissions:

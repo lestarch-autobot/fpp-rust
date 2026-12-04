@@ -64,7 +64,8 @@ jobs:
   # published; the version is derived automatically from the release tag.
   publish:
     name: Publish to Marketplace
-    if: github.event_name == 'release'
+    # Publishing under the fpp-tools names is for the upstream repository only.
+    if: github.repository == 'fprime-community/fpp-tools' && github.event_name == 'release'
     needs: [ build-test ]
     runs-on: ubuntu-latest
     permissions:

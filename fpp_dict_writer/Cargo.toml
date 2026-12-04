@@ -3,7 +3,7 @@ name = "fpp_dict_writer"
 description = "The FPP JSON dictionary generator (fpp-to-dict)"
 
 version.workspace = true
-authors.workspace = true
+authors = ["The fpp-rust contributors"]
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

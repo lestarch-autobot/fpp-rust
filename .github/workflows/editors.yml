@@ -13,6 +13,8 @@ on:
       - "editors/emacs/**"
       - ".github/workflows/editors.yml"
   release:
+    # Publishing under the fpp-tools names is for the upstream repository only.
+    if: github.repository == 'fprime-community/fpp-tools'
     types: [ published ]
   workflow_dispatch:
 
