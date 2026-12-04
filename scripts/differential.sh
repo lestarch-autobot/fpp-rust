@@ -16,8 +16,9 @@
 # the copy is replaced by the path of the current directory in the
 # output, so absolute paths in error messages compare equal. An absolute
 # path in the arguments must be below the current directory; it is
-# redirected to the copy. A path outside it would be shared by both runs
-# and could not be compared, so it is a usage error.
+# redirected to the copy. A path outside it (absolute, or relative with
+# `..`) would be shared by both runs and could not be compared, so it is
+# a usage error. Symbolic links are copied and compared as links.
 #
 # Exit status: 0 if the implementations agree, 1 if they differ, 2 on a
 # usage or setup error. With -k the two run directories are kept.
@@ -67,6 +68,16 @@ do
     esac
   done
 done
+# A relative path that leaves the current directory leaves the copy too.
+for arg in "$@"
+do
+  if printf '%s\n' "$arg" | tr '=:,' '\n\n\n' | grep -q -e '^\.\.$' -e '^\.\./' -e '/\.\./' -e '/\.\.$'
+  then
+    echo "error: $arg leaves the current directory: the files written there cannot be compared" 1>&2
+    exit 2
+  fi
+done
+
 work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential.XXXXXX")
 work=$(cd "$work" && pwd -P)
 cat > "$work/stdin"
@@ -79,7 +90,7 @@ run()
   bin=$2
   shift 2
   mkdir -p "$work/$name/files"
-  if ! cp -R "$here/." "$work/$name/files"
+  if ! cp -R -P "$here/." "$work/$name/files"
   then
     echo "error: cannot copy $here" 1>&2
     rm -rf "$work"
@@ -103,7 +114,7 @@ run()
 run reference "$reference_bin" "$@"
 run rust "$rust_bin" "$@"
 
-if diff -r "$work/reference" "$work/rust"
+if diff -r --no-dereference "$work/reference" "$work/rust"
 then
   echo "IDENTICAL: $tool (exit status $(cat "$work/rust/status"))"
   status=0

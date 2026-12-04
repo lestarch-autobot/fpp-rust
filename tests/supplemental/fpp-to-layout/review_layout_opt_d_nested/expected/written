@@ -1,0 +1,15 @@
+755 a/
+755 a/b/
+755 a/b/c/
+755 a/b/c/A_Deep_Er_TopLayout/
+644 a/b/c/A_Deep_Er_TopLayout/Only_Here.txt
+644 a/b/c/A_Deep_Er_TopLayout/Zeta.txt
+644 a/b/c/A_Deep_Er_TopLayout/_under.txt
+644 a/b/c/A_Deep_Er_TopLayout/alpha.txt
+755 a/b/c/A_LeafLayout/
+644 a/b/c/A_LeafLayout/Zeta.txt
+644 a/b/c/A_LeafLayout/alpha.txt
+755 a/b/c/A_MidLayout/
+644 a/b/c/A_MidLayout/Zeta.txt
+644 a/b/c/A_MidLayout/_under.txt
+644 a/b/c/A_MidLayout/alpha.txt

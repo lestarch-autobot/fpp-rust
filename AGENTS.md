@@ -72,7 +72,8 @@ tests/supplemental/<tool>/<test>/
   args        arguments of the tool, split as a shell would (optional)
   stdin       standard input (optional)
   *.fpp ...   input files
-  expected/   generated: stdout, stderr, status, files/ (files the tool wrote)
+  expected/   generated: stdout, stderr, status, files/ (files the tool wrote),
+              written (permissions and paths of what it created or wrote to)
 tests/supplemental/REFERENCE_COMMIT   the nasa/fpp commit that generated expected/
 ```
 
