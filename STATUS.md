@@ -168,6 +168,15 @@ Notes on the numbers:
 - In `serializedSize` of a struct, the loop over a member array of strings,
   arrays or structs is indented as text rather than through the line writer.
 
+Analysis (covered by `fpp-to-cpp/c1_float_arith` and `fpp-check/c1_float_arith`):
+
+- An integer combined with a floating-point number is computed in single
+  precision in two of three cases, although the result is an `F64`: with the
+  integer on the left, the integer and the result are rounded to `F32`; with a
+  primitive integer (not a literal) on the right, the result is. So
+  `1 + 0.1` is `1.100000023841858`, `0.1 + 1` is `1.1`, and
+  `16777217 + 0.0` is `1.6777216E7`.
+
 ## Gaps of the fpp-tools crates versus the reference
 
 Found while wiring `fpp-check` and `fpp-syntax`; each is work for the unit

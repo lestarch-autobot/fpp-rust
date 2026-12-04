@@ -1192,6 +1192,7 @@ supplemental/fpp-check/adv_unu_cudu_fpp
 supplemental/fpp-check/adv_uout_txt_ok_fpp
 supplemental/fpp-check/adv_x_long_help
 supplemental/fpp-check/adv_x_y
+supplemental/fpp-check/c1_float_arith
 supplemental/fpp-check/duplicate_constant
 supplemental/fpp-check/help
 supplemental/fpp-check/include_after_unicode
@@ -1387,6 +1388,8 @@ supplemental/fpp-to-cpp/adv_u_t_a_u
 supplemental/fpp-to-cpp/alias_kinds
 supplemental/fpp-to-cpp/array_misc
 supplemental/fpp-to-cpp/array_struct_default
+supplemental/fpp-to-cpp/c1_float_arith
+supplemental/fpp-to-cpp/c1_floats
 supplemental/fpp-to-cpp/component_impl_duplicate
 supplemental/fpp-to-cpp/component_test_impl_duplicate
 supplemental/fpp-to-cpp/component_unit_test_auto_helpers
