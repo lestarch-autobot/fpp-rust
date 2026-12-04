@@ -1,0 +1,110 @@
+//! Deep and long input (finding 4 of the external review of unit F): the
+//! lossless parser accepts exactly the nesting that the compiler parser
+//! accepts, reports deeper input as one error, and takes linear time and
+//! memory on an expression of many operators.
+
+use fpp_lsp_parser::{TopEntryPoint, parse};
+
+/// Counts the diagnostics that `fpp_parser` reports.
+struct CountingEmitter<'a>(&'a mut usize);
+
+impl fpp_core::DiagnosticEmitter for CountingEmitter<'_> {
+    fn emit(&mut self, _: fpp_core::DiagnosticData) {
+        *self.0 += 1;
+    }
+}
+
+/// Whether `fpp_parser` parses `text` as a translation unit without error.
+fn compiler_parser_accepts(text: &str) -> bool {
+    let mut errors = 0;
+    let mut ctx = fpp_core::CompilerContext::new(CountingEmitter(&mut errors));
+    fpp_core::run(&mut ctx, || {
+        let src = fpp_core::SourceFile::new("input.fpp", text.to_string());
+        fpp_parser::parse(src, |p| p.trans_unit(), None);
+    });
+    drop(ctx);
+    errors == 0
+}
+
+/// The messages of the errors that `fpp_lsp_parser` reports on `text`.
+fn lossless_parser_errors(text: &str) -> Vec<String> {
+    let parse = parse(text, TopEntryPoint::Module);
+    parse.errors().iter().map(ToString::to_string).collect()
+}
+
+/// The constructs that contain themselves, nested `depth` deep.
+fn nested(depth: usize) -> Vec<(&'static str, String)> {
+    let wrap = |open: &str, inner: &str, close: &str| {
+        format!("{}{inner}{}", open.repeat(depth), close.repeat(depth))
+    };
+    vec![
+        (
+            "parentheses",
+            format!("constant a = {}", wrap("(", "1", ")")),
+        ),
+        ("arrays", format!("constant a = {}", wrap("[", "1", "]"))),
+        ("structs", format!("constant a = {}", wrap("{x=", "1", "}"))),
+        ("members", format!("constant a = {}", wrap("(", "b", ").c"))),
+        ("modules", wrap("module M {\n", "", "}\n")),
+        (
+            "states",
+            format!("state machine S {{\n{}}}", wrap("state T {\n", "", "}\n")),
+        ),
+    ]
+}
+
+/// The two parsers accept the same depths, and the lossless parser reports
+/// the first depth that is too deep as one error.
+#[test]
+fn both_parsers_have_the_same_nesting_limit() {
+    fpp_core::stack::with_large_stack(|| {
+        let mut rejected = 0;
+        for depth in 250..260 {
+            for (construct, text) in nested(depth) {
+                let errors = lossless_parser_errors(&text);
+                assert_eq!(
+                    compiler_parser_accepts(&text),
+                    errors.is_empty(),
+                    "{construct} nested {depth} deep: {errors:?}"
+                );
+                if !errors.is_empty() {
+                    assert_eq!(errors, ["nesting too deep"], "{construct} at {depth}");
+                    rejected += 1;
+                }
+            }
+        }
+        assert!(rejected > 0, "the limit is not between 250 and 260");
+    })
+    .unwrap();
+}
+
+/// Input far beyond the limit is rejected, not a stack overflow.
+#[test]
+fn very_deep_input_is_one_error() {
+    fpp_core::stack::with_large_stack(|| {
+        for (construct, text) in nested(20_000) {
+            assert_eq!(
+                lossless_parser_errors(&text),
+                ["nesting too deep"],
+                "{construct}"
+            );
+            assert!(!compiler_parser_accepts(&text), "{construct}");
+        }
+    })
+    .unwrap();
+}
+
+/// A sum of many terms nests as deep as it is long, since the operators
+/// associate to the left; so does a long array. Both parsers accept them.
+#[test]
+fn long_expressions_are_accepted() {
+    fpp_core::stack::with_large_stack(|| {
+        let sum = format!("constant a = {}1\n", "1 + ".repeat(100_000));
+        let array = format!("constant a = [{}1]\n", "1, ".repeat(100_000));
+        for text in [sum, array] {
+            assert_eq!(lossless_parser_errors(&text), [] as [&str; 0]);
+            assert!(compiler_parser_accepts(&text));
+        }
+    })
+    .unwrap();
+}

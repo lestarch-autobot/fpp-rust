@@ -105,7 +105,14 @@ struct Args {
     file: Option<String>,
 }
 
+/// The tool recurses over its input, so it runs on a large stack.
 fn main() {
+    if let Err(panic) = fpp_core::stack::with_large_stack(run) {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+fn run() {
     let args = Args::parse();
 
     let src_text = match &args.file {

@@ -45,14 +45,23 @@ fn run() -> Result<(), String> {
         .map_err(|e| format!("failed to read stdin: {e}"))?;
 
     let out = parse(&src, entry);
-    print!("{}", out.debug_dump());
-    io::stdout().flush().ok();
+    // Written as it is formatted: the dump of a deep tree is far larger than
+    // the tree (the indentation grows with the depth).
+    let mut stdout = io::BufWriter::new(io::stdout().lock());
+    out.write_debug_dump(&mut stdout)
+        .and_then(|()| stdout.flush())
+        .map_err(|e| format!("failed to write the tree: {e}"))?;
 
     Ok(())
 }
 
 fn main() -> ExitCode {
-    match run() {
+    // The parser and the dump recurse over the input
+    let result = match fpp_core::stack::with_large_stack(run) {
+        Ok(result) => result,
+        Err(panic) => std::panic::resume_unwind(panic),
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             let _ = writeln!(io::stderr(), "error: {err}");

@@ -184,16 +184,18 @@ fn emit_break(
 
 /// Whether `x` (rendered flat) plus the continuation `rest` fits on the line.
 fn fits(mut rem: isize, x: &Doc, rest: &[(i32, Mode, &Doc)]) -> bool {
-    let mut work: Vec<(Mode, &Doc)> = Vec::with_capacity(rest.len() + 1);
-    for (_, m, d) in rest.iter() {
-        work.push((*m, d));
-    }
-    work.push((Mode::Flat, x));
+    // The continuation is read from the top of `rest` only as far as needed:
+    // copying it would make a document of nested groups quadratic.
+    let mut rest = rest.iter().rev();
+    let mut work: Vec<(Mode, &Doc)> = vec![(Mode::Flat, x)];
 
     while rem >= 0 {
         let (m, d) = match work.pop() {
             Some(v) => v,
-            None => return true,
+            None => match rest.next() {
+                Some((_, m, d)) => (*m, *d),
+                None => return true,
+            },
         };
         match d {
             Doc::Nil => {}

@@ -218,8 +218,16 @@ fn run_off_gil(
     inputs: Vec<UnitInput>,
     depth: Depth,
 ) -> PyResult<(ModelData, Vec<OwnedDiagnostic>)> {
-    py.detach(move || catch_unwind(AssertUnwindSafe(move || run_pipeline(inputs, depth))))
-        .map_err(|_| PyRuntimeError::new_err("internal FPP compiler panic"))
+    // On a large stack, like the command-line tools: the parser and the
+    // analysis recurse over the model, and a stack overflow kills the
+    // interpreter.
+    py.detach(move || {
+        fpp_core::stack::with_large_stack(move || {
+            catch_unwind(AssertUnwindSafe(move || run_pipeline(inputs, depth)))
+        })
+    })
+    .and_then(|result| result)
+    .map_err(|_| PyRuntimeError::new_err("internal FPP compiler panic"))
 }
 
 /// Parse FPP sources into a syntax tree, without semantic analysis.

@@ -2,6 +2,10 @@ use super::*;
 use crate::parser::CompletedMarker;
 
 pub(super) fn expr(p: &mut Parser) {
+    p.nested(shift_expr)
+}
+
+fn shift_expr(p: &mut Parser) {
     let m = p.start();
     let mut lhs = match expr_shift_operand(p) {
         None => {

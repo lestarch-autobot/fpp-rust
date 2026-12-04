@@ -159,3 +159,37 @@ fmt_test!(
 fn component_inner() {
     run_test("component-inner", TopEntryPoint::Component);
 }
+
+/// A sum of many terms is formatted in linear time (finding 4 of the external
+/// review of unit F: 20,000 terms overflowed the stack, then took 44 s).
+#[test]
+fn long_sum() {
+    let text = format!("constant a = {}1\n", "1 + ".repeat(100_000));
+    let started = std::time::Instant::now();
+    fpp_core::stack::with_large_stack(|| {
+        let formatted = format_src(&text, TopEntryPoint::Module, FormatOptions::default()).unwrap();
+        assert_eq!(formatted.matches('+').count(), 100_000);
+        let reformatted =
+            format_src(&formatted, TopEntryPoint::Module, FormatOptions::default()).unwrap();
+        assert!(formatted == reformatted, "formatting is not idempotent");
+    })
+    .unwrap();
+    assert!(started.elapsed() < std::time::Duration::from_secs(60));
+}
+
+/// Input nested deeper than the parsers accept is a syntax error.
+#[test]
+fn deep_nesting_is_a_syntax_error() {
+    let text = format!(
+        "constant a = {}1{}\n",
+        "(".repeat(20_000),
+        ")".repeat(20_000)
+    );
+    let error = fpp_core::stack::with_large_stack(|| {
+        format_src(&text, TopEntryPoint::Module, FormatOptions::default())
+            .unwrap_err()
+            .to_string()
+    })
+    .unwrap();
+    assert_eq!(error, "Parse errors: nesting too deep, ");
+}

@@ -157,7 +157,14 @@ fn apply_unit(
     }
 }
 
+/// The tool recurses over its input, so it runs on a large stack.
 fn main() {
+    if let Err(panic) = fpp_core::stack::with_large_stack(run) {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+fn run() {
     let args = Args::parse();
 
     // An explicit `--entry` wins; otherwise default to `Module`, which is
