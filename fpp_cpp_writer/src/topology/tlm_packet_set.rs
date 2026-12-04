@@ -124,18 +124,17 @@ impl Context<'_, '_> {
     }
 
     fn get_cpp_includes_member(&self, symbol_headers: Vec<String>) -> Member {
-        let mut standard_headers = vec![
-            "Fw/Types/Assert.hpp".to_string(),
-            "Fw/Types/StringBase.hpp".to_string(),
-            "Fw/Time/Time.hpp".to_string(),
-            self.s
+        let mut headers: Vec<String> = [
+            "Fw/Types/Assert.hpp",
+            "Fw/Types/StringBase.hpp",
+            "Fw/Time/Time.hpp",
+            &self
+                .s
                 .get_include_path(self.topology_symbol, &self.file_name),
-        ];
-        standard_headers.sort();
-        let mut headers: Vec<String> = standard_headers
-            .iter()
-            .map(|header| header_string(header))
-            .collect();
+        ]
+        .into_iter()
+        .map(header_string)
+        .collect();
         headers.extend(symbol_headers);
         headers.sort();
         lines_member(
