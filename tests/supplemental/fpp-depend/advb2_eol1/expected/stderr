@@ -1,0 +1,5 @@
+fpp-depend
+[ local path prefix ]/m.fpp:3.0
+  constant a = 1
+^
+error: : expected

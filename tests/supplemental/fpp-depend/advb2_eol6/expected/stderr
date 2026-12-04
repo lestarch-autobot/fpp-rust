@@ -1,0 +1,5 @@
+fpp-depend
+[ local path prefix ]/m.fpp:2.4
+   param
+   ^
+error: expression expected
