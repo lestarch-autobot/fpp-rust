@@ -6,7 +6,7 @@ use crate::semantics::{
 };
 use fpp_ast::{SpecTlmPacketSet, TlmPacketMember, TlmPacketSetMember};
 use fpp_core::{Span, Spanned};
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
 use std::sync::Arc;
 
@@ -19,8 +19,8 @@ pub struct TlmPacketSet {
     pub packet_map: IndexMap<TlmPacketId, TlmPacket, FxBuildHasher>,
     /// The next default packet ID
     pub default_packet_id: TlmPacketId,
-    /// The set of omitted channel IDs
-    pub omitted_id_set: HashSet<TlmChannelId>,
+    /// The set of omitted channel IDs, in the order of the omitted list
+    pub omitted_id_set: IndexSet<TlmChannelId, FxBuildHasher>,
     /// The map from each omitted channel ID to a location where the channel is
     /// marked as omitted. If the channel appears more than once in the omitted
     /// list in the source model, the map contains the last location.
@@ -34,7 +34,7 @@ impl TlmPacketSet {
             node,
             packet_map: IndexMap::default(),
             default_packet_id: 0,
-            omitted_id_set: HashSet::default(),
+            omitted_id_set: IndexSet::default(),
             omitted_location_map: HashMap::default(),
         }
     }
@@ -164,7 +164,11 @@ impl TlmPacketSet {
             return Ok(());
         };
         if !is_used_or_omitted(first_id) {
-            let covered_id_set = used_id_set.union(&self.omitted_id_set).copied().collect();
+            let covered_id_set = used_id_set
+                .iter()
+                .chain(&self.omitted_id_set)
+                .copied()
+                .collect();
             return Err(SemanticError::TlmPacketSetChannelsNotCovered {
                 loc: self.get_loc(),
                 name: self.get_name().to_string(),

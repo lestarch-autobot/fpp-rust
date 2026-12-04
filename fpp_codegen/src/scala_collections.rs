@@ -1,6 +1,6 @@
 //! Hash codes and hash-collection iteration order of the Scala runtime.
 //!
-//! The Scala implementation keeps parts of a dictionary in immutable hash
+//! The Scala implementation keeps parts of its data in immutable hash
 //! sets and maps, and writes them in iteration order. That order is a pure
 //! function of the hash codes of the elements, so it is reproduced here: the
 //! hash functions of `scala.util.hashing.MurmurHash3` and of the Java classes
@@ -185,5 +185,38 @@ fn champ_order<T>(elements: Vec<(u32, T)>, shift: u32, ordered: &mut Vec<T>) {
     }
     for subnode in subnodes {
         champ_order(subnode, shift + BIT_PARTITION_SIZE, ordered);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_collections_keep_insertion_order() {
+        assert_eq!(collection_order(vec![3, 1, 2, 0], |i| *i), [3, 1, 2, 0]);
+    }
+
+    /// The order in which the reference lists the telemetry channels with
+    /// these identifiers (`TwoInstances_P1TlmPacketsAc.ref.cpp` of the
+    /// `fpp-to-cpp` topology tests).
+    #[test]
+    fn big_int_keys_iterate_in_hash_order() {
+        let ids: Vec<i128> = (0x100..0x106).chain(0x200..0x206).collect();
+        let ordered = collection_order(ids, |id| big_int_hash(*id));
+        let position = |id: i128| ordered.iter().position(|other| *other == id);
+        assert!(position(0x200) < position(0x100));
+        assert!(position(0x101) < position(0x201));
+        assert!(position(0x202) < position(0x102));
+        assert!(position(0x203) < position(0x103));
+        assert!(position(0x104) < position(0x204));
+        assert!(position(0x105) < position(0x205));
+    }
+
+    #[test]
+    fn big_int_hash_follows_the_width_of_the_value() {
+        assert_eq!(big_int_hash(-7), -7);
+        assert_eq!(big_int_hash(1 << 32), 1);
+        assert_eq!(big_int_hash(1 << 64), 31 * 31);
     }
 }

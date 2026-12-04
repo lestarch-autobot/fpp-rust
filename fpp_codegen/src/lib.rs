@@ -9,6 +9,7 @@
 
 mod line;
 mod line_utils;
+pub mod scala_collections;
 
 pub use line::{IndentMode, Line};
 pub use line_utils::*;
