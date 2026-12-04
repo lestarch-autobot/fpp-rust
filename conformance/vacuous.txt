@@ -213,6 +213,9 @@ supplemental/fpp-check/adv_dash_stdin_ok silent
 supplemental/fpp-check/adv_empty_fpp silent
 supplemental/fpp-check/adv_no_arguments_stdin_ok silent
 supplemental/fpp-check/adv_topo_fpp silent
+supplemental/fpp-check/advb_pair_module_system silent
+supplemental/fpp-check/advb_pair_system_module silent
+supplemental/fpp-check/advb_sys_6 silent
 supplemental/fpp-check/stdin_ok silent
 supplemental/fpp-filenames/adv2_long_template_eq_x silent
 supplemental/fpp-filenames/adv2_t_eq_1 silent

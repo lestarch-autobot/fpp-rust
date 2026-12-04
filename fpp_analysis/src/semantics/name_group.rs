@@ -19,15 +19,15 @@ pub enum NameGroup {
 impl NameGroup {
     /// The name groups that a module definition resides in, in the order that
     /// a module symbol is entered into them. These are the name groups of the
-    /// FPP spec (Scoping of Names, Name Groups); no definition resides in the
-    /// topology name group.
-    pub const GROUPS: [NameGroup; 9] = [
+    /// FPP spec (Scoping of Names, Name Groups), as in `NameGroup.groups` of
+    /// the reference: a module is in neither the topology nor the system name
+    /// group, so a module and a system may share a name.
+    pub const GROUPS: [NameGroup; 8] = [
         NameGroup::Component,
         NameGroup::Port,
         NameGroup::StateMachine,
         NameGroup::PortInterfaceInstance,
         NameGroup::PortInterface,
-        NameGroup::System,
         NameGroup::Template,
         NameGroup::Type,
         NameGroup::Value,
