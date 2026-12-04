@@ -60,7 +60,7 @@ in the workflow):
 
 | Check | Command |
 | --- | --- |
-| The lossless parser of the editor tools and the compiler parser accept and reject the same files (reference suites and F Prime) | `cargo test -p fpp_lsp_parser --test corpus_parity -- --ignored` |
+| The lossless parser of the editor tools and the compiler parser accept and reject the same texts and build the same expression trees (reference suites, F Prime, and random edits of each file) | `cargo test -p fpp_lsp_parser --test corpus_parity -- --ignored` |
 | Language server over LSP stdio: diagnostics equal to `fpp-check` (clean model and injected errors), hover, definition, references, completion, formatting equal to `fpp-format` | `python3 scripts/lsp-smoke.py --fprime <fprime>` |
 | Diagrams of every topology, component and state machine | `python3 scripts/diagram-smoke.py --fprime <fprime>` |
 | Python bindings | `cd fpp_python && pytest tests` |

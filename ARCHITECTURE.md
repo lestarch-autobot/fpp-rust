@@ -32,12 +32,31 @@ of these crates to change its behavior for one consumer.
                   (editors/)                          fpp (the tools)
 ```
 
-`fpp_lsp_parser` is the one exception inherited from fpp-tools: a lossless
-(comment- and whitespace-preserving) syntax tree on top of the shared
-`fpp_lexer`, which the formatter and the editor features need. It must accept
-the same language as `fpp_parser`: the test `fpp_lsp_parser/tests/corpus_parity.rs`
-parses every `.fpp` file of the reference checkout and of F Prime with both
-and fails if they disagree on whether a file has a syntax error.
+`fpp_lsp_parser` is the one exception inherited from fpp-tools: a second
+parser, on top of the shared `fpp_lexer`. It exists because the formatter and
+the editor features need what the compiler parser by design does not keep or
+do: a lossless tree (every comment, blank and line continuation in place), and
+a tree for the rest of a file after a syntax error, where the compiler parser
+reports the first error as the reference does and stops. Everything semantic
+in the language server (diagnostics, hover, definitions, references,
+completion candidates) comes from `fpp_parser` and `fpp_analysis`; the lossless
+tree is used for formatting, semantic tokens, document links and the syntactic
+context of the cursor.
+
+Two parsers of one language can drift apart, so their agreement is tested, not
+assumed (`fpp_lsp_parser/tests`):
+
+- `corpus_parity.rs`: on every `.fpp` file of the reference checkout and of
+  F Prime, and on ten random edits of each (about 14,000 texts, two thirds of
+  them invalid), both parsers agree on whether the text has a syntax error
+  and, if it has none, build the same expression trees: the same kind of node
+  over the same source range, which fixes precedence and associativity.
+- `tree_parity.rs`: the same comparison on every kind of expression and pair
+  of operators, without a checkout.
+- `nesting.rs`: both give up at the same nesting depth.
+
+After a syntax error the trees are not compared: recovery exists only in the
+lossless parser, and no compiler output depends on it.
 
 ## The pipeline
 
@@ -206,8 +225,9 @@ and the names of everything generated for them).
 | --- | --- | --- |
 | `component` (`mod.rs`) | `ComponentCppWriter` | `write`: the base class `<C>ComponentAc.{hpp,cpp}`; `write_port_connections` (shared with the tester base); `for_each_component` |
 | `dispatch` | `ComponentCppWriter` (dispatch part) | `doDispatch` and `dispatchCurrentMessages` of a queued or active component |
-| `utils`, `port_types`, `names`, `members` | `ComponentCppWriterUtils` | the data of a component shared by its writers; types, parameters and return types of its ports; generated names; constructors of class members |
-| `internal_error` | `InternalError` (`util/Error.scala`) | `internal_error` stops on a broken analysis invariant; the entry points run in `catching`, so the tool reports `internal error: ...` with status 1 and never panics |
+| `utils` (`utils::accessors`, `utils::messages`, `utils::helpers`), `port_types`, `names`, `members` | `ComponentCppWriterUtils` | the data of a component shared by its writers (`utils`); its lookups and type names (`accessors`); event formats, queue-full behavior and message sending (`messages`); free helper functions (`helpers`); types, parameters and return types of its ports; generated names; constructors of class members |
+| `internal_error` | `InternalError` (`util/Error.scala`) | `internal_error` stops on a broken analysis invariant; the entry points run in `catching`, so the tool reports `internal error: ...` with status 1 and never panics; this needs unwinding, so the crate does not compile with `panic = "abort"` (rationale in the module) |
+| `fixture` (tests only) | | analyzes an inline model and hands its component to a unit test |
 | `ports`, `input_ports`, `output_ports`, `internal_port` | `ComponentPorts`, `ComponentInputPorts`, `ComponentOutputPorts`, `ComponentInternalPort` | port getters, connectors, handlers, handler bases, invokers, hooks, variables |
 | `commands`, `events`, `telemetry`, `parameters`, `data_products` | `ComponentCommands`, ... | the members for each dictionary element kind |
 | `state_machines`, `internal_state_machines`, `external_state_machines` | `ComponentStateMachines`, ... | state machine instances inside a component |
@@ -287,11 +307,6 @@ error: cannot convert [2] Integer to array B
 
 - Library crates report errors as `fpp_core::Diagnostic`s (`.emit()`), and
   return `ControlFlow::Break` / `Err`. They never print and never exit.
-- A `panic!`, `expect` or `unreachable!` states an invariant of the
-  implementation; an error in the input is always a diagnostic. If an
-  invariant breaks, `fpp::main` (the panic hook) prints the tool name and
-  `internal error: <message> (<file>:<line>)` and the tool exits with status
-  1: no Rust backtrace reaches the user, and a wrong result is never written.
 - The **message** of a diagnostic is the reference text after `error: `
   (`Error.scala`). What the reference prints after that line are the child
   messages of the diagnostic. The kind of a child

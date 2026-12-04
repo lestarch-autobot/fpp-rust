@@ -402,6 +402,7 @@ dependencies = [
  "fpp_layout_writer",
  "fpp_parser",
  "fpp_scala",
+ "nix",
 ]
 
 [[package]]
@@ -556,6 +557,7 @@ name = "fpp_lsp_parser"
 version = "0.0.0"
 dependencies = [
  "drop_bomb",
+ "fpp_ast",
  "fpp_core",
  "fpp_lexer",
  "fpp_parser",

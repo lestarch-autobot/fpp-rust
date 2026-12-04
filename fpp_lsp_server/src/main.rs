@@ -105,6 +105,8 @@ fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
         Ok(it) => it,
         Err(e) => {
             if e.channel_is_disconnected() {
+                // The writer thread ends when the connection is gone
+                drop(connection);
                 io_threads.join()?;
             }
             return Err(e.into());
@@ -135,6 +137,7 @@ fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
 
     if let Err(e) = connection.initialize_finish(initialize_id, initialize_result) {
         if e.channel_is_disconnected() {
+            drop(connection);
             io_threads.join()?;
         }
         return Err(e.into());

@@ -7,11 +7,11 @@
 #ifndef FComponentAc_HPP
 #define FComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Cmd/CmdPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Cmd/CmdRegPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Cmd/CmdResponsePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpRequestPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpResponsePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Cmd/CmdPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Cmd/CmdRegPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Cmd/CmdResponsePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpRequestPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpResponsePortAc.hpp"
 #include "Fw/Cmd/CmdString.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"

@@ -7,7 +7,7 @@
 #ifndef Adv_AliasStrAliasAc_HPP
 #define Adv_AliasStrAliasAc_HPP
 
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/Types/String.hpp"
 
 namespace Adv {

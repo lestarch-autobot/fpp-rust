@@ -353,11 +353,10 @@ impl fpp_lsp_parser::Visitor for SemanticTokenVisitor {
             SyntaxKind::POST_ANNOTATION | SyntaxKind::PRE_ANNOTATION => {
                 SemanticTokenKind::Annotation
             }
-            // TODO(tumbar) Port all the tmLanguage tokens/highlights to LSP
-            // keyword if keyword.is_keyword() => SemanticTokenKind::Keyword,
+            // Keywords and strings are left to the grammar of the editor
+            // (tmLanguage), which colors them without waiting for the server
             SyntaxKind::COMMENT => SemanticTokenKind::Comment,
             SyntaxKind::LITERAL_FLOAT | SyntaxKind::LITERAL_INT => SemanticTokenKind::Number,
-            // SyntaxKind::LITERAL_STRING => SemanticTokenKind::String,
             _ => return,
         };
 
@@ -463,7 +462,8 @@ impl<'ast> Visitor<'ast> for SemanticUses<'ast> {
         ControlFlow::Continue(())
     }
 
-    // TODO(tumbar) We should add these to the analysis and mark these are true uses
+    // The analysis does not record these names in its use-def map, so they are
+    // marked here
 
     fn visit_tlm_channel_identifier(
         &self,

@@ -7,10 +7,10 @@
 #ifndef Adv_Sink_SMStateMachineAc_HPP
 #define Adv_Sink_SMStateMachineAc_HPP
 
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "[ local path prefix ]/SSerializableAc.hpp"
 #include "[ local path prefix ]/Sink_CEEnumAc.hpp"
 #include "[ local path prefix ]/Sink_SM_StateEnumAc.hpp"
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #include "Fw/Types/ExternalString.hpp"
 #include "Fw/Types/Serializable.hpp"

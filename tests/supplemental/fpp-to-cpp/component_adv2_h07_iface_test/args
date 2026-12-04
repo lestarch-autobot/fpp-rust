@@ -1,0 +1,1 @@
+-u -a -i $F/Fw/Buffer/Buffer.fpp,$F/Fw/Cmd/Cmd.fpp,$F/Fw/Dp/Dp.fpp,$F/Fw/Log/Log.fpp,$F/Fw/Prm/Prm.fpp,$F/Fw/Time/Time.fpp,$F/Fw/Tlm/Tlm.fpp,$F/Fw/Types/Types.fpp,$F/Platform/PlatformTypes.fpp,$F/Svc/Sched/Sched.fpp,$F/config/ComCfg.fpp,$F/config/DpCfg.fpp,$F/config/FpConfig.fpp,$F/config/FpConstants.fpp model.fpp

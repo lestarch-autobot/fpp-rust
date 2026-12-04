@@ -7,7 +7,7 @@
 #ifndef FComponentAc_HPP
 #define FComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Cmd/CmdResponsePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Cmd/CmdResponsePortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #if !FW_DIRECT_PORT_CALLS

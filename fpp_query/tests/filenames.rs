@@ -1,9 +1,16 @@
 //! `fpp-filenames`'s test suite.
 //!
-//! The models in `tests/filenames/*.fpp` and the reference outputs in
-//! `tests/filenames/*.ref.txt` are copied verbatim from the Scala compiler's
-//! `compiler/tools/fpp-filenames/test`, and the cases below mirror that suite's
-//! `run` script one for one.
+//! The models in `tests/filenames/*.fpp` and the reference outputs
+//! `include*.ref.txt` and `ok*.ref.txt` are copied verbatim from the Scala
+//! compiler's `compiler/tools/fpp-filenames/test`, and the cases below mirror
+//! that suite's `run` script one for one; `references_are_upstream` holds the
+//! copies to the reference.
+//!
+//! The exception is a model with a template expansion (`template.fpp`). There
+//! `fpp-filenames` omits the files of the definitions an expansion contributes,
+//! although `fpp-to-cpp` writes them. The presets list what `fpp-to-cpp` writes,
+//! so the expected names of those cases are this crate's own, in
+//! `expansion*.ref.txt`: names that the reference suite does not use.
 //!
 //! `FPP_UPDATE_REF=1 cargo test -p fpp_query --test filenames` rewrites the
 //! references.
@@ -213,35 +220,66 @@ fn ok_test_template_auto_helpers() {
 
 #[test]
 fn template() {
-    run_test(Mode::Autocode, "template", "template");
+    run_test(Mode::Autocode, "template", "expansion");
 }
 
 #[test]
 fn template_hand() {
-    run_test(Mode::Autocode, "template_hand", "template");
+    run_test(Mode::Autocode, "template_hand", "expansion");
 }
 
 #[test]
 fn template_expanded() {
-    run_test(Mode::AutocodeExpanded, "template", "template");
+    run_test(Mode::AutocodeExpanded, "template", "expansion");
 }
 
 #[test]
 fn template_template() {
-    run_test(Mode::Template, "template", "template_template");
+    run_test(Mode::Template, "template", "expansion_template");
 }
 
 #[test]
 fn template_hand_template() {
-    run_test(Mode::Template, "template_hand", "template_template");
+    run_test(Mode::Template, "template_hand", "expansion_template");
 }
 
 #[test]
 fn template_test() {
-    run_test(Mode::Test, "template", "template_test");
+    run_test(Mode::Test, "template", "expansion_test");
 }
 
 #[test]
 fn template_hand_test() {
-    run_test(Mode::Test, "template_hand", "template_test");
+    run_test(Mode::Test, "template_hand", "expansion_test");
+}
+
+/// Every expected output that has the name of a reference file is that file,
+/// unchanged. Skipped when the reference submodule is not checked out.
+#[test]
+fn references_are_upstream() {
+    let mut upstream = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    upstream.push("../reference/fpp/compiler/tools/fpp-filenames/test");
+    if !upstream.is_dir() {
+        return;
+    }
+    let mut compared = 0;
+    for entry in fs::read_dir(dir()).expect("the test directory is readable") {
+        let path = entry.expect("the test directory is readable").path();
+        let name = path.file_name().expect("an entry has a name");
+        if path.extension().is_some_and(|e| e == "txt") {
+            let expansion = name.to_string_lossy().starts_with("expansion");
+            let reference = fs::read(upstream.join(name));
+            assert_eq!(expansion, reference.is_err(), "{}", path.display());
+            if let Ok(reference) = reference {
+                assert_eq!(
+                    reference,
+                    fs::read(&path).expect("readable"),
+                    "{}",
+                    path.display()
+                );
+                compared += 1;
+            }
+        }
+    }
+    assert_eq!(compared, 12);
 }

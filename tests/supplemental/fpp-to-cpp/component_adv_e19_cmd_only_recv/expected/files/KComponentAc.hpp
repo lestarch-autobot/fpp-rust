@@ -7,7 +7,7 @@
 #ifndef KComponentAc_HPP
 #define KComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Time/TimePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Time/TimePortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #if !FW_DIRECT_PORT_CALLS

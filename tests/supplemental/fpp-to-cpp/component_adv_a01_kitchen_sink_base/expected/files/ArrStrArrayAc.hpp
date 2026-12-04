@@ -9,7 +9,7 @@
 
 #include <initializer_list>
 
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #include "Fw/Types/ExternalString.hpp"
 #include "Fw/Types/Serializable.hpp"

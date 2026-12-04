@@ -177,7 +177,7 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                 range,
                 severity: Some(diagnostic_level_to_severity(diagnostic.level)),
                 source: Some("fpp".to_owned()),
-                message: diagnostic.message,
+                message: uris_to_paths(diagnostic.message),
                 related_information,
                 ..Diagnostic::default()
             },
@@ -201,4 +201,21 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
             Some(c) => c.push(lsp_diagnostic),
         }
     }
+}
+
+/// Replace each `file://` URI in `message` by its path. The server names files
+/// by URI, so a message about a file (one that cannot be opened, say) carries
+/// the URI where `fpp-check` prints the path.
+fn uris_to_paths(message: String) -> String {
+    if !message.contains("file://") {
+        return message;
+    }
+    message
+        .split(' ')
+        .map(|word| match crate::uri::to_file_path(word) {
+            Some(path) if word.starts_with("file://") => path.display().to_string(),
+            _ => word.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }

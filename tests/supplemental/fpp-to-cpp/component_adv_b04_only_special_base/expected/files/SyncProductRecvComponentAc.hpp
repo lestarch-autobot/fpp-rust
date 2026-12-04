@@ -7,11 +7,11 @@
 #ifndef SyncProductRecvComponentAc_HPP
 #define SyncProductRecvComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Cmd/CmdPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpRequestPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpResponsePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpSendPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Time/TimePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Cmd/CmdPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpRequestPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpResponsePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpSendPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Time/TimePortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/Dp/DpContainer.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
