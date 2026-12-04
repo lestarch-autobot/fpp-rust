@@ -482,6 +482,18 @@ like), which need documents of several megabytes.
   Code extension in a headless VS Code.
 - Diagnostics are compared one error at a time: `fpp-check` stops at the first
   error, the server also reports the errors that follow from it.
+- Conventions these crates do not meet (external review of unit F, finding
+  11), kept as they are so that `scripts/sync-fpp-tools.sh` keeps merging
+  fpp-tools without conflicts:
+  - `fpp_python` has `unsafe` in `noderef.rs` and `ir_core.rs`: a Python
+    object holds a type-erased pointer into the immutable AST that it keeps
+    alive, which PyO3 cannot express with a borrowed reference.
+  - `fpp_lsp_server/src/handlers.rs`, `fpp_lsp_server/src/util.rs` and
+    `fpp_python_macros/src/sem_bindings.rs` are longer than a focused module.
+  - The language server has no rename request.
+- A frame that is not JSON ends the language server with status 1 and the
+  parse error on standard error (test `connection_ends_without_shutdown`):
+  the editor shows the error and restarts the server.
 - These tools have no Scala counterpart, so they have no supplemental tests;
   their expected results come from `fpp-check` and `fpp-format`.
 - The fpp-tools workflows (`python.yml`, `pip.yml`, the editor workflows,

@@ -146,10 +146,7 @@ impl<'t> Parser<'t> {
         self.do_bump(kind, 1);
     }
 
-    /// Emit error with the `message`
-    /// FIXME: this should be much more fancy and support
-    /// structured errors with spans and notes, like rustc
-    /// does.
+    /// Emit an error with the `message` at the current token.
     pub(crate) fn error<T: Into<String>>(&mut self, message: T) {
         if !self.too_deep {
             let msg = message.into();

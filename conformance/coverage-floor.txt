@@ -15,7 +15,7 @@ fpp_fs          96
 fpp_layout_writer 95
 fpp_lexer       94
 fpp_lsp_parser  89
-fpp_lsp_server  47
+fpp_lsp_server  65
 fpp_macros      80
 fpp_parser      91
 fpp_query       78

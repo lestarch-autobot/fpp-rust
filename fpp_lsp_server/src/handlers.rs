@@ -1208,7 +1208,7 @@ pub fn handle_completion(
                     {
                         match expected_kind {
                             keyword if keyword.is_keyword() => {
-                                // FIXME(tumbar) This seems brittle but works ok for now
+                                // The debug name of a keyword kind is its text in upper case plus `_KW`
                                 let keyword_dbg = format!("{:?}", keyword);
                                 assert!(keyword_dbg.ends_with("_KW"));
                                 let keyword_s =
