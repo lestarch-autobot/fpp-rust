@@ -2,6 +2,7 @@
 
 use super::utils::*;
 use crate::annotation_cpp_writer;
+use crate::component::internal_error::internal_error;
 use crate::cpp_doc::{ClassMember, LinesOutput, SvQualifier, Type as CppType};
 use crate::type_cpp_writer;
 use crate::utils::{
@@ -100,7 +101,7 @@ pub fn get_variable_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
 }
 
 fn port_names(port: Option<PortInstance>) -> (String, String) {
-    let port = port.expect("parameters require the parameter ports");
+    let port = port.unwrap_or_else(|| internal_error("parameters require the parameter ports"));
     let name = port.get_unqualified_name();
     (
         output_port_is_connected_name(name),

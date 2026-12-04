@@ -2,6 +2,7 @@
 
 use super::utils::*;
 use super::{input_ports, output_ports};
+use crate::component::internal_error::internal_error;
 use crate::cpp_doc::{ClassMember, LinesOutput};
 use crate::utils::{
     Radix, add_access_tag_and_comment, lines_class_member, wrap_class_members_in_if_directive,
@@ -191,7 +192,9 @@ fn get_num_getters(c: &ComponentCppWriterUtils, ports: &[PortInstance]) -> Vec<C
 fn get_variables(c: &ComponentCppWriterUtils, ports: &[PortInstance]) -> Vec<ClassMember> {
     let direction = get_port_list_direction_string(ports);
     let variable = |p: &PortInstance| {
-        let port_direction: Direction = p.get_direction().expect("port instance has a direction");
+        let port_direction: Direction = p
+            .get_direction()
+            .unwrap_or_else(|| internal_error("port instance has a direction"));
         let type_name = c.get_qualified_port_type_name(p, port_direction);
         flines!(
             "

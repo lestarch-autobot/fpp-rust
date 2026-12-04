@@ -3,6 +3,7 @@
 
 use super::message_type::MessageType;
 use super::utils::*;
+use crate::component::internal_error::internal_error;
 use crate::cpp_doc::{ClassMember, LinesOutput, SvQualifier, Type as CppType};
 use crate::utils::add_access_tag_and_comment;
 use fpp_analysis::semantics::PortInstance;
@@ -90,7 +91,7 @@ fn get_handler_bases(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
 
 fn write_handler_base_body(c: &ComponentCppWriterUtils, p: &PortInstance) -> Vec<Line> {
     let PortInstance::Internal(internal) = p else {
-        panic!("internal error: not an internal port");
+        internal_error("not an internal port");
     };
     intersperse_blank_lines(vec![
         flines!(

@@ -35,7 +35,9 @@ of these crates to change its behavior for one consumer.
 `fpp_lsp_parser` is the one exception inherited from fpp-tools: a lossless
 (comment- and whitespace-preserving) syntax tree on top of the shared
 `fpp_lexer`, which the formatter and the editor features need. It must accept
-the same language as `fpp_parser`; keeping the two in step is part of unit F.
+the same language as `fpp_parser`: the test `fpp_lsp_parser/tests/corpus_parity.rs`
+parses every `.fpp` file of the reference checkout and of F Prime with both
+and fails if they disagree on whether a file has a syntax error.
 
 ## The pipeline
 
@@ -202,6 +204,9 @@ and the names of everything generated for them).
 | Module | Scala | Writes |
 | --- | --- | --- |
 | `component` (`mod.rs`) | `ComponentCppWriter` | `write`: the base class `<C>ComponentAc.{hpp,cpp}`; `write_port_connections` (shared with the tester base); `for_each_component` |
+| `dispatch` | `ComponentCppWriter` (dispatch part) | `doDispatch` and `dispatchCurrentMessages` of a queued or active component |
+| `utils`, `port_types`, `names`, `members` | `ComponentCppWriterUtils` | the data of a component shared by its writers; types, parameters and return types of its ports; generated names; constructors of class members |
+| `internal_error` | `InternalError` (`util/Error.scala`) | `internal_error` stops on a broken analysis invariant; the entry points run in `catching`, so the tool reports `internal error: ...` with status 1 and never panics |
 | `ports`, `input_ports`, `output_ports`, `internal_port` | `ComponentPorts`, `ComponentInputPorts`, `ComponentOutputPorts`, `ComponentInternalPort` | port getters, connectors, handlers, handler bases, invokers, hooks, variables |
 | `commands`, `events`, `telemetry`, `parameters`, `data_products` | `ComponentCommands`, ... | the members for each dictionary element kind |
 | `state_machines`, `internal_state_machines`, `external_state_machines` | `ComponentStateMachines`, ... | state machine instances inside a component |
@@ -345,8 +350,15 @@ The dependency analysis fills the fields `input_file_set`, `level`,
 `dependency_file_set`, `direct_dependency_file_set`,
 `missing_dependency_file_set`, `include_dictionary_deps` and
 `dependency_tu_map` of `Analysis`; `Analysis::included_file_set()` is the
-set of included files. These fields were added by unit B; no existing public
-item of `fpp_analysis` changed its signature.
+set of included files. These fields were added by unit B.
+
+**Breaking change (review of unit B).** Integer values are arbitrary
+precision: `IntegerValue`, `PrimitiveIntegerValue::value`, the value of an
+`EnumConstantValue` and `Analysis::get_big_int_value` hold a
+`num_bigint::BigInt` instead of an `i128`. The accessors that return the
+`i128` of the semantic model are named `get_*model_int_value*`. An
+`AnonArrayValue` no longer exposes a vector: use `len`, `iter`, `get` and
+`repeated_element`, because a default value is one element and a count.
 
 Names of generated files: `fpp_cpp_writer::computed_names`
 (`ComputeGeneratedFiles`, `ComputeCppFiles` and the file-name functions of

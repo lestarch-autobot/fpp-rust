@@ -34,8 +34,9 @@ unknown options, option groups, `--`, standard input, missing files), two
   options (`-n`, `-d`, `-g`, `-i`, `-p`, `-a`, standard input) and the error
   paths (missing directory, missing file, error in the model, duplicate
   generated file).
-- `fpp-to-cpp` (five component cases of unit C2): duplicate files in `-t`, `-u`
-  and `-u -t`, and `-u -a -n` with used and unused special ports.
+- `fpp-to-cpp` (57 component cases of unit C2): duplicate files in `-t`, `-u`
+  and `-u -t`, `-u -a -n` with used and unused special ports, and the 52
+  `component_adv_*` cases of the external review (see below).
 - `fpp-to-dict` (69 tests) and `fpp-to-layout` (19
   tests): number and string formatting, every kind of dictionary entry and its
   options, metadata options, standard input, imports, nested modules, output
@@ -266,10 +267,41 @@ Open:
   themselves are identical (checked on the F Prime framework plus `Ref`: 19
   topologies, same 19 blocks, different order). Measured by the supplemental
   test `fpp-check/unconnected_six_topologies`, which fails.
-- Scala `Map` iteration order is reproduced for the packet-set checks only.
-  Other places where the reference picks the first of several errors from an
-  unordered map or set of more than four entries may report a different one
-  of them first.
+- Scala `Map` iteration order is reproduced for the packet-set checks and for
+  the members of an anonymous struct in a message (keys that are integers or
+  strings). Where the key is a symbol, the hash covers the syntax tree as for
+  the `-u` file, and fpp-rust reports another of the same errors first. Known
+  cases, each with supplemental tests that fail: unreachable states and
+  choices of a state machine with five or more of them
+  (`fpp-check/advb_min_sm_unreach*`), and the `-u` file
+  (`fpp-check/advb_u_n5`, `advb_u_n7`). Overlapping identifiers of five or
+  more instances differ for some inputs (`many_idoverlap*` of the review).
+- **Integers are arbitrary precision** (`num_bigint::BigInt`), as in the
+  reference. The semantic model stores identifiers, priorities, queue sizes
+  and the like as `i128`: a value of these beyond 127 bits is reported as
+  `invalid integer value ...: value out of range`, where the reference
+  accepts it. No test reaches this.
+- **A state machine with a body can be used as a type** and then names its
+  state enum; an external state machine cannot. This is a quirk of the
+  reference (the implied use of the state enum carries the node of the state
+  machine), matched and tested (`fpp-check/advb_sm_*`).
+- **`fpp-depend -f/-g/-u` to a file that cannot be written** succeeds without
+  a message, as in the reference, which drops the result of the write
+  (`fpp-depend/advb_dep_1*`).
+- **Inputs on which the reference ends with a JVM exception** and fpp-rust
+  reports an error with status 1 (the supplemental tests fail on the text):
+  - an array index that is not an integer, `a[1.5]` or `a[E.X]`: internal
+    error in the reference, `type of index should be an integer type` here
+    (`fpp-check/advb_num_idx3`, `advb_num_idx7`);
+  - a member of an enum constant, `E.A.x`: `NoSuchElementException` in the
+    reference (`fpp-check/advb_num_dot5`).
+- **Default value of a very large array.** For a valid model with an array of
+  about 2^31 elements (`array A = [2147483647] U32`, or a floating-point size
+  such as `1e10`, which saturates to that) the reference runs out of Java
+  heap and ends with `OutOfMemoryError`. fpp-rust keeps one element and a
+  count, uses a few megabytes and succeeds. Not shipped as a test: the
+  outcome of the reference depends on the heap size of the JVM. Errors that
+  precede the default value are identical (`fpp-check/advb_huge_array_*`).
 
 ### Code generation (units C1–C3, D)
 
@@ -311,25 +343,45 @@ Open:
 
 ### Components (unit C2)
 
-- Verified byte-identical against the reference on 119 components of
-  nasa/fprime `devel` (`Fw`, `Svc`, `Drv`, `Ref`, `FppTest`): `-t`, `-u`,
-  `-u -t`, `-u -a` and `-u -t -a` (generated files and `-n` output), and the
-  238 `*ComponentAc` files in a local build where the unfinished generators of
-  unit C1 were skipped. The same local build passes 7 of 8
-  `component/base` tests; `types` needs the port generator.
-- Line coverage of `fpp_cpp_writer/src/component` under the reference and
-  supplemental suites: 96.0% (test harness modules 99.7%). The uncovered part
-  is mostly `external_state_machines` and `data_products`, whose reference
-  tests stop at the first unfinished generator of another unit.
-- Templates (`-t`) carry the user name as author, so supplemental tests cannot
-  hold generated template files; the reference suites cover them.
+- `component/base` 8 of 8, `component/impl` 7 of 7, `component/test-base`
+  4 of 4, `component/test-impl` 4 of 4.
+- Verified byte-identical against the reference on the 220 model files of
+  nasa/fprime `devel` (83221ba) that the F Prime build translates, each
+  translated with all others imported: base classes (933 generated files,
+  174 of them `*ComponentAc`), `-t`, `-u -t` and `-u -a`.
+- Templates (`-t`) carry the name of the account as author (the Java property
+  `user.name`: the password database entry of the real user id, as the JVM
+  reads it with `getpwuid(getuid())`, not `USER` or `LOGNAME`), so
+  supplemental tests cannot hold generated template files; the
+  reference suites cover them, and `fpp/tests/template_author.rs` checks the
+  author with the environment overridden, empty and unset.
+- The inputs of the external adversarial review are shipped as 52
+  supplemental tests (`tests/supplemental/fpp-to-cpp/component_adv_*`): base
+  classes and test harnesses of a model with every feature, keywords as
+  names, CRLF, empty components, components with only special ports, nested
+  types, Unicode, template expansion, interfaces, generated models, 19 models
+  that the analysis rejects, and option combinations (`-g`, `-p`, `-n`, a
+  missing `-d`, the same file twice, several files). Not shipped: the 4.5 MB
+  output of the model with many ports (`b05`) and five of the six generated models. All 52 pass.
 
 ### Developer tools (unit F)
 
 - `fpp_lsp_parser` is a second, lossless parser (shared lexer, separate
-  grammar) used by the formatter and the language server. It must be kept in
-  step with `fpp_parser`; there is no test yet that both accept the same
-  inputs.
+  grammar) used by the formatter and the language server. The test
+  `corpus_parity` checks that it and `fpp_parser` accept and reject the same
+  files: all `.fpp` files of the reference checkout and of nasa/fprime `devel`
+  agree (1472 accepted, 14 rejected).
+- The `Developer tools` workflow runs the end-to-end checks listed in
+  [docs/developer-tools.md](docs/developer-tools.md) on the three platforms:
+  the language server over LSP stdio on the F Prime `Ref` model (diagnostics
+  equal to `fpp-check` for the clean model and four injected errors; hover,
+  definition, references, completion, formatting), the diagrams of its 5
+  topologies, 88 components and 4 state machines, the Python tests, and the VS
+  Code extension in a headless VS Code.
+- Diagnostics are compared one error at a time: `fpp-check` stops at the first
+  error, the server also reports the errors that follow from it.
+- These tools have no Scala counterpart, so they have no supplemental tests;
+  their expected results come from `fpp-check` and `fpp-format`.
 - The fpp-tools workflows (`python.yml`, `pip.yml`, the editor workflows,
   `release.yml`) build and test here; their publishing jobs (crates.io, PyPI,
   VS Code Marketplace, release assets) only run in fprime-community/fpp-tools,

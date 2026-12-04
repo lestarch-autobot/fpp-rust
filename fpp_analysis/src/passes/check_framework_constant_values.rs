@@ -2,6 +2,8 @@ use crate::Analysis;
 use crate::errors::SemanticError;
 use crate::semantics::{Symbol, Type};
 use fpp_core::{Diagnostic, Spanned};
+use num_bigint::BigInt;
+use num_traits::{Signed, ToPrimitive};
 
 /// Check F Prime framework constant values
 pub struct CheckFrameworkConstantValues;
@@ -39,7 +41,7 @@ fn check_map_entry(a: &Analysis, name: &str, s: &Symbol) -> CheckResult {
 
 /// The value of a framework constant and the location of its value
 /// expression. A constant with no value has had its error reported.
-fn value_of(a: &Analysis, s: &Symbol) -> Option<(i128, fpp_core::Span)> {
+fn value_of(a: &Analysis, s: &Symbol) -> Option<(BigInt, fpp_core::Span)> {
     let Symbol::Constant(def) = s else {
         return None;
     };
@@ -50,7 +52,7 @@ fn require_nonnegative_integer_constant(a: &Analysis, name: &str, s: &Symbol) ->
     let Some((v, loc)) = value_of(a, s) else {
         return Ok(());
     };
-    if v >= 0 {
+    if !v.is_negative() {
         Ok(())
     } else {
         Err(SemanticError::InvalidIntValue {
@@ -69,7 +71,7 @@ fn require_positive_integer_constant(a: &Analysis, name: &str, s: &Symbol) -> Ch
     let Some((v, loc)) = value_of(a, s) else {
         return Ok(());
     };
-    if v > 0 {
+    if v.is_positive() {
         Ok(())
     } else {
         Err(SemanticError::InvalidIntValue {
@@ -88,7 +90,7 @@ fn require_string_size_constant(a: &Analysis, name: &str, s: &Symbol) -> CheckRe
     let Some((v, loc)) = value_of(a, s) else {
         return Ok(());
     };
-    if Type::is_valid_string_size(v) {
+    if v.to_i128().is_some_and(Type::is_valid_string_size) {
         Ok(())
     } else {
         Err(

@@ -7,6 +7,7 @@ use super::utils::*;
 use super::{external_state_machines, internal_state_machines};
 use crate::annotation_cpp_writer;
 use crate::component::for_each_component;
+use crate::component::internal_error::internal_error;
 use crate::compute_cpp_files::{add_cpp_mapping, add_hpp_mapping};
 use crate::compute_cpp_files::{file_names, symbol_of};
 use crate::cpp_doc::{
@@ -312,7 +313,7 @@ impl ComponentImplWriter<'_, '_, '_> {
     fn get_action_impl(&self, sm_symbol: &Symbol, action: &StateMachineSymbol) -> ClassMember {
         let c = self.c;
         let StateMachineSymbol::Action(node) = action else {
-            panic!("internal error: not an action");
+            internal_error("not an action");
         };
         let sm_name = c.write_state_machine_impl_type(sm_symbol);
         function_class_member(
@@ -349,7 +350,7 @@ impl ComponentImplWriter<'_, '_, '_> {
     fn get_guard_impl(&self, sm_symbol: &Symbol, guard: &StateMachineSymbol) -> ClassMember {
         let c = self.c;
         let StateMachineSymbol::Guard(node) = guard else {
-            panic!("internal error: not a guard");
+            internal_error("not a guard");
         };
         let sm_name = c.write_state_machine_impl_type(sm_symbol);
         const_function_class_member(

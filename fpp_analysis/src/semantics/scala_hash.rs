@@ -42,6 +42,17 @@ use crate::semantics::value::{
     AnonArrayValue, AnonStructValue, ArrayValue, EnumConstantValue, StructValue, Value,
 };
 
+/// The hash of an integer value of any width
+fn big_int(value: &num_bigint::BigInt) -> i32 {
+    match i128::try_from(value) {
+        Ok(value) => big_int_hash(value),
+        Err(_) => fpp_scala::hash::big_integer_hash(
+            value.sign() == num_bigint::Sign::Minus,
+            &value.magnitude().to_string(),
+        ),
+    }
+}
+
 fn option<T>(value: Option<&T>, hash: impl FnOnce(&T) -> i32) -> i32 {
     option_hash(value.map(hash))
 }
@@ -390,11 +401,10 @@ impl Analysis {
     /// The hash of a `Value`
     fn value_hash(&self, value: &Value) -> i32 {
         match value {
-            Value::PrimitiveInteger(v) => product_hash(
-                "PrimitiveInt",
-                &[big_int_hash(v.value), v.kind.scala_hash()],
-            ),
-            Value::Integer(v) => product_hash("Integer", &[big_int_hash(v.0)]),
+            Value::PrimitiveInteger(v) => {
+                product_hash("PrimitiveInt", &[big_int(&v.value), v.kind.scala_hash()])
+            }
+            Value::Integer(v) => product_hash("Integer", &[big_int(&v.0)]),
             Value::Float(v) => product_hash("Float", &[double_hash(v.value), v.kind.scala_hash()]),
             Value::Boolean(v) => product_hash("Boolean", &[boolean_hash(v.0)]),
             Value::String(v) => product_hash("String", &[string_hash(&v.0)]),
@@ -415,7 +425,7 @@ impl Analysis {
         product_hash(
             "AnonArray",
             &[
-                list(&value.elements, |element| self.value_hash(element)),
+                list(&value.elements(), |element| self.value_hash(element)),
                 option(value.scalar.as_ref(), |scalar| self.value_hash(scalar)),
             ],
         )
@@ -438,7 +448,7 @@ impl Analysis {
         product_hash(
             "EnumConstant",
             &[
-                tuple_hash(&[string_hash(name), big_int_hash(*number)]),
+                tuple_hash(&[string_hash(name), big_int(number)]),
                 self.enum_type_hash(&value.ty),
             ],
         )

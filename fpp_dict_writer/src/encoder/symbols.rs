@@ -6,6 +6,7 @@ use crate::json_hash::json_hash;
 use fpp_analysis::semantics::{Symbol, SymbolInterface, Type, Value};
 use fpp_ast::{AstNode, DefAliasType, DefArray, DefConstant, DefEnum, DefStruct, IntegerKind};
 use fpp_scala::collections::hash_set_order;
+use num_bigint::Sign;
 
 impl DictionaryJsonEncoder<'_> {
     /// The array, enum, struct and alias type definitions of the dictionary.
@@ -100,7 +101,7 @@ impl DictionaryJsonEncoder<'_> {
             };
             let json = Json::obj([
                 ("name", Json::string(&constant.name.data)),
-                ("value", Json::int(value.value.1)),
+                ("value", Json::int(value.value.1.clone())),
             ]);
             with_optional_values(json, [("annotation", annotation(constant))])
         });
@@ -177,7 +178,9 @@ impl DictionaryJsonEncoder<'_> {
     fn constant_as_json(&self, symbol: &Symbol, node: &DefConstant) -> Json {
         let value = &self.a.value_map[&node.id()];
         let ty = match value {
-            Value::Integer(v) if v.0 < 0 => Type::PrimitiveInt(IntegerKind::I64).into(),
+            Value::Integer(v) if v.0.sign() == Sign::Minus => {
+                Type::PrimitiveInt(IntegerKind::I64).into()
+            }
             Value::Integer(_) => Type::PrimitiveInt(IntegerKind::U64).into(),
             _ => value.get_type(),
         };

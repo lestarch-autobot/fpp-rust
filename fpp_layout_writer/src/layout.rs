@@ -51,7 +51,9 @@ fn write_topology(a: &Analysis, dir: &str, node: &DefTopology) -> Result<(), Lay
     delete_layout_directory(&directory);
     let topology = &a.topology_map[&symbol];
     for (graph_name, connections) in &topology.connection_map {
-        let lines = connection_layout_lines(topology, &topology.sort_connections(connections));
+        let connections: Vec<Connection> = connections.iter().cloned().collect();
+        let sorted = topology.sort_connections(&connections);
+        let lines = connection_layout_lines(topology, &sorted);
         write_lines_to_file(&directory, &connection_graph_file_name(graph_name), &lines)?;
     }
     Ok(())

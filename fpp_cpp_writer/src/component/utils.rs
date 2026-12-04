@@ -3,18 +3,14 @@
 
 use super::message_type::MessageType;
 use crate::annotation_cpp_writer;
+use crate::component::internal_error::internal_error;
 use crate::compute_cpp_files::symbol_of;
-use crate::cpp_doc::{
-    Class, ClassMember, Constructor, Destructor, Function, LinesOutput, Member, Param, SvQualifier,
-    Type as CppType,
-};
+use crate::cpp_doc::{ClassMember, LinesOutput, Param, SvQualifier, Type as CppType};
 use crate::cpp_writer_state::CppWriterState;
 use crate::formal_params_cpp_writer;
 use crate::format_cpp_writer;
 use crate::type_cpp_writer;
-use crate::utils::{
-    add_conditional_prefix, lines_class_member, wrap_class_members_in_if_directive,
-};
+use crate::utils::lines_class_member;
 use fpp_analysis::semantics::FormatPart;
 use fpp_analysis::semantics::state_machine::{Kind as StateMachineKind, StateMachine};
 use fpp_analysis::semantics::{
@@ -37,6 +33,9 @@ macro_rules! flines {
     };
 }
 pub(crate) use flines;
+
+pub use super::members::*;
+pub use super::names::*;
 
 /// The name, the C++ type name and the type of a parameter.
 pub type ParamTypeMapInfo = (String, String, Arc<Type>);
@@ -142,7 +141,7 @@ pub struct ComponentCppWriterUtils<'s, 'a> {
     pub cmd_param_type_map: HashMap<i128, Vec<ParamTypeMapInfo>>,
     /// The parameter names and types of the events.
     pub event_param_type_map: HashMap<i128, Vec<ParamTypeMapInfo>>,
-    port_param_map: HashMap<String, Vec<Param>>,
+    pub(super) port_param_map: HashMap<String, Vec<Param>>,
 }
 
 impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
@@ -638,143 +637,6 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
         event_param_types(self.s, event, string_rep)
     }
 
-    /// The qualified name of the port class of a port instance.
-    pub fn get_qualified_port_type_name(&self, p: &PortInstance, direction: Direction) -> String {
-        let direction = capitalize(direction_string(direction));
-        match p.get_type() {
-            Some(PortInstanceType::DefPort(def)) => {
-                let symbol = Symbol::Port(def);
-                let qualifier: String = self
-                    .s
-                    .a
-                    .get_enclosing_names(&symbol)
-                    .iter()
-                    .map(|name| format!("{name}::"))
-                    .collect();
-                format!("{qualifier}{direction}{}Port", symbol.unqualified_name())
-            }
-            Some(PortInstanceType::Serial) => format!("Fw::{direction}SerializePort"),
-            None => String::new(),
-        }
-    }
-
-    /// The members of each port, in a text logging guard for the text event
-    /// port.
-    pub fn get_port_members_with_guard(
-        &self,
-        ports: &[PortInstance],
-        get_port_members: impl Fn(&PortInstance) -> Vec<ClassMember>,
-        output: LinesOutput,
-    ) -> Vec<ClassMember> {
-        ports
-            .iter()
-            .flat_map(|p| {
-                let members = get_port_members(p);
-                if is_text_event_port(p) {
-                    wrap_class_members_in_if_directive(
-                        "#if FW_ENABLE_TEXT_LOGGING == 1",
-                        members,
-                        output,
-                    )
-                } else {
-                    members
-                }
-            })
-            .collect()
-    }
-
-    /// The parameter names and C++ type names of a port; the type is missing
-    /// for the buffer of a serial port.
-    pub fn get_port_params(&self, p: &PortInstance) -> Vec<(String, String, Option<Arc<Type>>)> {
-        match p.get_type() {
-            Some(PortInstanceType::Serial) => vec![(
-                SERIAL_PORT_PARAM_NAME.to_string(),
-                SERIAL_PORT_PARAM_TYPE.to_string(),
-                None,
-            )],
-            _ => self.port_param_type_map[p.get_unqualified_name()]
-                .iter()
-                .map(|(n, tn, t)| (n.clone(), tn.clone(), Some(t.clone())))
-                .collect(),
-        }
-    }
-
-    /// The names of the parameters of a port.
-    pub fn get_port_param_names(&self, p: &PortInstance) -> Vec<String> {
-        self.get_port_params(p).into_iter().map(|p| p.0).collect()
-    }
-
-    /// The function parameters of a port.
-    pub fn get_port_function_params(&self, p: &PortInstance) -> Vec<Param> {
-        match p.get_type() {
-            Some(PortInstanceType::Serial) => vec![
-                Param::new(CppType::new("Fw::LinearBufferBase&"), "buffer")
-                    .with_comment("The serialization buffer"),
-            ],
-            _ => self.port_param_map[p.get_unqualified_name()].clone(),
-        }
-    }
-
-    /// Whether a port has parameters.
-    pub fn has_port_params(&self, p: &PortInstance) -> bool {
-        !self.get_port_function_params(p).is_empty()
-    }
-
-    /// The return type of a port, if it has one.
-    pub fn get_port_return_type_semantic(&self, p: &PortInstance) -> Option<Arc<Type>> {
-        let def = get_port_def(p)?;
-        let return_type = def.return_type.as_ref()?;
-        Some(self.s.a.type_map[&return_type.id()].clone())
-    }
-
-    /// The C++ return type of a port, if it has one.
-    pub fn get_port_return_type_as_string_option(&self, p: &PortInstance) -> Option<String> {
-        self.get_port_return_type_semantic(p)
-            .map(|t| type_cpp_writer::get_name_with_string_type(self.s, &t, "Fw::String"))
-    }
-
-    /// The C++ return type of a port; `void` without one.
-    pub fn get_port_return_type_as_string(&self, p: &PortInstance) -> String {
-        self.get_port_return_type_as_string_option(p)
-            .unwrap_or_else(|| "void".to_string())
-    }
-
-    /// The return type of the invoker of a port.
-    pub fn get_invoker_return_type_as_string(&self, p: &PortInstance) -> String {
-        match p.get_type() {
-            Some(PortInstanceType::Serial) => "Fw::SerializeStatus".to_string(),
-            _ => self.get_port_return_type_as_string(p),
-        }
-    }
-
-    /// The return type of the invoker of a port.
-    pub fn get_invoker_return_type(&self, p: &PortInstance) -> CppType {
-        CppType::new(self.get_invoker_return_type_as_string(p))
-    }
-
-    /// Whether the invoker of a port returns a value.
-    pub fn invoker_returns_non_void(&self, p: &PortInstance) -> bool {
-        self.get_invoker_return_type_as_string(p) != "void"
-    }
-
-    /// An invocation of a port, returned if the invoker returns a value.
-    pub fn add_return_to_invocation(&self, p: &PortInstance, s: &str) -> String {
-        add_conditional_prefix(self.invoker_returns_non_void(p), "return", s)
-    }
-
-    /// Whether the base class needs an invoker for a port instance.
-    pub fn invoker_required(&self, p: &PortInstance) -> bool {
-        use SpecialPortInstanceKind::*;
-        match p.get_special_kind() {
-            Some(CommandReg | CommandResp) => self.has_commands() || self.has_parameters(),
-            Some(Event | TextEvent) => self.has_events(),
-            Some(ParamGet | ParamSet) => self.has_parameters(),
-            Some(ProductGet | ProductRequest | ProductSend) => self.has_data_products(),
-            Some(Telemetry) => self.has_telemetry(),
-            _ => true,
-        }
-    }
-
     /// The C++ type of a parameter of an internal port.
     pub fn write_internal_port_param_type(&self, param: &FormalParam) -> String {
         let t = &self.s.a.type_map[&param.type_name.id()];
@@ -807,7 +669,9 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
             .map(|part| match part {
                 FormatPart::Literal(text) => format_cpp_writer::escape_percent(text),
                 FormatPart::FormatReplacement(field) => {
-                    let param = params.next().expect("one parameter per format field");
+                    let param = params
+                        .next()
+                        .unwrap_or_else(|| internal_error("one parameter per format field"));
                     let t = &self.s.a.type_map[&param.type_name.id()];
                     format_cpp_writer::write_field(&field.kind, t)
                 }
@@ -937,7 +801,7 @@ pub fn cmd_formal_params(cmd: &Command) -> &[FormalParam] {
 pub fn non_param_cmd_kind(cmd: &Command) -> &NonParamKind {
     match cmd {
         Command::NonParam { kind, .. } => kind,
-        Command::Param { .. } => panic!("internal error: parameter command has no kind"),
+        Command::Param { .. } => internal_error("parameter command has no kind"),
     }
 }
 
@@ -975,7 +839,7 @@ pub fn sm_symbol(smi: &StateMachineInstance) -> Symbol {
 pub fn sm_symbol_kind(symbol: &Symbol) -> StateMachineKind {
     match symbol {
         Symbol::StateMachine(def) => StateMachine::get_symbol_kind(def),
-        _ => panic!("internal error: not a state machine symbol"),
+        _ => internal_error("not a state machine symbol"),
     }
 }
 
@@ -1002,7 +866,10 @@ pub fn direction_string(direction: Direction) -> &'static str {
 
 /// The direction of a port instance, as `input` or `output`.
 pub fn port_direction_string(p: &PortInstance) -> &'static str {
-    direction_string(p.get_direction().expect("port instance has a direction"))
+    direction_string(
+        p.get_direction()
+            .unwrap_or_else(|| internal_error("port instance has a direction")),
+    )
 }
 
 /// A string with its first character in upper case.
@@ -1031,7 +898,7 @@ pub fn get_port_comment(p: &PortInstance) -> Option<String> {
         PortInstance::General(p) => annotation_cpp_writer::as_string_opt(&*p.node),
         PortInstance::Special(p) => annotation_cpp_writer::as_string_opt(&*p.node),
         PortInstance::Internal(p) => annotation_cpp_writer::as_string_opt(&*p.node),
-        PortInstance::Topology(_) => panic!("internal error: topology port not flattened"),
+        PortInstance::Topology(_) => internal_error("topology port not flattened"),
     }
 }
 
@@ -1042,7 +909,7 @@ pub fn get_port_type_string(p: &PortInstance) -> &'static str {
         PortInstance::General(_) => "serial",
         PortInstance::Special(_) => "special",
         PortInstance::Internal(_) => "internal",
-        PortInstance::Topology(_) => panic!("internal error: topology port not flattened"),
+        PortInstance::Topology(_) => internal_error("topology port not flattened"),
     }
 }
 
@@ -1109,190 +976,6 @@ pub fn write_severity(event: &Event) -> String {
     }
 }
 
-fn get_port_type_base_name(p: &PortInstance) -> String {
-    match p.get_type() {
-        Some(PortInstanceType::DefPort(def)) => def.name.data.clone(),
-        Some(PortInstanceType::Serial) => "serial".to_string(),
-        None => String::new(),
-    }
-}
-
-/// The name of the message type constant of a general port.
-pub fn port_cpp_constant_name(p: &PortInstance) -> String {
-    format!(
-        "{}_{}",
-        p.get_unqualified_name(),
-        get_port_type_base_name(p)
-    )
-    .to_uppercase()
-}
-
-/// The name of the constant for the number of ports of an instance.
-pub fn num_ports_constant_name(p: &PortInstance) -> String {
-    format!(
-        "NUM_{}_{}_PORTS",
-        p.get_unqualified_name().to_uppercase(),
-        port_direction_string(p).to_uppercase()
-    )
-}
-
-/// The name of the message type constant of an internal port.
-pub fn internal_port_cpp_constant_name(p: &PortInstance) -> String {
-    format!("INT_IF_{}", p.get_unqualified_name().to_uppercase())
-}
-
-/// The name of the message type constant of a command.
-pub fn command_cpp_constant_name(cmd: &Command) -> String {
-    format!("CMD_{}", cmd.get_name().to_uppercase())
-}
-
-/// The name of the function that gets the number of ports of an instance.
-pub fn port_num_getter_name(p: &PortInstance) -> String {
-    format!(
-        "getNum_{}_{}Ports",
-        p.get_unqualified_name(),
-        capitalize(port_direction_string(p))
-    )
-}
-
-/// The name of the member variable of a port instance.
-pub fn port_variable_name(p: &PortInstance) -> String {
-    format!(
-        "m_{}_{}Port",
-        p.get_unqualified_name(),
-        capitalize(port_direction_string(p))
-    )
-}
-
-/// The name of the getter of an input port.
-pub fn input_port_getter_name(name: &str) -> String {
-    format!("get_{name}_InputPort")
-}
-
-/// The name of the handler of an input port.
-pub fn input_port_handler_name(name: &str) -> String {
-    format!("{name}_handler")
-}
-
-/// The name of the handler base function of an input port.
-pub fn input_port_handler_base_name(name: &str) -> String {
-    format!("{name}_handlerBase")
-}
-
-/// The name of the callback of an input port.
-pub fn input_port_callback_name(name: &str) -> String {
-    format!("m_p_{name}_in")
-}
-
-/// The name of the pre-message hook of an async input port.
-pub fn input_port_hook_name(name: &str) -> String {
-    format!("{name}_preMsgHook")
-}
-
-/// The name of the overflow hook of an async input.
-pub fn input_overflow_hook_name(name: &str, message_type: MessageType) -> String {
-    match message_type {
-        MessageType::Port => format!("{name}_overflowHook"),
-        MessageType::Command => format!("{name}_cmdOverflowHook"),
-        MessageType::StateMachine => format!("{name}_stateMachineOverflowHook"),
-    }
-}
-
-/// The name of the connector of an output port.
-pub fn output_port_connector_name(name: &str) -> String {
-    format!("set_{name}_OutputPort")
-}
-
-/// The name of the connection status function of an output port.
-pub fn output_port_is_connected_name(name: &str) -> String {
-    format!("isConnected_{name}_OutputPort")
-}
-
-/// The name of the invoker of an output port.
-pub fn output_port_invoker_name(name: &str) -> String {
-    format!("{name}_out")
-}
-
-/// The name of the handler of an internal interface.
-pub fn internal_interface_handler_name(name: &str) -> String {
-    format!("{name}_internalInterfaceHandler")
-}
-
-/// The name of the handler of a command.
-pub fn command_handler_name(name: &str) -> String {
-    format!("{name}_cmdHandler")
-}
-
-/// The name of the handler base function of a command.
-pub fn command_handler_base_name(name: &str) -> String {
-    format!("{name}_cmdHandlerBase")
-}
-
-/// The name of the opcode constant of a command.
-pub fn command_constant_name(cmd: &Command) -> String {
-    match cmd {
-        Command::NonParam { .. } => format!("OPCODE_{}", cmd.get_name().to_uppercase()),
-        Command::Param { node, kind } => param_command_constant_name(&node.name.data, kind),
-    }
-}
-
-/// The name of the opcode constant of a parameter command.
-pub fn param_command_constant_name(name: &str, kind: &ParamKind) -> String {
-    format!(
-        "OPCODE_{}_{}",
-        name.to_uppercase(),
-        get_cmd_param_kind_string(kind).to_uppercase()
-    )
-}
-
-/// The name of the throttle counter of an event.
-pub fn event_throttle_counter_name(name: &str) -> String {
-    format!("m_{name}Throttle")
-}
-
-/// The name of the throttle time of an event.
-pub fn event_throttle_time_name(name: &str) -> String {
-    format!("m_{name}ThrottleTime")
-}
-
-/// The name of the identifier constant of an event.
-pub fn event_id_constant_name(name: &str) -> String {
-    format!("EVENTID_{}", name.to_uppercase())
-}
-
-/// The name of the first-update flag of a channel.
-pub fn channel_update_flag_name(name: &str) -> String {
-    format!("m_first_update_{name}")
-}
-
-/// The name of the storage variable of a channel.
-pub fn channel_storage_name(name: &str) -> String {
-    format!("m_last_{name}")
-}
-
-/// The name of the identifier constant of a channel.
-pub fn channel_id_constant_name(name: &str) -> String {
-    format!("CHANNELID_{}", name.to_uppercase())
-}
-
-/// The name of the set or save handler of a parameter.
-pub fn param_handler_name(name: &str, kind: &ParamKind) -> String {
-    format!(
-        "param{}_{name}",
-        capitalize(get_cmd_param_kind_string(kind))
-    )
-}
-
-/// The name of the validity flag of a parameter.
-pub fn param_validity_flag_name(name: &str) -> String {
-    format!("m_param_{name}_valid")
-}
-
-/// The name of the identifier constant of a parameter.
-pub fn param_id_constant_name(name: &str) -> String {
-    format!("PARAMID_{}", name.to_uppercase())
-}
-
 /// The handler for receiving a data product container; pure virtual
 /// without a body.
 pub fn get_dp_recv_handler(name: &str, body: Vec<Line>) -> ClassMember {
@@ -1346,93 +1029,74 @@ pub fn get_validity_flag_for_param(param: &FppParam) -> ClassMember {
     )
 }
 
-/// A class as a document member.
-pub fn class_member(
-    comment: Option<String>,
-    name: impl Into<String>,
-    superclass_decls: Option<String>,
-    members: Vec<ClassMember>,
-) -> Member {
-    Member::Class(Class {
-        comment,
-        name: name.into(),
-        superclass_decls,
-        members,
-        is_final: false,
-    })
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// A member function.
-pub fn function_class_member(
-    comment: Option<String>,
-    name: impl Into<String>,
-    params: Vec<Param>,
-    ret_type: CppType,
-    body: Vec<Line>,
-    sv_qualifier: SvQualifier,
-) -> ClassMember {
-    ClassMember::Function(Function {
-        comment,
-        name: name.into(),
-        params,
-        ret_type,
-        body,
-        sv_qualifier,
-        is_const: false,
-        cpp_file_name_base: None,
-    })
-}
-
-/// A constant member function.
-pub fn const_function_class_member(
-    comment: Option<String>,
-    name: impl Into<String>,
-    params: Vec<Param>,
-    ret_type: CppType,
-    body: Vec<Line>,
-    sv_qualifier: SvQualifier,
-) -> ClassMember {
-    match function_class_member(comment, name, params, ret_type, body, sv_qualifier) {
-        ClassMember::Function(function) => ClassMember::Function(Function {
-            is_const: true,
-            ..function
-        }),
-        member => member,
+    fn text(lines: &[Line]) -> Vec<String> {
+        lines.iter().map(ToString::to_string).collect()
     }
-}
 
-/// A constructor.
-pub fn constructor_class_member(
-    comment: Option<String>,
-    params: Vec<Param>,
-    initializers: Vec<String>,
-    body: Vec<Line>,
-) -> ClassMember {
-    ClassMember::Constructor(Constructor {
-        comment,
-        params,
-        initializers,
-        body,
-        is_explicit: false,
-        cpp_file_name_base: None,
-    })
-}
+    #[test]
+    fn capitalize_changes_only_the_first_character() {
+        assert_eq!(capitalize(""), "");
+        assert_eq!(capitalize("input"), "Input");
+        assert_eq!(capitalize("aBC"), "ABC");
+        assert_eq!(capitalize("élan"), "Élan");
+    }
 
-/// A destructor.
-pub fn destructor_class_member(
-    comment: Option<String>,
-    body: Vec<Line>,
-    is_virtual: bool,
-) -> ClassMember {
-    ClassMember::Destructor(Destructor {
-        comment,
-        body,
-        is_virtual,
-        cpp_file_name_base: None,
-    })
-}
+    #[test]
+    fn directions_and_parameter_command_kinds_are_lower_case() {
+        assert_eq!(direction_string(Direction::Input), "input");
+        assert_eq!(direction_string(Direction::Output), "output");
+        assert_eq!(get_cmd_param_kind_string(&ParamKind::Set), "set");
+        assert_eq!(get_cmd_param_kind_string(&ParamKind::Save), "save");
+    }
 
-/// A function parameter with a comment.
-pub fn param(t: &str, name: &str, comment: &str) -> Param {
-    Param::new(CppType::new(t), name).with_comment(comment)
+    #[test]
+    fn state_machine_identifiers_are_in_the_sm_id_enumeration() {
+        assert_eq!(write_sm_id_name("sm1"), "SmId::sm1");
+    }
+
+    #[test]
+    fn only_a_blocking_queue_send_blocks() {
+        let block = text(&write_queue_send_lines("msg", &QueueFull::Block, Some(3)));
+        assert_eq!(
+            block,
+            [
+                "// Send message",
+                "Os::Queue::BlockingType _block = Os::Queue::BLOCKING;",
+                "Os::Queue::Status qStatus = this->m_queue.send(msg, 3, _block);",
+            ]
+        );
+        for queue_full in [QueueFull::Assert, QueueFull::Drop, QueueFull::Hook] {
+            let send = text(&write_queue_send_lines("msg", &queue_full, None));
+            assert_eq!(
+                send[1..],
+                [
+                    "Os::Queue::BlockingType _block = Os::Queue::NONBLOCKING;",
+                    "Os::Queue::Status qStatus = this->m_queue.send(msg, 0, _block);",
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn the_queue_assertion_reports_the_status() {
+        assert_eq!(
+            text(&write_queue_assert()),
+            [
+                "FW_ASSERT(",
+                "  qStatus == Os::Queue::OP_OK,",
+                "  static_cast<FwAssertArgType>(qStatus)",
+                ");",
+            ]
+        );
+    }
+
+    #[test]
+    fn standard_parameters() {
+        let names = param_names(&[port_num_param(), opcode_param(), cmd_seq_param()]);
+        assert_eq!(names, ["portNum", "opCode", "cmdSeq"]);
+    }
 }

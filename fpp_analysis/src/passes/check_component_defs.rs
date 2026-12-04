@@ -82,7 +82,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs {
         node: &'ast SpecCommand,
     ) -> ControlFlow<Self::Break> {
         update(a, |a, component| {
-            let opcode_opt = a.get_nonnegative_big_int_value_opt(&node.opcode)?;
+            let opcode_opt = a.get_nonnegative_model_int_value_opt(&node.opcode)?;
             let command = Command::from_spec_command(a, node)?;
             component.add_command(opcode_opt, command)
         });
@@ -95,7 +95,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs {
         node: &'ast SpecContainer,
     ) -> ControlFlow<Self::Break> {
         update(a, |a, component| {
-            let id_opt = a.get_nonnegative_big_int_value_opt(&node.id)?;
+            let id_opt = a.get_nonnegative_model_int_value_opt(&node.id)?;
             let container = Container::from_spec_container(a, node)?;
             component.add_container(id_opt, container)
         });
@@ -108,7 +108,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs {
         node: &'ast SpecEvent,
     ) -> ControlFlow<Self::Break> {
         update(a, |a, component| {
-            let id_opt = a.get_nonnegative_big_int_value_opt(&node.id)?;
+            let id_opt = a.get_nonnegative_model_int_value_opt(&node.id)?;
             let event = Event::from_spec_event(a, node)?;
             component.add_event(id_opt, event)
         });
@@ -133,7 +133,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs {
         node: &'ast SpecParam,
     ) -> ControlFlow<Self::Break> {
         update(a, |a, component| {
-            let id_opt = a.get_nonnegative_big_int_value_opt(&node.id)?;
+            let id_opt = a.get_nonnegative_model_int_value_opt(&node.id)?;
             let (param, default_opcode) =
                 Param::from_spec_param(a, node, component.default_opcode)?;
             component.default_opcode = default_opcode;
@@ -202,7 +202,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs {
         node: &'ast SpecRecord,
     ) -> ControlFlow<Self::Break> {
         update(a, |a, component| {
-            let id_opt = a.get_nonnegative_big_int_value_opt(&node.id)?;
+            let id_opt = a.get_nonnegative_model_int_value_opt(&node.id)?;
             let record = Record::from_spec_record(a, node)?;
             component.add_record(id_opt, record)
         });
@@ -232,7 +232,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs {
         node: &'ast SpecTlmChannel,
     ) -> ControlFlow<Self::Break> {
         update(a, |a, component| {
-            let id_opt = a.get_nonnegative_big_int_value_opt(&node.id)?;
+            let id_opt = a.get_nonnegative_model_int_value_opt(&node.id)?;
             let tlm_channel = TlmChannel::from_spec_tlm_channel(a, node)?;
             component.add_tlm_channel(id_opt, tlm_channel)
         });

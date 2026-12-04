@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.25
+array B = [1] S default [v]
+                        ^
+error: cannot convert [1] { alpha: Integer, b_2: Integer, Kq: Integer, zeta: Integer, m1: Integer } to array B

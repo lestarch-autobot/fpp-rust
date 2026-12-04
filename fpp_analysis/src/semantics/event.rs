@@ -6,6 +6,7 @@ use crate::semantics::{
 };
 use fpp_ast::{EventThrottle, Expr, FormalParam, IntegerKind, SpecEvent};
 use fpp_core::{Span, Spanned};
+use num_traits::ToPrimitive;
 use std::sync::Arc;
 
 /// An FPP event
@@ -136,14 +137,14 @@ fn get_member(
         | Some(Value::Integer(IntegerValue(value))) => value,
         _ => return Ok(None),
     };
-    if v < 0 || v > max_value {
-        return Err(SemanticError::InvalidIntValue {
+    match v.to_i128() {
+        Some(v) if (0..=max_value).contains(&v) => Ok(Some(v)),
+        _ => Err(SemanticError::InvalidIntValue {
             loc,
             v: Some(v),
             msg: format!("{} must be in the range [0, {}]", member, max_value),
-        });
+        }),
     }
-    Ok(Some(v))
 }
 
 /// Checks an event throttle

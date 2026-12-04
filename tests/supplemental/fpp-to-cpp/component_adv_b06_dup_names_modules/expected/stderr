@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/model.fpp:3.12
+module B { passive component C { } }
+           ^
+error: duplicate C++ file CComponentAc.hpp
+previous file would be generated here:
+[ local path prefix ]/model.fpp:2.12
+module A { passive component C { } }
+           ^

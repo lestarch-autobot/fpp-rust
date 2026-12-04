@@ -17,7 +17,9 @@ AST, semantic analysis) that serves both
   from which this repository is forked: the language server used by the VS
   Code, IntelliJ, Neovim and Emacs plugins, the diagram generator behind the
   visualizers, the formatter, the query tool and the Python bindings. See
-  [docs/fpp-tools.md](docs/fpp-tools.md).
+  [docs/fpp-tools.md](docs/fpp-tools.md), and
+  [docs/developer-tools.md](docs/developer-tools.md) for installing them in
+  editors and visualizers.
 
 **Status:** work in progress. [STATUS.md](STATUS.md) lists what each tool
 passes of the reference test suites; a tool that is not implemented yet exits

@@ -122,5 +122,6 @@ fn tool_error(error: CppWriterError) -> ToolError {
         CppWriterError::Reported => ToolError::Reported,
         CppWriterError::CannotOpen(path) => ToolError::Message(format!("cannot open file {path}")),
         CppWriterError::NotImplemented(what) => ToolError::NotImplemented(what),
+        CppWriterError::Internal(what) => ToolError::Message(format!("internal error: {what}")),
     }
 }

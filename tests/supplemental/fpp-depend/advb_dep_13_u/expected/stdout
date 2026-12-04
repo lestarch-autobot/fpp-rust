@@ -1,0 +1,12 @@
+[ local path prefix ]/defs/a.fpp
+[ local path prefix ]/defs/b.fpp
+[ local path prefix ]/defs/c.fpp
+[ local path prefix ]/defs/i.fpp
+[ local path prefix ]/defs/inst.fpp
+[ local path prefix ]/defs/nothere.fpp
+[ local path prefix ]/defs/p.fpp
+[ local path prefix ]/defs/sm.fpp
+[ local path prefix ]/defs/t.fpp
+[ local path prefix ]/defs/top.fpp
+[ local path prefix ]/fw/cfg.fpp
+[ local path prefix ]/fw/ports.fpp

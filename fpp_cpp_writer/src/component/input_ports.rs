@@ -4,6 +4,7 @@
 use super::commands;
 use super::message_type::MessageType;
 use super::utils::*;
+use crate::component::internal_error::internal_error;
 use crate::cpp_doc::{ClassMember, LinesOutput, Param, SvQualifier, Type as CppType};
 use crate::utils::{
     add_access_tag_and_comment, add_class_member_comment, add_conditional_prefix,
@@ -326,10 +327,9 @@ fn input_kind(p: &PortInstance) -> Option<InputKind> {
         },
         PortInstance::Special(special) => match special.node.input_kind {
             Some(InputPortKind::Async) => Some(InputKind::Async(
-                special
-                    .queue_full
-                    .clone()
-                    .expect("async special port has a queue full behavior"),
+                special.queue_full.clone().unwrap_or_else(|| {
+                    internal_error("async special port has a queue full behavior")
+                }),
                 special.priority,
             )),
             Some(InputPortKind::Guarded) => Some(InputKind::Guarded),

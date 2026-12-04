@@ -167,6 +167,14 @@ impl GlobalState {
     fn on_message(&mut self, start: Instant, msg: lsp_server::Message) {
         match msg {
             lsp_server::Message::Request(req) => {
+                // An edit replaces the syntax tree at once but the analysis only
+                // after the debounce. Answering from the old analysis would look
+                // up the nodes of the new tree in it and return another symbol,
+                // so bring the analysis up to date first.
+                if self.analysis_dirty {
+                    self.analysis_dirty = false;
+                    self.on_task(Task::Analysis);
+                }
                 self.on_new_request(start, req);
             }
             lsp_server::Message::Response(res) => {
@@ -255,6 +263,11 @@ impl GlobalState {
                 }
             }
         }
+
+        // After `shutdown` the client sends `exit`, which makes the transport
+        // close this channel. Keep receiving until then: dropping the receiver
+        // early fails the transport thread and the process exits with an error.
+        for _ in receiver {}
     }
 
     pub fn run(

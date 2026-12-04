@@ -80,13 +80,7 @@ fn anon_arrays_eq(a1: &AnonArrayValue, a2: &AnonArrayValue) -> bool {
         (None, None) => true,
         _ => false,
     };
-    scalars_eq
-        && a1.elements.len() == a2.elements.len()
-        && a1
-            .elements
-            .iter()
-            .zip(a2.elements.iter())
-            .all(|(x, y)| values_eq(x, y))
+    scalars_eq && a1.len() == a2.len() && a1.iter().zip(a2.iter()).all(|(x, y)| values_eq(x, y))
 }
 
 fn members_eq(m1: &IndexMap<String, Value>, m2: &IndexMap<String, Value>) -> bool {
@@ -582,101 +576,45 @@ fn value_rshift_saturates_past_the_value_width() {
     });
 }
 
-/// A left shift whose exact result does not fit in an `i128` is reported rather
-/// than silently wrapped.
+/// Integers have arbitrary precision: no operation overflows.
 #[test]
-fn value_lshift_reports_overflow() {
+fn value_arithmetic_is_arbitrary_precision() {
     with_test_ctx(|| {
-        // `-1 << 127` is exactly `i128::MIN`, so it is still representable
-        assert!(matches!(
-            create_integer(-1).shl(&create_integer(127)),
-            Ok(Value::Integer(IntegerValue(i128::MIN)))
-        ));
-        // Shifting zero is zero, however large the amount
-        assert!(matches!(
-            create_integer(0).shl(&create_integer(255)),
-            Ok(Value::Integer(IntegerValue(0)))
-        ));
-        for amount in [127, 128, 200, 255] {
-            assert!(
-                matches!(
-                    create_integer(1).shl(&create_integer(amount)),
-                    Err(MathError::ShiftOverflow)
-                ),
-                "1 << {amount} should overflow"
-            );
-        }
-    });
-}
-
-#[test]
-fn value_arithmetic_reports_overflow() {
-    with_test_ctx(|| {
+        let big = |digits: &str| {
+            Value::Integer(IntegerValue(
+                digits.parse().expect("a decimal integer literal"),
+            ))
+        };
         let max = create_integer(i128::MAX);
         let min = create_integer(i128::MIN);
-
-        // add / sub / mul at either end of the range
-        assert!(matches!(
-            max.add(&create_integer(1)),
-            Err(MathError::Overflow)
-        ));
-        assert!(matches!(
-            min.add(&create_integer(-1)),
-            Err(MathError::Overflow)
-        ));
-        assert!(matches!(
-            min.sub(&create_integer(1)),
-            Err(MathError::Overflow)
-        ));
-        assert!(matches!(
-            max.sub(&create_integer(-1)),
-            Err(MathError::Overflow)
-        ));
-        assert!(matches!(
-            max.mul(&create_integer(2)),
-            Err(MathError::Overflow)
-        ));
-        assert!(matches!(
-            min.mul(&create_integer(-1)),
-            Err(MathError::Overflow)
-        ));
-
-        // `i128::MIN / -1` is the one integer division with an out-of-range result
-        assert!(matches!(
-            min.div(&create_integer(-1)),
-            Err(MathError::Overflow)
-        ));
-
-        // Negation of the one value with no positive counterpart
-        assert!(matches!(min.negate(), Err(MathError::Overflow)));
-
-        // The sized-integer arms overflow the same way, whatever the kind
-        assert!(matches!(
-            create_i8(i128::MAX).add(&create_i8(1)),
-            Err(MathError::Overflow)
-        ));
-        assert!(matches!(
-            create_u32(i128::MIN).negate(),
-            Err(MathError::Overflow)
-        ));
-        assert!(matches!(
-            create_enum_constant("X", i128::MIN).negate(),
-            Err(MathError::Overflow)
-        ));
-
-        // Results that do fit are still computed exactly
-        assert!(values_eq(
-            &max.sub(&create_integer(1)).unwrap(),
-            &create_integer(i128::MAX - 1)
-        ));
-        assert!(values_eq(
-            &min.div(&create_integer(2)).unwrap(),
-            &create_integer(-(1 << 126))
-        ));
-        assert!(values_eq(
-            &create_integer(i128::MIN + 1).negate().unwrap(),
-            &create_integer(i128::MAX)
-        ));
+        let two_pow_127 = "170141183460469231731687303715884105728";
+        let cases = [
+            (
+                create_integer(1).shl(&create_integer(127)),
+                big(two_pow_127),
+            ),
+            (
+                create_integer(1).shl(&create_integer(255)),
+                big(
+                    "57896044618658097711785492504343953926634992332820282019728792003956564819968",
+                ),
+            ),
+            (create_integer(0).shl(&create_integer(255)), big("0")),
+            (max.add(&create_integer(1)), big(two_pow_127)),
+            (min.negate(), big(two_pow_127)),
+            (min.div(&create_integer(-1)), big(two_pow_127)),
+            (
+                min.sub(&create_integer(1)),
+                big("-170141183460469231731687303715884105729"),
+            ),
+            (
+                max.mul(&create_integer(2)),
+                big("340282366920938463463374607431768211454"),
+            ),
+        ];
+        for (actual, expected) in cases {
+            assert!(values_eq(&actual.expect("a value"), &expected));
+        }
     });
 }
 
@@ -741,13 +679,8 @@ fn value_convert_scalar_to_named_aggregates() {
         let arr_ty = array("A", anon_array(Some(2), u32()), 500);
         match create_i32(7).convert(&arr_ty) {
             Some(Value::Array(a)) => {
-                assert_eq!(a.anon_array.elements.len(), 2);
-                assert!(
-                    a.anon_array
-                        .elements
-                        .iter()
-                        .all(|e| values_eq(e, &create_u32(7)))
-                );
+                assert_eq!(a.anon_array.len(), 2);
+                assert!(a.anon_array.iter().all(|e| values_eq(e, &create_u32(7))));
             }
             other => panic!("expected Value::Array, got {other:?}"),
         }
@@ -870,7 +803,11 @@ fn value_convert_named_identity() {
     with_test_ctx(|| {
         // Same enum definition id -> identity conversion succeeds.
         let e = enumeration("E", fpp_ast::IntegerKind::I32, 510);
-        let ec = Value::EnumConstant(EnumConstantValue::new("X".to_string(), 1, as_enum_ty(&e)));
+        let ec = Value::EnumConstant(EnumConstantValue::new(
+            "X".to_string(),
+            1.into(),
+            as_enum_ty(&e),
+        ));
         assert!(ec.convert(&e).is_some());
     });
 }
@@ -933,29 +870,22 @@ fn array_default_shares_its_repeated_element() {
     let Some(Value::AnonArray(outer_default)) = outer.default_value() else {
         panic!("expected an anonymous array default");
     };
-    assert_eq!(outer_default.elements.len(), N);
+    assert_eq!(outer_default.len(), N);
 
-    // Every element of the outer array is the one shared inner array
-    let first = &outer_default.elements[0];
-    assert!(
-        outer_default.elements.iter().all(|e| Arc::ptr_eq(e, first)),
-        "the outer array's elements are not shared"
-    );
+    // The outer array stores the one inner array ...
+    let first = outer_default
+        .repeated_element()
+        .expect("the outer array's elements are not shared");
 
-    // ... and that inner array shares its own repeated element in turn, so
-    // the whole default holds 2N references to 2 distinct values
-    let Value::AnonArray(inner_default) = first.as_ref() else {
+    // ... and that inner array stores its own repeated element in turn, so
+    // the whole default holds 2 values
+    let Value::AnonArray(inner_default) = first else {
         panic!("expected an anonymous array element");
     };
-    assert_eq!(inner_default.elements.len(), N);
-    let inner_first = &inner_default.elements[0];
-    assert!(
-        inner_default
-            .elements
-            .iter()
-            .all(|e| Arc::ptr_eq(e, inner_first)),
-        "the inner array's elements are not shared"
-    );
+    assert_eq!(inner_default.len(), N);
+    let inner_first = inner_default
+        .repeated_element()
+        .expect("the inner array's elements are not shared");
     assert!(values_eq(inner_first, &create_u8(0)));
 
     // Reading the value is unaffected by the sharing
@@ -976,15 +906,14 @@ fn promoted_scalar_shares_its_element() {
     let Some(Value::AnonArray(promoted)) = scalar.convert(&u32_array(Some(N))) else {
         panic!("expected an anonymous array");
     };
-    assert_eq!(promoted.elements.len(), N);
-    let first = &promoted.elements[0];
-    assert!(promoted.elements.iter().all(|e| Arc::ptr_eq(e, first)));
+    assert_eq!(promoted.len(), N);
+    assert!(promoted.repeated_element().is_some());
 
     // Unknown size: no elements, and the value is kept as the scalar
     let Some(Value::AnonArray(unsized_array)) = scalar.convert(&u32_array(None)) else {
         panic!("expected an anonymous array");
     };
-    assert!(unsized_array.elements.is_empty());
+    assert!(unsized_array.is_empty());
     assert!(unsized_array.scalar.is_some());
 }
 
@@ -1005,12 +934,8 @@ fn array_conversion_preserves_sharing() {
         let Some(Value::AnonArray(a)) = converted else {
             panic!("expected an anonymous array");
         };
-        assert_eq!(a.elements.len(), N);
-        let first = &a.elements[0];
-        assert!(
-            a.elements.iter().all(|e| Arc::ptr_eq(e, first)),
-            "sharing was not preserved"
-        );
+        assert_eq!(a.len(), N);
+        assert!(a.repeated_element().is_some(), "sharing was not preserved");
     }
 }
 

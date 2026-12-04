@@ -9,6 +9,8 @@ use crate::semantics::{
 use fpp_ast::{AstNode, Expr, FormalParam, FormalParamKind, QueueFull, SpecLoc};
 use fpp_core::{SourceFile, Span, Spanned};
 use indexmap::IndexMap;
+use num_bigint::BigInt;
+use num_traits::{Signed, ToPrimitive};
 use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -274,79 +276,46 @@ impl Analysis {
     }
 
     /// Add two nodes
-    ///
-    /// Integer values are `i128`, so an integer result that does not fit is an
-    /// error at `loc`, the location of the operation.
-    pub(crate) fn add(
-        &self,
-        id1: fpp_core::Node,
-        id2: fpp_core::Node,
-        loc: Span,
-    ) -> SemanticResult<Value> {
+    pub(crate) fn add(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
         let v1 = &self.value_map[&id1];
         let v2 = &self.value_map[&id2];
-        Analysis::arithmetic_result(v1.add(v2), loc, "addition failed")
+        Analysis::arithmetic_result(v1.add(v2), "addition failed")
     }
 
     /// Subtract one node from another
-    pub(crate) fn sub(
-        &self,
-        id1: fpp_core::Node,
-        id2: fpp_core::Node,
-        loc: Span,
-    ) -> SemanticResult<Value> {
+    pub(crate) fn sub(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
         let v1 = &self.value_map[&id1];
         let v2 = &self.value_map[&id2];
-        Analysis::arithmetic_result(v1.sub(v2), loc, "subtraction failed")
+        Analysis::arithmetic_result(v1.sub(v2), "subtraction failed")
     }
 
     /// Multiply two nodes
-    pub(crate) fn mul(
-        &self,
-        id1: fpp_core::Node,
-        id2: fpp_core::Node,
-        loc: Span,
-    ) -> SemanticResult<Value> {
+    pub(crate) fn mul(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
         let v1 = &self.value_map[&id1];
         let v2 = &self.value_map[&id2];
-        Analysis::arithmetic_result(v1.mul(v2), loc, "multiplication failed")
+        Analysis::arithmetic_result(v1.mul(v2), "multiplication failed")
     }
 
     /// Divide one node by another
-    pub(crate) fn div(
-        &self,
-        id1: fpp_core::Node,
-        id2: fpp_core::Node,
-        loc: Span,
-    ) -> SemanticResult<Value> {
+    pub(crate) fn div(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
         let v1 = &self.value_map[&id1];
         let v2 = &self.value_map[&id2];
         if v2.is_zero() {
             let loc = id2.span();
             Err(SemanticError::DivisionByZero { loc })
         } else {
-            Analysis::arithmetic_result(v1.div(v2), loc, "division failed")
+            Analysis::arithmetic_result(v1.div(v2), "division failed")
         }
     }
 
     /// Left shift an integer value
-    pub(crate) fn lshift(
-        &self,
-        id1: fpp_core::Node,
-        id2: fpp_core::Node,
-        loc: Span,
-    ) -> SemanticResult<Value> {
-        self.shift(id1, id2, loc, Value::shl, "left shift")
+    pub(crate) fn lshift(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
+        self.shift(id1, id2, Value::shl, "left shift")
     }
 
     /// Right shift an integer value
-    pub(crate) fn rshift(
-        &self,
-        id1: fpp_core::Node,
-        id2: fpp_core::Node,
-        loc: Span,
-    ) -> SemanticResult<Value> {
-        self.shift(id1, id2, loc, Value::shr, "right shift")
+    pub(crate) fn rshift(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
+        self.shift(id1, id2, Value::shr, "right shift")
     }
 
     /// Helper method to shift v1 by v2, checking that v2 is a valid shift amount
@@ -358,7 +327,6 @@ impl Analysis {
         &self,
         id1: fpp_core::Node,
         id2: fpp_core::Node,
-        loc: Span,
         op: fn(&Value, &Value) -> MathResult,
         op_name: &str,
     ) -> SemanticResult<Value> {
@@ -374,42 +342,29 @@ impl Analysis {
             return Err(not_an_integer(id2, v2));
         };
 
-        if !(0..=255).contains(&shift_amount) {
+        if shift_amount.is_negative() || *shift_amount > BigInt::from(255) {
             let loc = id2.span();
             Err(SemanticError::InvalidShiftAmount { loc })
         } else {
             match op(v1, v2) {
                 Ok(v) => Ok(v),
                 Err(MathError::InvalidInputs) => Err(not_an_integer(id1, v1)),
-                Err(MathError::ShiftOverflow) => Err(SemanticError::InvalidIntValue {
-                    loc,
-                    v: None,
-                    msg: "shift result is too large to represent".to_string(),
-                }),
                 Err(_) => panic!("internal error: {op_name} failed"),
             }
         }
     }
 
     /// Negate a value
-    ///
-    /// `loc` is the location of the negation, where a result that does not fit
-    /// in an `i128` is reported.
-    pub(crate) fn neg(&self, id: fpp_core::Node, loc: Span) -> SemanticResult<Value> {
+    pub(crate) fn neg(&self, id: fpp_core::Node) -> SemanticResult<Value> {
         let v = &self.value_map[&id];
-        Analysis::arithmetic_result(v.negate(), loc, "negation failed")
+        Analysis::arithmetic_result(v.negate(), "negation failed")
     }
 
-    /// The value computed by an arithmetic operation at `loc`. The operands of
+    /// The value computed by an arithmetic operation. The operands of
     /// an operation that type checks are numbers, or strings for addition.
-    fn arithmetic_result(result: MathResult, loc: Span, failure: &str) -> SemanticResult<Value> {
+    fn arithmetic_result(result: MathResult, failure: &str) -> SemanticResult<Value> {
         match result {
             Ok(v) => Ok(v),
-            Err(MathError::Overflow) => Err(SemanticError::InvalidIntValue {
-                loc,
-                v: None,
-                msg: "arithmetic result is too large to represent".to_string(),
-            }),
             Err(_) => panic!("internal error: {failure}"),
         }
     }
@@ -640,13 +595,14 @@ impl Analysis {
         }
     }
 
-    /// Gets a BigInt value from an AST node
-    pub fn get_big_int_value(&self, node: fpp_core::Node) -> Option<i128> {
-        self.get_int_value(node)
+    /// Gets the integer value of an AST node, if it has one. An alias of
+    /// [`Analysis::get_big_int_value`].
+    pub fn get_int_value(&self, node: fpp_core::Node) -> Option<BigInt> {
+        self.get_big_int_value(node)
     }
 
-    /// Gets a BigInt value from an AST node
-    pub fn get_int_value(&self, node: fpp_core::Node) -> Option<i128> {
+    /// Gets the integer value of an AST node, if it has one
+    pub fn get_big_int_value(&self, node: fpp_core::Node) -> Option<BigInt> {
         match self
             .value_map
             .get(&node)
@@ -670,35 +626,51 @@ impl Analysis {
         }
     }
 
-    /// Gets an int value from an AST node
+    /// Gets an int value from an AST node: an integer in the range of an
+    /// `i32`. A node with no value has the value 0.
     pub fn get_int_value_checked(&self, node: fpp_core::Node, loc: Span) -> SemanticResult<i128> {
-        let v = self.get_int_value(node).unwrap_or(0);
-        if v < i32::MIN as i128 || v > i32::MAX as i128 {
-            Err(SemanticError::InvalidIntValue {
+        let v = self.get_big_int_value(node).unwrap_or_default();
+        match v.to_i32() {
+            Some(v) => Ok(v.into()),
+            None => Err(SemanticError::InvalidIntValue {
                 loc,
                 v: Some(v),
                 msg: "value out of range".to_string(),
-            })
-        } else {
-            Ok(v)
+            }),
         }
     }
 
-    /// Gets a nonnegative BigInt value from an AST node
-    pub fn get_nonnegative_big_int_value(
+    /// Converts an integer that the reference does not bound (an identifier,
+    /// a priority, a queue size) to the `i128` that the semantic model stores.
+    ///
+    /// A value beyond 127 bits is reported as out of range. This is a declared
+    /// divergence (see STATUS.md): the reference accepts any such value.
+    fn model_int_value(v: BigInt, loc: Span) -> SemanticResult<i128> {
+        match v.to_i128() {
+            Some(v) => Ok(v),
+            None => Err(SemanticError::InvalidIntValue {
+                loc,
+                v: Some(v),
+                msg: "value out of range".to_string(),
+            }),
+        }
+    }
+
+    /// Gets a nonnegative integer value from an AST node
+    pub fn get_nonnegative_model_int_value(
         &self,
         node: fpp_core::Node,
         loc: Span,
     ) -> SemanticResult<i128> {
-        let v = self.get_int_value(node).unwrap_or(0);
-        if v >= 0 {
-            Ok(v)
-        } else {
+        let v = self.get_big_int_value(node).unwrap_or_default();
+        if v.is_negative() {
             Err(SemanticError::InvalidIntValue {
                 loc,
                 v: Some(v),
                 msg: "value may not be negative".to_string(),
             })
+        } else {
+            Self::model_int_value(v, loc)
         }
     }
 
@@ -708,38 +680,35 @@ impl Analysis {
         node: fpp_core::Node,
         loc: Span,
     ) -> SemanticResult<i128> {
-        let v = self.get_int_value(node).unwrap_or(0);
-        if v < i32::MIN as i128 || v > i32::MAX as i128 {
-            return Err(SemanticError::InvalidIntValue {
-                loc,
-                v: Some(v),
-                msg: "value out of range".to_string(),
-            });
-        }
+        let v = self.get_int_value_checked(node, loc)?;
         if v >= 0 {
             Ok(v)
         } else {
             Err(SemanticError::InvalidIntValue {
                 loc,
-                v: Some(v),
+                v: Some(v.into()),
                 msg: "value may not be negative".to_string(),
             })
         }
     }
 
-    /// Gets an optional BigInt value from an AST node
-    pub fn get_big_int_value_opt(&self, expr: &Option<Expr>) -> Option<i128> {
-        expr.as_ref().and_then(|e| self.get_int_value(e.node_id))
+    /// Gets an optional integer value from an AST node, as the semantic
+    /// model stores it (see [`Analysis::model_int_value`])
+    pub fn get_model_int_value_opt(&self, expr: &Option<Expr>) -> SemanticResult<Option<i128>> {
+        expr.as_ref()
+            .and_then(|e| Some((self.get_big_int_value(e.node_id)?, e.span())))
+            .map(|(v, loc)| Self::model_int_value(v, loc))
+            .transpose()
     }
 
-    /// Gets an optional nonnegative BigInt value from an AST node
-    pub fn get_nonnegative_big_int_value_opt(
+    /// Gets an optional nonnegative integer value from an AST node
+    pub fn get_nonnegative_model_int_value_opt(
         &self,
         expr: &Option<Expr>,
     ) -> SemanticResult<Option<i128>> {
         match expr {
             Some(e) => Ok(Some(
-                self.get_nonnegative_big_int_value(e.node_id, e.span())?,
+                self.get_nonnegative_model_int_value(e.node_id, e.span())?,
             )),
             None => Ok(None),
         }
@@ -774,7 +743,7 @@ impl Analysis {
         node: fpp_core::Node,
         loc: fpp_core::Span,
     ) -> SemanticResult<i128> {
-        if self.get_int_value(node).is_none() {
+        if self.get_big_int_value(node).is_none() {
             return Ok(1);
         }
         let v = self.get_int_value_checked(node, loc)?;

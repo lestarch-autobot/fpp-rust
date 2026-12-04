@@ -3,6 +3,7 @@
 use super::message_type::MessageType;
 use super::utils::*;
 use crate::annotation_cpp_writer;
+use crate::component::internal_error::internal_error;
 use crate::cpp_doc::{ClassMember, LinesOutput, Param, SvQualifier, Type as CppType};
 use crate::utils::{
     Radix, add_access_tag_and_comment, add_separated_string, lines_class_member,
@@ -81,7 +82,7 @@ fn write_opcode_constant(opcode: i128, cmd: &Command) -> Vec<Line> {
 }
 
 fn cmd_port_names(port: Option<PortInstance>) -> (String, String) {
-    let port = port.expect("commands require the command ports");
+    let port = port.unwrap_or_else(|| internal_error("commands require the command ports"));
     let name = port.get_unqualified_name();
     (
         output_port_is_connected_name(name),

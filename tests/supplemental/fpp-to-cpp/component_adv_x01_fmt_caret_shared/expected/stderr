@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/model.fpp:4.69
+passive component C { event E(a: U32) severity activity high format "{} {}"
+                                                                    ^
+error: invalid format string: too many replacement fields

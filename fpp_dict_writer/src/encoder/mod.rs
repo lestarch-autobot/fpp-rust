@@ -4,7 +4,7 @@
 //! Scala implementation. The order of the fields of an object and of the
 //! elements of an array is part of the output; where the Scala implementation
 //! goes through an immutable `Set` or `Map`, the order is the iteration order
-//! of that collection (see [`fpp_codegen::scala_collections`]).
+//! of that collection (see [`fpp_scala`]).
 
 mod entries;
 mod symbols;
@@ -17,6 +17,7 @@ use fpp_analysis::semantics::{Dictionary, SymbolInterface, Value};
 use fpp_core::Annotated;
 use fpp_scala::collections::collection_order;
 use fpp_scala::hash::string_hash;
+use num_bigint::BigInt;
 
 /// The size in bits of a `bool` in the dictionary.
 const BOOL_SIZE: u32 = 8;
@@ -115,10 +116,10 @@ impl<'a> DictionaryJsonEncoder<'a> {
 
     /// The size of a string type that does not give one: the value of the
     /// framework constant `FW_FIXED_LENGTH_STRING_SIZE`.
-    fn fw_default_string_size(&self) -> i128 {
+    fn fw_default_string_size(&self) -> BigInt {
         let symbol = &self.a.framework_definitions.constant_map["FW_FIXED_LENGTH_STRING_SIZE"];
         match &self.a.value_map[&symbol.node()] {
-            Value::Integer(value) => value.0,
+            Value::Integer(value) => value.0.clone(),
             _ => panic!("expected integer value"),
         }
     }

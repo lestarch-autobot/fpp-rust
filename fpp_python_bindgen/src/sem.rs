@@ -43,6 +43,8 @@ use super::partition::{AstClass, AstRef};
 enum Shape {
     Bool,
     I128,
+    /// `num_bigint::BigInt`
+    BigInt,
     F64,
     Usize,
     Str,
@@ -745,6 +747,9 @@ fn classify(ctx: &mut Ctx, t: &Type, enq: &mut Vec<Id>) -> Shape {
             }
             if last == "String" {
                 return Shape::Str;
+            }
+            if last == "BigInt" {
+                return Shape::BigInt;
             }
             // Origin-based classification.
             match ctx.crate_name(p.id).as_deref() {
@@ -1766,6 +1771,7 @@ fn render_shape(names: &Names, s: &Shape) -> String {
     match s {
         Shape::Bool => "bool".into(),
         Shape::I128 => "i128".into(),
+        Shape::BigInt => "bigint".into(),
         Shape::F64 => "f64".into(),
         Shape::Usize => "usize".into(),
         Shape::Str => "str".into(),

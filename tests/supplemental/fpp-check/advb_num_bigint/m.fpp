@@ -1,0 +1,2 @@
+constant a = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+array A = [a] U32

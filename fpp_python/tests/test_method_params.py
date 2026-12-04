@@ -112,14 +112,14 @@ def test_node_param_accepts_any_node_subclass(m, nodes):
 
 def test_opt_astnode_param_some_and_none(m, nodes):
     size_expr = of_kind(nodes, "DefArray")[0].size
-    assert m.analysis.get_big_int_value_opt(size_expr) == 4
-    assert m.analysis.get_big_int_value_opt(None) is None
+    assert m.analysis.get_model_int_value_opt(size_expr) == 4
+    assert m.analysis.get_model_int_value_opt(None) is None
 
 
 def test_opt_astnode_param_rejects_wrong_node_type(m, nodes):
     """`astnode(Expr)` is typed to `Expr` exactly, so PyO3 rejects other nodes."""
     with pytest.raises(TypeError):
-        m.analysis.get_big_int_value_opt(of_kind(nodes, "DefArray")[0])
+        m.analysis.get_model_int_value_opt(of_kind(nodes, "DefArray")[0])
 
 
 # --- `span` + `throws` ------------------------------------------------------

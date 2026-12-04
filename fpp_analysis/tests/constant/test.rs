@@ -67,16 +67,18 @@ fn uses_ok() {
 
 // Rust-only tests (no Scala counterpart)
 
-/// An enum constant array index is converted to Integer
+/// An enum constant array index is an error (the reference ends with an
+/// internal error)
 #[test]
-fn array_index_enum_ok() {
-    run_test("constant/array_index_enum_ok")
+fn array_index_enum_error() {
+    run_test("constant/array_index_enum_error")
 }
 
-/// A floating-point array index is converted to Integer
+/// A floating-point array index is an error (the reference ends with an
+/// internal error)
 #[test]
-fn array_index_float_ok() {
-    run_test("constant/array_index_float_ok")
+fn array_index_float_error() {
+    run_test("constant/array_index_float_error")
 }
 
 /// Scalars and template arguments promoted into nested array constants
