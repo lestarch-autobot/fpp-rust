@@ -158,6 +158,55 @@ Notes on the numbers:
     with status 1. A graph file that cannot be written is skipped silently
     by both.
 
+## F Prime builds (unit E)
+
+Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+- **Byte-identical in full builds.** nasa/fprime `devel` at `6d76adb952`,
+  built with fpp-rust and with the reference jar of nasa/fpp `55fe3cc`:
+  framework, Ref, and the unit-test builds of the framework, of Ref and of
+  FppTestProject. All builds succeed; 25861 generated files compared
+  (4742 `*Ac.*`), 0 differences. The F Prime workflow repeats the framework
+  and Ref comparison on every pull request (required check).
+- **Drop-in package.** The wheel `fprime-fpp 4.0.0a2+rust` (Linux x86-64 and
+  aarch64, macOS arm64 and x86-64, built in CI, not published) satisfies the
+  pin of F Prime and its tools version check without options.
+- **Deviation: the pinned reference is newer than the FPP that F Prime
+  pins.** F Prime `devel` pins `fprime-fpp` 4.0.0a2; this repository tracks
+  nasa/fpp nine commits later, where `46fd4cdc4` names the enumerations
+  `Opcode`, `EventId`, `ChannelId` and `ParamId` of component base classes.
+  Against the v4.0.0a2 tools the generated files therefore differ in those
+  lines of `*ComponentAc.hpp` and in nothing else, and `Svc/CmdDispatcher` of an unmodified F Prime `devel` does
+  not compile with either the reference tools at `55fe3cc` or fpp-rust (an
+  event parameter `Opcode` shadows the enumeration). The builds above apply
+  `scripts/fprime/patches/cmd-dispatcher-opcode.patch` (a rename in the
+  model). The wheel reports `v4.0.0a2` although it implements `55fe3cc`.
+  The nine commits of nasa/fpp from tag `v4.0.0a2` to `55fe3cc`:
+
+  | Commit | Subject | Changes generated output |
+  | --- | --- | --- |
+  | `46fd4cdc4` | Make ParamId, EventId, Opcode, and ChannelId named enums | yes: `enum {` becomes `enum <name> {` in `*ComponentAc.hpp` (the only commit that touches `compiler/lib/src/main`) |
+  | `2eb9f61d6` | Update component code generation references for named enums | no (expected output of tests) |
+  | `ec6ab3f0a` | Update check-cpp configuration | no (test models) |
+  | `0346fc032` | Merge pull request #1187 (named enums) | merge of the three above |
+  | `20b6d16bc` | Merge pull request #1127 (purge-json) | no (already in the release) |
+  | `421f9e6dc` | Disable FPP tests in CI on the JVM | no (CI) |
+  | `e72f4d90c` | Merge pull request #1196 | merge of the above |
+  | `ce4d20e99` | Add deployment, implements, system to reserved words | no (specification text only) |
+  | `55fe3cc69` | Merge pull request #1197 | merge of the above |
+
+  `scripts/fprime/compare-release.py` checks, file by file, that the
+  differences from the release are that one change and nothing else
+  (framework: 57 files, 118 lines; Ref: 64 files, 139 lines); CI runs it.
+  nasa/fprime has no branch or pull request that moves to the newer FPP
+  (searched 2026-12-04), so the patch stays; there is no compatibility mode.
+- **Not provided:** `fpp-to-json` (removed from nasa/fpp before the pinned
+  commit; not run by F Prime).
+- **Not verified:** generated-file comparison on aarch64 and macOS (the
+  builds run there, the comparison does not); the macOS x86-64 wheel is built
+  but not run; Windows (see docs/FPRIME.md).
+
 ## Behavior of the reference that looks wrong and is matched
 
 `fpp-to-cpp` (covered by the supplemental test `fpp-to-cpp/quirks`):

@@ -464,7 +464,7 @@ of another unit. Shared files (marked) change only in small dedicated PRs.
 | C2 C++: components | Component base classes, test harness, templates | `fpp_cpp_writer/src/component*` |
 | C3 C++: state machines, topologies | | `fpp_cpp_writer/src/{state_machine,topology}*` |
 | D Dictionary, layout, XML | `fpp-to-dict`, `fpp-to-layout`, `fpp-from-xml` | `fpp_dict_writer/`, `fpp_layout_writer/`, `fpp_xml_fpp_writer/`, `fpp/src/tools/{to_dict,to_layout,from_xml}.rs` |
-| E Integration | F Prime builds, packaging (wheels), benchmarks | new top-level directories for packaging and benchmarks, release workflows |
+| E Integration | F Prime builds, packaging (wheels), benchmarks | `scripts/fprime/`, `fpp/pyproject.toml`, `.github/workflows/fprime.yml`, `docs/FPRIME.md`, `docs/BENCHMARKS.md` |
 | F Developer tools | LSP, diagrams/visualizers, formatter, query, Python bindings | `fpp_lsp_parser/`, `fpp_lsp_server/`, `fpp_format/`, `fpp_query/`, `fpp_diagram/`, `fpp_python*/`, `fpp_errors/`, `editors/`, the fpp-tools workflows in `.github/workflows/` |
 
 `fpp_core`, `fpp_fs`, `fpp_util` and `fpp_macros` are shared by everyone:
