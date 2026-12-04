@@ -4,7 +4,10 @@
 Every topology, component and state machine of the model is rendered the way
 the visualizers request it: sprotty JSON for all of them, and Mermaid text in
 both action modes for state machines. Each output must be well formed and
-show the element; the Ref topology must show its instances and connections.
+show the element. The connections of each topology diagram must be exactly
+those that `fpp-to-layout` of this repository writes for the topology (graph,
+instance, port and index of both ends); `fpp-to-layout` itself is compared
+with the reference tool by the conformance and differential tests.
 
     cargo build --release -p fpp -p fpp_diagram
     python3 scripts/diagram-smoke.py --fprime path/to/fprime [--out DIR]
@@ -50,9 +53,46 @@ def ids(model):
     return {element["id"] for element in model["children"]}
 
 
+def endpoint(port_id):
+    """`instance.port.index` of a port, without the qualifier of the instance."""
+    return ".".join(port_id.split(".")[-3:])
+
+
+def layout_connections(directory):
+    """The connections `fpp-to-layout` wrote: (graph, source, target), counted.
+
+    A file is one connection graph; a connection is six lines (instance, port
+    and index of each end) and connections are separated by an empty line. A
+    topology without connections has no directory.
+    """
+    connections = collections.Counter()
+    for file in sorted(directory.iterdir()) if directory.is_dir() else []:
+        for block in file.read_text().strip().split("\n\n"):
+            lines = [line.strip() for line in block.strip().splitlines()]
+            if len(lines) != 6:
+                raise Failure(f"{file}: a connection of {len(lines)} lines")
+            connections[(file.stem, ".".join(lines[:3]), ".".join(lines[3:]))] += 1
+    return connections
+
+
+def diagram_connections(model):
+    """The edges of a topology diagram, as `layout_connections`, and its ports."""
+    connections, ports = collections.Counter(), set()
+    pending = [model]
+    while pending:
+        element = pending.pop()
+        if element["type"] == "edge":
+            graph = element["id"].split(".connection.")[0].replace(".", "_")
+            connections[(graph, endpoint(element["sourceId"]), endpoint(element["targetId"]))] += 1
+        elif element["type"] == "port":
+            ports.add(endpoint(element["id"]))
+        pending.extend(element.get("children", []))
+    return connections, ports
+
+
 def run(args, workspace):
     bin_dir = args.bin.resolve()
-    copy_model(args.fprime.resolve(), workspace, bin_dir)
+    files = copy_model(args.fprime.resolve(), workspace, bin_dir)
     out = args.out.resolve() if args.out else workspace / "diagrams"
     out.mkdir(parents=True, exist_ok=True)
 
@@ -92,17 +132,32 @@ def run(args, workspace):
     for kind in KINDS:
         check(counts[kind] > 0, f"{counts[kind]} {kind} diagrams")
 
-    ref = json.loads((out / "Ref.Ref.json").read_text())
-    instances = {f"Ref.SG{n}" for n in range(1, 6)} | {"CdhCore.cmdDisp"}
-    check(instances <= ids(ref), "the Ref topology shows its instances", sorted(ids(ref)))
-    check(element_types(ref)["edge"] > 100, "the Ref topology shows its connections")
+    layout = subprocess.run(
+        [str(bin_dir / "fpp-to-layout"), "-d", "layout", *files],
+        cwd=workspace, capture_output=True, text=True,
+    )
+    check(layout.returncode == 0, "fpp-to-layout accepts the model", layout.stderr)
+    for name, _ in TOPOLOGIES:
+        want = layout_connections(workspace / "layout" / f"{name.replace('.', '_')}Layout")
+        model = json.loads((out / f"{name}.json").read_text())
+        got, ports = diagram_connections(model)
+        check(
+            got == want,
+            f"the diagram of {name} has the {sum(want.values())} connections of fpp-to-layout",
+            f"missing {sorted((want - got).elements())[:5]}, extra {sorted((got - want).elements())[:5]}",
+        )
+        ends = {end for _, source, target in got for end in (source, target)}
+        check(ends <= ports, f"every connection of {name} ends at a port of the diagram",
+              sorted(ends - ports)[:5])
+    check(layout_connections(workspace / "layout" / "Ref_RefLayout"),
+          "the Ref topology has connections")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fprime", type=Path, required=True, help="a checkout of nasa/fprime")
     parser.add_argument("--bin", type=Path, default=REPO / "target/release",
-                        help="directory of fpp-diagram and fpp-locate-defs")
+                        help="directory of fpp-diagram, fpp-to-layout and fpp-locate-defs")
     parser.add_argument("--out", type=Path, help="keep the diagrams in this directory")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as scratch:
