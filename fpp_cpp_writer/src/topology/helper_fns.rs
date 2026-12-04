@@ -163,8 +163,9 @@ fn get_connect_components_fn(c: &Context) -> HelperFn {
     let connections: Vec<Line> = graphs
         .into_iter()
         .flat_map(|(name, cs)| {
+            let cs: Vec<Connection> = cs.iter().cloned().collect();
             let ll =
-                c.t.sort_connections(cs)
+                c.t.sort_connections(&cs)
                     .into_iter()
                     .flat_map(write_connection)
                     .collect();

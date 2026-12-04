@@ -9,7 +9,7 @@ use crate::semantics::{
 };
 use fpp_core::Span;
 use indexmap::{IndexMap, IndexSet};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 /// Check that connection instances are legal
 fn check_connection_instances(t: &Topology) -> SemanticResult {
@@ -129,7 +129,11 @@ fn resolve_interfaces_to_component_instances(a: &Analysis, t: &mut Topology) {
         );
     }
 
-    fn visit_connection_graph(a: &Analysis, tt: &mut Topology, graph: (&String, &Vec<Connection>)) {
+    fn visit_connection_graph(
+        a: &Analysis,
+        tt: &mut Topology,
+        graph: (&String, &VecDeque<Connection>),
+    ) {
         let (graph_name, connections) = graph;
         for c in connections {
             visit_connection(a, tt, graph_name, c);
