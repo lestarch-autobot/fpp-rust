@@ -1,0 +1,11 @@
+@ a
+@ <!-- hidden -->
+@ b
+passive component C {
+
+  @ a
+  @ <!-- hidden -->
+  @ b
+  output port p: P
+
+}

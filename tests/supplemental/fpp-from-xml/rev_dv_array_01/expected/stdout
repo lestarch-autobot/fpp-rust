@@ -1,0 +1,4 @@
+array A = [2] U32 default [
+                            -1
+                            -1
+                          ]

@@ -1,0 +1,11 @@
+telemetry C: F32 id 1 \
+  low {
+    red 1e5
+    orange 1e5
+    yellow 1e5
+  } \
+  high {
+    red 1e5
+    orange 1e5
+    yellow 1e5
+  }

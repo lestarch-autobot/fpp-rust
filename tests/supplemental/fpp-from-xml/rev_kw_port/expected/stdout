@@ -1,0 +1,46 @@
+module $type {
+
+  port $port(
+              ref $id: $id
+              ref $if: $if
+              ref $import: $import
+              ref $include: $include
+              ref $initial: $initial
+              ref $input: $input
+              ref $instance: $instance
+              ref $interface: $interface
+              ref $internal: $internal
+              ref $locate: $locate
+              ref $low: $low
+              ref $machine: $machine
+              ref $match: $match
+              ref $module: $module
+              ref $omit: $omit
+              ref $on: $on
+              ref $opcode: $opcode
+              ref $orange: $orange
+              ref $output: $output
+              ref $packet: $packet
+              ref $packets: $packets
+              ref $param: $param
+              ref $passive: $passive
+              ref $phase: $phase
+              ref $port: $port
+              ref $priority: $priority
+              ref private: private
+              ref $product: $product
+              ref $queue: $queue
+              ref $queued: $queued
+              ref raw: raw
+              ref $record: $record
+              ref $recv: $recv
+              ref $red: $red
+              ref $ref: $ref
+              ref $reg: $reg
+              ref $request: $request
+              ref $resp: $resp
+              ref $save: $save
+              ref $send: $send
+            ) -> $state.$machine
+
+}

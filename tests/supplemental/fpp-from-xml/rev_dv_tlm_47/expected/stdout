@@ -1,0 +1,11 @@
+telemetry C: T id 1 \
+  low {
+    red _
+    orange _
+    yellow _
+  } \
+  high {
+    red _
+    orange _
+    yellow _
+  }

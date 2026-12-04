@@ -51,16 +51,22 @@ fn parse_xml_file(file: &str) -> Result<xml_fpp_writer::File, ToolError> {
         std::fs::read(&path)
     };
     let bytes = bytes.map_err(|e| {
-        let reason = match e.kind() {
-            std::io::ErrorKind::NotFound => "No such file or directory",
-            std::io::ErrorKind::PermissionDenied => "Permission denied",
-            _ => "Input/output error",
-        };
+        let reason = os_error_text(&e);
         error(format!("java.io.FileNotFoundException: {path} ({reason})"))
     })?;
     let system_id = system_id(&path, is_directory);
     let elem = xml::read(&bytes).map_err(|e| error(e.exception(&system_id)))?;
     Ok(xml_fpp_writer::File::new(path, elem))
+}
+
+/// The text of the operating system for `error`, as the Java runtime
+/// reports it: the description without the error number.
+fn os_error_text(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match text.rsplit_once(" (os error ") {
+        Some((description, _)) => description.to_string(),
+        None => text,
+    }
 }
 
 /// What the Java runtime reads from the URL of a directory: the names of its

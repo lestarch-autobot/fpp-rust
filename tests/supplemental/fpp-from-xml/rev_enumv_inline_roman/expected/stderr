@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enumv_inline_roman.xml
+error: invalid value Ⅷ for node <item name="A" value="Ⅷ"/>

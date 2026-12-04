@@ -1,0 +1,11 @@
+@ a
+@ <?pi data?>
+@ b
+passive component C {
+
+  @ a
+  @ <?pi data?>
+  @ b
+  output port p: P
+
+}

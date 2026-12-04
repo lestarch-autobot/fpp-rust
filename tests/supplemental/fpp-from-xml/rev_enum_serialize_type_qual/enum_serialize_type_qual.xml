@@ -1,0 +1,1 @@
+<enum name="E" namespace="M" serialize_type="FwOpcodeType" default="M::E::B"><item name="A"/><item name="B"/></enum>

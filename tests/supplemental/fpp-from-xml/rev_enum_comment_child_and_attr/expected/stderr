@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/enum_comment_child_and_attr.xml
+error: missing attribute value for node <item name="A" comment="a
+b
+
+"><comment>x</comment></item>

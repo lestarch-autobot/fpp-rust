@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/cp1252_undefined_bytes.xml
+error: missing attribute value for node <item name="A"/>

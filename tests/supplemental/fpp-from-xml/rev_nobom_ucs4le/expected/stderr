@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/nobom_ucs4le.xml
+error: missing attribute value for node <item name="A"/>

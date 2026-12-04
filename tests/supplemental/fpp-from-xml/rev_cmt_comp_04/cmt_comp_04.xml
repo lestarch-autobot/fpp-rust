@@ -1,0 +1,3 @@
+<component name="C" kind="passive"><comment>@ at sign
+@< post</comment><ports><port name="p" data_type="P" kind="output"><comment>@ at sign
+@< post</comment></port></ports></component>

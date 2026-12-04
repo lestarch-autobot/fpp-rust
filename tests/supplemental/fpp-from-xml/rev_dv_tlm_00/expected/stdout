@@ -1,0 +1,11 @@
+telemetry C: U32 id 1 \
+  low {
+    red abc
+    orange abc
+    yellow abc
+  } \
+  high {
+    red abc
+    orange abc
+    yellow abc
+  }

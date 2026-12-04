@@ -221,7 +221,16 @@ impl Elem {
             return f.write_str("/>");
         }
         f.write_char('>')?;
-        for child in &self.children {
+        // scala.xml separates the children with spaces if all of them are
+        // atoms that are not text: here, CDATA sections
+        let sections_only = self
+            .children
+            .iter()
+            .all(|child| matches!(child, Node::PcData(_)));
+        for (index, child) in self.children.iter().enumerate() {
+            if sections_only && index > 0 {
+                f.write_char(' ')?;
+            }
             match child {
                 Node::Elem(elem) => {
                     elem.write(f, &elem.namespaces.iter().collect::<Vec<_>>())?;

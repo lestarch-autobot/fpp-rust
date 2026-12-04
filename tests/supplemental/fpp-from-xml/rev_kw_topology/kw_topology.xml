@@ -1,0 +1,1 @@
+<assembly name="topology"><instance namespace="instance" name="instance" type="component" base_id="base" base_id_window="id"/><connection name="c"><source component="instance" port="port" type="t" num="num"/><target component="connections::topology" port="output" type="t" num="-1"/></connection></assembly>

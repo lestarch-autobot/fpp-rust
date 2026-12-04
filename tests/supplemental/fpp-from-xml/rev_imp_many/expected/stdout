@@ -1,0 +1,8 @@
+passive component C {
+
+  include "a.fppi"
+
+  @ FPP from XML: original path was b/c.xml
+  include "c.fppi"
+
+}

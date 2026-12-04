@@ -1,0 +1,11 @@
+telemetry C: bool id 1 \
+  low {
+    red false
+    orange false
+    yellow false
+  } \
+  high {
+    red false
+    orange false
+    yellow false
+  }

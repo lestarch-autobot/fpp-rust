@@ -1,0 +1,9 @@
+telemetry packets $packets {
+
+  packet $packet id id group group {
+    $omit.$telemetry.channel
+  }
+
+} omit {
+  $instance.$id
+}

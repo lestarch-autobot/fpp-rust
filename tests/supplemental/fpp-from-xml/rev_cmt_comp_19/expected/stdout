@@ -1,0 +1,9 @@
+@ <a x="1
+@ 2" y="&quot;"/>
+passive component C {
+
+  @ <a x="1
+  @ 2" y="&quot;"/>
+  output port p: P
+
+}

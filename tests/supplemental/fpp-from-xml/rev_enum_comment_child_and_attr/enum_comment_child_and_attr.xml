@@ -1,0 +1,2 @@
+<enum name="E" comment="attr comment"><comment>child
+comment</comment><item name="A" comment="a&#10;b&#10;&#10;"><comment>x</comment></item></enum>

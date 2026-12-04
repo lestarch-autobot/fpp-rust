@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ns_11.xml
+error: invalid element type b:enum

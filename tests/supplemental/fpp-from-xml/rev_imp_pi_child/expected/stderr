@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/imp_pi_child.xml
+error: too many children of node <import_dictionary><?pi x?>a/b.xml</import_dictionary>

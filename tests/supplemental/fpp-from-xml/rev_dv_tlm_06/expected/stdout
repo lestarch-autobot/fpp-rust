@@ -1,0 +1,11 @@
+telemetry C: F32 id 1 \
+  low {
+    red NaN
+    orange NaN
+    yellow NaN
+  } \
+  high {
+    red NaN
+    orange NaN
+    yellow NaN
+  }

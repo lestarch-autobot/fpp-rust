@@ -1,0 +1,7 @@
+@ <![CDATA[<raw> & stuff]]>
+passive component C {
+
+  @ <![CDATA[<raw> & stuff]]>
+  output port p: P
+
+}

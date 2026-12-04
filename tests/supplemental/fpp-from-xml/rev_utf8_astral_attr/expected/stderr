@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/utf8_astral_attr.xml
+error: missing attribute value for node <item name="A"/>

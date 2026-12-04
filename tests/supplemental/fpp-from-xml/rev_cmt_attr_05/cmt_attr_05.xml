@@ -1,0 +1,1 @@
+<serializable name="S" comment="line with trailing backslash \&#10; next"><members><member name="m" type="U8" comment="line with trailing backslash \&#10; next"/></members></serializable>

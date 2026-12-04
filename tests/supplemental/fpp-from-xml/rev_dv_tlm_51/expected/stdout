@@ -1,0 +1,15 @@
+enum E {
+  A = 0
+}
+
+telemetry C: E id 1 \
+  low {
+    red A
+    orange A
+    yellow A
+  } \
+  high {
+    red A
+    orange A
+    yellow A
+  }

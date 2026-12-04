@@ -1,0 +1,7 @@
+@ a	b
+passive component C {
+
+  @ a	b
+  output port p: P
+
+}

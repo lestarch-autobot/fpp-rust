@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enc_ascii_069.xml
+error: java.io.UnsupportedEncodingException: hz-gb-2312

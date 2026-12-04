@@ -1,0 +1,4 @@
+struct S {
+  m: U8 @< a
+        @< bc
+}

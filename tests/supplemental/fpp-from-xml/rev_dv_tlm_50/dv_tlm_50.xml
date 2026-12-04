@@ -1,0 +1,1 @@
+<telemetry><channel name="C" id="1" data_type="ENUM" low_red="E::A" low_orange="E::A" low_yellow="E::A" high_yellow="E::A" high_orange="E::A" high_red="E::A"><enum name="E"><item name="A"/></enum></channel></telemetry>

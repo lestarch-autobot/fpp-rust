@@ -9,8 +9,20 @@ pub enum Encoding {
     Utf8,
     /// UTF-8, read by the Java runtime: a malformed sequence is U+FFFD
     Utf8Lossy,
-    /// UTF-16, big endian if the flag is set
+    /// UTF-16 that Xerces detected, read by Xerces: half a code unit at the
+    /// end is an error
     Utf16 { big_endian: bool },
+    /// UTF-16, read by the Java runtime: a malformed sequence is U+FFFD
+    Utf16Lossy { big_endian: bool },
+    /// UCS-2, read by Xerces: a partial code unit at the end is padded
+    Ucs2 { big_endian: bool },
+    /// UCS-4, read by Xerces, which keeps the low 16 bits of each character
+    Ucs4 { big_endian: bool },
+    /// UTF-32, read by the Java runtime, in the byte order of its byte order
+    /// mark if `marked` allows one of either order, else in the given order
+    Utf32Lossy { big_endian: bool, marked: bool },
+    /// CESU-8, read by the Java runtime
+    Cesu8,
     /// ISO-8859-1
     Latin1,
     /// A single-byte character set of the Java runtime that extends
@@ -59,6 +71,8 @@ impl Encoding {
             [0xFE, 0xFF, ..] => (Encoding::Utf16 { big_endian: true }, 2),
             [0xFF, 0xFE, ..] => (Encoding::Utf16 { big_endian: false }, 2),
             [0xEF, 0xBB, 0xBF, ..] => (Encoding::Utf8, 3),
+            [0x00, 0x00, 0x00, 0x3C, ..] => (Encoding::Ucs4 { big_endian: true }, 0),
+            [0x3C, 0x00, 0x00, 0x00, ..] => (Encoding::Ucs4 { big_endian: false }, 0),
             [0x00, 0x3C, 0x00, 0x3F, ..] => (Encoding::Utf16 { big_endian: true }, 0),
             [0x3C, 0x00, 0x3F, 0x00, ..] => (Encoding::Utf16 { big_endian: false }, 0),
             _ => (Encoding::Utf8, 0),
@@ -71,10 +85,30 @@ impl Encoding {
             "UTF-8" => Some(Encoding::Utf8),
             "UTF8" | "UNICODE-1-1-UTF-8" => Some(Encoding::Utf8Lossy),
             "UTF-16" | "UTF_16" | "UNICODE" | "UNICODEBIG" | "UTF-16BE" | "UTF_16BE"
-            | "X-UTF-16BE" | "UNICODEBIGUNMARKED" => Some(Encoding::Utf16 { big_endian: true }),
-            "UTF-16LE" | "UTF_16LE" | "X-UTF-16LE" | "UNICODELITTLEUNMARKED" => {
-                Some(Encoding::Utf16 { big_endian: false })
+            | "X-UTF-16BE" | "UNICODEBIGUNMARKED" => {
+                Some(Encoding::Utf16Lossy { big_endian: true })
             }
+            "UTF-16LE"
+            | "UTF_16LE"
+            | "X-UTF-16LE"
+            | "UNICODELITTLEUNMARKED"
+            | "X-UTF-16LE-BOM"
+            | "UNICODELITTLE" => Some(Encoding::Utf16Lossy { big_endian: false }),
+            "UTF-32" | "UTF_32" | "UTF32" => Some(Encoding::Utf32Lossy {
+                big_endian: true,
+                marked: true,
+            }),
+            "UTF-32BE" | "UTF_32BE" | "X-UTF-32BE" | "X-UTF-32BE-BOM" | "UTF_32BE_BOM"
+            | "UTF-32BE-BOM" => Some(Encoding::Utf32Lossy {
+                big_endian: true,
+                marked: false,
+            }),
+            "UTF-32LE" | "UTF_32LE" | "X-UTF-32LE" | "X-UTF-32LE-BOM" | "UTF_32LE_BOM"
+            | "UTF-32LE-BOM" => Some(Encoding::Utf32Lossy {
+                big_endian: false,
+                marked: false,
+            }),
+            "CESU-8" | "CESU8" | "CSCESU-8" => Some(Encoding::Cesu8),
             "US-ASCII" => Some(Encoding::Ascii),
             "ISO-8859-1" | "ISO8859-1" | "ISO8859_1" | "ISO_8859-1" | "ISO_8859_1" | "LATIN1"
             | "L1" | "IBM819" | "CP819" | "ISO-IR-100" | "CSISOLATIN1" | "819" => {
@@ -82,7 +116,7 @@ impl Encoding {
             }
             "ASCII" | "ISO646-US" | "ANSI_X3.4-1968" | "ANSI_X3.4-1986" | "ISO_646.IRV:1991"
             | "ISO-IR-6" | "US" | "IBM367" | "CP367" | "CSASCII" | "646" | "ISO_646.IRV:1983"
-            | "ASCII7" | "DEFAULT" => Some(Encoding::AsciiLossy),
+            | "ASCII7" => Some(Encoding::AsciiLossy),
             name => CHARSETS
                 .iter()
                 .find(|charset| charset.names.contains(&name))
@@ -112,7 +146,14 @@ impl Encoding {
                     .collect(),
                 ..Decoded::default()
             },
-            Encoding::Utf16 { big_endian } => decode_utf16(bytes, big_endian),
+            Encoding::Utf16 { big_endian } => decode_utf16(bytes, big_endian, first_chunk),
+            Encoding::Utf16Lossy { big_endian } => decode_utf16_lossy(bytes, big_endian),
+            Encoding::Ucs2 { big_endian } => decode_ucs(bytes, big_endian, 2),
+            Encoding::Ucs4 { big_endian } => decode_ucs(bytes, big_endian, 4),
+            Encoding::Utf32Lossy { big_endian, marked } => {
+                decode_utf32_lossy(bytes, big_endian, marked)
+            }
+            Encoding::Cesu8 => decode_cesu8(bytes),
             Encoding::Latin1 => Decoded {
                 chars: bytes.iter().map(|&byte| char::from(byte)).collect(),
                 ..Decoded::default()
@@ -190,7 +231,7 @@ pub const CHUNK: usize = 8192;
 
 /// Drop the characters of the chunk that an error interrupts: a reader of
 /// Xerces that fails in the middle of a chunk delivers none of it.
-fn drop_chunk(chars: &mut Vec<char>, first_chunk: usize) {
+fn drop_chunk<T>(chars: &mut Vec<T>, first_chunk: usize) {
     let length = chars.len();
     let start = if length < first_chunk {
         0
@@ -224,22 +265,173 @@ fn decode_utf8(bytes: &[u8], first_chunk: usize) -> Decoded {
     decoded
 }
 
-fn decode_utf16(bytes: &[u8], big_endian: bool) -> Decoded {
-    let units = bytes.as_chunks::<2>().0.iter().map(|&pair| {
-        if big_endian {
-            u16::from_be_bytes(pair)
-        } else {
-            u16::from_le_bytes(pair)
+impl Decoded {
+    /// Append the characters of UTF-16 code units. An unpaired surrogate
+    /// becomes [`UNPAIRED_SURROGATE`] and is recorded.
+    fn push_units(&mut self, units: impl IntoIterator<Item = u16>) {
+        for unit in char::decode_utf16(units) {
+            let c = unit.unwrap_or_else(|error| {
+                let surrogate = (self.chars.len(), error.unpaired_surrogate());
+                self.surrogates.push(surrogate);
+                UNPAIRED_SURROGATE
+            });
+            self.chars.push(c);
         }
+    }
+}
+
+/// The code unit of a pair of bytes.
+fn code_unit(pair: [u8; 2], big_endian: bool) -> u16 {
+    if big_endian {
+        u16::from_be_bytes(pair)
+    } else {
+        u16::from_le_bytes(pair)
+    }
+}
+
+/// Decode as `UTF16Reader` does. `first_chunk` counts code units.
+fn decode_utf16(bytes: &[u8], big_endian: bool, first_chunk: usize) -> Decoded {
+    let (pairs, rest) = bytes.as_chunks::<2>();
+    let mut units: Vec<u16> = pairs
+        .iter()
+        .map(|&pair| code_unit(pair, big_endian))
+        .collect();
+    let mut decoded = Decoded::default();
+    if !rest.is_empty() {
+        drop_chunk(&mut units, first_chunk);
+        // The reader shares this message with the reader of UTF-8
+        decoded.error = Some(expected_byte(2, 2));
+    }
+    decoded.push_units(units);
+    decoded
+}
+
+/// Decode as the UTF-16 decoders of the Java runtime do: an unpaired low
+/// surrogate, a high surrogate together with the code unit after it, and
+/// what is left at the end of the document are U+FFFD.
+fn decode_utf16_lossy(bytes: &[u8], big_endian: bool) -> Decoded {
+    let (pairs, rest) = bytes.as_chunks::<2>();
+    let mut chars = Vec::with_capacity(pairs.len());
+    let mut units = pairs.iter().map(|&pair| code_unit(pair, big_endian));
+    let mut truncated = !rest.is_empty();
+    while let Some(unit) = units.next() {
+        let c = match unit {
+            0xD800..0xDC00 => match units.next() {
+                Some(low @ 0xDC00..0xE000) => {
+                    let code =
+                        0x10000 + ((u32::from(unit) - 0xD800) << 10) + u32::from(low) - 0xDC00;
+                    char::from_u32(code).unwrap_or('\u{FFFD}')
+                }
+                Some(_) => '\u{FFFD}',
+                None => {
+                    // One malformed sequence with the rest of the document
+                    truncated = false;
+                    '\u{FFFD}'
+                }
+            },
+            unit => char::from_u32(u32::from(unit)).unwrap_or('\u{FFFD}'),
+        };
+        chars.push(c);
+    }
+    if truncated {
+        chars.push('\u{FFFD}');
+    }
+    Decoded {
+        chars,
+        ..Decoded::default()
+    }
+}
+
+/// Decode as `UCSReader` does, in code units of `width` bytes: it pads the
+/// last code unit with zero bytes and keeps the low 16 bits of each.
+fn decode_ucs(bytes: &[u8], big_endian: bool, width: usize) -> Decoded {
+    let units = bytes.chunks(width).map(|chunk| {
+        let mut unit = [0; 4];
+        unit[..chunk.len()].copy_from_slice(chunk);
+        let unit = match (width, big_endian) {
+            (2, true) => u32::from(u16::from_be_bytes([unit[0], unit[1]])),
+            (2, false) => u32::from(u16::from_le_bytes([unit[0], unit[1]])),
+            (_, true) => u32::from_be_bytes(unit),
+            (_, false) => u32::from_le_bytes(unit),
+        };
+        (unit & 0xFFFF) as u16
     });
     let mut decoded = Decoded::default();
-    for unit in char::decode_utf16(units) {
-        decoded.chars.push(unit.unwrap_or_else(|error| {
-            let surrogate = (decoded.chars.len(), error.unpaired_surrogate());
-            decoded.surrogates.push(surrogate);
-            UNPAIRED_SURROGATE
-        }));
+    decoded.push_units(units);
+    decoded
+}
+
+/// Decode as the UTF-32 decoders of the Java runtime do: they skip a byte
+/// order mark, pass on a surrogate, and make U+FFFD of a code above
+/// U+10FFFF and of what is left at the end of the document.
+fn decode_utf32_lossy(bytes: &[u8], big_endian: bool, marked: bool) -> Decoded {
+    let (mut big_endian, mut bytes) = (big_endian, bytes);
+    let code = |quad: [u8; 4], big_endian: bool| {
+        if big_endian {
+            u32::from_be_bytes(quad)
+        } else {
+            u32::from_le_bytes(quad)
+        }
+    };
+    if let Some(&first) = bytes.first_chunk::<4>() {
+        if code(first, big_endian) == 0xFEFF {
+            bytes = &bytes[4..];
+        } else if marked && code(first, !big_endian) == 0xFEFF {
+            big_endian = !big_endian;
+            bytes = &bytes[4..];
+        }
     }
+    let (quads, rest) = bytes.as_chunks::<4>();
+    let mut units = Vec::with_capacity(quads.len());
+    for &quad in quads {
+        match code(quad, big_endian) {
+            code @ 0..0x10000 => units.push(code as u16),
+            code => match char::from_u32(code) {
+                Some(c) => units.extend_from_slice(c.encode_utf16(&mut [0; 2])),
+                None => units.push(0xFFFD),
+            },
+        }
+    }
+    if !rest.is_empty() {
+        units.push(0xFFFD);
+    }
+    let mut decoded = Decoded::default();
+    decoded.push_units(units);
+    decoded
+}
+
+/// Decode as the CESU-8 decoder of the Java runtime does: sequences of up
+/// to three bytes, each a UTF-16 code unit; anything else is U+FFFD.
+fn decode_cesu8(bytes: &[u8]) -> Decoded {
+    let mut units = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let b0 = u16::from(bytes[index]);
+        let continuation = |offset: usize| {
+            bytes
+                .get(index + offset)
+                .filter(|&&byte| byte & 0xC0 == 0x80)
+                .map(|&byte| u16::from(byte & 0x3F))
+        };
+        let (unit, length) = match b0 {
+            0..0x80 => (b0, 1),
+            0xC2..0xE0 => match continuation(1) {
+                Some(b1) => (((b0 & 0x1F) << 6) | b1, 2),
+                None => (0xFFFD, 1),
+            },
+            0xE0..0xF0 => match (continuation(1), continuation(2)) {
+                (Some(b1), _) if b0 == 0xE0 && b1 < 0x20 => (0xFFFD, 1),
+                (Some(b1), Some(b2)) => (((b0 & 0x0F) << 12) | (b1 << 6) | b2, 3),
+                (Some(_), None) => (0xFFFD, 2),
+                (None, _) => (0xFFFD, 1),
+            },
+            _ => (0xFFFD, 1),
+        };
+        units.push(unit);
+        index += length;
+    }
+    let mut decoded = Decoded::default();
+    decoded.push_units(units);
     decoded
 }
 
@@ -256,4 +448,65 @@ fn decode_ascii(bytes: &[u8], first_chunk: usize) -> Decoded {
         decoded.chars.push(char::from(byte));
     }
     decoded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(encoding: Encoding, bytes: &[u8]) -> String {
+        encoding.decode(bytes, 0).chars.iter().collect()
+    }
+
+    #[test]
+    fn names_of_the_java_runtime() {
+        let named = |name: &str| Encoding::from_name(name);
+        assert_eq!(named("utf-8"), Some(Encoding::Utf8));
+        assert_eq!(named("UTF8"), Some(Encoding::Utf8Lossy));
+        assert_eq!(
+            named("UnicodeLittle"),
+            Some(Encoding::Utf16Lossy { big_endian: false })
+        );
+        assert_eq!(named("latin1"), Some(Encoding::Latin1));
+        assert!(matches!(
+            named("windows-1250"),
+            Some(Encoding::SingleByte(_))
+        ));
+        assert_eq!(named("default"), None);
+        assert_eq!(named("Shift_JIS"), None);
+    }
+
+    #[test]
+    fn detection() {
+        let utf16 = |big_endian| Encoding::Utf16 { big_endian };
+        assert_eq!(Encoding::detect(b"\xEF\xBB\xBF<a/>"), (Encoding::Utf8, 3));
+        assert_eq!(Encoding::detect(b"\xFF\xFE<\0a\0"), (utf16(false), 2));
+        assert_eq!(Encoding::detect(b"\xFE\xFF\0<\0a"), (utf16(true), 2));
+        assert_eq!(Encoding::detect(b"<\0?\0x\0"), (utf16(false), 0));
+        assert_eq!(Encoding::detect(b"<a/>"), (Encoding::Utf8, 0));
+    }
+
+    #[test]
+    fn lossy_decoders_replace_malformed_input() {
+        assert_eq!(text(Encoding::Utf8Lossy, b"a\xFFb"), "a\u{FFFD}b");
+        assert_eq!(text(Encoding::AsciiLossy, b"a\x80"), "a\u{FFFD}");
+        assert_eq!(text(Encoding::Latin1, b"a\xE9"), "a\u{E9}");
+        let little = Encoding::Utf16Lossy { big_endian: false };
+        assert_eq!(text(little, b"a\0\x3D\xD8\0\xDE"), "a\u{1F600}");
+    }
+
+    #[test]
+    fn strict_decoders_stop_at_malformed_input() {
+        let decoded = Encoding::Utf8.decode(b"ab\xC3", 0);
+        assert_eq!(decoded.chars, ['a', 'b']);
+        assert_eq!(
+            decoded.error.as_deref(),
+            Some("Expected byte 2 of 2-byte UTF-8 sequence.")
+        );
+        let decoded = Encoding::Utf16 { big_endian: false }.decode(b"a\0b", 0);
+        assert_eq!(
+            decoded.error.as_deref(),
+            Some("Expected byte 2 of 2-byte UTF-8 sequence.")
+        );
+    }
 }

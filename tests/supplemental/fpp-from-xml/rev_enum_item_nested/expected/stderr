@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enum_item_nested.xml
+error: missing attribute value for node <item name="A"><item name="B"/></item>

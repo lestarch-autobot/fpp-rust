@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enumv_inline_math_digits.xml
+error: invalid value 𝟘𝟙 for node <item name="A" value="𝟘𝟙"/>
