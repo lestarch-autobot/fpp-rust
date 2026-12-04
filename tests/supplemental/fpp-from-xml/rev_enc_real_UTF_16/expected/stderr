@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enc_real_UTF_16.xml
+error: missing attribute value for node <item name="A"/>

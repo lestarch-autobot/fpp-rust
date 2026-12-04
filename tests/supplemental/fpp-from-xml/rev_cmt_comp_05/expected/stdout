@@ -1,0 +1,9 @@
+@ line with trailing backslash \
+@ next
+passive component C {
+
+  @ line with trailing backslash \
+  @ next
+  output port p: P
+
+}

@@ -1,0 +1,5 @@
+enum E {
+  A = 0
+}
+
+param P: E default A id 1

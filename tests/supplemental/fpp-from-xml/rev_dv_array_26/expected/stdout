@@ -1,0 +1,4 @@
+array A = [2] string default [
+                               "back\\slash"
+                               "back\\slash"
+                             ]

@@ -1,0 +1,7 @@
+@ nel ls
+passive component C {
+
+  @ nel ls
+  output port p: P
+
+}

@@ -1,0 +1,3 @@
+<component name="C" kind="passive"><comment>line with trailing backslash \
+ next</comment><ports><port name="p" data_type="P" kind="output"><comment>line with trailing backslash \
+ next</comment></port></ports></component>

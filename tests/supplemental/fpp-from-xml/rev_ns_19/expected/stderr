@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ns_19.xml
+error: multiple child nodes members for node <x:serializable name="S" xmlns:x="u"><x:members><x:member name="m" type="U8"/></x:members><members/></x:serializable>

@@ -1,0 +1,4 @@
+enum E {
+  A = 0x1F
+  B = 0x1F
+}

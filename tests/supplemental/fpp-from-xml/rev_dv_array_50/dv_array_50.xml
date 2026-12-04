@@ -1,0 +1,1 @@
+<array name="A"><type>ENUM<enum name="E"><item name="A"/></enum></type><size>2</size><format>%d</format><default><value>E::A</value><value>E::A</value></default></array>

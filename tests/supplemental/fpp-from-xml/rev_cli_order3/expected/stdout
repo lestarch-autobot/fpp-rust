@@ -1,0 +1,11 @@
+enum F {
+  B = 1
+}
+
+enum E {
+  A = 0
+}
+
+enum F {
+  B = 1
+}

@@ -1,0 +1,7 @@
+enum E {
+  A = 3
+}
+
+struct S {
+  m: E
+}

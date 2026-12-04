@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enc_real_Shift_JIS.xml
+error: missing attribute value for node <item name="A"/>

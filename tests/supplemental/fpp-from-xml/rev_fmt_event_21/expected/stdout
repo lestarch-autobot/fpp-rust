@@ -1,0 +1,7 @@
+@ FPP from XML: could not translate format string "%hd"
+event E(
+         a: U32
+       ) \
+  severity fatal \
+  id 1 \
+  format "{}"

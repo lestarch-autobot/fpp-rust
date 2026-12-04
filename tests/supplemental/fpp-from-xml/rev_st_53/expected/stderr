@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/st_53.xml
+error: missing attribute name for node <enum><Item name="A"/><item NAME="A"/></enum>

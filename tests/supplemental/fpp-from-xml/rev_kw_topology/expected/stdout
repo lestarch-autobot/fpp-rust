@@ -1,0 +1,11 @@
+instance $instance: $instance.$component base id base
+
+topology $topology {
+
+  instance $instance
+
+  connections XML {
+    $instance.$port[num] -> $connections.$topology.$output[-1]
+  }
+
+}

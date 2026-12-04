@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enumv_inline_minus_only.xml
+error: invalid value - for node <item name="A" value="-"/>

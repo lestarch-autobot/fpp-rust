@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE enum [<!ELEMENT enum ANY><!ATTLIST enum name CDATA "dflt">]>
+<enum name="E"><item name="A"/></enum>

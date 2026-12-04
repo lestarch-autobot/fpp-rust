@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/dv_tlm_40.xml
+error: non-numeric type in limit for channel C

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/bom_utf16be_nodecl.xml
+error: missing attribute value for node <item name="A"/>

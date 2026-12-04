@@ -1,0 +1,13 @@
+@ <b>
+@ x
+@ </b>
+@ <i/>
+passive component C {
+
+  @ <b>
+  @ x
+  @ </b>
+  @ <i/>
+  output port p: P
+
+}

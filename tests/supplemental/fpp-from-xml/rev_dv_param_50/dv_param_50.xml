@@ -1,0 +1,1 @@
+<parameters><parameter name="P" id="1" data_type="ENUM" default="E::A"><enum name="E"><item name="A"/></enum></parameter></parameters>

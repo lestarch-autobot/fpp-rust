@@ -1,0 +1,11 @@
+telemetry C: string id 1 \
+  low {
+    red "&quot;a&quot;"
+    orange "&quot;a&quot;"
+    yellow "&quot;a&quot;"
+  } \
+  high {
+    red "&quot;a&quot;"
+    orange "&quot;a&quot;"
+    yellow "&quot;a&quot;"
+  }

@@ -1,0 +1,7 @@
+@ leading and trailing
+passive component C {
+
+  @ leading and trailing
+  output port p: P
+
+}

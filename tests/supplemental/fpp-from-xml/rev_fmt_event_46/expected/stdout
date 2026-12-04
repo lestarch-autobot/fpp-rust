@@ -1,0 +1,9 @@
+event E(
+         a: U32
+       ) \
+  severity fatal \
+  id 1 \
+  format """
+  nl
+  here
+  """

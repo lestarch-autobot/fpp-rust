@@ -1,0 +1,7 @@
+@ x
+passive component C {
+
+  @ x
+  output port p: P
+
+}

@@ -1,0 +1,6 @@
+passive component C {
+
+  @ FPP from XML: original path was é/漢.xml
+  include "漢.fppi"
+
+}

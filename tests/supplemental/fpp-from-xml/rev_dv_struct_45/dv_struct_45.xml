@@ -1,0 +1,1 @@
+<serializable name="S"><members><member name="m" type="T" default="type::enum"></member></members></serializable>

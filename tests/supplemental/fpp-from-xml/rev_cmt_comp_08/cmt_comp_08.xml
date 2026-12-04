@@ -1,0 +1,1 @@
+<component name="C" kind="passive"><comment>&lt;escaped&gt; &amp; &quot;q&quot; &apos;a&apos;</comment><ports><port name="p" data_type="P" kind="output"><comment>&lt;escaped&gt; &amp; &quot;q&quot; &apos;a&apos;</comment></port></ports></component>

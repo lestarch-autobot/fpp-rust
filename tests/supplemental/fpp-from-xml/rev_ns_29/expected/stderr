@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ns_29.xml
+error: missing attribute name for node <enum a="&lt;" b="&gt;"/>

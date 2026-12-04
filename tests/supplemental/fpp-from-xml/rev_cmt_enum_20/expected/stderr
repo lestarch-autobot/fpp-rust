@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/cmt_enum_20.xml
+error: missing attribute value for node <item name="A"/>

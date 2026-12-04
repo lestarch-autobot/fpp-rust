@@ -1,0 +1,1 @@
+<enum name="E" serialize_type="U8" default="B"><item name="A"/><item name="B"/></enum>

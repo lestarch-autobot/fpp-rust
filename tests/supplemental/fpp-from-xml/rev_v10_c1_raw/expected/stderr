@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/v10_c1_raw.xml
+error: missing attribute value for node <item name="A"/>

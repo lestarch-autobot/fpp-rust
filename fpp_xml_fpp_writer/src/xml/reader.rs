@@ -17,8 +17,8 @@ pub enum ReadError {
     Parse {
         /// The line of the error, from 1
         line: u32,
-        /// The column of the error, from 1
-        column: u32,
+        /// The column of the error, from 1 unless Xerces miscounts it
+        column: i32,
         /// The message of Xerces
         message: String,
     },
@@ -44,9 +44,16 @@ impl ReadError {
                 line,
                 column,
                 message,
-            } => format!(
-                "org.xml.sax.SAXParseException; systemId: {system_id}; lineNumber: {line}; columnNumber: {column}; {message}"
-            ),
+            } => {
+                // Java leaves out a column of -1, its value for "unknown"
+                let column = match column {
+                    -1 => String::new(),
+                    column => format!(" columnNumber: {column};"),
+                };
+                format!(
+                    "org.xml.sax.SAXParseException; systemId: {system_id}; lineNumber: {line};{column} {message}"
+                )
+            }
             ReadError::PrematureEnd => {
                 "org.xml.sax.SAXParseException; Premature end of file.".to_string()
             }
@@ -80,6 +87,10 @@ const FIRST_CHUNK: usize = 32;
 /// the version of the document.
 const DETECTED_VERSION_LENGTH: usize = 3;
 
+// The limits below are the defaults of JDK 24 and later (the reference is
+// built with JDK 25; JDK 21 has larger ones): they move with the JDK of the
+// reference.
+
 /// The limit of the JDK on the depth of elements (`jdk.xml.maxElementDepth`).
 const MAX_ELEMENT_DEPTH: usize = 100;
 
@@ -89,6 +100,11 @@ const MAX_NAME_LENGTH: usize = 1000;
 /// The limit of the JDK on the number of attributes of an element
 /// (`jdk.xml.elementAttributeLimit`).
 const MAX_ATTRIBUTES: usize = 200;
+
+/// The references to predefined entities that the Java runtime accepts in a
+/// document (`jdk.xml.maxGeneralEntitySizeLimit`: each expands to one
+/// character)
+const MAX_ENTITY_REFERENCES: usize = 100_000;
 
 /// `number` with a comma between groups of three digits, as Java formats it.
 fn grouped(number: usize) -> String {
@@ -118,14 +134,15 @@ pub fn read(bytes: &[u8]) -> Result<Elem> {
         bytes,
         offset: bom,
         encoding,
-        input: encoding.decode(&bytes[bom..], first_chunk(&bytes[bom..])),
+        input: encoding.decode(&bytes[bom..], first_chunk(bytes, bom, encoding)),
         pos: 0,
         line: 1,
         column: 1,
         top_level: true,
         xml11: false,
         detecting_version: false,
-        after_lone_return: false,
+        lone_returns: 0,
+        entity_references: 0,
     };
     if reader.input.error.is_some() && reader.input.chars.len() < "<?xml".len() {
         // Xerces fails when it looks for an XML declaration
@@ -134,15 +151,36 @@ pub fn read(bytes: &[u8]) -> Result<Elem> {
     reader.document()
 }
 
-/// The number of characters that Xerces reads first: [`FIRST_CHUNK`], or
-/// the XML declaration if that is longer.
-fn first_chunk(bytes: &[u8]) -> usize {
-    let declaration = if bytes.starts_with(b"<?xml") {
-        bytes.windows(2).position(|pair| pair == b"?>")
+/// The number of code units that Xerces reads first from a document with a
+/// byte order mark of `bom` bytes: what the first [`FIRST_CHUNK`] bytes
+/// hold, or the XML declaration if that is longer.
+fn first_chunk(bytes: &[u8], bom: usize, encoding: Encoding) -> usize {
+    let width = match encoding {
+        Encoding::Utf16 { .. } => 2,
+        _ => 1,
+    };
+    // The declaration is in characters of US-ASCII: look at every byte of
+    // UTF-8 and at every other byte of UTF-16
+    let skip = match encoding {
+        Encoding::Utf16 { big_endian: true } => 1,
+        _ => 0,
+    };
+    let text: Vec<u8> = bytes[bom..]
+        .iter()
+        .skip(skip)
+        .step_by(width)
+        .copied()
+        .collect();
+    let declaration = if text.starts_with(b"<?xml") {
+        text.windows(2).position(|pair| pair == b"?>")
     } else {
         None
     };
-    declaration.map_or(FIRST_CHUNK, |end| FIRST_CHUNK.max(end + 2))
+    let first = match encoding {
+        Encoding::Utf16 { .. } => (FIRST_CHUNK - bom) / width,
+        _ => FIRST_CHUNK,
+    };
+    declaration.map_or(first, |end| first.max(end + 2))
 }
 
 fn is_space(c: char) -> bool {
@@ -175,7 +213,7 @@ struct Reader<'a> {
     /// The index in `input.chars` of the next character
     pos: usize,
     line: u32,
-    column: u32,
+    column: i32,
     /// Whether the scanner is between the constructs of the prolog or of the
     /// trailing section, where the document may end
     top_level: bool,
@@ -184,10 +222,12 @@ struct Reader<'a> {
     /// Whether the scanner is in the XML declaration, before the end of the
     /// version: there, the end of the document is an error without a location
     detecting_version: bool,
-    /// Whether the last character was a carriage return in content that no
-    /// line feed follows: Xerces does not count the column of the character
-    /// after it
-    after_lone_return: bool,
+    /// The carriage returns that no line feed follows in the run of line
+    /// ends just read in content: Xerces counts each as two line ends, so
+    /// the column after the run is that much too small
+    lone_returns: u32,
+    /// The references to predefined entities read so far
+    entity_references: usize,
 }
 
 impl Reader<'_> {
@@ -309,14 +349,11 @@ impl Reader<'_> {
             }
             self.line += 1;
             self.column = 1;
-            self.after_lone_return = false;
             return Ok(Some('\n'));
         }
-        if self.after_lone_return {
-            self.after_lone_return = false;
-        } else {
-            self.column += u32::try_from(c.len_utf16()).unwrap_or(1);
-        }
+        let width = i32::try_from(c.len_utf16()).unwrap_or(1);
+        let lone_returns = std::mem::take(&mut self.lone_returns);
+        self.column += width - i32::try_from(lone_returns).unwrap_or(0);
         Ok(Some(c))
     }
 
@@ -383,10 +420,20 @@ impl Reader<'_> {
             return Ok(None);
         }
         let mut name = String::new();
-        while let Some(c) = self
-            .peek_or_end()?
-            .filter(|&c| chars::is_name(c, self.xml11))
-        {
+        let start = self.column;
+        loop {
+            // Xerces advances the column once it has the whole name
+            let next = self.peek_or_end().map_err(|error| match error {
+                ReadError::Parse { line, message, .. } => ReadError::Parse {
+                    line,
+                    column: start,
+                    message,
+                },
+                error => error,
+            })?;
+            let Some(c) = next.filter(|&c| chars::is_name(c, self.xml11)) else {
+                break;
+            };
             name.push(c);
             self.bump()?;
         }
@@ -543,9 +590,6 @@ impl Reader<'_> {
     /// Switch to the encoding named in the XML declaration for the rest of
     /// the document.
     fn set_encoding(&mut self, name: &str) -> Result<()> {
-        if matches!(self.encoding, Encoding::Utf16 { .. }) {
-            return Ok(());
-        }
         let valid_name = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
             && name
                 .chars()
@@ -553,19 +597,42 @@ impl Reader<'_> {
         if !valid_name {
             return self.error(format!("Invalid encoding name \"{name}\"."));
         }
-        let Some(encoding) = Encoding::from_name(name) else {
+        let upper = name.to_ascii_uppercase();
+        let is_ucs = matches!(upper.as_str(), "ISO-10646-UCS-2" | "ISO-10646-UCS-4");
+        let encoding = match self.encoding {
+            // Xerces keeps its reader for the name it detected
+            Encoding::Utf16 { big_endian } => match upper.as_str() {
+                "UTF-16" => return Ok(()),
+                "UTF-16BE" if big_endian && name == upper => return Ok(()),
+                "UTF-16LE" if !big_endian && name == upper => return Ok(()),
+                "ISO-10646-UCS-2" => Some(Encoding::Ucs2 { big_endian }),
+                "ISO-10646-UCS-4" => Some(Encoding::Ucs4 { big_endian }),
+                _ => Encoding::from_name(name),
+            },
+            Encoding::Ucs4 { .. } if name == "ISO-10646-UCS-4" => return Ok(()),
+            _ if is_ucs => {
+                return self.error(format!(
+                    "Given byte order for encoding \"{name}\" is not supported."
+                ));
+            }
+            _ => Encoding::from_name(name),
+        };
+        let Some(encoding) = encoding else {
             return Err(ReadError::UnsupportedEncoding(name.to_string()));
         };
         let consumed = &self.input.chars[..self.pos];
-        self.offset += consumed.iter().map(|c| c.len_utf8()).sum::<usize>();
+        self.offset += match self.encoding {
+            Encoding::Utf16 { .. } => 2 * consumed.iter().map(|c| c.len_utf16()).sum::<usize>(),
+            Encoding::Ucs4 { .. } => 4 * consumed.iter().map(|c| c.len_utf16()).sum::<usize>(),
+            _ => consumed.iter().map(|c| c.len_utf8()).sum::<usize>(),
+        };
         let mut rest = &self.bytes[self.offset..];
         let mut encoding = encoding;
-        if matches!(encoding, Encoding::Utf16 { .. }) && !name.to_ascii_uppercase().ends_with('E') {
+        if matches!(encoding, Encoding::Utf16Lossy { .. }) && !upper.ends_with('E') {
             // The Java runtime looks for a byte order mark
-            let (detected, bom) = Encoding::detect(rest);
-            if bom == 2 {
-                encoding = detected;
-                rest = &rest[bom..];
+            if let (Encoding::Utf16 { big_endian }, 2) = Encoding::detect(rest) {
+                encoding = Encoding::Utf16Lossy { big_endian };
+                rest = &rest[2..];
             }
         }
         self.pos = 0;
@@ -802,7 +869,7 @@ impl Reader<'_> {
                     self.lone_character_error(at_run_start)?;
                     run_start = self.is_line_end(c);
                     self.bump_data()?;
-                    self.after_lone_return = lone_return;
+                    self.lone_returns += u32::from(lone_return);
                     value.push(' ');
                 }
                 c if !self.is_literal(c) => {
@@ -836,16 +903,27 @@ impl Reader<'_> {
                 "The reference to entity \"{name}\" must end with the ';' delimiter."
             ));
         }
-        match name.as_str() {
-            "amp" => Ok('&'),
-            "lt" => Ok('<'),
-            "gt" => Ok('>'),
-            "quot" => Ok('"'),
-            "apos" => Ok('\''),
-            _ => self.error(format!(
-                "The entity \"{name}\" was referenced, but not declared."
-            )),
+        let c = match name.as_str() {
+            "amp" => '&',
+            "lt" => '<',
+            "gt" => '>',
+            "quot" => '"',
+            "apos" => '\'',
+            _ => {
+                return self.error(format!(
+                    "The entity \"{name}\" was referenced, but not declared."
+                ));
+            }
+        };
+        self.entity_references += 1;
+        if self.entity_references > MAX_ENTITY_REFERENCES {
+            return self.error(format!(
+                "JAXP00010003: The length of entity \"[xml]\" is \"{}\" that exceeds the \"{}\" limit set by \"jdk.xml.maxGeneralEntitySizeLimit\".",
+                grouped(self.entity_references),
+                grouped(MAX_ENTITY_REFERENCES)
+            ));
         }
+        Ok(c)
     }
 
     /// Scan a character reference, after its `&#`.
@@ -958,7 +1036,7 @@ impl Reader<'_> {
                 '\r' if self.input.chars.get(self.pos + 1) != Some(&'\n') => {
                     self.lone_character_error(at_run_start)?;
                     text.extend(self.bump_data()?);
-                    self.after_lone_return = true;
+                    self.lone_returns += 1;
                 }
                 c => {
                     self.lone_character_error(at_run_start)?;
@@ -1012,7 +1090,7 @@ impl Reader<'_> {
                 && !self.after_carriage_return()
             {
                 self.pos += rest;
-                self.column += rest as u32;
+                self.column += rest as i32;
                 continue;
             }
             first = false;
@@ -1081,4 +1159,152 @@ enum DeclState {
     Encoding,
     Standalone,
     Done,
+}
+
+/// The expected values are the ones that the reference prints.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The location and message of the error for `bytes`.
+    fn error(bytes: &[u8]) -> String {
+        let exception = read(bytes).unwrap_err().exception("a.xml");
+        let (_, location) = exception.split_once("a.xml; ").unwrap();
+        location.to_string()
+    }
+
+    fn utf16(text: &str, big_endian: bool) -> Vec<u8> {
+        let bytes = |unit: u16| {
+            if big_endian {
+                unit.to_be_bytes()
+            } else {
+                unit.to_le_bytes()
+            }
+        };
+        std::iter::once(0xFEFF)
+            .chain(text.encode_utf16())
+            .flat_map(bytes)
+            .collect()
+    }
+
+    #[test]
+    fn lone_carriage_returns_shift_the_column() {
+        let cases: [(&[u8], &str); 5] = [
+            (
+                b"<enum name=\"E\">\r<item name=\"A\"/>\r\r  <item name=\"B\" </enum>",
+                "lineNumber: 4; columnNumber: 16; Element type \"item\"",
+            ),
+            (
+                b"<enum>\r\r\r\r\r<a b</enum>",
+                "lineNumber: 6; columnNumber: 0; Attribute name \"b\"",
+            ),
+            (
+                b"<enum>\r\r\r\r\r\r<a b</enum>",
+                "lineNumber: 7; Attribute name \"b\"",
+            ),
+            (
+                b"<enum>\r\r\r\r\r\r\r<a b</enum>",
+                "lineNumber: 8; columnNumber: -2; Attribute name \"b\"",
+            ),
+            (
+                b"<enum>\r\n\n<a b</enum>",
+                "lineNumber: 3; columnNumber: 5; Attribute name \"b\"",
+            ),
+        ];
+        for (document, expected) in cases {
+            let error = error(document);
+            assert!(error.starts_with(expected), "{error}");
+        }
+    }
+
+    #[test]
+    fn entity_references_are_limited() {
+        let document = |references: &str| {
+            format!("<enum name=\"E\"><comment>{references}</comment></enum>").into_bytes()
+        };
+        assert!(read(&document(&"&amp;".repeat(MAX_ENTITY_REFERENCES))).is_ok());
+        let character_references = "&amp;".repeat(MAX_ENTITY_REFERENCES) + "&#65;";
+        assert!(read(&document(&character_references)).is_ok());
+        assert_eq!(
+            error(&document(&"&amp;".repeat(MAX_ENTITY_REFERENCES + 1))),
+            "lineNumber: 1; columnNumber: 500030; JAXP00010003: The length of entity \"[xml]\" \
+             is \"100,001\" that exceeds the \"100,000\" limit set by \
+             \"jdk.xml.maxGeneralEntitySizeLimit\"."
+        );
+        let attribute = format!(
+            "<enum c=\"{}\">&gt;</enum>",
+            "&lt;".repeat(MAX_ENTITY_REFERENCES)
+        );
+        assert!(error(attribute.as_bytes()).contains("JAXP00010003"));
+    }
+
+    #[test]
+    fn jdk_limits() {
+        let nested = "<a>".repeat(MAX_ELEMENT_DEPTH + 1);
+        assert!(error(nested.as_bytes()).contains("JAXP00010006"));
+        let name = format!("<{}/>", "a".repeat(MAX_NAME_LENGTH + 1));
+        assert!(error(name.as_bytes()).contains("JAXP00010005"));
+        let attributes: String = (0..=MAX_ATTRIBUTES)
+            .map(|i| format!(" a{i}=\"\""))
+            .collect();
+        assert!(error(format!("<a{attributes}/>").as_bytes()).contains("JAXP00010002"));
+    }
+
+    #[test]
+    fn cdata_sections_alone_in_an_element_get_spaces() {
+        let cases = [
+            (
+                "<enum><![CDATA[a]]><![CDATA[b]]></enum>",
+                "<enum><![CDATA[a]]> <![CDATA[b]]></enum>",
+            ),
+            (
+                "<enum><![CDATA[a]]><![CDATA[]]><![CDATA[b]]></enum>",
+                "<enum><![CDATA[a]]> <![CDATA[b]]></enum>",
+            ),
+            (
+                "<enum><![CDATA[]]]]><![CDATA[>]]></enum>",
+                "<enum><![CDATA[]]]]> <![CDATA[>]]></enum>",
+            ),
+            (
+                "<enum><![CDATA[a]]><![CDATA[]]>x<![CDATA[b]]></enum>",
+                "<enum><![CDATA[a]]>x<![CDATA[b]]></enum>",
+            ),
+            (
+                "<enum><![CDATA[a]]><![CDATA[b]]>x</enum>",
+                "<enum><![CDATA[a]]><![CDATA[b]]>x</enum>",
+            ),
+            (
+                "<enum><![CDATA[a]]><!--c--><![CDATA[b]]></enum>",
+                "<enum><![CDATA[a]]><!--c--><![CDATA[b]]></enum>",
+            ),
+            ("<enum>x<![CDATA[]]>y</enum>", "<enum>xy</enum>"),
+        ];
+        for (document, expected) in cases {
+            let elem = read(document.as_bytes()).unwrap();
+            assert_eq!(Node::Elem(elem).to_string(), expected);
+        }
+    }
+
+    #[test]
+    fn utf16_byte_order_mark_and_declaration() {
+        let declared = |encoding: &str| {
+            format!("<?xml version=\"1.0\" encoding=\"{encoding}\"?><enum name=\"E\"/>")
+        };
+        assert!(read(&utf16(&declared("UTF-16"), false)).is_ok());
+        assert_eq!(
+            error(&utf16(&declared("UTF-8"), false)),
+            "lineNumber: 1; columnNumber: 40; The markup in the document preceding the root \
+             element must be well-formed."
+        );
+        assert_eq!(
+            error(&utf16(&declared("ISO-8859-1"), true)),
+            "lineNumber: 1; columnNumber: 44; Content is not allowed in prolog."
+        );
+        let mut odd = utf16("<enum name=\"E\"/>", false);
+        odd.push(b'\n');
+        assert_eq!(
+            error(&odd),
+            "lineNumber: 1; columnNumber: 16; Expected byte 2 of 2-byte UTF-8 sequence."
+        );
+    }
 }

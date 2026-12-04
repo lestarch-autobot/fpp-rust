@@ -1,0 +1,7 @@
+@ #hash
+passive component C {
+
+  @ #hash
+  output port p: P
+
+}

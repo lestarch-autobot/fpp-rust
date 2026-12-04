@@ -1,0 +1,50 @@
+module $enum {
+
+  module $array {
+
+    struct $struct {
+      $action: $action.$action
+      $active: $active.$active
+      $activity: $activity.$activity
+      $always: $always.$always
+      $array: $array.$array
+      $assert: $assert.$assert
+      $async: $async.$async
+      $at: $at.$at
+      $base: $base.$base
+      $block: $block.$block
+      $bool: $bool.$bool
+      $change: $change.$change
+      $command: $command.$command
+      $component: $component.$component
+      $connections: $connections.$connections
+      $constant: $constant.$constant
+      $container: $container.$container
+      $cpu: $cpu.$cpu
+      $default: $default.$default
+      $diagnostic: $diagnostic.$diagnostic
+      $do: $do.$do
+      $drop: $drop.$drop
+      $else: $else.$else
+      $enter: $enter.$enter
+      $entry: $entry.$entry
+      $enum: $enum.$enum
+      $event: $event.$event
+      $every: $every.$every
+      $exit: $exit.$exit
+      $external: $external.$external
+      $false: $false.$false
+      $fatal: $fatal.$fatal
+      $format: $format.$format
+      $get: $get.$get
+      $group: $group.$group
+      $guard: $guard.$guard
+      $guarded: $guarded.$guarded
+      $health: $health.$health
+      $high: $high.$high
+      $hook: $hook.$hook
+    }
+
+  }
+
+}

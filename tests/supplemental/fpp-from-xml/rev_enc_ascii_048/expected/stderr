@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enc_ascii_048.xml
+error: java.io.UnsupportedEncodingException: UCS-2

@@ -1,0 +1,1 @@
+<packets name="packets" namespace="packet" size="111"><packet name="packet" id="id" level="group"><channel name="omit.telemetry.channel"/></packet><ignore><channel name="instance.id"/></ignore></packets>

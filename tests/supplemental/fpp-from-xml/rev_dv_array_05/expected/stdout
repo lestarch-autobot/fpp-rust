@@ -1,0 +1,4 @@
+array A = [2] F32 default [
+                            1e5
+                            1e5
+                          ]
