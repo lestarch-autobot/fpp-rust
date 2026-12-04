@@ -677,6 +677,7 @@ supplemental/fpp-to-cpp/options_names_dir
 supplemental/fpp-to-cpp/options_names_missing_directory
 supplemental/fpp-to-cpp/options_path_prefix
 supplemental/fpp-to-cpp/port_misc
+supplemental/fpp-to-cpp/quirks
 supplemental/fpp-to-cpp/stdin_model
 supplemental/fpp-to-cpp/struct_misc
 supplemental/fpp-to-cpp/unknown_option
