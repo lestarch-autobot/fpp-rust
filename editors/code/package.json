@@ -596,7 +596,7 @@
         "@types/js-yaml": "^4.0.9",
         "@types/node": "^22",
         "@types/vscode": "^1.81.0",
-        "@vscode/test-electron": "^2.5.2",
+        "@vscode/test-electron": "^3.1.0",
         "@vscode/vsce": "^3.2.1",
         "css-loader": "^7.1.2",
         "elkjs": "^0.10.0",

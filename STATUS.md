@@ -336,7 +336,7 @@ Open:
   the language server over LSP stdio on the F Prime `Ref` model (diagnostics
   equal to `fpp-check` for the clean model and four injected errors; hover,
   definition, references, completion, formatting), the diagrams of its 5
-  topologies, 87 components and 4 state machines, the Python tests, and the VS
+  topologies, 88 components and 4 state machines, the Python tests, and the VS
   Code extension in a headless VS Code.
 - Diagnostics are compared one error at a time: `fpp-check` stops at the first
   error, the server also reports the errors that follow from it.
