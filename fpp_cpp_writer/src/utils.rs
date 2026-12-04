@@ -449,6 +449,40 @@ pub fn promote_f32_to_f64(t: &Arc<Type>, v: &str) -> String {
     }
 }
 
+/// A member function with a comment that is neither static, virtual nor
+/// const.
+pub fn function(
+    comment: &str,
+    name: &str,
+    params: Vec<Param>,
+    ret_type: &str,
+    body: Vec<Line>,
+) -> Function {
+    Function {
+        comment: Some(comment.to_string()),
+        name: name.to_string(),
+        params,
+        ret_type: CppType::new(ret_type),
+        body,
+        sv_qualifier: SvQualifier::NonSv,
+        is_const: false,
+        cpp_file_name_base: None,
+    }
+}
+
+/// The parameters of `serializeTo` and `deserializeFrom`.
+pub fn serial_buffer_params() -> Vec<Param> {
+    vec![
+        Param::new(CppType::new("Fw::SerialBufferBase&"), "buffer")
+            .with_comment("The serial buffer"),
+        Param {
+            default: Some("Fw::Endianness::BIG".to_string()),
+            ..Param::new(CppType::new("Fw::Endianness"), "mode")
+                .with_comment("Endianness of serialized buffer")
+        },
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -543,38 +577,4 @@ mod tests {
         assert_eq!(members.len(), 3);
         assert!(wrap_members_in_if_directive("#if X", Vec::new(), LinesOutput::Both).is_empty());
     }
-}
-
-/// A member function with a comment that is neither static, virtual nor
-/// const.
-pub fn function(
-    comment: &str,
-    name: &str,
-    params: Vec<Param>,
-    ret_type: &str,
-    body: Vec<Line>,
-) -> Function {
-    Function {
-        comment: Some(comment.to_string()),
-        name: name.to_string(),
-        params,
-        ret_type: CppType::new(ret_type),
-        body,
-        sv_qualifier: SvQualifier::NonSv,
-        is_const: false,
-        cpp_file_name_base: None,
-    }
-}
-
-/// The parameters of `serializeTo` and `deserializeFrom`.
-pub fn serial_buffer_params() -> Vec<Param> {
-    vec![
-        Param::new(CppType::new("Fw::SerialBufferBase&"), "buffer")
-            .with_comment("The serial buffer"),
-        Param {
-            default: Some("Fw::Endianness::BIG".to_string()),
-            ..Param::new(CppType::new("Fw::Endianness"), "mode")
-                .with_comment("Endianness of serialized buffer")
-        },
-    ]
 }
