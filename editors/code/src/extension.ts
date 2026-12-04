@@ -8,7 +8,7 @@ import {
 
 import * as Settings from "./settings";
 import { resolveServerPath, selectServer, ServerResolution } from "./serverPath";
-import { checkForUpdate, installedVersion } from "./serverVersion";
+import { serverIdentity } from "./serverVersion";
 import { LocsQuickPickFile, LocsQuickPickItem, LocsQuickPickType } from "./locs";
 import { dumpSyntaxTree, reloadWorkspace } from "./lsp_ext";
 import * as Config from "./fppLspConfig";
@@ -82,13 +82,13 @@ class FppExtension implements vscode.Disposable {
             vscode.window.showErrorMessage(`Failed to deactivate old language server: ${e}`);
         }
 
-        // Resolve the server executable: explicit setting, then the workspace venv
-        // (installing `fprime-fpp-lsp` on request), then PATH. Shows its own
-        // guidance if nothing is found.
-        const resolved = await resolveServerPath();
+        // Resolve the server executable: explicit setting, the bundled server,
+        // then an fpp-rust build in the workspace venv or on PATH. Shows its
+        // own guidance if nothing is found.
+        const resolved = await resolveServerPath(this.context.extensionPath);
         this.resolved = resolved;
         this.installedVersion = resolved
-            ? await installedVersion(resolved.path)
+            ? (await serverIdentity(resolved.path))?.version
             : undefined;
         this.refreshServerStatus(resolved, this.installedVersion);
         if (!resolved) {
@@ -140,28 +140,6 @@ class FppExtension implements vscode.Disposable {
         } catch (e) {
             vscode.window.showErrorMessage(`Failed to start language server: ${e}`);
         }
-
-        // Poll PyPI for a newer server in the background (throttled + opt-out).
-        void this.checkForUpdate(false);
-    }
-
-    /**
-     * Check PyPI for a newer server and, if the user accepts an upgrade, restart
-     * the client. `force` bypasses the interval throttle (used by the command).
-     */
-    async checkForUpdate(force: boolean) {
-        if (!this.resolved) {
-            return;
-        }
-        const updated = await checkForUpdate(
-            this.context,
-            this.resolved,
-            this.installedVersion,
-            force
-        );
-        if (updated) {
-            await this.initializeClient();
-        }
     }
 
     /** Update the language-status item to reflect the current `.fpp-lsp` config. */
@@ -191,7 +169,7 @@ class FppExtension implements vscode.Disposable {
         const origin: Record<ServerResolution["source"], string> = {
             setting: "from fpp.serverPath",
             venv: "from workspace venv",
-            installed: "installed into venv",
+            bundled: "bundled with the extension",
             path: "found on PATH",
         };
         // Show a workspace-relative path when the binary lives inside a folder;
@@ -298,9 +276,6 @@ export async function activate(context: vscode.ExtensionContext) {
             // A changed selection updates `fpp.serverPath`, and the
             // onLspServerPathChanged listener restarts the client with the new path.
             await selectServer();
-        }),
-        vscode.commands.registerCommand("fpp.checkForServerUpdate", async () => {
-            await extension.checkForUpdate(true);
         }),
         vscode.commands.registerCommand('fpp.reload', extension.reload.bind(extension)),
         vscode.commands.registerCommand('fpp.load', (file?: vscode.Uri) => {

@@ -10,31 +10,29 @@ The extension needs the `fpp_lsp_server` executable and a valid F´ build cache.
 
 ### Language server
 
-Install the language server into your project's Python virtual environment:
+The extension runs the language server of [fpp-rust][fpp-rust], the same
+implementation as the `fpp-check` and `fpp-to-cpp` of that repository. A platform
+build of the extension (`fpp-<platform>.vsix`, built by `scripts/package-vsix.sh`)
+carries the server; nothing else needs to be installed.
 
-```bash
-pip install fprime-fpp-lsp
-```
-
-When you open a `.fpp` file, the extension locates `fpp_lsp_server` automatically:
+When you open a `.fpp` file, the extension picks `fpp_lsp_server` in this order:
 
 1. the `fpp.serverPath` setting, if you set it explicitly;
-2. the workspace Python venv — discovered via the [Python extension][py-ext] or by
+2. the server bundled with the extension;
+3. the workspace Python venv, discovered via the [Python extension][py-ext] or by
    scanning for a `fprime-venv`/`.venv`/`venv`/`env` directory (override with `fpp.pythonVenv`);
-3. `fpp_lsp_server` on your `PATH`.
+4. `fpp_lsp_server` on your `PATH`, e.g. after `cargo install --path fpp_lsp_server`.
 
-If a venv is found but `fprime-fpp-lsp` is not installed, the extension offers to run
-`pip install fprime-fpp-lsp` for you and then starts the server.
+A server found in step 3 or 4 is used only if `fpp_lsp_server --version` reports the
+fpp-rust build. The upstream fpp-tools server (`pip install fprime-fpp-lsp`) has the
+same name; it is skipped, and the extension never installs or updates it.
 
 The **FPP Language Server** status item (in the language status menu, next to the FPP
 Project item) shows which binary was detected, its version, and where it came from. Click
 **Change** (or run **FPP: Select Language Server**) to browse for a specific executable or
 return to auto-discovery.
 
-For venv installs, the extension periodically checks PyPI for a newer `fprime-fpp-lsp` and
-offers to update it in place. Disable this with `fpp.checkForUpdates`, or trigger it
-manually with **FPP: Check for Language Server Update**.
-
+[fpp-rust]: https://github.com/lestarch-autobot/fpp-rust
 [py-ext]: https://marketplace.visualstudio.com/items?itemName=ms-python.python
 
 ### Build cache

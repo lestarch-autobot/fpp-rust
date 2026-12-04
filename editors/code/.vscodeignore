@@ -5,6 +5,7 @@
 !syntaxes/*
 !language-configuration.json
 !dist/*
+!server/*
 !fprime-logo.png
 !CHANGELOG.md
 !README.md
