@@ -3,6 +3,7 @@
 //! `ComponentTesterBaseWriter.scala`).
 
 use super::utils::*;
+use crate::component::internal_error::internal_error;
 use crate::component::utils::*;
 use crate::cpp_doc::{ClassMember, LinesOutput, SvQualifier, Type as CppType};
 use crate::utils::{
@@ -195,7 +196,7 @@ fn get_port_function(c: &ComponentCppWriterUtils, p: &PortInstance) -> Vec<Class
             get_special_port_body(c, &special.node.kind, &param_names(&port_params))
         }
         PortInstance::Internal(_) => vec![],
-        PortInstance::Topology(_) => panic!("internal error: topology port not flattened"),
+        PortInstance::Topology(_) => internal_error("topology port not flattened"),
     };
     let mut params = vec![
         param(

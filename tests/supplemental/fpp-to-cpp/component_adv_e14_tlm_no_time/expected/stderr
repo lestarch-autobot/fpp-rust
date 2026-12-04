@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/model.fpp:1.1
+passive component C { telemetry T: U32
+^
+error: component with telemetry specifiers must have time get port

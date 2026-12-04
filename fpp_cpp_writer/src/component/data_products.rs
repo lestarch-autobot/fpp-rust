@@ -2,6 +2,7 @@
 //! (`ComponentDataProducts.scala`).
 
 use super::utils::*;
+use crate::component::internal_error::internal_error;
 use crate::cpp_doc::hpp_writer::write_access_tag;
 use crate::cpp_doc::writer::write_doxygen_comment;
 use crate::cpp_doc::{Class, ClassMember, LinesOutput, Param, SvQualifier, Type as CppType};
@@ -142,7 +143,7 @@ pub fn get_protected_dp_function_members(c: &ComponentCppWriterUtils) -> Vec<Cla
 }
 
 fn invoker_name(port: Option<PortInstance>) -> String {
-    let port = port.expect("data products require the product ports");
+    let port = port.unwrap_or_else(|| internal_error("data products require the product ports"));
     output_port_invoker_name(port.get_unqualified_name())
 }
 
