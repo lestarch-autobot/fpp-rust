@@ -127,7 +127,8 @@ jobs:
             attempt=1
             max_attempts=8
             while true; do
-              if cargo publish -p "$crate" --allow-dirty 2>&1 | tee /tmp/publish.log; then
+              # pipefail: the status tested is that of `cargo publish`, not of `tee`
+              if (set -o pipefail; cargo publish -p "$crate" --allow-dirty 2>&1 | tee /tmp/publish.log); then
                 break
               fi
               if already_published "$crate"; then

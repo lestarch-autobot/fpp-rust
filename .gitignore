@@ -44,3 +44,4 @@ CLAUDE.md
 
 # Ignore any workspace working docs
 notes/
+*.profraw

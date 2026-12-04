@@ -69,7 +69,7 @@ impl Line {
     /// The size of the line: the indentation plus the length of the string in
     /// UTF-16 code units, as Scala's `String.length` counts it.
     pub fn size(&self) -> i32 {
-        self.indent + utf16_length(&self.string)
+        self.indent.saturating_add(utf16_length(&self.string))
     }
 
     /// Join two lines with a separator, keeping the indentation of the first.
@@ -114,7 +114,7 @@ impl Line {
             return out;
         };
         let indent = match mode {
-            IndentMode::Indent => last.size() + utf16_length(sep),
+            IndentMode::Indent => last.size().saturating_add(utf16_length(sep)),
             IndentMode::NoIndent => 0,
         };
         out.push(Line::join(sep, &last, &first));
@@ -184,9 +184,9 @@ impl Line {
     }
 }
 
-/// The length of a string in UTF-16 code units.
+/// The length of a string in UTF-16 code units, at most `i32::MAX`.
 fn utf16_length(s: &str) -> i32 {
-    i32::try_from(s.encode_utf16().count()).expect("line length fits in i32")
+    i32::try_from(s.encode_utf16().count()).unwrap_or(i32::MAX)
 }
 
 /// Write lines to `writer`, each followed by a newline.
