@@ -15,8 +15,8 @@ use crate::global_state::{GlobalState, Task};
 /// Some requests modify the state, and are run on the main thread to get
 /// `&mut` (`on_mut`).
 ///
-/// Read-only requests are wrapped into `catch_unwind` -- they don't modify the
-/// state, so it's OK to recover from their failures.
+/// Read-only requests are wrapped into `catch_unwind` ([`contained`]) -- they
+/// don't modify the state, so it's OK to recover from their failures.
 pub(crate) struct RequestDispatcher<'a> {
     pub(crate) req: Option<lsp_server::Request>,
     pub(crate) global_state: &'a mut GlobalState,
@@ -98,7 +98,8 @@ impl RequestDispatcher<'_> {
         // lookups) are usable. `run_ref` takes a shared borrow, matching the
         // `&GlobalState` the handler receives.
         let global_state = &*self.global_state;
-        let result = fpp_core::run_ref(&global_state.context, || f(global_state, params));
+        let result =
+            contained(|| fpp_core::run_ref(&global_state.context, || f(global_state, params)));
 
         if let Some(response) = result_to_response::<R>(req.id, result) {
             self.global_state.respond(response);
@@ -139,6 +140,17 @@ impl RequestDispatcher<'_> {
             }
         }
     }
+}
+
+/// The result of a read-only handler, or an error if the handler panicked: one
+/// request that hits a defect is answered with an error, and the server and
+/// the documents it holds stay.
+fn contained<T>(handler: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
+    panic::catch_unwind(panic::AssertUnwindSafe(handler)).unwrap_or_else(|_| {
+        Err(anyhow::anyhow!(
+            "internal error: the request handler panicked"
+        ))
+    })
 }
 
 fn result_to_response<R>(
@@ -214,5 +226,21 @@ impl NotificationDispatcher<'_> {
         {
             tracing::error!("unhandled notification: {:?}", not);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::contained;
+
+    #[test]
+    fn a_panic_of_a_handler_is_an_error() {
+        let answer = contained(|| Ok(1)).expect("no panic");
+        assert_eq!(answer, 1);
+        let error = contained::<()>(|| panic!("defect")).expect_err("panic");
+        assert_eq!(
+            error.to_string(),
+            "internal error: the request handler panicked"
+        );
     }
 }

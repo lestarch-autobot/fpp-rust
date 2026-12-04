@@ -320,7 +320,7 @@ topology U implements Iface,  {
 #[test]
 fn completion_in_instance_template_argument_offers_instances() {
     let dir = fixture_dir("ws_template_arg_completion");
-    // Line 7 leaves the `instance` argument's name empty.
+    // The last line leaves the `instance` argument's name empty.
     let text = "\
 interface Iface { }
 passive component Comp { }
@@ -334,7 +334,7 @@ expand Tmpl(instance )
 ";
     let (state, uri) = state_with_open_document(&dir, text);
 
-    let labels = completion_labels_at(&state, &uri, 7, 21);
+    let labels = completion_labels_at(&state, &uri, 8, 21);
     assert!(
         labels.contains(&"comp".to_string()),
         "an `instance` argument should offer component instances, got {labels:?}"

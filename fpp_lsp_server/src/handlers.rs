@@ -13,7 +13,7 @@ use crate::util::{
 use anyhow::Result;
 use fpp_analysis::semantics::{NameGroup, Symbol as SymbolKind, SymbolInterface, TlmPacketSet};
 use fpp_ast::{AstNode, Node, TopologyMember};
-use fpp_core::{LineCol, LineIndex, SourceFile};
+use fpp_core::{LineIndex, SourceFile};
 use fpp_lsp_parser::{
     SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TextSize, TokenAtOffset, VisitorResult,
 };
@@ -868,15 +868,13 @@ pub fn handle_completion(
     let uri = request.text_document_position.text_document.uri;
 
     let text: String = state.vfs.read_sync(uri.as_str())?;
-    let lines = state.vfs.get_lines(uri.as_str())?;
 
-    let cursor_pos = match lines.offset(LineCol {
-        line: request.text_document_position.position.line,
-        col: request.text_document_position.position.character,
-    }) {
-        None => return Err(anyhow::anyhow!("position not in file bounds")),
-        Some(p) => p,
+    let Some(cursor_pos) =
+        position_to_offset(state, &uri, &request.text_document_position.position)
+    else {
+        return Ok(None);
     };
+    let cursor_pos = fpp_lsp_parser::TextSize::from(cursor_pos);
 
     let parse_kind = match state.files.get(uri.as_str()) {
         None => fpp_parser::IncludeParentKind::Module,
@@ -985,7 +983,7 @@ pub fn handle_completion(
     };
 
     let left_token = match &cursor_token {
-        TokenAtOffset::None => unreachable!(),
+        TokenAtOffset::None => return Ok(None),
         TokenAtOffset::Single(tok) => non_white_space_left(&root, tok.clone()),
         TokenAtOffset::Between(l, _) => non_white_space_left(&root, l.clone()),
     };
