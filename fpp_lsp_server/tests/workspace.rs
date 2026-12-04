@@ -1,0 +1,130 @@
+//! The server follows the files of the workspace, and reports what `fpp-check`
+//! reports on them (findings 3 and 9 of the external review of unit F).
+
+mod support;
+
+use support::{Client, Diagnostic, Workspace};
+
+const A: &str = "constant a = 1\n";
+const B: &str = "constant b = a\n";
+
+fn undefined_a() -> Vec<Diagnostic> {
+    vec![(0, 13, 0, 14, "symbol a is not defined".to_string())]
+}
+
+/// Deleting, creating and renaming files changes the analysis of the files
+/// that depend on them.
+#[test]
+fn created_and_deleted_files() {
+    let workspace = Workspace::new("created_and_deleted", &[("a.fpp", A), ("b.fpp", B)]);
+    let (a, b) = (workspace.uri("a.fpp"), workspace.uri("b.fpp"));
+    let (c, e) = (workspace.uri("c.fpp"), workspace.uri("e.fpp"));
+    let mut client = Client::start(&workspace);
+    client.open(&b, B);
+    assert_eq!(client.diagnostics(&b), []);
+
+    workspace.remove("a.fpp");
+    client.watched(&[(&a, 3)]);
+    assert_eq!(client.diagnostics(&b), undefined_a());
+
+    workspace.write("c.fpp", "constant a = 2\n");
+    client.watched(&[(&c, 1)]);
+    assert_eq!(client.diagnostics(&b), []);
+
+    // A rename is a deletion and a creation
+    workspace.remove("c.fpp");
+    workspace.write("e.fpp", "constant a = 2\nconstant b = 3\n");
+    client.watched(&[(&c, 3), (&e, 1)]);
+    let diagnostics = client.diagnostics(&b);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(diagnostics[0].4, "redefinition of symbol b");
+
+    // A change on disk of a file that is not open
+    workspace.write("e.fpp", "constant z = 2\n");
+    client.watched(&[(&e, 2)]);
+    assert_eq!(client.diagnostics(&b), undefined_a());
+    client.stop();
+}
+
+/// A file that the locs file does not name is checked while it is open, like
+/// `fpp-check locs.fpp b.fpp`.
+#[test]
+fn open_file_outside_of_locs() {
+    let workspace = Workspace::new(
+        "outside_of_locs",
+        &[
+            (".fpp-lsp", "locs: locs.fpp\n"),
+            ("locs.fpp", "locate constant a at \"a.fpp\"\n"),
+            ("a.fpp", A),
+        ],
+    );
+    let b = workspace.uri("b.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&b, "constant b = \nconstant d = nosuch\n");
+    let diagnostics = client.diagnostics(&b);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(
+        (diagnostics[0].0, diagnostics[0].1),
+        (1, 0),
+        "{diagnostics:?}"
+    );
+
+    client.change(&b, 2, "constant b = a + nosuch\n");
+    assert_eq!(
+        client.diagnostics(&b),
+        [(0, 17, 0, 23, "symbol nosuch is not defined".to_string())]
+    );
+    client.stop();
+}
+
+/// `fpp-check locs.fpp a.fpp` accepts a location specifier for a file that
+/// does not exist, as long as the symbol is not used.
+#[test]
+fn locs_names_a_missing_file() {
+    let locs = "locate constant a at \"a.fpp\"\nlocate constant unused at \"missing.fpp\"\n";
+    let workspace = Workspace::new(
+        "locs_missing_file",
+        &[
+            (".fpp-lsp", "locs: locs.fpp\n"),
+            ("locs.fpp", locs),
+            ("a.fpp", A),
+        ],
+    );
+    let mut client = Client::start(&workspace);
+    client.open(&workspace.uri("a.fpp"), A);
+    assert_eq!(client.diagnostics(&workspace.uri("a.fpp")), []);
+    assert_eq!(client.diagnostics(&workspace.uri("locs.fpp")), []);
+    client.stop();
+}
+
+/// The message names the file as `fpp-check` does: by path, not by URI.
+#[test]
+fn missing_include_names_the_path() {
+    let text = "passive component C {\n  include \"nope.fppi\"\n}\n";
+    let workspace = Workspace::new("missing_include", &[("a.fpp", text)]);
+    let a = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&a, text);
+    let diagnostics = client.diagnostics(&a);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    let message = &diagnostics[0].4;
+    let path = workspace.path("nope.fppi");
+    assert!(message.contains(&path.display().to_string()), "{message}");
+    assert!(!message.contains("file://"), "{message}");
+    client.stop();
+}
+
+/// Without a `.fpp-lsp` nothing is analyzed; the server says so once.
+#[test]
+fn no_project_configuration() {
+    let workspace = Workspace::new("no_project", &[("a.fpp", "constant a = nosuch\n")]);
+    workspace.remove(".fpp-lsp");
+    let a = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&a, "constant a = nosuch\n");
+    assert_eq!(client.diagnostics(&a), []);
+    let notices = client.messages_shown();
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    assert!(notices[0].contains(".fpp-lsp"), "{notices:?}");
+    client.stop();
+}

@@ -74,6 +74,9 @@ pub struct GlobalState {
     /// stale diagnostics in the editor.
     pub(crate) published_uris: FxHashSet<String>,
 
+    /// True once the client was told that the workspace has no `.fpp-lsp`.
+    pub(crate) no_project_notice_sent: bool,
+
     pub(crate) capabilities: Arc<lsp::capabilities::ClientCapabilities>,
 
     /// Semantic tokens cache for computing deltas of semantic tokens
@@ -96,6 +99,7 @@ impl GlobalState {
             task_tx,
             vfs: vfs::Vfs::new(),
             shutdown_requested: false,
+            no_project_notice_sent: false,
             workspace_folders,
             workspace: Workspace::None,
             diagnostics: diagnostics.clone(),
