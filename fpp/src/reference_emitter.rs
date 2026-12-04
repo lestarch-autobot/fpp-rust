@@ -139,3 +139,24 @@ fn location(span: &SpanData) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_without_location() {
+        assert_eq!(
+            render_message("fpp-check", "cannot open file a.fpp"),
+            "fpp-check\nerror: cannot open file a.fpp\n"
+        );
+    }
+
+    #[test]
+    fn a_new_emitter_starts_without_errors() {
+        ERROR_REPORTED.set(true);
+        let emitter = ReferenceEmitter::new("fpp-check");
+        assert!(!error_reported());
+        assert_eq!(emitter.first_error(), None);
+    }
+}
