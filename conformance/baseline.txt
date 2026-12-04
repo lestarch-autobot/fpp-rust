@@ -1192,6 +1192,11 @@ supplemental/fpp-check/adv_unu_cudu_fpp
 supplemental/fpp-check/adv_uout_txt_ok_fpp
 supplemental/fpp-check/adv_x_long_help
 supplemental/fpp-check/adv_x_y
+supplemental/fpp-check/advb_pair_module_system
+supplemental/fpp-check/advb_pair_system_module
+supplemental/fpp-check/advb_sys_1
+supplemental/fpp-check/advb_sys_6
+supplemental/fpp-check/advb_sys_9
 supplemental/fpp-check/c1_float_arith
 supplemental/fpp-check/duplicate_constant
 supplemental/fpp-check/help
