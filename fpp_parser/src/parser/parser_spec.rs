@@ -1253,3 +1253,66 @@ fn type_name_error() {
 fn type_name_error_annotation() {
     parse_all_error(|p| p.type_name(), &["@"]);
 }
+
+/// Input nested `depth` times: `open`, then `inner`, then `close`
+fn nested_input(open: &str, inner: &str, close: &str, depth: usize) -> String {
+    format!("{}{inner}{}", open.repeat(depth), close.repeat(depth))
+}
+
+/// Run `test` on a stack for the deepest nesting: an unoptimized build needs
+/// more than the stack of a test thread
+fn on_deep_stack(test: fn()) {
+    let thread = std::thread::Builder::new().stack_size(1 << 28).spawn(test);
+    thread.unwrap().join().unwrap();
+}
+
+#[test]
+fn nesting_up_to_the_limit_ok() {
+    on_deep_stack(nesting_up_to_the_limit);
+}
+
+fn nesting_up_to_the_limit() {
+    let depth = super::MAX_NESTING - 1;
+    parse_all_ok(
+        |p| p.expr_node(),
+        &[
+            &nested_input("(", "1", ")", depth),
+            &nested_input("[", "1", "]", depth),
+            &nested_input("{ x = ", "1", " }", depth),
+        ],
+    );
+    parse_all_ok(trans_unit, &[&nested_input("module M {", "", "}", depth)]);
+    parse_all_ok(
+        |p| p.def_state(),
+        &[&nested_input("state S {", "", "}", depth)],
+    );
+}
+
+#[test]
+fn nesting_beyond_the_limit_error() {
+    on_deep_stack(nesting_beyond_the_limit);
+}
+
+fn nesting_beyond_the_limit() {
+    let depth = super::MAX_NESTING + 1;
+    let too_deep = |result: Result<(), String>| {
+        let message = result.expect_err("parsed input nested beyond the limit");
+        // The error of a nonterminal, or the diagnostic of an element sequence
+        let reported = message.contains("NestingTooDeep") || message.contains("nesting too deep");
+        assert!(reported, "{message}");
+    };
+    for (open, close) in [("(", ")"), ("[", "]"), ("{ x = ", " }")] {
+        too_deep(parse_string(
+            |p| p.expr_node(),
+            &nested_input(open, "1", close, depth),
+        ));
+    }
+    too_deep(parse_string(
+        trans_unit,
+        &nested_input("module M {", "", "}", depth),
+    ));
+    too_deep(parse_string(
+        |p| p.def_state(),
+        &nested_input("state S {", "", "}", depth),
+    ));
+}

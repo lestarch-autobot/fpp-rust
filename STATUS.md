@@ -286,12 +286,24 @@ failures (not in `conformance/baseline.txt`):
 
 These reviewer inputs are not shipped: `deep.fpp` and `longline.fpp` (the
 reference overflows the JVM stack and prints a stack trace whose length depends
-on the machine; fpp-rust accepts both files), and `noperm.fpp`/`link.fpp`
-(an unreadable file and a symbolic link, which a git checkout does not
-reproduce on every platform), and `-u:a:b` (it writes a file named `a:b`,
-which a Windows checkout rejects), and the model in a directory with a
-name of 200 characters (longer than the path limit of a Windows checkout). For the same reason `nul.fpp` is shipped
-as `nul_byte.fpp`.
+on the machine), `noperm.fpp`/`link.fpp` (an unreadable file and a symbolic
+link, which a git checkout does not reproduce on every platform), `-u:a:b` (it
+writes a file named `a:b`, which a Windows checkout rejects), and the model in
+a directory with a name of 200 characters (longer than the path limit of a
+Windows checkout). For the same reason `nul.fpp` is shipped as `nul_byte.fpp`.
+
+### Deep nesting: a deliberate difference from the reference
+
+The reference recurses on the JVM stack: expressions, modules and states
+nested 250 deep end in a `StackOverflowError` with a stack trace (and about 30
+nested parentheses take minutes). fpp-rust accepts nesting up to 500 levels
+(`MAX_NESTING` in `fpp_parser`) and reports `syntax error: nesting too deep`
+with status 1 beyond it; it never overflows its stack on user input. Between
+the depth at which the reference overflows and 500, fpp-rust succeeds where the
+reference crashes. The tools prefer a 1 GiB stack and fall back to smaller ones
+when the address space is limited (`ulimit -v`); 500 levels fit in the stack of
+a main thread. The separate parser of the LSP server (`fpp_lsp_parser`) has no
+such bound yet.
 
 ### Command-line layer (foundation)
 

@@ -30,6 +30,9 @@ pub(crate) enum SyntaxError {
     /// The end of the input inside a `construct`, reported at `loc`, where
     /// the alternatives of the construct fail
     EndOfInputIn { loc: Span, construct: &'static str },
+
+    /// A construct nested more deeply than the parser accepts
+    NestingTooDeep { loc: Span },
 }
 
 impl SyntaxError {
@@ -40,7 +43,7 @@ impl SyntaxError {
             | SyntaxError::UnexpectedToken { got_kind, .. } => *got_kind == TokenKind::EOF,
             SyntaxError::ExpectedToken { got, .. } => *got == TokenKind::EOF,
             SyntaxError::UnexpectedEof { .. } => true,
-            SyntaxError::EndOfInputIn { .. } => false,
+            SyntaxError::EndOfInputIn { .. } | SyntaxError::NestingTooDeep { .. } => false,
         }
     }
 }
@@ -110,6 +113,9 @@ impl From<SyntaxError> for Diagnostic {
                 Level::Error,
                 format!("syntax error: unexpected end of input in {construct}"),
             ),
+            SyntaxError::NestingTooDeep { loc } => {
+                Diagnostic::new(loc, Level::Error, "syntax error: nesting too deep")
+            }
         }
     }
 }
