@@ -70,7 +70,7 @@ a run (`fpp_core::run`).
 | `fpp_fs`, `fpp_util`, `fpp_macros` | File reading for includes, helpers, derive macros | fpp-tools |
 | `fpp_lsp_parser`, `fpp_format`, `fpp_query`, `fpp_diagram`, `fpp_lsp_server`, `fpp_python*`, `editors/` | Developer tools: lossless parser, formatter, query, diagrams, language server, Python bindings, editor plugins | fpp-tools |
 | `fpp_codegen` | Shared code-generation infrastructure: `Line`, indentation, line utilities | new |
-| `fpp_fpp_writer` | AST dump, FPP source writer, location-specifier writer | new (skeleton) |
+| `fpp_fpp_writer` | AST dump (`ast_writer`), FPP source writer (`fpp_writer`), location-specifier writer | new |
 | `fpp_cpp_writer` | C++ generator | new (shared writer layer; generators in progress) |
 | `fpp_dict_writer` | JSON dictionary generator | new |
 | `fpp_layout_writer` | Topology layout generator | new |
@@ -244,6 +244,29 @@ libraries behind the Scala writer, not just the encoder:
   facts; the `invariant_*` supplemental tests pin the inputs that the checks
   must reject.
 
+## The parser (`fpp_parser`)
+
+`fpp_parser::parser` is a port of `Parser.scala`. The grammar
+(`parser/grammar.rs`) is recursive descent, one function per Scala production
+in the same order. What makes it reproduce the reference diagnostics is in
+`parser.rs`: the Scala parser combinators report the failure that got
+furthest into the input (the first one on a tie) and remember it across
+alternatives (`lastFailure`), and `~!` commits to an alternative. `Parsed`,
+`Scope` and the `select`/`or_else`/`opt`/`rep` helpers implement exactly
+those rules; `parser/sequence.rs` ports `elementSequence` and the annotation
+handling.
+
+The same parser serves the developer tools: with a `Recovery` state it goes on
+after an error, reports it and returns a partial tree. The compiler tools stop
+at the first syntax error (`fpp::tool::parse_files`).
+
+Lexer errors are collected while scanning; the reference prints all of them
+for a file, so the tool layer renders every lexer error and only the first
+error of any other kind.
+
+Nesting is limited (`MAX_NESTING`) and the tools run on a thread with a large
+stack (`fpp::main`, with smaller stacks as a fallback), so that no input makes a tool abort.
+
 ## Errors and locations
 
 The reference prints an error as
@@ -340,6 +363,7 @@ dictionary generators. Location specifiers:
 | Unit tests | next to the code (`#[cfg(test)]`, `tests/` of a crate) | the author | `cargo test --workspace` |
 | CLI differential | `scripts/differential-cli.sh` | the Scala tools, live | CI |
 | Corpus differential | `scripts/differential-corpus.py <dir>` (analysis tools on every `.fpp` below a directory) | the Scala tools, live | by hand |
+| Syntax differential | `scripts/differential-syntax.py <tool> [options] -- <dir>` (one tool on every `.fpp` below a directory), `scripts/fuzz-syntax.py` (mutated inputs) | the Scala tools, live | by hand |
 
 `conformance/baseline.txt` lists every reference and supplemental test that
 passes; CI fails when one of them stops passing. `scripts/coverage.sh` reports

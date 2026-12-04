@@ -1,6 +1,5 @@
-use crate::error::{ParseResult, SyntaxError};
 use crate::token::Token;
-use fpp_core::{BytePos, Diagnostic, Level, SourceFile, Span, Spanned};
+use fpp_core::{BytePos, Diagnostic, Level, SourceFile, Span};
 use fpp_lexer::{Lexer, LexerError, TokenKind};
 use std::collections::VecDeque;
 
@@ -36,19 +35,12 @@ pub struct Cursor<'a> {
     /// The span of the `include` that brought in this file
     include_span: Option<Span>,
 
-    /// Parsing lookaheads which are ready to be consumed
-    lookaheads: VecDeque<Token>,
-
     /// Lexing lookahead which still needs to be pulled through the cursor
     lookahead: Option<fpp_lexer::Token>,
-
-    /// Tracks the last consumed span for easily building spans across many tokens
-    last_consumed_span: Span,
 }
 
 impl<'a> Cursor<'a> {
-    /// Lex the whole file and emit its lexer errors, so that they come before
-    /// any syntax error in the file
+    /// Lex the whole file
     pub(crate) fn new(
         source_file: SourceFile,
         content: &'a str,
@@ -58,25 +50,27 @@ impl<'a> Cursor<'a> {
         let tokens = lexer.by_ref().collect();
         let errors = lexer.errors().cloned().collect();
 
-        let mut cursor = Cursor {
+        Cursor {
             tokens,
             errors,
             pos: 0,
             content,
             file: source_file,
-            lookaheads: Default::default(),
-            last_consumed_span: Span::new(source_file, 0, 0, include_span),
             include_span,
             lookahead: None,
-        };
-
-        cursor.emit_errors();
-        cursor
+        }
     }
 
-    /// Emit the lexer errors that have not been emitted
-    pub fn emit_errors(&mut self) {
-        for err in std::mem::take(&mut self.errors) {
+    /// The tokens of the file that are left
+    pub(crate) fn tokens(&mut self) -> Vec<Token> {
+        std::iter::from_fn(|| self.next()).collect()
+    }
+
+    /// Emit the lexer errors of the file. Returns whether there are any.
+    pub(crate) fn emit_errors(&mut self) -> bool {
+        let errors = std::mem::take(&mut self.errors);
+        let has_errors = !errors.is_empty();
+        for err in errors {
             let LexerError::InvalidToken {
                 pos,
                 len,
@@ -94,6 +88,7 @@ impl<'a> Cursor<'a> {
                 .fold(diagnostic, |diagnostic, note| diagnostic.note(note))
                 .emit();
         }
+        has_errors
     }
 
     /// Read through all whitespace, comments, and newlines until another token is reached
@@ -120,24 +115,24 @@ impl<'a> Cursor<'a> {
     }
 
     /// The end-of-line token for the run of newlines and comments that starts at
-    /// `start`. The token is empty and is located where a syntax error at an
-    /// end of line is reported: at the comment that starts the run, or else at
-    /// the start of the line after the first newline of the run.
+    /// `start`. It is located where a syntax error at an end of line is
+    /// reported: at the comment that starts the run, or else at its first
+    /// newline character.
     fn eol_token(&self, start: usize) -> Token {
         let rest = &self.content[start..];
-        let loc = if rest.starts_with('#') {
-            start
+        let (loc, len) = if rest.starts_with('#') {
+            (start, 0)
         } else if rest.starts_with("\r\n") {
-            start + 2
+            (start + 1, 1)
         } else {
-            start + 1
+            (start, 1)
         };
         Token::new(
             TokenKind::Eol,
             None,
             self.file,
             loc as BytePos,
-            0,
+            len,
             self.include_span,
         )
     }
@@ -333,124 +328,9 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    fn peek_internal(&mut self, n: usize) -> Option<&Token> {
-        if self.lookaheads.len() > n {
-            Some(self.lookaheads.get(n).unwrap())
-        } else {
-            // Queue up as many tokens as we need
-            while self.lookaheads.len() <= n {
-                let tok = self.next_internal()?;
-                self.lookaheads.push_back(tok);
-            }
-
-            Some(self.lookaheads.get(n).unwrap())
-        }
-    }
-
-    pub fn peek_span(&mut self, n: usize) -> Option<Span> {
-        self.peek_internal(n).map(|tok| tok.span())
-    }
-
-    /// Look ahead 'n' tokens and get the token kind
-    /// This will pull in tokens from the lexer when needed
-    pub fn peek(&mut self, n: usize) -> TokenKind {
-        match self.peek_internal(n) {
-            Some(tok) => tok.kind(),
-            _ => TokenKind::EOF,
-        }
-    }
-
-    pub fn last_token_span(&self) -> Span {
-        self.last_consumed_span
-    }
-
-    /// The location of the next token, or the end of the input if there is none
-    pub(crate) fn next_token_span(&mut self) -> Span {
-        match self.peek_internal(0) {
-            Some(tok) => tok.span(),
-            None => self.end_of_input_span(),
-        }
-    }
-
-    /// The empty span at the end of the input
-    fn end_of_input_span(&self) -> Span {
-        Span::new(
-            self.file,
-            self.content.len() as BytePos,
-            0,
-            self.include_span,
-        )
-    }
-
-    /// Generate a new error while expecting a certain type of token
-    /// Messages here are meant to only be simple literals, the full error message
-    /// will be formatted given other context information.
-    /// The error is located at the next token.
-    pub fn err_expected_token(
-        &mut self,
-        msg: &'static str,
-        expected: TokenKind,
-        got: TokenKind,
-    ) -> SyntaxError {
-        SyntaxError::ExpectedToken {
-            expected,
-            got,
-            got_span: self.next_token_span(),
-            msg,
-        }
-    }
-
-    pub fn err_unexpected_eof(&self) -> SyntaxError {
-        SyntaxError::UnexpectedEof {
-            loc: self.end_of_input_span(),
-        }
-    }
-
-    pub fn err_expected_one_of(
-        &mut self,
-        msg: &'static str,
-        expected_one_of: Vec<TokenKind>,
-    ) -> SyntaxError {
-        let (got_kind, got_span) = match self.peek_internal(0) {
-            None => (TokenKind::EOF, self.end_of_input_span()),
-            Some(got) => (got.kind, got.span),
-        };
-
-        SyntaxError::ExpectedOneOf {
-            expected: expected_one_of,
-            got_span,
-            got_kind,
-            msg,
-        }
-    }
-
-    /// Consume the next token in the stream
-    /// Returns None if EOF has been reached
-    pub fn next(&mut self) -> Option<Token> {
-        // Try to pull token off the queue
-        let tok = match self.lookaheads.pop_front() {
-            // No more tokens in our queue, go to the lexer
-            None => self.next_internal(),
-            Some(tok) => Some(tok),
-        };
-
-        match tok {
-            Some(tok) => {
-                self.last_consumed_span = tok.span();
-                Some(tok)
-            }
-            None => None,
-        }
-    }
-
-    #[inline]
-    pub fn consume(&mut self, kind: TokenKind) -> ParseResult<Token> {
-        let current = self.peek(0);
-        if current == kind {
-            Ok(self.next().unwrap())
-        } else {
-            Err(self.err_expected_token("unexpected token", kind, current))
-        }
+    /// The next token, if there is one
+    pub(crate) fn next(&mut self) -> Option<Token> {
+        self.next_internal()
     }
 }
 
@@ -550,9 +430,8 @@ mod lexer_spec;
 #[cfg(test)]
 mod test {
     use crate::cursor::Cursor;
-    use crate::error::SyntaxError;
     use crate::token::Token;
-    use fpp_core::{SourceFile, Spanned};
+    use fpp_core::SourceFile;
     use fpp_lexer::TokenKind::*;
     use fpp_lexer::{KeywordKind, TokenKind};
 
@@ -593,12 +472,12 @@ mod test {
     fn lex_texts(content: &str) -> Vec<(TokenKind, String)> {
         lex(content)
             .iter()
-            .map(|tok| (tok.kind(), tok.str().to_string()))
+            .map(|tok| (tok.kind, tok.str().to_string()))
             .collect()
     }
 
     fn assert_token_eq(token: &Token, kind: TokenKind, text: &str) {
-        assert_eq!(token.kind(), kind);
+        assert_eq!(token.kind, kind);
         assert_eq!(token.str(), text);
     }
 
@@ -934,7 +813,7 @@ mod test {
     #[test]
     fn newline_suppression() {
         // `->` absorbs the newlines after it; `<<` and `>>` do not
-        let kinds = |s: &str| lex(s).iter().map(|t| t.kind()).collect::<Vec<_>>();
+        let kinds = |s: &str| lex(s).iter().map(|t| t.kind).collect::<Vec<_>>();
         assert_eq!(kinds("a ->\n  b"), vec![Identifier, RightArrow, Identifier]);
         assert_eq!(
             kinds("1 <<\n  2"),
@@ -944,113 +823,5 @@ mod test {
             kinds("1 >>\n  2"),
             vec![LiteralInt, ShiftRight, Eol, LiteralInt]
         );
-    }
-
-    /// Run `f` on a cursor over `content`
-    fn with_cursor<T>(content: &str, f: impl FnOnce(&mut Cursor) -> T) -> T {
-        let mut diagnostics_str = vec![];
-        let mut ctx =
-            fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics_str));
-
-        fpp_core::run(&mut ctx, || {
-            let file = SourceFile::new("<stdin>", content.to_string());
-            let mut cursor = Cursor::new(file, content, None);
-            f(&mut cursor)
-        })
-    }
-
-    #[test]
-    fn errors_are_located_at_the_next_token() {
-        with_cursor("a b", |cursor| {
-            let b = cursor.peek_span(1).unwrap();
-            cursor.next();
-
-            match cursor.consume(Equals) {
-                Err(SyntaxError::ExpectedToken { got_span, got, .. }) => {
-                    assert_eq!(got_span, b);
-                    assert_eq!(got, Identifier);
-                }
-                other => panic!("{other:?}"),
-            }
-        });
-
-        // Before the first token
-        with_cursor("# comment\n\nb", |cursor| {
-            let b = cursor.peek_span(1).unwrap();
-            assert_eq!(cursor.peek(1), Identifier);
-
-            match cursor.consume(Identifier) {
-                Err(SyntaxError::ExpectedToken { got_span, got, .. }) => {
-                    assert_eq!(got, Eol);
-                    assert_eq!(got_span.start().line(), 0);
-                }
-                other => panic!("{other:?}"),
-            }
-
-            cursor.next();
-            assert_eq!(cursor.next().unwrap().span(), b);
-        });
-    }
-
-    #[test]
-    fn end_of_line_errors_are_located_on_the_next_line() {
-        // At the start of the line after the first newline of the run
-        for content in [
-            "constant\n  a",
-            "constant   \n\n\n  a",
-            "constant\r\n  a",
-            "constant\n",
-        ] {
-            with_cursor(content, |cursor| {
-                cursor.next();
-                match cursor.consume(Identifier) {
-                    Err(SyntaxError::ExpectedToken { got_span, got, .. }) => {
-                        assert_eq!(got, Eol);
-                        assert_eq!(got_span.start().line(), 1, "{content:?}");
-                        assert_eq!(got_span.start().column(), 0, "{content:?}");
-                        assert!(got_span.is_empty());
-                    }
-                    other => panic!("{other:?}"),
-                }
-            });
-        }
-
-        // At the comment that starts the run
-        with_cursor("constant # c\n  a", |cursor| {
-            cursor.next();
-            match cursor.err_expected_one_of("identifier expected", vec![Identifier]) {
-                SyntaxError::ExpectedOneOf {
-                    got_kind, got_span, ..
-                } => {
-                    assert_eq!(got_kind, Eol);
-                    assert_eq!(got_span.start().pos(), 9);
-                    assert!(got_span.is_empty());
-                }
-                other => panic!("{other:?}"),
-            }
-        });
-    }
-
-    #[test]
-    fn end_of_input_errors_keep_the_expectation() {
-        with_cursor("a", |cursor| {
-            cursor.next();
-
-            match cursor.err_expected_one_of("expression expected", vec![LiteralInt]) {
-                SyntaxError::ExpectedOneOf {
-                    got_kind,
-                    got_span,
-                    msg,
-                    expected,
-                } => {
-                    assert_eq!(got_kind, EOF);
-                    assert_eq!(msg, "expression expected");
-                    assert_eq!(expected, vec![LiteralInt]);
-                    assert_eq!(got_span.start().pos(), 1);
-                    assert!(got_span.is_empty());
-                }
-                other => panic!("{other:?}"),
-            }
-        });
     }
 }

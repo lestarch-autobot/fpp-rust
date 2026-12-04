@@ -2,7 +2,6 @@ mod add_state_enums;
 mod cursor;
 mod error;
 mod parser;
-mod parser_state;
 mod resolve_spec_include;
 mod token;
 

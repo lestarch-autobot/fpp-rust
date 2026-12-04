@@ -1,8 +1,5 @@
- --> [ local path prefix ]/template-error-body.fpp:3:1
+ --> [ local path prefix ]/template-error-body.fpp:2:19
   |
-3 |
-  | ^ syntax error: unexpected token
-  |
-  = note: expected {
-  = note: got end of line
+2 | module template T5
+  |                   ^ { expected
 

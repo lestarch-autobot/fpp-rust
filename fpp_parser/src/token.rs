@@ -11,6 +11,11 @@ pub struct Token {
     pub span: Span,
     /// The string value of an identifier, annotation or literal
     pub str: Option<String>,
+    /// The offset of the first byte of the token in its file. Kept next to
+    /// the span because resolving a span computes its line and column.
+    pub(crate) start: BytePos,
+    /// The offset of the byte after the token
+    pub(crate) end: BytePos,
 }
 
 impl Token {
@@ -26,11 +31,9 @@ impl Token {
             kind,
             span: Span::new(file, start, length, include_span),
             str,
+            start,
+            end: start + length,
         }
-    }
-
-    pub fn kind(&self) -> TokenKind {
-        self.kind
     }
 
     /// The string value of the token, empty if it has none

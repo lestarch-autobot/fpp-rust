@@ -1,0 +1,380 @@
+//! The element sequences of the grammar: `annotatedElementSequence` and
+//! `elementSequence` in the Scala parser.
+//!
+//! When the parser is recovering (see [`Parser::recover`]), a sequence does
+//! not end at an element that does not parse: it reports the error, skips to
+//! the next element, and goes on.
+
+use super::no_success::Message;
+use super::no_success::NoSuccess;
+use super::{Commit, ParseResult, Parsed, Parser, alt};
+use fpp_ast::AstNode;
+use fpp_lexer::TokenKind::{self, *};
+
+/// The parses of the element of an annotated element sequence. The Scala
+/// parser parses an element up to three times: as a terminated element in two
+/// ways, and as an unterminated one. Here the element is parsed once at each
+/// position, and its result is replayed, so that nested sequences take linear
+/// time.
+struct ElementMemo<T> {
+    parses: Vec<ElementParse<T>>,
+}
+
+/// The result of parsing an element at a position
+struct ElementParse<T> {
+    /// The index of the token where the element starts
+    start: usize,
+    /// The index of the token after the element
+    end: usize,
+    /// The element, until the sequence takes it
+    element: Option<T>,
+    /// The failure or error, if the element did not parse
+    no_success: Option<NoSuccess>,
+    /// The last failure of the parse
+    last_failure: Option<NoSuccess>,
+}
+
+/// A terminated or unterminated element: its pre-annotations, the index of
+/// the token where it starts, and its post-annotations
+type AnnotatedElement = (Vec<String>, usize, Vec<String>);
+
+impl<T> ElementMemo<T> {
+    /// Forget the parses before the token `start`
+    fn begin_element(&mut self, start: usize) {
+        self.parses.retain(|parse| parse.start >= start);
+    }
+
+    /// Take the element that starts at the token `start`
+    fn take(&mut self, start: usize) -> T {
+        self.parses
+            .iter_mut()
+            .find(|parse| parse.start == start)
+            .and_then(|parse| parse.element.take())
+            .expect("the element was parsed")
+    }
+}
+
+impl<'a> Parser<'a> {
+    /// Parse a sequence of elements with optional annotations, each
+    /// terminated by `punct`, an end of line or a post-annotation, except
+    /// that the last one need not be. The sequence may start with ends of
+    /// line.
+    ///
+    /// In the Scala parser this is
+    ///
+    /// ```text
+    /// prefix = elt | rep1(preAnnotation) ~! elt
+    /// punctTerminatedElt = (prefix <~ (punct | eol)) ~ rep(postAnnotation)
+    /// annotationTerminatedElt = prefix ~ rep1(postAnnotation)
+    /// terminatedElt = punctTerminatedElt | annotationTerminatedElt
+    /// unterminatedElt = rep(preAnnotation) ~ elt
+    /// rep(eol) ~> rep(terminatedElt) ~ opt(unterminatedElt)
+    /// ```
+    pub(super) fn annotated_element_sequence<T: AstNode>(
+        &mut self,
+        elt: impl Fn(&mut Self) -> ParseResult<T>,
+        punct: TokenKind,
+    ) -> ParseResult<Vec<T>> {
+        if self.recovery.is_some() {
+            return self.recovering_annotated_element_sequence(elt, punct);
+        }
+        self.scope(|p| {
+            p.rep(|p| p.accept(Eol))?;
+            let mut memo = ElementMemo { parses: Vec::new() };
+            let mut elts = Vec::new();
+            let terminated = p.rep(|p| {
+                memo.begin_element(p.pos);
+                alt!(
+                    p,
+                    p.punct_terminated_elt(&elt, punct, &mut memo),
+                    p.annotation_terminated_elt(&elt, &mut memo),
+                )
+                .map(|element| elts.push(annotated(element, &mut memo)))
+            });
+            terminated?;
+            let unterminated = p.opt(|p| {
+                p.scope(|p| {
+                    let pre_annotation = p.annotations(PreAnnotation)?;
+                    let start = p.memoized(&elt, &mut memo)?;
+                    Ok((pre_annotation, start, vec![]))
+                })
+            })?;
+            elts.extend(unterminated.map(|element| annotated(element, &mut memo)));
+            Ok(elts)
+        })
+    }
+
+    /// `(prefix <~ (punct | eol)) ~ rep(postAnnotation)`
+    fn punct_terminated_elt<T>(
+        &mut self,
+        elt: &impl Fn(&mut Self) -> ParseResult<T>,
+        punct: TokenKind,
+        memo: &mut ElementMemo<T>,
+    ) -> ParseResult<AnnotatedElement> {
+        self.scope(|p| {
+            let (pre_annotation, start) = p.prefix(elt, memo)?;
+            p.separator(punct)?;
+            let post_annotation = p.annotations(PostAnnotation)?;
+            Ok((pre_annotation, start, post_annotation))
+        })
+    }
+
+    /// `prefix ~ rep1(postAnnotation)`
+    fn annotation_terminated_elt<T>(
+        &mut self,
+        elt: &impl Fn(&mut Self) -> ParseResult<T>,
+        memo: &mut ElementMemo<T>,
+    ) -> ParseResult<AnnotatedElement> {
+        self.scope(|p| {
+            let (pre_annotation, start) = p.prefix(elt, memo)?;
+            let post_annotation = p.annotations1(PostAnnotation)?;
+            Ok((pre_annotation, start, post_annotation))
+        })
+    }
+
+    /// `elt | rep1(preAnnotation) ~! elt`: an element with its
+    /// pre-annotations, which commit to the element
+    fn prefix<T>(
+        &mut self,
+        elt: &impl Fn(&mut Self) -> ParseResult<T>,
+        memo: &mut ElementMemo<T>,
+    ) -> ParseResult<(Vec<String>, usize)> {
+        self.scope(|p| {
+            alt!(
+                p,
+                p.memoized(elt, memo).map(|start| (vec![], start)),
+                p.scope(|p| {
+                    let pre_annotation = p.annotations1(PreAnnotation)?;
+                    let start = p.memoized(elt, memo).commit(p)?;
+                    Ok((pre_annotation, start))
+                }),
+            )
+        })
+    }
+
+    /// Parse an element, or replay its parse at this position. Returns the
+    /// index of the token where the element starts, which gives the element.
+    fn memoized<T>(
+        &mut self,
+        elt: &impl Fn(&mut Self) -> ParseResult<T>,
+        memo: &mut ElementMemo<T>,
+    ) -> ParseResult<usize> {
+        let start = self.pos;
+        let parse = match memo.parses.iter().find(|parse| parse.start == start) {
+            Some(parse) => parse,
+            None => {
+                let scope = self.enter();
+                let result = elt(self);
+                let parsed = self.leave_alternative(scope, result);
+                let (element, no_success) = match parsed.result {
+                    Ok(element) => (Some(element), None),
+                    Err(no_success) => (None, Some(no_success)),
+                };
+                memo.parses.push(ElementParse {
+                    start,
+                    end: self.pos,
+                    element,
+                    no_success,
+                    last_failure: parsed.last_failure,
+                });
+                memo.parses.last().expect("a parse was added")
+            }
+        };
+        self.pos = parse.end;
+        self.finish(Parsed {
+            result: match parse.no_success {
+                Some(no_success) => Err(no_success),
+                None => Ok(start),
+            },
+            last_failure: parse.last_failure,
+        })
+    }
+
+    /// `rep(annotation)`, for the annotations of the kind `kind`
+    fn annotations(&mut self, kind: TokenKind) -> ParseResult<Vec<String>> {
+        self.rep(|p| p.accept(kind).map(|token| token.str().to_string()))
+    }
+
+    /// `rep1(annotation)`, for the annotations of the kind `kind`
+    fn annotations1(&mut self, kind: TokenKind) -> ParseResult<Vec<String>> {
+        self.scope(|p| {
+            let first = p.accept(kind)?;
+            let mut annotations = vec![first.str().to_string()];
+            annotations.extend(p.annotations(kind)?);
+            Ok(annotations)
+        })
+    }
+
+    /// `sep | eol`
+    fn separator(&mut self, sep: TokenKind) -> ParseResult<()> {
+        alt!(self, self.accept(sep), self.accept(Eol)).map(|_| ())
+    }
+
+    /// Parse a sequence of elements separated by `sep` or an end of line. A
+    /// separator may follow the last element, or stand alone in an empty
+    /// sequence. In the Scala parser this is
+    /// `repsep(elt, sep | eol) <~ opt(sep | eol)`.
+    pub(super) fn element_sequence<T>(
+        &mut self,
+        elt: impl Fn(&mut Self) -> ParseResult<T>,
+        sep: TokenKind,
+    ) -> ParseResult<Vec<T>> {
+        if self.recovery.is_some() {
+            return self.recovering_element_sequence(elt, sep);
+        }
+        self.scope(|p| {
+            let elts = alt!(
+                p,
+                p.scope(|p| {
+                    let mut elts = vec![p.scope(&elt)?];
+                    let rest = p.rep(|p| {
+                        p.scope(|p| {
+                            p.separator(sep)?;
+                            p.scope(&elt)
+                        })
+                    })?;
+                    elts.extend(rest);
+                    Ok(elts)
+                }),
+                Ok(vec![]),
+            )?;
+            p.opt(|p| p.separator(sep))?;
+            Ok(elts)
+        })
+    }
+
+    /// [`Parser::annotated_element_sequence`] when recovering
+    fn recovering_annotated_element_sequence<T: AstNode>(
+        &mut self,
+        elt: impl Fn(&mut Self) -> ParseResult<T>,
+        punct: TokenKind,
+    ) -> ParseResult<Vec<T>> {
+        while self.peek() == Eol {
+            self.pos += 1;
+        }
+        let mut elts = Vec::new();
+        loop {
+            let start = self.pos;
+            let pre_annotation = self.recovering_annotations(PreAnnotation);
+            let element = match elt(self) {
+                Ok(element) => element,
+                Err(no_success) => {
+                    let is_error = no_success.error || !pre_annotation.is_empty();
+                    self.pos = start;
+                    if (is_error || !self.at_sequence_end()) && {
+                        self.report_recovered_element(no_success, start);
+                        self.skip_element(punct)
+                    } {
+                        continue;
+                    }
+                    return Ok(elts);
+                }
+            };
+            let has_terminator = self.skip_separator(punct);
+            let post_annotation = self.recovering_annotations(PostAnnotation);
+            let is_terminated = has_terminator || !post_annotation.is_empty();
+            fpp_core::Node::annotate(&element.id(), pre_annotation, post_annotation);
+            elts.push(element);
+            if !is_terminated && !self.skip_unexpected(punct) {
+                // The unterminated element is the last one
+                return Ok(elts);
+            }
+        }
+    }
+
+    /// The annotations of the kind `kind` that come next
+    fn recovering_annotations(&mut self, kind: TokenKind) -> Vec<String> {
+        let mut annotations = Vec::new();
+        while let Ok(token) = self.accept(kind) {
+            annotations.push(token.str().to_string());
+        }
+        annotations
+    }
+
+    /// [`Parser::element_sequence`] when recovering
+    fn recovering_element_sequence<T>(
+        &mut self,
+        elt: impl Fn(&mut Self) -> ParseResult<T>,
+        sep: TokenKind,
+    ) -> ParseResult<Vec<T>> {
+        let mut elts = Vec::new();
+        loop {
+            let start = self.pos;
+            match elt(self) {
+                Ok(element) => elts.push(element),
+                Err(no_success) => {
+                    self.pos = start;
+                    if (no_success.error || !self.at_sequence_end()) && {
+                        self.report_recovered_element(no_success, start);
+                        self.skip_element(sep)
+                    } {
+                        continue;
+                    }
+                    return Ok(elts);
+                }
+            }
+            if !self.skip_separator(sep) && !self.skip_unexpected(sep) {
+                break;
+            }
+        }
+        self.skip_separator(sep);
+        Ok(elts)
+    }
+
+    /// Accept `sep` or an end of line, if one of them is next
+    fn skip_separator(&mut self, sep: TokenKind) -> bool {
+        let kind = self.peek();
+        let is_separator = kind == sep || kind == Eol;
+        if is_separator {
+            self.pos += 1;
+        }
+        is_separator
+    }
+
+    /// Whether the next token ends any sequence: a closing token or the end
+    /// of the input
+    fn at_sequence_end(&self) -> bool {
+        matches!(self.peek(), EOF | RightCurly | RightParen | RightSquare)
+    }
+
+    /// When recovering, after an element that nothing separates from what
+    /// follows: report what follows, unless the sequence ends there, and skip
+    /// to the next element. Returns whether the sequence goes on.
+    fn skip_unexpected(&mut self, sep: TokenKind) -> bool {
+        if self.at_sequence_end() {
+            return false;
+        }
+        let unexpected = self.fail(Message::Text("unexpected token"));
+        self.report_recovered(unexpected);
+        self.skip_element(sep)
+    }
+
+    /// When recovering, skip the rest of an element: past the next `sep` or
+    /// end of line outside any enclosed tokens, or up to the token that
+    /// closes the sequence. Returns whether the sequence goes on.
+    fn skip_element(&mut self, sep: TokenKind) -> bool {
+        let mut depth = 0usize;
+        loop {
+            let kind = self.peek();
+            match kind {
+                EOF => return false,
+                LeftCurly | LeftParen | LeftSquare => depth += 1,
+                RightCurly | RightParen | RightSquare if depth == 0 => return false,
+                RightCurly | RightParen | RightSquare => depth -= 1,
+                _ => {}
+            }
+            self.pos += 1;
+            if depth == 0 && (kind == sep || kind == Eol) {
+                return true;
+            }
+        }
+    }
+}
+
+/// Annotate the element `element` of `memo` and return it
+fn annotated<T: AstNode>(element: AnnotatedElement, memo: &mut ElementMemo<T>) -> T {
+    let (pre_annotation, start, post_annotation) = element;
+    let element = memo.take(start);
+    fpp_core::Node::annotate(&element.id(), pre_annotation, post_annotation);
+    element
+}
