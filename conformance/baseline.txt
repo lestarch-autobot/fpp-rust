@@ -1260,6 +1260,12 @@ supplemental/fpp-check/hash_order_passive_internal
 supplemental/fpp-check/hash_order_passive_ports
 supplemental/fpp-check/hash_order_passive_recs2
 supplemental/fpp-check/hash_order_passive_sms
+supplemental/fpp-check/hash_order_top_conn_err
+supplemental/fpp-check/hash_order_top_pat_err0
+supplemental/fpp-check/hash_order_top_pat_err1
+supplemental/fpp-check/hash_order_top_pat_err2
+supplemental/fpp-check/hash_order_top_pat_err_b1
+supplemental/fpp-check/hash_order_top_port_err
 supplemental/fpp-check/hash_order_unreach
 supplemental/fpp-check/hash_order_unreach210
 supplemental/fpp-check/hash_order_unreach33

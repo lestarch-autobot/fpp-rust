@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:20.17
+  port pomega = omega.i
+                ^
+error: instance omega is not a member of topology Top

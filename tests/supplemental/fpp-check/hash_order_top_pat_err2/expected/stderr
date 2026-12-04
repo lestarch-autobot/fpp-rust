@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:17.30
+  event connections instance alpha
+                             ^
+error: instance alpha is not a member of topology Top

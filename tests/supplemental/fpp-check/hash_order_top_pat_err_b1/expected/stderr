@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:25.30
+  event connections instance beta
+                             ^
+error: instance beta has no event input port

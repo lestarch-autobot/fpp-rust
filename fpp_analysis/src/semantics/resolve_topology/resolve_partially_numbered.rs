@@ -8,6 +8,8 @@ use crate::semantics::{
     Topology, TopologyPort,
 };
 use fpp_core::Span;
+use fpp_scala::collections::{collection_order, string_map_values};
+use fpp_scala::hash::{case_object_hash, string_hash};
 use indexmap::{IndexMap, IndexSet};
 use std::collections::BTreeMap;
 
@@ -20,7 +22,10 @@ fn check_connection_instances(t: &Topology) -> SemanticResult {
         t.look_up_instance_at(to_instance, c.to.loc)?;
         Ok(())
     };
-    for c in t.connection_map.values().flatten() {
+    // The maps and sets of a topology are Scala hashed collections: the
+    // functions of this module visit them in the order of the reference
+    // (ResolvePartiallyNumbered.scala)
+    for c in string_map_values(&t.connection_map).into_iter().flatten() {
         check_connection(c)?;
     }
     Ok(())
@@ -32,7 +37,7 @@ fn check_port_instances(t: &Topology) -> SemanticResult {
         t.look_up_instance_at(&i.pii.interface_instance, i.get_underlying_port_loc())?;
         Ok(())
     };
-    for port in t.port_map.values() {
+    for port in string_map_values(&t.port_map) {
         check_port(port)?;
     }
     Ok(())
@@ -69,7 +74,10 @@ fn compute_transitive_imports(a: &Analysis, t: &mut Topology) {
 
 /// Resolve the connection patterns of t
 fn resolve_patterns(a: &Analysis, t: &mut Topology) -> SemanticResult {
-    let patterns: Vec<ConnectionPattern> = t.pattern_map.values().cloned().collect();
+    let patterns = collection_order(t.pattern_map.iter().collect(), |(kind, _)| {
+        case_object_hash(&format!("{kind:?}"))
+    });
+    let patterns: Vec<ConnectionPattern> = patterns.into_iter().map(|(_, p)| p.clone()).collect();
     for p in patterns {
         let instances: Vec<ComponentInstance> = t.component_instance_map().into_keys().collect();
         check_pattern_instances(t, &p)?;
@@ -105,8 +113,9 @@ fn resolve_imported_connections(a: &Analysis, t: &mut Topology) {
     };
     // Import connections from transitively imported topologies
     let symbols: Vec<Symbol> = t.transitive_import_set.iter().cloned().collect();
-    for s in symbols {
-        for (name, cs) in &a.topology_map[&s].local_connection_map {
+    for s in collection_order(symbols, Symbol::scala_hash) {
+        let graphs = &a.topology_map[&s].local_connection_map;
+        for (name, cs) in collection_order(graphs.iter().collect(), |(name, _)| string_hash(name)) {
             for c in cs {
                 if exists(t, c) {
                     t.add_connection(name, c.clone());
