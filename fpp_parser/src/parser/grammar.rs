@@ -82,7 +82,7 @@ impl<'a> Parser<'a> {
                 })
                 .commit(p)?;
             Ok(Connection {
-                node_id: p.node(start),
+                node_id: p.plain_node(start),
                 is_unmatched: unmatched.is_some(),
                 from_port,
                 from_index,
@@ -568,7 +568,7 @@ impl<'a> Parser<'a> {
             let actions = p.element_sequence(P::ident, Comma).commit(p)?;
             p.accept(RightCurly).commit(p)?;
             Ok(DoExpr {
-                node_id: p.node(start),
+                node_id: p.plain_node(start),
                 actions,
             })
         })
@@ -1143,7 +1143,7 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             p.keyword(Phase)?;
             let phase = p.expr_node().commit(p)?;
-            let code = p.literal_string().commit(p)?;
+            let code = p.literal_string_plain().commit(p)?;
             Ok(SpecInit {
                 node_id: p.node(start),
                 phase,
@@ -1505,9 +1505,10 @@ impl<'a> Parser<'a> {
                     p.keyword(Red).map(|_| TlmChannelLimitKind::Red),
                     p.keyword(Yellow).map(|_| TlmChannelLimitKind::Yellow),
                 )?;
+                let node_id = p.node(start);
                 let value = p.expr_node().commit(p)?;
                 Ok(TlmChannelLimit {
-                    node_id: p.node(start),
+                    node_id,
                     kind,
                     value,
                 })
@@ -2034,7 +2035,7 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             let data = p.accept(Identifier)?.str().to_string();
             Ok(Name {
-                node_id: p.node(start),
+                node_id: p.plain_node(start),
                 data,
             })
         })
@@ -2053,6 +2054,15 @@ impl<'a> Parser<'a> {
     /// from it.
     fn literal_string(&mut self) -> ParseResult<LitString> {
         self.scope(|p| {
+            let literal = p.literal_string_plain()?;
+            fpp_core::Node::number(&literal.node_id);
+            Ok(literal)
+        })
+    }
+
+    /// `literalString`: a string that is not a node in the Scala parser
+    fn literal_string_plain(&mut self) -> ParseResult<LitString> {
+        self.scope(|p| {
             let start = p.pos;
             let token = p.literal_string_token()?;
             let quote: BytePos = match token.kind {
@@ -2066,7 +2076,7 @@ impl<'a> Parser<'a> {
                 token.span.including_span(),
             );
             Ok(LitString {
-                node_id: p.node(start),
+                node_id: p.plain_node(start),
                 inner_span,
                 data: token.str().to_string(),
             })

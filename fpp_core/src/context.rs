@@ -6,7 +6,7 @@ use crate::span::Span;
 use crate::{BytePos, Diagnostic, DiagnosticMessageKind, Level, Node, Position};
 use line_index::{LineCol, LineIndex};
 use rustc_hash::FxHashSet;
-use std::ops::Deref;
+use std::ops::{Deref, Range};
 use std::sync::{Arc, Weak};
 
 #[derive(Clone, Debug)]
@@ -214,6 +214,9 @@ impl From<&SourceFileData> for SourceFile {
 
 /// The span and the annotations of an AST node
 pub struct NodeData {
+    /// The identifier the reference implementation gives the node
+    /// (`AstNode.id`), if it has a node there: see [`Node::reference_id`]
+    pub reference_id: Option<usize>,
     pub span_handle: usize,
     pub pre_annotation: Vec<String>,
     pub post_annotation: Vec<String>,
@@ -287,6 +290,9 @@ pub struct CompilerContext<E: DiagnosticEmitter> {
     files: IdMap<Arc<SourceFileData>>,
     /// Manage spans and annotations of AST nodes
     nodes: IdMap<NodeData>,
+    /// The node that holds each reference identifier given so far, by
+    /// identifier. A node that was since renumbered or collected is stale.
+    reference_nodes: Vec<usize>,
     emitter: E,
 
     gc: Option<GarbageCollectionSet>,
@@ -298,6 +304,7 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
             spans: Default::default(),
             files: Default::default(),
             nodes: Default::default(),
+            reference_nodes: Vec::new(),
             emitter,
 
             gc: Default::default(),
@@ -347,12 +354,17 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
     }
 
     /// Create a new AST node with a fresh identifier, located at `span`
-    pub(crate) fn node_add(&mut self, span: &Span) -> Node {
+    pub(crate) fn node_add(&mut self, span: &Span, numbered: bool) -> Node {
+        let reference_id = numbered.then_some(self.reference_nodes.len());
         let handle = self.nodes.push(NodeData {
+            reference_id,
             span_handle: span.handle,
             pre_annotation: vec![],
             post_annotation: vec![],
         });
+        if numbered {
+            self.reference_nodes.push(handle);
+        }
 
         self.gc.as_mut().map(|g| g.nodes.insert(handle));
 
@@ -386,6 +398,49 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
 
     /// Get the data of an AST node: its location and annotations. Panics if
     /// the node is not in the context.
+    /// Give the next reference identifier to a node that has none
+    pub(crate) fn node_number(&mut self, node: &Node) {
+        let id = self.reference_nodes.len();
+        let data = self.nodes.get_mut(node.handle);
+        assert!(data.reference_id.is_none(), "the node has an identifier");
+        data.reference_id = Some(id);
+        self.reference_nodes.push(node.handle);
+    }
+
+    /// How many reference identifiers have been given to nodes
+    pub(crate) fn reference_id_count(&self) -> usize {
+        self.reference_nodes.len()
+    }
+
+    /// Give the nodes that hold the reference identifiers `ids` fresh
+    /// identifiers, in the same order, as if they had been created again
+    pub(crate) fn reference_ids_renew(&mut self, ids: Range<usize>) {
+        for id in ids {
+            let handle = self.reference_nodes[id];
+            let fresh = self.reference_nodes.len();
+            self.reference_nodes.push(handle);
+            if let Some(data) = self.nodes.try_get_mut(handle)
+                && data.reference_id == Some(id)
+            {
+                data.reference_id = Some(fresh);
+            }
+        }
+    }
+
+    /// The location of the node that took each reference identifier, in the
+    /// order of the identifiers, but for the nodes that were collected
+    pub(crate) fn node_spans(&self) -> Vec<(usize, Span)> {
+        let span = |handle: &usize| {
+            let handle = self.nodes.try_get(*handle)?.span_handle;
+            Some(Span { handle })
+        };
+        let spans = self.reference_nodes.iter().map(span);
+        spans
+            .enumerate()
+            .filter_map(|(id, span)| Some((id, span?)))
+            .collect()
+    }
+
     pub fn node_get(&self, node: &Node) -> &NodeData {
         self.nodes.get(node.handle)
     }

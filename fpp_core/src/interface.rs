@@ -6,6 +6,7 @@ use crate::{
     SpanData,
 };
 use std::cell::{Cell, Ref, RefCell};
+use std::ops::Range;
 
 struct Container<'ctx, E: DiagnosticEmitter> {
     ctx: RefCell<&'ctx mut CompilerContext<E>>,
@@ -20,12 +21,32 @@ impl<'ctx, E: DiagnosticEmitter> Container<'ctx, E> {
 }
 
 impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
-    fn node_add(&self, span: &Span) -> Node {
-        self.ctx.borrow_mut().node_add(span)
+    fn node_add(&self, span: &Span, numbered: bool) -> Node {
+        self.ctx.borrow_mut().node_add(span, numbered)
+    }
+
+    fn node_reference_id(&self, node: &Node) -> Option<usize> {
+        self.ctx.borrow().node_get(node).reference_id
+    }
+
+    fn node_number(&self, node: &Node) {
+        self.ctx.borrow_mut().node_number(node)
+    }
+
+    fn reference_id_count(&self) -> usize {
+        self.ctx.borrow().reference_id_count()
+    }
+
+    fn reference_ids_renew(&self, ids: Range<usize>) {
+        self.ctx.borrow_mut().reference_ids_renew(ids)
     }
 
     fn node_span(&self, node: &Node) -> Span {
         self.ctx.borrow().node_get_span(node)
+    }
+
+    fn node_spans(&self) -> Vec<(usize, Span)> {
+        self.ctx.borrow().node_spans()
     }
 
     fn node_pre_annotation(&self, node: &Node) -> Vec<String> {
@@ -165,12 +186,32 @@ impl<'ctx, E: DiagnosticEmitter> RefContainer<'ctx, E> {
 }
 
 impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
-    fn node_add(&self, _span: &Span) -> Node {
+    fn node_add(&self, _span: &Span, _numbered: bool) -> Node {
         panic!("cannot add a node under a read-only compiler context")
+    }
+
+    fn node_reference_id(&self, node: &Node) -> Option<usize> {
+        self.ctx.borrow().node_get(node).reference_id
+    }
+
+    fn node_number(&self, _node: &Node) {
+        panic!("cannot number a node under a read-only compiler context")
+    }
+
+    fn reference_id_count(&self) -> usize {
+        self.ctx.borrow().reference_id_count()
+    }
+
+    fn reference_ids_renew(&self, _ids: Range<usize>) {
+        panic!("cannot renumber nodes under a read-only compiler context")
     }
 
     fn node_span(&self, node: &Node) -> Span {
         self.ctx.borrow().node_get_span(node)
+    }
+
+    fn node_spans(&self) -> Vec<(usize, Span)> {
+        self.ctx.borrow().node_spans()
     }
 
     fn node_pre_annotation(&self, node: &Node) -> Vec<String> {
@@ -286,8 +327,13 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
 
 pub(crate) trait CompilerInterface {
     /// Ast Node related functions
-    fn node_add(&self, span: &Span) -> Node;
+    fn node_add(&self, span: &Span, numbered: bool) -> Node;
+    fn node_reference_id(&self, node: &Node) -> Option<usize>;
+    fn node_number(&self, node: &Node);
+    fn reference_id_count(&self) -> usize;
+    fn reference_ids_renew(&self, ids: Range<usize>);
     fn node_span(&self, node: &Node) -> Span;
+    fn node_spans(&self) -> Vec<(usize, Span)>;
     fn node_pre_annotation(&self, node: &Node) -> Vec<String>;
     fn node_post_annotation(&self, node: &Node) -> Vec<String>;
     fn node_add_annotation(&self, node: &Node, pre: Vec<String>, post: Vec<String>);
@@ -386,4 +432,26 @@ pub(crate) fn with<R>(f: impl FnOnce(&'static dyn CompilerInterface) -> R) -> R 
         assert!(!ptr.is_null());
         f(unsafe { *(ptr as *const &dyn CompilerInterface) })
     })
+}
+
+/// The location of the node that took each reference identifier
+/// ([`Node::reference_id`]), in the order of the identifiers. This includes
+/// the identifiers that no node of the syntax tree holds: those of abandoned
+/// parses.
+pub fn node_spans() -> Vec<(usize, Span)> {
+    with(|w| w.node_spans())
+}
+
+/// How many reference identifiers ([`Node::reference_id`]) the nodes of the
+/// context have taken: the next node takes this one
+pub fn reference_id_count() -> usize {
+    with(|w| w.reference_id_count())
+}
+
+/// Give the nodes that hold the reference identifiers `ids` fresh ones, in
+/// the same order, as if the nodes had been created again. A parser that
+/// replays a parse where the reference parser parses again calls this to
+/// number the nodes as the reference does.
+pub fn reference_ids_renew(ids: Range<usize>) {
+    with(|w| w.reference_ids_renew(ids))
 }
