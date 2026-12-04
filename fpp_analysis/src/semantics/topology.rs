@@ -421,12 +421,9 @@ impl Topology {
     ///
     /// The returned connections are the originals, in the order given by
     /// comparing their [`Self::resolve_numbers`] images.
-    pub fn sort_connections<'a>(
-        &self,
-        connections: impl IntoIterator<Item = &'a Connection>,
-    ) -> Vec<Connection> {
+    pub fn sort_connections(&self, connections: &[Connection]) -> Vec<Connection> {
         let mut pairs: Vec<(Connection, Connection)> = connections
-            .into_iter()
+            .iter()
             .map(|c| (c.clone(), self.resolve_numbers(c)))
             .collect();
         pairs.sort_by(|(_, a), (_, b)| a.cmp(b));
