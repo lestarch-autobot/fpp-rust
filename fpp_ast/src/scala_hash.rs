@@ -431,30 +431,27 @@ case_class!(SpecLoc as "SpecLoc", |d| [
 impl ScalaHash for SpecPortInstance {
     fn scala_hash(&self) -> i32 {
         match self {
-            SpecPortInstance::General(d) => product_hash(
-                "General",
-                &[
-                    d.kind.scala_hash(),
-                    d.name.scala_hash(),
-                    option(&d.size, node),
-                    option(&d.port, node),
-                    option(&d.priority, node),
-                    option(&d.queue_full, queue_full_node),
-                ],
-            ),
-            SpecPortInstance::Special(d) => product_hash(
-                "Special",
-                &[
-                    option(&d.input_kind, ScalaHash::scala_hash),
-                    d.kind.scala_hash(),
-                    d.name.scala_hash(),
-                    option(&d.priority, node),
-                    option(&d.queue_full, queue_full_node),
-                ],
-            ),
+            SpecPortInstance::General(d) => d.scala_hash(),
+            SpecPortInstance::Special(d) => d.scala_hash(),
         }
     }
 }
+
+case_class!(SpecGeneralPortInstance as "General", |d| [
+    d.kind.scala_hash(),
+    d.name.scala_hash(),
+    option(&d.size, node),
+    option(&d.port, node),
+    option(&d.priority, node),
+    option(&d.queue_full, queue_full_node),
+]);
+case_class!(SpecSpecialPortInstance as "Special", |d| [
+    option(&d.input_kind, ScalaHash::scala_hash),
+    d.kind.scala_hash(),
+    d.name.scala_hash(),
+    option(&d.priority, node),
+    option(&d.queue_full, queue_full_node),
+]);
 
 /// `AstNode[QueueFull]`
 fn queue_full_node(queue_full: &QueueFullSpecifier) -> i32 {

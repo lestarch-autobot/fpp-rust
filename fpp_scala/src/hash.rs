@@ -172,3 +172,36 @@ pub(crate) fn improve(hcode: i32) -> u32 {
     h = h.wrapping_add(h << 4);
     h ^ (h >> 10)
 }
+
+/// The hash of a `Long` (`Statics.longHash`): that of the `Int` of the same
+/// value if there is one
+pub fn long_hash(value: i64) -> i32 {
+    match i32::try_from(value) {
+        Ok(int) => int,
+        Err(_) => (value ^ ((value as u64) >> 32) as i64) as i32,
+    }
+}
+
+/// The hash of a `Double` (`Statics.doubleHash`): that of the `Int`, `Long`
+/// or `Float` of the same value if there is one
+pub fn double_hash(value: f64) -> i32 {
+    // Conversions saturate and map NaN to zero in Rust as on the JVM
+    let int = value as i32;
+    if f64::from(int) == value {
+        return int;
+    }
+    let long = value as i64;
+    if long as f64 == value {
+        return (long ^ ((long as u64) >> 32) as i64) as i32;
+    }
+    let float = value as f32;
+    if f64::from(float) == value {
+        return float.to_bits() as i32;
+    }
+    let bits = if value.is_nan() {
+        0x7ff8_0000_0000_0000
+    } else {
+        value.to_bits()
+    };
+    (bits ^ (bits >> 32)) as i32
+}

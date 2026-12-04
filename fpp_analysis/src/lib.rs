@@ -209,6 +209,7 @@ pub mod semantics {
     pub use param::*;
 
     mod record;
+    mod scala_hash;
     pub use record::*;
 
     mod tlm_channel;
