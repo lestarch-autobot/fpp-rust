@@ -168,9 +168,8 @@ impl ComponentCppWriter<'_, '_, '_> {
     fn write(&self) -> CppDoc {
         let c = self.c;
         let file_name = self.file_name();
-        let include_guard = c
-            .s
-            .include_guard_from_qualified_name(&c.component_symbol, &file_name);
+        let include_guard =
+            c.s.include_guard_from_qualified_name(&c.component_symbol, &file_name);
         cpp_writer::create_cpp_doc(
             &format!("{} component base class", c.component_name),
             &file_name,
@@ -226,12 +225,18 @@ impl ComponentCppWriter<'_, '_, '_> {
                 c.has_guarded_input_ports || c.has_guarded_commands() || c.has_parameters(),
                 "Os/Mutex.hpp",
             ),
-            (c.has_commands() || c.has_parameters(), "Fw/Cmd/CmdString.hpp"),
+            (
+                c.has_commands() || c.has_parameters(),
+                "Fw/Cmd/CmdString.hpp",
+            ),
             (c.has_channels(), "Fw/Tlm/TlmString.hpp"),
             (c.has_parameters(), "Fw/Prm/PrmString.hpp"),
             (c.has_external_parameters(), "Fw/Prm/PrmExternalTypes.hpp"),
             (c.has_events(), "Fw/Log/LogString.hpp"),
-            (c.has_internal_ports(), "Fw/Types/InternalInterfaceString.hpp"),
+            (
+                c.has_internal_ports(),
+                "Fw/Types/InternalInterfaceString.hpp",
+            ),
         ];
         standard_headers.extend(
             conditional_headers
@@ -377,7 +382,11 @@ impl ComponentCppWriter<'_, '_, '_> {
             return vec![];
         }
         let mut members = vec![lines_class_member(
-            [write_access_tag("protected"), write_banner_comment("Constants")].concat(),
+            [
+                write_access_tag("protected"),
+                write_banner_comment("Constants"),
+            ]
+            .concat(),
             LinesOutput::Hpp,
         )];
         members.extend(constants);
@@ -426,10 +435,22 @@ impl ComponentCppWriter<'_, '_, '_> {
             "{} = Fw::ActiveComponentBase::ACTIVE_COMPONENT_EXIT",
             self.exit_constant_name()
         )];
-        names.extend(c.data_product_async_input_ports.iter().map(port_cpp_constant_name));
+        names.extend(
+            c.data_product_async_input_ports
+                .iter()
+                .map(port_cpp_constant_name),
+        );
         names.extend(c.typed_async_input_ports.iter().map(port_cpp_constant_name));
-        names.extend(c.serial_async_input_ports.iter().map(port_cpp_constant_name));
-        names.extend(c.async_cmds.iter().map(|(_, cmd)| command_cpp_constant_name(cmd)));
+        names.extend(
+            c.serial_async_input_ports
+                .iter()
+                .map(port_cpp_constant_name),
+        );
+        names.extend(
+            c.async_cmds
+                .iter()
+                .map(|(_, cmd)| command_cpp_constant_name(cmd)),
+        );
         names.extend(c.internal_ports.iter().map(internal_port_cpp_constant_name));
         if c.has_external_state_machine_instances() {
             names.push(EXTERNAL_STATE_MACHINE_CPP_CONSTANT_NAME.to_string());
@@ -525,9 +546,9 @@ impl ComponentCppWriter<'_, '_, '_> {
     fn write_state_machine_init(&self, name: &str, kind: StateMachineKind) -> Line {
         let id = write_sm_id_name(name);
         line(match kind {
-            StateMachineKind::External => format!(
-                "this->m_stateMachine_{name}.init(static_cast<FwEnumStoreType>({id}));"
-            ),
+            StateMachineKind::External => {
+                format!("this->m_stateMachine_{name}.init(static_cast<FwEnumStoreType>({id}));")
+            }
             StateMachineKind::Internal => format!("this->m_stateMachine_{name}.init({id});"),
         })
     }
@@ -1050,7 +1071,11 @@ impl ComponentCppWriter<'_, '_, '_> {
         ]
         .concat();
         add_access_tag_and_comment(
-            if c.is_queued() { "protected" } else { "private" },
+            if c.is_queued() {
+                "protected"
+            } else {
+                "private"
+            },
             "Message dispatch functions",
             vec![function_class_member(
                 Some("Called in the message loop to dispatch a message from the queue".to_string()),
@@ -1105,9 +1130,7 @@ impl ComponentCppWriter<'_, '_, '_> {
             "protected",
             "Time",
             vec![const_function_class_member(
-                Some(
-                    "Get the time\n\n\\\\return The current time\n".to_string(),
-                ),
+                Some("Get the time\n\n\\\\return The current time\n".to_string()),
                 "getTime",
                 vec![],
                 CppType::new("Fw::Time"),

@@ -259,11 +259,7 @@ fn get_hook_functions() -> Vec<ClassMember> {
                 "parameterLoaded",
                 vec![
                     id_param(),
-                    param(
-                        "Fw::ParamValid",
-                        "valid",
-                        "The parameter validity status",
-                    ),
+                    param("Fw::ParamValid", "valid", "The parameter validity status"),
                 ],
                 CppType::new("void"),
                 wrap_in_if("FW_PARAM_OK(valid)", lines("this->parameterUpdated(id);")),

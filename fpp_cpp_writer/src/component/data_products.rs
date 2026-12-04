@@ -510,7 +510,11 @@ fn single_record_serialize_fn(
     )
 }
 
-fn array_record_serialize_fn(c: &ComponentCppWriterUtils, name: &str, t: &Arc<Type>) -> ClassMember {
+fn array_record_serialize_fn(
+    c: &ComponentCppWriterUtils,
+    name: &str,
+    t: &Arc<Type>,
+) -> ClassMember {
     let type_name = type_cpp_writer::get_name(c.s, t);
     let underlying = Type::underlying_type(t);
     let param_type = match &*underlying {

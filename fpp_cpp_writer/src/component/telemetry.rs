@@ -253,7 +253,14 @@ fn get_write_function(c: &ComponentCppWriterUtils, channel: &TlmChannel) -> Clas
     let function_name = format!("tlmWrite_{name}");
     let ret_type = CppType::new("void");
     if on_change {
-        function_class_member(comment, function_name, params, ret_type, body, SvQualifier::NonSv)
+        function_class_member(
+            comment,
+            function_name,
+            params,
+            ret_type,
+            body,
+            SvQualifier::NonSv,
+        )
     } else {
         const_function_class_member(
             comment,

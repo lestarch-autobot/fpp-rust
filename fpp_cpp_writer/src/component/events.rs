@@ -66,16 +66,19 @@ pub fn get_function_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
 
 /// The throttle counters.
 pub fn get_variable_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
-    let no_timeout = c.throttled_events_no_timeout().into_iter().map(|(_, event)| {
-        let name = event.get_name();
-        flines!(
-            "
+    let no_timeout = c
+        .throttled_events_no_timeout()
+        .into_iter()
+        .map(|(_, event)| {
+            let name = event.get_name();
+            flines!(
+                "
             |//! Throttle for {name}
             |std::atomic<FwIndexType> {};
             |",
-            event_throttle_counter_name(name)
-        )
-    });
+                event_throttle_counter_name(name)
+            )
+        });
     let with_timeout = c
         .throttled_events_with_timeout()
         .into_iter()
@@ -186,7 +189,11 @@ fn write_code_for_throttling_event_and_getting_time(
     ])
 }
 
-fn write_code_for_emitting_event(c: &ComponentCppWriterUtils, id: i128, event: &Event) -> Vec<Line> {
+fn write_code_for_emitting_event(
+    c: &ComponentCppWriterUtils,
+    id: i128,
+    event: &Event,
+) -> Vec<Line> {
     let (event_port_is_connected, event_port_invoker_name) = port_names(c.event_port());
     let param_types = &c.event_param_type_map[&id];
     let has_params = !param_types.is_empty();
@@ -439,17 +446,20 @@ fn get_throttle_functions(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
             SvQualifier::NonSv,
         )
     };
-    let no_timeout = c.throttled_events_no_timeout().into_iter().map(|(_, event)| {
-        reset_function(
-            event,
-            flines!(
-                "// Reset throttle counter
+    let no_timeout = c
+        .throttled_events_no_timeout()
+        .into_iter()
+        .map(|(_, event)| {
+            reset_function(
+                event,
+                flines!(
+                    "// Reset throttle counter
                 |this->{} = 0;
                 |",
-                event_throttle_counter_name(event.get_name())
-            ),
-        )
-    });
+                    event_throttle_counter_name(event.get_name())
+                ),
+            )
+        });
     let with_timeout = c
         .throttled_events_with_timeout()
         .into_iter()

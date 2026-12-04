@@ -7,8 +7,7 @@ use super::utils::*;
 use crate::cpp_doc::{ClassMember, LinesOutput, Param, SvQualifier, Type as CppType};
 use crate::utils::{
     add_access_tag_and_comment, add_class_member_comment, add_conditional_prefix,
-    lines_class_member, wrap_class_members_in_if_directive, write_function_call,
-    write_string_size,
+    lines_class_member, wrap_class_members_in_if_directive, write_function_call, write_string_size,
 };
 use fpp_analysis::semantics::{Direction, GeneralKind, PortInstance, PortInstanceType, Type};
 use fpp_ast::{InputPortKind, QueueFull, SpecialPortInstanceKind};
@@ -347,7 +346,11 @@ fn get_handler_base_for_non_command_port(
     p: &PortInstance,
 ) -> ClassMember {
     let return_type = c.get_port_return_type_as_string_option(p);
-    let ret_val_assignment = if return_type.is_some() { "retVal = " } else { "" };
+    let ret_val_assignment = if return_type.is_some() {
+        "retVal = "
+    } else {
+        ""
+    };
     let port_name = p.get_unqualified_name();
     let handler_name = input_port_handler_name(port_name);
     let handler_call = || {

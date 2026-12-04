@@ -15,8 +15,8 @@ use crate::type_cpp_writer;
 use crate::utils::{
     add_conditional_prefix, lines_class_member, wrap_class_members_in_if_directive,
 };
-use fpp_analysis::semantics::state_machine::{Kind as StateMachineKind, StateMachine};
 use fpp_analysis::semantics::FormatPart;
+use fpp_analysis::semantics::state_machine::{Kind as StateMachineKind, StateMachine};
 use fpp_analysis::semantics::{
     Command, Component, Container, Direction, Event, GeneralKind, NonParamKind, Param as FppParam,
     ParamKind, PortInstance, PortInstanceType, Record, StateMachineInstance, Symbol, TlmChannel,
@@ -154,9 +154,8 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
 
         let mut all_ports: Vec<PortInstance> = component.port_map().values().cloned().collect();
         all_ports.sort_by(|a, b| a.get_unqualified_name().cmp(b.get_unqualified_name()));
-        let general_ports: Vec<PortInstance> = filter(&all_ports, |p| {
-            matches!(p, PortInstance::General(_))
-        });
+        let general_ports: Vec<PortInstance> =
+            filter(&all_ports, |p| matches!(p, PortInstance::General(_)));
         let general_input_ports = filter_by_direction(&general_ports, Direction::Input);
         let output_ports = filter_by_direction(&general_ports, Direction::Output);
         let mut special_ports: Vec<PortInstance> = component
@@ -298,12 +297,15 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
         let has_serial_async_input_ports = !serial_async_input_ports.is_empty();
         let mut init_params = Vec::new();
         if !matches!(def.kind, ComponentKind::Passive) {
-            init_params
-                .push(Param::new(CppType::new("FwSizeType"), "queueDepth").with_comment("The queue depth"));
+            init_params.push(
+                Param::new(CppType::new("FwSizeType"), "queueDepth")
+                    .with_comment("The queue depth"),
+            );
         }
         if has_serial_async_input_ports {
-            init_params
-                .push(Param::new(CppType::new("FwSizeType"), "msgSize").with_comment("The message size"));
+            init_params.push(
+                Param::new(CppType::new("FwSizeType"), "msgSize").with_comment("The message size"),
+            );
         }
         init_params.push(Param {
             t: CppType::new("FwEnumStoreType"),
@@ -390,7 +392,10 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
         self.state_machine_instances_of_kind(StateMachineKind::Internal)
     }
 
-    fn state_machine_instances_of_kind(&self, kind: StateMachineKind) -> Vec<&StateMachineInstance> {
+    fn state_machine_instances_of_kind(
+        &self,
+        kind: StateMachineKind,
+    ) -> Vec<&StateMachineInstance> {
         self.state_machine_instances
             .iter()
             .filter(|smi| sm_kind(smi) == kind)
@@ -1127,7 +1132,12 @@ fn get_port_type_base_name(p: &PortInstance) -> String {
 
 /// The name of the message type constant of a general port.
 pub fn port_cpp_constant_name(p: &PortInstance) -> String {
-    format!("{}_{}", p.get_unqualified_name(), get_port_type_base_name(p)).to_uppercase()
+    format!(
+        "{}_{}",
+        p.get_unqualified_name(),
+        get_port_type_base_name(p)
+    )
+    .to_uppercase()
 }
 
 /// The name of the constant for the number of ports of an instance.
@@ -1280,7 +1290,10 @@ pub fn channel_id_constant_name(name: &str) -> String {
 
 /// The name of the set or save handler of a parameter.
 pub fn param_handler_name(name: &str, kind: &ParamKind) -> String {
-    format!("param{}_{name}", capitalize(get_cmd_param_kind_string(kind)))
+    format!(
+        "param{}_{name}",
+        capitalize(get_cmd_param_kind_string(kind))
+    )
 }
 
 /// The name of the validity flag of a parameter.
@@ -1316,7 +1329,11 @@ pub fn get_dp_recv_handler(name: &str, body: Vec<Line>) -> ClassMember {
 }
 
 /// The pure virtual overflow hook of an async input.
-pub fn get_virtual_overflow_hook(name: &str, msg_type: MessageType, params: Vec<Param>) -> ClassMember {
+pub fn get_virtual_overflow_hook(
+    name: &str,
+    msg_type: MessageType,
+    params: Vec<Param>,
+) -> ClassMember {
     function_class_member(
         Some(format!("Overflow hook for {msg_type} {name}")),
         input_overflow_hook_name(name, msg_type),
@@ -1415,7 +1432,11 @@ pub fn constructor_class_member(
 }
 
 /// A destructor.
-pub fn destructor_class_member(comment: Option<String>, body: Vec<Line>, is_virtual: bool) -> ClassMember {
+pub fn destructor_class_member(
+    comment: Option<String>,
+    body: Vec<Line>,
+    is_virtual: bool,
+) -> ClassMember {
     ClassMember::Destructor(Destructor {
         comment,
         body,

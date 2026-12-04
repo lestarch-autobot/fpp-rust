@@ -68,7 +68,10 @@ pub fn generate_connectors(
 }
 
 /// The connectors of serial input ports to a list of output ports.
-pub fn get_serial_connectors(c: &ComponentCppWriterUtils, ports: &[PortInstance]) -> Vec<ClassMember> {
+pub fn get_serial_connectors(
+    c: &ComponentCppWriterUtils,
+    ports: &[PortInstance],
+) -> Vec<ClassMember> {
     let output_port_kind = get_port_list_type_string(ports);
     let input_port_kind = if output_port_kind == "serial" {
         "typed and serial"
@@ -93,7 +96,10 @@ pub fn get_serial_connectors(c: &ComponentCppWriterUtils, ports: &[PortInstance]
 }
 
 /// The connectors of typed input ports to a list of output ports.
-pub fn get_typed_connectors(c: &ComponentCppWriterUtils, ports: &[PortInstance]) -> Vec<ClassMember> {
+pub fn get_typed_connectors(
+    c: &ComponentCppWriterUtils,
+    ports: &[PortInstance],
+) -> Vec<ClassMember> {
     let type_str = get_port_list_type_string(ports);
     let comment = if type_str == "special" {
         format!("Connect input ports to {type_str} output ports")
@@ -216,7 +222,10 @@ fn generate_connector(
             p.get_unqualified_name()
         )),
         connector_name,
-        vec![port_num_param(), param(&port_type, "port", "The input port")],
+        vec![
+            port_num_param(),
+            param(&port_type, "port", "The input port"),
+        ],
         CppType::new("void"),
         flines!(
             "FW_ASSERT(
@@ -231,8 +240,15 @@ fn generate_connector(
     )]
 }
 
-fn get_invoker_for_port_instance(c: &ComponentCppWriterUtils, p: &PortInstance) -> Vec<ClassMember> {
-    let invoke_function = if is_serial(p) { "invokeSerial" } else { "invoke" };
+fn get_invoker_for_port_instance(
+    c: &ComponentCppWriterUtils,
+    p: &PortInstance,
+) -> Vec<ClassMember> {
+    let invoke_function = if is_serial(p) {
+        "invokeSerial"
+    } else {
+        "invoke"
+    };
     let variable_name = port_variable_name(p);
     let mut params = vec![port_num_param()];
     params.extend(c.get_port_function_params(p));
@@ -276,7 +292,10 @@ fn get_invoker_for_port_instance(c: &ComponentCppWriterUtils, p: &PortInstance) 
     }
 }
 
-fn get_serial_connector_for_port(c: &ComponentCppWriterUtils, p: &PortInstance) -> Vec<ClassMember> {
+fn get_serial_connector_for_port(
+    c: &ComponentCppWriterUtils,
+    p: &PortInstance,
+) -> Vec<ClassMember> {
     if c.get_port_return_type_as_string_option(p).is_some() {
         return vec![];
     }
