@@ -27,17 +27,29 @@ runs:
 
 | Workload | Reference native (ms) | fpp-rust (ms) | Speed-up |
 | --- | ---: | ---: | ---: |
-| per file: one process per model file, as a build runs the tool | 1650.8 | 345.9 | 4.8x |
-| all files: one process for all model files | 391.0 | 36.9 | 10.6x |
-| x20: one process, every model file twenty times | 10163.0 | 749.3 | 13.6x |
+| per file: one process per model file, as a build runs the tool | 1844.1 | 398.4 | 4.6x |
+| all files: one process for all model files | 423.1 | 37.1 | 11.4x |
+| x20: one process, every model file twenty times | 10454.7 | 785.9 | 13.3x |
 
 The first row is dominated by process start-up (about 1 ms per process for
 fpp-rust, about 5 ms for the native image); the last row is the lexer and
 parser alone: about 14 MB/s for fpp-rust against about 1 MB/s for the
 reference.
 
-Numbers vary between machines and runs by some 10%; the ratios are stable.
-The other platforms (macOS, aarch64 Linux) have not been measured.
+Numbers vary between runs on this machine by some 10% to 25% (the x20 row of
+fpp-rust was measured between 749 ms and 960 ms), so read the ratios as
+"about 5x per file, about 10x and more in one process".
+
+Limits of these numbers:
+
+- The other platforms (macOS, aarch64 Linux) have not been measured.
+- CI does not guard them: no job fails when the tools get slower.
+- The speed-up is not uniform (measured by the external review of unit A,
+  not by the script). On a file that is mostly annotations the two
+  tools take about the same time, since process start-up dominates.
+- `fpp-syntax -a` is slower than linear on a single chain of binary
+  operators with thousands of terms (the tree is as deep as the chain is
+  long); the fprime models have no such expression.
 
 ## What makes the difference
 

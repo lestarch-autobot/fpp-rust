@@ -219,21 +219,31 @@ Reference behavior that looks wrong and is matched on purpose:
 
 ### Syntax tools (unit A)
 
-`fpp-syntax` (with `--ast` and `--include`) and `fpp-to-fpp` (with `--expand`
+`fpp-syntax` (with `--ast` and `--expand`) and `fpp-to-fpp` (with `--expand`
 and imports) are complete. The parser is a port of `Parser.scala` including
 the error selection of the Scala parser combinators, so that syntax errors
 have the text and location of the reference.
 
 Compared with the reference tools (standard output, standard error, exit
 status) on every `.fpp` file of the reference tree and of nasa/fprime `devel`
-(`83221ba82a`), 1477 files: `fpp-syntax`, `fpp-syntax -a`, `fpp-syntax -i`,
-`fpp-syntax -a -i`, `fpp-to-fpp` and `fpp-to-fpp -e` are identical on all of
-them. `scripts/fuzz-syntax.py` mutates those files (comments, strings,
-numbers, symbols, line breaks) and compares the diagnostics: 600 of 600 (seed
-0) and 3000 of 3000 (seed 2) identical, apart from the crash below.
+(`83221ba82a`), 1494 files: `fpp-syntax`, `fpp-syntax -a`, `fpp-syntax -e`,
+`fpp-syntax -a -e`, `fpp-to-fpp` and `fpp-to-fpp -e` are identical on all of
+them (`fpp-syntax` has no option `-i`; an earlier version of this file named
+it). `scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp <fprime>`
+mutates those files (a token deleted, replaced, duplicated or inserted, or the
+file cut off) and compares the diagnostics of `fpp-syntax`: 596 of 600
+identical. The 4 others are the two crashes of the reference below (a
+backslash and an unterminated multi-line string at the end of the input).
 
 Known differences, all of them inputs on which the reference crashes:
 
+- **Backslash at the end of the input.** A line continuation that the input
+  ends after makes the reference die with
+  `java.lang.ArrayIndexOutOfBoundsException` in `CharArrayReader.nextChar`
+  (the loop that looks for the newline does not stop at the end of input);
+  fpp-rust reports `expected line continuation`. The supplemental test
+  `fpp-syntax/review_a_cont_eof` records the reference output and is expected
+  to fail.
 - **Unterminated multi-line string at the end of the file.** The reference
   dies with `java.lang.NegativeArraySizeException` in `CharBuffer.append`
   (`Lexer.fetchStringLitMulti` does not stop at the end of input); fpp-rust
@@ -444,9 +454,12 @@ Windows checkout). For the same reason `nul.fpp` is shipped as `nul_byte.fpp`.
 
 ### Deep nesting: a deliberate difference from the reference
 
-The reference recurses on the JVM stack: expressions, modules and states
-nested 200 to 250 deep end in a `StackOverflowError` with a stack trace (and
-about 30 nested parentheses take minutes). fpp-rust accepts nesting up to 256
+The reference recurses on its stack. As a jar on a JVM with the default
+stack, expressions, modules and states nested 200 to 250 deep end in a
+`StackOverflowError` with a stack trace; the native image has a larger stack
+and accepts deeper input, so beyond 256 levels fpp-rust rejects input that the
+native image accepts. About 30 nested parentheses take the reference minutes
+in either form. fpp-rust accepts nesting up to 256
 levels (`MAX_NESTING` in `fpp_parser`) and reports `nesting too deep` with
 status 1 beyond it; it never overflows its stack on user input. Between the
 depth at which the reference overflows and 256, fpp-rust succeeds where the
