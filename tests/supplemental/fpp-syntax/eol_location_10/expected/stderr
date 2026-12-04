@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/eol_location_10.fpp:2.1
+}
+^
+error: = expected
