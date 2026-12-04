@@ -2,27 +2,25 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 
 import * as Settings from './settings';
+import { serverIdentity } from './serverVersion';
 
 /**
  * Resolves the `fpp_lsp_server` executable to launch.
  *
- * The server ships as the pip distribution `fprime-fpp-lsp`, which installs a
- * console-script executable named `fpp_lsp_server` inside a venv's scripts
- * directory (`bin/` on POSIX, `Scripts/` on Windows). This module discovers
- * that executable so users don't have to hand-configure `fpp.serverPath`:
+ * The extension runs the fpp-rust language server, in this order:
  *
- *   1. Explicit `fpp.serverPath` setting (verbatim, current behavior).
- *   2. The `fpp_lsp_server` executable inside the workspace's Python venv,
- *      discovered via the ms-python.python extension or by scanning for a venv.
- *   3. `fpp_lsp_server` on `PATH` (user activated the venv in their shell).
- *   4. If a venv exists but the package is not installed, prompt to
- *      `pip install fprime-fpp-lsp` and re-resolve.
+ *   1. The explicit `fpp.serverPath` setting (verbatim).
+ *   2. The server bundled with the extension (`server/` in a platform VSIX).
+ *   3. `fpp_lsp_server` inside the workspace's Python venv.
+ *   4. `fpp_lsp_server` on `PATH` (e.g. from `cargo install`).
+ *
+ * The upstream fpp-tools server has the same executable name. A candidate of
+ * steps 3 and 4 is used only if it identifies itself as the fpp-rust build
+ * (see `serverVersion.ts`), so an F Prime venv that holds the upstream server
+ * never shadows this implementation.
  */
 
-/** The distribution name on PyPI. */
-export const PIP_PACKAGE = 'fprime-fpp-lsp';
-
-/** The console-script executable installed by the wheel. */
+/** The name of the server executable. */
 const EXE_NAME = 'fpp_lsp_server';
 
 /** Sentinel historically documented in `fpp.serverPath` for "use the bundled binary". */
@@ -198,114 +196,70 @@ async function findVenv(): Promise<VenvInfo | undefined> {
     return (await venvFromPythonExtension(resource)) ?? (await venvFromScan());
 }
 
-/**
- * Run `python -m pip install [--upgrade] fprime-fpp-lsp` in the given venv as a
- * task. Resolves to true if pip exited successfully.
- */
-export async function pipInstall(pythonPath: string, upgrade: boolean): Promise<boolean> {
-    const args = ['-m', 'pip', 'install'];
-    if (upgrade) {
-        args.push('--upgrade');
-    }
-    args.push(PIP_PACKAGE);
-
-    const execution = new vscode.ShellExecution(pythonPath, args);
-    const task = new vscode.Task(
-        { type: 'fpp-pip-install' },
-        vscode.TaskScope.Workspace,
-        `${upgrade ? 'Update' : 'Install'} ${PIP_PACKAGE}`,
-        'fpp',
-        execution
-    );
-
-    const exitCode = await new Promise<number | undefined>((resolve) => {
-        const disposable = vscode.tasks.onDidEndTaskProcess((e) => {
-            if (e.execution.task === task) {
-                disposable.dispose();
-                resolve(e.exitCode);
-            }
-        });
-        void vscode.tasks.executeTask(task);
-    });
-
-    if (exitCode === 0) {
-        return true;
-    }
-    vscode.window.showErrorMessage(
-        `Failed to ${upgrade ? 'update' : 'install'} ${PIP_PACKAGE} (pip exited with code ${exitCode}).`
-    );
-    return false;
-}
-
-/**
- * Prompt the user to install `fprime-fpp-lsp` into the given venv. Resolves to
- * true if the install completed successfully.
- */
-async function promptInstall(venv: VenvInfo): Promise<boolean> {
-    const choice = await vscode.window.showInformationMessage(
-        `${PIP_PACKAGE} is not installed in the workspace venv (${venv.venvRoot}). Install it?`,
-        'Install',
-        'Cancel'
-    );
-    if (choice !== 'Install') {
-        return false;
-    }
-    return await pipInstall(venv.pythonPath, false);
-}
-
 /** Where a resolved server executable came from. */
-export type ServerSource = 'setting' | 'venv' | 'installed' | 'path';
+export type ServerSource = 'setting' | 'bundled' | 'venv' | 'path';
 
 /** A resolved server executable and how it was discovered. */
 export interface ServerResolution {
-    /** The command/path to launch (may be a bare `fpp_lsp_server` for the PATH case). */
+    /** The path to launch. */
     path: string;
     source: ServerSource;
-    /**
-     * The venv Python interpreter that owns this executable, when it came from a
-     * venv. Used to run pip upgrades against the right environment.
-     */
-    pythonPath?: string;
+}
+
+/** The server shipped inside the extension, if this VSIX carries one. */
+async function bundledServer(extensionPath: string): Promise<string | undefined> {
+    const exe = path.join(extensionPath, 'server', EXE_NAME + (isWindows ? '.exe' : ''));
+    return (await pathExists(exe)) ? exe : undefined;
+}
+
+/** True if `exe` runs and identifies itself as the fpp-rust build. */
+async function isFppRust(exe: string): Promise<boolean> {
+    return (await serverIdentity(exe))?.isFppRust ?? false;
 }
 
 /**
- * Resolve the server executable to launch, or `undefined` if none could be found
- * and the user declined to install one. May show install prompts / error messages.
+ * Resolve the server executable to launch, or `undefined` if none could be
+ * found (after telling the user how to get one).
  */
-export async function resolveServerPath(): Promise<ServerResolution | undefined> {
+export async function resolveServerPath(
+    extensionPath: string
+): Promise<ServerResolution | undefined> {
     // 1. Explicit setting wins (ignore the legacy `<default>` sentinel).
     const configured = Settings.serverPath();
     if (configured && configured !== DEFAULT_SENTINEL) {
         return { path: configured, source: 'setting' };
     }
 
-    // 2. Executable inside the workspace venv.
+    // 2. The server this extension was packaged with.
+    const bundled = await bundledServer(extensionPath);
+    if (bundled) {
+        return { path: bundled, source: 'bundled' };
+    }
+
+    // 3. and 4. Installed servers, skipping any that is not the fpp-rust build.
+    const skipped: string[] = [];
     const venv = await findVenv();
+    const candidates: [string, ServerSource][] = [];
     if (venv?.exeExists) {
-        return { path: venv.exePath, source: 'venv', pythonPath: venv.pythonPath };
+        candidates.push([venv.exePath, 'venv']);
     }
-
-    // 3. `fpp_lsp_server` on PATH (venv activated in the user's shell, or global install).
-    //    LanguageClient spawns via the shell's PATH, so a bare command works if resolvable.
-    if (await onPath()) {
-        return { path: EXE_NAME, source: 'path' };
+    for (const exe of await onPath()) {
+        candidates.push([exe, 'path']);
     }
-
-    // 4. Venv found but package missing — offer to install, then re-resolve.
-    if (venv) {
-        if (await promptInstall(venv)) {
-            const after = await venvInfo(venv.venvRoot);
-            if (after.exeExists) {
-                return { path: after.exePath, source: 'installed', pythonPath: after.pythonPath };
-            }
+    for (const [exe, source] of candidates) {
+        if (await isFppRust(exe)) {
+            return { path: exe, source };
         }
-        return undefined;
+        skipped.push(exe);
     }
 
-    // Nothing to go on: guide the user to configure a server path.
+    const found = skipped.length
+        ? ` Found ${skipped.join(', ')}, which is not the fpp-rust build.`
+        : '';
     const pick = await vscode.window.showErrorMessage(
-        'Could not find the FPP language server. Install it with ' +
-            `\`pip install ${PIP_PACKAGE}\` into a workspace venv, or set \`fpp.serverPath\`.`,
+        'Could not find the fpp-rust FPP language server.' + found +
+            ' Install a platform build of this extension, run' +
+            ' `cargo install --path fpp_lsp_server` in fpp-rust, or set `fpp.serverPath`.',
         'Open Settings'
     );
     if (pick === 'Open Settings') {
@@ -337,7 +291,7 @@ export async function selectServer(): Promise<boolean> {
         },
         {
             label: '$(sync) Auto-discover',
-            detail: 'Clear `fpp.serverPath` and detect the server from the venv or PATH.',
+            detail: 'Clear `fpp.serverPath`: use the bundled server, or one from the venv or PATH.',
             description: hasOverride ? undefined : '(current)',
             action: 'auto',
         },
@@ -380,20 +334,22 @@ export async function selectServer(): Promise<boolean> {
     return true;
 }
 
-/** Check whether `fpp_lsp_server` is resolvable on the current `PATH`. */
-async function onPath(): Promise<boolean> {
+/** Every `fpp_lsp_server` on the current `PATH`, in `PATH` order. */
+async function onPath(): Promise<string[]> {
     const pathVar = process.env.PATH ?? '';
     const sep = isWindows ? ';' : ':';
     const exts = isWindows ? ['.exe', '.cmd', '.bat', ''] : [''];
+    const found: string[] = [];
     for (const dir of pathVar.split(sep)) {
         if (!dir) {
             continue;
         }
         for (const ext of exts) {
-            if (await pathExists(path.join(dir, EXE_NAME + ext))) {
-                return true;
+            const exe = path.join(dir, EXE_NAME + ext);
+            if (await pathExists(exe)) {
+                found.push(exe);
             }
         }
     }
-    return false;
+    return found;
 }

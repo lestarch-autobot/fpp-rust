@@ -42,7 +42,9 @@ fn setup_stderr_logging(level: tracing_subscriber::filter::LevelFilter) -> anyho
 }
 
 #[derive(Parser, Debug)]
-#[command(version, author)]
+// The suffix tells editor plugins that this is the fpp-rust build, not the
+// upstream fpp-tools server of the same name (see editors/code/src/serverPath.ts).
+#[command(version = concat!(env!("CARGO_PKG_VERSION"), " (fpp-rust)"), author)]
 struct Args {
     /// Uses stdio as the communication channel (default)
     #[arg(long)]

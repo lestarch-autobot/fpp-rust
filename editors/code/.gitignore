@@ -9,3 +9,5 @@ src/grammar/venv
 
 **/package-lock.json
 **/*.tsbuildinfo
+# The language server copied in for a platform VSIX (scripts/package-vsix.sh)
+server/

@@ -22,12 +22,14 @@ editor at `target/release/fpp_lsp_server`.
 
 ## Editors
 
-All plugins start `fpp_lsp_server --stdio`. Each plugin's README has the
+All plugins start `fpp_lsp_server --stdio`. `fpp_lsp_server --version` ends in
+`(fpp-rust)`, which tells this build from the upstream fpp-tools server of the
+same name. Each plugin's README has the
 details; the setting that selects this build is:
 
 | Editor | Plugin | Server setting |
 | --- | --- | --- |
-| VS Code | [editors/code](../editors/code/README.md): `yarn install && yarn vsix`, then "Install from VSIX" | `fpp.serverPath`; unset, the server is taken from the workspace Python venv or `PATH` |
+| VS Code | [editors/code](../editors/code/README.md): `scripts/package-vsix.sh` builds `fpp-<platform>.vsix` with the server inside (also an artifact of the `Developer tools` workflow), then "Install from VSIX" | none needed. Order: `fpp.serverPath`, the bundled server, then an fpp-rust build in the workspace venv or on `PATH`; the upstream `fprime-fpp-lsp` server is never used |
 | Neovim | [editors/nvim](../editors/nvim/README.md) | `server_path` |
 | Emacs | [editors/emacs](../editors/emacs/README.md) | see the README |
 | IntelliJ | [editors/intellij](../editors/intellij/README.md) | see the README |
