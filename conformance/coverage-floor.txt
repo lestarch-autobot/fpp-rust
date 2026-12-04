@@ -1,0 +1,19 @@
+# Minimum line coverage per crate, in percent, under the unit tests and the
+# reference and supplemental suites (scripts/coverage.sh; CI fails below it).
+# Raise a floor when coverage has grown. A generator crate gets a floor when
+# its tool passes its reference suite.
+fpp             95
+fpp_analysis    91
+fpp_ast         75
+fpp_codegen     93
+fpp_core        80
+fpp_diagram     89
+fpp_errors      87
+fpp_format      88
+fpp_fs          96
+fpp_lexer       94
+fpp_lsp_parser  89
+fpp_lsp_server  47
+fpp_macros      80
+fpp_parser      91
+fpp_query       78

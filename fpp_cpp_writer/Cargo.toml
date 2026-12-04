@@ -3,7 +3,7 @@ name = "fpp_cpp_writer"
 description = "The FPP C++ code generator (fpp-to-cpp)"
 
 version.workspace = true
-authors.workspace = true
+authors = ["The fpp-rust contributors"]
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

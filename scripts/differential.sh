@@ -14,8 +14,10 @@
 # relative paths in the arguments (inputs, -d output directories) work,
 # and files written below the current directory are compared. The path of
 # the copy is replaced by the path of the current directory in the
-# output, so absolute paths in error messages compare equal. Paths outside
-# the current directory are shared by both runs and are not compared.
+# output, so absolute paths in error messages compare equal. An absolute
+# path in the arguments must be below the current directory; it is
+# redirected to the copy. A path outside it would be shared by both runs
+# and could not be compared, so it is a usage error.
 #
 # Exit status: 0 if the implementations agree, 1 if they differ, 2 on a
 # usage or setup error. With -k the two run directories are kept.
@@ -49,6 +51,22 @@ do
 done
 
 here=$(pwd -P)
+
+# Absolute paths in the arguments: alone, as an option value (-u=/path) or
+# in a comma-separated list (-i /a.fpp,/b.fpp).
+for arg in "$@"
+do
+  for path in $(printf '%s\n' "$arg" | tr '=:,' '\n\n\n' | grep '^/')
+  do
+    case $path in
+      "$here"|"$here"/*) ;;
+      *)
+        echo "error: $path is outside the current directory: the files written there cannot be compared" 1>&2
+        exit 2
+        ;;
+    esac
+  done
+done
 work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential.XXXXXX")
 work=$(cd "$work" && pwd -P)
 cat > "$work/stdin"
@@ -61,7 +79,18 @@ run()
   bin=$2
   shift 2
   mkdir -p "$work/$name/files"
-  cp -R "$here/." "$work/$name/files"
+  if ! cp -R "$here/." "$work/$name/files"
+  then
+    echo "error: cannot copy $here" 1>&2
+    rm -rf "$work"
+    exit 2
+  fi
+  # Redirect the paths below the current directory to the copy.
+  for arg in "$@"
+  do
+    set -- "$@" "$(printf '%s\n' "$arg" | sed "s|$here|$work/$name/files|g")"
+    shift
+  done
   (cd "$work/$name/files" && "$bin/$tool" "$@" < "$work/stdin" > "$work/$name/stdout.raw" 2> "$work/$name/stderr.raw")
   echo $? > "$work/$name/status"
   for stream in stdout stderr

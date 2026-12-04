@@ -3,7 +3,7 @@ name = "fpp_xml_fpp_writer"
 description = "The F Prime XML to FPP translator (fpp-from-xml)"
 
 version.workspace = true
-authors.workspace = true
+authors = ["The fpp-rust contributors"]
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
