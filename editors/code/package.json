@@ -583,6 +583,7 @@
         "watch": "webpack --mode development --watch",
         "compile": "tsc -p ./src --noEmit",
         "test:smoke": "node ./test/smoke.js",
+        "test:e2e": "node ./test/e2e/run.js",
         "test": "yarn compile && yarn build && yarn test:smoke",
         "vsix": "vsce package"
     },
@@ -595,6 +596,7 @@
         "@types/js-yaml": "^4.0.9",
         "@types/node": "^22",
         "@types/vscode": "^1.81.0",
+        "@vscode/test-electron": "^2.5.2",
         "@vscode/vsce": "^3.2.1",
         "css-loader": "^7.1.2",
         "elkjs": "^0.10.0",

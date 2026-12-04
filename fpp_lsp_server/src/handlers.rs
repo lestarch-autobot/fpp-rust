@@ -702,29 +702,24 @@ pub fn handle_references(
 
         if let Some(symbol) = symbol {
             // Look for all use-def resolutions that map to this symbol. One use
-            // can be recorded under several nodes with the same span (a type
-            // name, its qualified identifier and the identifier's name), so the
-            // locations are sorted and each is reported once.
+            // is recorded under several nodes that end at the same place (a type
+            // name, its qualified identifier `A.B` and the identifier's name
+            // `B`); it is reported once, as the innermost of them.
             let mut locations: Vec<Location> = state
                 .analysis
                 .use_def_map
                 .iter()
-                .filter_map(|(node, i_symbol)| {
-                    if symbol.node() == i_symbol.node() {
-                        Some(node_to_location(state, *node))
-                    } else {
-                        None
-                    }
-                })
+                .filter(|(_, i_symbol)| symbol.node() == i_symbol.node())
+                .map(|(node, _)| node_to_location(state, *node))
                 .collect();
             locations.sort_by(|l1, l2| {
-                (l1.uri.as_str(), l1.range.start, l1.range.end).cmp(&(
+                (l1.uri.as_str(), l1.range.end, l2.range.start).cmp(&(
                     l2.uri.as_str(),
-                    l2.range.start,
                     l2.range.end,
+                    l1.range.start,
                 ))
             });
-            locations.dedup();
+            locations.dedup_by(|l1, l2| l1.uri == l2.uri && l1.range.end == l2.range.end);
             Ok(Some(locations))
         } else {
             Ok(None)

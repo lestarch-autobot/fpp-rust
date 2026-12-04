@@ -35,7 +35,9 @@ of these crates to change its behavior for one consumer.
 `fpp_lsp_parser` is the one exception inherited from fpp-tools: a lossless
 (comment- and whitespace-preserving) syntax tree on top of the shared
 `fpp_lexer`, which the formatter and the editor features need. It must accept
-the same language as `fpp_parser`; keeping the two in step is part of unit F.
+the same language as `fpp_parser`: the test `fpp_lsp_parser/tests/corpus_parity.rs`
+parses every `.fpp` file of the reference checkout and of F Prime with both
+and fails if they disagree on whether a file has a syntax error.
 
 ## The pipeline
 
