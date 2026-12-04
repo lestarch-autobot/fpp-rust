@@ -274,8 +274,17 @@ impl Context<'_, '_> {
     }
 
     fn write_omitted_entry_array(&self) -> Vec<Line> {
-        let ids = self.tps.omitted_id_set.iter().copied().collect();
-        let mut entries = entries_in_scala_order(self.d, ids);
+        // The reference iterates over a hash set of channel entries here. The
+        // hash of an entry covers the AST node identifiers of its component,
+        // so with more than four omitted channels, the order of those with
+        // equal names cannot be reproduced; they stay in the order of the
+        // omitted list, which is the order of the reference up to four.
+        let mut entries: Vec<&TlmChannelEntry> = self
+            .tps
+            .omitted_id_set
+            .iter()
+            .map(|id| self.channel_entry(id))
+            .collect();
         sort_by_channel_name(&mut entries);
         add_blank_prefix(Line::add_prefix_line(
             line("// The omitted channel entries"),

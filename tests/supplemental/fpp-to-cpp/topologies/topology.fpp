@@ -132,7 +132,12 @@ module M {
         a3.T1
         a1.T5
         a1.T1
-        a2.T2
+        a1.T6
+        a3.T2
+        a3.T3
+        a3.T4
+        a3.T5
+        a3.T6
       }
 
       packet First group 1 {
@@ -142,6 +147,14 @@ module M {
         Inner.q2.T1
         Inner.q2.T2
         Inner.q2.T3
+        Inner.q2.T4
+        Inner.q2.T5
+        Inner.q2.T6
+        Inner.q1.T1
+        Inner.q1.T2
+        Inner.q1.T3
+        Inner.q1.T4
+        Inner.q1.T5
       }
 
       packet Empty id 0x20 group 0 {
@@ -149,25 +162,12 @@ module M {
       }
 
     } omit {
-      a1.T6
-      a2.T1
-      a2.T3
       a2.T4
-      a2.T5
+      a2.T1
       a2.T6
-      a3.T2
-      a3.T3
-      a3.T4
-      a3.T5
-      a3.T6
-      Inner.q1.T1
-      Inner.q1.T2
-      Inner.q1.T3
-      Inner.q1.T4
-      Inner.q1.T5
-      Inner.q2.T4
-      Inner.q2.T5
-      Inner.q2.T6
+      a2.T3
+      a2.T5
+      a2.T2
     }
 
     @ A second packet set with nothing omitted

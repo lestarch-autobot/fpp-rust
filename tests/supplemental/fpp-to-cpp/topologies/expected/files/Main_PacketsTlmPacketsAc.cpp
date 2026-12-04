@@ -282,7 +282,15 @@ namespace M {
           + ChannelSizes::M_a1_T4
           + ChannelSizes::M_Inner_q2_T1
           + ChannelSizes::M_Inner_q2_T2
-          + ChannelSizes::M_Inner_q2_T3;
+          + ChannelSizes::M_Inner_q2_T3
+          + ChannelSizes::M_Inner_q2_T4
+          + ChannelSizes::M_Inner_q2_T5
+          + ChannelSizes::M_Inner_q2_T6
+          + ChannelSizes::M_Inner_q1_T1
+          + ChannelSizes::M_Inner_q1_T2
+          + ChannelSizes::M_Inner_q1_T3
+          + ChannelSizes::M_Inner_q1_T4
+          + ChannelSizes::M_Inner_q1_T5;
 
         static_assert(
           First <= SizeBounds::packetMaxDataSize,
@@ -294,7 +302,12 @@ namespace M {
           + ChannelSizes::M_a3_T1
           + ChannelSizes::M_a1_T5
           + ChannelSizes::M_a1_T1
-          + ChannelSizes::M_a2_T2;
+          + ChannelSizes::M_a1_T6
+          + ChannelSizes::M_a3_T2
+          + ChannelSizes::M_a3_T3
+          + ChannelSizes::M_a3_T4
+          + ChannelSizes::M_a3_T5
+          + ChannelSizes::M_a3_T6;
 
         static_assert(
           Second <= SizeBounds::packetMaxDataSize,
@@ -309,10 +322,10 @@ namespace M {
         static constexpr FwIndexType Empty = 0;
 
         // The entry array size for packet First
-        static constexpr FwIndexType First = 6;
+        static constexpr FwIndexType First = 14;
 
         // The entry array size for packet Second
-        static constexpr FwIndexType Second = 5;
+        static constexpr FwIndexType Second = 10;
 
       };
 
@@ -326,6 +339,14 @@ namespace M {
           { ChannelIds::M_Inner_q2_T1, ChannelSizes::M_Inner_q2_T1 },
           { ChannelIds::M_Inner_q2_T2, ChannelSizes::M_Inner_q2_T2 },
           { ChannelIds::M_Inner_q2_T3, ChannelSizes::M_Inner_q2_T3 },
+          { ChannelIds::M_Inner_q2_T4, ChannelSizes::M_Inner_q2_T4 },
+          { ChannelIds::M_Inner_q2_T5, ChannelSizes::M_Inner_q2_T5 },
+          { ChannelIds::M_Inner_q2_T6, ChannelSizes::M_Inner_q2_T6 },
+          { ChannelIds::M_Inner_q1_T1, ChannelSizes::M_Inner_q1_T1 },
+          { ChannelIds::M_Inner_q1_T2, ChannelSizes::M_Inner_q1_T2 },
+          { ChannelIds::M_Inner_q1_T3, ChannelSizes::M_Inner_q1_T3 },
+          { ChannelIds::M_Inner_q1_T4, ChannelSizes::M_Inner_q1_T4 },
+          { ChannelIds::M_Inner_q1_T5, ChannelSizes::M_Inner_q1_T5 },
         };
 
         // The channel entries for packet Second
@@ -334,7 +355,12 @@ namespace M {
           { ChannelIds::M_a3_T1, ChannelSizes::M_a3_T1 },
           { ChannelIds::M_a1_T5, ChannelSizes::M_a1_T5 },
           { ChannelIds::M_a1_T1, ChannelSizes::M_a1_T1 },
-          { ChannelIds::M_a2_T2, ChannelSizes::M_a2_T2 },
+          { ChannelIds::M_a1_T6, ChannelSizes::M_a1_T6 },
+          { ChannelIds::M_a3_T2, ChannelSizes::M_a3_T2 },
+          { ChannelIds::M_a3_T3, ChannelSizes::M_a3_T3 },
+          { ChannelIds::M_a3_T4, ChannelSizes::M_a3_T4 },
+          { ChannelIds::M_a3_T5, ChannelSizes::M_a3_T5 },
+          { ChannelIds::M_a3_T6, ChannelSizes::M_a3_T6 },
         };
 
       }
@@ -376,29 +402,16 @@ namespace M {
       }
 
       // The size of the array of omitted channels
-      constexpr FwIndexType omittedArraySize = 19;
+      constexpr FwIndexType omittedArraySize = 6;
 
       // The omitted channel entries
       constexpr Svc::TlmPacketizerChannelEntry omittedArray[omittedArraySize] = {
         { ChannelIds::M_a2_T1, ChannelSizes::M_a2_T1 },
-        { ChannelIds::M_Inner_q1_T1, ChannelSizes::M_Inner_q1_T1 },
-        { ChannelIds::M_Inner_q1_T2, ChannelSizes::M_Inner_q1_T2 },
-        { ChannelIds::M_a3_T2, ChannelSizes::M_a3_T2 },
-        { ChannelIds::M_Inner_q1_T3, ChannelSizes::M_Inner_q1_T3 },
-        { ChannelIds::M_a3_T3, ChannelSizes::M_a3_T3 },
+        { ChannelIds::M_a2_T2, ChannelSizes::M_a2_T2 },
         { ChannelIds::M_a2_T3, ChannelSizes::M_a2_T3 },
         { ChannelIds::M_a2_T4, ChannelSizes::M_a2_T4 },
-        { ChannelIds::M_Inner_q1_T4, ChannelSizes::M_Inner_q1_T4 },
-        { ChannelIds::M_a3_T4, ChannelSizes::M_a3_T4 },
-        { ChannelIds::M_Inner_q2_T4, ChannelSizes::M_Inner_q2_T4 },
         { ChannelIds::M_a2_T5, ChannelSizes::M_a2_T5 },
-        { ChannelIds::M_Inner_q1_T5, ChannelSizes::M_Inner_q1_T5 },
-        { ChannelIds::M_Inner_q2_T5, ChannelSizes::M_Inner_q2_T5 },
-        { ChannelIds::M_a3_T5, ChannelSizes::M_a3_T5 },
-        { ChannelIds::M_a3_T6, ChannelSizes::M_a3_T6 },
         { ChannelIds::M_a2_T6, ChannelSizes::M_a2_T6 },
-        { ChannelIds::M_Inner_q2_T6, ChannelSizes::M_Inner_q2_T6 },
-        { ChannelIds::M_a1_T6, ChannelSizes::M_a1_T6 },
       };
 
     }
