@@ -11,7 +11,7 @@ pub struct CheckTGReachability;
 
 impl CheckTGReachability {
     pub fn state_machine_analysis(sma: &StateMachineAnalysis) -> SmResult {
-        let nodes: Vec<TgNode> = sma.transition_graph.arc_map.keys().cloned().collect();
+        let nodes: Vec<TgNode> = sma.transition_graph.nodes();
         let reachable_nodes = ReachableNodes::compute(sma);
         for node in nodes {
             if !reachable_nodes.contains(&node) {

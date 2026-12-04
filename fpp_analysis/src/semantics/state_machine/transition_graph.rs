@@ -111,6 +111,27 @@ pub struct TransitionGraph {
     pub arc_map: ArcMap,
 }
 
+impl Node {
+    /// The hash code of the node in the reference
+    pub fn scala_hash(&self) -> i32 {
+        use fpp_scala::hash::product_hash;
+        let soc = match &self.soc {
+            StateOrChoice::State(symbol) => product_hash("State", &[symbol.scala_hash()]),
+            StateOrChoice::Choice(symbol) => product_hash("Choice", &[symbol.scala_hash()]),
+        };
+        product_hash("Node", &[soc])
+    }
+}
+
+impl TransitionGraph {
+    /// The nodes of the graph in the order in which the reference iterates
+    /// the keys of its arc map, a Scala `Map`
+    pub fn nodes(&self) -> Vec<Node> {
+        let nodes = self.arc_map.keys().cloned().collect();
+        fpp_scala::collections::collection_order(nodes, Node::scala_hash)
+    }
+}
+
 impl TransitionGraph {
     /// Adds a node to the graph
     pub fn add_node(&self, node: Node) -> TransitionGraph {

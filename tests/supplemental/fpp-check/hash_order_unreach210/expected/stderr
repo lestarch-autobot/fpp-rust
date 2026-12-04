@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:84.3
+  state s612752
+  ^
+error: state s612752 is unreachable

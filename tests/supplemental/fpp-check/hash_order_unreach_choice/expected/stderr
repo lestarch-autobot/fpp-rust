@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:6.3
+  choice alpha { if g enter S else enter S }
+  ^
+error: choice alpha is unreachable

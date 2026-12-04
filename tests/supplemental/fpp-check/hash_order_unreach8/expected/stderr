@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:5.3
+  state s485498
+  ^
+error: state s485498 is unreachable

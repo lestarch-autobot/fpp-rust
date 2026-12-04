@@ -7,10 +7,14 @@ use fpp_core::{Diagnostic, Spanned};
 pub struct CheckFrameworkConstantValues;
 
 impl CheckFrameworkConstantValues {
-    /// Checks the value of each framework constant, in the order the model
-    /// defines them
+    /// Checks the value of each framework constant, in the iteration order
+    /// of the Scala `Map` of the reference (CheckFrameworkConstantValues.scala)
     pub fn check(&self, a: &Analysis) {
-        for (name, s) in &a.framework_definitions.constant_map {
+        let constants = fpp_scala::collections::collection_order(
+            a.framework_definitions.constant_map.iter().collect(),
+            |(name, _)| fpp_scala::hash::string_hash(name),
+        );
+        for (name, s) in constants {
             if let Err(diagnostic) = check_map_entry(a, name, s) {
                 diagnostic.emit();
             }

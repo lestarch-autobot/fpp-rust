@@ -1245,6 +1245,9 @@ supplemental/fpp-check/advb_sys_6
 supplemental/fpp-check/advb_sys_9
 supplemental/fpp-check/c1_float_arith
 supplemental/fpp-check/duplicate_constant
+supplemental/fpp-check/hash_order_cycles
+supplemental/fpp-check/hash_order_cycles2
+supplemental/fpp-check/hash_order_fw
 supplemental/fpp-check/hash_order_impl_mismatch
 supplemental/fpp-check/hash_order_impl_missing
 supplemental/fpp-check/hash_order_impl_special1
@@ -1257,6 +1260,12 @@ supplemental/fpp-check/hash_order_passive_internal
 supplemental/fpp-check/hash_order_passive_ports
 supplemental/fpp-check/hash_order_passive_recs2
 supplemental/fpp-check/hash_order_passive_sms
+supplemental/fpp-check/hash_order_unreach
+supplemental/fpp-check/hash_order_unreach210
+supplemental/fpp-check/hash_order_unreach33
+supplemental/fpp-check/hash_order_unreach33_shifted
+supplemental/fpp-check/hash_order_unreach8
+supplemental/fpp-check/hash_order_unreach_choice
 supplemental/fpp-check/help
 supplemental/fpp-check/include_after_unicode
 supplemental/fpp-check/lexer_error_in_include

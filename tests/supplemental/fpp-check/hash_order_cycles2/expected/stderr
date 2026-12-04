@@ -1,0 +1,12 @@
+fpp-check
+[ local path prefix ]/model.fpp:8.3
+  choice kappa { if g enter omega else enter kappa }
+  ^
+error: encountered a choice cycle:
+  choice transition at [ local path prefix ]/model.fpp:8.23 to choice omega
+  choice transition at [ local path prefix ]/model.fpp:9.23 to choice gamma
+  choice transition at [ local path prefix ]/model.fpp:10.23 to choice zeta
+  choice transition at [ local path prefix ]/model.fpp:4.22 to choice alpha
+  choice transition at [ local path prefix ]/model.fpp:5.23 to choice mu
+  choice transition at [ local path prefix ]/model.fpp:6.20 to choice beta
+  choice transition at [ local path prefix ]/model.fpp:7.22 to choice kappa
