@@ -16,6 +16,13 @@ fpp_python_macros::fpp_sem_bindings! {
     analysis native fpp_analysis::Analysis {
         fields {
             include_context_map: skip,
+            input_file_set: list(str),
+            level: usize,
+            dependency_file_set: list(str),
+            direct_dependency_file_set: list(str),
+            missing_dependency_file_set: list(str),
+            dependency_tu_map: skip,
+            include_dictionary_deps: bool,
             location_specifier_map: map(tuple(leaf(crate::ast::SpecLocKind), entity(QualifiedName)), astdef(SpecLoc)),
             dictionary_generation: bool,
             global_scope: entity(Scope),
@@ -72,6 +79,7 @@ fpp_python_macros::fpp_sem_bindings! {
             get_topology(id: node) throws(SemanticError) -> opt(entity(Topology)),
             get_topology_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
             implied_uses(node: node) -> opt(entity(ImpliedUseSet)),
+            included_file_set -> list(str),
             lookup_scope(symbol: ref union(Symbol)) -> opt(entity(Scope)),
             nested_scope_at(symbol: ref union(Symbol)) -> entity(NestedScope),
             template_expansion_params(node: node) -> opt(list(union(Symbol))),

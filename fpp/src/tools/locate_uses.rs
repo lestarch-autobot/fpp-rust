@@ -1,11 +1,17 @@
 //! `fpp-locate-uses`: report the locations of the symbols used in FPP source files.
 //!
-//! Not implemented yet (owned by unit B): the command line is complete, and
-//! running the tool reports an error.
+//! Ports `fpp-locate-uses.scala` of the Scala implementation.
 
 use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult};
+use crate::tool::{Tool, ToolResult, check, parse_files, sorted_lines};
+use fpp_analysis::semantics::{Symbol, SymbolInterface};
+use fpp_analysis::{Analysis, CheckSemantics, UsedSymbols};
+use fpp_ast::SpecLocKind;
+use fpp_codegen::Line;
+use fpp_core::Spanned;
+use fpp_fpp_writer::locate_defs_writer::LocationSpecifier;
+use std::collections::BTreeSet;
 
 /// The `fpp-locate-uses` tool.
 pub const TOOL: Tool = Tool {
@@ -22,6 +28,72 @@ fn spec() -> Parser {
         .optional_arguments("file ...", "files to analyze")
 }
 
-fn run(_matches: &Matches) -> ToolResult {
-    Err(ToolError::NotImplemented(TOOL.name))
+fn run(matches: &Matches) -> ToolResult {
+    let files = matches.arguments();
+    let mut tul = parse_files(files, &matches.values("imports"))?;
+    let mut a = Analysis::new();
+    check(CheckSemantics::tu_list(
+        &mut a,
+        fpp_fs::FsReader {},
+        &mut tul,
+    ))?;
+    // No file argument means standard input, which is one translation unit
+    let tul_files = &tul[..files.len().max(1)];
+    let used_symbols = UsedSymbols::tu_list(&mut a, tul_files.iter());
+    let base_dir = matches.value("directory");
+    // A set of lines: an enum and its constants have the same specifier
+    let lines: BTreeSet<String> = used_symbols
+        .iter()
+        .flat_map(|symbol| write_used_symbol(&a, base_dir, symbol))
+        .map(|line| line.to_string())
+        .collect();
+    crate::output::write_stdout(&sorted_lines(lines));
+    Ok(())
+}
+
+/// Write the location specifier of a used symbol, if the use requires one.
+fn write_used_symbol(a: &Analysis, base_dir: Option<&str>, symbol: &Symbol) -> Vec<Line> {
+    let Some(kind) = spec_loc_kind(symbol) else {
+        return Vec::new();
+    };
+    let qualified_name = Analysis::get_qualified_name_from_map(&a.parent_symbol_map, symbol);
+    let mut name = qualified_name.to_ident_list();
+    if matches!(symbol, Symbol::EnumConstant(_)) {
+        // An enumerated constant is located by its enum
+        name.pop_back();
+    }
+    LocationSpecifier {
+        kind,
+        name: name.iter().map(String::as_str).collect(),
+        is_absolute: false,
+        span: symbol.node().span(),
+        is_dictionary_def: symbol.is_dictionary_def(),
+    }
+    .write(base_dir)
+}
+
+/// The kind of location specifier to write for a used symbol, or `None` if
+/// the use requires no location specifier.
+fn spec_loc_kind(symbol: &Symbol) -> Option<SpecLocKind> {
+    match symbol {
+        Symbol::AbsType(_)
+        | Symbol::AliasType(_)
+        | Symbol::ArrayType(_)
+        | Symbol::EnumType(_)
+        | Symbol::EnumConstant(_)
+        | Symbol::StructType(_) => Some(SpecLocKind::Type),
+        Symbol::Component(_) => Some(SpecLocKind::Component),
+        Symbol::ComponentInstance(_) | Symbol::Topology(_) => Some(SpecLocKind::Instance),
+        Symbol::Constant(_) => Some(SpecLocKind::Constant),
+        Symbol::Interface(_) => Some(SpecLocKind::Interface),
+        Symbol::Port(_) => Some(SpecLocKind::Port),
+        Symbol::StateMachine(_) => Some(SpecLocKind::StateMachine),
+        Symbol::Template(_) => Some(SpecLocKind::Template),
+        Symbol::Module(_) | Symbol::System(_) => {
+            panic!("use should not be a module or system symbol")
+        }
+        Symbol::TemplateConstantArg { .. }
+        | Symbol::TemplateTypeArg { .. }
+        | Symbol::TemplateInterfaceArg { .. } => None,
+    }
 }

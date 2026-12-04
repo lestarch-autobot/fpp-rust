@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/template_constant_arg.fpp:1:1
   |
 1 | constant y = cOut
-  | ^^^^^^^^^^^^^^^^^ encountered a use-def cycle
+  | ^^^^^^^^^^^^^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/template_constant_arg.fpp:1:14
   |

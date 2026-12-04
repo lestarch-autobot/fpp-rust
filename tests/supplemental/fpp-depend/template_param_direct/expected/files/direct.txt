@@ -1,0 +1,4 @@
+[ local path prefix ]/template_arg_instance.fpp
+[ local path prefix ]/template_arg_type.fpp
+[ local path prefix ]/template_body_dep.fpp
+[ local path prefix ]/template_param_iface.fpp

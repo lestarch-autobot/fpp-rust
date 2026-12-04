@@ -212,13 +212,10 @@ impl<'a> Parser<'a> {
         match parser.parse_all_input() {
             Ok(format) => Ok(format),
             Err(ParseError { msg, pos }) => Err(SemanticError::InvalidFormatString {
-                loc: if parser.verbatim {
-                    parser.loc(pos, pos + 1)
-                } else {
-                    node.span()
-                },
+                loc: node.span(),
                 msg,
-                context: (!parser.verbatim).then(|| parser.long_string(pos)),
+                context: Some(parser.long_string(pos)),
+                field_loc: parser.verbatim.then(|| parser.loc(pos, pos + 1)),
             }),
         }
     }

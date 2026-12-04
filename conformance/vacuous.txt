@@ -212,6 +212,7 @@ supplemental/fpp-check/adv_topo_fpp silent
 supplemental/fpp-check/stdin_ok silent
 supplemental/fpp-filenames/adv_at silent
 supplemental/fpp-filenames/adv_ta silent
+supplemental/fpp-locate-defs/stdin silent
 supplemental/fpp-syntax/adv_a_colon silent
 supplemental/fpp-syntax/adv_dev_null silent
 supplemental/fpp-syntax/adv_dup_fpp silent

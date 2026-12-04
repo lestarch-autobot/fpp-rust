@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/topology_implements.fpp:2:1
   |
 2 | interface I { import J }
-  | ^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle
+  | ^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/topology_implements.fpp:1:23
   |

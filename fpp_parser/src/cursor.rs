@@ -4,6 +4,11 @@ use fpp_core::{BytePos, Diagnostic, Level, SourceFile, Span, Spanned};
 use fpp_lexer::{Lexer, LexerError, TokenKind};
 use std::collections::VecDeque;
 
+/// The start of the message of every error that the lexer reports. The
+/// compiler tools tell these errors apart: as the reference implementation
+/// does, they print all of them, not only the first.
+pub const INVALID_TOKEN_PREFIX: &str = "invalid token: ";
+
 /// The cursor over the tokens of a file.
 ///
 /// The cursor pulls the tokens of `fpp_lexer` through the rules for newlines:
@@ -81,7 +86,7 @@ impl<'a> Cursor<'a> {
             let diagnostic = Diagnostic::new(
                 Span::new(self.file, pos as BytePos, len as BytePos, self.include_span),
                 Level::Error,
-                format!("invalid token: {}", msg),
+                format!("{INVALID_TOKEN_PREFIX}{msg}"),
             );
 
             notes

@@ -106,10 +106,14 @@ impl SourceFileData {
 
     pub fn include_loc(&self, span: &SpanData) -> DiagnosticDataIncludeLocation {
         let pos = self.position(span.start);
+        let line_start = (span.start - pos.column) as usize;
+        let column = self.content[line_start..span.start as usize]
+            .encode_utf16()
+            .count() as u32;
 
         DiagnosticDataIncludeLocation {
             line: pos.line,
-            column: pos.column,
+            column,
             uri: self.uri.clone(),
         }
     }
@@ -217,7 +221,9 @@ pub struct NodeData {
 
 #[derive(Clone, Debug)]
 pub struct DiagnosticDataIncludeLocation {
+    /// The zero-based line
     pub line: u32,
+    /// The zero-based column, in UTF-16 code units
     pub column: u32,
     pub uri: String,
 }
@@ -266,6 +272,9 @@ pub struct DiagnosticData {
     pub level: Level,
     pub message: String,
     pub span: SpanData,
+    /// Whether the error is about the model as a whole: see
+    /// [`Diagnostic::unlocated`]
+    pub unlocated: bool,
     pub children: Vec<DiagnosticMessageData>,
 }
 
@@ -424,6 +433,7 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
             level: diagnostic.level,
             message: diagnostic.msg,
             span: self.span_get(&diagnostic.span).clone(),
+            unlocated: diagnostic.unlocated,
             children: diagnostic
                 .children
                 .into_iter()

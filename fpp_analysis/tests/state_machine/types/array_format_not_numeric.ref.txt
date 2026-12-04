@@ -1,7 +1,12 @@
- --> [ local path prefix ]/state_machine/types/array_format_not_numeric.fpp:6:27
+ --> [ local path prefix ]/state_machine/types/array_format_not_numeric.fpp:6:26
   |
 6 |   array A = [3] S format "{.3f}"
-  |                           ^^^^^ invalid format string: struct S is not a floating-point type
+  |                          ^^^^^^^ invalid format string: struct S is not a floating-point type
+  |
+ ::: [ local path prefix ]/state_machine/types/array_format_not_numeric.fpp:6:27
+  |
+6 |   array A = [3] S format "{.3f}"
+  |                           ----- struct S is not a floating-point type
 
  --> [ local path prefix ]/state_machine/types/array_format_not_numeric.fpp:4:1
   |

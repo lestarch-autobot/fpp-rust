@@ -6,5 +6,5 @@
  ::: [ local path prefix ]/top_import/duplicate_topology.fpp:7:3
   |
 7 |   import A
-  |   -------- previous instance is here
+  |   -------- previous occurrence is here
 

@@ -117,7 +117,7 @@ impl Cycle {
             .rev()
             .map(|a| {
                 let end_name = a.get_end_node().soc.get_name();
-                (a.get_loc(), format!("{} to {}", a.show_kind(), end_name))
+                (a.get_loc(), a.show_kind().to_string(), end_name)
             })
             .collect();
         SemanticError::ChoiceCycle {

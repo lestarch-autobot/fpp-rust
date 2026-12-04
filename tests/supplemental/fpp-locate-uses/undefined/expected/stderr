@@ -1,0 +1,6 @@
+fpp-locate-uses
+[ local path prefix ]/m.fpp:1.14
+constant b = a
+             ^
+error: symbol a is not defined
+note: looking for a constant here

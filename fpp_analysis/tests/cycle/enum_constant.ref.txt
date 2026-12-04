@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/enum_constant.fpp:1:10
   |
 1 | enum E { A = B, B = C, C = A }
-  |          ^^^^^ encountered a use-def cycle
+  |          ^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/enum_constant.fpp:1:14
   |

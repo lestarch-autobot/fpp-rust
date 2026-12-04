@@ -5,6 +5,7 @@ mod file;
 mod interface;
 mod map;
 mod node;
+mod reference_location;
 mod span;
 
 pub use line_index::{LineCol, LineIndex, TextRange, TextSize, WideEncoding, WideLineCol};

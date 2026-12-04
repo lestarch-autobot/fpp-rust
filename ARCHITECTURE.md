@@ -247,16 +247,37 @@ error: cannot convert [2] Integer to array B
 - Library crates report errors as `fpp_core::Diagnostic`s (`.emit()`), and
   return `ControlFlow::Break` / `Err`. They never print and never exit.
 - The **message** of a diagnostic is the reference text after `error: `
-  (`Error.scala`). A related location is a `span_note` whose text is the line
-  the reference prints before that location (for example
-  `previous occurrence is here`).
+  (`Error.scala`). What the reference prints after that line are the child
+  messages of the diagnostic. The kind of a child
+  (`fpp_core::DiagnosticMessageKind`) says how each side shows it:
+
+  | Kind (builder methods) | Reference format | Editors (`fpp_errors`, LSP) |
+  | --- | --- | --- |
+  | `Note` (`span_note`, `note`) | `<message>:` and the location; without a location `note: <message>` | labelled span / note |
+  | `Primary` (`span_annotation`, `annotation`) | `<message>` and the location, no colon | primary label / message |
+  | `ReferenceLine` (`span_reference_line`, `reference_line`) | as `Primary`; an empty message with a location prints the location alone | not shown |
+  | `EditorNote` (`span_editor_note`, `editor_note`) | not printed | labelled span / note |
+  | `Cause` (`span_note_diagnostic`) | a second error block (`InterfaceImplements`, `InterfaceImport`) | note |
+
+  Where the reference text has no editor equivalent (locations inline in a
+  sentence, blank lines, a location without a heading), an error carries a
+  `ReferenceLine` for the reference and an `EditorNote` saying the same for
+  editors. `Diagnostic::unlocated()` marks the two errors that the reference
+  prints without a location.
 - `fpp::reference_emitter` renders the first error diagnostic in the reference
-  format — tool name, location, source line, caret, `error: ` message — and
-  drops the rest: the reference tools stop at the first error.
+  format — tool name, location, source line, caret, `error: ` message,
+  children — and drops the rest: the reference tools stop at the first error.
+  The exception is the lexer: the reference reports every invalid character of
+  a file, so all leading `invalid token` errors of one file are rendered
+  (`fpp_parser::INVALID_TOKEN_PREFIX`).
 - Some analysis passes emit an error and still return `Continue`. A tool must
   not generate output from such an analysis: `fpp::tool::check` fails when the
   pass broke off *or* an error diagnostic was emitted
   (`reference_emitter::error_reported`).
+- Locations are rendered by `fpp_core::SpanData::reference_location`
+  (`Location.toString`): lines end at `\n` only (a `\r` stays in the source
+  line), columns count UTF-16 code units as on the JVM, and an error at the
+  end of the input prints `<file>: end of input`.
 - Locations are `file:line.column`, 1-based; a file is named by its absolute
   normalized path, standard input by `stdin`; a location in an included file
   or template expansion is followed by `  included at ...` / `  expanded at ...`.
@@ -265,9 +286,38 @@ error: cannot convert [2] Integer to array B
 - Option errors come from `fpp::scopt` (`Error: ...` /
   `Try --help for more information.`).
 - The developer tools keep using `fpp_errors` (snippets with annotations) on
-  the same diagnostics. Extra notes that help in an editor but that the
-  reference does not print must be distinguishable so that the reference
-  emitter can drop them (open item, see STATUS.md).
+  the same diagnostics.
+- Where the reference iterates over an unordered Scala `Map`, the order of the
+  Scala standard library decides which error comes first.
+  `fpp_analysis::scala_collections` reproduces that order where it is
+  observable.
+
+## Analysis API for the tools and generators
+
+`fpp_analysis::Analysis` is the result of the analysis, as in the reference.
+Entry points, each taking the parsed translation units:
+
+| Entry point | Scala | Used by |
+| --- | --- | --- |
+| `ExpandSyntaxAndEnterSymbols::tu_list` | `ExpandSyntaxAndEnterSymbols` | `fpp-locate-defs`, `fpp-depend -g/-u` |
+| `ExpandSyntaxAndEnterSymbols::tu_list_unexpanded` | `ResolveSpecInclude` + `EnterSymbols` (no template expansion) | `fpp-filenames` |
+| `CheckSemantics::tu_list` | `CheckSemantics` | `fpp-check`, `fpp-locate-uses`, the generators |
+| `ComputeDependencies::tu_list` | `ComputeDependencies` | `fpp-depend` |
+| `compute_framework_dependencies` | `ComputeFrameworkDependencies` | `fpp-depend -f` |
+| `UsedSymbols::tu_list` | `UsedSymbols` on each member | `fpp-locate-uses` |
+
+The dependency analysis fills the fields `input_file_set`, `level`,
+`dependency_file_set`, `direct_dependency_file_set`,
+`missing_dependency_file_set`, `include_dictionary_deps` and
+`dependency_tu_map` of `Analysis`; `Analysis::included_file_set()` is the
+set of included files. These fields were added by unit B; no existing public
+item of `fpp_analysis` changed its signature.
+
+Names of generated files: `fpp_cpp_writer::computed_names`
+(`ComputeGeneratedFiles`, `ComputeCppFiles` and the file-name functions of
+`CppWriterState`), shared by `fpp-filenames`, `fpp-depend` and the C++ and
+dictionary generators. Location specifiers:
+`fpp_fpp_writer::locate_defs_writer` (`LocateDefsFppWriter`).
 
 ## Tests
 
@@ -277,6 +327,7 @@ error: cannot convert [2] Integer to array B
 | Supplemental tests | `tests/supplemental/<tool>/<test>/` | the Scala tools at the pinned commit, via `scripts/supplemental.py --update` | `scripts/conformance.py`, reported separately |
 | Unit tests | next to the code (`#[cfg(test)]`, `tests/` of a crate) | the author | `cargo test --workspace` |
 | CLI differential | `scripts/differential-cli.sh` | the Scala tools, live | CI |
+| Corpus differential | `scripts/differential-corpus.py <dir>` (analysis tools on every `.fpp` below a directory) | the Scala tools, live | by hand |
 
 `conformance/baseline.txt` lists every reference and supplemental test that
 passes; CI fails when one of them stops passing. `scripts/coverage.sh` reports

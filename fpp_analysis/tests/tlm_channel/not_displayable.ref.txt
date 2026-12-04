@@ -26,5 +26,5 @@
   ::: [ local path prefix ]/tlm_channel/not_displayable.fpp:14:1
    |
 14 | type T
-   | ------ type is defined here
+   | ------ Type is defined here
 

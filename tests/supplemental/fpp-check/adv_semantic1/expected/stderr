@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/semantic1.fpp:2.25
+array A = [3] T default [1,2]
+                        ^
+error: cannot convert [2] Integer to array A

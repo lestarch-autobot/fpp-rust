@@ -6,7 +6,9 @@
  ::: [ local path prefix ]/spec_loc/template_body_inconsistent_path_error.fpp:2:24
   |
 2 |   locate constant a at "incorrect.fpp"
-  |                        --------------- previous path [ local path prefix ]/spec_loc/incorrect.fpp is here
+  |                        --------------- previous occurrence is here
+  |
+  = note: previous path is [ local path prefix ]/spec_loc/incorrect.fpp
 
  --> [ local path prefix ]/spec_loc/template_body_inconsistent_path_error.fpp:2:24
   |

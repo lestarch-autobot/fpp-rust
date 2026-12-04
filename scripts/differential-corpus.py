@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Differential test of the analysis tools on a corpus of FPP files.
+
+usage: scripts/differential-corpus.py [--tools t1,t2] [--jobs N] <dir or file> ...
+
+For every `.fpp` file found, each tool runs once with the reference (Scala)
+implementation and once with fpp-rust, in the directory of the file, and
+standard output, standard error, the exit status and the files written are
+compared byte for byte. The command lines that differ are printed; the exit
+status is 1 if there are any.
+
+Environment: FPP_REFERENCE_BIN (default target/reference/bin) and
+FPP_RUST_BIN (default target/release).
+"""
+
+import argparse
+import concurrent.futures
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
+RUST_BIN = pathlib.Path(os.environ.get("FPP_RUST_BIN", ROOT / "target/release"))
+
+# Tool name -> arguments before the input file. `@OUT@` is a scratch
+# directory for the files the tool writes.
+COMMANDS = {
+    "fpp-check": [[], ["-u", "@OUT@/unconnected.txt"]],
+    "fpp-depend": [
+        [],
+        [
+            "-d", "@OUT@/direct.txt",
+            "-f", "@OUT@/framework.txt",
+            "-g", "@OUT@/generated.txt",
+            "-i", "@OUT@/included.txt",
+            "-m", "@OUT@/missing.txt",
+            "-u", "@OUT@/unit-test.txt",
+        ],
+        ["-a", "-u", "@OUT@/unit-test.txt"],
+    ],
+    "fpp-filenames": [[], ["-u"], ["-u", "-a"], ["-t"], ["-t", "-u"]],
+    "fpp-locate-defs": [[], ["-d", "/"]],
+    "fpp-locate-uses": [[]],
+}
+
+
+def run(binary, args, file, out):
+    """Run one implementation; return everything observable."""
+    args = [arg.replace("@OUT@", out) for arg in args]
+    env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
+    try:
+        result = subprocess.run(
+            [str(binary), *args, file.name],
+            cwd=file.parent,
+            env=env,
+            capture_output=True,
+            timeout=300,
+        )
+        status, stdout, stderr = result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired:
+        status, stdout, stderr = "timeout", b"", b""
+    files = {p.name: p.read_bytes() for p in sorted(pathlib.Path(out).iterdir())}
+    return status, stdout, stderr.replace(out.encode(), b"@OUT@"), files
+
+
+def compare(job):
+    """Return a description of the difference for one command, or None."""
+    tool, args, file = job
+    with tempfile.TemporaryDirectory() as ref_out, tempfile.TemporaryDirectory() as rust_out:
+        reference = run(REFERENCE_BIN / tool, args, file, ref_out)
+        rust = run(RUST_BIN / tool, args, file, rust_out)
+    if reference == rust:
+        return None
+    parts = ["status", "stdout", "stderr", "files"]
+    what = ", ".join(p for p, a, b in zip(parts, reference, rust) if a != b)
+    return f"{tool} {' '.join(args)} {file}: {what} differ"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("paths", nargs="+", type=pathlib.Path)
+    parser.add_argument("--tools", default=",".join(COMMANDS))
+    parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    options = parser.parse_args()
+    files = []
+    for path in options.paths:
+        path = path.resolve()
+        files += sorted(path.rglob("*.fpp")) if path.is_dir() else [path]
+    jobs = [
+        (tool, args, file)
+        for tool in options.tools.split(",")
+        for args in COMMANDS[tool]
+        for file in files
+    ]
+    with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
+        differences = [d for d in pool.map(compare, jobs) if d]
+    for difference in differences:
+        print(difference)
+    print(f"{len(jobs)} commands on {len(files)} files, {len(differences)} differ")
+    return 1 if differences else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -117,6 +117,7 @@ scripts/fetch-reference.sh       # pre-built fpp.jar -> target/reference/bin
 scripts/differential.sh fpp-check model.fpp
 scripts/differential.sh fpp-to-cpp -d out model.fpp
 scripts/differential-cli.sh      # usage text and option errors of every tool
+scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory
 ```
 
 `fetch-reference.sh` downloads the jar built from the pinned commit (a release

@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/template_type_arg.fpp:5:15
   |
 5 | expand T(type A)
-  |               ^ encountered a use-def cycle
+  |               ^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/template_type_arg.fpp:5:15
   |

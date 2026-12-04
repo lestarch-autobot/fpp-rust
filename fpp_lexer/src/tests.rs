@@ -220,10 +220,14 @@ fn identifier_part_after_float_literal() {
     }
 
     // A character outside the Basic Multilingual Plane is not part of an
-    // identifier, even if it is a letter
+    // identifier, even if it is a letter. As in the reference, it is two
+    // invalid characters: its UTF-16 code units.
     assert_eq!(
         errors("1.5\u{1d400}"),
-        expected_errors(&[("\u{1d400}", "unicode value 119808, hex 0x1d400")])
+        expected_errors(&[
+            ("\u{1d400}", "unicode value 55349, hex 0xd835"),
+            ("\u{1d400}", "unicode value 56320, hex 0xdc00"),
+        ])
     );
 }
 
@@ -364,8 +368,8 @@ fn invalid_tokens() {
     assert_eq!(
         *notes,
         vec![
-            "embedded tab characters are not allowed in FPP source files",
-            "try configuring your editor to convert tabs to spaces",
+            "embedded tab characters are not allowed in FPP source files\n\
+             try configuring your editor to convert tabs to spaces",
         ]
     );
 }

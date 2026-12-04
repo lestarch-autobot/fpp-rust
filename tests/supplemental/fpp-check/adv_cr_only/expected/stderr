@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/cr_only.fpp:1.15
+constant a = 1constant a = 2
+              ^
+error: invalid token: unicode value 13, hex 0xd
+fpp-check
+[ local path prefix ]/cr_only.fpp:1.30
+constant a = 1constant a = 2
+                             ^
+error: invalid token: unicode value 13, hex 0xd

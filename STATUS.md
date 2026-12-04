@@ -12,15 +12,15 @@ achieves as well (`conformance/vacuous.txt`).
 
 | Tool | State |
 | --- | --- |
-| `fpp-check` | wired to `fpp_analysis`; failures are listed under "Gaps" |
-| `fpp-depend` | command line only (unit B) |
-| `fpp-filenames` | command line only (unit B) |
+| `fpp-check` | complete, except for the order of the topologies in the `-u` report of a model with more than four (see "Gaps") |
+| `fpp-depend` | complete |
+| `fpp-filenames` | complete |
 | `fpp-from-xml` | command line only (unit D); waits for `FppWriter`, see "Gaps" |
-| `fpp-locate-defs` | command line only (unit B) |
-| `fpp-locate-uses` | command line only (unit B) |
+| `fpp-locate-defs` | complete |
+| `fpp-locate-uses` | complete |
 | `fpp-syntax` | parses and expands; `--ast` output not implemented (unit A) |
 | `fpp-to-cpp` | driver, shared C++ writer layer, components (unit C2), state machines and topologies (unit C3). Implementation templates, unit test harness and test templates pass (`component/impl` 7/7, `component/test-base` 4/4, `component/test-impl` 4/4); `component/base` and the tests of state machines also need the struct, port, enum and array generators (unit C1) |
-| `fpp-to-dict` | complete; the failing test is a diagnostic of `fpp_analysis` (non-displayable types, see "Gaps") |
+| `fpp-to-dict` | complete |
 | `fpp-to-fpp` | command line only (unit A) |
 | `fpp-to-layout` | complete |
 
@@ -44,11 +44,36 @@ identical everywhere; the only differences are in the text of analysis and
 syntax errors (162 and 167 runs, exit status 1 in both implementations),
 listed under "Gaps".
 
+For the tools of unit B (51 tests) they cover: error rendering (the inputs of the adversarial review:
+CRLF, tabs, non-ASCII columns, lexer errors, include chains and cycles),
+standard input, every option and option combination of `fpp-depend` and
+`fpp-filenames`, dictionary and template dependencies, base directories of the
+locate tools, and the `-u` report. 7 of them fail: 6 on the text of syntax
+errors (unit A), 1 on the order of topologies in the `-u` report (see
+"Analysis" below).
+
+Differential runs of the unit B tools against the reference, byte for byte on
+standard output, standard error, exit status and files written
+(`scripts/differential-corpus.py`, 13 command lines per file):
+
+- every `.fpp` below `reference/fpp` (1141 files, 14833 commands): identical
+  except for 8 files that are syntax-error tests (unit A wording);
+- every `.fpp` of nasa/fprime `devel` at `83221ba82a` (353 files, 4589
+  commands): identical except for 8 cookiecutter templates, which are not
+  FPP and fail with a syntax error (same wording gap);
+- the F Prime framework plus the `Ref` deployment as one model (224 files):
+  `fpp-check` (status 0), `fpp-locate-defs`, `fpp-locate-uses`,
+  `fpp-filenames` (all modes) and `fpp-depend` (all outputs) identical;
+  `fpp-check -u` identical up to the order of the topologies.
+
 Coverage at this commit, reference and supplemental suites only
 (`scripts/coverage.sh --no-unit-tests`), lines: `fpp` 97.7%, `fpp_analysis`
 86.9%, `fpp_parser` 81.1%, `fpp_lexer` 78.7%, `fpp_core` 77.0%, `fpp_ast`
 66.5%, `fpp_fs` 7.4%. Measured with unit D: `fpp_dict_writer` 96.1%,
-`fpp_layout_writer` 97.0%. Crates not linked into the tools yet are not listed.
+`fpp_layout_writer` 97.0%. Measured with unit B: `fpp` 98.1%, `fpp_analysis` 88.4%,
+`fpp_cpp_writer` 93.5%, `fpp_fpp_writer` 93.4%, `fpp_lexer` 84.6%,
+`fpp_parser` 83.9%, `fpp_core` 79.3%, `fpp_ast` 72.8%. Crates not linked into
+the tools yet are not listed.
 
 "Command line only" means: options, usage text, version and option errors match
 the reference (checked by `scripts/differential-cli.sh` in CI), and running the
@@ -90,40 +115,31 @@ named. The diff of every failing test is in
 `target/conformance/fpp/compiler/tools/<tool>/test/**/<test>.diff.txt` after a
 conformance run.
 
-### Diagnostics (units A and B, with the foundation's `reference_emitter`)
+### Diagnostics
 
-fpp-tools diagnostics were designed for editors (primary message plus notes
-and labelled spans); the reference prints a fixed text per error. The generic
-rendering in `fpp/src/reference_emitter.rs` is right for the common cases (578
-`fpp-check` tests) and wrong where the message structure differs:
+The error format of the reference is implemented: see "Errors and locations"
+in ARCHITECTURE.md. Every `fpp-check` reference test passes, and the inputs of
+the adversarial review of the foundation are supplemental tests
+(`tests/supplemental/fpp-check/adv_*`). What remains is the text of syntax
+errors (unit A, below): 10 `fpp-check` and 1 `fpp-depend` supplemental tests
+fail on it.
 
-- **Extra notes.** fpp-tools adds explanatory notes that the reference does
-  not print, e.g. `note: array sizes do not match 2 != 3` after
-  `cannot convert [2] Integer to array B`. There is no way yet to tell an
-  editor-only note from a reference note.
-- **Bare continuation lines.** The reference prints some second lines without
-  `note: `, e.g. `value may not be negative`, or
-  `try configuring your editor to convert tabs to spaces` after the tab note.
-- **Inline locations.** For location-specifier errors (`spec_loc`, 18 tests)
-  the reference prints `actual location is <path>` on one line; fpp-tools
-  attaches a span.
-- **Use-def cycles** (`cycle`, 9 tests; also `tlm_packets`): the reference
-  prints `encountered a use-def cycle:` followed by one location block per use;
-  fpp-tools reports a different structure.
-- **Non-displayable types** (`array`, `struct`, `event`, `tlm_channel`, ...):
-  wording, capitalization and order of the `because this type is not
-  displayable` / `Type is defined here` blocks differ.
-- **Different or missing errors.** In `interface/conflict_name`,
-  `template/interfaces_arg_*` and `top_ports/implements_port_*` the reference
-  reports an error where fpp-tools reports none or a different one. The
-  `state_machine` directory (30 failures, the largest group) has not been
-  categorized.
-- Failing `fpp-check` tests per directory: state_machine 30, spec_loc 18,
-  array 13, event 12, tlm_packets 10, cycle 9, struct 8, component 7,
-  template 6, tlm_channel 5, param 5, component_instance_def 5, top_ports 3,
-  interface 3, and 1–2 each in top_import, record, port_numbering,
-  framework_defs, expr, enum, container, constant, command, type,
-  instance_spec.
+Reference behavior that looks wrong and is matched on purpose:
+
+- A lexer error for a character outside the basic multilingual plane is
+  reported twice, once per UTF-16 code unit, at consecutive columns.
+- A lone `\r` is an invalid token, and `\r` before `\n` is printed as part of
+  the source line.
+- The packet-set checks (`channel is neither used nor marked as omitted`,
+  `both used and marked omitted`) report the first failing channel in the
+  iteration order of a Scala `Map`: insertion order up to four channels, hash
+  order above (`fpp_analysis::scala_collections`).
+- `fpp-depend` reports a dependency file that includes a missing file as
+  missing, and then does not list the files it includes.
+- The reference crashes on some inputs (stack overflow on deeply nested
+  expressions or very long operator chains, `NegativeArraySizeException` on
+  an unterminated multi-line string). fpp-rust reports an error instead; these
+  inputs are not supplemental tests.
 
 ### Lexer and parser (unit A)
 
@@ -133,8 +149,6 @@ rendering in `fpp/src/reference_emitter.rs` is right for the common cases (578
 - **Location of an error at the end of input.** The reference reports the
   position after the last token (`stdin:2.0` with an empty source line);
   fpp-tools reports `end of input`.
-- **Lexer errors.** The reference reports every illegal character of a file
-  (one error block each) before failing; fpp-tools stops at the first.
 - **No AST writer.** `fpp-syntax --ast` and `fpp-to-fpp` need `AstWriter` and
   `FppWriter` (`fpp_fpp_writer`), which fpp-tools does not have (`fpp_format`
   formats the lossless tree; it is a different output).
@@ -151,11 +165,23 @@ rendering in `fpp/src/reference_emitter.rs` is right for the common cases (578
 
 ### Analysis (unit B)
 
-- `fpp_analysis` has dependency computation (`passes/compute_dependencies`)
-  and used-symbol analysis, not yet connected to `fpp-depend`,
-  `fpp-locate-uses`, `fpp-locate-defs` and `fpp-filenames`.
-- The output of `fpp-check -u` (unconnected ports) is wired but unverified
-  against the reference.
+- The message, location and order of every error the reference test suites
+  exercise match. Errors that no reference or supplemental test reaches are
+  ported from `Error.scala` by reading, and are unverified.
+- **Order of the topologies in the `fpp-check -u` file.** The reference
+  writes the topologies in the iteration order of a Scala
+  `Map[Symbol.Topology, _]`. Up to four topologies this is the order in which
+  the analysis completes them, and fpp-rust matches. Above four it is the
+  order of a hash over the whole syntax tree of each topology, including the
+  node identifiers that the Scala parser allocates while it backtracks;
+  fpp-rust does not reproduce it and keeps the analysis order. The blocks
+  themselves are identical (checked on the F Prime framework plus `Ref`: 19
+  topologies, same 19 blocks, different order). Measured by the supplemental
+  test `fpp-check/unconnected_six_topologies`, which fails.
+- Scala `Map` iteration order is reproduced for the packet-set checks only.
+  Other places where the reference picks the first of several errors from an
+  unordered map or set of more than four entries may report a different one
+  of them first.
 
 ### Code generation (units C1–C3, D)
 
@@ -207,17 +233,16 @@ The 287 `adv_*` tests under `tests/supplemental` are the reviewer's inputs,
 with expected output generated by the Scala tools. Those that fail are known
 failures (not in `conformance/baseline.txt`):
 
-- `fpp-check/adv_{cr_only,crlf,eof_err,semis,tab,tab_mid,unclosed,unclosed_noeol,uni_emoji_tok,uni_err}_fpp`,
-  `fpp-syntax/adv_{cr_only,eof_err,unclosed,uni_emoji_tok}_fpp`: text and
-  location of lexer and parser errors (unit A; review findings 5 and 6).
-- `fpp-check/adv_{cycle,cycle2,inc_chain,inc_self,port_dup,semantic1,struct_dup}_fpp`,
-  `fpp-syntax/adv_e_inc_self_fpp`: text of semantic errors and of include
-  cycles (unit B; review findings 5 and 6).
+- `fpp-check/adv_{eof_err,port_dup,semis,unclosed,unclosed_noeol}_fpp` (and
+  the same inputs without the suffix), `fpp-syntax/adv_{eof_err,unclosed}_fpp`:
+  text of syntax errors (unit A; review
+  finding 6). The location and layout of every error, and the text of lexer
+  and semantic errors and of include cycles, match.
 - `fpp-check/adv_unterminated_ml_fpp`: the reference crashes with a
   `NegativeArraySizeException` and a JVM stack trace on an unterminated
   multi-line string; kept as generated, not matched.
-- Tests that need a tool that is not implemented yet: `fpp-filenames/adv_{at,ta}`,
-  `fpp-syntax/adv_{a_colon,ea_eq_1}`, `fpp-to-cpp/adv_ta`.
+- Tests that need a tool that is not implemented yet:
+  `fpp-syntax/adv_{a_colon,ea_eq_1}`.
 
 These reviewer inputs are not shipped: `deep.fpp` and `longline.fpp` (the
 reference overflows the JVM stack and prints a stack trace whose length depends

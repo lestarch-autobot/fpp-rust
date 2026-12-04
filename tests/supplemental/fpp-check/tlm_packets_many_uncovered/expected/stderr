@@ -1,0 +1,16 @@
+fpp-check
+[ local path prefix ]/m.fpp:20.3
+  telemetry packets P {
+  ^
+error: invalid telemetry packet set P
+telemetry channel c1.T6 is neither used nor marked as omitted
+
+component instance is specified here:
+[ local path prefix ]/m.fpp:18.3
+  instance c1
+  ^
+
+telemetry channel is specified here:
+[ local path prefix ]/m.fpp:13.3
+  telemetry T6: U32
+  ^

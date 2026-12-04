@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/implied_type_use.fpp:2:1
   |
 2 | type FwSizeStoreType = string
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/implied_type_use.fpp:2:24
   |

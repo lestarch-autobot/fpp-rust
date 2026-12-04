@@ -6,7 +6,7 @@
  ::: [ local path prefix ]/tlm_packets/not_deployment_after_instance_error.fpp:6:3
   |
 6 |   instance c
-  |   ---------- previous instance is here
+  |   ---------- previous occurrence is here
 
  --> [ local path prefix ]/tlm_packets/not_deployment_after_instance_error.fpp:4:3
   |
