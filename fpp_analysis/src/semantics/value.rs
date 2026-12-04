@@ -1,17 +1,17 @@
+use super::AnonArrayValue;
 use crate::semantics::{
     AbsType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
 };
-use fpp_ast::{FloatKind, IntegerKind};
-use fpp_scala::collections::collection_order;
-use fpp_scala::hash::string_hash;
+use fpp_ast::FloatKind;
 use indexmap::IndexMap;
 use num_bigint::BigInt;
-use num_integer::Integer;
-use num_traits::{ToPrimitive, Zero};
-use std::fmt;
-use std::fmt::Formatter;
+use num_traits::Zero;
+use numeric::{float_to_int, int_to_double, int_to_float, shift_left, shift_right, truncate_int};
 use std::ops::Deref;
 use std::sync::Arc;
+
+mod display;
+mod numeric;
 
 /// An FPP value
 #[derive(Debug, Clone)]
@@ -514,146 +514,6 @@ impl Value {
     }
 }
 
-/// Truncates an integer to the width and signedness of `kind`, wrapping modulo
-/// the type's range.
-fn truncate_int(value: &BigInt, kind: IntegerKind) -> BigInt {
-    let (bits, signed) = match kind {
-        IntegerKind::I8 => (8, true),
-        IntegerKind::I16 => (16, true),
-        IntegerKind::I32 => (32, true),
-        IntegerKind::I64 => (64, true),
-        IntegerKind::U8 => (8, false),
-        IntegerKind::U16 => (16, false),
-        IntegerKind::U32 => (32, false),
-        IntegerKind::U64 => (64, false),
-    };
-    let modulus = BigInt::from(1) << bits;
-    let truncated = value.mod_floor(&modulus);
-    if signed && truncated >= (&modulus >> 1) {
-        truncated - modulus
-    } else {
-        truncated
-    }
-}
-
-/// The double nearest to an integer; infinite if the integer is beyond the
-/// range of a double
-fn int_to_double(value: &BigInt) -> f64 {
-    // The conversion of a `BigInt` always yields a value
-    value.to_f64().unwrap_or(f64::NAN)
-}
-
-/// The single-precision float nearest to an integer; infinite if the integer
-/// is beyond the range of a float
-fn int_to_float(value: &BigInt) -> f32 {
-    // The conversion of a `BigInt` always yields a value
-    value.to_f32().unwrap_or(f32::NAN)
-}
-
-/// Narrows a float to an integer value, rounding towards zero.
-///
-/// The result is the float's integer part clamped to the range of an `i32`, with
-/// a NaN going to zero, whatever the width of the target kind. The `i32` width
-/// is part of the language's constant semantics, not an artifact: a subsequent
-/// [`Value::truncate`] to the target kind reduces the retained bits modulo the
-/// kind's width, so keeping more of the value would change the constant.
-/// `array A = [1] I32 default [1.0e300]` is `2147483647`.
-fn float_to_int(value: f64) -> BigInt {
-    // `as` on a float is a saturating cast in Rust, so this cannot trap however
-    // large the float is
-    BigInt::from(value as i32)
-}
-
-/// The amount of a shift as a machine integer
-///
-/// The constant evaluator accepts only the amounts 0 to 255, so the guard is
-/// reachable only from direct callers of the `Value` layer.
-fn shift_amount(amount: &BigInt) -> Result<u32, MathError> {
-    amount
-        .to_u32()
-        .filter(|amount| *amount <= 255)
-        .ok_or(MathError::InvalidInputs)
-}
-
-/// Shifts `value` left by `amount` bits.
-fn shift_left(value: &BigInt, amount: &BigInt) -> Result<BigInt, MathError> {
-    Ok(value << shift_amount(amount)?)
-}
-
-/// Shifts `value` right by `amount` bits, arithmetically.
-fn shift_right(value: &BigInt, amount: &BigInt) -> Result<BigInt, MathError> {
-    Ok(value >> shift_amount(amount)?)
-}
-
-impl fmt::Display for Value {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            Value::PrimitiveInteger(PrimitiveIntegerValue { value, kind }) => {
-                write!(f, "{value}: {kind:?}")
-            }
-            Value::AbsType(AbsTypeValue { ty }) => {
-                write!(f, "value of type {}", Type::Abs(ty.clone()))
-            }
-            Value::Integer(IntegerValue(value)) => write!(f, "{value}"),
-            Value::Float(FloatValue { value, kind }) => {
-                write!(f, "{}: {kind:?}", super::java_double_to_string(*value))
-            }
-            Value::Boolean(BooleanValue(value)) => write!(f, "{value}"),
-            Value::String(StringValue(value)) => write!(f, "\"{value}\""),
-            Value::EnumConstant(EnumConstantValue {
-                value: (name, value),
-                ty,
-            }) => write!(f, "({name},{value}): {}", ty.node.name.data),
-            Value::AnonArray(anon_array) => fmt::Display::fmt(anon_array, f),
-            Value::Array(ArrayValue { anon_array, ty }) => {
-                write!(f, "{}: {}", anon_array, ty.node.name.data)
-            }
-            Value::AnonStruct(anon_struct) => fmt::Display::fmt(anon_struct, f),
-            Value::Struct(StructValue { anon_struct, ty }) => {
-                write!(f, "{}: {}", anon_struct, ty.node.name.data)
-            }
-        }
-    }
-}
-
-impl fmt::Display for AnonArrayValue {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        match &self.scalar {
-            Some(scalar) => write!(f, "[ {}, ... ]", scalar),
-            None => {
-                f.write_str("[ ")?;
-                for (i, elt) in self.iter().enumerate() {
-                    if i > 0 {
-                        f.write_str(", ")?;
-                    }
-                    fmt::Display::fmt(elt, f)?;
-                }
-                f.write_str(" ]")
-            }
-        }
-    }
-}
-
-impl fmt::Display for AnonStructValue {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        match self.members.len() {
-            0 => f.write_str("{ }"),
-            _ => {
-                f.write_str("{ ")?;
-                // The reference keeps the members in a Scala map
-                let members = collection_order(self.members.iter().collect(), |m| string_hash(m.0));
-                for (i, (name, v)) in members.into_iter().enumerate() {
-                    if i > 0 {
-                        f.write_str(", ")?;
-                    }
-                    write!(f, "{} = {}", name, v)?;
-                }
-                f.write_str(" }")
-            }
-        }
-    }
-}
-
 /// A double rounded to single precision.
 ///
 /// The reference rounds through `Float` when an integer is the left operand of
@@ -707,164 +567,6 @@ pub struct BooleanValue(pub bool);
 /// String values
 #[derive(Debug, Clone)]
 pub struct StringValue(pub String);
-
-/// Anonymous array values
-#[derive(Debug, Clone)]
-pub struct AnonArrayValue {
-    /// The elements, in order
-    elements: Elements,
-    /// The single element that this value was promoted from, when the array
-    /// size was not known.
-    pub scalar: Option<Arc<Value>>,
-}
-
-/// The elements of an anonymous array value
-///
-/// An array filled with one element (the default value of an array type, or a
-/// scalar promoted to an array) stores the element once, whatever its size:
-/// the size of an array may be as large as 2^31 - 1.
-#[derive(Debug, Clone)]
-enum Elements {
-    /// One value per element
-    List(Vec<Value>),
-    /// `size` copies of one element
-    Repeated { element: Arc<Value>, size: usize },
-}
-
-impl AnonArrayValue {
-    /// An anonymous array value with the given elements
-    pub fn new(elements: Vec<Value>) -> AnonArrayValue {
-        AnonArrayValue {
-            elements: Elements::List(elements),
-            scalar: None,
-        }
-    }
-
-    /// An anonymous array value of `size` copies of one element
-    pub fn repeated(elt: Value, size: usize) -> AnonArrayValue {
-        AnonArrayValue {
-            elements: Elements::Repeated {
-                element: Arc::new(elt),
-                size,
-            },
-            scalar: None,
-        }
-    }
-
-    /// A single element promoted to an anonymous array value of unknown size:
-    /// the element is recorded as the array's scalar and there are no elements
-    pub fn promoted(elt: Value) -> AnonArrayValue {
-        AnonArrayValue {
-            elements: Elements::List(vec![]),
-            scalar: Some(Arc::new(elt)),
-        }
-    }
-
-    /// The number of elements
-    pub fn len(&self) -> usize {
-        match &self.elements {
-            Elements::List(elements) => elements.len(),
-            Elements::Repeated { size, .. } => *size,
-        }
-    }
-
-    /// Whether there are no elements
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    /// The elements, in order
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = &Value> {
-        (0..self.len()).map(|index| self.element(index))
-    }
-
-    /// All the elements, in order, as a list of `len()` references. Prefer
-    /// [`AnonArrayValue::iter`] and [`AnonArrayValue::repeated_element`],
-    /// which do not allocate.
-    pub fn elements(&self) -> Vec<&Value> {
-        self.iter().collect()
-    }
-
-    /// The element at `index`, if any
-    pub fn get(&self, index: usize) -> Option<&Value> {
-        (index < self.len()).then(|| self.element(index))
-    }
-
-    /// The one element that fills the array, if it is stored once: see
-    /// [`AnonArrayValue::repeated`]
-    pub fn repeated_element(&self) -> Option<&Value> {
-        match &self.elements {
-            Elements::List(_) => None,
-            Elements::Repeated { element, .. } => Some(element),
-        }
-    }
-
-    /// The element at `index`, which is in bounds
-    fn element(&self, index: usize) -> &Value {
-        match &self.elements {
-            Elements::List(elements) => &elements[index],
-            Elements::Repeated { element, .. } => element,
-        }
-    }
-
-    /// Convert this value to an anonymous array type
-    pub(crate) fn convert_to_anon_array(
-        &self,
-        anon_array_type: &AnonArrayType,
-    ) -> Option<AnonArrayValue> {
-        let AnonArrayType { size, elt_type } = anon_array_type;
-        match &self.scalar {
-            // This value is a scalar promoted to an array of unknown size
-            // Fill in the elements, if the size is now known
-            Some(scalar_value) => Some(anon_array_of_element(
-                scalar_value.convert(elt_type)?,
-                *size,
-            )),
-            None => {
-                if ArrayType::sizes_match(Some(self.len()), *size) {
-                    Some(AnonArrayValue {
-                        elements: self.try_map_elements(|e| e.convert(elt_type))?,
-                        scalar: None,
-                    })
-                } else {
-                    None
-                }
-            }
-        }
-    }
-
-    /// Convert this value to an array type
-    pub(crate) fn convert_to_array(&self, array_type: &Arc<ArrayType>) -> Option<ArrayValue> {
-        Some(ArrayValue {
-            anon_array: self.convert_to_anon_array(&array_type.anon_array)?,
-            ty: array_type.clone(),
-        })
-    }
-
-    /// Applies `f` to each element; a repeated element is mapped once,
-    /// whatever the array's size. Returns `None` as soon as `f` does.
-    fn try_map_elements(&self, mut f: impl FnMut(&Value) -> Option<Value>) -> Option<Elements> {
-        Some(match &self.elements {
-            Elements::List(elements) => {
-                Elements::List(elements.iter().map(f).collect::<Option<_>>()?)
-            }
-            Elements::Repeated { element, size } => Elements::Repeated {
-                element: Arc::new(f(element)?),
-                size: *size,
-            },
-        })
-    }
-
-    /// Truncates elementwise
-    fn truncate(&self) -> AnonArrayValue {
-        AnonArrayValue {
-            elements: self
-                .try_map_elements(|e| Some(e.truncate()))
-                .expect("an infallible mapping cannot fail"),
-            scalar: self.scalar.as_ref().map(|s| Arc::new(s.truncate())),
-        }
-    }
-}
 
 /// Array values
 #[derive(Debug, Clone)]
@@ -959,7 +661,7 @@ pub struct AbsTypeValue {
 
 /// The anonymous array value of `size` copies of a single element. If the array
 /// size is not known, the element is recorded as the array's scalar instead.
-fn anon_array_of_element(elt: Value, size: Option<usize>) -> AnonArrayValue {
+pub(super) fn anon_array_of_element(elt: Value, size: Option<usize>) -> AnonArrayValue {
     match size {
         Some(size) => AnonArrayValue::repeated(elt, size),
         None => AnonArrayValue::promoted(elt),
@@ -984,44 +686,4 @@ type Op<T> = fn(&T, &T) -> Result<T, MathError>;
 type IntShiftOp = fn(&BigInt, &BigInt) -> Result<BigInt, MathError>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn float(value: f64) -> Value {
-        Value::Float(FloatValue {
-            value,
-            kind: FloatKind::F64,
-        })
-    }
-
-    fn as_f64(value: Value) -> f64 {
-        match value {
-            Value::Float(float) => float.value,
-            other => panic!("not a float: {other:?}"),
-        }
-    }
-
-    /// The values of the reference for `1 + 0.1`, `0.1 + 1`, `1 / 3.0` and
-    /// `16777217 + 0.0` (supplemental test `fpp-to-cpp/c1_float_arith`).
-    #[test]
-    fn an_integer_on_the_left_of_a_float_is_computed_in_single_precision() {
-        let integer = |value: i64| Value::Integer(IntegerValue(BigInt::from(value)));
-        let add = |left: &Value, right: &Value| as_f64(left.add(right).expect("a sum"));
-        assert_eq!(add(&integer(1), &float(0.1)), 1.100000023841858);
-        assert_eq!(add(&float(0.1), &integer(1)), 1.1);
-        assert_eq!(add(&integer(16777217), &float(0.0)), 16777216.0);
-        assert_eq!(add(&float(0.0), &integer(16777217)), 16777217.0);
-        let quotient = integer(1).div(&float(3.0)).expect("a quotient");
-        assert_eq!(as_f64(quotient), 0.3333333432674408);
-    }
-
-    #[test]
-    fn a_float_and_a_primitive_integer_give_a_single_precision_result() {
-        let primitive = Value::PrimitiveInteger(PrimitiveIntegerValue {
-            value: BigInt::from(1),
-            kind: fpp_ast::IntegerKind::U32,
-        });
-        let sum = float(0.1).add(&primitive).expect("a sum");
-        assert_eq!(as_f64(sum), 1.100000023841858);
-    }
-}
+mod tests;

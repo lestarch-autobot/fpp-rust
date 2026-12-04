@@ -66,7 +66,11 @@ impl SmTypedElementAnalyzer for ComputeTypeOptionMap<'_> {
                 // Handle the case where at least one arc comes into J.
                 let te0 = head.get_typed_element();
                 self.visit_typed_element(sma, te0.clone())?;
-                let to0 = sma.type_option_map.get(&te0).cloned().unwrap();
+                let to0 = sma
+                    .type_option_map
+                    .get(&te0)
+                    .cloned()
+                    .expect("the typed element has a type option");
                 let mut acc_te = te0;
                 let mut acc_to = to0;
                 for arc in tail {
@@ -110,15 +114,22 @@ impl SmTypedElementAnalyzer for ComputeTypeOptionMap<'_> {
             _ => panic!("expected state transition"),
         };
         let signal_id = st.signal.id();
-        let signal_symbol = sma.use_def_map.get(&signal_id).unwrap().clone();
+        let signal_symbol = sma
+            .use_def_map
+            .get(&signal_id)
+            .expect("the use was resolved to its definition")
+            .clone();
         let signal_def = match &signal_symbol {
             StateMachineSymbol::Signal(node) => node,
             _ => panic!("expected signal symbol"),
         };
-        let to = signal_def
-            .type_name
-            .as_ref()
-            .map(|node| self.a.type_map.get(&node.node_id).unwrap().clone());
+        let to = signal_def.type_name.as_ref().map(|node| {
+            self.a
+                .type_map
+                .get(&node.node_id)
+                .expect("the type of the node is in the type map")
+                .clone()
+        });
         sma.type_option_map.insert(te.clone(), to);
         ControlFlow::Continue(())
     }

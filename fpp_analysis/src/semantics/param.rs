@@ -39,7 +39,9 @@ impl Param {
         node: &SpecParam,
         default_opcode: BigInt,
     ) -> SemanticResult<(Param, BigInt)> {
-        let param_type = a.get_finalized_type(node.type_name.node_id).unwrap();
+        let param_type = a
+            .get_finalized_type(node.type_name.node_id)
+            .expect("FinalizeTypeDefs finalized the type of the node");
         let compute_default_value = |default: &Expr| -> SemanticResult<Option<Value>> {
             if let Some(default_type) = a.type_map.get(&default.node_id) {
                 Analysis::convert_types(default.span(), default_type, &param_type)?;

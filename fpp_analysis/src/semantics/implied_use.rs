@@ -112,7 +112,9 @@ impl ImpliedUse {
         is_absolute: bool,
     ) -> fpp_ast::Expr {
         let mut tail = self.name.to_ident_list();
-        let head = tail.pop_front().unwrap();
+        let head = tail
+            .pop_front()
+            .expect("the name of an implied use is not empty");
         tail.into_iter().fold(
             fpp_ast::Expr {
                 node_id: id(self.id),

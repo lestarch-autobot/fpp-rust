@@ -121,7 +121,11 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
     ) -> ControlFlow<Self::Break> {
         self.visit_if_needed(a, node.node_id, |a| {
             node.walk(a, self)?;
-            let aliased_type = a.type_map.get(&node.type_name.node_id).unwrap().clone();
+            let aliased_type = a
+                .type_map
+                .get(&node.type_name.node_id)
+                .expect("the type of the node is in the type map")
+                .clone();
             let t = Arc::new(Type::Alias(AliasType {
                 node: a.interned_def(node),
                 alias_type: aliased_type,
@@ -138,7 +142,11 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
     ) -> ControlFlow<Self::Break> {
         self.visit_if_needed(a, node.node_id, |a| {
             node.walk(a, self)?;
-            let elt_type = a.type_map.get(&node.elt_type.node_id).unwrap().clone();
+            let elt_type = a
+                .type_map
+                .get(&node.elt_type.node_id)
+                .expect("the type of the node is in the type map")
+                .clone();
             let anon_array = AnonArrayType {
                 size: None,
                 elt_type,
@@ -168,7 +176,10 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
 
             let rep_type = match &node.type_name {
                 Some(type_name) => {
-                    let rep_type = a.type_map.get(&type_name.node_id).unwrap();
+                    let rep_type = a
+                        .type_map
+                        .get(&type_name.node_id)
+                        .expect("the type of the node is in the type map");
                     match Type::underlying_type(rep_type).deref() {
                         Type::PrimitiveInt(kind) => *kind,
                         _ => {
@@ -222,7 +233,11 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
                 // A duplicate member has been reported, and the first member of
                 // the name gives the type
                 if member_names.insert(member.name.data.as_str()) {
-                    let t = a.type_map.get(&member.type_name.node_id).unwrap().clone();
+                    let t = a
+                        .type_map
+                        .get(&member.type_name.node_id)
+                        .expect("the type of the node is in the type map")
+                        .clone();
                     anon_struct.members.push((member.name.data.clone(), t));
                 }
             }

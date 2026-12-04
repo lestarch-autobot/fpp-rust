@@ -23,7 +23,11 @@ impl StateMachineAnalysisVisitor for CheckSignalUses {
         let mut initial_map: HashMap<StateMachineSymbol, &SpecStateTransition> = HashMap::default();
         for member in &node.members {
             if let StateMember::SpecStateTransition(st) = member {
-                let sym = sma.use_def_map.get(&st.signal.id()).unwrap().clone();
+                let sym = sma
+                    .use_def_map
+                    .get(&st.signal.id())
+                    .expect("the use was resolved to its definition")
+                    .clone();
                 match initial_map.get(&sym) {
                     Some(prev_st) => {
                         SemanticError::DuplicateSignal {

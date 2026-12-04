@@ -31,7 +31,11 @@ struct ReachableNodes;
 impl ReachableNodes {
     fn compute(sma: &StateMachineAnalysis) -> HashSet<TgNode> {
         let mut visited = HashSet::default();
-        let initial = sma.transition_graph.initial_node.clone().unwrap();
+        let initial = sma
+            .transition_graph
+            .initial_node
+            .clone()
+            .expect("the transition graph has an initial node");
         Self::visit(sma, &mut visited, initial);
         visited
     }

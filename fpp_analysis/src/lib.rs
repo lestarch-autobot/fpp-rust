@@ -11,6 +11,18 @@
 //! four entries; beyond four, the order here is still the deterministic insertion
 //! order, not Scala's hash order. A collection whose iteration order is not
 //! observable may be a hash map or set.
+//!
+//! # Invariants
+//!
+//! An error in the input is a diagnostic (`SemanticError`). A
+//! `panic!`, `expect` or `unreachable!` states an invariant that an earlier
+//! pass or the parser establishes (a use is in the use-def map after
+//! `CheckUses`, a type name has a type after `CheckTypeUses`, a scope stack is
+//! not empty), and its message names that invariant. A bare `unwrap()` names
+//! nothing, so it is denied outside tests. The command-line tools report a
+//! broken invariant as an internal error and exit with status 1.
+
+#![cfg_attr(not(test), deny(clippy::unwrap_used))]
 
 mod analysis;
 mod errors;
@@ -189,6 +201,8 @@ pub mod semantics {
 
     mod port_instance;
     pub use port_instance::*;
+    mod port_instance_kinds;
+    pub use port_instance_kinds::*;
 
     mod port_interface;
     pub use port_interface::*;
@@ -291,6 +305,8 @@ pub mod semantics {
     pub use java_double::*;
     mod value;
     pub use value::*;
+    mod anon_array_value;
+    pub use anon_array_value::*;
 
     mod format;
     pub use format::*;
