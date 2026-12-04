@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:2.3
+  async command c1950 opcode 1950
+  ^
+error: passive component may not have async input

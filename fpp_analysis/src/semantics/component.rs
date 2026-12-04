@@ -9,6 +9,7 @@ use fpp_ast::{
     ComponentKind, DefComponent, Ident, InputPortKind, SpecPortMatching, SpecialPortInstanceKind,
 };
 use fpp_core::{Node, Span, Spanned};
+use fpp_scala::collections::{big_int_map_values, string_map_values};
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
 use std::sync::Arc;
@@ -396,13 +397,17 @@ impl Component {
     /// Check that if there are any data products, then there are both containers
     /// and records
     fn check_data_products(&self) -> SemanticResult {
-        match (self.record_map.first(), self.container_map.first()) {
-            (Some((_, record)), None) => Err(SemanticError::InvalidDataProducts {
+        // The reference reports the head of a Scala `Map`
+        // (Component.scala, `checkDataProducts`)
+        let records = big_int_map_values(&self.record_map);
+        let containers = big_int_map_values(&self.container_map);
+        match (records.first(), containers.first()) {
+            (Some(record), None) => Err(SemanticError::InvalidDataProducts {
                 loc: record.get_loc(),
                 msg: "component that specifies records must specify at least one container"
                     .to_string(),
             }),
-            (None, Some((_, container))) => Err(SemanticError::InvalidDataProducts {
+            (None, Some(container)) => Err(SemanticError::InvalidDataProducts {
                 loc: container.get_loc(),
                 msg: "component that specifies containers must specify at least one record"
                     .to_string(),
@@ -425,7 +430,9 @@ impl Component {
     /// Checks that component has no async input ports
     fn check_no_async_input(&self) -> SemanticResult {
         let check_port_instances = || -> SemanticResult {
-            for instance in self.port_map().values() {
+            // The first of several errors is the first in the iteration
+            // order of a Scala `Map` (Component.scala, `checkNoAsyncInput`)
+            for instance in string_map_values(self.port_map()) {
                 let error = || SemanticError::PassiveAsync {
                     loc: instance.get_loc(),
                     import_locs: instance.get_import_locs(),
@@ -450,7 +457,7 @@ impl Component {
             Ok(())
         };
         let check_commands = || -> SemanticResult {
-            for command in self.command_map.values() {
+            for command in big_int_map_values(&self.command_map) {
                 if let Command::NonParam {
                     kind: NonParamKind::Async { .. },
                     ..
@@ -465,7 +472,7 @@ impl Component {
             Ok(())
         };
         let check_state_machines = || -> SemanticResult {
-            match self.state_machine_instance_map.values().next() {
+            match string_map_values(&self.state_machine_instance_map).first() {
                 Some(instance) => Err(SemanticError::PassiveStateMachine {
                     loc: instance.get_loc(),
                 }),

@@ -136,3 +136,25 @@ fn champ_order<T>(elements: Vec<(u32, T)>, shift: u32, ordered: &mut Vec<T>) {
         champ_order(subnode, shift + BIT_PARTITION_SIZE, ordered);
     }
 }
+
+/// The values of a Scala `Map[String, V]` in iteration order, given its
+/// entries in insertion order.
+pub fn string_map_values<'a, K: AsRef<str> + 'a, V: 'a>(
+    entries: impl IntoIterator<Item = (&'a K, &'a V)>,
+) -> Vec<&'a V> {
+    let entries = collection_order(entries.into_iter().collect(), |(key, _)| {
+        crate::hash::string_hash(key.as_ref())
+    });
+    entries.into_iter().map(|(_, value)| value).collect()
+}
+
+/// The values of a Scala `Map[BigInt, V]` in iteration order, given its
+/// entries in insertion order.
+pub fn big_int_map_values<'a, V: 'a>(
+    entries: impl IntoIterator<Item = (&'a i128, &'a V)>,
+) -> Vec<&'a V> {
+    let entries = collection_order(entries.into_iter().collect(), |(key, _)| {
+        crate::hash::big_int_hash(**key)
+    });
+    entries.into_iter().map(|(_, value)| value).collect()
+}

@@ -2,6 +2,8 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{Interface, PortInstance, SpecialPortInstance};
 use fpp_ast::{Ident, SpecialPortInstanceKind};
 use fpp_core::{Node, Spanned};
+use fpp_scala::collections::{collection_order, string_map_values};
+use fpp_scala::hash::{case_object_hash, string_hash};
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
 
@@ -31,7 +33,12 @@ impl PortInterface {
     /// Check if `self` port interface implements `other`
     pub fn implements(&self, other: &PortInterface) -> SemanticResult {
         // Check all the ports in `other` to make sure they exist and match `self`
-        for (name, pi) in &other.port_map {
+        // The first of several errors is the first in the iteration order
+        // of a Scala `Map` (PortInterface.scala, `implements`)
+        let ports = collection_order(other.port_map.iter().collect(), |(name, _)| {
+            string_hash(name)
+        });
+        for (name, pi) in ports {
             match self.port_map.get(name) {
                 Some(found) => {
                     // Port exists, make sure it matches theirs
@@ -47,7 +54,11 @@ impl PortInterface {
                 }
             }
         }
-        for (kind, pi) in &other.special_port_map {
+        let special_ports =
+            collection_order(other.special_port_map.iter().collect(), |(kind, _)| {
+                case_object_hash(&format!("{kind:?}"))
+            });
+        for (kind, pi) in special_ports {
             match self.special_port_map.get(kind) {
                 Some(found) => {
                     // The port exists, make sure it's the same theirs
@@ -106,7 +117,8 @@ impl PortInterface {
         import_node: Node,
     ) -> SemanticResult<PortInterface> {
         let mut result = self.clone();
-        for pi in interface.port_interface.port_map.values() {
+        // PortInterface.scala, `addImportedInterface`
+        for pi in string_map_values(&interface.port_interface.port_map) {
             result = match result.add_port_instance(pi.with_import_specifier(import_node)) {
                 Ok(c) => c,
                 Err(err) => {
