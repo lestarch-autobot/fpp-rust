@@ -3,7 +3,7 @@
 
 use crate::compute_cpp_files::file_names;
 use crate::cpp_doc::{ClassMember, Function, Param, SvQualifier, Type};
-use crate::cpp_writer_state::{CppWriterState, ident_from_qualified_name, is_primitive};
+use crate::cpp_writer_state::{CppWriterState, ident_from_qualified_name};
 use crate::type_cpp_writer;
 use crate::utils::wrap_in_if;
 use fpp_analysis::semantics::state_machine::{
@@ -145,10 +145,11 @@ impl<'s, 'a> Context<'s, 'a> {
     }
 
     /// The C++ type of a value parameter: by value for a primitive type, by
-    /// constant reference otherwise.
+    /// constant reference otherwise. As in the reference, an alias of a
+    /// primitive type is passed by constant reference.
     fn get_value_param_type(&self, t: &Arc<FppType>) -> Type {
         let type_name = type_cpp_writer::get_name(self.s, t);
-        if is_primitive(t) {
+        if t.is_primitive() {
             Type::new(type_name)
         } else {
             Type::new(format!("const {type_name}&"))
