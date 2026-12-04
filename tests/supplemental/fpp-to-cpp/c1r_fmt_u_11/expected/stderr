@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.26
+array A = [2] U32 format "{.100f}"
+                         ^
+error: invalid format string: U32 is not a floating-point type

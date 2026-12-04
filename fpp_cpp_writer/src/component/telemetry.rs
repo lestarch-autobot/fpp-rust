@@ -212,7 +212,7 @@ fn get_write_function(c: &ComponentCppWriterUtils, channel: &TlmChannel) -> Clas
             |  FW_MIN(static_cast<FwSizeType>(FW_TLM_STRING_MAX_SIZE), {})
             |);
             |",
-            write_string_size(*size)
+            write_string_size(c.s, size)
         ),
         _ => lines("Fw::SerializeStatus _stat = _tlmBuff.serializeFrom(arg);"),
     };

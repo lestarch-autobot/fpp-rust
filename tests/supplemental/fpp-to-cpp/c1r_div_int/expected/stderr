@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.20
+constant a = 1.5 / 0
+                   ^
+error: division by zero

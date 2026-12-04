@@ -35,7 +35,7 @@ pub fn get_constant_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
 fn write_record_size(c: &ComponentCppWriterUtils, record: &Record) -> Vec<Line> {
     let constant_name = format!("SIZE_OF_{}_RECORD", record.get_name());
     let type_name = type_cpp_writer::get_name(c.s, &record.record_type);
-    let elt_size = write_static_serialized_size_expr(&record.record_type, &type_name);
+    let elt_size = write_static_serialized_size_expr(c.s, &record.record_type, &type_name);
     if record.is_array {
         flines!(
             "static constexpr FwSizeType {constant_name}(FwSizeType arraySize) {{
@@ -467,7 +467,7 @@ fn single_record_serialize_fn(
             |const FwSizeType sizeDelta =
             |  sizeof(FwDpIdType) +
             |  elt.serializedTruncatedSize(stringSize);",
-            write_string_size(*size)
+            write_string_size(c.s, size)
         ),
         Type::Array(_) | Type::Struct(_) => "const FwSizeType sizeDelta =
             |  sizeof(FwDpIdType) +
@@ -477,7 +477,7 @@ fn single_record_serialize_fn(
             "const FwSizeType sizeDelta =
             |  sizeof(FwDpIdType) +
             |  {};",
-            write_static_serialized_size_expr(t, &type_name)
+            write_static_serialized_size_expr(c.s, t, &type_name)
         ),
     };
     // A string is serialized truncated to its size
@@ -533,7 +533,7 @@ fn array_record_serialize_fn(
             |  FW_ASSERT(sbPtr != nullptr);
             |  sizeDelta += sbPtr->serializedTruncatedSize(stringSize);
             |}}",
-            write_string_size(*size)
+            write_string_size(c.s, size)
         ),
         Type::Array(_) | Type::Struct(_) => "FwSizeType sizeDelta =
             |  sizeof(FwDpIdType) + sizeof(FwSizeStoreType);

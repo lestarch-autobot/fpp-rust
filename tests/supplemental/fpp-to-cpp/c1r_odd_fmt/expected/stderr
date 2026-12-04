@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:10.16
+  struct S{x:U8;y:U8
+               ^
+error: } expected

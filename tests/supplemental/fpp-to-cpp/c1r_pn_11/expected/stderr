@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.12
+array A = [4294967296] U8
+           ^
+error: invalid integer value 4294967296
+value out of range

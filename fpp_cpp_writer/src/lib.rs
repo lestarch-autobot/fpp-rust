@@ -21,6 +21,8 @@ pub mod format_cpp_writer;
 pub mod port;
 pub mod state_machine;
 pub mod structure;
+#[cfg(test)]
+mod test_support;
 pub mod topology;
 pub mod type_cpp_writer;
 pub mod utils;

@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.15
+constant a = [[1,2],[3]]
+              ^
+error: cannot compute common type of [2] Integer and [1] Integer

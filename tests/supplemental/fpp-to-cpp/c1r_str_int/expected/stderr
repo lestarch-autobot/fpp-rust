@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.18
+constant a = "a" + 1
+                 ^
+error: cannot compute common type of string and Integer

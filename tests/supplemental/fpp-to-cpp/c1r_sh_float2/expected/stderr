@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.19
+constant a = 1 << 2.0
+                  ^
+error: F64 is not an integer or enum type

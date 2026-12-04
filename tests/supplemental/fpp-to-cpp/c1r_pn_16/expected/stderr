@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.16
+struct S { a: [0] U8 }
+               ^
+error: invalid array size 0
+note: size must be greater than zero

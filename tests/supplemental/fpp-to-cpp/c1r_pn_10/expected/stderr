@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.26
+array A = [2] U8 default [1,2,3]
+                         ^
+error: cannot convert [3] Integer to array A

@@ -145,3 +145,43 @@ fn write_string_constant(name: &str, value: &str) -> (Vec<Line>, Vec<Line>) {
         lines(&format!("const char *const {name} = \"{value}\";")),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::{assert_has_lines, generate};
+
+    #[test]
+    fn integer_and_enumerated_constants_are_enumerators() {
+        let files = generate(
+            "enum E { A = 1 }
+             constant c = 1
+             constant g = E.A",
+        );
+        let hpp = &files["FppConstantsAc.hpp"];
+        assert_has_lines(hpp, "enum {\nc = 1\n};");
+        assert_has_lines(hpp, "enum {\ng = 1\n};");
+    }
+
+    #[test]
+    fn other_constants_are_declared_and_defined() {
+        let files = generate(
+            "constant d = 1.5
+             constant e = \"a\\\"b\"
+             constant f = true",
+        );
+        assert_has_lines(
+            &files["FppConstantsAc.hpp"],
+            "extern const F64 d;\n\nextern const char *const e;\n\nextern const bool f;",
+        );
+        assert_has_lines(
+            &files["FppConstantsAc.cpp"],
+            "const F64 d = 1.5;\n\nconst char *const e = \"a\\\"b\";\n\nconst bool f = true;",
+        );
+    }
+
+    #[test]
+    fn no_constant_gives_no_file() {
+        let files = generate("enum E { A }");
+        assert!(!files.contains_key("FppConstantsAc.hpp"));
+    }
+}

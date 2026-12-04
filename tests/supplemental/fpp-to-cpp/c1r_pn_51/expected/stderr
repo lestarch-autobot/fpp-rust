@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.15
+port P(a: U8, a: U8)
+              ^
+error: duplicate parameter a
+previous parameter is here:
+[ local path prefix ]/a.fpp:1.8
+port P(a: U8, a: U8)
+       ^

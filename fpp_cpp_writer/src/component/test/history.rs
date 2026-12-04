@@ -308,7 +308,7 @@ fn get_port_history_types(c: &ComponentCppWriterUtils) -> ClassMember {
             members.extend(
                 params
                     .iter()
-                    .flat_map(|(n, tn, t)| lines(&write_member_decl(tn, n, t, "", None))),
+                    .flat_map(|(n, tn, t)| lines(&write_member_decl(c.s, tn, n, t, "", None))),
             );
             entry_struct(
                 &format!("//! A history entry for port {}", tester_port_name(p)),

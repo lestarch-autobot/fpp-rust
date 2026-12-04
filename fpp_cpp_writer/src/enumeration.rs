@@ -606,3 +606,33 @@ fn range(kind: IntegerKind) -> (i128, i128) {
         Signedness::Signed => (-(1 << (bits - 1)), (1 << (bits - 1)) - 1),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::{assert_has_lines, generate};
+
+    #[test]
+    fn the_representation_type_is_the_serial_type() {
+        let files = generate("enum E : U8 { A = 1, B = 2 } default B");
+        assert_has_lines(&files["EEnumAc.hpp"], "using SerialType = U8;");
+        assert_has_lines(&files["EEnumAc.hpp"], "A = 1,\nB = 2,");
+        assert_has_lines(&files["EEnumAc.hpp"], "NUM_CONSTANTS = 2,");
+    }
+
+    #[test]
+    fn the_default_representation_type_is_i32() {
+        let files = generate("enum D { X, Y }");
+        assert_has_lines(&files["DEnumAc.hpp"], "using SerialType = I32;");
+        assert_has_lines(&files["DEnumAc.hpp"], "X = 0,\nY = 1,");
+    }
+
+    #[test]
+    fn contiguous_constants_are_valid_as_one_interval() {
+        let files = generate("enum E { A = 1, B = 2, C = 3, D = 7 }");
+        assert_has_lines(
+            &files["EEnumAc.cpp"],
+            "return ((serialTypeValue >= A) && (serialTypeValue <= C))
+              || (serialTypeValue == D);",
+        );
+    }
+}

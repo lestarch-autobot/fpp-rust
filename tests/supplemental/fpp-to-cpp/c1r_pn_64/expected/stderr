@@ -1,0 +1,7 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.1
+constant a = b
+^
+error: encountered a use-def cycle:
+  use b at [ local path prefix ]/a.fpp:1.14 refers to definition b at [ local path prefix ]/a.fpp:2.1
+  use a at [ local path prefix ]/a.fpp:2.14 refers to definition a at [ local path prefix ]/a.fpp:1.1

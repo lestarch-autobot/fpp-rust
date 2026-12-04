@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.12
+array A = [-1] U8
+           ^
+error: invalid array size -1
+note: size must be greater than zero

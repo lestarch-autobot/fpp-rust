@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:2.14
+constant b = a[0]
+             ^
+error: Integer is not an array type

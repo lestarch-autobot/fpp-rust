@@ -221,7 +221,7 @@ impl Context<'_, '_> {
             let name_str = channel_ident(entry);
             let t = &entry.tlm_channel.channel_type;
             let tn = type_cpp_writer::get_name(self.s, t);
-            let size_str = write_static_serialized_size_expr(t, &tn);
+            let size_str = write_static_serialized_size_expr(self.s, t, &tn);
             lines(&format!(
                 "\n//! The serialized size of channel {name}\n\
                  static constexpr FwSizeType {name_str} = {size_str};"

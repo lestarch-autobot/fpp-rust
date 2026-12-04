@@ -7,8 +7,10 @@ use crate::cpp_doc::{
     ClassMember, Function, Lines, LinesOutput, Member, Namespace, Param, SvQualifier,
     Type as CppType,
 };
+use crate::cpp_writer_state::CppWriterState;
 use crate::cpp_writer_state::is_primitive;
-use fpp_analysis::semantics::Type;
+use crate::value_cpp_writer;
+use fpp_analysis::semantics::{StringSize, Type};
 use fpp_ast::FloatKind;
 use fpp_codegen::{Line, indent_in, line, lines};
 use std::sync::Arc;
@@ -373,11 +375,11 @@ pub fn write_sum(terms: &[String], empty: &str, separator: &str, terminator: &st
 
 /// Write the declaration of a local variable. A string variable is an
 /// external string with a buffer of its own.
-pub fn write_var_decl(type_name: &str, name: &str, t: &Arc<Type>) -> String {
+pub fn write_var_decl(s: &CppWriterState, type_name: &str, name: &str, t: &Arc<Type>) -> String {
     match &*Type::underlying_type(t) {
         Type::String(size) => {
             let buffer_name = get_buffer_name(name);
-            let size = write_string_size(*size);
+            let size = write_string_size(s, size);
             format!(
                 "char {buffer_name}[Fw::StringBase::BUFFER_SIZE({size})];\n\
                  Fw::ExternalString {name}({buffer_name}, sizeof {buffer_name});"
@@ -390,6 +392,7 @@ pub fn write_var_decl(type_name: &str, name: &str, t: &Arc<Type>) -> String {
 /// Write the declaration of a member variable, with an optional name prefix
 /// and array size. A string member is an external string and its buffer.
 pub fn write_member_decl(
+    s: &CppWriterState,
     type_name: &str,
     name: &str,
     t: &Arc<Type>,
@@ -400,7 +403,7 @@ pub fn write_member_decl(
     match &*Type::underlying_type(t) {
         Type::String(size) => {
             let buffer_name = get_buffer_name(name);
-            let size = write_string_size(*size);
+            let size = write_string_size(s, size);
             format!(
                 "char {prefix}{buffer_name}{array_brackets}[Fw::StringBase::BUFFER_SIZE({size})];\n\
                  Fw::ExternalString {prefix}{name}{array_brackets};"
@@ -417,22 +420,30 @@ pub fn get_buffer_name(name: &str) -> String {
 
 /// Write the size of a string type: its size if it has one, or else the
 /// configured default.
-pub fn write_string_size(size: Option<i128>) -> String {
+///
+/// The size is written as the value of the size expression, not as the
+/// integer it converts to: `string size E.A` has size `E::A` and
+/// `string size 2.5` has size `2.5`, as in the reference.
+pub fn write_string_size(s: &CppWriterState, size: &Option<StringSize>) -> String {
     match size {
-        Some(size) => size.to_string(),
+        Some(size) => value_cpp_writer::write(s, &size.value),
         None => "static_cast<FwSizeType>(FW_FIXED_LENGTH_STRING_SIZE)".to_string(),
     }
 }
 
 /// Write a C++ expression for the static serialized size of a type.
-pub fn write_static_serialized_size_expr(t: &Arc<Type>, type_name: &str) -> String {
+pub fn write_static_serialized_size_expr(
+    s: &CppWriterState,
+    t: &Arc<Type>,
+    type_name: &str,
+) -> String {
     match &*Type::underlying_type(t) {
         // sizeof(bool) is not defined in C++; F Prime serializes bool as U8
         Type::Boolean => "sizeof(U8)".to_string(),
         Type::String(size) if matches!(type_name, "Fw::StringBase" | "Fw::ExternalString") => {
             format!(
                 "Fw::StringBase::STATIC_SERIALIZED_SIZE({})",
-                write_string_size(*size)
+                write_string_size(s, size)
             )
         }
         Type::String(_) => format!("{type_name}::SERIALIZED_SIZE"),
@@ -486,6 +497,8 @@ pub fn serial_buffer_params() -> Vec<Param> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fpp_analysis::Analysis;
+    use fpp_analysis::semantics::{FloatValue, Value};
 
     fn strings(ll: &[Line]) -> Vec<String> {
         ll.iter().map(Line::to_string).collect()
@@ -545,26 +558,53 @@ mod tests {
 
     #[test]
     fn string_variables_get_a_buffer() {
-        let decl = write_var_decl("Fw::String", "s", &Arc::new(Type::String(Some(8))));
+        let mut a = Analysis::new();
+        let s = CppWriterState::new(&mut a);
+        let string = Arc::new(Type::String(Some(StringSize::from_integer(8))));
+        let decl = write_var_decl(&s, "Fw::String", "s", &string);
         assert_eq!(
             decl,
             "char __fprime_ac_s_buffer[Fw::StringBase::BUFFER_SIZE(8)];\n\
              Fw::ExternalString s(__fprime_ac_s_buffer, sizeof __fprime_ac_s_buffer);"
         );
-        let decl = write_var_decl("U32", "x", &Arc::new(Type::Boolean));
+        let decl = write_var_decl(&s, "U32", "x", &Arc::new(Type::Boolean));
         assert_eq!(decl, "U32 x;");
     }
 
     #[test]
     fn serialized_sizes_follow_the_type() {
-        let size = |t: Type, name: &str| write_static_serialized_size_expr(&Arc::new(t), name);
+        let mut a = Analysis::new();
+        let s = CppWriterState::new(&mut a);
+        let size = |t: Type, name: &str| write_static_serialized_size_expr(&s, &Arc::new(t), name);
         assert_eq!(size(Type::Boolean, "bool"), "sizeof(U8)");
         assert_eq!(
-            size(Type::String(Some(4)), "Fw::StringBase"),
+            size(
+                Type::String(Some(StringSize::from_integer(4))),
+                "Fw::StringBase"
+            ),
             "Fw::StringBase::STATIC_SERIALIZED_SIZE(4)"
         );
         assert_eq!(size(Type::String(None), "S"), "S::SERIALIZED_SIZE");
         assert_eq!(size(Type::Float(FloatKind::F32), "F32"), "sizeof(F32)");
+    }
+
+    #[test]
+    fn a_string_size_is_the_value_of_its_expression() {
+        let mut a = Analysis::new();
+        let s = CppWriterState::new(&mut a);
+        // `string size 2.5` has the integer size 2 and is written as `2.5`
+        let size = StringSize {
+            size: 2,
+            value: Arc::new(Value::Float(FloatValue {
+                value: 2.5,
+                kind: FloatKind::F64,
+            })),
+        };
+        assert_eq!(write_string_size(&s, &Some(size)), "2.5");
+        assert_eq!(
+            write_string_size(&s, &None),
+            "static_cast<FwSizeType>(FW_FIXED_LENGTH_STRING_SIZE)"
+        );
     }
 
     #[test]
