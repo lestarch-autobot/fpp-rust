@@ -6,11 +6,11 @@ fpp-from-xml               0        0      25
 fpp-locate-defs            5        1       6
 fpp-locate-uses            4        0       4
 fpp-syntax                 5        4      30
-fpp-to-cpp                34        0     139
+fpp-to-cpp               139        0     139
 fpp-to-dict               14        0      14
 fpp-to-fpp                 0        0      15
 fpp-to-layout             24        5      29
-all                      729      198    1093
+all                      834      198    1093
 
 supplemental tests      real  vacuous   total
 fpp                       55        7      62
@@ -21,8 +21,8 @@ fpp-from-xml               7        0       7
 fpp-locate-defs            9        1      10
 fpp-locate-uses            9        0       9
 fpp-syntax                28       14      46
-fpp-to-cpp                33        3      39
+fpp-to-cpp                53        3      58
 fpp-to-dict               74        2      79
 fpp-to-fpp                11        0      11
 fpp-to-layout             22        1      23
-all                      405       41     469
+all                      425       41     488

@@ -119,6 +119,7 @@ scripts/differential.sh fpp-to-cpp -d out model.fpp
 scripts/differential-cli.sh      # usage text and option errors of every tool
 scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and fpp-to-layout, live
 scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory
+scripts/differential-cpp-corpus.py reference/fpp/compiler/tools   # fpp-to-cpp on every .fpp file
 ```
 
 `fetch-reference.sh` downloads the jar built from the pinned commit (a release

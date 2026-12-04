@@ -3,7 +3,10 @@
 
 use crate::cpp_doc::hpp_writer::{add_param_comment, write_access_tag};
 use crate::cpp_doc::writer::{write_banner_comment, write_comment, write_doxygen_comment};
-use crate::cpp_doc::{ClassMember, Lines, LinesOutput, Member, Namespace};
+use crate::cpp_doc::{
+    ClassMember, Function, Lines, LinesOutput, Member, Namespace, Param, SvQualifier,
+    Type as CppType,
+};
 use crate::cpp_writer_state::is_primitive;
 use fpp_analysis::semantics::Type;
 use fpp_ast::FloatKind;
@@ -444,6 +447,40 @@ pub fn promote_f32_to_f64(t: &Arc<Type>, v: &str) -> String {
         Type::Float(FloatKind::F32) => format!("static_cast<F64>({v})"),
         _ => v.to_string(),
     }
+}
+
+/// A member function with a comment that is neither static, virtual nor
+/// const.
+pub fn function(
+    comment: &str,
+    name: &str,
+    params: Vec<Param>,
+    ret_type: &str,
+    body: Vec<Line>,
+) -> Function {
+    Function {
+        comment: Some(comment.to_string()),
+        name: name.to_string(),
+        params,
+        ret_type: CppType::new(ret_type),
+        body,
+        sv_qualifier: SvQualifier::NonSv,
+        is_const: false,
+        cpp_file_name_base: None,
+    }
+}
+
+/// The parameters of `serializeTo` and `deserializeFrom`.
+pub fn serial_buffer_params() -> Vec<Param> {
+    vec![
+        Param::new(CppType::new("Fw::SerialBufferBase&"), "buffer")
+            .with_comment("The serial buffer"),
+        Param {
+            default: Some("Fw::Endianness::BIG".to_string()),
+            ..Param::new(CppType::new("Fw::Endianness"), "mode")
+                .with_comment("Endianness of serialized buffer")
+        },
+    ]
 }
 
 #[cfg(test)]
