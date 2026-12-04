@@ -7,7 +7,7 @@
 #ifndef LComponentAc_HPP
 #define LComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Tlm/TlmPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Tlm/TlmPortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #if !FW_DIRECT_PORT_CALLS

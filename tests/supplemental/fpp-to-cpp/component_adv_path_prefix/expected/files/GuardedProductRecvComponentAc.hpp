@@ -7,13 +7,11 @@
 #ifndef GuardedProductRecvComponentAc_HPP
 #define GuardedProductRecvComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Dp/DpRequestPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpResponsePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpSendPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Time/TimePortAc.hpp"
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/Dp/DpContainer.hpp"
+#include "Fw/Dp/DpRequestPortAc.hpp"
+#include "Fw/Dp/DpResponsePortAc.hpp"
+#include "Fw/Dp/DpSendPortAc.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #if !FW_DIRECT_PORT_CALLS
 #include "Fw/Port/InputSerializePort.hpp"
@@ -21,6 +19,8 @@
 #if !FW_DIRECT_PORT_CALLS
 #include "Fw/Port/OutputSerializePort.hpp"
 #endif
+#include "Fw/Time/TimePortAc.hpp"
+#include "config/FwSizeStoreTypeAliasAc.hpp"
 
 //! \class GuardedProductRecvComponentBase
 //! \brief Auto-generated base for GuardedProductRecv component

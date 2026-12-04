@@ -7,6 +7,8 @@ pub mod data_products;
 mod dispatch;
 pub mod events;
 pub mod external_state_machines;
+#[cfg(test)]
+mod fixture;
 pub mod impl_writer;
 pub mod input_ports;
 mod internal_error;

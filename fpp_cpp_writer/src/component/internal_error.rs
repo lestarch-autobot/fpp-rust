@@ -1,8 +1,37 @@
 //! Violations of invariants that the analysis guarantees (`InternalError` in
 //! `util/Error.scala`).
+//!
+//! # Why this unwinds
+//!
+//! The reference throws `InternalError` from the middle of a writer, and the
+//! writers ported here have the signatures of the reference: they return
+//! lines, members and names, not results. Threading a `Result` through every
+//! one of them for conditions that the analysis rules out would bury the
+//! structure that makes the port comparable with the Scala sources. So
+//! [`internal_error`] unwinds, and [`catching`], at the two entry points of
+//! the component writers, turns the unwinding into an ordinary
+//! [`CppWriterError::Internal`]. Nothing else in the crate catches.
+//!
+//! Two conditions make this sound, and both are enforced:
+//!
+//! - Unwinding must exist. A build with `panic = "abort"` would end the
+//!   process instead of reporting the error, so it does not compile (see
+//!   the `compile_error!` below).
+//! - No state may be relied on after an unwinding that interrupted its
+//!   update. An internal error ends the run: the error returned by
+//!   [`catching`] goes straight up to the tool, which reports it and exits,
+//!   and the writer state is not used again. The documents under
+//!   construction are owned by the closure and are dropped with it. That is
+//!   what `AssertUnwindSafe` asserts.
 
 use crate::cpp_writer::{CppWriterError, CppWriterResult};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+
+#[cfg(panic = "abort")]
+compile_error!(
+    "fpp_cpp_writer reports internal errors by unwinding (component::internal_error); \
+     build it with panic = \"unwind\""
+);
 
 /// A broken invariant of the analyzed model, in flight from
 /// [`internal_error`] to [`catching`].

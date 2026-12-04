@@ -7,10 +7,10 @@
 #ifndef DComponentAc_HPP
 #define DComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Dp/DpRequestPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpResponsePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpSendPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Time/TimePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpRequestPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpResponsePortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpSendPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Time/TimePortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #if !FW_DIRECT_PORT_CALLS

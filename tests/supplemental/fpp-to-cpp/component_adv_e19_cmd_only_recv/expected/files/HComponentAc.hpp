@@ -7,7 +7,7 @@
 #ifndef HComponentAc_HPP
 #define HComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Log/LogPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Log/LogPortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #if !FW_DIRECT_PORT_CALLS

@@ -367,10 +367,13 @@ Open:
   174 of them `*ComponentAc`), `-t`, `-u -t` and `-u -a`.
 - Templates (`-t`) carry the name of the account as author (the Java property
   `user.name`: the password database entry of the real user id, as the JVM
-  reads it with `getpwuid(getuid())`, not `USER` or `LOGNAME`), so
-  supplemental tests cannot hold generated template files; the
-  reference suites cover them, and `fpp/tests/template_author.rs` checks the
-  author with the environment overridden, empty and unset.
+  reads it with `getpwuid(getuid())`, not `USER` or `LOGNAME`, and `?` when
+  the user id has no entry). The supplemental harness replaces the author
+  line with `// \\author [user name]` on both sides, so supplemental tests
+  hold generated templates; `fpp/tests/template_author.rs` checks the name
+  itself against the password database, with the environment overridden,
+  empty and unset, for a user id without an entry and for real and effective
+  user ids that differ (the last two where the machine allows them).
 - The inputs of the external adversarial review are shipped as 52
   supplemental tests (`tests/supplemental/fpp-to-cpp/component_adv_*`): base
   classes and test harnesses of a model with every feature, keywords as
@@ -379,6 +382,24 @@ Open:
   that the analysis rejects, and option combinations (`-g`, `-p`, `-n`, a
   missing `-d`, the same file twice, several files). Not shipped: the 4.5 MB
   output of the model with many ports (`b05`) and five of the six generated models. All 52 pass.
+- The inputs of the second external review are shipped as 40 supplemental
+  tests (`component_adv2_*`): the eight hand-written models in the four
+  modes (base, `-t`, `-u`, `-u -t`; the large model `h08` only as templates),
+  templates of four generated models, and `x01` for `fpp-to-cpp` and
+  `fpp-check`. Not shipped: the other 256 generated models, which the
+  reviewer's generator (not shipped either) reproduces. 38 pass.
+- Known failures, a deliberate difference (`component_adv2_x01_alias_array_promotion`
+  for `fpp-to-cpp` and `fpp-check`): the default value `{ a = 1 }` of a
+  parameter whose struct type has a member of an alias of an array type. The
+  reference accepts the same value for a constant, then ends with
+  `internal error: cannot convert value { a = 1 } to type struct St`, a JVM
+  stack trace and status 1 when it computes the parameter default
+  (`Analysis.convertValueToType` does not see through the alias). The Rust
+  analysis promotes the scalar to the array as the specification says and
+  generates code. Reproducing an internal error and its stack trace is not a
+  goal, so the tests stay outside the baseline.
+- The component tests take the F Prime models from the reference checkout
+  (`$F` in `args`) instead of carrying copies.
 
 ### Developer tools (unit F)
 

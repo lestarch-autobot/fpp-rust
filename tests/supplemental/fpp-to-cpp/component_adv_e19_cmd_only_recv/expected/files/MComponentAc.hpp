@@ -7,7 +7,7 @@
 #ifndef MComponentAc_HPP
 #define MComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Dp/DpSendPortAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Dp/DpSendPortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #if !FW_DIRECT_PORT_CALLS

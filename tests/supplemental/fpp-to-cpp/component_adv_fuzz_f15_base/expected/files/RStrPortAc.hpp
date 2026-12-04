@@ -7,7 +7,7 @@
 #ifndef T_RStrPortAc_HPP
 #define T_RStrPortAc_HPP
 
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #include "Fw/Types/ExternalString.hpp"
 #include "Fw/Types/String.hpp"

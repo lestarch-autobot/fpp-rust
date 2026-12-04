@@ -7,27 +7,27 @@
 #ifndef OnlySpecialComponentAc_HPP
 #define OnlySpecialComponentAc_HPP
 
-#include "[ local path prefix ]/fprime/Fw/Cmd/CmdPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Cmd/CmdRegPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Cmd/CmdResponsePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpGetPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpRequestPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpResponsePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Dp/DpSendPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Log/LogPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Log/LogTextPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Prm/PrmGetPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Prm/PrmSetPortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Time/TimePortAc.hpp"
-#include "[ local path prefix ]/fprime/Fw/Tlm/TlmPortAc.hpp"
+#include "Fw/Cmd/CmdPortAc.hpp"
+#include "Fw/Cmd/CmdRegPortAc.hpp"
+#include "Fw/Cmd/CmdResponsePortAc.hpp"
 #include "Fw/Comp/ActiveComponentBase.hpp"
+#include "Fw/Dp/DpGetPortAc.hpp"
+#include "Fw/Dp/DpRequestPortAc.hpp"
+#include "Fw/Dp/DpResponsePortAc.hpp"
+#include "Fw/Dp/DpSendPortAc.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
+#include "Fw/Log/LogPortAc.hpp"
+#include "Fw/Log/LogTextPortAc.hpp"
 #if !FW_DIRECT_PORT_CALLS
 #include "Fw/Port/InputSerializePort.hpp"
 #endif
 #if !FW_DIRECT_PORT_CALLS
 #include "Fw/Port/OutputSerializePort.hpp"
 #endif
+#include "Fw/Prm/PrmGetPortAc.hpp"
+#include "Fw/Prm/PrmSetPortAc.hpp"
+#include "Fw/Time/TimePortAc.hpp"
+#include "Fw/Tlm/TlmPortAc.hpp"
 
 //! \class OnlySpecialComponentBase
 //! \brief Auto-generated base for OnlySpecial component

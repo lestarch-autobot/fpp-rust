@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Fw/Cmd/Cmd.fpp:6.3
+  port CmdReg(
+  ^
+error: redefinition of symbol CmdReg
+previous definition is here:
+[ local path prefix ]/model.fpp:1.68
+module Fw { port Time; port Log; port LogText; port Tlm; port Cmd; port CmdReg; port CmdResponse; port PrmGet; port PrmSet }
+                                                                   ^

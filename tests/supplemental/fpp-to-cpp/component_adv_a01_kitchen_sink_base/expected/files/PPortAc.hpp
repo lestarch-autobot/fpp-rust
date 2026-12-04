@@ -7,6 +7,7 @@
 #ifndef Adv_PPortAc_HPP
 #define Adv_PPortAc_HPP
 
+#include "[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "[ local path prefix ]/Abs.hpp"
 #include "[ local path prefix ]/AliasAbsAliasAc.hpp"
 #include "[ local path prefix ]/AliasAliasAliasAc.hpp"
@@ -19,7 +20,6 @@
 #include "[ local path prefix ]/ArrStrArrayAc.hpp"
 #include "[ local path prefix ]/EEnumAc.hpp"
 #include "[ local path prefix ]/SSerializableAc.hpp"
-#include "[ local path prefix ]/fprime/config/FwSizeStoreTypeAliasAc.hpp"
 #include "Fw/FPrimeBasicTypes.hpp"
 #include "Fw/Types/ExternalString.hpp"
 #include "Fw/Types/Serializable.hpp"
