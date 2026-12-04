@@ -458,7 +458,7 @@ pub fn symbol_to_completion_item(state: &GlobalState, symbol: &Symbol) -> Comple
             .map(Type::underlying_type)
             .map(|ty| format!(" = {ty}")),
 
-        // TODO(tumbar) Add some nice details about components and component instances
+        // The hover of these symbols is their definition; there is no detail to add
         Symbol::ComponentInstance(_) => None,
         Symbol::Component(_) => None,
         Symbol::Interface(_) => None,

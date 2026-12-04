@@ -224,3 +224,17 @@ fn connection_ends_without_shutdown() {
         assert_eq!(status.code(), Some(1), "{name}");
     }
 }
+
+/// The editor may die at any time: the server also ends when its input ends
+/// before or during `initialize`.
+#[test]
+fn connection_ends_while_starting() {
+    let mut client = Client::spawn();
+    client.close_stdin();
+    assert!(client.wait_exit().is_some(), "before initialize");
+
+    let mut client = Client::spawn();
+    client.request_async("initialize", serde_json::json!({"capabilities": {}}));
+    client.close_stdin();
+    assert!(client.wait_exit().is_some(), "after initialize");
+}
