@@ -2,7 +2,10 @@
 
 use crate::cpp_writer_state::CppWriterState;
 use crate::type_cpp_writer;
-use fpp_analysis::semantics::{StructValue, Value, java_double_to_string};
+use fpp_analysis::semantics::{
+    AnonArrayValue, AnonStructType, AnonStructValue, ArrayType, ArrayValue, EnumConstantValue,
+    EnumType, StructType, StructValue, Type as FppType, Value, java_double_to_string,
+};
 use fpp_ast::FloatKind;
 
 /// Write a value as a C++ expression.
@@ -60,8 +63,14 @@ pub fn write_struct_members(s: &CppWriterState, v: &StructValue) -> String {
     members.join(", ")
 }
 
-/// Whether two values are equal, as the values of the reference are: same
-/// kind, same type and same content.
+/// Whether two values are equal, as the values of the reference are: the
+/// structural equality of Scala case classes.
+///
+/// A value carries its type, and a type carries the default value that
+/// `FinalizeTypeDefs` computes. A value that was computed before its type
+/// was finalized therefore differs from the same value computed after: for
+/// example, a struct `{ x = E.X }` written in the model differs from the
+/// default value of the struct type, although both print the same.
 pub fn equal(v1: &Value, v2: &Value) -> bool {
     match (v1, v2) {
         (Value::PrimitiveInteger(a), Value::PrimitiveInteger(b)) => {
@@ -72,35 +81,98 @@ pub fn equal(v1: &Value, v2: &Value) -> bool {
         (Value::Boolean(a), Value::Boolean(b)) => a.0 == b.0,
         (Value::String(a), Value::String(b)) => a.0 == b.0,
         (Value::AbsType(a), Value::AbsType(b)) => a.ty.node.node_id == b.ty.node.node_id,
-        (Value::EnumConstant(a), Value::EnumConstant(b)) => {
-            a.value == b.value && a.ty.node.node_id == b.ty.node.node_id
-        }
-        (Value::AnonArray(a), Value::AnonArray(b)) => equal_lists(a.iter(), b.iter()),
-        (Value::Array(a), Value::Array(b)) => {
-            a.ty.node.node_id == b.ty.node.node_id
-                && equal_lists(a.anon_array.iter(), b.anon_array.iter())
-        }
-        (Value::AnonStruct(a), Value::AnonStruct(b)) => equal_members(a, b),
-        (Value::Struct(a), Value::Struct(b)) => {
-            a.ty.node.node_id == b.ty.node.node_id && equal_members(&a.anon_struct, &b.anon_struct)
-        }
+        (Value::EnumConstant(a), Value::EnumConstant(b)) => equal_enum_constants(a, b),
+        (Value::AnonArray(a), Value::AnonArray(b)) => equal_anon_arrays(a, b),
+        (Value::Array(a), Value::Array(b)) => equal_arrays(a, b),
+        (Value::AnonStruct(a), Value::AnonStruct(b)) => equal_anon_structs(a, b),
+        (Value::Struct(a), Value::Struct(b)) => equal_structs(a, b),
         _ => false,
     }
 }
 
-fn equal_lists<'v>(
-    a: impl ExactSizeIterator<Item = &'v Value>,
-    b: impl ExactSizeIterator<Item = &'v Value>,
-) -> bool {
-    a.len() == b.len() && a.zip(b).all(|(a, b)| equal(a, b))
+fn equal_options<T>(a: &Option<T>, b: &Option<T>, equal: impl Fn(&T, &T) -> bool) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => equal(a, b),
+        (None, None) => true,
+        _ => false,
+    }
 }
 
-fn equal_members(
-    a: &fpp_analysis::semantics::AnonStructValue,
-    b: &fpp_analysis::semantics::AnonStructValue,
-) -> bool {
+fn equal_enum_constants(a: &EnumConstantValue, b: &EnumConstantValue) -> bool {
+    a.value == b.value && equal_enum_types(&a.ty, &b.ty)
+}
+
+fn equal_anon_arrays(a: &AnonArrayValue, b: &AnonArrayValue) -> bool {
+    a.elements.len() == b.elements.len()
+        && a.iter().zip(b.iter()).all(|(a, b)| equal(a, b))
+        && equal_options(&a.scalar, &b.scalar, |a, b| equal(a, b))
+}
+
+fn equal_arrays(a: &ArrayValue, b: &ArrayValue) -> bool {
+    equal_anon_arrays(&a.anon_array, &b.anon_array) && equal_array_types(&a.ty, &b.ty)
+}
+
+fn equal_anon_structs(a: &AnonStructValue, b: &AnonStructValue) -> bool {
     a.members.len() == b.members.len()
         && a.members
             .iter()
             .all(|(name, v)| b.members.get(name).is_some_and(|w| equal(v, w)))
+}
+
+fn equal_structs(a: &StructValue, b: &StructValue) -> bool {
+    equal_anon_structs(&a.anon_struct, &b.anon_struct) && equal_struct_types(&a.ty, &b.ty)
+}
+
+fn equal_enum_types(a: &EnumType, b: &EnumType) -> bool {
+    a.node.node_id == b.node.node_id
+        && a.rep_type == b.rep_type
+        && equal_options(&a.default, &b.default, equal_enum_constants)
+}
+
+// The format of an array and the formats of the members of a struct follow
+// from the definition, so two types of the same definition can only differ
+// in whether they have been computed yet.
+fn equal_array_types(a: &ArrayType, b: &ArrayType) -> bool {
+    a.node.node_id == b.node.node_id
+        && a.anon_array.size == b.anon_array.size
+        && equal_types(&a.anon_array.elt_type, &b.anon_array.elt_type)
+        && equal_options(&a.default, &b.default, equal_arrays)
+        && a.format.is_some() == b.format.is_some()
+}
+
+fn equal_struct_types(a: &StructType, b: &StructType) -> bool {
+    a.node.node_id == b.node.node_id
+        && equal_anon_struct_types(&a.anon_struct, &b.anon_struct)
+        && equal_options(&a.default, &b.default, equal_structs)
+        && a.sizes == b.sizes
+        && a.formats.len() == b.formats.len()
+        && a.formats.keys().all(|name| b.formats.contains_key(name))
+}
+
+fn equal_anon_struct_types(a: &AnonStructType, b: &AnonStructType) -> bool {
+    a.members.len() == b.members.len()
+        && a.members
+            .iter()
+            .all(|(name, t)| b.get_member(name).is_some_and(|u| equal_types(t, u)))
+}
+
+fn equal_types(a: &FppType, b: &FppType) -> bool {
+    match (a, b) {
+        (FppType::PrimitiveInt(a), FppType::PrimitiveInt(b)) => a == b,
+        (FppType::Float(a), FppType::Float(b)) => a == b,
+        (FppType::String(a), FppType::String(b)) => a == b,
+        (FppType::Boolean, FppType::Boolean) | (FppType::Integer, FppType::Integer) => true,
+        (FppType::Abs(a), FppType::Abs(b)) => a.node.node_id == b.node.node_id,
+        (FppType::Alias(a), FppType::Alias(b)) => {
+            a.node.node_id == b.node.node_id && equal_types(&a.alias_type, &b.alias_type)
+        }
+        (FppType::Array(a), FppType::Array(b)) => equal_array_types(a, b),
+        (FppType::AnonArray(a), FppType::AnonArray(b)) => {
+            a.size == b.size && equal_types(&a.elt_type, &b.elt_type)
+        }
+        (FppType::Enum(a), FppType::Enum(b)) => equal_enum_types(a, b),
+        (FppType::Struct(a), FppType::Struct(b)) => equal_struct_types(a, b),
+        (FppType::AnonStruct(a), FppType::AnonStruct(b)) => equal_anon_struct_types(a, b),
+        _ => false,
+    }
 }
