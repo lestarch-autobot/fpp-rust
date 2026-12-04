@@ -60,7 +60,11 @@ impl<'a> EnumCppWriter<'a> {
             .constants
             .iter()
             .map(|constant| match &s.a.value_map[&constant.id()] {
-                Value::EnumConstant(v) => v.value.clone(),
+                Value::EnumConstant(v) => {
+                    let value = i128::try_from(&v.value.1)
+                        .expect("an enum constant is in the range of its representation type");
+                    (v.value.0.clone(), value)
+                }
                 _ => panic!("internal error: the value of an enum constant is an enum constant"),
             })
             .collect();

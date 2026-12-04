@@ -6,6 +6,7 @@
 //! [`Json::print`] behave like `Json.deepMerge` and `Printer.spaces2`.
 
 use crate::number::JsonNumber;
+use num_bigint::BigInt;
 
 /// A JSON value.
 #[derive(Clone, Debug, PartialEq)]
@@ -41,7 +42,7 @@ impl Json {
     }
 
     /// An integer value.
-    pub fn int(value: impl Into<i128>) -> Json {
+    pub fn int(value: impl Into<BigInt>) -> Json {
         Json::Number(JsonNumber::Integer(value.into()))
     }
 

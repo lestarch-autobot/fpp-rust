@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.16
+constant w = v + 1
+               ^
+error: cannot compute common type of { alpha: { q: Integer, r: string, zz: F64 }, b_2: { q: Integer, r: string, zz: F64 }, Kq: { q: Integer, r: string, zz: F64 }, zeta: { q: Integer, r: string, zz: F64 }, m1: { q: Integer, r: string, zz: F64 } } and Integer

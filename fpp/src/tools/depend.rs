@@ -78,13 +78,8 @@ fn run(matches: &Matches) -> ToolResult {
     if let Some(file) = matches.value("framework") {
         // Not sorted alphabetically: the dependencies are in link order
         let dependencies = compute_framework_dependencies(&tul);
-        write_file(
-            &dependencies
-                .iter()
-                .map(|d| format!("{d}\n"))
-                .collect::<String>(),
-            file,
-        )?;
+        let text: String = dependencies.iter().map(|d| format!("{d}\n")).collect();
+        ignore_write_error(write_file(&text, file));
     }
     let generated = matches.value("generated");
     let unit_test = matches.value("unit-test");
@@ -92,12 +87,12 @@ fn run(matches: &Matches) -> ToolResult {
         let tul = expand_syntax(&mut a, tul)?;
         if let Some(file) = generated {
             let files = generated_files(Mode::Autocode, &tul).map_err(|_| ToolError::Reported)?;
-            write_sorted(files, file)?;
+            ignore_write_error(write_sorted(files, file));
         }
         if let Some(file) = unit_test {
             let mode = Mode::UnitTest(TestHelperMode::new(matches.flag("auto-test-helpers")));
             let files = generated_files(mode, &tul).map_err(|_| ToolError::Reported)?;
-            write_sorted(files, file)?;
+            ignore_write_error(write_sorted(files, file));
         }
     }
     if let Some(file) = matches.value("included") {
@@ -125,6 +120,11 @@ fn expand_syntax(a: &mut Analysis, mut tul: Vec<TransUnit>) -> Result<Vec<TransU
     tul.truncate(input_len);
     Ok(tul)
 }
+
+/// The reference drops the result of writing the files of the options `-f`,
+/// `-g` and `-u` (it yields the result instead of binding it), so a file
+/// that cannot be written is not an error for them.
+fn ignore_write_error(_result: ToolResult) {}
 
 /// Write `lines` to the file named `file_name`, sorted, one per line.
 fn write_sorted(lines: impl IntoIterator<Item = String>, file_name: &str) -> ToolResult {

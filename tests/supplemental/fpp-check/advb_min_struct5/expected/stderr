@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.27
+array A = [1] U32 default v
+                          ^
+error: cannot convert { alpha: Integer, b_2: Integer, Kq: Integer, zeta: Integer, m1: Integer } to array A

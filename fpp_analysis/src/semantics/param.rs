@@ -65,8 +65,8 @@ impl Param {
             Some(default) => compute_default_value(default)?,
             None => None,
         };
-        let set_opcode_opt = a.get_nonnegative_big_int_value_opt(&node.set_opcode)?;
-        let save_opcode_opt = a.get_nonnegative_big_int_value_opt(&node.save_opcode)?;
+        let set_opcode_opt = a.get_nonnegative_model_int_value_opt(&node.set_opcode)?;
+        let save_opcode_opt = a.get_nonnegative_model_int_value_opt(&node.save_opcode)?;
         a.check_displayable_type(
             node.type_name.node_id,
             node.type_name.span(),

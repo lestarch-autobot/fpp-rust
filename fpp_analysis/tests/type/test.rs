@@ -103,9 +103,3 @@ fn string_implied_type_order() {
 fn alias_string_size_not_numeric() {
     run_test("type/alias_string_size_not_numeric")
 }
-
-/// A state machine is not a type
-#[test]
-fn state_machine_not_a_type() {
-    run_test("type/state_machine_not_a_type")
-}

@@ -42,3 +42,22 @@ pub fn build_type(model: &Py<Model>, py: Python<'_>, ty: Arc<SemType>) -> PyResu
 pub(crate) fn register(_m: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
+
+/// An arbitrary-precision integer of the analysis, returned as a Python `int`.
+pub struct BigIntValue(pub num_bigint::BigInt);
+
+impl<'py> pyo3::IntoPyObject<'py> for BigIntValue {
+    type Target = pyo3::types::PyInt;
+    type Output = pyo3::Bound<'py, pyo3::types::PyInt>;
+    type Error = pyo3::PyErr;
+
+    fn into_pyobject(self, py: pyo3::Python<'py>) -> Result<Self::Output, Self::Error> {
+        self.0.into_pyobject(py)
+    }
+}
+
+impl pyo3_stub_gen::PyStubType for BigIntValue {
+    fn type_output() -> pyo3_stub_gen::TypeInfo {
+        pyo3_stub_gen::TypeInfo::builtin("int")
+    }
+}

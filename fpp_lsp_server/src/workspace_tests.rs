@@ -765,7 +765,7 @@ module M {
         .get_group(NameGroup::Value)
         .get("E")
         .expect("constant `E` should be in module `M`'s scope");
-    assert_eq!(analysis.get_int_value(e.node()), Some(6));
+    assert_eq!(analysis.get_big_int_value(e.node()), Some(6.into()));
     assert!(
         m.get_group(NameGroup::Type).get("Arrs").is_some(),
         "array `Arrs` should be in module `M`'s scope"

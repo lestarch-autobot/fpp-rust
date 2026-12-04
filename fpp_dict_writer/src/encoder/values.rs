@@ -10,8 +10,8 @@ impl DictionaryJsonEncoder<'_> {
     /// qualified name, not as its numeric value.
     pub(super) fn value_as_json(&self, value: &Value) -> Json {
         match value {
-            Value::PrimitiveInteger(v) => Json::int(v.value),
-            Value::Integer(v) => Json::int(v.0),
+            Value::PrimitiveInteger(v) => Json::int(v.value.clone()),
+            Value::Integer(v) => Json::int(v.0.clone()),
             Value::Float(v) => Json::double(v.value),
             Value::Boolean(v) => Json::Bool(v.0),
             Value::String(v) => Json::string(&v.0),

@@ -6,15 +6,17 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::passes::FinalizeTypeDefs;
 use crate::semantics::{
     AliasType, AnonArrayValue, AnonStructValue, ArrayType, ArrayValue, BooleanValue,
-    EnumConstantValue, EnumType, FloatValue, IntegerValue, QualifiedName, SerializedSize,
-    SerializedSizeError, StringValue, StructType, StructValue, Symbol, SymbolInterface, Type,
-    TypeVisitor, Value,
+    EnumConstantValue, EnumType, FloatValue, IntegerValue, PrimitiveIntegerValue, QualifiedName,
+    SerializedSize, SerializedSizeError, StringValue, StructType, StructValue, Symbol,
+    SymbolInterface, Type, TypeVisitor, Value,
 };
 use fpp_ast::{
     Binop, DefConstant, DefEnum, DefEnumConstant, Expr, ExprKind, Ident, Node, StructExprMember,
     TransUnit, TypeName, Visitable, Visitor,
 };
 use fpp_core::{Span, Spanned};
+use num_bigint::BigInt;
+use num_traits::{Signed, ToPrimitive};
 use rustc_hash::FxHashMap as HashMap;
 use std::ops::{ControlFlow, Deref};
 use std::sync::Arc;
@@ -140,12 +142,12 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
             a: &Analysis,
             constants: &[DefEnumConstant],
         ) -> SemanticResult {
-            let mut values: HashMap<i128, Span> = HashMap::default();
+            let mut values: HashMap<&BigInt, Span> = HashMap::default();
             for constant in constants {
                 // A constant with no value failed to evaluate
                 if let Some(Value::EnumConstant(EnumConstantValue { value, .. })) =
                     a.value_map.get(&constant.node_id)
-                    && let Some(prev_loc) = values.insert(value.1, constant.span())
+                    && let Some(prev_loc) = values.insert(&value.1, constant.span())
                 {
                     return Err(SemanticError::DuplicateEnumValue {
                         value: value.1.to_string(),
@@ -312,46 +314,54 @@ impl<'ast> EvalConstantExprs<'ast> {
             _ => return ControlFlow::Continue(()),
         };
 
-        // The index is converted to Integer (spec, Array Subscript Expressions)
-        let index = match a
-            .value_map
-            .get(&e2.node_id)
-            .and_then(|v| v.convert(&Arc::new(Type::Integer)))
-        {
-            Some(Value::Integer(IntegerValue(index))) => index,
-            _ => return ControlFlow::Continue(()),
+        // The type of the index is convertible to Integer (spec, Array
+        // Subscript Expressions), so its value may be a float. The reference
+        // fails with an internal error then; here it is an error at the index.
+        let index = match a.value_map.get(&e2.node_id) {
+            Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }))
+            | Some(Value::Integer(IntegerValue(value))) => value,
+            Some(_) => {
+                SemanticError::InvalidType {
+                    loc: e2.span(),
+                    msg: "type of index should be an integer type".to_string(),
+                    notes: vec![],
+                }
+                .emit();
+                return ControlFlow::Break(());
+            }
+            None => return ControlFlow::Continue(()),
         };
 
         // Check if the index is in bounds
         // If the size of the array is not yet known, then we can check only the
         // lower bound here
-        if index < 0 {
-            SemanticError::InvalidIntValue {
-                loc: e2.span(),
-                v: Some(index),
-                msg: "value may not be negative".to_string(),
+        let v = match (&anon_array.scalar, index.to_usize()) {
+            _ if index.is_negative() => {
+                SemanticError::InvalidIntValue {
+                    loc: e2.span(),
+                    v: Some(index.clone()),
+                    msg: "value may not be negative".to_string(),
+                }
+                .emit();
+                return ControlFlow::Break(());
             }
-            .emit();
-            return ControlFlow::Break(());
-        } else if anon_array.scalar.is_none() && index >= anon_array.elements.len() as i128 {
-            // Compare in i128: narrowing the index to usize first would
-            // accept any index congruent to an in-bounds one modulo the
-            // pointer width.
-            SemanticError::InvalidIntValue {
-                loc: e2.span(),
-                v: Some(index),
-                msg: format!(
-                    "index value is not in the range [0, {}]",
-                    anon_array.elements.len().saturating_sub(1)
-                ),
+            (Some(scalar), _) => scalar.deref().clone(),
+            (None, Some(index)) if index < anon_array.len() => anon_array
+                .get(index)
+                .expect("the index is in bounds")
+                .clone(),
+            (None, _) => {
+                SemanticError::InvalidIntValue {
+                    loc: e2.span(),
+                    v: Some(index.clone()),
+                    msg: format!(
+                        "index value is not in the range [0, {}]",
+                        anon_array.len().saturating_sub(1)
+                    ),
+                }
+                .emit();
+                return ControlFlow::Break(());
             }
-            .emit();
-            return ControlFlow::Break(());
-        }
-
-        let v = match &anon_array.scalar {
-            Some(scalar) => scalar.deref().clone(),
-            None => anon_array.get(index as usize).expect("in bounds").clone(),
         };
         a.assign_value(node.node_id, v);
         ControlFlow::Continue(())
@@ -370,14 +380,14 @@ impl<'ast> EvalConstantExprs<'ast> {
         if !a.value_map.contains_key(&e1.node_id) || !a.value_map.contains_key(&e2.node_id) {
             return ControlFlow::Continue(());
         }
-        let (id1, id2, loc) = (e1.node_id, e2.node_id, node.span());
+        let (id1, id2) = (e1.node_id, e2.node_id);
         let v = match op {
-            Binop::Add => a.add(id1, id2, loc),
-            Binop::Div => a.div(id1, id2, loc),
-            Binop::Mul => a.mul(id1, id2, loc),
-            Binop::Sub => a.sub(id1, id2, loc),
-            Binop::LShift => a.lshift(id1, id2, loc),
-            Binop::RShift => a.rshift(id1, id2, loc),
+            Binop::Add => a.add(id1, id2),
+            Binop::Div => a.div(id1, id2),
+            Binop::Mul => a.mul(id1, id2),
+            Binop::Sub => a.sub(id1, id2),
+            Binop::LShift => a.lshift(id1, id2),
+            Binop::RShift => a.rshift(id1, id2),
         };
         Self::assign_value_result(a, node, v)
     }
@@ -409,40 +419,18 @@ impl<'ast> EvalConstantExprs<'ast> {
         ControlFlow::Continue(())
     }
 
-    /// Integer values are `i128`, so a literal that does not fit is an error
     fn expr_literal_int_node(
         &self,
         a: &mut Analysis,
         node: &'ast Expr,
         value: &str,
     ) -> ControlFlow<()> {
-        let int_value = if let Some(hex) = value.strip_prefix("0x") {
-            match i128::from_str_radix(hex, 16) {
-                Ok(v) => v,
-                Err(err) => {
-                    SemanticError::InvalidIntValue {
-                        loc: node.span(),
-                        v: None,
-                        msg: format!("failed to parse hexadecimal integral value: {}", err),
-                    }
-                    .emit();
-                    return ControlFlow::Break(());
-                }
-            }
-        } else {
-            match value.parse() {
-                Ok(v) => v,
-                Err(err) => {
-                    SemanticError::InvalidIntValue {
-                        loc: node.span(),
-                        v: None,
-                        msg: format!("failed to parse integral value: {}", err),
-                    }
-                    .emit();
-                    return ControlFlow::Break(());
-                }
-            }
+        let (digits, radix) = match value.strip_prefix("0x").or(value.strip_prefix("0X")) {
+            Some(hex) => (hex, 16),
+            None => (value, 10),
         };
+        let int_value = BigInt::parse_bytes(digits.as_bytes(), radix)
+            .expect("the lexer accepts only well-formed integer literals");
         a.assign_value(node.node_id, Value::Integer(IntegerValue(int_value)));
         ControlFlow::Continue(())
     }
@@ -494,7 +482,7 @@ impl<'ast> EvalConstantExprs<'ast> {
         // Use the finalized type to compute the size
         match SerializedSize.ty(a, &t_fin) {
             Ok(size) => {
-                a.assign_value(node.node_id, Value::Integer(IntegerValue(size)));
+                a.assign_value(node.node_id, Value::Integer(IntegerValue(size.into())));
             }
             // The size is unknown here; a type whose size is never
             // knowable is reported by `CheckExprTypes`
@@ -541,7 +529,7 @@ impl<'ast> EvalConstantExprs<'ast> {
         if !a.value_map.contains_key(&e.node_id) {
             return ControlFlow::Continue(());
         }
-        let v = a.neg(e.node_id, node.span());
+        let v = a.neg(e.node_id);
         Self::assign_value_result(a, node, v)
     }
 

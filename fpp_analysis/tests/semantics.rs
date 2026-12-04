@@ -11,7 +11,6 @@ use fpp_analysis::semantics::{
 use fpp_analysis::{Analysis, CheckSemantics};
 use fpp_ast::{QueueFull, TlmChannelLimitKind, TlmChannelUpdate};
 use fpp_core::{SourceFile, Spanned};
-use std::sync::Arc;
 
 /// Analyze a source string and hand the analysis to `f`. Panics if the input
 /// produced any diagnostic.
@@ -99,7 +98,7 @@ passive component C {{
             .low_limits
             .get(&TlmChannelLimitKind::Red)
             .expect("a red low limit");
-        assert!(matches!(red_low, Value::Integer(v) if v.0 == 1));
+        assert!(matches!(red_low, Value::Integer(v) if v.0 == 1.into()));
         assert!(
             channel
                 .low_limits
@@ -110,7 +109,7 @@ passive component C {{
             .high_limits
             .get(&TlmChannelLimitKind::Red)
             .expect("a red high limit");
-        assert!(matches!(red_high, Value::Integer(v) if v.0 == 10));
+        assert!(matches!(red_high, Value::Integer(v) if v.0 == 10.into()));
 
         assert!(component.tlm_channel_name_map.contains_key("T"));
     });
@@ -196,7 +195,7 @@ passive component C {{
             Type::PrimitiveInt(fpp_ast::IntegerKind::U32)
         ));
         assert!(
-            matches!(p.default.as_ref(), Some(Value::PrimitiveInteger(v)) if v.value == 7),
+            matches!(p.default.as_ref(), Some(Value::PrimitiveInteger(v)) if v.value == 7.into()),
             "default value is the converted parameter value, got {:?}",
             p.default
         );
@@ -416,7 +415,7 @@ struct S { x: T }
         match array.as_ref() {
             Type::Array(array_ty) => {
                 let default = array_ty.default.as_ref().expect("an array default value");
-                assert_eq!(default.anon_array.elements.len(), 2);
+                assert_eq!(default.anon_array.len(), 2);
                 // Every element is the abstract type's own opaque default, and
                 // the repeated element is stored once
                 assert!(
@@ -425,10 +424,7 @@ struct S { x: T }
                         .iter()
                         .all(|e| matches!(e, Value::AbsType(_)))
                 );
-                assert!(Arc::ptr_eq(
-                    &default.anon_array.elements[0],
-                    &default.anon_array.elements[1]
-                ));
+                assert!(default.anon_array.repeated_element().is_some());
                 // The default value names the array type it belongs to.
                 assert_eq!(Some(default.ty.node.node_id), array.def_node_id());
             }
@@ -463,28 +459,21 @@ fn nested_array_default_shares_its_repeated_element() {
             .as_ref()
             .expect("an array default")
             .anon_array;
-        assert_eq!(default.elements.len(), N);
+        assert_eq!(default.len(), N);
 
-        // Every element of Outer's default is the one shared Inner default ...
-        let first = &default.elements[0];
-        assert!(
-            default.elements.iter().all(|e| Arc::ptr_eq(e, first)),
-            "Outer's default does not share its repeated element"
-        );
+        // Outer's default stores the one Inner default ...
+        let first = default
+            .repeated_element()
+            .expect("Outer's default does not share its repeated element");
 
-        // ... which shares its own repeated U8 zero in turn, so the whole
-        // default holds 2N references to 2 distinct values
-        let Value::Array(inner) = first.as_ref() else {
+        // ... which stores its own repeated U8 zero in turn, so the whole
+        // default holds 2 values
+        let Value::Array(inner) = first else {
             panic!("expected an array element, got {first:?}");
         };
-        assert_eq!(inner.anon_array.elements.len(), N);
-        let inner_first = &inner.anon_array.elements[0];
+        assert_eq!(inner.anon_array.len(), N);
         assert!(
-            inner
-                .anon_array
-                .elements
-                .iter()
-                .all(|e| Arc::ptr_eq(e, inner_first)),
+            inner.anon_array.repeated_element().is_some(),
             "Inner's default does not share its repeated element"
         );
         assert!(inner.anon_array.iter().all(|e| e.to_string() == "0: U8"));
@@ -526,13 +515,13 @@ array Big = [1] I64 default [1.0e18]
 
         assert!(
             matches!(element_of("Wide"), Value::PrimitiveInteger(v)
-                if v.value == 2147483647 && v.kind == fpp_ast::IntegerKind::I32),
+                if v.value == 2147483647.into() && v.kind == fpp_ast::IntegerKind::I32),
             "got {:?}",
             element_of("Wide")
         );
         assert!(
             matches!(element_of("Big"), Value::PrimitiveInteger(v)
-                if v.value == 2147483647 && v.kind == fpp_ast::IntegerKind::I64),
+                if v.value == 2147483647.into() && v.kind == fpp_ast::IntegerKind::I64),
             "got {:?}",
             element_of("Big")
         );
@@ -566,11 +555,11 @@ enum F { A = 1, B = 4, C = 5 } default B
                     match name.as_str() {
                         "E" => {
                             assert_eq!(member, "A");
-                            assert_eq!(*value, 0);
+                            assert_eq!(*value, 0.into());
                         }
                         "F" => {
                             assert_eq!(member, "B");
-                            assert_eq!(*value, 4);
+                            assert_eq!(*value, 4.into());
                         }
                         other => panic!("unexpected enum {other}"),
                     }
@@ -615,10 +604,10 @@ passive component C {{
         };
         assert_eq!(default.anon_struct.members.len(), 2);
         assert!(
-            matches!(default.anon_struct.members.get("x"), Some(Value::PrimitiveInteger(v)) if v.value == 5)
+            matches!(default.anon_struct.members.get("x"), Some(Value::PrimitiveInteger(v)) if v.value == 5.into())
         );
         assert!(
-            matches!(default.anon_struct.members.get("y"), Some(Value::PrimitiveInteger(v)) if v.value == 0)
+            matches!(default.anon_struct.members.get("y"), Some(Value::PrimitiveInteger(v)) if v.value == 0.into())
         );
 
         // Converting a partial struct value to the struct type fills the missing
@@ -632,8 +621,12 @@ passive component C {{
             Value::Struct(v) => &v.anon_struct.members,
             other => panic!("expected a struct value, got {other:?}"),
         };
-        assert!(matches!(members.get("x"), Some(Value::PrimitiveInteger(v)) if v.value == 0));
-        assert!(matches!(members.get("y"), Some(Value::PrimitiveInteger(v)) if v.value == 1));
+        assert!(
+            matches!(members.get("x"), Some(Value::PrimitiveInteger(v)) if v.value == 0.into())
+        );
+        assert!(
+            matches!(members.get("y"), Some(Value::PrimitiveInteger(v)) if v.value == 1.into())
+        );
     });
 }
 
@@ -680,18 +673,18 @@ constant plainInteger = 1 << 2
         // U8 (the representation type of `E`) survives a U16 shift amount
         assert!(
             matches!(value_of("kindPreserved"), Value::PrimitiveInteger(v)
-                if v.value == 12 && v.kind == fpp_ast::IntegerKind::U8),
+                if v.value == 12.into() && v.kind == fpp_ast::IntegerKind::U8),
             "got {:?}",
             value_of("kindPreserved")
         );
         // An unsized shift amount drops the kind
         assert!(
-            matches!(value_of("kindDropped"), Value::Integer(v) if v.0 == 12),
+            matches!(value_of("kindDropped"), Value::Integer(v) if v.0 == 12.into()),
             "got {:?}",
             value_of("kindDropped")
         );
         assert!(
-            matches!(value_of("plainInteger"), Value::Integer(v) if v.0 == 4),
+            matches!(value_of("plainInteger"), Value::Integer(v) if v.0 == 4.into()),
             "got {:?}",
             value_of("plainInteger")
         );
@@ -724,7 +717,8 @@ constant FW_FIXED_LENGTH_STRING_SIZE = 256
                     _ => None,
                 })
                 .unwrap_or_else(|| panic!("the constant {name}"));
-            a.get_int_value(def.node_id)
+            a.get_big_int_value(def.node_id)
+                .and_then(|v| i128::try_from(v).ok())
                 .unwrap_or_else(|| panic!("a value for {name}"))
         };
 

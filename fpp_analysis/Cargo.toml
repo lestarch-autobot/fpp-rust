@@ -9,7 +9,11 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
 fpp_ast = { path = "../fpp_ast", version = "=0.0.0" }
+fpp_codegen = { path = "../fpp_codegen", version = "=0.0.0" }
 fpp_core = { path = "../fpp_core", version = "=0.0.0" }
 fpp_util = { path = "../fpp_util", version = "=0.0.0" }
 fpp_macros = { path = "../fpp_macros", version = "=0.0.0" }

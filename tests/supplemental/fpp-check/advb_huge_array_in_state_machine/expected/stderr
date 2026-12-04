@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.43
+state machine SM { array A = [0x7FFFFFFF] T }
+                                          ^
+error: symbol T is not defined
+note: looking for a type here

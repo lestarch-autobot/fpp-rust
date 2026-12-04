@@ -72,12 +72,6 @@ fn shift_wide_amount_negative_error() {
     run_test("numeric_shift/shift_wide_amount_negative_error")
 }
 
-/// A shift result past the 128-bit integer range is an error
-#[test]
-fn shift_overflow_error() {
-    run_test("numeric_shift/shift_overflow_error")
-}
-
 /// Shifts of enum constants
 #[test]
 fn shift_enum_ok() {

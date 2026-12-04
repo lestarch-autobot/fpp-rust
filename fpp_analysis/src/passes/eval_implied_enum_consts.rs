@@ -41,11 +41,8 @@ impl<'ast> Visitor<'ast> for EvalImpliedEnumConsts {
                     // already reported
                     _ => return ControlFlow::Continue(()),
                 };
-                let value = EnumConstantValue::new(
-                    constant.name.data.clone(),
-                    int_value as i128,
-                    enum_type,
-                );
+                let value =
+                    EnumConstantValue::new(constant.name.data.clone(), int_value.into(), enum_type);
                 a.assign_value(constant.node_id, Value::EnumConstant(value));
             }
         } else if num_exprs != constants.len() {

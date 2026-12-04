@@ -36,6 +36,8 @@ pub use defs::*;
 // The single surviving hand-build: the `Type` union is `custom_build`, so the
 // generated `type_ref` calls `crate::sem::build_type`.
 pub use hand::build_type;
+// The Python `int` that an arbitrary-precision integer converts to.
+pub use hand::BigIntValue;
 
 /// Register every generated + hand-authored semantic pyclass with the module.
 pub fn register(m: &::pyo3::Bound<'_, ::pyo3::types::PyModule>) -> ::pyo3::PyResult<()> {

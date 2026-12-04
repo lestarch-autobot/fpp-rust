@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/m.fpp:2.12
+array A = [a] U32
+           ^
+error: invalid integer value 340282366920938463463374607431768211455
+value out of range

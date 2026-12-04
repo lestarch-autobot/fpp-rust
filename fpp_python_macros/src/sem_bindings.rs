@@ -268,6 +268,8 @@ fn rewrap_subclass<'a>(reg: &'a Registry, name: &str, variant: &Ident) -> &'a Id
 enum Shape {
     Bool,
     I128,
+    /// An arbitrary-precision integer (`num_bigint::BigInt`) → a Python `int`.
+    BigInt,
     F64,
     Usize,
     Str,
@@ -418,6 +420,7 @@ impl Shape {
         match self {
             Shape::Bool => quote!(bool),
             Shape::I128 => quote!(i128),
+            Shape::BigInt => quote!(crate::sem::BigIntValue),
             Shape::F64 => quote!(f64),
             Shape::Usize => quote!(i128),
             Shape::Str => quote!(String),
@@ -475,6 +478,7 @@ impl Shape {
     ) -> TokenStream {
         match self {
             Shape::Bool | Shape::I128 | Shape::F64 => quote!(*#vref),
+            Shape::BigInt => quote!(crate::sem::BigIntValue(::num_bigint::BigInt::clone(#vref))),
             Shape::Usize => quote!((*#vref as i128)),
             Shape::Str => quote!((#vref).to_string()),
             Shape::Node => quote!(#data.ids.get(#vref).copied().unwrap_or(0)),
@@ -1097,6 +1101,7 @@ impl Parse for Shape {
         Ok(match s.as_str() {
             "bool" => Shape::Bool,
             "i128" => Shape::I128,
+            "bigint" => Shape::BigInt,
             "f64" => Shape::F64,
             // Any narrower integer is widened to a Python int via `as i128`.
             "usize" | "isize" | "u8" | "u16" | "u32" | "u64" | "i8" | "i16" | "i32" | "i64" => {

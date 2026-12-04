@@ -329,8 +329,9 @@ error: cannot convert [2] Integer to array B
   the same diagnostics.
 - Where the reference iterates over an unordered Scala `Map`, the order of the
   Scala standard library decides which error comes first.
-  `fpp_analysis::scala_collections` reproduces that order where it is
-  observable.
+  `fpp_codegen::scala_collections` reproduces that order where it is
+  observable; the analysis uses it too, so there is one port of the Scala
+  hashes.
 
 ## Analysis API for the tools and generators
 
@@ -350,8 +351,15 @@ The dependency analysis fills the fields `input_file_set`, `level`,
 `dependency_file_set`, `direct_dependency_file_set`,
 `missing_dependency_file_set`, `include_dictionary_deps` and
 `dependency_tu_map` of `Analysis`; `Analysis::included_file_set()` is the
-set of included files. These fields were added by unit B; no existing public
-item of `fpp_analysis` changed its signature.
+set of included files. These fields were added by unit B.
+
+**Breaking change (review of unit B).** Integer values are arbitrary
+precision: `IntegerValue`, `PrimitiveIntegerValue::value`, the value of an
+`EnumConstantValue` and `Analysis::get_big_int_value` hold a
+`num_bigint::BigInt` instead of an `i128`. The accessors that return the
+`i128` of the semantic model are named `get_*model_int_value*`. An
+`AnonArrayValue` no longer exposes a vector: use `len`, `iter`, `get` and
+`repeated_element`, because a default value is one element and a count.
 
 Names of generated files: `fpp_cpp_writer::computed_names`
 (`ComputeGeneratedFiles`, `ComputeCppFiles` and the file-name functions of

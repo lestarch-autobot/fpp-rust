@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/constant/array_index_float_error.fpp:3:16
+  |
+3 | constant c = a[1.5]
+  |                ^^^ type of index should be an integer type
+
