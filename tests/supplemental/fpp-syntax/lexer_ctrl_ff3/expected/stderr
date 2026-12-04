@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/lexer_ctrl_ff3.fpp:4.0
+constant c
+^
+error: unexpected token

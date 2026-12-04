@@ -376,7 +376,7 @@ fn invalid_tokens() {
 
 #[test]
 fn unclosed_strings() {
-    let content = "\"abc\n    \"\n\"de\\\nf\"";
+    let content = "\"abc\n    \"\n\"de\\";
     let (tokens, _) = lex_with_errors(content);
     assert_eq!(
         tokens,
@@ -387,9 +387,6 @@ fn unclosed_strings() {
             TokenStr("\"", LiteralString),
             TokenStr("\n", Eol),
             TokenStr("\"de\\", LiteralString),
-            TokenStr("\n", Eol),
-            TokenStr("f", Identifier),
-            TokenStr("\"", LiteralString),
         ]
     );
     assert_eq!(
@@ -398,7 +395,6 @@ fn unclosed_strings() {
             ("\"abc", "missing string double quote closure"),
             ("\"", "missing string double quote closure"),
             ("\"de\\", "missing string double quote closure"),
-            ("\"", "missing string double quote closure"),
         ])
     );
 
@@ -413,35 +409,89 @@ fn unclosed_strings() {
     );
 }
 
-/// The spec allows any character but a newline after a backslash in a
-/// single-line string literal
+/// As in the reference implementation, a backslash escapes any character of a
+/// single-line string literal, also a newline
 #[test]
-fn backslash_newline_in_string_is_unclosed() {
+fn backslash_newline_in_string_is_part_of_it() {
+    for content in ["\"ab\\\ncd\"", "\"ab\\\r\ncd\""] {
+        assert_eq!(lex(content), vec![TokenStr(content, LiteralString)]);
+    }
+}
+
+/// As in the reference implementation, a form feed is whitespace that does
+/// not join the spaces around it
+#[test]
+fn form_feed_is_whitespace() {
     assert_eq!(
-        errors("\"ab\\\ncd\""),
-        expected_errors(&[
-            ("\"ab\\", "missing string double quote closure"),
-            ("\"", "missing string double quote closure"),
-        ])
+        lex("a \u{c}\u{c} b"),
+        vec![
+            TokenStr("a", Identifier),
+            TokenStr(" ", Whitespace),
+            TokenStr("\u{c}", Whitespace),
+            TokenStr("\u{c}", Whitespace),
+            TokenStr(" ", Whitespace),
+            TokenStr("b", Identifier),
+        ]
     );
 }
 
-/// The spec allows no whitespace character other than the space
+/// As in the reference implementation, an end-of-input character ends the
+/// input: the text after it is whitespace
 #[test]
-fn form_feed_is_not_whitespace() {
+fn end_of_input_character_ends_the_input() {
     assert_eq!(
-        errors("a\u{c}b"),
-        expected_errors(&[("\u{c}", "unicode value 12, hex 0xc")])
+        lex("a\u{1a}b \"c"),
+        vec![
+            TokenStr("a", Identifier),
+            TokenStr("\u{1a}b \"c", Whitespace)
+        ]
+    );
+    assert_eq!(
+        lex("# c\u{1a} d\ne"),
+        vec![
+            TokenStr("# c", Comment),
+            TokenStr("\u{1a} d\ne", Whitespace)
+        ]
     );
 }
 
-/// An end-of-input character in the source is an invalid character
+/// An end-of-input character ends an annotation and an unclosed single-line
+/// string literal, and the input goes on after it
 #[test]
-fn substitute_character_is_invalid() {
+fn end_of_input_character_in_annotation_and_string() {
     assert_eq!(
-        errors("a\u{1a}b"),
-        expected_errors(&[("\u{1a}", "unicode value 26, hex 0x1a")])
+        lex("@ a\u{1a}b"),
+        vec![
+            TokenStr("@ a\u{1a}", PreAnnotation),
+            TokenStr("b", Identifier)
+        ]
     );
+    let content = "\"a\u{1a}b";
+    assert_eq!(
+        lex_with_errors(content).0,
+        vec![
+            TokenStr("\"a\u{1a}", LiteralString),
+            TokenStr("b", Identifier)
+        ]
+    );
+    assert_eq!(
+        errors(content),
+        expected_errors(&[("\"a", "missing string double quote closure")])
+    );
+    // A backslash escapes the character
+    assert_eq!(
+        lex("\"a\\\u{1a}b\""),
+        vec![TokenStr("\"a\\\u{1a}b\"", LiteralString)]
+    );
+}
+
+/// The characters Java takes as part of an identifier that are not in
+/// `XID_Continue`
+#[test]
+fn identifier_part_outside_xid_continue() {
+    for ch in ['\u{37a}', '\u{2e2f}', '\u{309b}', '\u{fe7e}'] {
+        assert!(crate::chars::is_identifier_part(ch), "{ch:?}");
+    }
 }
 
 #[test]

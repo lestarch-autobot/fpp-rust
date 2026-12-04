@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/review_a_ff.fpp:2.1
+
+^
+error: unexpected token

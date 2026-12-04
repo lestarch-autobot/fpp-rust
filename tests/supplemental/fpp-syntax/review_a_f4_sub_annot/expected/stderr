@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/review_a_f4_sub_annot.fpp:1.8
+@ pre more
+       ^
+error: module member expected

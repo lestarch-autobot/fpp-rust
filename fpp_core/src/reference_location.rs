@@ -71,39 +71,47 @@ impl SpanData {
     }
 }
 
-/// The position of the byte offset `start` of `content` as the JVM sees it:
-/// the one-based line and column, the text of the line, and the padding that
-/// puts a caret under the column. Lines end at `\n` only, so the text keeps a
-/// `\r`. A column is a UTF-16 code unit. The padding keeps tabs so that the
-/// caret lines up in a terminal.
+/// The characters that start a new line for the line counter of the
+/// reference lexer: a newline and a form feed
+const LINE_ENDS: [char; 2] = ['\n', '\u{c}'];
+
+/// The position of the byte offset `start` of `content` as the reference
+/// lexer sees it: the one-based line and column, the text of the line, and
+/// the padding that puts a caret under the column.
+///
+/// A column is a UTF-16 code unit. The padding keeps tabs so that the caret
+/// lines up in a terminal.
 ///
 /// A position on a `\n` is that of an end-of-line token. The reference lexer
 /// has already moved to the next line when it makes that token, so the
 /// position is column 0 of the line after the `\n`.
+///
+/// The line counter also counts form feeds, but the text of the line comes
+/// from splitting the content at `\n` only (the text keeps a `\r`). After a
+/// form feed, the reference therefore shows the text of a later line, or of
+/// the last one.
 fn position(content: &str, start: usize, is_low_surrogate: bool) -> (usize, usize, &str, String) {
-    if content[start..].starts_with('\n') {
-        let line_start = start + 1;
-        let line_end = content[line_start..]
-            .find('\n')
-            .map_or(content.len(), |i| line_start + i);
-        let line = content[..line_start].matches('\n').count() + 1;
-        return (line, 0, &content[line_start..line_end], String::new());
-    }
-    let line_start = content[..start].rfind('\n').map_or(0, |i| i + 1);
-    let line_end = content[start..]
-        .find('\n')
-        .map_or(content.len(), |i| start + i);
-    let line = content[..line_start].matches('\n').count() + 1;
-    let mut padding = String::new();
-    for c in content[line_start..start].chars() {
-        let unit = if c == '\t' { '\t' } else { ' ' };
-        padding.extend(std::iter::repeat_n(unit, c.len_utf16()));
-    }
-    if is_low_surrogate {
-        padding.push(' ');
-    }
-    let column = padding.chars().count() + 1;
-    (line, column, &content[line_start..line_end], padding)
+    let is_eol = content[start..].starts_with('\n');
+    let start = if is_eol { start + 1 } else { start };
+    let before = &content[..start];
+    let line_start = before.rfind(LINE_ENDS).map_or(0, |i| i + 1);
+    let line = before.matches(LINE_ENDS).count() + 1;
+    let column = if is_eol {
+        0
+    } else {
+        before[line_start..].encode_utf16().count() + 1 + usize::from(is_low_surrogate)
+    };
+    let text = content
+        .split('\n')
+        .nth(line - 1)
+        .or_else(|| content.split('\n').next_back())
+        .unwrap_or_default();
+    let padding = text
+        .encode_utf16()
+        .take(column.saturating_sub(1))
+        .map(|unit| if unit == u16::from(b'\t') { '\t' } else { ' ' })
+        .collect();
+    (line, column, text, padding)
 }
 
 #[cfg(test)]
@@ -137,6 +145,15 @@ mod tests {
         assert_eq!(position(content, 2, false), (2, 0, "", String::new()));
         assert_eq!(position(content, 3, false), (3, 0, "b", String::new()));
         assert_eq!(position(content, 5, false), (4, 0, "", String::new()));
+    }
+
+    #[test]
+    fn position_counts_form_feeds_as_lines() {
+        let content = "a\u{c}\u{c}bc\nd\n";
+        let (line, column, text, padding) = position(content, content.find('c').unwrap(), false);
+        assert_eq!((line, column, text, padding.as_str()), (3, 2, "", ""));
+        let (line, column, text, _) = position(content, content.find('d').unwrap(), false);
+        assert_eq!((line, column, text), (4, 1, ""));
     }
 
     #[test]

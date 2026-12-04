@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/lexer_ctrl_ff4.fpp:4.0
+
+^
+error: = expected

@@ -98,11 +98,12 @@ impl<'a> Cursor<'a> {
         loop {
             let token = self.tokens.pop_front()?;
             match token.kind {
-                // Skip whitespace (a line continuation is whitespace that ends the run)
+                // Skip whitespace (a line continuation or a form feed is
+                // whitespace that ends the run)
                 TokenKind::Eol => {
                     self.pos += token.len;
                 }
-                TokenKind::Whitespace if !self.content[self.pos..].starts_with('\\') => {
+                TokenKind::Whitespace if !self.content[self.pos..].starts_with(['\\', '\x0c']) => {
                     self.pos += token.len;
                 }
                 // Skip comments
@@ -357,11 +358,15 @@ fn string_lit_single_value(raw: &str) -> String {
     let mut chars = raw.chars();
     while let Some(ch) = chars.next() {
         match ch {
-            '\\' => {
-                if let Some(ch) = chars.next() {
-                    put_string_escape_char(&mut out, ch);
+            // The lexer reads an escaped CR LF pair as an escaped newline
+            '\\' => match chars.next() {
+                Some('\r') if chars.as_str().starts_with('\n') => {
+                    chars.next();
+                    put_string_escape_char(&mut out, '\n');
                 }
-            }
+                Some(ch) => put_string_escape_char(&mut out, ch),
+                None => {}
+            },
             _ => out.push(ch),
         }
     }
@@ -399,7 +404,8 @@ fn string_lit_multi_value(raw: &str, full_indent: u32) -> String {
                 out.push('\n');
                 skip = full_indent;
             }
-            '\n' => {
+            // An end-of-input character in the literal reads as a newline
+            '\n' | '\u{1a}' => {
                 out.push('\n');
                 skip = full_indent;
             }
@@ -577,6 +583,50 @@ mod test {
                 LiteralMultilineString { indent: 2 },
                 "abc\n  def\n".to_string()
             )]
+        );
+    }
+
+    #[test]
+    fn escaped_newline_in_single_line_string() {
+        assert_eq!(
+            lex_texts("\"ab\\\ncd\" \"ab\\\r\ncd\""),
+            vec![
+                (LiteralString, "ab\ncd".to_string()),
+                (LiteralString, "ab\ncd".to_string())
+            ]
+        );
+    }
+
+    #[test]
+    fn end_of_input_character() {
+        // It is a newline in a multi-line string literal, the end of an
+        // annotation, and the end of the input between tokens
+        assert_eq!(
+            lex_texts("\"\"\"\n  a\u{1a}  b\\\u{1a}\"\"\" @ c\u{1a}d\u{1a}e"),
+            vec![
+                (
+                    LiteralMultilineString { indent: 2 },
+                    "a\nb\u{1a}".to_string()
+                ),
+                (PreAnnotation, "c".to_string()),
+                (Identifier, "d".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn form_feed_ends_a_run_of_newlines() {
+        assert_eq!(
+            lex_texts("a\n\u{c}\nb {\u{c}\nc"),
+            vec![
+                (Identifier, "a".to_string()),
+                (Eol, String::new()),
+                (Eol, String::new()),
+                (Identifier, "b".to_string()),
+                (LeftCurly, String::new()),
+                (Eol, String::new()),
+                (Identifier, "c".to_string()),
+            ]
         );
     }
 

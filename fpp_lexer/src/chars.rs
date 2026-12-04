@@ -6,6 +6,13 @@ pub const LF: char = '\u{000A}';
 /// Carriage return
 pub const CR: char = '\u{000D}';
 
+/// Form feed: whitespace that also starts a new line in locations
+pub const FF: char = '\u{000C}';
+
+/// The character the reference implementation uses for the end of the input
+/// (ASCII SUB). It reads one in the text as the end of the input too.
+pub const SU: char = '\u{001A}';
+
 /// Convert a character digit to an integer according to the given base,
 /// `None` if no success
 pub fn digit2int(ch: char, base: u32) -> Option<u32> {
@@ -27,7 +34,33 @@ pub fn digit2int(ch: char, base: u32) -> Option<u32> {
 /// character outside that plane is two surrogate code units, neither of which
 /// is part of an identifier.
 pub fn is_identifier_part(c: char) -> bool {
-    c <= '\u{FFFF}' && (unicode_ident::is_xid_continue(c) || is_identifier_ignorable(c))
+    c <= '\u{FFFF}'
+        && (unicode_ident::is_xid_continue(c)
+            || is_identifier_continue_only(c)
+            || is_identifier_ignorable(c))
+}
+
+/// Whether `c` is a character that Java takes as part of an identifier and
+/// that `XID_Continue` leaves out: the characters of `ID_Continue` that
+/// normalization removes from `XID_Continue`, and the one letter that is
+/// pattern syntax
+fn is_identifier_continue_only(c: char) -> bool {
+    matches!(
+        c,
+        '\u{037A}'
+            | '\u{2E2F}'
+            | '\u{309B}'..='\u{309C}'
+            | '\u{FC5E}'..='\u{FC63}'
+            | '\u{FDFA}'..='\u{FDFB}'
+            | '\u{FE70}'
+            | '\u{FE72}'
+            | '\u{FE74}'
+            | '\u{FE76}'
+            | '\u{FE78}'
+            | '\u{FE7A}'
+            | '\u{FE7C}'
+            | '\u{FE7E}'
+    )
 }
 
 /// Whether `c` is ignorable in an identifier: a control character that is not
