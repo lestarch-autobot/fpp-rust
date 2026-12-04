@@ -202,7 +202,7 @@ impl Value {
                     Ok(Value::Integer(IntegerValue((op.int_op)(left, right)?)))
                 }
                 Value::Float(FloatValue { value: right, .. }) => Ok(Value::Float(FloatValue {
-                    value: (op.double_op)(&(*left as f64), right)?,
+                    value: single_precision((op.double_op)(&f64::from(*left as f32), right)?),
                     kind: FloatKind::F64,
                 })),
                 Value::EnumConstant(enum_constant) => {
@@ -217,7 +217,7 @@ impl Value {
                     Ok(Value::Integer(IntegerValue((op.int_op)(left, right)?)))
                 }
                 Value::Float(FloatValue { value: right, .. }) => Ok(Value::Float(FloatValue {
-                    value: (op.double_op)(&(*left as f64), right)?,
+                    value: single_precision((op.double_op)(&f64::from(*left as f32), right)?),
                     kind: FloatKind::F64,
                 })),
                 Value::EnumConstant(enum_constant) => {
@@ -231,8 +231,13 @@ impl Value {
                 kind: kind_left,
             }) => match other {
                 // A float and an integral value give an F64
-                Value::PrimitiveInteger(PrimitiveIntegerValue { value: right, .. })
-                | Value::Integer(IntegerValue(right)) => Ok(Value::Float(FloatValue {
+                Value::PrimitiveInteger(PrimitiveIntegerValue { value: right, .. }) => {
+                    Ok(Value::Float(FloatValue {
+                        value: single_precision((op.double_op)(left, &(*right as f64))?),
+                        kind: FloatKind::F64,
+                    }))
+                }
+                Value::Integer(IntegerValue(right)) => Ok(Value::Float(FloatValue {
                     value: (op.double_op)(left, &(*right as f64))?,
                     kind: FloatKind::F64,
                 })),
@@ -591,7 +596,7 @@ impl fmt::Display for Value {
             }
             Value::Integer(IntegerValue(value)) => write!(f, "{value}"),
             Value::Float(FloatValue { value, kind }) => {
-                write!(f, "{}: {kind:?}", java_double_to_string(*value))
+                write!(f, "{}: {kind:?}", super::java_double_to_string(*value))
             }
             Value::Boolean(BooleanValue(value)) => write!(f, "{value}"),
             Value::String(StringValue(value)) => write!(f, "\"{value}\""),
@@ -647,56 +652,15 @@ impl fmt::Display for AnonStructValue {
     }
 }
 
-/// Formats a double the way Java's `Double.toString` does, which is how an FPP
-/// floating-point value is written in a message: the shortest decimal that
-/// identifies the value, with at least one digit after the decimal point, in
-/// plain notation when the magnitude is in `[10^-3, 10^7)` and in computerized
-/// scientific notation (`1.0E10`, `1.5E-5`) otherwise.
-pub fn java_double_to_string(v: f64) -> String {
-    if v.is_nan() {
-        return "NaN".to_string();
-    }
-    if v.is_infinite() {
-        return if v > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
-    }
-    if v == 0.0 {
-        return if v.is_sign_negative() { "-0.0" } else { "0.0" }.to_string();
-    }
-    // `{:e}` gives the shortest digits that identify the value, as
-    // `d[.ddd]e[-]n`
-    let sci = format!("{:e}", v.abs());
-    let (mantissa, exponent) = sci.split_once('e').expect("exponent in {:e} output");
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
-    let exponent: i32 = exponent.parse().expect("integer exponent in {:e} output");
-    let sign = if v < 0.0 { "-" } else { "" };
-    if (-3..7).contains(&exponent) {
-        let point = exponent + 1;
-        let (int_part, frac_part) = if point <= 0 {
-            (
-                "0".to_string(),
-                format!("{}{}", "0".repeat(point.unsigned_abs() as usize), digits),
-            )
-        } else {
-            let point = point as usize;
-            if digits.len() > point {
-                (digits[..point].to_string(), digits[point..].to_string())
-            } else {
-                (
-                    format!("{}{}", digits, "0".repeat(point - digits.len())),
-                    String::new(),
-                )
-            }
-        };
-        let frac_part = if frac_part.is_empty() {
-            "0".to_string()
-        } else {
-            frac_part
-        };
-        format!("{sign}{int_part}.{frac_part}")
-    } else {
-        let frac_part = if digits.len() > 1 { &digits[1..] } else { "0" };
-        format!("{sign}{}.{}E{}", &digits[..1], frac_part, exponent)
-    }
+/// A double rounded to single precision.
+///
+/// The reference rounds through `Float` when an integer is the left operand of
+/// a floating-point number (the operand and the result) and when a
+/// floating-point number is the left operand of a primitive integer (the
+/// result), although the value it builds is an `F64`. So `1 + 0.1` is
+/// `1.100000023841858`, while `0.1 + 1` is `1.1`.
+fn single_precision(value: f64) -> f64 {
+    f64::from(value as f32)
 }
 
 /// Why an operation on values has no result
@@ -997,3 +961,46 @@ type Op<T> = fn(&T, &T) -> Result<T, MathError>;
 
 /// A shift operation
 type IntShiftOp = fn(i128, i128) -> Result<i128, MathError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn float(value: f64) -> Value {
+        Value::Float(FloatValue {
+            value,
+            kind: FloatKind::F64,
+        })
+    }
+
+    fn as_f64(value: Value) -> f64 {
+        match value {
+            Value::Float(float) => float.value,
+            other => panic!("not a float: {other:?}"),
+        }
+    }
+
+    /// The values of the reference for `1 + 0.1`, `0.1 + 1`, `1 / 3.0` and
+    /// `16777217 + 0.0` (supplemental test `fpp-to-cpp/c1_float_arith`).
+    #[test]
+    fn an_integer_on_the_left_of_a_float_is_computed_in_single_precision() {
+        let integer = |value| Value::Integer(IntegerValue(value));
+        let add = |left: &Value, right: &Value| as_f64(left.add(right).expect("a sum"));
+        assert_eq!(add(&integer(1), &float(0.1)), 1.100000023841858);
+        assert_eq!(add(&float(0.1), &integer(1)), 1.1);
+        assert_eq!(add(&integer(16777217), &float(0.0)), 16777216.0);
+        assert_eq!(add(&float(0.0), &integer(16777217)), 16777217.0);
+        let quotient = integer(1).div(&float(3.0)).expect("a quotient");
+        assert_eq!(as_f64(quotient), 0.3333333432674408);
+    }
+
+    #[test]
+    fn a_float_and_a_primitive_integer_give_a_single_precision_result() {
+        let primitive = Value::PrimitiveInteger(PrimitiveIntegerValue {
+            value: 1,
+            kind: fpp_ast::IntegerKind::U32,
+        });
+        let sum = float(0.1).add(&primitive).expect("a sum");
+        assert_eq!(as_f64(sum), 1.100000023841858);
+    }
+}

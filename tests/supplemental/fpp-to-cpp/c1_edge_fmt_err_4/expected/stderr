@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.25
+array A = [2] U8 format "none"
+                        ^
+error: invalid format string: missing replacement field

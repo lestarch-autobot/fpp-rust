@@ -286,6 +286,8 @@ pub mod semantics {
     mod type_visitor;
     pub(crate) use type_visitor::*;
 
+    mod java_double;
+    pub use java_double::*;
     mod value;
     pub use value::*;
 

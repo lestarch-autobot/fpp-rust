@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.1
+enum E { }
+^
+error: enum must define at least one constant

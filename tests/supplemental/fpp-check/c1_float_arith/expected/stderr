@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:5.3
+  B = 16777216
+  ^
+error: duplicate enum value 16777216
+previous occurrence is here:
+[ local path prefix ]/a.fpp:4.3
+  A = 16777217 + 0.0
+  ^

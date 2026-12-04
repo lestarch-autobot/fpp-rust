@@ -1,0 +1,5 @@
+fpp-to-cpp
+stdin:1.10
+constant = 
+         ^
+error: identifier expected

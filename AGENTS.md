@@ -69,7 +69,9 @@ tools**, never from the Rust tools and never from an editor.
 
 ```text
 tests/supplemental/<tool>/<test>/
-  args        arguments of the tool, split as a shell would (optional)
+  args        arguments of the tool, split as a shell would (optional); `$PWD`
+              is the directory the tool runs in, `$F` the F Prime models of
+              the reference tests of fpp-to-cpp
   stdin       standard input (optional)
   *.fpp ...   input files
   expected/   generated: stdout, stderr, status, files/ (files the tool wrote),

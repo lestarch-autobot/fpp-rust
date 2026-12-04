@@ -1,0 +1,2 @@
+@ café
+constant c = "ÿþ"

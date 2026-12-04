@@ -1,0 +1,8 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.26
+array A = [2] F32 format "{.f}"
+                         ^
+error: invalid format string: 
+{.f}
+  ^
+string matching regex '[0-9]+' expected but 'f' found

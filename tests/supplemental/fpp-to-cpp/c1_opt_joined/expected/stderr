@@ -1,0 +1,4 @@
+Error: Unknown option -dout
+Error: Unknown option -gG
+Error: Unknown option -i[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FpConfig.fpp,[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/FpConstants.fpp,[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/config/ComCfg.fpp,[ repository ]/reference/fpp/compiler/tools/fpp-to-cpp/test/fprime/Platform/PlatformTypes.fpp
+Try --help for more information.

@@ -176,3 +176,59 @@ fn equal_types(a: &FppType, b: &FppType) -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fpp_analysis::Analysis;
+    use fpp_analysis::semantics::{
+        BooleanValue, FloatValue, IntegerValue, PrimitiveIntegerValue, StringValue,
+    };
+    use fpp_ast::IntegerKind;
+
+    fn written(v: Value) -> String {
+        let mut a = Analysis::new();
+        write(&CppWriterState::new(&mut a), &v)
+    }
+
+    fn float(value: f64, kind: FloatKind) -> Value {
+        Value::Float(FloatValue { value, kind })
+    }
+
+    #[test]
+    fn scalars_are_written_as_cpp_literals() {
+        assert_eq!(written(Value::Boolean(BooleanValue(true))), "true");
+        assert_eq!(written(Value::Integer(IntegerValue(-12))), "-12");
+        let primitive = PrimitiveIntegerValue {
+            value: 255,
+            kind: IntegerKind::U8,
+        };
+        assert_eq!(written(Value::PrimitiveInteger(primitive)), "255");
+    }
+
+    #[test]
+    fn floats_are_written_as_java_writes_doubles() {
+        assert_eq!(written(float(1.0, FloatKind::F64)), "1.0");
+        assert_eq!(written(float(1.0e10, FloatKind::F64)), "1.0E10");
+        assert_eq!(written(float(5e-324, FloatKind::F64)), "4.9E-324");
+        assert_eq!(written(float(0.5, FloatKind::F32)), "0.5f");
+    }
+
+    #[test]
+    fn strings_escape_backslashes_quotes_and_newlines() {
+        let string = Value::String(StringValue("a\\b\"c\nd".to_string()));
+        assert_eq!(written(string), r#"Fw::String("a\\b\"c\nd")"#);
+    }
+
+    #[test]
+    fn equality_compares_values_and_their_types() {
+        let one = Value::Integer(IntegerValue(1));
+        assert!(equal(&one, &Value::Integer(IntegerValue(1))));
+        assert!(!equal(&one, &Value::Integer(IntegerValue(2))));
+        assert!(!equal(&one, &float(1.0, FloatKind::F64)));
+        assert!(!equal(
+            &float(1.0, FloatKind::F32),
+            &float(1.0, FloatKind::F64)
+        ));
+    }
+}
