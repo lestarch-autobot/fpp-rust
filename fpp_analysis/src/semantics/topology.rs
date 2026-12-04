@@ -7,7 +7,7 @@ use crate::semantics::{
 use fpp_ast::{self as ast, ConnectionPatternKind, QualIdent};
 use fpp_core::{Span, Spanned};
 use indexmap::{IndexMap, IndexSet};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 /// An FPP topology
@@ -45,13 +45,13 @@ pub struct Topology {
     pub pattern_map: IndexMap<ConnectionPatternKind, ConnectionPattern>,
     /// The connections of this topology, indexed by graph name. Each list holds
     /// the most recently added connection first.
-    pub connection_map: IndexMap<String, Vec<Connection>>,
+    pub connection_map: IndexMap<String, VecDeque<Connection>>,
     /// The connections of this topology marked as unmatched, in the order they
     /// were added
     pub unmatched_connection_set: Vec<Connection>,
     /// The connections defined locally, not imported. Each list holds the most
     /// recently added connection first.
-    pub local_connection_map: IndexMap<String, Vec<Connection>>,
+    pub local_connection_map: IndexMap<String, VecDeque<Connection>>,
     /// The output connections going from each port
     pub output_connection_map: BTreeMap<PortInstanceIdentifier, BTreeSet<Connection>>,
     /// The input connections going to each port
@@ -170,7 +170,7 @@ impl Topology {
         self.connection_map
             .entry(graph_name.to_string())
             .or_default()
-            .insert(0, connection.clone());
+            .push_front(connection.clone());
         if connection.is_unmatched && !self.unmatched_connection_set.contains(&connection) {
             self.unmatched_connection_set.push(connection.clone());
         }
@@ -195,7 +195,7 @@ impl Topology {
         self.local_connection_map
             .entry(graph_name.to_string())
             .or_default()
-            .insert(0, connection.clone());
+            .push_front(connection.clone());
         self.add_connection(graph_name, connection);
     }
 
@@ -421,9 +421,12 @@ impl Topology {
     ///
     /// The returned connections are the originals, in the order given by
     /// comparing their [`Self::resolve_numbers`] images.
-    pub fn sort_connections(&self, connections: &[Connection]) -> Vec<Connection> {
+    pub fn sort_connections<'a>(
+        &self,
+        connections: impl IntoIterator<Item = &'a Connection>,
+    ) -> Vec<Connection> {
         let mut pairs: Vec<(Connection, Connection)> = connections
-            .iter()
+            .into_iter()
             .map(|c| (c.clone(), self.resolve_numbers(c)))
             .collect();
         pairs.sort_by(|(_, a), (_, b)| a.cmp(b));
@@ -512,7 +515,9 @@ module M {
         top.connection_map
             .get("C")
             .expect("graph C was resolved")
-            .clone()
+            .iter()
+            .cloned()
+            .collect()
     }
 
     #[test]
