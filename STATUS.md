@@ -303,6 +303,22 @@ Open:
     (`fpp-check/advb_num_idx3`, `advb_num_idx7`);
   - a member of an enum constant, `E.A.x`: `NoSuchElementException` in the
     reference (`fpp-check/advb_num_dot5`).
+  - a value that is not numeric where an integer is required, such as
+    `base id { x = 1 }` or `id [ 1, 2 ]`: internal error `cannot convert
+    value ... to type Integer` in the reference, `cannot convert ... to a
+    numeric type` here (`fpp-check/advb2_base_id_struct`,
+    `advb2_base_id_array`, `advb2_id_struct`);
+  - a qualified name in an expression that ends at a symbol that is not a
+    constant, `constant d = A.B` with `B` a module: internal error `expected
+    a constant use` in the reference, `invalid use of symbol` here
+    (`fpp-check/advb2_ns12`);
+  - a missing member of a nested anonymous struct value, `s.b.d`:
+    `NoSuchElementException` in the reference, `no member d in anonymous
+    struct value` here (`fpp-check/advb2_ns7`);
+  - an unterminated `"""` string or a line continuation at the end of the
+    file: `NegativeArraySizeException` or `ArrayIndexOutOfBoundsException` in
+    the reference, a lexer error here (`fpp-check/advb2_unterminated_ml`,
+    `advb2_continuation_eof`, `adv_unterminated_ml_fpp`).
 - **Default value of a very large array.** For a valid model with an array of
   about 2^31 elements (`array A = [2147483647] U32`, or a floating-point size
   such as `1e10`, which saturates to that) the reference runs out of Java

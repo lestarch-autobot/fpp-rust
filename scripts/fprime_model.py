@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -38,6 +39,8 @@ def copy_model(fprime, workspace, bin_dir):
             ignore=lambda _, names: [name for name in names if name == "test"],
         )
     files = sorted(str(path.relative_to(workspace)) for path in workspace.rglob("*.fpp"))
+    if not files:
+        sys.exit(f"error: no .fpp files in the model directories of {fprime}")
     locs = subprocess.run(
         [str(bin_dir / "fpp-locate-defs"), *files],
         cwd=workspace, capture_output=True, text=True, check=True,
