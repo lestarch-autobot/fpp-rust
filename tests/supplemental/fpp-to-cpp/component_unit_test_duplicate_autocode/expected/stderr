@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/model.fpp:9.3
+  enum E { Y }
+  ^
+error: duplicate C++ file EEnumAc.hpp
+previous file would be generated here:
+[ local path prefix ]/model.fpp:3.3
+  enum E { X }
+  ^
