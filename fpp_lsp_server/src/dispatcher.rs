@@ -151,7 +151,9 @@ where
     R::Result: Serialize,
 {
     match result {
-        // TODO(tumbar) Handle cancellation errors and return None
+        // Requests are answered one at a time on the main loop, so a
+        // `$/cancelRequest` is read only after its request has been answered;
+        // answering in full is what LSP asks for in that case.
         Ok(resp) => Some(lsp_server::Response::new_ok(id, &resp)),
         Err(e) => Some(lsp_server::Response::new_err(
             id,
@@ -186,7 +188,10 @@ impl NotificationDispatcher<'_> {
         let params = match not.extract::<N::Params>(N::METHOD) {
             Ok(it) => it,
             Err(lsp_server::ExtractError::JsonError { method, error }) => {
-                panic!("Invalid request\nMethod: {method}\n error: {error}",)
+                // The client is at fault; one bad notification must not take
+                // the server down.
+                tracing::error!(%method, %error, "dropped a notification with invalid parameters");
+                return self;
             }
             Err(lsp_server::ExtractError::MethodMismatch(not)) => {
                 // Give the notification back to the dispatcher
