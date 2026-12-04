@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.1
+dictionary constant ARRAY_CONST = [ 1, 2, 3 ]
+^
+error: dictionary constant must have a numeric, Boolean, string, or enum type
