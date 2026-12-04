@@ -18,6 +18,9 @@ pub enum CppWriterError {
     CannotOpen(String),
     /// Generation for a kind of definition is not implemented yet.
     NotImplemented(&'static str),
+    /// An invariant of the analyzed model does not hold (`InternalError`);
+    /// holds what was expected.
+    Internal(String),
 }
 
 /// The result of a step of the C++ writer.
@@ -128,12 +131,21 @@ impl FileBanner for WriterFileBanner {
     }
 }
 
-/// The name of the user, as the Java property `user.name` gives it.
+/// The name of the user, as the Java property `user.name` gives it: the JVM
+/// looks up the real user id (`getpwuid(getuid())`) in the password database and ignores the
+/// environment (`USER`, `LOGNAME`); it yields `?` when the lookup fails.
+#[cfg(unix)]
 fn user_name() -> String {
-    ["USER", "LOGNAME", "USERNAME"]
-        .iter()
-        .find_map(|name| std::env::var(name).ok())
-        .unwrap_or_else(|| "?".to_string())
+    nix::unistd::User::from_uid(nix::unistd::getuid())
+        .ok()
+        .flatten()
+        .map_or_else(|| "?".to_string(), |user| user.name)
+}
+
+/// The name of the user on a platform without a password database.
+#[cfg(not(unix))]
+fn user_name() -> String {
+    std::env::var("USERNAME").unwrap_or_else(|_| "?".to_string())
 }
 
 /// A C++ document for the files `<file_name_base>.hpp` and

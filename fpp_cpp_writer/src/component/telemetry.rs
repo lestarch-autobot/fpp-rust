@@ -3,6 +3,7 @@
 
 use super::utils::*;
 use crate::annotation_cpp_writer;
+use crate::component::internal_error::internal_error;
 use crate::cpp_doc::{ClassMember, LinesOutput, Param, SvQualifier, Type as CppType};
 use crate::cpp_writer_state::is_primitive;
 use crate::utils::{
@@ -46,7 +47,8 @@ pub fn get_function_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
 }
 
 fn port_names(port: Option<PortInstance>) -> (String, String) {
-    let port = port.expect("telemetry requires the telemetry and time get ports");
+    let port = port
+        .unwrap_or_else(|| internal_error("telemetry requires the telemetry and time get ports"));
     let name = port.get_unqualified_name();
     (
         output_port_is_connected_name(name),

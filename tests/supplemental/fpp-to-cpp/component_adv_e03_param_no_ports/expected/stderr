@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/model.fpp:1.1
+passive component C { param P: U32 }
+^
+error: component with parameter specifiers must have param get port

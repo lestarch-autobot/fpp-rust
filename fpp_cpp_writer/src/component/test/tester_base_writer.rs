@@ -5,6 +5,7 @@ use super::utils::*;
 use super::{
     external_parameter_delegate, history, tester_base_functions, tester_base_static_functions,
 };
+use crate::component::internal_error::internal_error;
 use crate::component::ports::InternalOrExternal;
 use crate::component::utils::*;
 use crate::component::{self, input_ports, output_ports, ports};
@@ -409,7 +410,9 @@ fn get_port_handler(c: &ComponentCppWriterUtils, p: &PortInstance) -> ClassMembe
     };
     // The default implementation returns the default value of the return type
     if let Some(t) = c.get_port_return_type_semantic(p) {
-        let default_value = t.default_value().expect("return type has a default value");
+        let default_value = t
+            .default_value()
+            .unwrap_or_else(|| internal_error("return type has a default value"));
         body.push(line(format!(
             "return {};",
             value_cpp_writer::write(c.s, &default_value)

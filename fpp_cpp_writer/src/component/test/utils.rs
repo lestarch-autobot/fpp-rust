@@ -1,6 +1,7 @@
 //! Utilities for writing C++ component test harness classes
 //! (`ComponentTestUtils.scala`).
 
+use crate::component::internal_error::internal_error;
 use crate::component::utils::*;
 use crate::cpp_doc::{ClassMember, Param, SvQualifier, Type as CppType};
 use crate::cpp_writer_state::is_primitive;
@@ -185,7 +186,7 @@ pub fn tester_port_name(p: &PortInstance) -> String {
     match p.get_direction() {
         Some(Direction::Input) => output_port_name(p.get_unqualified_name()),
         Some(Direction::Output) => input_port_name(p.get_unqualified_name()),
-        None => panic!("internal error: tester port without direction"),
+        None => internal_error("tester port without direction"),
     }
 }
 

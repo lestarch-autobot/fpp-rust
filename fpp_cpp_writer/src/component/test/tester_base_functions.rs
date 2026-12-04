@@ -3,6 +3,7 @@
 //! (`ComponentTesterBaseWriter.scala`).
 
 use super::utils::*;
+use crate::component::internal_error::internal_error;
 use crate::component::utils::*;
 use crate::cpp_doc::{ClassMember, LinesOutput, SvQualifier, Type as CppType};
 use crate::formal_params_cpp_writer;
@@ -60,7 +61,7 @@ const ID_BASE_ASSERTION: &str = "
 fn cmd_port_variable_name(c: &ComponentCppWriterUtils) -> String {
     let port = c
         .cmd_recv_port()
-        .expect("a component with commands has a command receive port");
+        .unwrap_or_else(|| internal_error("a component with commands has a command receive port"));
     tester_port_variable_name(&port)
 }
 
@@ -661,9 +662,9 @@ pub fn get_dp_functions(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
             )),
         ));
     }
-    let product_send_port = c
-        .product_send_port()
-        .expect("a component with data products has a product send port");
+    let product_send_port = c.product_send_port().unwrap_or_else(|| {
+        internal_error("a component with data products has a product send port")
+    });
     members.push(function(
         "Push an entry on the product send history",
         "pushProductSendEntry",

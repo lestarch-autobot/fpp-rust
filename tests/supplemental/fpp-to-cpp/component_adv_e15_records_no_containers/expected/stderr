@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/model.fpp:1.23
+passive component C { product record R: U32
+                      ^
+error: component that specifies records must specify at least one container

@@ -1,0 +1,11 @@
+fpp-to-cpp
+[ local path prefix ]/model.fpp:21.3
+  array A9 = [n] Ty
+  ^
+  expanded at [ local path prefix ]/model.fpp:41.25
+error: duplicate C++ file A9ArrayAc.hpp
+previous file would be generated here:
+[ local path prefix ]/model.fpp:21.3
+  array A9 = [n] Ty
+  ^
+  expanded at [ local path prefix ]/model.fpp:40.13

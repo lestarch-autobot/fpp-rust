@@ -34,8 +34,9 @@ unknown options, option groups, `--`, standard input, missing files), two
   options (`-n`, `-d`, `-g`, `-i`, `-p`, `-a`, standard input) and the error
   paths (missing directory, missing file, error in the model, duplicate
   generated file).
-- `fpp-to-cpp` (five component cases of unit C2): duplicate files in `-t`, `-u`
-  and `-u -t`, and `-u -a -n` with used and unused special ports.
+- `fpp-to-cpp` (57 component cases of unit C2): duplicate files in `-t`, `-u`
+  and `-u -t`, `-u -a -n` with used and unused special ports, and the 52
+  `component_adv_*` cases of the external review (see below).
 - `fpp-to-dict` (69 tests) and `fpp-to-layout` (19
   tests): number and string formatting, every kind of dictionary entry and its
   options, metadata options, standard input, imports, nested modules, output
@@ -311,18 +312,26 @@ Open:
 
 ### Components (unit C2)
 
-- Verified byte-identical against the reference on 119 components of
-  nasa/fprime `devel` (`Fw`, `Svc`, `Drv`, `Ref`, `FppTest`): `-t`, `-u`,
-  `-u -t`, `-u -a` and `-u -t -a` (generated files and `-n` output), and the
-  238 `*ComponentAc` files in a local build where the unfinished generators of
-  unit C1 were skipped. The same local build passes 7 of 8
-  `component/base` tests; `types` needs the port generator.
-- Line coverage of `fpp_cpp_writer/src/component` under the reference and
-  supplemental suites: 96.0% (test harness modules 99.7%). The uncovered part
-  is mostly `external_state_machines` and `data_products`, whose reference
-  tests stop at the first unfinished generator of another unit.
-- Templates (`-t`) carry the user name as author, so supplemental tests cannot
-  hold generated template files; the reference suites cover them.
+- `component/base` 8 of 8, `component/impl` 7 of 7, `component/test-base`
+  4 of 4, `component/test-impl` 4 of 4.
+- Verified byte-identical against the reference on the 220 model files of
+  nasa/fprime `devel` (83221ba) that the F Prime build translates, each
+  translated with all others imported: base classes (933 generated files,
+  174 of them `*ComponentAc`), `-t`, `-u -t` and `-u -a`.
+- Templates (`-t`) carry the name of the account as author (the Java property
+  `user.name`: the password database entry of the real user id, as the JVM
+  reads it with `getpwuid(getuid())`, not `USER` or `LOGNAME`), so
+  supplemental tests cannot hold generated template files; the
+  reference suites cover them, and `fpp/tests/template_author.rs` checks the
+  author with the environment overridden, empty and unset.
+- The inputs of the external adversarial review are shipped as 52
+  supplemental tests (`tests/supplemental/fpp-to-cpp/component_adv_*`): base
+  classes and test harnesses of a model with every feature, keywords as
+  names, CRLF, empty components, components with only special ports, nested
+  types, Unicode, template expansion, interfaces, generated models, 19 models
+  that the analysis rejects, and option combinations (`-g`, `-p`, `-n`, a
+  missing `-d`, the same file twice, several files). Not shipped: the 4.5 MB
+  output of the model with many ports (`b05`) and five of the six generated models. All 52 pass.
 
 ### Developer tools (unit F)
 

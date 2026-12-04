@@ -4,6 +4,7 @@
 use super::message_type::MessageType;
 use super::utils::*;
 use crate::annotation_cpp_writer;
+use crate::component::internal_error::internal_error;
 use crate::cpp_doc::hpp_writer::write_access_tag;
 use crate::cpp_doc::writer::{write_banner_comment, write_comment};
 use crate::cpp_doc::{Class, ClassMember, LinesOutput, Param, SvQualifier, Type as CppType};
@@ -624,7 +625,7 @@ fn get_virtual_actions(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
                     .iter()
                     .map(move |action| {
                         let StateMachineSymbol::Action(node) = action else {
-                            panic!("internal error: not an action");
+                            internal_error("not an action");
                         };
                         function_class_member(
                             Some(add_separated_string(
@@ -658,7 +659,7 @@ fn get_virtual_guards(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
                 let sm_name = c.write_state_machine_impl_type(sm_symbol);
                 state_machine(c, sm_symbol).guards.iter().map(move |guard| {
                     let StateMachineSymbol::Guard(node) = guard else {
-                        panic!("internal error: not a guard");
+                        internal_error("not a guard");
                     };
                     const_function_class_member(
                         Some(add_separated_string(
