@@ -4,7 +4,7 @@ description = "The FPP (F Prime Prime) command-line tools: a native drop-in repl
 default-run = "fpp"
 
 version.workspace = true
-authors.workspace = true
+authors = ["The fpp-rust contributors"]
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

@@ -3,7 +3,7 @@ name = "fpp_codegen"
 description = "Infrastructure shared by the FPP code generators: formatted lines and output files"
 
 version.workspace = true
-authors.workspace = true
+authors = ["The fpp-rust contributors"]
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
