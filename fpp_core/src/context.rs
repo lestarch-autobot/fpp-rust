@@ -6,6 +6,7 @@ use crate::span::Span;
 use crate::{BytePos, Diagnostic, DiagnosticMessageKind, Level, Node, Position};
 use line_index::{LineCol, LineIndex};
 use rustc_hash::FxHashSet;
+use std::collections::BTreeMap;
 use std::ops::{Deref, Range};
 use std::sync::{Arc, Weak};
 
@@ -290,9 +291,20 @@ pub struct CompilerContext<E: DiagnosticEmitter> {
     files: IdMap<Arc<SourceFileData>>,
     /// Manage spans and annotations of AST nodes
     nodes: IdMap<NodeData>,
-    /// The node that holds each reference identifier given so far, by
-    /// identifier. A node that was since renumbered or collected is stale.
-    reference_nodes: Vec<usize>,
+    /// How many reference identifiers have been given to nodes. Replaying
+    /// the parse of an element triples the identifiers of each level of
+    /// nesting, as parsing it again does in the reference, so the count
+    /// saturates rather than overflows on inputs that the reference cannot
+    /// parse in any practical time.
+    reference_id_count: usize,
+    /// The node that holds each reference identifier in use, by identifier.
+    /// A node that was since collected is stale.
+    reference_holders: BTreeMap<usize, usize>,
+    /// The identifiers given to new nodes, each with its node, and the
+    /// replays (the identifiers replayed and the first fresh identifier), in
+    /// the order they happened: the history that [`Self::node_spans`] reports
+    reference_creations: Vec<(usize, usize)>,
+    reference_replays: Vec<(Range<usize>, usize)>,
     emitter: E,
 
     gc: Option<GarbageCollectionSet>,
@@ -304,7 +316,10 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
             spans: Default::default(),
             files: Default::default(),
             nodes: Default::default(),
-            reference_nodes: Vec::new(),
+            reference_id_count: 0,
+            reference_holders: BTreeMap::new(),
+            reference_creations: Vec::new(),
+            reference_replays: Vec::new(),
             emitter,
 
             gc: Default::default(),
@@ -355,15 +370,15 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
 
     /// Create a new AST node with a fresh identifier, located at `span`
     pub(crate) fn node_add(&mut self, span: &Span, numbered: bool) -> Node {
-        let reference_id = numbered.then_some(self.reference_nodes.len());
+        let reference_id = numbered.then_some(self.reference_id_count);
         let handle = self.nodes.push(NodeData {
             reference_id,
             span_handle: span.handle,
             pre_annotation: vec![],
             post_annotation: vec![],
         });
-        if numbered {
-            self.reference_nodes.push(handle);
+        if let Some(id) = reference_id {
+            self.reference_id_take(id, handle);
         }
 
         self.gc.as_mut().map(|g| g.nodes.insert(handle));
@@ -398,47 +413,69 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
 
     /// Get the data of an AST node: its location and annotations. Panics if
     /// the node is not in the context.
+    /// Record that the node `handle` took the next reference identifier, `id`
+    fn reference_id_take(&mut self, id: usize, handle: usize) {
+        self.reference_holders.insert(id, handle);
+        self.reference_creations.push((id, handle));
+        self.reference_id_count = id.saturating_add(1);
+    }
+
     /// Give the next reference identifier to a node that has none
     pub(crate) fn node_number(&mut self, node: &Node) {
-        let id = self.reference_nodes.len();
+        let id = self.reference_id_count;
         let data = self.nodes.get_mut(node.handle);
         assert!(data.reference_id.is_none(), "the node has an identifier");
         data.reference_id = Some(id);
-        self.reference_nodes.push(node.handle);
+        self.reference_id_take(id, node.handle);
     }
 
     /// How many reference identifiers have been given to nodes
     pub(crate) fn reference_id_count(&self) -> usize {
-        self.reference_nodes.len()
+        self.reference_id_count
     }
 
     /// Give the nodes that hold the reference identifiers `ids` fresh
-    /// identifiers, in the same order, as if they had been created again
+    /// identifiers, in the same order, as if they had been created again.
+    /// Every identifier of `ids` is used up, also those that no node holds
+    /// any more, so the cost is that of the nodes and not of the identifiers.
     pub(crate) fn reference_ids_renew(&mut self, ids: Range<usize>) {
-        for id in ids {
-            let handle = self.reference_nodes[id];
-            let fresh = self.reference_nodes.len();
-            self.reference_nodes.push(handle);
-            if let Some(data) = self.nodes.try_get_mut(handle)
-                && data.reference_id == Some(id)
-            {
+        let first = self.reference_id_count;
+        let held: Vec<(usize, usize)> = self
+            .reference_holders
+            .range(ids.clone())
+            .map(|(id, handle)| (*id, *handle))
+            .collect();
+        for (id, handle) in held {
+            self.reference_holders.remove(&id);
+            let fresh = first.saturating_add(id - ids.start);
+            if let Some(data) = self.nodes.try_get_mut(handle) {
                 data.reference_id = Some(fresh);
+                self.reference_holders.insert(fresh, handle);
             }
         }
+        self.reference_id_count = first.saturating_add(ids.len());
+        self.reference_replays.push((ids, first));
     }
 
     /// The location of the node that took each reference identifier, in the
-    /// order of the identifiers, but for the nodes that were collected
+    /// order of the identifiers, but for the nodes that were collected. A
+    /// node that was replayed is there once for each of its identifiers, so
+    /// the result grows as the identifiers do: this is for comparing the
+    /// identifiers with those of the reference.
     pub(crate) fn node_spans(&self) -> Vec<(usize, Span)> {
-        let span = |handle: &usize| {
-            let handle = self.nodes.try_get(*handle)?.span_handle;
-            Some(Span { handle })
+        let mut takers: BTreeMap<usize, usize> = self.reference_creations.iter().copied().collect();
+        for (ids, first) in &self.reference_replays {
+            let replayed: Vec<(usize, usize)> = takers
+                .range(ids.clone())
+                .map(|(id, handle)| (first.saturating_add(id - ids.start), *handle))
+                .collect();
+            takers.extend(replayed);
+        }
+        let span = |(id, handle): (usize, usize)| {
+            let handle = self.nodes.try_get(handle)?.span_handle;
+            Some((id, Span { handle }))
         };
-        let spans = self.reference_nodes.iter().map(span);
-        spans
-            .enumerate()
-            .filter_map(|(id, span)| Some((id, span?)))
-            .collect()
+        takers.into_iter().filter_map(span).collect()
     }
 
     pub fn node_get(&self, node: &Node) -> &NodeData {

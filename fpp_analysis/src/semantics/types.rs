@@ -5,8 +5,6 @@ use crate::semantics::{
 };
 use fpp_ast::{FloatKind, IntegerKind};
 use fpp_core::Diagnostic;
-use fpp_scala::collections::collection_order;
-use fpp_scala::hash::string_hash;
 use indexmap::IndexMap;
 use num_bigint::BigInt;
 use num_traits::ToPrimitive;

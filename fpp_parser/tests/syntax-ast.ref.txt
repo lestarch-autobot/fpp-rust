@@ -1216,7 +1216,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: [ local path prefix ]/syntax.fpp:98:13,
-                                        end: [ local path prefix ]/syntax.fpp:98:18,
+                                        end: [ local path prefix ]/syntax.fpp:98:16,
                                     },
                                 },
                                 TlmChannelLimit {
@@ -1232,7 +1232,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: [ local path prefix ]/syntax.fpp:98:20,
-                                        end: [ local path prefix ]/syntax.fpp:98:28,
+                                        end: [ local path prefix ]/syntax.fpp:98:26,
                                     },
                                 },
                                 TlmChannelLimit {
@@ -1248,7 +1248,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: [ local path prefix ]/syntax.fpp:98:30,
-                                        end: [ local path prefix ]/syntax.fpp:98:38,
+                                        end: [ local path prefix ]/syntax.fpp:98:36,
                                     },
                                 },
                             ],
@@ -1266,7 +1266,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: [ local path prefix ]/syntax.fpp:99:14,
-                                        end: [ local path prefix ]/syntax.fpp:99:23,
+                                        end: [ local path prefix ]/syntax.fpp:99:20,
                                     },
                                 },
                                 TlmChannelLimit {
@@ -1282,7 +1282,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: [ local path prefix ]/syntax.fpp:99:25,
-                                        end: [ local path prefix ]/syntax.fpp:99:34,
+                                        end: [ local path prefix ]/syntax.fpp:99:31,
                                     },
                                 },
                                 TlmChannelLimit {
@@ -1298,7 +1298,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: [ local path prefix ]/syntax.fpp:99:36,
-                                        end: [ local path prefix ]/syntax.fpp:99:42,
+                                        end: [ local path prefix ]/syntax.fpp:99:39,
                                     },
                                 },
                             ],

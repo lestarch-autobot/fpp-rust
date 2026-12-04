@@ -1216,7 +1216,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: <stdin>:98:13,
-                                        end: <stdin>:98:18,
+                                        end: <stdin>:98:16,
                                     },
                                 },
                                 TlmChannelLimit {
@@ -1232,7 +1232,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: <stdin>:98:20,
-                                        end: <stdin>:98:28,
+                                        end: <stdin>:98:26,
                                     },
                                 },
                                 TlmChannelLimit {
@@ -1248,7 +1248,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: <stdin>:98:30,
-                                        end: <stdin>:98:38,
+                                        end: <stdin>:98:36,
                                     },
                                 },
                             ],
@@ -1266,7 +1266,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: <stdin>:99:14,
-                                        end: <stdin>:99:23,
+                                        end: <stdin>:99:20,
                                     },
                                 },
                                 TlmChannelLimit {
@@ -1282,7 +1282,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: <stdin>:99:25,
-                                        end: <stdin>:99:34,
+                                        end: <stdin>:99:31,
                                     },
                                 },
                                 TlmChannelLimit {
@@ -1298,7 +1298,7 @@ TransUnit(
                                     },
                                     node_id: Span {
                                         start: <stdin>:99:36,
-                                        end: <stdin>:99:42,
+                                        end: <stdin>:99:39,
                                     },
                                 },
                             ],

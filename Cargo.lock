@@ -409,7 +409,6 @@ name = "fpp_analysis"
 version = "0.0.0"
 dependencies = [
  "fpp_ast",
- "fpp_codegen",
  "fpp_core",
  "fpp_errors",
  "fpp_fs",

@@ -3,8 +3,8 @@
 24 | topology A implements I {
    |                       ^ port interface not implemented
    |
-  ::: [ local path prefix ]/top_ports/implements_missing_port_beyond_four.fpp:9:5
+  ::: [ local path prefix ]/top_ports/implements_missing_port_beyond_four.fpp:11:5
    |
- 9 |     output port p5: [5] P
+11 |     output port p3: [3] P
    |     --------------------- port instance missing
 
