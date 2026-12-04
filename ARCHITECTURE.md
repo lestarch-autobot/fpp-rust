@@ -32,12 +32,31 @@ of these crates to change its behavior for one consumer.
                   (editors/)                          fpp (the tools)
 ```
 
-`fpp_lsp_parser` is the one exception inherited from fpp-tools: a lossless
-(comment- and whitespace-preserving) syntax tree on top of the shared
-`fpp_lexer`, which the formatter and the editor features need. It must accept
-the same language as `fpp_parser`: the test `fpp_lsp_parser/tests/corpus_parity.rs`
-parses every `.fpp` file of the reference checkout and of F Prime with both
-and fails if they disagree on whether a file has a syntax error.
+`fpp_lsp_parser` is the one exception inherited from fpp-tools: a second
+parser, on top of the shared `fpp_lexer`. It exists because the formatter and
+the editor features need what the compiler parser by design does not keep or
+do: a lossless tree (every comment, blank and line continuation in place), and
+a tree for the rest of a file after a syntax error, where the compiler parser
+reports the first error as the reference does and stops. Everything semantic
+in the language server (diagnostics, hover, definitions, references,
+completion candidates) comes from `fpp_parser` and `fpp_analysis`; the lossless
+tree is used for formatting, semantic tokens, document links and the syntactic
+context of the cursor.
+
+Two parsers of one language can drift apart, so their agreement is tested, not
+assumed (`fpp_lsp_parser/tests`):
+
+- `corpus_parity.rs`: on every `.fpp` file of the reference checkout and of
+  F Prime, and on ten random edits of each (about 14,000 texts, two thirds of
+  them invalid), both parsers agree on whether the text has a syntax error
+  and, if it has none, build the same expression trees: the same kind of node
+  over the same source range, which fixes precedence and associativity.
+- `tree_parity.rs`: the same comparison on every kind of expression and pair
+  of operators, without a checkout.
+- `nesting.rs`: both give up at the same nesting depth.
+
+After a syntax error the trees are not compared: recovery exists only in the
+lossless parser, and no compiler output depends on it.
 
 ## The pipeline
 
