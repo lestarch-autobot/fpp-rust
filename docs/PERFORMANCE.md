@@ -36,6 +36,10 @@ fpp-rust, about 5 ms for the native image); the last row is the lexer and
 parser alone: about 14 MB/s for fpp-rust against about 1 MB/s for the
 reference.
 
+Giving the nodes the identifiers of the reference (unit S; needed for the
+order of its hash collections) costs about 4% of the last row: 733 ms before
+and 765 ms after on 300 files twenty times, best of 7 runs.
+
 Numbers vary between machines and runs by some 10%; the ratios are stable.
 The other platforms (macOS, aarch64 Linux) have not been measured.
 
