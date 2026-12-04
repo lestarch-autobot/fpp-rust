@@ -1,0 +1,14 @@
+<parameters>
+  <parameter id="0" name="P1" data_type="U8" default="12" set_opcode="0x80" save_opcode="0x81"><comment>p1</comment></parameter>
+  <parameter id="0x1" name="P2" data_type="string" size="20" default="&quot;abc&quot;" set_opcode="1" save_opcode="2"/>
+  <parameter name="P3" data_type="F64"/>
+  <parameter id="3" name="P4" data_type="bool" default="true"/>
+  <parameter id="4" name="P5" data_type="bool" default="maybe" set_opcode="9"/>
+  <parameter id="5" name="P6" data_type="ENUM" default="X" save_opcode="10"><enum name="PE"><item name="X"/></enum></parameter>
+  <parameter id="6" name="P7" data_type="A::B" default="A::C::D"/>
+  <parameter id="7" name="P8" data_type="T" default="T()"/>
+  <parameter id="8" name="P9" data_type="T" default=""/>
+  <parameter id="9" name="P10" data_type="T" external="true"/>
+  <parameter id="10" name="P11" data_type="T" external="false"/>
+  <parameter id="11" name="P12" data_type="U32" default="0x10" external="yes"/>
+</parameters>

@@ -1,0 +1,10 @@
+module N {
+
+  struct S {
+    a: A..B
+    b: .X
+    c: X
+    d: a b*
+  }
+
+}

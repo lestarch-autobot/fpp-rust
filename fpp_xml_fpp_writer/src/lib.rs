@@ -1,5 +1,15 @@
-//! The F Prime XML to FPP translator behind `fpp-from-xml`.
+//! Translates F Prime XML models to FPP source.
 //!
-//! Skeleton: the module below is a placeholder for unit D.
+//! Ports `codegen/XmlFppWriter/` of the Scala implementation.
 
+mod array_xml_fpp_writer;
+mod component_xml_fpp_writer;
+mod enum_xml_fpp_writer;
+mod formal_params_xml_fpp_writer;
+mod java;
+mod port_xml_fpp_writer;
+mod struct_xml_fpp_writer;
+mod tlm_packet_set_xml_fpp_writer;
+mod topology_xml_fpp_writer;
+pub mod xml;
 pub mod xml_fpp_writer;

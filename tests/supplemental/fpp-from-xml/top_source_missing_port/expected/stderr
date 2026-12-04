@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing attribute port for node <source component="a" num="0"/>

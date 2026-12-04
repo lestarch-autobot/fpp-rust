@@ -1,0 +1,71 @@
+module M {
+
+  active component C {
+
+    event E0 \
+      severity activity high \
+      id 0 \
+      format "e {} {{}} %"
+
+    @ ev
+    event E1(
+              a: U32
+            ) \
+      severity activity low \
+      id 1 \
+      format "e {} {{}} %"
+
+    event E2 \
+      severity command \
+      id 2 \
+      format "e {} {{}} %"
+
+    @ ev
+    event E3(
+              a: U32
+            ) \
+      severity diagnostic \
+      id 3 \
+      format "e {} {{}} %"
+
+    event E4 \
+      severity fatal \
+      id 4 \
+      format "e {} {{}} %"
+
+    @ ev
+    event E5(
+              a: U32
+            ) \
+      severity warning high \
+      id 5 \
+      format "e {} {{}} %"
+
+    event E6 \
+      severity warning low \
+      id 6 \
+      format "e {} {{}} %"
+
+    @ FPP from XML: could not translate format string "%q"
+    event T \
+      severity fatal \
+      id 0x20 \
+      format "{}" \
+      throttle 10
+
+    enum EE {
+      X = 0
+    }
+
+    event U(
+             e: EE
+             s: string size 4
+           ) \
+      severity fatal \
+      id 33 \
+      format "" \
+      throttle 0x5
+
+  }
+
+}

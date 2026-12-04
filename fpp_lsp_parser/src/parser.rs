@@ -181,7 +181,8 @@ impl<'t> Parser<'t> {
     ///
     /// Returns true if recovery kicked in.
     pub(crate) fn err_recover(&mut self, message: &str, recovery: TokenSet) -> bool {
-        // TODO(tumbar) Take a look at this, it looks wrong
+        // A brace is never skipped: it opens or closes a member list, and the
+        // rule of that list has to see it to stay in step with the nesting
         if matches!(self.current(), LEFT_CURLY | RIGHT_CURLY) {
             self.error(message);
             return true;

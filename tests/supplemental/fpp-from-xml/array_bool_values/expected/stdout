@@ -1,0 +1,9 @@
+module N {
+
+  array A = [3] bool default [
+                               true
+                               false
+                               TRUE
+                             ]
+
+}

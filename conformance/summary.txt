@@ -2,7 +2,7 @@ reference tests         real  vacuous   total
 fpp-check                548      184     732
 fpp-depend                80        4      84
 fpp-filenames             15        0      15
-fpp-from-xml               0        0      25
+fpp-from-xml              25        0      25
 fpp-locate-defs            5        1       6
 fpp-locate-uses            4        0       4
 fpp-syntax                25        5      30
@@ -10,14 +10,14 @@ fpp-to-cpp               139        0     139
 fpp-to-dict               14        0      14
 fpp-to-fpp                15        0      15
 fpp-to-layout             24        5      29
-all                      869      199    1093
+all                      894      199    1093
 
 supplemental tests      real  vacuous   total
 fpp                       70        7      77
 fpp-check                283       35     335
 fpp-depend                33        0      38
 fpp-filenames             17        4      21
-fpp-from-xml               9        0      10
+fpp-from-xml             492        6     509
 fpp-locate-defs           13        2      20
 fpp-locate-uses           16        1      22
 fpp-syntax               121       21     143
@@ -25,4 +25,4 @@ fpp-to-cpp               604       17     626
 fpp-to-dict               81       10      91
 fpp-to-fpp                19        0      19
 fpp-to-layout             26        1      27
-all                     1292       98    1429
+all                     1775      104    1928

@@ -1,0 +1,42 @@
+module M {
+
+  active component C {
+
+    enum CE {
+      X = 2
+      Y = 3
+    }
+
+    @ c1
+    async command C1(
+                      a: U32 @< arg a
+                      s: string size 20
+                      e: CE
+                    ) \
+      opcode 0x10 \
+      priority 5 \
+      drop
+
+    async command C2 \
+      opcode 1
+
+    async command C3 \
+      opcode 2 \
+      assert
+
+    async command C4 \
+      opcode 3 \
+      priority 1 \
+      block
+
+    guarded command C5 \
+      opcode 4 \
+      priority 5 \
+      drop
+
+    sync command C6 \
+      opcode $BASE + 5
+
+  }
+
+}

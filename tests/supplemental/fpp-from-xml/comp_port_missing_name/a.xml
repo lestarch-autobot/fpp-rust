@@ -1,0 +1,3 @@
+<component name="C" kind="active" namespace="M">
+<ports><port data_type="A" kind="sync_input"/></ports>
+</component>

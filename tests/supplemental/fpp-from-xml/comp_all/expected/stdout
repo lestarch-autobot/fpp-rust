@@ -1,0 +1,181 @@
+module A {
+
+  module B {
+
+    @ all
+    queued component All {
+
+      @ p1
+      async input port p1: [2] A.B \
+        priority 10 \
+        assert
+
+      async input port p2: A \
+        block
+
+      async input port p3: A \
+        priority 0x10 \
+        drop
+
+      guarded input port p4: [$N] A \
+        priority 3 \
+        drop
+
+      sync input port p5: A
+
+      output port p6: [1] A
+
+      async input port p7: serial
+
+      output port p8: serial
+
+      sync input port p9: Fw.Serial
+
+      enum IE {
+        X = 0
+      }
+
+      @ i1
+      internal port i1(
+                        a: U32
+                        e: IE
+                      ) \
+        priority 1 \
+        drop
+
+      internal port i2
+
+      internal port i3 \
+        block
+
+      internal port i4 \
+        priority P \
+        assert
+
+      enum CE {
+        X = 2
+        Y = 3
+      }
+
+      @ c1
+      async command C1(
+                        a: U32 @< arg a
+                        s: string size 20
+                        e: CE
+                      ) \
+        opcode 0x10 \
+        priority 5 \
+        drop
+
+      async command C2 \
+        opcode 1
+
+      async command C3 \
+        opcode 2 \
+        assert
+
+      async command C4 \
+        opcode 3 \
+        priority 1 \
+        block
+
+      guarded command C5 \
+        opcode 4 \
+        priority 5 \
+        drop
+
+      sync command C6 \
+        opcode $BASE + 5
+
+      event E \
+        severity fatal \
+        id 1 \
+        format "x"
+
+      @ p1
+      param P1: U8 default 12 id 0 \
+        set opcode 0x80 \
+        save opcode 0x81
+
+      param P2: string size 20 default "&quot;abc&quot;" id 0x1 \
+        set opcode 1 \
+        save opcode 2
+
+      param P3: F64
+
+      param P4: bool default true id 3
+
+      param P5: bool default maybe id 4 \
+        set opcode 9
+
+      enum PE {
+        X = 0
+      }
+
+      param P6: PE default X id 5 \
+        save opcode 10
+
+      param P7: A.B default A.C.D id 6
+
+      @ FPP from XML: could not translate default value T()
+      param P8: T id 7
+
+      param P9: T default  id 8
+
+      external param P10: T id 9
+
+      external param P11: T id 10
+
+      external param P12: U32 default 0x10 id 11
+
+      @ t1
+      telemetry T1: U32 id 0
+
+      telemetry T2: U32 id 0x1 update always
+
+      telemetry T3: U32 id 2 update on change
+
+      telemetry T4: string size 80 id 3
+
+      telemetry T5: I32 id 4 \
+        low {
+          red -3
+          orange -2
+          yellow -1
+        } \
+        high {
+          red 3
+          orange 2
+          yellow 1
+        }
+
+      telemetry T6: F32 id 5 \
+        format "{.2f}" \
+        low {
+          yellow abc
+        } \
+        high {
+          red 1.5e3
+        }
+
+      enum TE {
+        X = 0
+      }
+
+      telemetry T7: TE id 6
+
+      @ FPP from XML: could not translate format string "%5d"
+      telemetry T8: A.B id 7
+
+      telemetry T9: U8 \
+        high {
+          orange 0x10
+        }
+
+      telemetry T10: F64 id 9
+
+    }
+
+  }
+
+}

@@ -1,7 +1,20 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[allow(non_camel_case_types)]
-#[repr(u16)]
-pub enum SyntaxKind {
+/// Define the kinds of syntax, and the table that maps the number of a kind
+/// (which is what rowan stores) back to the kind.
+macro_rules! syntax_kinds {
+    ($($(#[$attribute:meta])* $kind:ident,)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[allow(non_camel_case_types)]
+        #[repr(u16)]
+        pub enum SyntaxKind {
+            $($(#[$attribute])* $kind,)*
+        }
+
+        /// Every kind, at the index that is its number.
+        const KINDS: &[SyntaxKind] = &[$(SyntaxKind::$kind,)*];
+    };
+}
+
+syntax_kinds! {
     #[doc(hidden)]
     TOMBSTONE,
     #[doc(hidden)]
@@ -297,18 +310,20 @@ pub enum SyntaxKind {
     CONNECTION_TO,
 
     ROOT,
-
-    #[doc(hidden)]
-    __LAST,
 }
 
 use SyntaxKind::*;
 
 impl From<u16> for SyntaxKind {
+    /// The kind with the number `d`.
+    ///
+    /// # Panics
+    ///
+    /// If `d` is not the number of a kind; the numbers in a tree come from
+    /// `SyntaxKind` values.
     #[inline]
     fn from(d: u16) -> SyntaxKind {
-        assert!(d <= (__LAST as u16));
-        unsafe { std::mem::transmute::<u16, SyntaxKind>(d) }
+        KINDS[usize::from(d)]
     }
 }
 
@@ -606,5 +621,18 @@ impl SyntaxKind {
                 | EXPR_ARRAY_MEMBER_LIST
                 | PATTERN_TARGET_MEMBER_LIST
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{KINDS, SyntaxKind};
+
+    #[test]
+    fn every_kind_has_its_number() {
+        for (number, kind) in KINDS.iter().enumerate() {
+            assert_eq!(*kind as usize, number);
+            assert_eq!(SyntaxKind::from(*kind as u16), *kind);
+        }
     }
 }

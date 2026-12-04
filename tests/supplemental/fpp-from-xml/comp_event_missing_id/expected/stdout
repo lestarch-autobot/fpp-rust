@@ -1,0 +1,11 @@
+module M {
+
+  active component C {
+
+    event E \
+      severity fatal \
+      format "x"
+
+  }
+
+}

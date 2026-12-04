@@ -468,7 +468,8 @@ fn interface_member(member: &InterfaceMember) -> Vec<Line> {
     annotate(member, body)
 }
 
-fn component_member(member: &ComponentMember) -> Vec<Line> {
+/// Writes a component member as lines.
+pub fn component_member(member: &ComponentMember) -> Vec<Line> {
     let body = match member {
         ComponentMember::DefAbsType(d) => def_abs_type(d),
         ComponentMember::DefAliasType(d) => def_alias_type(d),
@@ -692,7 +693,8 @@ fn def_topology(d: &DefTopology) -> Vec<Line> {
     block(heading, topology_member, &d.members)
 }
 
-fn topology_member(member: &TopologyMember) -> Vec<Line> {
+/// Writes a topology member as lines.
+pub fn topology_member(member: &TopologyMember) -> Vec<Line> {
     let body = match member {
         TopologyMember::SpecInstance(s) => lines("instance ").join("", qual_ident(&s.instance)),
         TopologyMember::SpecDirectConnectionGraph(g) => {

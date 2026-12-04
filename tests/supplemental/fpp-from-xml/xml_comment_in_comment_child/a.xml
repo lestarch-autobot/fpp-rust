@@ -1,0 +1,1 @@
+<array name="A"><comment>a<!-- hidden -->b<![CDATA[ <c> ]]>&lt;d&gt;<?pi x?></comment><type>U8</type><size>1</size><format>%u</format><default><value>1<!--x--></value></default></array>

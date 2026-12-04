@@ -1,0 +1,10 @@
+module N {
+
+  array A = [4] string size 4 default [
+                                        ""
+                                        ""
+                                        "a\\b\"c"
+                                        " \"x\" "
+                                      ] format "{{{}}}"
+
+}

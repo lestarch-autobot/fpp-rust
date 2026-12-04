@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing attribute name for node <enum><!-- c1 -->
+  text &amp; &lt;more&gt; &quot;quoted&quot; 'apos'
+  <![CDATA[<cd> & ]]]]><?pi data ?><e a="1" b="&quot;x&quot;"/><f/><g> </g>
+</enum>

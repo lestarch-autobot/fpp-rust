@@ -39,11 +39,6 @@ authors = ["Andrei Tumbar"]
 license = "Apache-2.0"
 repository = "https://github.com/lestarch-autobot/fpp-rust"
 
-[workspace.lints.clippy]
-all = "warn"
-pedantic = "warn"
-cargo = "warn"
-
 [profile.release]
 strip = "debuginfo"
 lto = true

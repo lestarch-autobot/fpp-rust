@@ -1,0 +1,12 @@
+module M {
+
+  active component C {
+
+    sync command C(
+                    s: string
+                  ) \
+      opcode 0
+
+  }
+
+}

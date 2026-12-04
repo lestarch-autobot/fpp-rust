@@ -1,0 +1,8 @@
+<component name="C" kind="passive" namespace="A::B" modeler="true">
+<comment>
+  line 1
+
+  line 2
+ </comment>
+<import_port_type>a.xml</import_port_type><import_serializable_type>b</import_serializable_type><import_enum_type>c</import_enum_type><import_array_type>d</import_array_type>
+</component>

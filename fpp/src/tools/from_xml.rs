@@ -1,11 +1,10 @@
 //! `fpp-from-xml`: convert older F Prime XML files to FPP files.
-//!
-//! Not implemented yet (owned by unit D): the command line is complete, and
-//! running the tool reports an error.
 
 use super::HELP;
+use super::syntax::write_stdout;
 use crate::scopt::{Matches, Parser};
 use crate::tool::{Tool, ToolError, ToolResult};
+use fpp_xml_fpp_writer::{xml, xml_fpp_writer};
 
 /// The `fpp-from-xml` tool.
 pub const TOOL: Tool = Tool {
@@ -20,6 +19,84 @@ fn spec() -> Parser {
         .required_arguments("file ...", "files to translate")
 }
 
-fn run(_matches: &Matches) -> ToolResult {
-    Err(ToolError::NotImplemented(TOOL.name))
+fn run(matches: &Matches) -> ToolResult {
+    // As in the reference, the files are translated last to first
+    let files = matches
+        .arguments()
+        .iter()
+        .rev()
+        .map(|file| parse_xml_file(file))
+        .collect::<Result<Vec<_>, _>>()?;
+    let lines = xml_fpp_writer::write_file_list(&files).map_err(|error| ToolError::Xml {
+        file: error.file,
+        message: error.message,
+    })?;
+    write_stdout(&lines)
+}
+
+/// Reads the XML file `file`. An error has the text of the Java exception
+/// that the reference reports.
+fn parse_xml_file(file: &str) -> Result<xml_fpp_writer::File, ToolError> {
+    let path = fpp_core::File::get_path(file)
+        .to_string_lossy()
+        .into_owned();
+    let error = |message: String| ToolError::Xml {
+        file: path.clone(),
+        message,
+    };
+    let is_directory = std::path::Path::new(&path).is_dir();
+    let bytes = if is_directory {
+        directory_listing(&path)
+    } else {
+        std::fs::read(&path)
+    };
+    let bytes = bytes.map_err(|e| {
+        let reason = match e.kind() {
+            std::io::ErrorKind::NotFound => "No such file or directory",
+            std::io::ErrorKind::PermissionDenied => "Permission denied",
+            _ => "Input/output error",
+        };
+        error(format!("java.io.FileNotFoundException: {path} ({reason})"))
+    })?;
+    let system_id = system_id(&path, is_directory);
+    let elem = xml::read(&bytes).map_err(|e| error(e.exception(&system_id)))?;
+    Ok(xml_fpp_writer::File::new(path, elem))
+}
+
+/// What the Java runtime reads from the URL of a directory: the names of its
+/// entries in order, one per line.
+fn directory_listing(path: &str) -> std::io::Result<Vec<u8>> {
+    let mut names = std::fs::read_dir(path)?
+        .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    names.sort();
+    Ok(names
+        .iter()
+        .flat_map(|name| format!("{name}\n").into_bytes())
+        .collect())
+}
+
+/// The system identifier of a document: the URI that `java.io.File.toURI`
+/// makes of its absolute path.
+fn system_id(path: &str, is_directory: bool) -> String {
+    let mut uri = String::from("file:");
+    for c in path.chars() {
+        let legal = if c.is_ascii() {
+            c.is_ascii_alphanumeric() || "_-!.~'()*,;:$&+=/@".contains(c)
+        } else {
+            !c.is_control() && !c.is_whitespace()
+        };
+        if legal {
+            uri.push(c);
+        } else {
+            let mut buffer = [0; 4];
+            for byte in c.encode_utf8(&mut buffer).bytes() {
+                uri.push_str(&format!("%{byte:02X}"));
+            }
+        }
+    }
+    if is_directory && !uri.ends_with('/') {
+        uri.push('/');
+    }
+    uri
 }

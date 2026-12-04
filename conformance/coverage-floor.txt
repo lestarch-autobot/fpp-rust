@@ -19,3 +19,4 @@ fpp_lsp_server  47
 fpp_macros      80
 fpp_parser      91
 fpp_query       78
+fpp_xml_fpp_writer 95

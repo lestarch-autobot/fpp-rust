@@ -1,0 +1,3 @@
+<component name="C" kind="active" namespace="M">
+<telemetry><channel id="0" name="T" data_type="ENUM" size="3" high_red="1"><enum name="E"><item name="X"/></enum></channel></telemetry>
+</component>

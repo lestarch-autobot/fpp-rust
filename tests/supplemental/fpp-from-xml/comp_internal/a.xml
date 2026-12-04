@@ -1,0 +1,8 @@
+<component name="C" kind="active" namespace="M">
+<internal_interfaces>
+  <internal_interface name="i1" priority="1" full="drop"><comment>i1</comment><args><arg name="a" type="U32"/><arg name="e" type="ENUM"><enum name="IE"><item name="X"/></enum></arg></args></internal_interface>
+  <internal_interface name="i2"/>
+  <internal_interface name="i3" full="block"><args/></internal_interface>
+  <internal_interface name="i4" full="assert" priority="P"/>
+</internal_interfaces>
+</component>

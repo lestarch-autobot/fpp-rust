@@ -1,0 +1,3 @@
+<array name="A"><comment>  a  
+ b 
+　</comment><type>U8</type><size>1</size><format>%u</format><default><value>1</value></default></array>

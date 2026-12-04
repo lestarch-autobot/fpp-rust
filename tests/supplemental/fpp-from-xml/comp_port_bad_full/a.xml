@@ -1,0 +1,3 @@
+<component name="C" kind="active" namespace="M">
+<ports><port name="p" data_type="A" kind="async_input" full="hurry"/></ports>
+</component>

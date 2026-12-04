@@ -15,7 +15,7 @@ achieves as well (`conformance/vacuous.txt`).
 | `fpp-check` | complete, except for the order of the topologies in the `-u` report of a model with more than four (see "Gaps") |
 | `fpp-depend` | complete |
 | `fpp-filenames` | complete |
-| `fpp-from-xml` | command line only (unit D); waits for `FppWriter`, see "Gaps" |
+| `fpp-from-xml` | complete (unit D2), see "`fpp-from-xml` (unit D2)" for the differences |
 | `fpp-locate-defs` | complete |
 | `fpp-locate-uses` | complete |
 | `fpp-syntax` | complete |
@@ -248,7 +248,6 @@ Known differences, all of them inputs on which the reference crashes:
 
 Open:
 
-- `fpp-from-xml` (unit D) can now be built on `fpp_fpp_writer::fpp_writer`.
 - `fpp_lsp_parser` is a second, lossless parser (see ARCHITECTURE.md); it was
   not changed by this unit and its error messages are its own.
 
@@ -373,6 +372,58 @@ Open:
   identical in every run, standard output and error in every F Prime run;
   159 failing runs of the test tree differ in the text of analysis and
   syntax errors only (units A and B).
+
+### `fpp-from-xml` (unit D2)
+
+All 25 reference tests pass. The 928 distinct XML files of nasa/fprime at the
+tags NASA-v1.00, NASA-v1.3, NASA-v1.5.3, v2.1.0, v3.0.0 and v3.4.3 translate
+byte-identically (`scripts/differential-corpus.py --xml <dir>`).
+
+Of the 509 supplemental tests of the tool (expected output from the Scala
+tool), 11 are known failures:
+
+- The reference crashes with a JVM stack trace; fpp-rust reports the message
+  of the exception as an error of the file and exits with the same status 1:
+  - an empty qualified name (`""`, `"::"`, `"."`) as a type, a port type, an
+    instance or a channel name: `internal error: node list should not be
+    empty` (`struct_type_colons`, `pkt_channel_name_{0,1,3}`,
+    `pkt_ignore_name_{0,1,3}`);
+  - such a name as the value of an array default: `scala.MatchError`
+    (`array_values_untranslatable`).
+- Of the charsets of the Java runtime, the reader has UTF-8, UTF-16,
+  US-ASCII and the 65 single-byte charsets that extend US-ASCII (ISO-8859,
+  windows-125x, KOI8, the IBM and Mac code pages; table in
+  `xml/charsets.rs`, generated from the runtime), with their aliases. The
+  reference reads every charset of its JVM. A document in a multi-byte
+  charset (`xml_encoding_shift_jis`) or in EBCDIC
+  (`xml_encoding_cp037_ebcdic`) is rejected with
+  `java.io.UnsupportedEncodingException: <name>`, the error of the
+  reference for a charset that Java does not have.
+- `xml_encoding_cp924_unsupported`: for a name that Xerces maps to a charset
+  that Java does not have, the reference reports the mapped name (`CP924`),
+  the reader the name of the document (`IBM00924`).
+
+Matched behavior of the reference that looks wrong:
+
+- Several files are translated last to first.
+- A directory as a file is read as its listing (what Java reads from a
+  `file:` URL of a directory), so the error is about the first file name.
+  The listing is in byte order here; Java orders it with the collator of the
+  locale.
+- The limits of the JDK apply: element depth 100, name length 1000, 200
+  attributes per element.
+- `%%d` and other formats with `%%` next to a conversion are not translated
+  (a note is written instead).
+
+Known difference without a test, from a differential run on 1100 mutated
+documents (50 differences): in a document with a malformed UTF-8 sequence,
+the message of the error is that of the reference, but its column can
+differ by a few characters. Xerces reports the position of its scanner when
+it refills its buffer, which depends on the construct being scanned; the
+reader reproduces this for the cases of the F Prime corpus only.
+
+Not reproduced: the other limits of the JDK (total entity size and the
+like), which need documents of several megabytes.
 
 ### Components (unit C2)
 
@@ -500,8 +551,7 @@ server (`fpp_lsp_parser`) has no such bound yet.
 
 The 129 `adv2_*` tests are the command lines of the second review that were
 not shipped yet (45 of its 178 were), again with expected output from the Scala
-tools. The 4 that fail need a tool that is not implemented yet:
-`fpp-from-xml/adv2_missing_xml` and
+tools. The 3 that fail need a tool that is not implemented yet:
 `fpp-syntax/adv2_{a_colon_1,a_eq_1,long_ast_eq_true_ok_fpp}`.
 Not shipped: `link.fpp` and `subl/ok.fpp` (symbolic links), `~/nonexistent.fpp`
 and `//tmp/../nonexistent/x.fpp` (paths outside the test directory), and the

@@ -1,0 +1,1 @@
+<serializable name="S"><members><member name="a" type="ENUM"><enum name="E"><item name="X"/></enum></member><member name="b" type="U8"/></members></serializable>

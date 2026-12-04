@@ -1,0 +1,45 @@
+@ t1
+telemetry T1: U32 id 0
+
+telemetry T2: U32 id 0x1 update always
+
+telemetry T3: U32 id 2 update on change
+
+telemetry T4: string size 80 id 3
+
+telemetry T5: I32 id 4 \
+  low {
+    red -3
+    orange -2
+    yellow -1
+  } \
+  high {
+    red 3
+    orange 2
+    yellow 1
+  }
+
+telemetry T6: F32 id 5 \
+  format "{.2f}" \
+  low {
+    yellow abc
+  } \
+  high {
+    red 1.5e3
+  }
+
+enum TE {
+  X = 0
+}
+
+telemetry T7: TE id 6
+
+@ FPP from XML: could not translate format string "%5d"
+telemetry T8: A.B id 7
+
+telemetry T9: U8 \
+  high {
+    orange 0x10
+  }
+
+telemetry T10: F64 id 9

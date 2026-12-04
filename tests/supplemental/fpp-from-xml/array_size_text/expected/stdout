@@ -1,0 +1,6 @@
+module N {
+
+  array A = [ 0x10  x] U32 default [
+                                   ]
+
+}

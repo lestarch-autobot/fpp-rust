@@ -238,6 +238,12 @@ supplemental/fpp-filenames/adv2_long_template_eq_x silent
 supplemental/fpp-filenames/adv2_t_eq_1 silent
 supplemental/fpp-filenames/adv_at silent
 supplemental/fpp-filenames/adv_ta silent
+supplemental/fpp-from-xml/root_empty_commands silent
+supplemental/fpp-from-xml/root_empty_events silent
+supplemental/fpp-from-xml/root_empty_internal_interfaces silent
+supplemental/fpp-from-xml/root_empty_parameters silent
+supplemental/fpp-from-xml/root_empty_ports silent
+supplemental/fpp-from-xml/root_empty_telemetry silent
 supplemental/fpp-locate-defs/adv2_d_h silent
 supplemental/fpp-locate-defs/stdin silent
 supplemental/fpp-locate-uses/adv2_i_comma silent

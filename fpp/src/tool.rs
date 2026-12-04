@@ -18,6 +18,13 @@ pub enum ToolError {
     Reported,
     /// An error without a source location, e.g. a file that cannot be opened.
     Message(String),
+    /// An error in the F Prime XML file `file`.
+    Xml {
+        /// The name of the file
+        file: String,
+        /// The message
+        message: String,
+    },
     /// The tool, or the requested mode of the tool, is not implemented yet.
     NotImplemented(&'static str),
 }
@@ -64,6 +71,9 @@ impl Tool {
             (Some(error), _) => return Some(error.to_string()),
             (None, Ok(())) => return None,
             (None, Err(ToolError::Message(message))) => message,
+            (None, Err(ToolError::Xml { file, message })) => {
+                return Some(format!("{}\nfile: {file}\nerror: {message}\n", self.name));
+            }
             (None, Err(ToolError::NotImplemented(what))) => {
                 format!("{what} is not implemented yet in fpp-rust")
             }

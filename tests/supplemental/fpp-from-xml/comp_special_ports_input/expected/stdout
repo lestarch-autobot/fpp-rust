@@ -1,0 +1,25 @@
+module M {
+
+  active component C {
+
+    command recv port r0
+
+    command reg port r1
+
+    command resp port r2
+
+    event port r3
+
+    param get port r4
+
+    param set port r5
+
+    telemetry port r6
+
+    text event port r7
+
+    time get port r8
+
+  }
+
+}

@@ -1,0 +1,3 @@
+<component name="C" kind="active" namespace="M">
+<bogus/><ports><bogus/><port name="p" data_type="A" kind="output"><bogus/></port></ports><commands><bogus/></commands><events><bogus/></events>
+</component>

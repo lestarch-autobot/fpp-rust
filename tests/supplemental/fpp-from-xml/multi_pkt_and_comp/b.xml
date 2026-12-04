@@ -1,0 +1,13 @@
+<component name="C" kind="active" namespace="M">
+<ports>
+  <port name="p1" data_type="A::B" kind="async_input" max_number="2" priority="10" full="assert"><comment>p1</comment></port>
+  <port name="p2" data_type="A" kind="async_input" full="block"/>
+  <port name="p3" data_type="A" kind="async_input" full="drop" priority="0x10"/>
+  <port name="p4" data_type="A" kind="guarded_input" max_number="$N" priority="3" full="drop"/>
+  <port name="p5" data_type="A" kind="sync_input"/>
+  <port name="p6" data_type="A" kind="output" max_number="1"/>
+  <port name="p7" data_type="Serial" kind="async_input"/>
+  <port name="p8" data_type="Serial" kind="output"/>
+  <port name="p9" data_type="Fw::Serial" kind="sync_input"/>
+</ports>
+</component>

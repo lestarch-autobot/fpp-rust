@@ -1,0 +1,1 @@
+<ports><port name="t" data_type="Fw::Time" kind="output" role="TimeGet"/><port name="p" data_type="A" kind="sync_input"/></ports>

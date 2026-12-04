@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing attribute name for node <item xmlns="d" xmlns:p="u2" xmlns:q="u3"><x xmlns:p="u2"/><y xmlns:p="u1"/></item>

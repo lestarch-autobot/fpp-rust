@@ -1,0 +1,15 @@
+module A {
+
+  module B {
+
+    @ line 1
+    @ 
+    @ line 2
+    passive component C {
+
+
+    }
+
+  }
+
+}

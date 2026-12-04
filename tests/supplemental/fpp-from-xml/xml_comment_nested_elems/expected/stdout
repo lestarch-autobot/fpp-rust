@@ -1,0 +1,6 @@
+@ a
+@ <b>c</b>
+@ d
+array A = [1] U8 default [
+                           1
+                         ]

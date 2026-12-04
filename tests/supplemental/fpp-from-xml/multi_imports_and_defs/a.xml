@@ -1,0 +1,8 @@
+<commands opcode_base="0x100">
+  <command kind="async" opcode="0x10" mnemonic="C1" priority="5" full="drop"><comment>c1</comment><args><arg name="a" type="U32"><comment>arg a</comment></arg><arg name="s" type="string" size="20"/><arg name="e" type="ENUM"><enum name="CE"><item name="X" value="2"/><item name="Y"/></enum></arg></args></command>
+  <command kind="async" opcode="1" mnemonic="C2"/>
+  <command kind="async" opcode="2" mnemonic="C3" full="assert"/>
+  <command kind="async" opcode="3" mnemonic="C4" full="block" priority="1"/>
+  <command kind="guarded" opcode="4" mnemonic="C5" priority="5" full="drop"/>
+  <command kind="sync" opcode="$BASE + 5" mnemonic="C6"><args/></command>
+</commands>

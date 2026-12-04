@@ -1,0 +1,1 @@
+<enum name="E" xmlns:a="1" xmlns:b="2"><item xmlns:c="3" xmlns:a="4"><x/><y xmlns:b="5" xmlns:c="3"/></item></enum>

@@ -1,0 +1,4 @@
+<enum><!-- c1 -->
+  text &amp; &lt;more&gt; "quoted" 'apos'
+  <![CDATA[<cd> & ]]]]><?pi  data ?><e a="1" b='"x"'/><f></f><g> </g>
+</enum>

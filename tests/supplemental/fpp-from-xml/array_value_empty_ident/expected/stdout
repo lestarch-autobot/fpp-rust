@@ -1,0 +1,7 @@
+module N {
+
+  array A = [1] T default [
+
+                          ]
+
+}

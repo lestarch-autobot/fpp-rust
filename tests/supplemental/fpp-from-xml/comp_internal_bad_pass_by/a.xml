@@ -1,0 +1,3 @@
+<component name="C" kind="active" namespace="M">
+<internal_interfaces><internal_interface name="i"><args><arg name="a" type="U8" pass_by="x"/></args></internal_interface></internal_interfaces>
+</component>

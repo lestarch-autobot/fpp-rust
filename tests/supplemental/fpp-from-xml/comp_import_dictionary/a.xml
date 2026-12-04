@@ -1,0 +1,3 @@
+<component name="C" kind="active" namespace="M">
+<import_dictionary>Svc/X/Commands.xml</import_dictionary><import_dictionary>  Events.xml </import_dictionary><import_dictionary>/abs/tlm<!--c-->.xml</import_dictionary><import_dictionary></import_dictionary><import_dictionary>noext</import_dictionary>
+</component>

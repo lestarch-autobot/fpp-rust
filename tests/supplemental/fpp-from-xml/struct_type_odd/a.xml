@@ -1,0 +1,1 @@
+<serializable name="S" namespace="N"><members><member name="a" type="A::::B"/><member name="b" type="::X"/><member name="c" type="X::"/><member name="d" type="a b*"/></members></serializable>

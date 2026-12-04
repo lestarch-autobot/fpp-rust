@@ -1,0 +1,25 @@
+instance c1: A.B.C base id 0x100
+
+instance c2: A.D base id 16
+
+instance c3: E base id $X
+
+instance c4: .F base id 
+
+topology T {
+
+  instance c1
+
+  instance c2
+
+  instance c3
+
+  instance c4
+
+  connections XML {
+    c1.out[0] -> c2.in[1]
+    c1.out2[3] -> c3.in[0x2]
+    c4.a[] -> c4.b[x]
+  }
+
+}

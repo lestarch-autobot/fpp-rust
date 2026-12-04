@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: multiple child nodes return for node <interface name="P" namespace="N"><return type="U8"/><return type="U8"/></interface>
