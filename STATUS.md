@@ -62,9 +62,9 @@ and C3 call.
 Differential runs of `fpp-to-cpp` against the reference
 (`scripts/differential-corpus.py`, each `.fpp` file translated on its own):
 
-| Corpus | Files | Identical | Different | Skipped (needs C2/C3) |
+| Corpus | Files | Identical | Different | Skipped (components, unit C2) |
 | --- | --- | --- | --- | --- |
-| `reference/fpp/compiler/tools` | 1124 | 771 | 159 | 194 |
+| `reference/fpp/compiler/tools` | 1124 | 841 | 159 | 124 |
 | nasa/fprime `devel` (83221ba82a): `Fw Svc Drv Os Utils CFDP default Fpp cmake/platform/unix`, with `--imports` | 215 | 135 | 0 | 80 |
 
 All 159 differences are models that the reference rejects: the text of the
