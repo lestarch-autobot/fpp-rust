@@ -1,11 +1,99 @@
-//! Iteration order of the immutable hash collections of the Scala runtime.
+//! Hash codes and hash-collection iteration order of the Scala runtime.
 //!
-//! The Scala implementation keeps some of its data in immutable hash sets and
-//! maps and writes them in iteration order. That order is a pure function of
-//! the hash codes of the elements, so it is reproduced here: the hash code of
-//! `scala.math.BigInt` and the iteration order of
-//! `scala.collection.immutable.HashSet` and `HashMap` (compressed hash-array
-//! mapped prefix trees).
+//! The Scala implementation keeps parts of its data in immutable hash
+//! sets and maps, and writes them in iteration order. That order is a pure
+//! function of the hash codes of the elements, so it is reproduced here: the
+//! hash functions of `scala.util.hashing.MurmurHash3` and of the Java classes
+//! involved, and the iteration order of `scala.collection.immutable.HashSet`
+//! and `HashMap` (compressed hash-array mapped prefix trees).
+
+/// The seed of case class hashes (`MurmurHash3.productSeed`).
+pub const PRODUCT_SEED: i32 = 0xcafe_babe_u32 as i32;
+
+/// `MurmurHash3.mix`.
+pub fn mix(hash: i32, data: i32) -> i32 {
+    let h = mix_last(hash, data).rotate_left(13);
+    h.wrapping_mul(5).wrapping_add(0xe654_6b64_u32 as i32)
+}
+
+/// `MurmurHash3.mixLast`.
+pub fn mix_last(hash: i32, data: i32) -> i32 {
+    let k = data
+        .wrapping_mul(0xcc9e_2d51_u32 as i32)
+        .rotate_left(15)
+        .wrapping_mul(0x1b87_3593);
+    hash ^ k
+}
+
+/// `MurmurHash3.finalizeHash`.
+pub fn finalize_hash(hash: i32, length: i32) -> i32 {
+    avalanche(hash ^ length)
+}
+
+fn avalanche(hash: i32) -> i32 {
+    let mut h = hash as u32;
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x85eb_ca6b);
+    h ^= h >> 13;
+    h = h.wrapping_mul(0xc2b2_ae35);
+    h ^= h >> 16;
+    h as i32
+}
+
+/// `java.lang.String.hashCode`.
+pub fn string_hash(s: &str) -> i32 {
+    s.encode_utf16()
+        .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(unit as i32))
+}
+
+/// The hash of a case class with one field (`MurmurHash3.caseClassHash`),
+/// given the name of the class and the hash of the field.
+pub fn case_class_hash(name: &str, field_hash: i32) -> i32 {
+    let h = mix(PRODUCT_SEED, string_hash(name));
+    finalize_hash(mix(h, field_hash), 1)
+}
+
+/// The hash of an indexed sequence (`MurmurHash3.indexedSeqHash` with the
+/// sequence seed), given the hashes of its elements.
+pub fn indexed_seq_hash(hashes: &[i32]) -> i32 {
+    let seed = string_hash("Seq");
+    match hashes {
+        [] => finalize_hash(seed, 0),
+        [only] => finalize_hash(mix(seed, *only), 1),
+        [initial, second, rest @ ..] => {
+            let h0 = mix(seed, *initial);
+            let range_diff = second.wrapping_sub(*initial);
+            let mut h = h0;
+            let mut prev = *second;
+            for (i, hash) in rest.iter().enumerate() {
+                h = mix(h, prev);
+                if range_diff != hash.wrapping_sub(prev) || range_diff == 0 {
+                    h = rest[i..].iter().fold(h, |h, hash| mix(h, *hash));
+                    return finalize_hash(h, hashes.len() as i32);
+                }
+                prev = *hash;
+            }
+            // The hashes form an arithmetic progression: hash it as a range
+            avalanche(mix(mix(h0, range_diff), prev))
+        }
+    }
+}
+
+/// The hash of a map (`MurmurHash3.mapHash`), given the hashes of the keys
+/// and values of its entries.
+pub fn map_hash(entries: impl IntoIterator<Item = (i32, i32)>) -> i32 {
+    let (mut a, mut b, mut c, mut n) = (0i32, 0i32, 1i32, 0i32);
+    for (key_hash, value_hash) in entries {
+        let h = mix(PRODUCT_SEED, string_hash("Tuple2"));
+        let h = finalize_hash(mix(mix(h, key_hash), value_hash), 2);
+        a = a.wrapping_add(h);
+        b ^= h;
+        c = c.wrapping_mul(h | 1);
+        n += 1;
+    }
+    let h = mix(mix(string_hash("Map"), a), b);
+    finalize_hash(mix_last(h, c), n)
+}
 
 /// `java.math.BigInteger.hashCode` of the integer with the given sign and
 /// decimal digits.

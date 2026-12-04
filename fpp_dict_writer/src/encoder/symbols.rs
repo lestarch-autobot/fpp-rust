@@ -1,0 +1,189 @@
+//! The JSON encoding of the type definitions and constants a dictionary uses.
+
+use super::{DictionaryJsonEncoder, annotation, scala_map_as_json, with_optional_values};
+use crate::json::Json;
+use crate::json_hash::json_hash;
+use fpp_analysis::semantics::{Symbol, SymbolInterface, Type, Value};
+use fpp_ast::{AstNode, DefAliasType, DefArray, DefConstant, DefEnum, DefStruct, IntegerKind};
+use fpp_codegen::scala_collections::collection_order;
+
+impl DictionaryJsonEncoder<'_> {
+    /// The array, enum, struct and alias type definitions of the dictionary.
+    pub(super) fn type_definitions_as_json(&self) -> Json {
+        self.symbol_set_as_json(|symbol| match symbol {
+            Symbol::ArrayType(node) => Some(self.array_as_json(symbol, node)),
+            Symbol::EnumType(node) => Some(self.enum_as_json(symbol, node)),
+            Symbol::StructType(node) => Some(self.struct_as_json(symbol, node)),
+            Symbol::AliasType(node) => Some(self.alias_as_json(symbol, node)),
+            _ => None,
+        })
+    }
+
+    /// The constants of the dictionary that the dictionary can represent.
+    pub(super) fn constants_as_json(&self) -> Json {
+        self.symbol_set_as_json(|symbol| match symbol {
+            Symbol::Constant(node) if self.constant_is_representable(node) => {
+                Some(self.constant_as_json(symbol, node))
+            }
+            _ => None,
+        })
+    }
+
+    /// The encodings of the used symbols that `f` selects, in the order of
+    /// the Scala implementation, which collects them in a set of JSON values.
+    /// A set of more than four values iterates in the order of their hashes.
+    /// A smaller set iterates in the order of a set of symbols, which depends
+    /// on the internals of the Scala implementation; here, it is the order of
+    /// the definitions. It does not occur in practice, since the framework
+    /// definitions that every dictionary uses are more than four.
+    fn symbol_set_as_json(&self, f: impl Fn(&Symbol) -> Option<Json>) -> Json {
+        let mut symbols: Vec<&Symbol> = self.dictionary.used_symbol_set.iter().collect();
+        symbols.sort_by_key(|symbol| symbol.node());
+        let mut elements: Vec<Json> = Vec::new();
+        for json in symbols.into_iter().filter_map(f) {
+            if !elements.contains(&json) {
+                elements.push(json);
+            }
+        }
+        Json::Array(collection_order(elements, json_hash))
+    }
+
+    fn array_as_json(&self, symbol: &Symbol, node: &DefArray) -> Json {
+        let Type::Array(array) = &*self.a.type_map[&node.id()] else {
+            panic!("an array definition has an array type")
+        };
+        let default = array.default.iter().flat_map(|default| {
+            let elements = default.anon_array.iter();
+            elements.map(|element| self.value_as_json(element))
+        });
+        let size = match array.anon_array.size {
+            Some(size) => Json::int(size as i128),
+            None => Json::Null,
+        };
+        let json = Json::obj([
+            ("kind", Json::string("array")),
+            ("qualifiedName", self.qualified_name(symbol)),
+            ("size", size),
+            ("elementType", self.type_as_json(&array.anon_array.elt_type)),
+            ("default", Json::Array(default.collect())),
+        ]);
+        let format = node.format.as_ref().map(|f| Json::string(&f.data));
+        with_optional_values(json, [("format", format), ("annotation", annotation(node))])
+    }
+
+    fn enum_as_json(&self, symbol: &Symbol, node: &DefEnum) -> Json {
+        let Type::Enum(enum_type) = &*self.a.type_map[&node.id()] else {
+            panic!("an enum definition has an enum type")
+        };
+        let qualified_name = self.a.get_qualified_name(symbol);
+        let default = match &enum_type.default {
+            Some(default) => default.value.0.as_str(),
+            None => "",
+        };
+        let constants = node.constants.iter().map(|constant| {
+            let Value::EnumConstant(value) = &self.a.value_map[&constant.id()] else {
+                panic!("an enumerated constant has an enumerated constant value")
+            };
+            let json = Json::obj([
+                ("name", Json::string(&constant.name.data)),
+                ("value", Json::int(value.value.1)),
+            ]);
+            with_optional_values(json, [("annotation", annotation(constant))])
+        });
+        let json = Json::obj([
+            ("kind", Json::string("enum")),
+            ("qualifiedName", Json::string(&qualified_name)),
+            (
+                "representationType",
+                self.type_as_json(&Type::PrimitiveInt(enum_type.rep_type)),
+            ),
+            ("enumeratedConstants", Json::Array(constants.collect())),
+            (
+                "default",
+                Json::string(format!("{qualified_name}.{default}")),
+            ),
+        ]);
+        with_optional_values(json, [("annotation", annotation(node))])
+    }
+
+    fn struct_as_json(&self, symbol: &Symbol, node: &DefStruct) -> Json {
+        let Type::Struct(struct_type) = &*self.a.type_map[&node.id()] else {
+            panic!("a struct definition has a struct type")
+        };
+        let members = node.members.iter().enumerate().map(|(index, member)| {
+            let json = Json::obj([
+                (
+                    "type",
+                    self.type_as_json(&self.a.type_map[&member.type_name.id()]),
+                ),
+                ("index", Json::int(index as i128)),
+            ]);
+            let size = struct_type.sizes.get(&member.name.data);
+            let format = member.format.as_ref().map(|f| Json::string(&f.data));
+            let json = with_optional_values(
+                json,
+                [
+                    ("size", size.map(|size| Json::int(*size))),
+                    ("format", format),
+                    ("annotation", annotation(member)),
+                ],
+            );
+            (member.name.data.clone(), json)
+        });
+        let json = Json::obj([
+            ("kind", Json::string("struct")),
+            ("qualifiedName", self.qualified_name(symbol)),
+            ("members", scala_map_as_json(members.collect())),
+        ]);
+        let default = struct_type.default.as_ref();
+        let default = default.map(|v| self.value_as_json(&Value::Struct(v.clone())));
+        with_optional_values(
+            json,
+            [("default", default), ("annotation", annotation(node))],
+        )
+    }
+
+    fn alias_as_json(&self, symbol: &Symbol, node: &DefAliasType) -> Json {
+        let alias = &self.a.type_map[&node.id()];
+        let Type::Alias(alias_type) = &**alias else {
+            panic!("an alias type definition has an alias type")
+        };
+        let json = Json::obj([
+            ("kind", Json::string("alias")),
+            ("qualifiedName", self.qualified_name(symbol)),
+            ("type", self.type_as_json(&alias_type.alias_type)),
+            (
+                "underlyingType",
+                self.type_as_json(&Type::underlying_type(alias)),
+            ),
+        ]);
+        with_optional_values(json, [("annotation", annotation(node))])
+    }
+
+    fn constant_as_json(&self, symbol: &Symbol, node: &DefConstant) -> Json {
+        let value = &self.a.value_map[&node.id()];
+        let ty = match value {
+            Value::Integer(v) if v.0 < 0 => Type::PrimitiveInt(IntegerKind::I64).into(),
+            Value::Integer(_) => Type::PrimitiveInt(IntegerKind::U64).into(),
+            _ => value.get_type(),
+        };
+        let json = Json::obj([
+            ("kind", Json::string("constant")),
+            ("qualifiedName", self.qualified_name(symbol)),
+            ("type", self.type_as_json(&ty)),
+            ("value", self.value_as_json(value)),
+        ]);
+        with_optional_values(json, [("annotation", annotation(node))])
+    }
+
+    /// Whether the dictionary can represent a constant: its type is an
+    /// integer or displayable.
+    fn constant_is_representable(&self, node: &DefConstant) -> bool {
+        let ty = &self.a.type_map[&node.id()];
+        matches!(**ty, Type::Integer) || ty.is_displayable()
+    }
+
+    fn qualified_name(&self, symbol: &Symbol) -> Json {
+        Json::string(self.a.get_qualified_name(symbol))
+    }
+}

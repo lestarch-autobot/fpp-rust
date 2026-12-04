@@ -90,6 +90,9 @@ jobs:
           cache-bin: false
       - name: Build the tools
         run: cargo build --release -p fpp
+      # The fpp-to-dict suite validates its dictionaries against the JSON schema
+      - name: Install the JSON schema validator
+        run: python3 -m pip install jsonschema
       - name: Run the reference and supplemental suites against the baseline
         run: |
           python3 scripts/conformance.py | tee conformance.txt

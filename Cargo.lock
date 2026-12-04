@@ -383,8 +383,11 @@ dependencies = [
  "fpp_ast",
  "fpp_core",
  "fpp_cpp_writer",
+ "fpp_dict_writer",
  "fpp_fs",
+ "fpp_layout_writer",
  "fpp_parser",
+ "fpp_xml_fpp_writer",
 ]
 
 [[package]]
@@ -457,6 +460,12 @@ dependencies = [
 [[package]]
 name = "fpp_dict_writer"
 version = "0.0.0"
+dependencies = [
+ "fpp_analysis",
+ "fpp_ast",
+ "fpp_codegen",
+ "fpp_core",
+]
 
 [[package]]
 name = "fpp_errors"
@@ -494,6 +503,11 @@ dependencies = [
 [[package]]
 name = "fpp_layout_writer"
 version = "0.0.0"
+dependencies = [
+ "fpp_analysis",
+ "fpp_ast",
+ "fpp_codegen",
+]
 
 [[package]]
 name = "fpp_lexer"
