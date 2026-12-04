@@ -20,7 +20,17 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
+/// The column after `line_head`, the text of a line up to a position: its
+/// length in UTF-16 code units, as the compiler tools count columns.
+pub(crate) fn column_of(line_head: &str) -> u32 {
+    line_head.encode_utf16().count() as u32
+}
+
 /// A resolved source location.
+///
+/// Lines and columns are 0-indexed. A column counts UTF-16 code units, like
+/// the columns `fpp-check` prints: a character outside the Basic Multilingual
+/// Plane (an emoji) is two columns, any other character is one.
 #[gen_stub_pyclass]
 #[pyclass(frozen, get_all, skip_from_py_object)]
 #[derive(Clone, Debug)]

@@ -10,7 +10,7 @@
 //! (so the recorded pointers stay valid — see `crate::noderef`).
 
 use crate::ast::NodeKind;
-use crate::ir_core::Loc;
+use crate::ir_core::{Loc, column_of};
 use crate::noderef::NodeRef;
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::{Symbol, SymbolInterface};
@@ -122,11 +122,18 @@ pub fn build_indexes(a: &Analysis, ids: &FxHashMap<Node, u32>) -> FxHashMap<Stri
 pub fn loc_of_span(span: &fpp_core::Span) -> Loc {
     let start = span.start();
     let end = span.end();
+    let file = span.file();
+    let content = file.read();
+    let text: &str = content.as_ref();
+    let column = |position: &fpp_core::Position| {
+        let offset = position.pos() as usize;
+        column_of(&text[offset - position.column() as usize..offset])
+    };
     Loc {
-        uri: span.file().uri(),
+        uri: file.uri(),
         line: start.line(),
-        column: start.column(),
+        column: column(&start),
         end_line: end.line(),
-        end_column: end.column(),
+        end_column: column(&end),
     }
 }

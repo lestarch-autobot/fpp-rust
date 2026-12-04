@@ -942,6 +942,10 @@ class InterfaceInstance:
 class Loc:
     r"""
     A resolved source location.
+
+    Lines and columns are 0-indexed. A column counts UTF-16 code units, like
+    the columns `fpp-check` prints: a character outside the Basic Multilingual
+    Plane (an emoji) is two columns, any other character is one.
     """
     @property
     def uri(self) -> builtins.str: ...

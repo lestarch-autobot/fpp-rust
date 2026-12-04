@@ -651,6 +651,25 @@ module M {
 # --- diagnostics ---------------------------------------------------------
 
 
+def test_columns_count_utf16_code_units_like_fpp_check():
+    """Finding 12 of the re-review of unit F: the column was a byte column.
+
+    `fpp-check` reports `nope` on this line at column 21 (1-indexed).
+    """
+    bad = f.analyze(source='constant t = "\U0001F680" + nope\n')
+    (diagnostic, *_) = bad.diagnostics
+    location = diagnostic.location
+    assert (location.line, location.column, location.end_column) == (0, 20, 24)
+    assert diagnostic.display.startswith("<string>:1:21: error: ")
+
+    # One column for a character of two or three bytes
+    model = f.analyze(source='module M { constant s = "\u00e9\u20ac" }; passive component C {}\n')
+    assert model.diagnostics == []
+    (component,) = model.analysis.component_map.values()
+    location = component.node.location
+    assert (location.column, location.end_column) == (32, 54)
+
+
 def test_diagnostic_display_is_one_indexed_and_location_is_zero_indexed():
     bad = f.analyze(source="module Bad { struct S { x: Nope } }")
     (diagnostic, *_) = bad.diagnostics

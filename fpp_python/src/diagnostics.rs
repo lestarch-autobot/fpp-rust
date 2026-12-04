@@ -191,16 +191,13 @@ impl From<DiagnosticMessageKind> for fpp_core::DiagnosticMessageKind {
 /// `snippet`'s excerpt.
 ///
 /// The excerpt spans whole lines starting at `line_offset`, so the line is that
-/// plus the newlines before `offset`, and the column is the distance back to the
-/// last of them.
+/// plus the newlines before `offset`, and the column is the length of the text
+/// after the last of them ([`crate::ir_core::column_of`]).
 fn position_in(snippet: &DiagnosticDataSnippet, offset: u32) -> (u32, u32) {
     let head = &snippet.file_content[..offset as usize];
     let line = snippet.line_offset as u32 + head.matches('\n').count() as u32;
-    let column = match head.rfind('\n') {
-        Some(last) => offset - (last as u32 + 1),
-        None => offset,
-    };
-    (line, column)
+    let line_start = head.rfind('\n').map_or(0, |last| last + 1);
+    (line, crate::ir_core::column_of(&head[line_start..]))
 }
 
 /// The span an excerpt was taken from, as a [`Loc`].
