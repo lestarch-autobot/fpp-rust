@@ -1,5 +1,6 @@
 use crate::global_state::{GlobalState, Task};
 use crate::lsp;
+use crate::lsp::capabilities::PositionEncoding;
 use crate::lsp::utils::semantic_token_delta;
 use crate::lsp_ext::UriRequest;
 use crate::util::{
@@ -23,7 +24,7 @@ use lsp_types::{
     DidChangeTextDocumentParams, DidChangeWatchedFilesParams, DidCloseTextDocumentParams,
     DidOpenTextDocumentParams, DocumentDiagnosticReportResult, DocumentFormattingParams,
     DocumentLink, DocumentRangeFormattingParams, FileChangeType, GotoDefinitionParams,
-    GotoDefinitionResponse, Hover, HoverParams, Location, Position, Range, ReferenceParams,
+    GotoDefinitionResponse, Hover, HoverParams, Location, Range, ReferenceParams,
     SemanticTokensFullDeltaResult, SemanticTokensRangeResult, SemanticTokensResult, TextEdit, Uri,
     WorkspaceEdit,
 };
@@ -377,20 +378,8 @@ pub fn handle_document_diagnostics(
     ))
 }
 
-fn text_range_to_range(lines: &LineIndex, text_range: TextRange) -> Range {
-    let start = lines.line_col(text_range.start());
-    let end = lines.line_col(text_range.end());
-
-    Range {
-        start: Position {
-            line: start.line,
-            character: start.col,
-        },
-        end: Position {
-            line: end.line,
-            character: end.col,
-        },
-    }
+fn text_range_to_range(lines: &LineIndex, encoding: PositionEncoding, range: TextRange) -> Range {
+    crate::lsp::utils::range(lines, encoding, range.start(), range.end())
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -402,6 +391,7 @@ struct DocumentLinkData {
 struct DocumentLinksVisitor<'a> {
     uri: Uri,
     lines: &'a LineIndex,
+    encoding: PositionEncoding,
     text: &'a str,
 }
 impl<'a> fpp_lsp_parser::Visitor for DocumentLinksVisitor<'a> {
@@ -446,7 +436,11 @@ impl<'a> fpp_lsp_parser::Visitor for DocumentLinksVisitor<'a> {
                         };
 
                         let link = DocumentLink {
-                            range: text_range_to_range(self.lines, file.text_range()),
+                            range: text_range_to_range(
+                                self.lines,
+                                self.encoding,
+                                file.text_range(),
+                            ),
                             target: None,
                             tooltip: None,
                             data: Some(
@@ -485,6 +479,7 @@ pub fn handle_document_link_request(
         &DocumentLinksVisitor {
             uri: request.text_document.uri.clone(),
             lines: &lines,
+            encoding: state.capabilities.negotiated_encoding(),
             text: &text,
         },
     );
@@ -1386,6 +1381,7 @@ fn last_child(node: &SyntaxNode, kind: SyntaxKind) -> Option<SyntaxNode> {
 fn omit_channels_edit(
     text: &str,
     lines: &LineIndex,
+    encoding: PositionEncoding,
     set: &SyntaxNode,
     channels: &[String],
     indent_width: usize,
@@ -1442,7 +1438,7 @@ fn omit_channels_edit(
     };
 
     Some(TextEdit {
-        range: text_range_to_range(lines, range),
+        range: text_range_to_range(lines, encoding, range),
         new_text,
     })
 }
@@ -1509,11 +1505,22 @@ fn omit_uncovered_channels_action(
         .ancestors()
         .find(|node| node.kind() == SyntaxKind::TLM_PACKET_SET)?;
     let indent_width = resolve_format_options(uri).indent_width;
-    let edit = omit_channels_edit(&text, &lines, &set, &channels, indent_width)?;
+    let edit = omit_channels_edit(
+        &text,
+        &lines,
+        state.capabilities.negotiated_encoding(),
+        &set,
+        &channels,
+        indent_width,
+    )?;
 
     // Attaching the diagnostics the fix addresses lets the client surface the
     // action on the squiggle rather than only in the refactor menu.
-    let set_range = text_range_to_range(&lines, set.text_range());
+    let set_range = text_range_to_range(
+        &lines,
+        state.capabilities.negotiated_encoding(),
+        set.text_range(),
+    );
     let diagnostics: Vec<lsp_types::Diagnostic> = request
         .context
         .diagnostics
@@ -1580,7 +1587,7 @@ pub fn handle_formatting(
     // a shorter result leaves trailing original bytes (e.g. a stray `}`) behind.
     let orig_len = fpp_lsp_parser::TextSize::from(original.len() as u32);
     let text_range = fpp_lsp_parser::TextRange::new(0.into(), orig_len);
-    let range = text_range_to_range(&lines, text_range);
+    let range = text_range_to_range(&lines, state.capabilities.negotiated_encoding(), text_range);
 
     Ok(Some(vec![TextEdit {
         range,
@@ -1612,7 +1619,7 @@ pub fn handle_range_formatting(
     // a shorter result leaves trailing original bytes (e.g. a stray `}`) behind.
     let orig_len = fpp_lsp_parser::TextSize::from(original.len() as u32);
     let text_range = fpp_lsp_parser::TextRange::new(0.into(), orig_len);
-    let range = text_range_to_range(&lines, text_range);
+    let range = text_range_to_range(&lines, state.capabilities.negotiated_encoding(), text_range);
 
     Ok(Some(vec![TextEdit {
         range,
@@ -1624,6 +1631,7 @@ pub fn handle_range_formatting(
 mod hover_tests {
     use super::*;
     use crate::global_state::GlobalState;
+    use lsp_types::Position;
     use lsp_types::{
         HoverContents, MarkupContent, TextDocumentIdentifier, TextDocumentPositionParams,
         WorkDoneProgressParams, WorkspaceFolder,

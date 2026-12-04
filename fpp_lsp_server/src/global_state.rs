@@ -92,7 +92,7 @@ impl GlobalState {
         capabilities: lsp::capabilities::ClientCapabilities,
     ) -> GlobalState {
         let (task_tx, task_rx) = crossbeam_channel::unbounded();
-        let diagnostics: LspDiagnosticsEmitter = Default::default();
+        let diagnostics = LspDiagnosticsEmitter::new(capabilities.negotiated_encoding());
 
         GlobalState {
             sender,

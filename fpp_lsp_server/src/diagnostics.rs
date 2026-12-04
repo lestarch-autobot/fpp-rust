@@ -1,6 +1,7 @@
+use crate::lsp::capabilities::PositionEncoding;
 use fpp_core::{DiagnosticData, DiagnosticEmitter};
 use lsp_types::{
-    Diagnostic, DiagnosticRelatedInformation, DiagnosticSeverity, Location, Position, Range, Uri,
+    Diagnostic, DiagnosticRelatedInformation, DiagnosticSeverity, Location, Range, Uri,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
@@ -21,8 +22,10 @@ struct LspDiagnosticsEmitterInner {
     garbage_collection_set: Option<FxHashSet<usize>>,
 }
 
-#[derive(Clone, Default)]
-pub struct LspDiagnosticsEmitter(Arc<Mutex<LspDiagnosticsEmitterInner>>);
+/// The diagnostics of the analysis, as the client is told them: grouped by
+/// document, with ranges in the position encoding negotiated with the client.
+#[derive(Clone)]
+pub struct LspDiagnosticsEmitter(Arc<Mutex<LspDiagnosticsEmitterInner>>, PositionEncoding);
 
 impl LspDiagnosticsEmitterInner {
     pub fn clear(&mut self) {
@@ -41,6 +44,12 @@ impl LspDiagnosticsEmitterInner {
 }
 
 impl LspDiagnosticsEmitter {
+    /// An emitter without diagnostics, for a client that counts columns in
+    /// `encoding`.
+    pub fn new(encoding: PositionEncoding) -> LspDiagnosticsEmitter {
+        LspDiagnosticsEmitter(Default::default(), encoding)
+    }
+
     pub fn clear(&mut self) {
         self.0.lock().unwrap().clear();
     }
@@ -88,15 +97,10 @@ impl LspDiagnosticsEmitter {
     }
 }
 
-fn span_data_to_range(span: &fpp_core::SpanData) -> Range {
+fn span_data_to_range(span: &fpp_core::SpanData, encoding: PositionEncoding) -> Range {
     let file = span.file.upgrade().unwrap();
-    let start = file.lines.line_col(span.start.into());
-    let end = file.lines.line_col((span.start + span.length).into());
-
-    Range::new(
-        Position::new(start.line, start.col),
-        Position::new(end.line, end.col),
-    )
+    let end = span.start + span.length;
+    crate::lsp::utils::range(&file.lines, encoding, span.start.into(), end.into())
 }
 
 /// The chain of template expansion specifiers that copied `span` here, as
@@ -108,6 +112,7 @@ fn span_data_to_range(span: &fpp_core::SpanData) -> Range {
 /// message: without the expansion point they cannot be told apart in the editor.
 fn expansion_related_information(
     span: &fpp_core::SpanData,
+    encoding: PositionEncoding,
 ) -> impl Iterator<Item = DiagnosticRelatedInformation> {
     let mut current = span.expand_span.clone();
     std::iter::from_fn(move || {
@@ -117,7 +122,7 @@ fn expansion_related_information(
         Some(DiagnosticRelatedInformation {
             location: Location::new(
                 Uri::from_str(&file.uri).unwrap(),
-                span_data_to_range(&expand),
+                span_data_to_range(&expand, encoding),
             ),
             // The location carries the file and position that the command line
             // renderer prints after this phrase.
@@ -138,12 +143,13 @@ fn diagnostic_level_to_severity(level: fpp_core::Level) -> DiagnosticSeverity {
 
 impl DiagnosticEmitter for LspDiagnosticsEmitter {
     fn emit(&mut self, diagnostic: DiagnosticData) {
+        let encoding = self.1;
         let file = diagnostic.span.file.upgrade().unwrap();
         let uri = Uri::from_str(&file.uri).unwrap();
-        let range = span_data_to_range(&diagnostic.span);
+        let range = span_data_to_range(&diagnostic.span, encoding);
 
         let uri_c = uri.clone();
-        let expansions = expansion_related_information(&diagnostic.span);
+        let expansions = expansion_related_information(&diagnostic.span, encoding);
         let related_information = Some(
             diagnostic
                 .children
@@ -155,7 +161,7 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                         None => Location::new(uri_c.clone(), range),
                         Some(span) => Location::new(
                             Uri::from_str(&span.file.upgrade().unwrap().uri).unwrap(),
-                            span_data_to_range(&span),
+                            span_data_to_range(&span, encoding),
                         ),
                     };
 
