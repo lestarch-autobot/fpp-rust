@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 256 for instance i79 lies inside the ID range [256, 257] for instance i48
+i79 is defined here
+[ local path prefix ]/model.fpp:88.1
+instance i79: C base id 256
+^
+i48 is defined here
+[ local path prefix ]/model.fpp:57.1
+instance i48: C base id 256
+^

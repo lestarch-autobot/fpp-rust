@@ -1278,6 +1278,11 @@ supplemental/fpp-check/duplicate_constant
 supplemental/fpp-check/hash_order_cycles
 supplemental/fpp-check/hash_order_cycles2
 supplemental/fpp-check/hash_order_fw
+supplemental/fpp-check/hash_order_idoverlap210
+supplemental/fpp-check/hash_order_idoverlap33
+supplemental/fpp-check/hash_order_idoverlap33_shifted
+supplemental/fpp-check/hash_order_idoverlap5
+supplemental/fpp-check/hash_order_idoverlap8
 supplemental/fpp-check/hash_order_impl_mismatch
 supplemental/fpp-check/hash_order_impl_missing
 supplemental/fpp-check/hash_order_impl_special1

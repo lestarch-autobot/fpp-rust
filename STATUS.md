@@ -267,15 +267,14 @@ Open:
   themselves are identical (checked on the F Prime framework plus `Ref`: 19
   topologies, same 19 blocks, different order). Measured by the supplemental
   test `fpp-check/unconnected_six_topologies`, which fails.
-- Scala `Map` iteration order is reproduced for the packet-set checks and for
-  the members of an anonymous struct in a message (keys that are integers or
-  strings). Where the key is a symbol, the hash covers the syntax tree as for
-  the `-u` file, and fpp-rust reports another of the same errors first. Known
-  cases, each with supplemental tests that fail: unreachable states and
-  choices of a state machine with five or more of them
-  (`fpp-check/advb_min_sm_unreach*`), and the `-u` file
-  (`fpp-check/advb_u_n5`, `advb_u_n7`). Overlapping identifiers of five or
-  more instances differ for some inputs (`many_idoverlap*` of the review).
+- Scala `Map` iteration order is reproduced where it chooses the error that
+  is reported first or the order of a report, including maps keyed by symbols,
+  whose hash covers the syntax tree and its node identifiers (`fpp_scala`):
+  unreachable states and choices (`fpp-check/advb_min_sm_unreach*`,
+  `hash_order_unreach*`), the `-u` file (`fpp-check/advb_u_n5`, `advb_u_n7`)
+  and overlapping identifiers of instances (`fpp-check/hash_order_idoverlap*`;
+  `advb_min_idoverlap5` reports no error in the reference, its component
+  having no identifiers).
 - **Integers are arbitrary precision** (`num_bigint::BigInt`), as in the
   reference. The semantic model stores identifiers, priorities, queue sizes
   and the like as `i128`: a value of these beyond 127 bits is reported as

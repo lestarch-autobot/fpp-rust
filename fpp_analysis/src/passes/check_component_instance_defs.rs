@@ -74,9 +74,15 @@ impl<'ast> Visitor<'ast> for CheckComponentInstanceDefs {
 impl CheckComponentInstanceDefs {
     /// Ensure that ID ranges do not overlap
     pub fn check_id_ranges(a: &Analysis) {
-        // A stable sort, so instances with the same base ID stay in definition
-        // order
-        let mut instances: Vec<&ComponentInstance> = a.component_instance_map.values().collect();
+        // The instances in the iteration order of the Scala map from symbols
+        // to instances (CheckComponentInstanceDefs.scala, `checkIdRanges`);
+        // the sort is stable, so instances with the same base ID stay in it
+        let entries = fpp_scala::collections::collection_order(
+            a.component_instance_map.iter().collect(),
+            |(symbol, _)| symbol.scala_hash(),
+        );
+        let mut instances: Vec<&ComponentInstance> =
+            entries.into_iter().map(|(_, ci)| ci).collect();
         instances.sort_by_key(|ci| ci.base_id);
 
         let mut idx = 0;
