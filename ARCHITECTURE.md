@@ -306,6 +306,11 @@ error: cannot convert [2] Integer to array B
 
 - Library crates report errors as `fpp_core::Diagnostic`s (`.emit()`), and
   return `ControlFlow::Break` / `Err`. They never print and never exit.
+- A `panic!`, `expect` or `unreachable!` states an invariant of the
+  implementation; an error in the input is always a diagnostic. If an
+  invariant breaks, `fpp::main` (the panic hook) prints the tool name and
+  `internal error: <message> (<file>:<line>)` and the tool exits with status
+  1: no Rust backtrace reaches the user, and a wrong result is never written.
 - The **message** of a diagnostic is the reference text after `error: `
   (`Error.scala`). What the reference prints after that line are the child
   messages of the diagnostic. The kind of a child
