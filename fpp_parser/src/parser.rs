@@ -349,9 +349,7 @@ impl<'a> Parser<'a> {
     fn leave_alternative<T>(&mut self, scope: Scope, result: ParseResult<T>) -> Parsed<T> {
         let last_failure = std::mem::replace(&mut self.last_failure, scope.outer);
         let result = match result {
-            Err(failure) if !failure.error => {
-                Err(self.select(Some(failure), last_failure).unwrap())
-            }
+            Err(failure) if !failure.error => Err(self.further(failure, last_failure)),
             result => result,
         };
         Parsed {
@@ -379,11 +377,17 @@ impl<'a> Parser<'a> {
     /// The failure that got furthest, the first one among equals
     /// (`selectLastFailure` in the Scala parser)
     fn select(&self, first: Option<NoSuccess>, second: Option<NoSuccess>) -> Option<NoSuccess> {
-        match (first, second) {
-            (Some(first), Some(second)) if self.position(first.at) < self.position(second.at) => {
-                Some(second)
-            }
-            (first, second) => first.or(second),
+        match first {
+            Some(first) => Some(self.further(first, second)),
+            None => second,
+        }
+    }
+
+    /// `first`, unless `second` got further
+    fn further(&self, first: NoSuccess, second: Option<NoSuccess>) -> NoSuccess {
+        match second {
+            Some(second) if self.position(first.at) < self.position(second.at) => second,
+            _ => first,
         }
     }
 
