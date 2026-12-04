@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/m.fpp:5.0
+    param connections instance parameters { c }
+^
+error: : expected
