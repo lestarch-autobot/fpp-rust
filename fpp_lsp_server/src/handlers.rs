@@ -76,6 +76,10 @@ pub fn handle_did_change_watched_file(
     state: &mut GlobalState,
     params: DidChangeWatchedFilesParams,
 ) -> Result<()> {
+    // Files that appear or disappear change the set of translation units (and
+    // of include targets), so the workspace is indexed again: once, however
+    // many files a checkout or a rename touched.
+    let mut reload = false;
     for file in params.changes {
         // A change to the `.fpp-lsp` project config (created, edited, or removed)
         // re-runs discovery and re-indexes the workspace.
@@ -86,7 +90,7 @@ pub fn handle_did_change_watched_file(
             .ends_with(crate::config::CONFIG_FILE_NAME)
         {
             tracing::info!(uri = %file.uri.as_str(), ".fpp-lsp changed; reloading workspace");
-            state.task(Task::ReloadWorkspace);
+            reload = true;
             continue;
         }
 
@@ -97,16 +101,19 @@ pub fn handle_did_change_watched_file(
                     state.task(Task::Update(file.uri));
                 }
             }
-            FileChangeType::CREATED => {
-                // TODO(tumbar)
-            }
-            FileChangeType::DELETED => {
-                // TODO(tumbar)
+            FileChangeType::CREATED | FileChangeType::DELETED => {
+                // Forget the text read from disk; a document that is open in
+                // the editor keeps the text of the editor.
+                state.vfs.forget_fs(file.uri.as_str());
+                reload = true;
             }
             t => {
                 tracing::warn!(file_change_type = ?t, "dropping invalid file event type");
             }
         }
+    }
+    if reload {
+        state.task(Task::ReloadWorkspace);
     }
 
     Ok(())
