@@ -6,6 +6,7 @@ pub mod commands;
 pub mod data_products;
 pub mod events;
 pub mod external_state_machines;
+pub mod impl_writer;
 pub mod input_ports;
 pub mod internal_port;
 pub mod internal_state_machines;
@@ -33,7 +34,7 @@ use crate::utils::{
 use fpp_analysis::UsedSymbols;
 use fpp_analysis::semantics::state_machine::Kind as StateMachineKind;
 use fpp_analysis::semantics::{Command, Direction, PortInstance, PortInstanceType, Symbol};
-use fpp_ast::{AstNode, ComponentKind, DefComponent};
+use fpp_ast::{AstNode, ComponentKind, DefComponent, ModuleMember, TransUnit};
 use fpp_codegen::{Line, add_blank_prefix, intersperse_blank_lines, line, lines};
 use utils::*;
 
@@ -51,6 +52,31 @@ pub fn write(s: &mut CppWriterState, def: &DefComponent) -> CppWriterResult {
         .write()
     };
     cpp_writer::write_cpp_doc(s, &cpp_doc, &[])
+}
+
+/// Applies `f` to the component definitions in a list of translation
+/// units, in source order.
+pub fn for_each_component(
+    s: &mut CppWriterState,
+    tul: &[TransUnit],
+    f: &mut dyn FnMut(&mut CppWriterState, &DefComponent) -> CppWriterResult,
+) -> CppWriterResult {
+    fn module_members(
+        s: &mut CppWriterState,
+        members: &[ModuleMember],
+        f: &mut dyn FnMut(&mut CppWriterState, &DefComponent) -> CppWriterResult,
+    ) -> CppWriterResult {
+        members.iter().try_for_each(|member| match member {
+            ModuleMember::DefComponent(def) => f(s, def),
+            ModuleMember::DefModule(def) => module_members(s, &def.members, f),
+            ModuleMember::SpecTemplateExpand(spec) => match &spec.members {
+                Some(members) => module_members(s, members, f),
+                None => Ok(()),
+            },
+            _ => Ok(()),
+        })
+    }
+    tul.iter().try_for_each(|tu| module_members(s, &tu.0, f))
 }
 
 /// Whether port connections are written for the component or for its tester.

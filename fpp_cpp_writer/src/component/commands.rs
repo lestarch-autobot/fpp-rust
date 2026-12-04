@@ -56,7 +56,7 @@ pub fn get_protected_function_members(c: &ComponentCppWriterUtils) -> Vec<ClassM
     .concat()
 }
 
-fn command_annotation(cmd: &Command) -> Option<String> {
+pub(crate) fn command_annotation(cmd: &Command) -> Option<String> {
     match cmd {
         Command::NonParam { node, .. } => annotation_cpp_writer::as_string_opt(&**node),
         Command::Param { .. } => None,
