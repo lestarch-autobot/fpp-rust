@@ -1,0 +1,6 @@
+fpp-syntax
+[ local path prefix ]/inc.fppi:3.1
+}
+^
+  included at [ local path prefix ]/eol_location_included_file.fpp:2.11
+error: = expected
