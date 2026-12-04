@@ -9,7 +9,22 @@ name: Pip Packages
 on:
   push:
     branches: [ main ]
+    # The wheels package the fpp-tools developer tools. The workspace build
+    # and tests of ci.yml cover their code on every change; the wheels are
+    # rebuilt when the packaging itself changes.
+    paths:
+      - "fpp_python/**"
+      - "fpp_python_bindgen/**"
+      - "fpp_python_macros/**"
+      - "**/pyproject.toml"
+      - ".github/workflows/pip.yml"
   pull_request:
+    paths:
+      - "fpp_python/**"
+      - "fpp_python_bindgen/**"
+      - "fpp_python_macros/**"
+      - "**/pyproject.toml"
+      - ".github/workflows/pip.yml"
   release:
     types: [ published ]
   workflow_dispatch:

@@ -13,8 +13,6 @@ on:
       - "editors/emacs/**"
       - ".github/workflows/editors.yml"
   release:
-    # Publishing under the fpp-tools names is for the upstream repository only.
-    if: github.repository == 'fprime-community/fpp-tools'
     types: [ published ]
   workflow_dispatch:
 
@@ -90,7 +88,8 @@ jobs:
   # published; mirrors how the VSCode/IntelliJ workflows attach their artifacts.
   release:
     name: Attach release tarballs
-    if: github.event_name == 'release'
+    # Publishing under the fpp-tools names is for the upstream repository only.
+    if: github.event_name == 'release' && github.repository == 'fprime-community/fpp-tools'
     needs: [ neovim, emacs ]
     runs-on: ubuntu-latest
     permissions:

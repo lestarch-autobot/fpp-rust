@@ -20,4 +20,3 @@ fpp_fpp_writer = { path = "../fpp_fpp_writer", version = "=0.0.0" }
 fpp_fs = { path = "../fpp_fs", version = "=0.0.0" }
 fpp_layout_writer = { path = "../fpp_layout_writer", version = "=0.0.0" }
 fpp_parser = { path = "../fpp_parser", version = "=0.0.0" }
-fpp_xml_fpp_writer = { path = "../fpp_xml_fpp_writer", version = "=0.0.0" }
