@@ -16,6 +16,7 @@ use fpp_scala::hash::{
 };
 
 use crate::Analysis;
+use crate::semantics::AnonArrayValue;
 use crate::semantics::command::{Command, NonParamKind, ParamKind};
 use crate::semantics::component::{Component, PortMatching};
 use crate::semantics::component_instance::ComponentInstance;
@@ -27,9 +28,7 @@ use crate::semantics::format::{
 };
 use crate::semantics::init_specifier::InitSpecifier;
 use crate::semantics::param::Param;
-use crate::semantics::port_instance::{
-    GeneralKind, GeneralPortInstance, PortInstance, PortInstanceType, SpecialPortInstance,
-};
+use crate::semantics::port_instance::{PortInstance, PortInstanceType};
 use crate::semantics::port_interface::PortInterface;
 use crate::semantics::record::Record;
 use crate::semantics::state_machine::StateMachineInstance;
@@ -38,9 +37,8 @@ use crate::semantics::tlm_channel::{Limits, TlmChannel};
 use crate::semantics::types::{
     AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
 };
-use crate::semantics::value::{
-    AnonArrayValue, AnonStructValue, ArrayValue, EnumConstantValue, StructValue, Value,
-};
+use crate::semantics::value::{AnonStructValue, ArrayValue, EnumConstantValue, StructValue, Value};
+use crate::semantics::{GeneralKind, GeneralPortInstance, SpecialPortInstance};
 
 /// The hash of a `scala.math.BigInt` of any width
 pub fn big_int_scala_hash(value: &num_bigint::BigInt) -> i32 {

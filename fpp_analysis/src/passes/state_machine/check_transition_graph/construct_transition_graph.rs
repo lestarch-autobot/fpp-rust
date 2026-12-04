@@ -54,7 +54,10 @@ impl TransitionExprAnalyzer for ConstructTransitionGraph {
     ) -> SmResult {
         let end_node = Self::get_node_from_expr(sma, expr_node);
         let arc = TgArc::State {
-            start_state: sma.parent_state.clone().unwrap(),
+            start_state: sma
+                .parent_state
+                .clone()
+                .expect("a state transition is inside a state"),
             a_node: Arc::new(a_node.clone()),
             end_node,
         };
@@ -111,7 +114,10 @@ impl TransitionExprAnalyzer for ConstructTransitionGraph {
 
 impl ConstructTransitionGraph {
     fn get_node_from_expr(sma: &StateMachineAnalysis, expr_node: &TransitionExpr) -> TgNode {
-        let sym = sma.use_def_map.get(&expr_node.target.id()).unwrap();
+        let sym = sma
+            .use_def_map
+            .get(&expr_node.target.id())
+            .expect("the use was resolved to its definition");
         let soc = match sym {
             StateMachineSymbol::State(_) => StateOrChoice::State(sym.clone()),
             StateMachineSymbol::Choice(_) => StateOrChoice::Choice(sym.clone()),

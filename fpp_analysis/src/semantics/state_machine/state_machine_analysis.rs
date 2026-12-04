@@ -126,7 +126,11 @@ impl StateMachineAnalysis {
         to1: &TypeOptionT,
         te2: &StateMachineTypedElement,
     ) -> TypeOptionT {
-        let to2 = self.type_option_map.get(te2).cloned().unwrap();
+        let to2 = self
+            .type_option_map
+            .get(te2)
+            .cloned()
+            .expect("the typed element has a type option");
         match crate::semantics::state_machine::TypeOption::common_type(to1, &to2) {
             Some(to) => to,
             None => {
@@ -170,7 +174,11 @@ impl StateMachineAnalysis {
 
     /// Get a state symbol from an identifier node
     pub fn get_state_symbol(&self, state: &fpp_ast::QualIdent) -> StateMachineSymbol {
-        let sym = self.use_def_map.get(&state.id()).unwrap().clone();
+        let sym = self
+            .use_def_map
+            .get(&state.id())
+            .expect("the use was resolved to its definition")
+            .clone();
         match sym {
             StateMachineSymbol::State(_) => sym,
             _ => panic!("expected state symbol"),
@@ -179,7 +187,11 @@ impl StateMachineAnalysis {
 
     /// Get an action symbol from an identifier node
     pub fn get_action_symbol(&self, action: &fpp_ast::Ident) -> StateMachineSymbol {
-        let sym = self.use_def_map.get(&action.id()).unwrap().clone();
+        let sym = self
+            .use_def_map
+            .get(&action.id())
+            .expect("the use was resolved to its definition")
+            .clone();
         match sym {
             StateMachineSymbol::Action(_) => sym,
             _ => panic!("expected action symbol"),
@@ -188,7 +200,11 @@ impl StateMachineAnalysis {
 
     /// Get a guard symbol from an identifier node
     pub fn get_guard_symbol(&self, guard: &fpp_ast::Ident) -> StateMachineSymbol {
-        let sym = self.use_def_map.get(&guard.id()).unwrap().clone();
+        let sym = self
+            .use_def_map
+            .get(&guard.id())
+            .expect("the use was resolved to its definition")
+            .clone();
         match sym {
             StateMachineSymbol::Guard(_) => sym,
             _ => panic!("expected guard symbol"),
@@ -197,7 +213,11 @@ impl StateMachineAnalysis {
 
     /// Get a signal symbol from an identifier node
     pub fn get_signal_symbol(&self, signal: &fpp_ast::Ident) -> StateMachineSymbol {
-        let sym = self.use_def_map.get(&signal.id()).unwrap().clone();
+        let sym = self
+            .use_def_map
+            .get(&signal.id())
+            .expect("the use was resolved to its definition")
+            .clone();
         match sym {
             StateMachineSymbol::Signal(_) => sym,
             _ => panic!("expected signal symbol"),
@@ -206,7 +226,11 @@ impl StateMachineAnalysis {
 
     /// Get a state or choice from a qualified identifier node
     pub fn get_state_or_choice(&self, soc: &fpp_ast::QualIdent) -> StateOrChoice {
-        match self.use_def_map.get(&soc.id()).unwrap() {
+        match self
+            .use_def_map
+            .get(&soc.id())
+            .expect("the use was resolved to its definition")
+        {
             state @ StateMachineSymbol::State(_) => StateOrChoice::State(state.clone()),
             choice @ StateMachineSymbol::Choice(_) => StateOrChoice::Choice(choice.clone()),
             _ => panic!("expected state or choice"),

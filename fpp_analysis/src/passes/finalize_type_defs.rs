@@ -150,7 +150,12 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
     fn visit_def_enum(&self, a: &mut Self::State, node: &'ast DefEnum) -> ControlFlow<Self::Break> {
         self.visit_if_needed(a, node, |a| {
             // `CheckTypeUses` always enters an enum type for the definition node.
-            let mut enum_type = match a.type_map.get(&node.node_id).unwrap().deref() {
+            let mut enum_type = match a
+                .type_map
+                .get(&node.node_id)
+                .expect("the type of the node is in the type map")
+                .deref()
+            {
                 Type::Enum(ty) => ty.deref().clone(),
                 _ => panic!("expected enum type"),
             };

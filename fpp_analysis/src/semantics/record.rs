@@ -30,7 +30,9 @@ impl Record {
 
     /// Creates a record from a record specifier
     pub fn from_spec_record(a: &Analysis, node: &SpecRecord) -> SemanticResult<Record> {
-        let record_type = a.get_finalized_type(node.record_type.node_id).unwrap();
+        let record_type = a
+            .get_finalized_type(node.record_type.node_id)
+            .expect("FinalizeTypeDefs finalized the type of the node");
         a.check_displayable_type(
             node.record_type.node_id,
             node.record_type.span(),
