@@ -1,0 +1,76 @@
+Rename the event parameter `Opcode` of Svc.CommandDispatcher to `opCode`.
+
+Needed with FPP after v4.0.0a2: since nasa/fpp commit 46fd4cdc4 the component
+base class declares `enum Opcode { ... }` (the enumeration of the command
+opcodes was anonymous before), and a parameter named `Opcode` of a generated
+event function then shadows it. F Prime compiles with -Wshadow -Werror, so
+CommandDispatcherComponentAc.cpp no longer compiles: with the reference
+tools at the pinned nasa/fpp commit exactly as with fpp-rust.
+
+diff --git a/Svc/CmdDispatcher/CmdDispatcher.fpp b/Svc/CmdDispatcher/CmdDispatcher.fpp
+index 34f90be622..b7c29fcb17 100644
+--- a/Svc/CmdDispatcher/CmdDispatcher.fpp
++++ b/Svc/CmdDispatcher/CmdDispatcher.fpp
+@@ -99,7 +99,7 @@ module Svc {
+     # ----------------------------------------------------------------------
+ 
+     event OpCodeRegistered(
+-                            Opcode: FwOpcodeType @< The opcode to register
++                            opCode: FwOpcodeType @< The opcode to register
+                             $port: I32 @< The registration port
+                             slot: I32 @< The dispatch slot it was placed in
+                           ) \
+@@ -109,7 +109,7 @@ module Svc {
+ 
+     @ Op code dispatched event
+     event OpCodeDispatched(
+-                            Opcode: FwOpcodeType @< The opcode dispatched
++                            opCode: FwOpcodeType @< The opcode dispatched
+                             $port: I32 @< The port dispatched to
+                           ) \
+       severity command \
+@@ -118,7 +118,7 @@ module Svc {
+ 
+     @ Op code completed event
+     event OpCodeCompleted(
+-                           Opcode: FwOpcodeType @< The I32 command argument
++                           opCode: FwOpcodeType @< The I32 command argument
+                          ) \
+       severity command \
+       id 2 \
+@@ -126,7 +126,7 @@ module Svc {
+ 
+     @ Op code completed with error event
+     event OpCodeError(
+-                       Opcode: FwOpcodeType @< The opcode with the error
++                       opCode: FwOpcodeType @< The opcode with the error
+                        error: Fw.CmdResponse @< The error value
+                      ) \
+       severity command \
+@@ -143,7 +143,7 @@ module Svc {
+ 
+     @ Received an invalid opcode
+     event InvalidCommand(
+-                          Opcode: FwOpcodeType @< Invalid opcode
++                          opCode: FwOpcodeType @< Invalid opcode
+                         ) \
+       severity warning high \
+       id 5 \
+@@ -151,7 +151,7 @@ module Svc {
+ 
+     @ Exceeded the number of commands that can be simultaneously executed
+     event TooManyCommands(
+-                           Opcode: FwOpcodeType @< The opcode that overflowed the list
++                           opCode: FwOpcodeType @< The opcode that overflowed the list
+                          ) \
+       severity warning high \
+       id 6 \
+@@ -183,7 +183,7 @@ module Svc {
+ 
+     @ Op code reregistered event
+     event OpCodeReregistered(
+-                              Opcode: FwOpcodeType @< The opcode reregistered
++                              opCode: FwOpcodeType @< The opcode reregistered
+                               $port: I32 @< The reregistration port
+                             ) \
+       severity diagnostic \
