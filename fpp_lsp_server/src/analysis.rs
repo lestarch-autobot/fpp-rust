@@ -199,6 +199,7 @@ impl GlobalState {
                 self.cache = Default::default();
                 self.files = Default::default();
                 self.analysis = Arc::new(Analysis::new());
+                self.analysis_gc = Default::default();
                 self.workspace = Workspace::LocsFile(locs_uri.clone());
 
                 let vfs = self.vfs.clone();
@@ -334,6 +335,7 @@ impl GlobalState {
                 self.cache = Default::default();
                 self.files = Default::default();
                 self.analysis = Arc::new(Analysis::new());
+                self.analysis_gc = Default::default();
                 self.workspace = Workspace::Full;
 
                 let mut ctx = CompilerContext::new(self.diagnostics.clone());
@@ -464,7 +466,15 @@ impl GlobalState {
                     .cleanup_garbage_collection(&self.analysis_diagnostics);
                 self.diagnostics.start_garbage_collection();
 
-                let (analysis, files) = fpp_core::run(&mut self.context, || {
+                let previous = mem::take(&mut self.analysis_gc);
+                let (analysis, files, gc) = fpp_core::run(&mut self.context, || {
+                    // The analysis adds files, spans and nodes to the context
+                    // (template expansions, for one). Those of the previous
+                    // analysis are released here, or the server grows with
+                    // every edit.
+                    previous.cleanup();
+                    GarbageCollectionSet::start();
+
                     let mut files = FxHashMap::default();
                     let mut analysis = Analysis::new();
 
@@ -517,8 +527,9 @@ impl GlobalState {
                         start.elapsed()
                     );
 
-                    (analysis, files)
+                    (analysis, files, GarbageCollectionSet::finish())
                 });
+                self.analysis_gc = gc;
 
                 self.analysis_diagnostics = self.diagnostics.finish_garbage_collection();
                 self.files = files;
