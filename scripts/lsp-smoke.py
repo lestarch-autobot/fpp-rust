@@ -6,7 +6,8 @@ index the project from a locs file, open documents, and exercise diagnostics,
 hover, go-to-definition, references, completion and formatting. Diagnostics
 are compared with `fpp-check` on the same files: a clean model gives none,
 and for each injected error the server reports the error `fpp-check` reports
-(same file, line, column and message).
+(same file, line, column and message) over the text that is wrong. A file
+that changes on disk without being open is analyzed again.
 
     cargo build --release -p fpp -p fpp_lsp_server -p fpp_format
     python3 scripts/lsp-smoke.py --fprime path/to/fprime
@@ -33,12 +34,19 @@ TIMEOUT = 120
 SIGNAL_GEN = "TestDeploymentsProject/Ref/SignalGen/SignalGen.fpp"
 INSTANCES = "TestDeploymentsProject/Ref/Top/instances.fpp"
 
-# Errors to inject: (name, file, text to replace, replacement).
+PING_RECEIVER = "TestDeploymentsProject/Ref/PingReceiver/PingReceiver.fpp"
+
+# Errors to inject: (name, file, text to replace, replacement, text that the
+# range of the diagnostic covers).
 MUTATIONS = [
-    ("undefined type", SIGNAL_GEN, "$type: Ref.SignalType", "$type: Ref.NoSuchType"),
-    ("syntax error", SIGNAL_GEN, "array SignalSet = [4] F32", "array SignalSet = [4 F32"),
-    ("duplicate definition", SIGNAL_GEN, "enum SignalType {", "enum SignalInfo {"),
-    ("undefined component", INSTANCES, "instance SG1: Ref.SignalGen", "instance SG1: Ref.NoSuchComponent"),
+    ("undefined type", SIGNAL_GEN, "$type: Ref.SignalType", "$type: Ref.NoSuchType",
+     "NoSuchType"),
+    ("syntax error", SIGNAL_GEN, "array SignalSet = [4] F32", "array SignalSet = [4 F32", "F32"),
+    # The reference reports the whole definition
+    ("duplicate definition", SIGNAL_GEN, "enum SignalType {", "enum SignalInfo {",
+     "enum SignalInfo {\n    TRIANGLE\n    SQUARE\n    SINE\n    NOISE\n  }"),
+    ("undefined component", INSTANCES, "instance SG1: Ref.SignalGen",
+     "instance SG1: Ref.NoSuchComponent", "NoSuchComponent"),
 ]
 
 
@@ -105,6 +113,12 @@ class Client:
             if message["method"] == method and accept(message["params"]):
                 return message["params"]
 
+    def kill(self):
+        """End a server that is still running, e.g. after a failed check."""
+        if self.process.poll() is None:
+            self.process.kill()
+            self.process.wait()
+
     def stop(self):
         """Shut the server down; its exit status."""
         self.request("shutdown", None)
@@ -130,6 +144,18 @@ def fpp_check(bin_dir, workspace, files):
     )
 
 
+def covered(text, range_):
+    """The text of a document that an LSP range covers."""
+    lines = text.split("\n")
+    start, end = range_["start"], range_["end"]
+    if start["line"] == end["line"]:
+        return lines[start["line"]][start["character"]:end["character"]]
+    middle = lines[start["line"] + 1:end["line"]]
+    return "\n".join(
+        [lines[start["line"]][start["character"]:], *middle, lines[end["line"]][:end["character"]]]
+    )
+
+
 def position_of(text, needle, offset=0):
     """The LSP position `offset` characters into the first occurrence of `needle`."""
     index = text.index(needle) + offset
@@ -138,6 +164,16 @@ def position_of(text, needle, offset=0):
 
 
 def run(args, workspace):
+    """Run the checks in `workspace`, and leave no server behind."""
+    clients = []
+    try:
+        checks(args, workspace, clients)
+    finally:
+        for client in clients:
+            client.kill()
+
+
+def checks(args, workspace, clients):
     bin_dir = args.bin.resolve()
     files = copy_model(args.fprime.resolve(), workspace, bin_dir)
     (workspace / ".fpp-lsp").write_text("locs: locs.fpp\n")
@@ -151,6 +187,7 @@ def run(args, workspace):
     }
 
     client = Client(bin_dir / "fpp_lsp_server")
+    clients.append(client)
     capabilities = client.request("initialize", {
         "processId": None,
         "rootUri": workspace.as_uri(),
@@ -171,7 +208,7 @@ def run(args, workspace):
     # Diagnostics: the server pushes them after each analysis. An injected
     # error must be reported as fpp-check reports it; undoing it must clear it.
     version = 1
-    for name, file, old, new in MUTATIONS:
+    for name, file, old, new, culprit in MUTATIONS:
         if old not in text[file]:
             raise Failure(f"{file} no longer contains {old!r}: update MUTATIONS")
         mutated = text[file].replace(old, new, 1)
@@ -196,6 +233,9 @@ def run(args, workspace):
         ]
         check(expected in reported, f"server reports the error of fpp-check: {name}",
               f"fpp-check {expected}, server {reported}")
+        ranges = [covered(mutated, d["range"]) for d in published["diagnostics"]
+                  if d["message"] == expected[3]]
+        check(ranges == [culprit], f"the diagnostic covers {culprit!r}", ranges)
 
         version += 1
         client.notify("textDocument/didChange", {
@@ -207,6 +247,30 @@ def run(args, workspace):
             lambda p: p["uri"] == published["uri"] and not p["diagnostics"],
         )
         print(f"ok   diagnostics cleared after undoing: {name}")
+
+    # A file that is not open changes on disk (a checkout, a generator): the
+    # editor reports it, and the open files that use it are analyzed again.
+    unopened = (workspace / PING_RECEIVER).read_text()
+    if "component PingReceiver" not in unopened:
+        raise Failure(f"{PING_RECEIVER} no longer defines PingReceiver: update the smoke test")
+    (workspace / PING_RECEIVER).write_text(
+        unopened.replace("component PingReceiver", "component PingSender", 1))
+    expected = fpp_check(bin_dir, workspace, files)
+    check(expected is not None and expected[0] == uri(INSTANCES),
+          "fpp-check rejects: a change on disk of a file that is not open", expected)
+    for content, accept, outcome in (
+        (None, lambda p: expected[3] in [d["message"] for d in p["diagnostics"]],
+         "a change on disk of a file that is not open is reported as fpp-check reports it"),
+        (unopened, lambda p: not p["diagnostics"], "undoing the change on disk clears it"),
+    ):
+        if content is not None:
+            (workspace / PING_RECEIVER).write_text(content)
+        client.notify("workspace/didChangeWatchedFiles", {
+            "changes": [{"uri": uri(PING_RECEIVER), "type": 2}],
+        })
+        client.wait_for("textDocument/publishDiagnostics",
+                        lambda p: p["uri"] == uri(INSTANCES) and accept(p))
+        print(f"ok   {outcome}")
 
     # Navigation, from the use of the component in the instance definition
     use = at(INSTANCES, "instance SG1: Ref.SignalGen", len("instance SG1: Ref."))
