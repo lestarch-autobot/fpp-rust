@@ -1,0 +1,12 @@
+module M {
+
+  active component C {
+
+    telemetry T: string size 3 id 0 \
+      high {
+        red "1"
+      }
+
+  }
+
+}

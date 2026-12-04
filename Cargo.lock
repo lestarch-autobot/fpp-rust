@@ -402,6 +402,7 @@ dependencies = [
  "fpp_layout_writer",
  "fpp_parser",
  "fpp_scala",
+ "fpp_xml_fpp_writer",
  "nix",
 ]
 
@@ -681,6 +682,12 @@ version = "0.0.0"
 [[package]]
 name = "fpp_xml_fpp_writer"
 version = "0.0.0"
+dependencies = [
+ "fpp_ast",
+ "fpp_codegen",
+ "fpp_core",
+ "fpp_fpp_writer",
+]
 
 [[package]]
 name = "futures-core"

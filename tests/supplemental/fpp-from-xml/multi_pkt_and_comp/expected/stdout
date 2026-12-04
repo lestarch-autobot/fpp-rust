@@ -1,0 +1,48 @@
+module M {
+
+  active component C {
+
+    @ p1
+    async input port p1: [2] A.B \
+      priority 10 \
+      assert
+
+    async input port p2: A \
+      block
+
+    async input port p3: A \
+      priority 0x10 \
+      drop
+
+    guarded input port p4: [$N] A \
+      priority 3 \
+      drop
+
+    sync input port p5: A
+
+    output port p6: [1] A
+
+    async input port p7: serial
+
+    output port p8: serial
+
+    sync input port p9: Fw.Serial
+
+  }
+
+}
+
+telemetry packets P {
+
+  packet A id 1 group 2 {
+    a.b.c
+    x.y
+  }
+
+  packet B id 0x2 group $L {
+  }
+
+} omit {
+  i.j
+  k.l.m.n
+}

@@ -1,0 +1,6 @@
+<packets name="P" namespace="N" size="100">
+  <import_topology>T.xml</import_topology>
+  <packet name="A" id="1" level="2"><channel name="a.b.c"/><channel name="x.y"/><other name="q"/></packet>
+  <packet name="B" id="0x2" level="$L"/>
+  <ignore><channel name="i.j"/><channel name="k.l.m.n"/></ignore>
+</packets>

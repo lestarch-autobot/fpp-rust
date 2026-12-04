@@ -1,0 +1,13 @@
+<serializable name="S" namespace="N"><comment>
+  A struct
+  </comment>
+  <import_serializable_type>X.xml</import_serializable_type>
+  <members>
+    <member name="a" type="U32" comment="member a"/>
+    <member name="b" type="string" size="0x10" array_size="3" format="%s"><default>"x"</default></member>
+    <member name="c" type="ENUM"><enum name="E"><item name="X" value="1"/><item name="Y"/></enum></member>
+    <member name="d" type="ENUM" array_size="2"><enum name="E2"><item name="X"/></enum><comment>ignored</comment></member>
+    <member name="e" type="A::B::C" format="%d %d"/>
+    <member name="f" type="F64" format="%f" comment="c1&#10;c2"/>
+    <notmember name="z" type="U8"/>
+  </members></serializable>

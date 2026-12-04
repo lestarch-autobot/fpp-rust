@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing attribute name for node <enum a="&lt;&amp;&gt;&quot;'"><a/><b/><c>
+</c></enum>

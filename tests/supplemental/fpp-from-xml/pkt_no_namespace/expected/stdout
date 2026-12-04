@@ -1,0 +1,14 @@
+telemetry packets P {
+
+  packet A id 1 group 2 {
+    a.b.c
+    x.y
+  }
+
+  packet B id 0x2 group $L {
+  }
+
+} omit {
+  i.j
+  k.l.m.n
+}

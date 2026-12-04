@@ -1,0 +1,15 @@
+module M {
+
+  active component C {
+
+    event E \
+      severity fatal \
+      id 0 \
+      format """
+      a &quot;q&quot; \\ b
+      c {}
+      """
+
+  }
+
+}

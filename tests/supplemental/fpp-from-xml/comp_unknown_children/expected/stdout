@@ -1,0 +1,9 @@
+module M {
+
+  active component C {
+
+    output port p: A
+
+  }
+
+}

@@ -1,0 +1,10 @@
+<component name="C" kind="active" namespace="M">
+<events><event id="0" name="E0" severity="ACTIVITY_HI" format_string="e %d {} %%"></event>
+<event id="1" name="E1" severity="ACTIVITY_LO" format_string="e %d {} %%"><comment>ev</comment><args><arg name="a" type="U32"/></args></event>
+<event id="2" name="E2" severity="COMMAND" format_string="e %d {} %%"></event>
+<event id="3" name="E3" severity="DIAGNOSTIC" format_string="e %d {} %%"><comment>ev</comment><args><arg name="a" type="U32"/></args></event>
+<event id="4" name="E4" severity="FATAL" format_string="e %d {} %%"></event>
+<event id="5" name="E5" severity="WARNING_HI" format_string="e %d {} %%"><comment>ev</comment><args><arg name="a" type="U32"/></args></event>
+<event id="6" name="E6" severity="WARNING_LO" format_string="e %d {} %%"></event>
+<event id="0x20" name="T" severity="FATAL" format_string="%q" throttle="10"/><event id="33" name="U" severity="FATAL" format_string="" throttle="0x5"><args><arg name="e" type="ENUM"><enum name="EE"><item name="X"/></enum></arg><arg name="s" type="string" size="4"/></args></event></events>
+</component>

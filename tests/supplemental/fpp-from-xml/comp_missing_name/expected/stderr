@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing attribute name for node <component kind="active">
+
+</component>

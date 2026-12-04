@@ -1,0 +1,7 @@
+<array name="A" namespace="N"><comment>
+
+  c1  
+
+  c2
+
+</comment><type>U32</type><size>3</size><format>%u</format><default><value>1</value><value>2</value><value>3</value></default></array>

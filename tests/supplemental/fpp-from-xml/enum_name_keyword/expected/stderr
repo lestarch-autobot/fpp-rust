@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing attribute value for node <item name="constant" comment="c1
+c2"/>

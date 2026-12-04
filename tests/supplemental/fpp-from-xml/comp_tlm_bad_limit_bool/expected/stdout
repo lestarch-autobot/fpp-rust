@@ -1,0 +1,12 @@
+module M {
+
+  active component C {
+
+    telemetry T: bool id 0 \
+      high {
+        red 1
+      }
+
+  }
+
+}

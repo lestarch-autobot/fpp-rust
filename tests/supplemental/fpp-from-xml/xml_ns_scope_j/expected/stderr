@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing attribute name for node <member xmlns:b="2" xmlns:a="1"><x/></member>

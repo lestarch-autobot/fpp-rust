@@ -1,0 +1,8 @@
+module N {
+
+  @ FPP from XML: could not translate format string "%X"
+  array A = [1] U32 default [
+                              0
+                            ]
+
+}

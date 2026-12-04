@@ -1,0 +1,34 @@
+<component name="C" kind="passive">
+<commands opcode_base="0x100">
+  <command kind="async" opcode="0x10" mnemonic="C1" priority="5" full="drop"><comment>c1</comment><args><arg name="a" type="U32"><comment>arg a</comment></arg><arg name="s" type="string" size="20"/><arg name="e" type="ENUM"><enum name="CE"><item name="X" value="2"/><item name="Y"/></enum></arg></args></command>
+  <command kind="async" opcode="1" mnemonic="C2"/>
+  <command kind="async" opcode="2" mnemonic="C3" full="assert"/>
+  <command kind="async" opcode="3" mnemonic="C4" full="block" priority="1"/>
+  <command kind="guarded" opcode="4" mnemonic="C5" priority="5" full="drop"/>
+  <command kind="sync" opcode="$BASE + 5" mnemonic="C6"><args/></command>
+</commands><telemetry telemetry_base="0x10">
+  <channel id="0" name="T1" data_type="U32"><comment>t1</comment></channel>
+  <channel id="0x1" name="T2" data_type="U32" update="always" format_string="%u"/>
+  <channel id="2" name="T3" data_type="U32" update="on_change" abbrev="t3"/>
+  <channel id="3" name="T4" data_type="string" size="80"/>
+  <channel id="4" name="T5" data_type="I32" low_red="-3" low_orange="-2" low_yellow="-1" high_yellow="1" high_orange="2" high_red="3"/>
+  <channel id="5" name="T6" data_type="F32" high_red="1.5e3" low_yellow="abc" format_string="%.2f"/>
+  <channel id="6" name="T7" data_type="ENUM"><enum name="TE"><item name="X"/></enum></channel>
+  <channel id="7" name="T8" data_type="A::B" format_string="%5d"/>
+  <channel name="T9" data_type="U8" high_orange="0x10"/>
+  <channel id="9" name="T10" data_type="F64" format_string="%d"/>
+</telemetry><parameters>
+  <parameter id="0" name="P1" data_type="U8" default="12" set_opcode="0x80" save_opcode="0x81"><comment>p1</comment></parameter>
+  <parameter id="0x1" name="P2" data_type="string" size="20" default="&quot;abc&quot;" set_opcode="1" save_opcode="2"/>
+  <parameter name="P3" data_type="F64"/>
+  <parameter id="3" name="P4" data_type="bool" default="true"/>
+  <parameter id="4" name="P5" data_type="bool" default="maybe" set_opcode="9"/>
+  <parameter id="5" name="P6" data_type="ENUM" default="X" save_opcode="10"><enum name="PE"><item name="X"/></enum></parameter>
+  <parameter id="6" name="P7" data_type="A::B" default="A::C::D"/>
+  <parameter id="7" name="P8" data_type="T" default="T()"/>
+  <parameter id="8" name="P9" data_type="T" default=""/>
+  <parameter id="9" name="P10" data_type="T" external="true"/>
+  <parameter id="10" name="P11" data_type="T" external="false"/>
+  <parameter id="11" name="P12" data_type="U32" default="0x10" external="yes"/>
+</parameters>
+</component>

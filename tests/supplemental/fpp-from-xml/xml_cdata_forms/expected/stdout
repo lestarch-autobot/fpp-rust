@@ -1,0 +1,5 @@
+@ <![CDATA[ a ]] > ]]]]>
+@ <![CDATA[>]]>
+array A = [1] U8 default [
+                           "x"
+                         ] format "{} &amp; <"

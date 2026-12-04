@@ -13,6 +13,15 @@ pub mod tool;
 pub mod tools;
 pub mod version;
 
+/// The arguments of the process. As the Java runtime does, an argument that
+/// is not Unicode has U+FFFD for its malformed parts.
+fn arguments() -> Vec<String> {
+    std::env::args_os()
+        .skip(1)
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect()
+}
+
 /// The entry point of a tool binary: run the tool named `name` on the
 /// arguments of the process and exit with its status.
 pub fn main(name: &'static str) -> ! {
@@ -21,7 +30,7 @@ pub fn main(name: &'static str) -> ! {
         let message = internal_error_message(name, info.payload_as_str(), location);
         output::write_stderr(&message);
     }));
-    let run_tool = move || run(name, &std::env::args().skip(1).collect::<Vec<_>>());
+    let run_tool = move || run(name, &arguments());
     // A tool that panicked has reported it through the panic hook
     let status = fpp_core::stack::with_large_stack(run_tool).unwrap_or(1);
     std::process::exit(status)

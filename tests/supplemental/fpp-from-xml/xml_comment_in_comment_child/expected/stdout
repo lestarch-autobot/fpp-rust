@@ -1,0 +1,9 @@
+@ a
+@ <!-- hidden -->
+@ b
+@ <![CDATA[ <c> ]]>
+@ &lt;d&gt;
+@ <?pi x?>
+array A = [1] U8 default [
+                           1
+                         ]

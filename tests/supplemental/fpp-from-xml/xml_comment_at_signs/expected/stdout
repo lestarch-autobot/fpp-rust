@@ -1,0 +1,7 @@
+@ @ a
+@ @&lt; b
+@ # c
+@ &quot;q&quot; \
+array A = [1] U8 default [
+                           1
+                         ]

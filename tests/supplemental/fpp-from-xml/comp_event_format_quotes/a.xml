@@ -1,0 +1,3 @@
+<component name="C" kind="active" namespace="M">
+<events><event id="0" name="E" severity="FATAL" format_string="a &quot;q&quot; \ b&#10;c %s"/></events>
+</component>

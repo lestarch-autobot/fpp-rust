@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: multiple child nodes internal_interfaces for node <component name="C" kind="active" namespace="M">
+<internal_interfaces/><internal_interfaces/>
+</component>

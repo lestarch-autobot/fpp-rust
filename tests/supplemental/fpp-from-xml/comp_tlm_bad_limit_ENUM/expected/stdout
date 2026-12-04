@@ -1,0 +1,16 @@
+module M {
+
+  active component C {
+
+    enum E {
+      X = 0
+    }
+
+    telemetry T: E id 0 \
+      high {
+        red 1
+      }
+
+  }
+
+}

@@ -1,0 +1,7 @@
+module N {
+
+  array A = [1] U32 default [
+                              0
+                            ] format "a%b{}c"
+
+}

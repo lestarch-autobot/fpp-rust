@@ -1,0 +1,1 @@
+<assembly name="T"><connection><source component="a" port="b"/><target component="c" port="d" num="0"/></connection></assembly>

@@ -1,0 +1,1 @@
+<array name="A" namespace="N"><type>string</type><size>3</size><format>%s</format><default><value>"a"b"</value><value>abc"</value><value>"</value></default></array>

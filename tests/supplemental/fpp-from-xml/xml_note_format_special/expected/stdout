@@ -1,0 +1,5 @@
+@ FPP from XML: could not translate format string "%q "x" \ 
+ line2"
+array A = [1] U8 default [
+                           1
+                         ]
