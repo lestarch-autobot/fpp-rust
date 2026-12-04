@@ -35,18 +35,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - name: Check out F Prime
-        uses: actions/checkout@v4
-        with:
-          repository: nasa/fprime
-          ref: ${{ env.FPRIME_COMMIT }}
-          path: target/fprime
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
           key: devtools-${{ matrix.name }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-bin: false
+      # After the cache: on a partial match the cache action prunes `target`,
+      # which would empty this checkout.
+      - name: Check out F Prime
+        uses: actions/checkout@v4
+        with:
+          repository: nasa/fprime
+          ref: ${{ env.FPRIME_COMMIT }}
+          path: target/fprime
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
