@@ -110,7 +110,7 @@ fn get_constants(ports: &[PortInstance]) -> Vec<ClassMember> {
         .flat_map(|p| {
             write_enum_constant(
                 &num_ports_constant_name(p),
-                p.get_array_size(),
+                &p.get_array_size().into(),
                 None,
                 Radix::Decimal,
             )

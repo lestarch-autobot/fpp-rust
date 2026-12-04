@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:4.2
+ sync command Z opcode 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF + 1}
+ ^
+error: duplicate opcode value (1532495540865888858358347027150309183618739122183602176 dec, 1000000000000000000000000000000000000000000000 hex)
+previous occurrence is here:
+[ local path prefix ]/m.fpp:3.2
+ sync command Y
+ ^

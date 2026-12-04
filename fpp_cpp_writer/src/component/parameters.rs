@@ -28,7 +28,7 @@ pub fn get_constant_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
             .flat_map(|(id, param)| {
                 write_enum_constant(
                     &param_id_constant_name(param.get_name()),
-                    *id,
+                    id,
                     annotation_cpp_writer::as_string_opt(&*param.node).as_deref(),
                     Radix::Hex,
                 )

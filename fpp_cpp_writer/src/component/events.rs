@@ -14,6 +14,7 @@ use crate::utils::{
 use fpp_analysis::semantics::{Event, PortInstance, Type};
 use fpp_ast::{AstNode, EventSeverity};
 use fpp_codegen::{Line, indent_in, intersperse_blank_lines, line, lines};
+use num_bigint::BigInt;
 
 /// The event identifiers and throttle counts.
 pub fn get_constant_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
@@ -28,7 +29,7 @@ pub fn get_constant_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
             .flat_map(|(id, event)| {
                 write_enum_constant(
                     &event_id_constant_name(event.get_name()),
-                    *id,
+                    id,
                     annotation_cpp_writer::as_string_opt(&*event.node).as_deref(),
                     Radix::Hex,
                 )
@@ -49,7 +50,7 @@ pub fn get_constant_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
                     let count = event.throttle.as_ref().map_or(0, |t| i128::from(t.count));
                     write_enum_constant(
                         &event_throttle_constant_name(name),
-                        count,
+                        &count.into(),
                         Some(&format!("Throttle reset count for {name}")),
                         Radix::Decimal,
                     )
@@ -193,11 +194,11 @@ fn write_code_for_throttling_event_and_getting_time(
 
 fn write_code_for_emitting_event(
     c: &ComponentCppWriterUtils,
-    id: i128,
+    id: &BigInt,
     event: &Event,
 ) -> Vec<Line> {
     let (event_port_is_connected, event_port_invoker_name) = port_names(c.event_port());
-    let param_types = &c.event_param_type_map[&id];
+    let param_types = &c.event_param_type_map[id];
     let has_params = !param_types.is_empty();
     let num_params = param_types.len();
     let severity = write_severity(event);
@@ -404,7 +405,7 @@ fn write_code_for_emitting_text_event(c: &ComponentCppWriterUtils, event: &Event
     .concat()
 }
 
-fn get_logging_function(c: &ComponentCppWriterUtils, id: i128, event: &Event) -> ClassMember {
+fn get_logging_function(c: &ComponentCppWriterUtils, id: &BigInt, event: &Event) -> ClassMember {
     let comment = Some(add_separated_string(
         &format!("Log event {}", event.get_name()),
         annotation_cpp_writer::as_string_opt(&*event.node).as_deref(),
@@ -430,7 +431,7 @@ fn get_logging_functions(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
         "Event logging functions",
         c.sorted_events
             .iter()
-            .map(|(id, event)| get_logging_function(c, *id, event))
+            .map(|(id, event)| get_logging_function(c, id, event))
             .collect(),
         LinesOutput::Both,
         None,

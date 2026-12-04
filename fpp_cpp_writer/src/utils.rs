@@ -13,6 +13,7 @@ use crate::value_cpp_writer;
 use fpp_analysis::semantics::{StringSize, Type};
 use fpp_ast::FloatKind;
 use fpp_codegen::{Line, indent_in, line, lines};
+use num_bigint::BigInt;
 use std::sync::Arc;
 
 /// The user headers that every generated hpp file includes.
@@ -336,13 +337,12 @@ pub fn write_ostream_operator(name: &str, body: Vec<Line>) -> Vec<ClassMember> {
 /// Write an enumerated constant, with an optional comment after it.
 pub fn write_enum_constant(
     name: &str,
-    value: i128,
+    value: &BigInt,
     comment: Option<&str>,
     radix: Radix,
 ) -> Vec<Line> {
     let value = match radix {
         Radix::Decimal => value.to_string(),
-        Radix::Hex if value < 0 => format!("0x-{:x}", value.unsigned_abs()),
         Radix::Hex => format!("0x{value:x}"),
     };
     add_param_comment(&format!("{name} = {value},"), comment)
@@ -550,9 +550,9 @@ mod tests {
 
     #[test]
     fn enum_constants_are_written_in_the_radix() {
-        let ll = write_enum_constant("A", 255, Some("c"), Radix::Hex);
+        let ll = write_enum_constant("A", &255.into(), Some("c"), Radix::Hex);
         assert_eq!(strings(&ll), ["A = 0xff, //!< c"]);
-        let ll = write_enum_constant("A", 255, None, Radix::Decimal);
+        let ll = write_enum_constant("A", &255.into(), None, Radix::Decimal);
         assert_eq!(strings(&ll), ["A = 255,"]);
     }
 

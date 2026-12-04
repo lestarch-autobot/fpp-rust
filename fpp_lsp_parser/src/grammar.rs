@@ -163,14 +163,22 @@ fn member_list(
     assert!(p.at(bra));
     p.bump(bra);
 
-    element_sequence(
-        p,
-        ket,
-        member,
-        delim,
-        is_annotated_sequence(list_kind),
-        expected_error_msg,
-    );
+    let sequence = |p: &mut Parser| {
+        element_sequence(
+            p,
+            ket,
+            member,
+            delim,
+            is_annotated_sequence(list_kind),
+            expected_error_msg,
+        )
+    };
+    // Modules and states contain modules and states
+    if matches!(list_kind, MODULE_MEMBER_LIST | STATE_MEMBER_LIST) {
+        p.nested(sequence);
+    } else {
+        sequence(p);
+    }
 
     p.expect(ket);
     m.complete(p, list_kind);

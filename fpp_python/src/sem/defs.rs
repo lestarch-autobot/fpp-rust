@@ -51,6 +51,7 @@ fpp_python_macros::fpp_sem_bindings! {
             get_array_size(node: node, loc: span) throws(SemanticError) -> i128,
             get_array_size_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> i128,
             get_big_int_value(node: node) -> opt(bigint),
+            get_big_int_value_opt(expr: ref opt(astnode(Expr))) -> opt(bigint),
             get_component(id: node) throws(SemanticError) -> opt(entity(Component)),
             get_component_instance(id: node) throws(SemanticError) -> opt(rewrap(InterfaceInstance::Component)),
             get_component_instance_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
@@ -63,11 +64,10 @@ fpp_python_macros::fpp_sem_bindings! {
             get_interface_instance(id: node) throws(SemanticError) -> opt(union(InterfaceInstance)),
             get_interface_instance_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
             get_interface_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
-            get_model_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(i128),
+            get_nonnegative_big_int_value(node: node, loc: span) throws(SemanticError) -> bigint,
+            get_nonnegative_big_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(bigint),
             get_nonnegative_int_value(node: node, loc: span) throws(SemanticError) -> i128,
             get_nonnegative_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(i128),
-            get_nonnegative_model_int_value(node: node, loc: span) throws(SemanticError) -> i128,
-            get_nonnegative_model_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(i128),
             get_qualified_name(symbol: ref union(Symbol)) -> str,
             get_reason_for_non_displayable_type_at(node: node) -> list(tuple(span, str)),
             get_represented_component_instance(id: node) throws(SemanticError) -> opt(rewrap(InterfaceInstance::Component)),
@@ -115,7 +115,7 @@ fpp_python_macros::fpp_sem_bindings! {
 
     union GeneralKind native fpp_analysis::semantics::GeneralKind handle clone alias "GeneralKind" accessor native {
         variants {
-            AsyncInput => AsyncInputGeneralKind : struct { priority: opt(i128), queue_full: leaf(crate::ast::QueueFull) },
+            AsyncInput => AsyncInputGeneralKind : struct { priority: opt(bigint), queue_full: leaf(crate::ast::QueueFull) },
             GuardedInput => GuardedInputGeneralKind : unit,
             Output => OutputGeneralKind : unit,
             SyncInput => SyncInputGeneralKind : unit,
@@ -142,7 +142,7 @@ fpp_python_macros::fpp_sem_bindings! {
 
     union NonParamKind native fpp_analysis::semantics::NonParamKind handle clone alias "NonParamKind" accessor native {
         variants {
-            Async => AsyncNonParamKind : struct { priority: opt(i128), queue_full: leaf(crate::ast::QueueFull) },
+            Async => AsyncNonParamKind : struct { priority: opt(bigint), queue_full: leaf(crate::ast::QueueFull) },
             Guarded => GuardedNonParamKind : unit,
             Sync => SyncNonParamKind : unit,
         }
@@ -438,13 +438,13 @@ fpp_python_macros::fpp_sem_bindings! {
             node: astdef(DefComponentInstance),
             qualified_name: str,
             component_symbol: union(Symbol),
-            base_id: i128,
-            max_id: i128,
+            base_id: bigint,
+            max_id: bigint,
             file: opt(str),
-            queue_size: opt(i128),
-            stack_size: opt(i128),
-            priority: opt(i128),
-            cpu: opt(i128),
+            queue_size: opt(bigint),
+            stack_size: opt(bigint),
+            priority: opt(bigint),
+            cpu: opt(bigint),
             init_specifier_map: map(i128, entity(InitSpecifier)),
         }
         methods {
@@ -513,7 +513,7 @@ fpp_python_macros::fpp_sem_bindings! {
     payload InternalPortInstance native fpp_analysis::semantics::InternalPortInstance {
         fields {
             node: astdef(SpecInternalPort),
-            priority: opt(i128),
+            priority: opt(bigint),
             queue_full: leaf(crate::ast::QueueFull),
         }
         methods {
@@ -533,7 +533,7 @@ fpp_python_macros::fpp_sem_bindings! {
         fields {
             node: astdef(SpecSpecialPortInstance),
             def: astdef(DefPort),
-            priority: opt(i128),
+            priority: opt(bigint),
             queue_full: opt(leaf(crate::ast::QueueFull)),
             import_node_ids: list(node),
         }
@@ -608,25 +608,25 @@ fpp_python_macros::fpp_sem_bindings! {
             symbol: union(Symbol),
             node: astdef(DefComponent),
             port_interface: entity(PortInterface),
-            command_map: map(i128, union(Command)),
-            default_opcode: i128,
-            tlm_channel_map: map(i128, entity(TlmChannel)),
+            command_map: map(bigint, union(Command)),
+            default_opcode: bigint,
+            tlm_channel_map: map(bigint, entity(TlmChannel)),
             tlm_channel_name_map: map(str, entity(TlmChannel)),
-            default_tlm_channel_id: i128,
-            event_map: map(i128, entity(Event)),
-            default_event_id: i128,
-            param_map: map(i128, entity(Param)),
+            default_tlm_channel_id: bigint,
+            event_map: map(bigint, entity(Event)),
+            default_event_id: bigint,
+            param_map: map(bigint, entity(Param)),
             spec_port_matching_list: list(astdef(SpecPortMatching)),
             state_machine_instance_map: map(str, entity(StateMachineInstance)),
             port_matching_list: list(entity(PortMatching)),
-            default_param_id: i128,
-            container_map: map(i128, entity(Container)),
-            default_container_id: i128,
-            record_map: map(i128, entity(Record)),
-            default_record_id: i128,
+            default_param_id: bigint,
+            container_map: map(bigint, entity(Container)),
+            default_container_id: bigint,
+            record_map: map(bigint, entity(Record)),
+            default_record_id: bigint,
         }
         methods {
-            get_max_id -> i128,
+            get_max_id -> bigint,
             get_tlm_channel_by_name(name: ref astnode(Ident)) throws(SemanticError) -> entity(TlmChannel),
             has_commands -> bool,
             has_data_products -> bool,
@@ -666,7 +666,7 @@ fpp_python_macros::fpp_sem_bindings! {
     entity Container native fpp_analysis::semantics::Container repr name(get_name) {
         fields {
             node: astdef(SpecContainer),
-            default_priority: opt(i128),
+            default_priority: opt(bigint),
         }
         methods {
             get_name -> ref str,
@@ -683,17 +683,17 @@ fpp_python_macros::fpp_sem_bindings! {
     entity Dictionary native fpp_analysis::semantics::Dictionary {
         fields {
             used_symbol_set: list(union(Symbol)),
-            command_entry_map: map(i128, entity(CommandEntry)),
-            tlm_channel_entry_map: map(i128, entity(TlmChannelEntry)),
-            reverse_tlm_channel_entry_map: map(entity(TlmChannelEntry), i128),
-            event_entry_map: map(i128, entity(EventEntry)),
-            param_entry_map: map(i128, entity(ParamEntry)),
-            record_entry_map: map(i128, entity(RecordEntry)),
-            container_entry_map: map(i128, entity(ContainerEntry)),
+            command_entry_map: map(bigint, entity(CommandEntry)),
+            tlm_channel_entry_map: map(bigint, entity(TlmChannelEntry)),
+            reverse_tlm_channel_entry_map: map(entity(TlmChannelEntry), bigint),
+            event_entry_map: map(bigint, entity(EventEntry)),
+            param_entry_map: map(bigint, entity(ParamEntry)),
+            record_entry_map: map(bigint, entity(RecordEntry)),
+            container_entry_map: map(bigint, entity(ContainerEntry)),
             tlm_packet_set_map: map(str, entity(TlmPacketSet)),
         }
         methods {
-            find_numeric_id_for_channel(t: ref entity(Topology), channel_id: ref entity(TlmChannelIdentifier)) throws(SemanticError) -> i128,
+            find_numeric_id_for_channel(t: ref entity(Topology), channel_id: ref entity(TlmChannelIdentifier)) throws(SemanticError) -> bigint,
         }
     }
 
@@ -806,8 +806,8 @@ fpp_python_macros::fpp_sem_bindings! {
             node: astdef(SpecParam),
             param_type: union(Type),
             default: opt(union(Value)),
-            set_opcode: i128,
-            save_opcode: i128,
+            set_opcode: bigint,
+            save_opcode: bigint,
             is_external: bool,
         }
         methods {
@@ -939,7 +939,7 @@ fpp_python_macros::fpp_sem_bindings! {
         fields {
             node: astdef(SpecStateMachineInstance),
             state_machine: astdef(DefStateMachine),
-            priority: opt(i128),
+            priority: opt(bigint),
             queue_full: leaf(crate::ast::QueueFull),
         }
         methods {
@@ -1036,8 +1036,8 @@ fpp_python_macros::fpp_sem_bindings! {
         fields {
             node: astdef(SpecTlmPacket),
             group: usize,
-            member_id_list: list(i128),
-            member_location_map: map(i128, span),
+            member_id_list: list(bigint),
+            member_location_map: map(bigint, span),
         }
         methods {
             get_name -> ref str,
@@ -1047,15 +1047,15 @@ fpp_python_macros::fpp_sem_bindings! {
     entity TlmPacketSet native fpp_analysis::semantics::TlmPacketSet repr name(get_name) {
         fields {
             node: astdef(SpecTlmPacketSet),
-            packet_map: map(i128, entity(TlmPacket)),
-            default_packet_id: i128,
-            omitted_id_set: list(i128),
-            omitted_location_map: map(i128, span),
+            packet_map: map(bigint, entity(TlmPacket)),
+            default_packet_id: bigint,
+            omitted_id_set: list(bigint),
+            omitted_location_map: map(bigint, span),
         }
         methods {
             get_name -> ref str,
-            get_used_id_location_map -> map(i128, span),
-            get_used_id_set -> list(i128),
+            get_used_id_location_map -> map(bigint, span),
+            get_used_id_set -> list(bigint),
         }
     }
 

@@ -2,6 +2,7 @@ use crate::Analysis;
 use crate::errors::{SemanticError, SemanticResult};
 use fpp_ast::{FormalParam, InputPortKind, QueueFull, SpecCommand, SpecParam};
 use fpp_core::{Span, Spanned};
+use num_bigint::BigInt;
 use std::sync::Arc;
 
 /// An FPP command
@@ -20,13 +21,13 @@ pub enum Command {
 }
 
 /// A command opcode
-pub type CommandOpcode = i128;
+pub type CommandOpcode = BigInt;
 
 /// The kind of a non-parameter command
 #[derive(Debug, Clone)]
 pub enum NonParamKind {
     Async {
-        priority: Option<i128>,
+        priority: Option<BigInt>,
         queue_full: QueueFull,
     },
     Guarded,
@@ -99,7 +100,7 @@ impl Command {
                 });
             }
         }
-        let priority = a.get_model_int_value_opt(&node.priority)?;
+        let priority = a.get_big_int_value_opt(&node.priority);
         Analysis::check_for_duplicate_parameter(&node.params)?;
         check_ref_params(&node.params)?;
         a.check_displayable_params(&node.params, "type of command parameter is not displayable")?;

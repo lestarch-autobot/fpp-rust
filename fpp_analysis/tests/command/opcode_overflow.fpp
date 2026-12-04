@@ -1,6 +1,5 @@
-# Opcodes are kept as 128-bit integers. Command A has the largest one, so the
-# default opcode after it, which command B would get, is out of that range:
-# the error is reported at A.
+# Opcodes are arbitrary-precision integers, as in the reference: command B
+# gets the default opcode after the 127-bit opcode of command A.
 
 module Fw {
   port Cmd

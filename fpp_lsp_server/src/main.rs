@@ -144,7 +144,12 @@ fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
     }
 
     tracing::info!("server is starting up");
-    let clean = GlobalState::run(workspace_folders, connection, client_capabilities);
+    // The parser and the analysis recurse over the model, like the
+    // command-line tools, which run on the same stack.
+    let clean = fpp_core::stack::with_large_stack(move || {
+        GlobalState::run(workspace_folders, connection, client_capabilities)
+    })
+    .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
     io_threads.join()?;
     tracing::info!("shutting down server");
     if !clean {

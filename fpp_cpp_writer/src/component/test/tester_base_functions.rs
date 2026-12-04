@@ -14,6 +14,7 @@ use crate::utils::{
 use fpp_analysis::semantics::{Command, Event, ParamKind, Type};
 use fpp_ast::{AstNode, EventSeverity};
 use fpp_codegen::{Line, add_blank_prefix, intersperse_blank_lines, line, lines};
+use num_bigint::BigInt;
 
 fn protected_members(comment: &str, members: Vec<ClassMember>) -> Vec<ClassMember> {
     add_access_tag_and_comment("protected", comment, members, LinesOutput::Both, None)
@@ -253,8 +254,8 @@ fn write_event_num_args_check(event: &Event, length: usize) -> Vec<Line> {
     out
 }
 
-fn write_event_switch_case(c: &ComponentCppWriterUtils, id: i128, event: &Event) -> Vec<Line> {
-    let params = &c.event_param_type_map[&id];
+fn write_event_switch_case(c: &ComponentCppWriterUtils, id: &BigInt, event: &Event) -> Vec<Line> {
+    let params = &c.event_param_type_map[id];
     let mut body = write_event_num_args_check(event, params.len());
     for param in &event.node.params {
         let name = format!("_event_arg_{}", param.name.data);
@@ -308,9 +309,9 @@ fn write_event_switch_case(c: &ComponentCppWriterUtils, id: i128, event: &Event)
     )
 }
 
-fn handle_event(c: &ComponentCppWriterUtils, id: i128, event: &Event) -> ClassMember {
+fn handle_event(c: &ComponentCppWriterUtils, id: &BigInt, event: &Event) -> ClassMember {
     let name = event.get_name();
-    let params = &c.event_param_type_map[&id];
+    let params = &c.event_param_type_map[id];
     let mut body = if params.is_empty() {
         vec![line(format!("this->{}++;", event_size_name(name)))]
     } else {
@@ -341,7 +342,7 @@ pub fn get_event_functions(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
     let mut cases: Vec<Vec<Line>> = c
         .sorted_events
         .iter()
-        .map(|(id, event)| write_event_switch_case(c, *id, event))
+        .map(|(id, event)| write_event_switch_case(c, id, event))
         .collect();
     cases.push(lines(
         "default: {
@@ -393,7 +394,7 @@ pub fn get_event_functions(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
     members.extend(
         c.sorted_events
             .iter()
-            .map(|(id, event)| handle_event(c, *id, event)),
+            .map(|(id, event)| handle_event(c, id, event)),
     );
     protected_members("Functions for testing events", members)
 }

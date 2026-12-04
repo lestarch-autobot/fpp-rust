@@ -381,8 +381,14 @@ set of included files. These fields were added by unit B.
 **Breaking change (review of unit B).** Integer values are arbitrary
 precision: `IntegerValue`, `PrimitiveIntegerValue::value`, the value of an
 `EnumConstantValue` and `Analysis::get_big_int_value` hold a
-`num_bigint::BigInt` instead of an `i128`. The accessors that return the
-`i128` of the semantic model are named `get_*model_int_value*`. An
+`num_bigint::BigInt` instead of an `i128`. So do the integers of the
+semantic model that the reference keeps as `BigInt`: identifiers and opcodes
+(`CommandOpcode`, `EventId`, `ParamId`, `TlmChannelId`, `TlmPacketId`,
+`RecordId`, `ContainerId`, the keys of the dictionary entry maps), the base
+and maximum identifier of a component instance, and priorities, queue sizes,
+stack sizes and CPUs. Their accessors are named as in the reference
+(`get_nonnegative_big_int_value`, `get_big_int_value_opt`). Port numbers,
+array sizes and phases stay machine integers, as in the reference. An
 `AnonArrayValue` no longer exposes a vector: use `len`, `iter`, `get` and
 `repeated_element`, because a default value is one element and a count.
 

@@ -167,3 +167,25 @@ def test_analyze_resolves_what_parse_leaves_unresolved():
     assert b.value.resolved_value.value == 2
     use = b.value.kind.left
     assert m.analysis.get_qualified_name(use.definition) == "M.a"
+
+
+# --- deep and long input (finding 4 of the external review of unit F) -------
+
+
+def test_a_long_sum_is_analyzed():
+    m = f.analyze(source="constant a = " + "1 + " * 100_000 + "1\n")
+    assert not m.has_errors
+    assert f.parse(source="constant a = " + "1 + " * 100_000 + "1\n").units
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "constant a = " + "(" * 20_000 + "1" + ")" * 20_000,
+        "module M {\n" * 20_000 + "}\n" * 20_000,
+    ],
+    ids=["parentheses", "modules"],
+)
+def test_deep_nesting_is_a_diagnostic(source):
+    m = f.analyze(source=source)
+    assert [d.message for d in m.diagnostics] == ["nesting too deep"]

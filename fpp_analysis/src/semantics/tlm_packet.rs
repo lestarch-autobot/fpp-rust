@@ -3,11 +3,12 @@ use crate::errors::SemanticResult;
 use crate::semantics::{Dictionary, TlmChannelId, TlmChannelIdentifier, Topology};
 use fpp_ast::{SpecTlmPacket, TlmPacketMember};
 use fpp_core::{Span, Spanned};
+use num_bigint::BigInt;
 use rustc_hash::FxHashMap as HashMap;
 use std::sync::Arc;
 
 /// A telemetry packet ID
-pub type TlmPacketId = i128;
+pub type TlmPacketId = BigInt;
 
 /// An FPP telemetry packet
 #[derive(Debug, Clone)]
@@ -57,7 +58,7 @@ impl TlmPacket {
             let Some(id) = TlmChannelIdentifier::get_numeric_id_for_node(a, d, t, member)? else {
                 continue;
             };
-            member_id_list.push(id);
+            member_id_list.push(id.clone());
             member_location_map.insert(id, member.span());
         }
         Ok(TlmPacket {

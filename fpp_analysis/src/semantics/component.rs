@@ -1,5 +1,6 @@
 use crate::Analysis;
 use crate::errors::{SemanticError, SemanticResult};
+use crate::semantics::scala_hash::big_int_map_values;
 use crate::semantics::{
     Command, CommandOpcode, Container, ContainerId, Event, EventId, GeneralPortInstance, Interface,
     NonParamKind, Param, ParamId, ParamKind, PortInstance, PortInterface, Record, RecordId,
@@ -9,8 +10,9 @@ use fpp_ast::{
     ComponentKind, DefComponent, Ident, InputPortKind, SpecPortMatching, SpecialPortInstanceKind,
 };
 use fpp_core::{Node, Span, Spanned};
-use fpp_scala::collections::{big_int_map_values, string_map_values};
+use fpp_scala::collections::string_map_values;
 use indexmap::IndexMap;
+use num_bigint::BigInt;
 use rustc_hash::FxBuildHasher;
 use std::sync::Arc;
 
@@ -26,17 +28,17 @@ pub struct Component {
     /// The map from command opcodes to commands
     pub command_map: IndexMap<CommandOpcode, Command, FxBuildHasher>,
     /// The next default opcode
-    pub default_opcode: i128,
+    pub default_opcode: BigInt,
     /// The map from telemetry channel IDs to channels
     pub tlm_channel_map: IndexMap<TlmChannelId, TlmChannel, FxBuildHasher>,
     /// The map from telemetry channel names to channels
     pub tlm_channel_name_map: IndexMap<String, TlmChannel, FxBuildHasher>,
     /// The next default channel ID
-    pub default_tlm_channel_id: i128,
+    pub default_tlm_channel_id: BigInt,
     /// The map from event IDs to events
     pub event_map: IndexMap<EventId, Event, FxBuildHasher>,
     /// The next default event ID
-    pub default_event_id: i128,
+    pub default_event_id: BigInt,
     /// The map from parameter IDs to parameters
     pub param_map: IndexMap<ParamId, Param, FxBuildHasher>,
     /// The list of port matching specifiers, most recent first
@@ -46,15 +48,15 @@ pub struct Component {
     /// The list of port matching constraints
     pub port_matching_list: Vec<PortMatching>,
     /// The next default parameter ID
-    pub default_param_id: i128,
+    pub default_param_id: BigInt,
     /// The map from container ids to containers
     pub container_map: IndexMap<ContainerId, Container, FxBuildHasher>,
     /// The next default container ID
-    pub default_container_id: i128,
+    pub default_container_id: BigInt,
     /// The map from record ids to records
     pub record_map: IndexMap<RecordId, Record, FxBuildHasher>,
     /// The next default record ID
-    pub default_record_id: i128,
+    pub default_record_id: BigInt,
 }
 
 impl Component {
@@ -65,21 +67,21 @@ impl Component {
             node,
             port_interface: PortInterface::new("component"),
             command_map: IndexMap::default(),
-            default_opcode: 0,
+            default_opcode: BigInt::from(0),
             tlm_channel_map: IndexMap::default(),
             tlm_channel_name_map: IndexMap::default(),
-            default_tlm_channel_id: 0,
+            default_tlm_channel_id: BigInt::from(0),
             event_map: IndexMap::default(),
-            default_event_id: 0,
+            default_event_id: BigInt::from(0),
             param_map: IndexMap::default(),
             spec_port_matching_list: vec![],
             state_machine_instance_map: IndexMap::default(),
             port_matching_list: vec![],
-            default_param_id: 0,
+            default_param_id: BigInt::from(0),
             container_map: IndexMap::default(),
-            default_container_id: 0,
+            default_container_id: BigInt::from(0),
             record_map: IndexMap::default(),
-            default_record_id: 0,
+            default_record_id: BigInt::from(0),
         }
     }
 
@@ -154,9 +156,12 @@ impl Component {
     }
 
     /// Gets the max identifier
-    pub fn get_max_id(&self) -> i128 {
-        fn max_in_map<T>(map: &IndexMap<i128, T, FxBuildHasher>) -> i128 {
-            map.keys().copied().max().unwrap_or(-1)
+    pub fn get_max_id(&self) -> BigInt {
+        fn max_in_map<T>(map: &IndexMap<BigInt, T, FxBuildHasher>) -> BigInt {
+            map.keys()
+                .max()
+                .cloned()
+                .unwrap_or_else(|| BigInt::from(-1))
         }
         [
             max_in_map(&self.command_map),
@@ -168,7 +173,7 @@ impl Component {
         ]
         .into_iter()
         .max()
-        .unwrap_or(-1)
+        .unwrap_or_else(|| BigInt::from(-1))
     }
 
     /// Gets a telemetry channel by name
@@ -189,22 +194,15 @@ impl Component {
         opcode_opt: Option<CommandOpcode>,
         command: Command,
     ) -> SemanticResult {
-        let opcode = opcode_opt.unwrap_or(self.default_opcode);
+        let opcode = opcode_opt.unwrap_or_else(|| self.default_opcode.clone());
         if let Some(prev_command) = self.command_map.get(&opcode) {
             return Err(SemanticError::DuplicateOpcodeValue {
-                value: Analysis::display_id_value(opcode),
+                value: Analysis::display_id_value(&opcode),
                 loc: command.get_loc(),
                 prev_loc: prev_command.get_loc(),
             });
         }
-        let default_opcode =
-            opcode
-                .checked_add(1)
-                .ok_or_else(|| SemanticError::InvalidIntValue {
-                    loc: command.get_loc(),
-                    v: None,
-                    msg: format!("the default opcode after {} is out of range", opcode),
-                })?;
+        let default_opcode = &opcode + 1;
         self.command_map.insert(opcode, command);
         self.default_opcode = default_opcode;
         Ok(())
@@ -232,7 +230,7 @@ impl Component {
     ) -> SemanticResult {
         self.default_container_id = Analysis::add_element_to_id_map(
             &mut self.container_map,
-            id_opt.unwrap_or(self.default_container_id),
+            id_opt.unwrap_or_else(|| self.default_container_id.clone()),
             container,
             Container::get_loc,
         )?;
@@ -243,7 +241,7 @@ impl Component {
     pub fn add_event(&mut self, id_opt: Option<EventId>, event: Event) -> SemanticResult {
         self.default_event_id = Analysis::add_element_to_id_map(
             &mut self.event_map,
-            id_opt.unwrap_or(self.default_event_id),
+            id_opt.unwrap_or_else(|| self.default_event_id.clone()),
             event,
             Event::get_loc,
         )?;
@@ -252,8 +250,8 @@ impl Component {
 
     /// Add a parameter
     pub fn add_param(&mut self, id_opt: Option<ParamId>, param: Param) -> SemanticResult {
-        let set_opcode = param.set_opcode;
-        let save_opcode = param.save_opcode;
+        let set_opcode = param.set_opcode.clone();
+        let save_opcode = param.save_opcode.clone();
         let set_command = Command::Param {
             node: param.node.clone(),
             kind: ParamKind::Set,
@@ -265,7 +263,7 @@ impl Component {
         // Update the parameter map and the default parameter ID
         self.default_param_id = Analysis::add_element_to_id_map(
             &mut self.param_map,
-            id_opt.unwrap_or(self.default_param_id),
+            id_opt.unwrap_or_else(|| self.default_param_id.clone()),
             param,
             Param::get_loc,
         )?;
@@ -297,7 +295,7 @@ impl Component {
     pub fn add_record(&mut self, id_opt: Option<RecordId>, record: Record) -> SemanticResult {
         self.default_record_id = Analysis::add_element_to_id_map(
             &mut self.record_map,
-            id_opt.unwrap_or(self.default_record_id),
+            id_opt.unwrap_or_else(|| self.default_record_id.clone()),
             record,
             Record::get_loc,
         )?;
@@ -313,7 +311,7 @@ impl Component {
         let name = tlm_channel.get_name().to_string();
         self.default_tlm_channel_id = Analysis::add_element_to_id_map(
             &mut self.tlm_channel_map,
-            id_opt.unwrap_or(self.default_tlm_channel_id),
+            id_opt.unwrap_or_else(|| self.default_tlm_channel_id.clone()),
             tlm_channel.clone(),
             TlmChannel::get_loc,
         )?;

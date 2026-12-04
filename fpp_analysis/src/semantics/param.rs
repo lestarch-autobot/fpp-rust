@@ -1,8 +1,9 @@
 use crate::Analysis;
-use crate::errors::{SemanticError, SemanticResult};
+use crate::errors::SemanticResult;
 use crate::semantics::{Type, Value};
 use fpp_ast::{Expr, SpecParam};
 use fpp_core::{Span, Spanned};
+use num_bigint::BigInt;
 use std::sync::Arc;
 
 /// An FPP parameter
@@ -11,13 +12,13 @@ pub struct Param {
     pub node: Arc<SpecParam>,
     pub param_type: Arc<Type>,
     pub default: Option<Value>,
-    pub set_opcode: i128,
-    pub save_opcode: i128,
+    pub set_opcode: BigInt,
+    pub save_opcode: BigInt,
     pub is_external: bool,
 }
 
 /// A parameter ID
-pub type ParamId = i128;
+pub type ParamId = BigInt;
 
 impl Param {
     /// Gets the name of the parameter
@@ -36,8 +37,8 @@ impl Param {
     pub fn from_spec_param(
         a: &Analysis,
         node: &SpecParam,
-        default_opcode: i128,
-    ) -> SemanticResult<(Param, i128)> {
+        default_opcode: BigInt,
+    ) -> SemanticResult<(Param, BigInt)> {
         let param_type = a.get_finalized_type(node.type_name.node_id).unwrap();
         let compute_default_value = |default: &Expr| -> SemanticResult<Option<Value>> {
             if let Some(default_type) = a.type_map.get(&default.node_id) {
@@ -47,33 +48,26 @@ impl Param {
                 .get(&default.node_id)
                 .and_then(|v| v.convert(&param_type)))
         };
-        let compute_opcode = |int_opt: Option<i128>, default_opcode: i128| match int_opt {
-            Some(i) => Ok((i, default_opcode)),
-            None => default_opcode
-                .checked_add(1)
-                .map(|next| (default_opcode, next))
-                .ok_or_else(|| SemanticError::InvalidIntValue {
-                    loc: node.span(),
-                    v: None,
-                    msg: format!(
-                        "the default opcode after {} is out of range",
-                        default_opcode
-                    ),
-                }),
+        let compute_opcode = |int_opt: Option<BigInt>, default_opcode: BigInt| match int_opt {
+            Some(i) => (i, default_opcode),
+            None => {
+                let next = &default_opcode + 1;
+                (default_opcode, next)
+            }
         };
         let default = match &node.default {
             Some(default) => compute_default_value(default)?,
             None => None,
         };
-        let set_opcode_opt = a.get_nonnegative_model_int_value_opt(&node.set_opcode)?;
-        let save_opcode_opt = a.get_nonnegative_model_int_value_opt(&node.save_opcode)?;
+        let set_opcode_opt = a.get_nonnegative_big_int_value_opt(&node.set_opcode)?;
+        let save_opcode_opt = a.get_nonnegative_big_int_value_opt(&node.save_opcode)?;
         a.check_displayable_type(
             node.type_name.node_id,
             node.type_name.span(),
             "type of parameter is not displayable",
         )?;
-        let (set_opcode, default_opcode1) = compute_opcode(set_opcode_opt, default_opcode)?;
-        let (save_opcode, default_opcode2) = compute_opcode(save_opcode_opt, default_opcode1)?;
+        let (set_opcode, default_opcode1) = compute_opcode(set_opcode_opt, default_opcode);
+        let (save_opcode, default_opcode2) = compute_opcode(save_opcode_opt, default_opcode1);
         Ok((
             Param {
                 node: Arc::new(node.clone()),

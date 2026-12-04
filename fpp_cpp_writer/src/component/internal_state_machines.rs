@@ -344,7 +344,7 @@ fn get_send_signal_finish_function(
         )],
         CppType::new("void"),
         intersperse_blank_lines(vec![
-            write_queue_send_lines("buffer", &smi.queue_full, smi.priority),
+            write_queue_send_lines("buffer", &smi.queue_full, smi.priority.as_ref()),
             write_queue_full_lines(c, &smi.queue_full, name),
             write_queue_assert(),
         ]),

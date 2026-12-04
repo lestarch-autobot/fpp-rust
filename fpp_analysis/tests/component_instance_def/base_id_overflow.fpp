@@ -1,6 +1,5 @@
-# Identifiers are kept as 128-bit integers. The base identifier of this
-# instance is the largest one, so its ID range, which holds two telemetry
-# channel identifiers, ends past that range: the instance is an error.
+# Identifiers are arbitrary-precision integers, as in the reference: the ID
+# range of this instance starts at a 127-bit base identifier.
 
 module Fw {
   port Tlm

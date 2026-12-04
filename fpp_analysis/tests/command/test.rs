@@ -94,7 +94,7 @@ fn duplicate_name_descending_opcodes() {
     run_test("command/duplicate_name_descending_opcodes")
 }
 
-/// A default opcode past the 128-bit integer range is an error
+/// A default opcode past the 128-bit integer range is accepted
 #[test]
 fn opcode_overflow() {
     run_test("command/opcode_overflow")

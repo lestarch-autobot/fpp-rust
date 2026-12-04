@@ -7,6 +7,7 @@ mod map;
 mod node;
 mod reference_location;
 mod span;
+pub mod stack;
 
 pub use line_index::{LineCol, LineIndex, TextRange, TextSize, WideEncoding, WideLineCol};
 

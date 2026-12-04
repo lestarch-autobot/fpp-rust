@@ -1,0 +1,4 @@
+port P
+passive component C { sync command X opcode 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+ sync command Y
+ sync command Z opcode 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF + 1}

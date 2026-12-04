@@ -11,8 +11,8 @@
 use fpp_ast::scala_hash::{ScalaHash, annotated_node, node};
 use fpp_ast::{AstNode, TypeName, TypeNameKind};
 use fpp_scala::hash::{
-    big_int_hash, boolean_hash, case_object_hash, double_hash, list_hash, long_hash, map_hash,
-    option_hash, product_hash, string_hash, tuple_hash,
+    boolean_hash, case_object_hash, double_hash, list_hash, long_hash, map_hash, option_hash,
+    product_hash, string_hash, tuple_hash,
 };
 
 use crate::Analysis;
@@ -42,10 +42,10 @@ use crate::semantics::value::{
     AnonArrayValue, AnonStructValue, ArrayValue, EnumConstantValue, StructValue, Value,
 };
 
-/// The hash of an integer value of any width
-fn big_int(value: &num_bigint::BigInt) -> i32 {
+/// The hash of a `scala.math.BigInt` of any width
+pub fn big_int_scala_hash(value: &num_bigint::BigInt) -> i32 {
     match i128::try_from(value) {
-        Ok(value) => big_int_hash(value),
+        Ok(value) => fpp_scala::hash::big_int_hash(value),
         Err(_) => fpp_scala::hash::big_integer_hash(
             value.sign() == num_bigint::Sign::Minus,
             &value.magnitude().to_string(),
@@ -53,12 +53,24 @@ fn big_int(value: &num_bigint::BigInt) -> i32 {
     }
 }
 
+/// The values of a Scala `Map[BigInt, V]` in iteration order, given its
+/// entries in insertion order
+pub(crate) fn big_int_map_values<'a, V: 'a>(
+    entries: impl IntoIterator<Item = (&'a num_bigint::BigInt, &'a V)>,
+) -> Vec<&'a V> {
+    let entries =
+        fpp_scala::collections::collection_order(entries.into_iter().collect(), |(key, _)| {
+            big_int_scala_hash(key)
+        });
+    entries.into_iter().map(|(_, value)| value).collect()
+}
+
 fn option<T>(value: Option<&T>, hash: impl FnOnce(&T) -> i32) -> i32 {
     option_hash(value.map(hash))
 }
 
-fn big_int_option(value: Option<i128>) -> i32 {
-    option_hash(value.map(big_int_hash))
+fn big_int_option(value: Option<&num_bigint::BigInt>) -> i32 {
+    option_hash(value.map(big_int_scala_hash))
 }
 
 fn list<T>(elements: &[T], hash: impl Fn(&T) -> i32) -> i32 {
@@ -75,13 +87,13 @@ fn name_map<'a, V: 'a>(
 
 /// The hash of a map with `BigInt` keys
 fn id_map<'a, V: 'a>(
-    entries: impl IntoIterator<Item = (&'a i128, &'a V)>,
+    entries: impl IntoIterator<Item = (&'a num_bigint::BigInt, &'a V)>,
     hash: impl Fn(&V) -> i32,
 ) -> i32 {
     map_hash(
         entries
             .into_iter()
-            .map(|(k, v)| (big_int_hash(*k), hash(v))),
+            .map(|(k, v)| (big_int_scala_hash(k), hash(v))),
     )
 }
 
@@ -112,15 +124,25 @@ impl Analysis {
                 annotated_node(&*instance.node),
                 product_hash("Qualified", &[list_hash(qualifier), *base]),
                 self.component_hash(component),
-                big_int_hash(instance.base_id),
-                big_int_hash(instance.max_id),
+                big_int_scala_hash(&instance.base_id),
+                big_int_scala_hash(&instance.max_id),
                 option(instance.file.as_ref(), |file| string_hash(file)),
-                big_int_option(instance.queue_size),
-                big_int_option(instance.stack_size),
-                big_int_option(instance.priority),
-                big_int_option(instance.cpu),
+                big_int_option(instance.queue_size.as_ref()),
+                big_int_option(instance.stack_size.as_ref()),
+                big_int_option(instance.priority.as_ref()),
+                big_int_option(instance.cpu.as_ref()),
                 // The keys are `Int`s, which hash as the `BigInt`s do
-                id_map(&instance.init_specifier_map, init_specifier_hash),
+                map_hash(
+                    instance
+                        .init_specifier_map
+                        .iter()
+                        .map(|(phase, specifier)| {
+                            (
+                                fpp_scala::hash::big_int_hash(*phase),
+                                init_specifier_hash(specifier),
+                            )
+                        }),
+                ),
             ],
         )
     }
@@ -133,21 +155,21 @@ impl Analysis {
                 annotated_node(&*c.node),
                 self.port_interface_hash(&c.port_interface),
                 id_map(&c.command_map, command_hash),
-                big_int_hash(c.default_opcode),
+                big_int_scala_hash(&c.default_opcode),
                 id_map(&c.tlm_channel_map, |c| self.tlm_channel_hash(c)),
                 name_map(&c.tlm_channel_name_map, |c| self.tlm_channel_hash(c)),
-                big_int_hash(c.default_tlm_channel_id),
+                big_int_scala_hash(&c.default_tlm_channel_id),
                 id_map(&c.event_map, event_hash),
-                big_int_hash(c.default_event_id),
+                big_int_scala_hash(&c.default_event_id),
                 id_map(&c.param_map, |p| self.param_hash(p)),
                 list(&c.spec_port_matching_list, |m| annotated_node(&**m)),
                 name_map(&c.state_machine_instance_map, state_machine_instance_hash),
                 list(&c.port_matching_list, |m| self.port_matching_hash(m)),
-                big_int_hash(c.default_param_id),
+                big_int_scala_hash(&c.default_param_id),
                 id_map(&c.container_map, container_hash),
-                big_int_hash(c.default_container_id),
+                big_int_scala_hash(&c.default_container_id),
                 id_map(&c.record_map, |r| self.record_hash(r)),
-                big_int_hash(c.default_record_id),
+                big_int_scala_hash(&c.default_record_id),
             ],
         )
     }
@@ -178,7 +200,7 @@ impl Analysis {
                 "Internal",
                 &[
                     annotated_node(&*port.node),
-                    big_int_option(port.priority),
+                    big_int_option(port.priority.as_ref()),
                     port.queue_full.scala_hash(),
                 ],
             ),
@@ -200,7 +222,7 @@ impl Analysis {
                 queue_full,
             } => product_hash(
                 "AsyncInput",
-                &[big_int_option(*priority), queue_full.scala_hash()],
+                &[big_int_option(priority.as_ref()), queue_full.scala_hash()],
             ),
             GeneralKind::GuardedInput => case_object_hash("GuardedInput"),
             GeneralKind::Output => case_object_hash("Output"),
@@ -216,7 +238,7 @@ impl Analysis {
                 annotated_node(&*port.node),
                 port.node.scala_hash(),
                 kind,
-                big_int_hash(port.size),
+                fpp_scala::hash::big_int_hash(port.size),
                 ty,
                 import_node_ids_hash(&port.import_node_ids),
             ],
@@ -267,8 +289,8 @@ impl Analysis {
                 annotated_node(&*param.node),
                 self.type_hash(&param.param_type, Some(&param.node.type_name)),
                 option(param.default.as_ref(), |value| self.value_hash(value)),
-                big_int_hash(param.set_opcode),
-                big_int_hash(param.save_opcode),
+                big_int_scala_hash(&param.set_opcode),
+                big_int_scala_hash(&param.save_opcode),
                 boolean_hash(param.is_external),
             ],
         )
@@ -401,10 +423,11 @@ impl Analysis {
     /// The hash of a `Value`
     fn value_hash(&self, value: &Value) -> i32 {
         match value {
-            Value::PrimitiveInteger(v) => {
-                product_hash("PrimitiveInt", &[big_int(&v.value), v.kind.scala_hash()])
-            }
-            Value::Integer(v) => product_hash("Integer", &[big_int(&v.0)]),
+            Value::PrimitiveInteger(v) => product_hash(
+                "PrimitiveInt",
+                &[big_int_scala_hash(&v.value), v.kind.scala_hash()],
+            ),
+            Value::Integer(v) => product_hash("Integer", &[big_int_scala_hash(&v.0)]),
             Value::Float(v) => product_hash("Float", &[double_hash(v.value), v.kind.scala_hash()]),
             Value::Boolean(v) => product_hash("Boolean", &[boolean_hash(v.0)]),
             Value::String(v) => product_hash("String", &[string_hash(&v.0)]),
@@ -448,7 +471,7 @@ impl Analysis {
         product_hash(
             "EnumConstant",
             &[
-                tuple_hash(&[string_hash(name), big_int(number)]),
+                tuple_hash(&[string_hash(name), big_int_scala_hash(number)]),
                 self.enum_type_hash(&value.ty),
             ],
         )
@@ -491,7 +514,7 @@ fn special_port_instance_hash(port: &SpecialPortInstance) -> i32 {
             annotated_node(&*port.node),
             port.node.scala_hash(),
             port_symbol_hash(&port.def),
-            big_int_option(port.priority),
+            big_int_option(port.priority.as_ref()),
             option(port.queue_full.as_ref(), ScalaHash::scala_hash),
             import_node_ids_hash(&port.import_node_ids),
         ],
@@ -508,7 +531,7 @@ fn command_hash(command: &Command) -> i32 {
                     queue_full,
                 } => product_hash(
                     "Async",
-                    &[big_int_option(*priority), queue_full.scala_hash()],
+                    &[big_int_option(priority.as_ref()), queue_full.scala_hash()],
                 ),
                 NonParamKind::Guarded => case_object_hash("Guarded"),
                 NonParamKind::Sync => case_object_hash("Sync"),
@@ -549,7 +572,7 @@ fn container_hash(container: &Container) -> i32 {
         "Container",
         &[
             annotated_node(&*container.node),
-            big_int_option(container.default_priority),
+            big_int_option(container.default_priority.as_ref()),
         ],
     )
 }
@@ -561,7 +584,7 @@ fn state_machine_instance_hash(instance: &StateMachineInstance) -> i32 {
         &[
             annotated_node(&*instance.node),
             product_hash("StateMachine", &[annotated_node(&*instance.state_machine)]),
-            big_int_option(instance.priority),
+            big_int_option(instance.priority.as_ref()),
             instance.queue_full.scala_hash(),
         ],
     )
@@ -573,7 +596,7 @@ fn init_specifier_hash(specifier: &InitSpecifier) -> i32 {
         "InitSpecifier",
         &[
             annotated_node(&*specifier.node),
-            big_int_hash(specifier.phase),
+            fpp_scala::hash::big_int_hash(specifier.phase),
         ],
     )
 }

@@ -2,6 +2,7 @@
 //! message to the queue of a component (`ComponentCppWriterUtils.scala`).
 
 use super::*;
+use num_bigint::BigInt;
 
 impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
     /// The format string of an event.
@@ -60,7 +61,7 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
         &self,
         buffer_name: &str,
         queue_full: &QueueFull,
-        priority: Option<i128>,
+        priority: Option<&BigInt>,
         message_type: MessageType,
         hook_base_name: &str,
         hook_params: &[Param],
@@ -77,13 +78,13 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
 pub fn write_queue_send_lines(
     buffer_name: &str,
     queue_full: &QueueFull,
-    priority: Option<i128>,
+    priority: Option<&BigInt>,
 ) -> Vec<Line> {
     let queue_blocking = match queue_full {
         QueueFull::Block => "BLOCKING",
         _ => "NONBLOCKING",
     };
-    let priority = priority.unwrap_or(0);
+    let priority = priority.cloned().unwrap_or_default();
     flines!(
         "// Send message
         |Os::Queue::BlockingType _block = Os::Queue::{queue_blocking};
@@ -123,7 +124,11 @@ mod tests {
 
     #[test]
     fn only_a_blocking_queue_send_blocks() {
-        let block = text(&write_queue_send_lines("msg", &QueueFull::Block, Some(3)));
+        let block = text(&write_queue_send_lines(
+            "msg",
+            &QueueFull::Block,
+            Some(&3.into()),
+        ));
         assert_eq!(
             block,
             [
@@ -248,7 +253,7 @@ mod tests {
             text(&c.write_send_message_logic(
                 "msg",
                 &QueueFull::Drop,
-                Some(7),
+                Some(&7.into()),
                 MessageType::Port,
                 "x",
                 &[],

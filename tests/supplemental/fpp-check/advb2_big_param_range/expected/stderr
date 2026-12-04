@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 340282366920938463463374607431768211459 for instance d lies inside the ID range [340282366920938463463374607431768211456, 680564733841876926926749214863536422917] for instance c
+d is defined here
+[ local path prefix ]/m.fpp:16.1
+instance d: C base id 340282366920938463463374607431768211456 + 3
+^
+c is defined here
+[ local path prefix ]/m.fpp:15.1
+instance c: C base id 340282366920938463463374607431768211456
+^

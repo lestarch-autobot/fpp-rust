@@ -1,7 +1,6 @@
-# Opcodes are kept as 128-bit integers. Command A has the opcode before the
-# largest one, so the default set opcode of the parameter is the largest one,
-# and its default save opcode is out of that range: the parameter is an
-# error.
+# The reference narrows the default opcode to 32 bits (`toInt`) before it
+# derives the set and save opcodes of a parameter: after the 127-bit opcode
+# 0x7FF...FE of command A they are -1 and 0.
 
 module Fw {
   port Cmd
