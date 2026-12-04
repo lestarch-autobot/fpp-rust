@@ -84,6 +84,17 @@ fn values_and_arguments() {
 }
 
 #[test]
+fn values_drop_trailing_empty_strings() {
+    let imports = |value: &str| matches(&["-i", value]).values("imports");
+    assert_eq!(imports("a,,b"), ["a", "", "b"]);
+    assert_eq!(imports(",a"), ["", "a"]);
+    assert_eq!(imports("a,,"), ["a"]);
+    assert!(imports(",").is_empty());
+    assert_eq!(imports(""), [""]);
+    assert!(matches(&[]).values("imports").is_empty());
+}
+
+#[test]
 fn double_dash_makes_the_rest_positional() {
     assert_eq!(matches(&["--", "-u", "-x"]).arguments(), ["-u", "-x"]);
     assert_eq!(matches(&["-"]).arguments(), ["-"]);

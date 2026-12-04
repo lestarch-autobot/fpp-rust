@@ -99,10 +99,21 @@ impl Matches {
 
     /// The comma-separated values of the option with the long name `long`
     /// (scopt's `Seq[String]` options); empty if the option did not occur.
+    ///
+    /// scopt splits with `String.split` of Java, which drops the empty
+    /// strings at the end: `a,,` is `a`, and `,` is no value at all. A value
+    /// without a comma is kept as it is, also when it is empty.
     pub fn values(&self, long: &str) -> Vec<String> {
-        self.value(long)
-            .map(|value| value.split(',').map(str::to_string).collect())
-            .unwrap_or_default()
+        let Some(value) = self.value(long) else {
+            return Vec::new();
+        };
+        let mut values: Vec<String> = value.split(',').map(str::to_string).collect();
+        if values.len() > 1 {
+            while values.last().is_some_and(String::is_empty) {
+                values.pop();
+            }
+        }
+        values
     }
 
     /// The positional arguments, in command-line order.
