@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/tab_mid.fpp:1.16
+constant a = 1;	constant c = d
+               ^
+error: invalid token: unicode value 9, hex 0x9
+note: embedded tab characters are not allowed in FPP source files
+try configuring your editor to convert tabs to spaces

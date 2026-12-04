@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/uni_combining.fpp:1.11
+constant é = 1
+          ^
+error: invalid token: unicode value 769, hex 0x301

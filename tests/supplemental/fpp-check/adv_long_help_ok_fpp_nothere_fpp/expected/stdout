@@ -1,0 +1,7 @@
+fpp-check v4.0.0a2-9-g55fe3cc69
+Usage: fpp-check [options] [file ...]
+
+  -h, --help               print this message and exit
+  -u, --unconnected <file>
+                           write unconnected ports to file
+  file ...                 input files

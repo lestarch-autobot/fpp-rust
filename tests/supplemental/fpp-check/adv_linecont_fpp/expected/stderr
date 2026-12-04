@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/linecont.fpp:3.4
+ + b
+   ^
+error: symbol b is not defined
+note: looking for a constant here

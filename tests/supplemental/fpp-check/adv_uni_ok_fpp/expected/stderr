@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/uni_ok.fpp:2.13
+constant café = 1
+            ^
+error: invalid token: unicode value 233, hex 0xe9

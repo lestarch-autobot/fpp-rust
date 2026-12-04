@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/inc_self.fpp:1.9
+include "inc_self.fpp"
+        ^
+error: include cycle:
+  [ local path prefix ]/inc_self.fpp includes
+  [ local path prefix ]/inc_self.fpp

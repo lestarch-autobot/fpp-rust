@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/big.fpp:20001.1
+constant c5 = 1
+^
+error: redefinition of symbol c5
+previous definition is here:
+[ local path prefix ]/big.fpp:6.1
+constant c5 = 5
+^

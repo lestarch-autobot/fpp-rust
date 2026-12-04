@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/port_dup.fpp:2.1
+component C { sync input port p: P
+^
+error: unexpected token

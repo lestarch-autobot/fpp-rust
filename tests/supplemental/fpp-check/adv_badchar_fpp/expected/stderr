@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/badchar.fpp:1.16
+constant a = 1 $ 2 # 3
+               ^
+error: invalid token: invalid usage of '$', expected identifier
