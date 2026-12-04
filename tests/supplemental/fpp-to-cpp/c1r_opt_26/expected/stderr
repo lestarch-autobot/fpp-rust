@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/n.fpp:1.14
+constant d = M.c + 1
+             ^
+error: symbol M is not defined
+note: looking for a constant here

@@ -1,0 +1,8 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.29
+array A = [2] string format "{d"
+                            ^
+error: invalid format string: 
+{d
+  ^
+'}' expected but end of source found

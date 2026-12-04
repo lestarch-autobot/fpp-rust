@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:35.27
+array D7 = [2] S2 default { x = 0, y = 0.0 }
+                          ^
+error: cannot convert { x: Integer, y: F64 } to array D7

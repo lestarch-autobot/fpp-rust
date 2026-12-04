@@ -266,6 +266,13 @@ supplemental/fpp-to-cpp/c1_opt_tu silent
 supplemental/fpp-to-cpp/c1_opt_tua silent
 supplemental/fpp-to-cpp/c1_opt_u silent
 supplemental/fpp-to-cpp/c1_opt_ua silent
+supplemental/fpp-to-cpp/c1r_opt_39 silent
+supplemental/fpp-to-cpp/c1r_opt_41 silent
+supplemental/fpp-to-cpp/c1r_opt_42 silent
+supplemental/fpp-to-cpp/c1r_opt_80 silent
+supplemental/fpp-to-cpp/c1r_pn_35 silent
+supplemental/fpp-to-cpp/c1r_pn_38 silent
+supplemental/fpp-to-cpp/c1r_pn_39 silent
 supplemental/fpp-to-dict/adv2_l_a_colon_b_colon_c_ok_fpp silent
 supplemental/fpp-to-dict/adv2_l_a_colon_b_comma_c_ok_fpp silent
 supplemental/fpp-to-dict/adv2_l_a_colon_ok_fpp silent

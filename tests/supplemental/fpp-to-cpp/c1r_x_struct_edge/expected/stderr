@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:11.39
+struct S9 { e: E, es: [2] E } default { e = E.B, es = [E.B, E.A] }
+                                      ^
+error: cannot convert { e: enum E, es: [2] enum E } to struct S9

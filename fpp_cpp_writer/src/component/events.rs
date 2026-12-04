@@ -256,7 +256,7 @@ fn write_code_for_emitting_event(
                         |  _logBuff,
                         |  FW_MIN(static_cast<FwSizeType>(FW_LOG_STRING_MAX_SIZE), {})
                         |);",
-                        write_string_size(*size)
+                        write_string_size(c.s, size)
                     ),
                     _ => flines!(
                         "#if FW_AMPCS_COMPATIBLE
@@ -271,7 +271,7 @@ fn write_code_for_emitting_event(
                         |#endif
                         |_status = _logBuff.serializeFrom({name});
                         |",
-                        write_static_serialized_size_expr(t, type_name)
+                        write_static_serialized_size_expr(c.s, t, type_name)
                     ),
                 };
                 serialize.extend(lines(

@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:2.10
+enum E : T { A }
+         ^
+error: primitive integer type required

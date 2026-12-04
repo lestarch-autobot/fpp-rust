@@ -90,7 +90,7 @@ fn write_buffer_capacity(u: &PortCppWriterUtils) -> Vec<Line> {
         .port_params
         .iter()
         .map(|param| {
-            write_static_serialized_size_expr(u.param_type(param), &u.param_type_name(param))
+            write_static_serialized_size_expr(u.s, u.param_type(param), &u.param_type_name(param))
         })
         .collect();
     write_sum(&sizes, "0", "+", ";")

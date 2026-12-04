@@ -291,7 +291,7 @@ fpp_python_macros::fpp_sem_bindings! {
         variants {
             PrimitiveInt => PrimitiveIntType : leaf(crate::ast::IntegerKind),
             Float => FloatType : leaf(crate::ast::FloatKind),
-            String => StringType : opt(i128),
+            String => StringType : opt(entity(StringSize)),
             Boolean => BooleanType : unit,
             Integer => IntegerType : unit,
             Abs => AbsType : payload,
@@ -954,6 +954,13 @@ fpp_python_macros::fpp_sem_bindings! {
     }
 
     entity StateMachineScope native fpp_analysis::semantics::state_machine::StateMachineScope repr display {
+    }
+
+    entity StringSize native fpp_analysis::semantics::StringSize {
+        fields {
+            size: i128,
+            value: union(Value),
+        }
     }
 
     entity TemplateExpansion native fpp_analysis::semantics::TemplateExpansion {

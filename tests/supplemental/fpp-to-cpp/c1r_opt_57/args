@@ -1,0 +1,1 @@
+--directory out --names nm --guard-prefix G --path-prefixes $PWD --imports n.fpp m.fpp

@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:2.16
+constant d = c.y
+               ^
+error: no member y in anonymous struct value
+symbol is defined here:
+[ local path prefix ]/a.fpp:1.1
+constant c = { x = 1 }
+^

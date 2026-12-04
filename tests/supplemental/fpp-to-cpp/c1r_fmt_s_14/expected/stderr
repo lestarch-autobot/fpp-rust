@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.29
+array A = [2] string format "%"
+                            ^
+error: invalid format string: missing replacement field

@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.26
+array A = [2] F64 format "{x}{d}"
+                         ^
+error: invalid format string: too many replacement fields

@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.21
+constant a = [1, 2]["x"]
+                    ^
+error: cannot convert string to a numeric type

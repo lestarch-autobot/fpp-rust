@@ -2,6 +2,7 @@ use crate::Analysis;
 use crate::analyzers::analyzer::Analyzer;
 use crate::analyzers::type_expression_analyzer::TypeExpressionAnalyzer;
 use crate::errors::SemanticError;
+use crate::semantics::StringSize;
 use crate::semantics::{
     AliasType, AnonArrayType, AnonStructType, ArrayType, ArrayValue, Format, StructType,
     StructValue, Symbol, Type, Value,
@@ -335,7 +336,12 @@ impl<'ast> FinalizeTypeDefs<'ast> {
             TypeNameKind::String(Some(size)) => match a.get_big_int_value(size.node_id) {
                 Some(size_v) => match size_v.to_i128() {
                     Some(size_v) if Type::is_valid_string_size(size_v) => {
-                        Some(Arc::new(Type::String(Some(size_v))))
+                        let value = Arc::new(a.value_map[&size.node_id].clone());
+                        let size = StringSize {
+                            size: size_v,
+                            value,
+                        };
+                        Some(Arc::new(Type::String(Some(size))))
                     }
                     _ => {
                         SemanticError::InvalidStringSize {

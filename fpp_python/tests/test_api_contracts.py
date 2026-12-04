@@ -470,7 +470,7 @@ def test_string_size_is_recorded_in_every_context_that_accepts_one():
 
         def visit_TypeName(self, node):
             if type(node.kind).__qualname__ == "TypeNameKind.String":
-                self.sizes.append(node.resolved_type.value)
+                self.sizes.append(node.resolved_type.value.size)
             super().visit_TypeName(node)
 
     walk = Strings()
@@ -483,9 +483,11 @@ def test_a_sized_string_outside_a_type_definition_reaches_the_semantic_type():
     m = analyzed(STRING_SIZES_SRC)
     component = m.analysis.component_map[m.lookup("Ref.C")]
     (param,) = component.param_map.values()
-    assert param.param_type.value == 16
+    assert param.param_type.value.size == 16
+    # The value of the size expression, before its conversion to an integer
+    assert param.param_type.value.value.value == 16
     (channel,) = component.tlm_channel_map.values()
-    assert channel.channel_type.value == 12
+    assert channel.channel_type.value.size == 12
 
 
 def test_an_invalid_string_size_is_reported_outside_a_type_definition_too():

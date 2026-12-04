@@ -17,5 +17,10 @@ fpp_codegen = { path = "../fpp_codegen", version = "=0.0.0" }
 fpp_core = { path = "../fpp_core", version = "=0.0.0" }
 rustc-hash = "2.1.1"
 
+[dev-dependencies]
+fpp_errors = { path = "../fpp_errors" }
+fpp_fs = { path = "../fpp_fs" }
+fpp_parser = { path = "../fpp_parser" }
+
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.29", default-features = false, features = ["user"] }

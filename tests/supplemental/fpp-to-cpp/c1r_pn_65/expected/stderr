@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.10
+enum E { A = E.A }
+         ^
+error: encountered a use-def cycle:
+  use E.A at [ local path prefix ]/a.fpp:1.14 refers to definition A at [ local path prefix ]/a.fpp:1.10

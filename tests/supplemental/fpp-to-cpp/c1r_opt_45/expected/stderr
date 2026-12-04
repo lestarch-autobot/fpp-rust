@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/bom.fpp:1.1
+﻿constant q = 1
+^
+error: invalid token: unicode value 65279, hex 0xfeff
