@@ -1260,6 +1260,7 @@ supplemental/fpp-check/unconnected_file
 supplemental/fpp-check/unconnected_four_topologies
 supplemental/fpp-check/unconnected_missing_value
 supplemental/fpp-check/unconnected_onto_input
+supplemental/fpp-check/unconnected_six_topologies
 supplemental/fpp-check/unconnected_three_topologies
 supplemental/fpp-check/unknown_option
 supplemental/fpp-depend/adv2_a_d
@@ -1530,6 +1531,7 @@ supplemental/fpp-to-cpp/alias_kinds
 supplemental/fpp-to-cpp/array_misc
 supplemental/fpp-to-cpp/array_struct_default
 supplemental/fpp-to-cpp/c1_aliases
+supplemental/fpp-to-cpp/c1_anon_struct_order
 supplemental/fpp-to-cpp/c1_arrays
 supplemental/fpp-to-cpp/c1_const_scopes
 supplemental/fpp-to-cpp/c1_constants
@@ -1697,6 +1699,8 @@ supplemental/fpp-to-cpp/stdin_model
 supplemental/fpp-to-cpp/struct_misc
 supplemental/fpp-to-cpp/topologies
 supplemental/fpp-to-cpp/topology_omitted_four_repeated
+supplemental/fpp-to-cpp/topology_omitted_order
+supplemental/fpp-to-cpp/topology_omitted_order_shifted
 supplemental/fpp-to-cpp/topology_omitted_unique_names
 supplemental/fpp-to-cpp/unknown_option
 supplemental/fpp-to-dict/adv2_dlp

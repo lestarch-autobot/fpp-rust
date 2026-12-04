@@ -313,7 +313,14 @@ impl Display for Type {
                 0 => f.write_str("{ }"),
                 _ => {
                     f.write_str("{ ")?;
-                    for (i, (name, member_ty)) in anon_struct.members.iter().enumerate() {
+                    // The members are a Scala `Map` from names to types,
+                    // written in its iteration order (Type.scala,
+                    // `AnonStruct.toString`)
+                    let members = fpp_scala::collections::collection_order(
+                        anon_struct.members.iter().collect(),
+                        |(name, _)| fpp_scala::hash::string_hash(name),
+                    );
+                    for (i, (name, member_ty)) in members.into_iter().enumerate() {
                         if i > 0 {
                             f.write_str(", ")?;
                         }
