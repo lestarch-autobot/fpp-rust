@@ -12,7 +12,8 @@ cargo build --release -p fpp     # the compiler tools, in target/release
 
 Rust stable (edition 2024) is the only requirement for building. Python 3 runs
 the conformance harness. A Java runtime >= 23 is needed only to run the
-reference tools.
+reference tools. The `fpp-to-dict` reference tests need the Python package
+`jsonschema` (`python3 -m pip install jsonschema`) to be counted.
 
 ## Checks (CI runs all of them)
 

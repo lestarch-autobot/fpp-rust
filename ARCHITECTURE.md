@@ -72,8 +72,8 @@ a run (`fpp_core::run`).
 | `fpp_codegen` | Shared code-generation infrastructure: `Line`, indentation, line utilities | new |
 | `fpp_fpp_writer` | AST dump, FPP source writer, location-specifier writer | new (skeleton) |
 | `fpp_cpp_writer` | C++ generator | new (shared writer layer; generators in progress) |
-| `fpp_dict_writer` | JSON dictionary generator | new (skeleton) |
-| `fpp_layout_writer` | Topology layout generator | new (skeleton) |
+| `fpp_dict_writer` | JSON dictionary generator | new |
+| `fpp_layout_writer` | Topology layout generator | new |
 | `fpp_xml_fpp_writer` | F Prime XML to FPP translator | new (skeleton) |
 | `fpp` | The command-line tools: one binary per reference tool plus the `fpp` multi-tool | new (replaces the fpp-tools demo binary) |
 
@@ -176,6 +176,24 @@ Rules: a generator never writes to a file itself and never formats
 indentation; an unfinished generator returns `CppWriterError::NotImplemented`.
 Changes to these modules after units C2/C3 started are additive.
 
+## The JSON dictionary: `fpp_dict_writer`
+
+`fpp-to-dict` output is compared byte for byte, so the crate reproduces the
+libraries behind the Scala writer, not just the encoder:
+
+- `encoder/` ports `DictionaryJsonEncoder.scala` (`types`, `values`,
+  `symbols`, `entries`); `writer` ports `DictionaryJsonWriter.scala` and the
+  duplicate-file check of `ComputeGeneratedFiles`.
+- `json` is the Circe document model: objects keep insertion order,
+  `deep_merge` is Circe's, and `print` is `Printer.spaces2`.
+- `number` prints doubles as `java.lang.Double.toString` does.
+- Type definitions and constants are Scala immutable `Set`s of JSON values,
+  and the reference prints them in the iteration order of that set. `scala_hash`
+  ports the hashes (MurmurHash3, `String.hashCode`, `BigInteger.hashCode`) and
+  the iteration order of `Set1`..`Set4` and of the CHAMP `HashSet`;
+  `json_hash` ports the Circe `Json` hash codes. Their unit tests hold values
+  computed with the reference jar.
+
 ## Errors and locations
 
 The reference prints an error as
@@ -197,6 +215,10 @@ error: cannot convert [2] Integer to array B
 - `fpp::reference_emitter` renders the first error diagnostic in the reference
   format — tool name, location, source line, caret, `error: ` message — and
   drops the rest: the reference tools stop at the first error.
+- Some analysis passes emit an error and still return `Continue`. A tool must
+  not generate output from such an analysis: `fpp::tool::check` fails when the
+  pass broke off *or* an error diagnostic was emitted
+  (`reference_emitter::error_reported`).
 - Locations are `file:line.column`, 1-based; a file is named by its absolute
   normalized path, standard input by `stdin`; a location in an included file
   or template expansion is followed by `  included at ...` / `  expanded at ...`.

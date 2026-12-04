@@ -1,5 +1,16 @@
 //! The JSON dictionary generator behind `fpp-to-dict`.
 //!
-//! Skeleton: the module below is a placeholder for unit D.
+//! For every deployment topology and every system defined in the input
+//! files, the generator writes a JSON dictionary: the type definitions,
+//! constants, commands, parameters, events, telemetry channels, data product
+//! records and containers, and telemetry packet sets of the topology.
 
-pub mod dictionary;
+mod encoder;
+mod json;
+mod json_hash;
+mod number;
+mod scala_hash;
+mod writer;
+
+pub use encoder::DictionaryMetadata;
+pub use writer::{DictionaryError, write_dictionaries};

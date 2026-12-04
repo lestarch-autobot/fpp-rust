@@ -103,11 +103,10 @@ fn cannot_open(name: &str) -> ToolError {
 
 /// Convert the outcome of a compiler pass, which has reported its errors as
 /// diagnostics, to a tool result. A pass that reported an error and carried
-/// on has failed too: the tool must not act on its result.
+/// on has failed as well.
 pub fn check(flow: std::ops::ControlFlow<()>) -> ToolResult {
-    if flow.is_break() || error_reported() {
-        Err(ToolError::Reported)
-    } else {
-        Ok(())
+    match flow {
+        std::ops::ControlFlow::Continue(()) if !error_reported() => Ok(()),
+        _ => Err(ToolError::Reported),
     }
 }

@@ -19,23 +19,25 @@
 //! The reference tools stop at the first error, so [`ReferenceEmitter`]
 //! renders the first error diagnostic and ignores everything after it.
 
+use std::cell::Cell;
+
 use fpp_core::{
     DiagnosticData, DiagnosticDataChainKind, DiagnosticEmitter, DiagnosticMessageKind, Level,
     SpanData,
 };
 
 thread_local! {
-    /// Whether a compilation on this thread has reported an error.
-    static ERROR_REPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether the compilation running on this thread has reported an error.
+    static ERROR_REPORTED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Whether the compilation has reported an error so far.
+/// Whether the compilation running on this thread has reported an error.
 ///
-/// The analysis passes are shared with the developer tools, so some of them
-/// report an error and carry on. A tool asks here before it acts on the
-/// result of a pass: the reference tools stop at the first error.
+/// The analysis passes report an error and carry on where they can, so that
+/// the developer tools see every problem of a model. A tool that generates
+/// output asks here whether the model is valid.
 pub fn error_reported() -> bool {
-    ERROR_REPORTED.with(std::cell::Cell::get)
+    ERROR_REPORTED.get()
 }
 
 /// Collects the first error of a compilation, rendered in the reference format.
@@ -48,7 +50,7 @@ pub struct ReferenceEmitter {
 impl ReferenceEmitter {
     /// Create an emitter for the tool named `tool`.
     pub fn new(tool: &'static str) -> ReferenceEmitter {
-        ERROR_REPORTED.with(|reported| reported.set(false));
+        ERROR_REPORTED.set(false);
         ReferenceEmitter {
             tool,
             first_error: None,
@@ -63,9 +65,12 @@ impl ReferenceEmitter {
 
 impl DiagnosticEmitter for &mut ReferenceEmitter {
     fn emit(&mut self, diagnostic: DiagnosticData) {
-        if diagnostic.level == Level::Error && self.first_error.is_none() {
+        if diagnostic.level != Level::Error {
+            return;
+        }
+        ERROR_REPORTED.set(true);
+        if self.first_error.is_none() {
             self.first_error = Some(render(self.tool, &diagnostic));
-            ERROR_REPORTED.with(|reported| reported.set(true));
         }
     }
 }
