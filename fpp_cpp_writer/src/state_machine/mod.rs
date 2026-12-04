@@ -21,7 +21,8 @@ use fpp_analysis::UsedSymbols;
 use fpp_analysis::semantics::state_machine::{StateMachine, StateMachineSymbol};
 use fpp_ast::{DefStateMachine, StateMachineMember};
 use fpp_codegen::{Line, add_blank_prefix, indent_in, line, lines};
-use utils::{Context, INITIAL_TRANSITION_NAME, annotation_as_string_opt, function_class_member};
+pub(crate) use utils::annotation_as_string_opt;
+use utils::{Context, INITIAL_TRANSITION_NAME, function_class_member};
 
 /// Writes the files of an internal state machine.
 pub fn write(s: &mut CppWriterState, def: &DefStateMachine) -> CppWriterResult {

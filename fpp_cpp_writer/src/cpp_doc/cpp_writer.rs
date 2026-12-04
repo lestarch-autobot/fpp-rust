@@ -26,7 +26,7 @@ pub(super) fn param_string(p: &Param) -> String {
     format!("{} {}", p.t.hpp_type, p.name)
 }
 
-fn write_params(prefix: &str, params: &[Param]) -> Vec<Line> {
+pub fn write_params(prefix: &str, params: &[Param]) -> Vec<Line> {
     match params {
         [] => lines(&format!("{prefix}()")),
         [p] => lines(&format!("{prefix}({})", param_string(p))),
