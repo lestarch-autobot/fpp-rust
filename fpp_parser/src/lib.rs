@@ -7,6 +7,7 @@ mod resolve_spec_include;
 mod token;
 
 pub use add_state_enums::*;
+pub use cursor::INVALID_TOKEN_PREFIX;
 pub use parser::Parser;
 pub use parser::parse;
 pub use resolve_spec_include::*;

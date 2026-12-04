@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/array.fpp:1:1
   |
 1 | array A = [3] B
-  | ^^^^^^^^^^^^^^^ encountered a use-def cycle
+  | ^^^^^^^^^^^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/array.fpp:1:15
   |

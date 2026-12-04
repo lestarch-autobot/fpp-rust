@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/inc3.fppi:1.21
+constant q = "😀" + nope
+                    ^
+  included at [ local path prefix ]/sub/inc2.fppi:1.9
+  included at [ local path prefix ]/inc_chain.fpp:1.9
+error: symbol nope is not defined
+note: looking for a constant here

@@ -11,7 +11,7 @@
   ::: [ local path prefix ]/interface/diamond_import.fpp:12:5
    |
 12 |     import A
-   |     -------- port imported from here
+   |     ^^^^^^^^ port imported from here
    |
   ::: [ local path prefix ]/interface/diamond_import.fpp:17:5
    |
@@ -26,7 +26,7 @@
   ::: [ local path prefix ]/interface/diamond_import.fpp:16:5
    |
 16 |     import B
-   |     -------- previous instance imported from here
+   |     ^^^^^^^^ previous instance imported from here
    |
   ::: [ local path prefix ]/interface/diamond_import.fpp:8:5
    |

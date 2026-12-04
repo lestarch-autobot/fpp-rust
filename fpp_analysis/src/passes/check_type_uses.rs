@@ -176,7 +176,7 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
                         _ => {
                             SemanticError::InvalidType {
                                 loc: type_name.span(),
-                                msg: "primitive integer type must be used".to_string(),
+                                msg: "primitive integer type required".to_string(),
                                 notes: vec![],
                             }
                             .emit();

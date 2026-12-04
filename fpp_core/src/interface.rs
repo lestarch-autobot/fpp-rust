@@ -3,6 +3,7 @@ use line_index::LineIndex;
 use crate::context::CompilerContext;
 use crate::{
     BytePos, Diagnostic, DiagnosticEmitter, GarbageCollectionSet, Node, Position, SourceFile, Span,
+    SpanData,
 };
 use std::cell::{Cell, Ref, RefCell};
 
@@ -101,6 +102,10 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
         let ctx = self.ctx.borrow();
         let data = ctx.span_get(s);
         data.length as usize
+    }
+
+    fn span_data(&self, s: &Span) -> SpanData {
+        self.ctx.borrow().span_get(s).clone()
     }
 
     fn span_file(&self, s: &Span) -> SourceFile {
@@ -237,6 +242,10 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
         ctx.span_get(s).length as usize
     }
 
+    fn span_data(&self, s: &Span) -> SpanData {
+        self.ctx.borrow().span_get(s).clone()
+    }
+
     fn span_file(&self, s: &Span) -> SourceFile {
         let ctx = self.ctx.borrow();
         SourceFile {
@@ -303,6 +312,7 @@ pub(crate) trait CompilerInterface {
     fn span_start(&self, s: &Span) -> Position;
     fn span_end(&self, s: &Span) -> Position;
     fn span_len(&self, s: &Span) -> usize;
+    fn span_data(&self, s: &Span) -> SpanData;
     fn span_file(&self, s: &Span) -> SourceFile;
     fn span_include_span(&self, s: &Span) -> Option<Span>;
     fn span_expand_span(&self, s: &Span) -> Option<Span>;

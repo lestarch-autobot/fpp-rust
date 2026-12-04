@@ -5,7 +5,7 @@
  9 | |     import T
 10 | |
 11 | |   }
-   | |___^ encountered a use-def cycle
+   | |___^ encountered a use-def cycle:
    |
   ::: [ local path prefix ]/top_import/shadowed_error.fpp:9:12
    |

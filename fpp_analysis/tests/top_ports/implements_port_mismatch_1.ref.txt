@@ -6,7 +6,7 @@
   ::: [ local path prefix ]/top_ports/implements_port_mismatch_1.fpp:26:3
    |
 26 |   port pOut = c1.pOutDifferentName
-   |   -------------------------------- port instance does not match definition in interface
+   |   -------------------------------- port instance does not match definition in interface:
    |
   ::: [ local path prefix ]/top_ports/implements_port_mismatch_1.fpp:4:5
    |

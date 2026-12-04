@@ -234,12 +234,15 @@ pub enum SemanticError {
     },
     /// Invalid format string
     InvalidFormatString {
+        /// The location of the format string
         loc: Span,
         msg: String,
-        /// For a string that does not parse and whose error cannot be pointed
-        /// at in the source: the line of the string holding the error, with a
-        /// caret under the error position
+        /// For a string that does not parse: the line of the string holding
+        /// the error, with a caret under the error position
         context: Option<String>,
+        /// The location of the error inside the format string, where the
+        /// source has it
+        field_loc: Option<Span>,
     },
     /// Invalid integer value
     InvalidIntValue {
@@ -355,6 +358,11 @@ pub enum SemanticError {
     TlmPacketSetChannelsNotCovered {
         loc: Span,
         name: String,
+        /// Where the topology specifies the component instance of the first
+        /// uncovered channel
+        instance_loc: Span,
+        /// Where the first uncovered channel is specified
+        channel_loc: Span,
         /// The qualified names of the uncovered channels, in dictionary order
         channels: Vec<String>,
     },
@@ -515,9 +523,9 @@ pub enum SemanticError {
     /// Choice cycle
     ChoiceCycle {
         loc: Span,
-        /// The transitions of the cycle, each with its location (rendered as
-        /// notes)
-        path: Vec<(Span, String)>,
+        /// The transitions of the cycle: the location, the kind of transition
+        /// and the name of the state or choice it goes to
+        path: Vec<(Span, String, String)>,
     },
     /// Choice type mismatch
     ChoiceTypeMismatch {
@@ -631,6 +639,18 @@ fn count_telemetry_channels(n: usize) -> String {
 
 /// The notes that several errors share
 trait SharedNotes {
+    /// Add `heading` on a line of its own, followed by the locations `locs`,
+    /// if there are any
+    fn locs_annotation(self, heading: &str, locs: impl IntoIterator<Item = Span>) -> Self;
+
+    /// Add a location that the reference prints without a heading. An editor
+    /// shows it with `editor_note`.
+    fn loc_line(self, loc: Span, editor_note: impl Into<String>) -> Self;
+
+    /// Add a line that the reference prints as it is, and that an editor
+    /// shows as a note
+    fn plain_line(self, line: impl Into<String>) -> Self;
+
     /// Note the location of a port matching
     fn matching_loc_note(self, matching_loc: Span) -> Self;
 
@@ -639,6 +659,25 @@ trait SharedNotes {
 }
 
 impl SharedNotes for Diagnostic {
+    fn locs_annotation(self, heading: &str, locs: impl IntoIterator<Item = Span>) -> Self {
+        locs.into_iter()
+            .enumerate()
+            .fold(self, |diag, (i, loc)| match i {
+                0 => diag.span_annotation(loc, heading),
+                _ => diag.loc_line(loc, heading),
+            })
+    }
+
+    fn loc_line(self, loc: Span, editor_note: impl Into<String>) -> Self {
+        self.span_reference_line(loc, "")
+            .span_editor_note(loc, editor_note)
+    }
+
+    fn plain_line(self, line: impl Into<String>) -> Self {
+        let line = line.into();
+        self.reference_line(line.clone()).editor_note(line)
+    }
+
     fn matching_loc_note(self, matching_loc: Span) -> Self {
         self.span_note(matching_loc, "port matching is specified here")
     }
@@ -727,7 +766,7 @@ impl From<SemanticError> for Diagnostic {
                 loc,
                 prev_loc,
             } => Diagnostic::new(loc, Level::Error, format!("duplicate instance {}", name))
-                .span_note(prev_loc, "previous instance is here"),
+                .prev_loc_note(prev_loc),
             SemanticError::DuplicateLimit { loc, prev_loc } => {
                 Diagnostic::new(loc, Level::Error, "duplicate limit")
                     .prev_loc_note(prev_loc)
@@ -788,13 +827,12 @@ impl From<SemanticError> for Diagnostic {
                     Level::Error,
                     format!("duplicate port instance {}", name),
                 );
-                let diag = import_locs
-                    .iter()
-                    .fold(diag, |diag, l| diag.span_note(*l, "port imported from here"));
+                let diag = diag.locs_annotation("port imported from here", import_locs);
                 let diag = diag.span_note(prev_loc, "previous instance is here");
-                prev_import_locs.iter().rev().fold(diag, |diag, l| {
-                    diag.span_note(*l, "previous instance imported from here")
-                })
+                diag.locs_annotation(
+                    "previous instance imported from here",
+                    prev_import_locs.into_iter().rev(),
+                )
             }
             SemanticError::DuplicateStateMachineInstance {
                 name,
@@ -813,9 +851,9 @@ impl From<SemanticError> for Diagnostic {
             } => Diagnostic::new(
                 loc,
                 Level::Error,
-                format!("duplicate struct member `{}`", name),
+                format!("duplicate struct member {}", name),
             )
-            .span_note(prev_loc, "previously defined here"),
+            .span_note(prev_loc, "previous member is here"),
             SemanticError::DuplicateSystemDefinition { loc, prev_loc } => {
                 Diagnostic::new(loc, Level::Error, "duplicate system definition")
                     .span_note(prev_loc, "previous definition is here")
@@ -867,7 +905,8 @@ impl From<SemanticError> for Diagnostic {
                 Level::Error,
                 format!("inconsistent location path {}", path),
             )
-            .span_note(prev_loc, format!("previous path {} is here", prev_path)),
+            .span_note(prev_loc, "previous occurrence is here")
+            .plain_line(format!("previous path is {}", prev_path)),
             SemanticError::IncorrectDictionarySpecifier { loc, def_loc } => {
                 Diagnostic::new(loc, Level::Error, "incorrect location specifier")
                     .span_note(def_loc, "actual definition is here")
@@ -882,7 +921,11 @@ impl From<SemanticError> for Diagnostic {
                 Level::Error,
                 format!("incorrect location path {}", specified_path),
             )
-            .span_note(actual_loc, "actual location is here"),
+            .reference_line(format!(
+                "actual location is {}",
+                actual_loc.reference_location()
+            ))
+            .span_editor_note(actual_loc, "actual location is here"),
             SemanticError::InvalidAnonStructMember {
                 member_name,
                 loc,
@@ -950,11 +993,26 @@ impl From<SemanticError> for Diagnostic {
                 "enum constants must be all explicit or all implied",
             ),
             SemanticError::InvalidEvent { loc, msg } => Diagnostic::new(loc, Level::Error, msg),
-            SemanticError::InvalidFormatString { loc, msg, context } => {
-                let diag =
-                    Diagnostic::new(loc, Level::Error, format!("invalid format string: {}", msg));
-                match context {
-                    Some(context) => diag.note(context),
+            SemanticError::InvalidFormatString {
+                loc,
+                msg,
+                context,
+                field_loc,
+            } => {
+                // The reference reports the string as a whole, and shows where
+                // a parse error is on lines of their own
+                let diag = match context {
+                    Some(context) => Diagnostic::new(loc, Level::Error, "invalid format string: ")
+                        .reference_line(context)
+                        .reference_line(msg.clone()),
+                    None => Diagnostic::new(
+                        loc,
+                        Level::Error,
+                        format!("invalid format string: {}", msg),
+                    ),
+                };
+                match field_loc {
+                    Some(field_loc) => diag.span_editor_note(field_loc, msg),
                     None => diag,
                 }
             }
@@ -962,7 +1020,7 @@ impl From<SemanticError> for Diagnostic {
                 None => Diagnostic::new(loc, Level::Error, msg),
                 Some(v) => {
                     Diagnostic::new(loc, Level::Error, format!("invalid integer value {}", v))
-                        .note(msg)
+                        .plain_line(msg)
                 }
             },
             SemanticError::InvalidInternalPort { loc, msg } => {
@@ -1094,10 +1152,14 @@ impl From<SemanticError> for Diagnostic {
                 Level::Error,
                 format!("invalid telemetry packet set {}", name),
             )
-            .note(msg),
+            .plain_line(msg),
+            // The reference reports the first channel only. The other
+            // channels are help for the editor.
             SemanticError::TlmPacketSetChannelsNotCovered {
                 loc,
                 name,
+                instance_loc,
+                channel_loc,
                 channels,
             } => {
                 let diag = Diagnostic::new(
@@ -1105,39 +1167,56 @@ impl From<SemanticError> for Diagnostic {
                     Level::Error,
                     format!("invalid telemetry packet set {}", name),
                 )
-                .note(format!(
+                .reference_line(format!(
+                    "telemetry channel {} is neither used nor marked as omitted",
+                    channels[0]
+                ))
+                .reference_line("")
+                .span_note(instance_loc, "component instance is specified here")
+                .reference_line("")
+                .span_note(channel_loc, "telemetry channel is specified here")
+                .editor_note(format!(
                     "{} {} neither used nor marked as omitted",
                     count_telemetry_channels(channels.len()),
                     if channels.len() == 1 { "is" } else { "are" },
                 ));
-                channels.into_iter().fold(diag, Diagnostic::note)
+                channels.into_iter().fold(diag, Diagnostic::editor_note)
             }
             SemanticError::TlmPacketSetChannelsUsedAndOmitted {
                 loc,
                 name,
                 channels,
             } => {
+                let (first_channel, first_used_loc, first_omitted_loc) = &channels[0];
                 let diag = Diagnostic::new(
                     loc,
                     Level::Error,
                     format!("invalid telemetry packet set {}", name),
                 )
-                .note(format!(
-                    "{} {} both used and marked as omitted",
-                    count_telemetry_channels(channels.len()),
-                    if channels.len() == 1 { "is" } else { "are" },
-                ));
+                .plain_line(format!(
+                    "telemetry channel {} is both used and marked omitted",
+                    first_channel
+                ))
+                .reference_line("")
+                .span_note(*first_used_loc, "used here")
+                .reference_line("")
+                .span_note(*first_omitted_loc, "marked omitted here");
                 channels
                     .into_iter()
+                    .skip(1)
                     .fold(diag, |diag, (channel, used_loc, omitted_loc)| {
-                        diag.span_note(used_loc, format!("{} is used here", channel))
-                            .span_note(omitted_loc, format!("{} is marked omitted here", channel))
+                        diag.span_editor_note(used_loc, format!("{} is used here", channel))
+                            .span_editor_note(omitted_loc, format!("{} is marked omitted here", channel))
                     })
             }
             SemanticError::InvalidType { loc, msg, notes } => notes
                 .into_iter()
                 .fold(Diagnostic::new(loc, Level::Error, msg), |diag, (loc, note)| {
-                    diag.span_note(loc, note)
+                    // The reference prints a blank line, the location, and
+                    // then what the location is
+                    diag.reference_line("")
+                        .loc_line(loc, note.clone())
+                        .reference_line(note)
                 }),
             SemanticError::MismatchedPortNumbers {
                 p1_loc,
@@ -1235,8 +1314,9 @@ impl From<SemanticError> for Diagnostic {
                 loc2,
                 matching_loc,
             } => Diagnostic::new(loc1, Level::Error, "no port available for matched numbering")
+                .unlocated()
                 .span_note(loc1, "matched connections are specified here")
-                .span_note(loc2, "matched connections are specified here")
+                .loc_line(loc2, "matched connections are specified here")
                 .matching_loc_note(matching_loc)
                 .note("to be available, a port number must be in bounds and unassigned at each of the matched ports"),
             SemanticError::OverlappingIdRanges {
@@ -1255,7 +1335,9 @@ impl From<SemanticError> for Diagnostic {
                     base_id1, name1, base_id2, max_id2, name2
                 ),
             )
-            .span_note(loc2, format!("{} is defined here", name2)),
+            .unlocated()
+            .span_annotation(loc1, format!("{} is defined here", name1))
+            .span_annotation(loc2, format!("{} is defined here", name2)),
             SemanticError::InterfaceImport { import_loc, err } => {
                 Diagnostic::new(import_loc, Level::Error, "failed to import interface")
                     .span_note_diagnostic((*err).into())
@@ -1266,9 +1348,9 @@ impl From<SemanticError> for Diagnostic {
             SemanticError::PortInterfaceInvalidPort { loc, def_loc } => Diagnostic::new(
                 loc,
                 Level::Error,
-                "port instance does not match definition in interface",
+                "port instance does not match definition in interface:",
             )
-            .span_note(def_loc, "interface definition is here"),
+            .loc_line(def_loc, "interface definition is here"),
             SemanticError::InterfaceImplements { loc, err } => {
                 Diagnostic::new(loc, Level::Error, "port interface not implemented")
                     .span_note_diagnostic((*err).into())
@@ -1279,9 +1361,10 @@ impl From<SemanticError> for Diagnostic {
                     Level::Error,
                     "passive component may not have async input",
                 );
-                import_locs.iter().rev().fold(diag, |diag, l| {
-                    diag.span_note(*l, "port instance was imported from here")
-                })
+                diag.locs_annotation(
+                    "port instance was imported from here",
+                    import_locs.into_iter().rev(),
+                )
             }
             SemanticError::PassiveStateMachine { loc } => Diagnostic::new(
                 loc,
@@ -1307,8 +1390,8 @@ impl From<SemanticError> for Diagnostic {
                 site_kind,
                 site_ty,
             } => Diagnostic::new(loc, Level::Error, format!("type mismatch at {}", te_kind))
-                .note(format!("type of {} is {}", te_kind, te_ty))
-                .note(format!("type of {} is {}", site_kind, site_ty)),
+                .plain_line(format!("type of {} is {}", te_kind, te_ty))
+                .plain_line(format!("type of {} is {}", site_kind, site_ty)),
             SemanticError::DuplicateSignal {
                 sig_name,
                 state_name,
@@ -1326,14 +1409,19 @@ impl From<SemanticError> for Diagnostic {
                     d = d.span_note(span, "transition path goes here");
                 }
                 for span in duplicate {
-                    d = d.span_note(span, "initial transition defined here");
+                    d = d.span_editor_note(span, "initial transition defined here");
                 }
                 d
             }
             SemanticError::ChoiceCycle { loc, path } => {
                 let mut d = Diagnostic::new(loc, Level::Error, "encountered a choice cycle:");
-                for (span, transition) in path {
-                    d = d.span_note(span, transition);
+                for (span, kind, end_name) in path {
+                    d = d
+                        .reference_line(format!(
+                            "  {kind} at {} to {end_name}",
+                            span.reference_position()
+                        ))
+                        .span_editor_note(span, format!("{kind} to {end_name}"));
                 }
                 d
             }
@@ -1344,8 +1432,10 @@ impl From<SemanticError> for Diagnostic {
                 to_loc2,
                 to2,
             } => Diagnostic::new(loc, Level::Error, "type mismatch at choice")
-                .span_note(to_loc1, format!("type of transition is {}", to1))
-                .span_note(to_loc2, format!("type of transition is {}", to2)),
+                .loc_line(to_loc1, format!("type of transition is {}", to1))
+                .reference_line(format!("type of transition is {}", to1))
+                .loc_line(to_loc2, format!("type of transition is {}", to2))
+                .reference_line(format!("type of transition is {}", to2)),
             SemanticError::UnreachableNode { name, loc } => {
                 Diagnostic::new(loc, Level::Error, format!("{} is unreachable", name))
             }
@@ -1382,10 +1472,13 @@ impl From<SemanticError> for Diagnostic {
                 loc,
                 use_def_matching_list,
             } => use_def_matching_list.iter().fold(
-                Diagnostic::new(loc, Level::Error, "encountered a use-def cycle"),
+                Diagnostic::new(loc, Level::Error, "encountered a use-def cycle:"),
                 // Each definition on the path holds the next use, and the last
                 // one is the location of the error, so the notes show the uses
-                |out, m| out.span_note(m.node_id.span(), m.to_string()),
+                |out, m| {
+                    out.reference_line(format!("  {}", m.reference_string()))
+                        .span_editor_note(m.node_id.span(), m.to_string())
+                },
             ),
         }
     }

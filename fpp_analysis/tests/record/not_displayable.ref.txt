@@ -6,5 +6,5 @@
   ::: [ local path prefix ]/record/not_displayable.fpp:17:3
    |
 17 |   type A
-   |   ------ type is defined here
+   |   ------ Type is defined here
 

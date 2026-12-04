@@ -198,7 +198,8 @@ fn parse_errors_at_multi_byte_chars() {
         ] {
             match parse(input) {
                 Ok(f) => panic!("{input}: expected an error, got {f:?}"),
-                Err(SemanticError::InvalidFormatString { loc, msg, .. }) => {
+                Err(SemanticError::InvalidFormatString { field_loc, msg, .. }) => {
+                    let loc = field_loc.expect("location inside the string");
                     assert_eq!(msg, expected, "{input}");
                     // The location is the char, after the opening quote
                     assert_eq!(loc.start().pos(), offset + 1, "{input}");

@@ -46,7 +46,7 @@ impl TlmPacketSet {
 
     /// Gets the location of the packet set specifier
     pub fn get_loc(&self) -> Span {
-        self.node.name.span()
+        self.node.span()
     }
 
     /// Add a telemetry packet to the set
@@ -149,21 +149,26 @@ impl TlmPacketSet {
     /// same check: a topology that forgets a packet set member typically
     /// forgets many, and one error per channel would bury the rest of the
     /// model's diagnostics.
-    fn check_channel_usage(&self, d: &Dictionary) -> SemanticResult {
+    fn check_channel_usage(&self, d: &Dictionary, t: &Topology) -> SemanticResult {
         let used_id_set = self.get_used_id_set();
         let used_id_location_map = self.get_used_id_location_map();
         let is_used_or_omitted =
             |id: &TlmChannelId| used_id_set.contains(id) || self.omitted_id_set.contains(id);
         let is_used_and_omitted =
             |id: &TlmChannelId| used_id_set.contains(id) && self.omitted_id_set.contains(id);
-        let Some(first_id) = d
-            .tlm_channel_entry_map
-            .keys()
+        // The reference checks the channels in the order of a Scala map
+        let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().copied().collect();
+        let ids = crate::scala_collections::map_key_order(&ids);
+        let Some(first_id) = ids
+            .iter()
             .find(|id| !is_used_or_omitted(id) || is_used_and_omitted(id))
         else {
             return Ok(());
         };
+        // The channel that the reference reports comes first
+        let first = |id: &TlmChannelId| id != first_id;
         if !is_used_or_omitted(first_id) {
+            let first_entry = &d.tlm_channel_entry_map[first_id];
             let covered_id_set = used_id_set
                 .iter()
                 .chain(&self.omitted_id_set)
@@ -172,19 +177,31 @@ impl TlmPacketSet {
             return Err(SemanticError::TlmPacketSetChannelsNotCovered {
                 loc: self.get_loc(),
                 name: self.get_name().to_string(),
-                channels: Self::get_uncovered_channels(d, &covered_id_set)
-                    .iter()
-                    .map(|entry| entry.get_qualified_name())
+                instance_loc: t
+                    .look_up_component_instance_loc(&first_entry.instance)
+                    .expect("component instance of a telemetry channel is in the topology"),
+                channel_loc: first_entry.tlm_channel.get_loc(),
+                channels: std::iter::once(first_entry.get_qualified_name())
+                    .chain(
+                        Self::get_uncovered_channels(d, &covered_id_set)
+                            .iter()
+                            .filter(|entry| **entry != first_entry)
+                            .map(|entry| entry.get_qualified_name()),
+                    )
                     .collect(),
             });
         }
+        let mut used_and_omitted: Vec<_> = d
+            .tlm_channel_entry_map
+            .iter()
+            .filter(|(id, _)| is_used_and_omitted(id))
+            .collect();
+        used_and_omitted.sort_by_key(|(id, _)| first(id));
         Err(SemanticError::TlmPacketSetChannelsUsedAndOmitted {
             loc: self.get_loc(),
             name: self.get_name().to_string(),
-            channels: d
-                .tlm_channel_entry_map
-                .iter()
-                .filter(|(id, _)| is_used_and_omitted(id))
+            channels: used_and_omitted
+                .into_iter()
                 .map(|(id, entry)| {
                     (
                         entry.get_qualified_name(),
@@ -210,7 +227,7 @@ impl TlmPacketSet {
             TlmPacket::get_loc,
         )?;
         self.compute_omitted_channels(a, d, t)?;
-        self.check_channel_usage(d)?;
+        self.check_channel_usage(d, t)?;
         Ok(self)
     }
 }

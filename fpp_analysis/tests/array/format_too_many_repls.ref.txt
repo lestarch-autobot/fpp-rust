@@ -1,5 +1,10 @@
- --> [ local path prefix ]/array/format_too_many_repls.fpp:1:30
+ --> [ local path prefix ]/array/format_too_many_repls.fpp:1:26
   |
 1 | array A = [3] U32 format "{} {} {}"
-  |                              ^^ invalid format string: too many replacement fields
+  |                          ^^^^^^^^^^ invalid format string: too many replacement fields
+  |
+ ::: [ local path prefix ]/array/format_too_many_repls.fpp:1:30
+  |
+1 | array A = [3] U32 format "{} {} {}"
+  |                              -- too many replacement fields
 

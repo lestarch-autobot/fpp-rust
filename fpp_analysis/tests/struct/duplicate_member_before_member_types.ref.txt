@@ -1,12 +1,12 @@
  --> [ local path prefix ]/struct/duplicate_member_before_member_types.fpp:3:3
   |
 3 |   x: U32
-  |   ^^^^^^ duplicate struct member `x`
+  |   ^^^^^^ duplicate struct member x
   |
  ::: [ local path prefix ]/struct/duplicate_member_before_member_types.fpp:2:3
   |
 2 |   x: E
-  |   ---- previously defined here
+  |   ---- previous member is here
 
  --> [ local path prefix ]/struct/duplicate_member_before_member_types.fpp:5:1
   |

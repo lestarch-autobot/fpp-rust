@@ -1,7 +1,12 @@
- --> [ local path prefix ]/state_machine/types/array_alias_format_not_numeric.fpp:7:27
+ --> [ local path prefix ]/state_machine/types/array_alias_format_not_numeric.fpp:7:26
   |
 7 |   array A = [3] T format "{.3f}"
-  |                           ^^^^^ invalid format string: T is not a floating-point type
+  |                          ^^^^^^^ invalid format string: T is not a floating-point type
+  |
+ ::: [ local path prefix ]/state_machine/types/array_alias_format_not_numeric.fpp:7:27
+  |
+7 |   array A = [3] T format "{.3f}"
+  |                           ----- T is not a floating-point type
 
  --> [ local path prefix ]/state_machine/types/array_alias_format_not_numeric.fpp:4:1
   |

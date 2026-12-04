@@ -1,7 +1,7 @@
  --> [ local path prefix ]/cycle/template_interface_arg.fpp:5:1
   |
 5 | topology A { instance X }
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle:
   |
  ::: [ local path prefix ]/cycle/template_interface_arg.fpp:5:23
   |

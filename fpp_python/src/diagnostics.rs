@@ -169,7 +169,11 @@ impl From<fpp_core::DiagnosticMessageKind> for DiagnosticMessageKind {
     fn from(kind: fpp_core::DiagnosticMessageKind) -> DiagnosticMessageKind {
         match kind {
             fpp_core::DiagnosticMessageKind::Primary => DiagnosticMessageKind::Annotation,
-            fpp_core::DiagnosticMessageKind::Note => DiagnosticMessageKind::Note,
+            // The bindings do not tell the kinds of note apart
+            fpp_core::DiagnosticMessageKind::Note
+            | fpp_core::DiagnosticMessageKind::EditorNote
+            | fpp_core::DiagnosticMessageKind::ReferenceLine
+            | fpp_core::DiagnosticMessageKind::Cause => DiagnosticMessageKind::Note,
         }
     }
 }

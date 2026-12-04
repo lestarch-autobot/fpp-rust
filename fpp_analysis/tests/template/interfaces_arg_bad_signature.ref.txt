@@ -6,7 +6,7 @@
   ::: [ local path prefix ]/template/interfaces_arg_bad_signature.fpp:10:5
    |
 10 |     output port pIn: P
-   |     ------------------ port instance does not match definition in interface
+   |     ------------------ port instance does not match definition in interface:
    |
   ::: [ local path prefix ]/template/interfaces_arg_bad_signature.fpp:4:5
    |

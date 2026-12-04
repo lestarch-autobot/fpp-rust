@@ -1,0 +1,12 @@
+fpp-check
+[ local path prefix ]/a.fppi:1.16
+constant a = 1 ? 2 ?
+               ^
+  included at [ local path prefix ]/m.fpp:1.9
+error: invalid token: unicode value 63, hex 0x3f
+fpp-check
+[ local path prefix ]/a.fppi:1.20
+constant a = 1 ? 2 ?
+                   ^
+  included at [ local path prefix ]/m.fpp:1.9
+error: invalid token: unicode value 63, hex 0x3f

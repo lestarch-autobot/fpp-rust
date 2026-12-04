@@ -6,7 +6,7 @@
   ::: [ local path prefix ]/top_import/import_order_instances.fpp:12:3
    |
 12 |   instance d
-   |   ---------- previous instance is here
+   |   ---------- previous occurrence is here
 
  --> [ local path prefix ]/top_import/import_order_instances.fpp:9:3
   |
@@ -16,5 +16,5 @@
  ::: [ local path prefix ]/top_import/import_order_instances.fpp:8:3
   |
 8 |   instance c
-  |   ---------- previous instance is here
+  |   ---------- previous occurrence is here
 

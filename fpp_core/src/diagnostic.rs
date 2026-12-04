@@ -16,9 +16,27 @@ pub enum Level {
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+/// The kind of a child message of a diagnostic.
+///
+/// The kind also selects how the tools render the child in the format of
+/// the reference implementation (`fpp::reference_emitter`).
 pub enum DiagnosticMessageKind {
+    /// Part of the error itself. The reference format prints the message on
+    /// a line of its own, followed by the location if there is one.
     Primary,
+    /// A related location (printed as `<message>:` and the location), or a
+    /// note without a location (printed as `note: <message>`)
     Note,
+    /// A note for editors that the reference implementation does not
+    /// report. The reference format leaves it out.
+    EditorNote,
+    /// A line, a location, or both, that only the reference format prints,
+    /// like `Primary`. Editors leave it out: an `EditorNote` says the same
+    /// in their terms.
+    ReferenceLine,
+    /// The error that caused this one. The reference format prints it as an
+    /// error of its own.
+    Cause,
 }
 
 #[derive(Clone, Debug)]
@@ -35,6 +53,7 @@ pub struct Diagnostic {
     pub(crate) level: Level,
     pub(crate) msg: String,
     pub(crate) span: Span,
+    pub(crate) unlocated: bool,
     pub(crate) children: Vec<DiagnosticMessage>,
 }
 
@@ -79,18 +98,37 @@ impl Diagnostic {
             level,
             msg: message.into(),
             span: span.span(),
+            unlocated: false,
             children: vec![],
         }
     }
 
     diagnostic_child_methods!(span_annotation, annotation, DiagnosticMessageKind::Primary);
     diagnostic_child_methods!(span_note, note, DiagnosticMessageKind::Note);
+    diagnostic_child_methods!(
+        span_editor_note,
+        editor_note,
+        DiagnosticMessageKind::EditorNote
+    );
+    diagnostic_child_methods!(
+        span_reference_line,
+        reference_line,
+        DiagnosticMessageKind::ReferenceLine
+    );
 
-    /// Adds `inner` to `self` as the error that caused it: a note at the span of
+    /// Mark the diagnostic as an error of the model as a whole. The span
+    /// still says where an editor shows the diagnostic; the reference format
+    /// prints the error without a location.
+    pub fn unlocated(mut self) -> Diagnostic {
+        self.unlocated = true;
+        self
+    }
+
+    /// Adds `inner` to `self` as the error that caused it: a child at the span of
     /// `inner` carrying its message, followed by the child messages of `inner`.
     pub fn span_note_diagnostic(mut self, inner: Diagnostic) -> Diagnostic {
         self.children.push(DiagnosticMessage {
-            kind: DiagnosticMessageKind::Note,
+            kind: DiagnosticMessageKind::Cause,
             message: inner.msg,
             span: Some(inner.span),
         });

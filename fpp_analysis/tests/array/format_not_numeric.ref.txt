@@ -1,5 +1,10 @@
- --> [ local path prefix ]/array/format_not_numeric.fpp:4:30
+ --> [ local path prefix ]/array/format_not_numeric.fpp:4:29
   |
 4 | array A = [3] string format "{.3f}"
-  |                              ^^^^^ invalid format string: string is not a floating-point type
+  |                             ^^^^^^^ invalid format string: string is not a floating-point type
+  |
+ ::: [ local path prefix ]/array/format_not_numeric.fpp:4:30
+  |
+4 | array A = [3] string format "{.3f}"
+  |                              ----- string is not a floating-point type
 

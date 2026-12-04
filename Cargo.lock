@@ -381,9 +381,11 @@ version = "0.0.0"
 dependencies = [
  "fpp_analysis",
  "fpp_ast",
+ "fpp_codegen",
  "fpp_core",
  "fpp_cpp_writer",
  "fpp_dict_writer",
+ "fpp_fpp_writer",
  "fpp_fs",
  "fpp_layout_writer",
  "fpp_parser",
@@ -492,6 +494,12 @@ dependencies = [
 [[package]]
 name = "fpp_fpp_writer"
 version = "0.0.0"
+dependencies = [
+ "fpp_ast",
+ "fpp_codegen",
+ "fpp_core",
+ "fpp_lexer",
+]
 
 [[package]]
 name = "fpp_fs"

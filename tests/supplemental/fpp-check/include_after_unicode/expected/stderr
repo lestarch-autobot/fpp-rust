@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/a.fppi:1.14
+constant a = b
+             ^
+  included at [ local path prefix ]/m.fpp:1.42
+error: symbol b is not defined
+note: looking for a constant here

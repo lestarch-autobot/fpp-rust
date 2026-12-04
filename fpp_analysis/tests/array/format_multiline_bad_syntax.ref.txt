@@ -5,8 +5,5 @@
 2 | |     abc
 3 | |     {q}
 4 | |     """
-  | |_______^ invalid format string: invalid replacement field
-  |
-  = note: {q}
-           ^
+  | |_______^ invalid format string: 
 

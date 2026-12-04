@@ -1,7 +1,7 @@
   --> [ local path prefix ]/cycle/alias.fpp:4:1
    |
  4 | type TStructCycle = SSCycle
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ encountered a use-def cycle:
    |
   ::: [ local path prefix ]/cycle/alias.fpp:4:21
    |

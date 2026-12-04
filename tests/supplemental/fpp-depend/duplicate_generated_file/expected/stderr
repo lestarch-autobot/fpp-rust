@@ -1,0 +1,9 @@
+fpp-depend
+[ local path prefix ]/m.fpp:2.12
+module M { array A = [3] U32 }
+           ^
+error: duplicate C++ file AArrayAc.hpp
+previous file would be generated here:
+[ local path prefix ]/m.fpp:1.1
+array A = [3] U32
+^

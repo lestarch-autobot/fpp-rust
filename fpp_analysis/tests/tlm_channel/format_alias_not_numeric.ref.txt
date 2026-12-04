@@ -1,7 +1,12 @@
- --> [ local path prefix ]/tlm_channel/format_alias_not_numeric.fpp:5:26
+ --> [ local path prefix ]/tlm_channel/format_alias_not_numeric.fpp:5:25
   |
 5 |   telemetry T: T format "{x}"
-  |                          ^^^ invalid format string: T is not an integer type
+  |                         ^^^^^ invalid format string: T is not an integer type
+  |
+ ::: [ local path prefix ]/tlm_channel/format_alias_not_numeric.fpp:5:26
+  |
+5 |   telemetry T: T format "{x}"
+  |                          --- T is not an integer type
 
  --> [ local path prefix ]/tlm_channel/format_alias_not_numeric.fpp:1:1
   |

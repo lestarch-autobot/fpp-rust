@@ -6,5 +6,5 @@
   ::: [ local path prefix ]/event/not_displayable.fpp:7:1
    |
  7 | type T
-   | ------ type is defined here
+   | ------ Type is defined here
 
