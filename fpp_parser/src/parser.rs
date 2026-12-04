@@ -27,6 +27,11 @@ use fpp_lexer::KeywordKind::*;
 use fpp_lexer::TokenKind::*;
 use fpp_lexer::{KeywordKind, TokenKind};
 
+/// The deepest nesting of expressions, modules and states that is accepted.
+/// The reference tools overflow their stack at half this depth, and the tools
+/// here need less than the stack of a main thread for it.
+const MAX_NESTING: usize = 500;
+
 /// The parser of a file
 pub struct Parser<'a> {
     cursor: Cursor<'a>,
@@ -50,6 +55,8 @@ pub struct Parser<'a> {
     /// if the token does not commit, the failure of the subscript is the
     /// failure, which is further.
     selector_failure: Option<((fpp_core::Span, TokenKind), Option<SyntaxError>)>,
+    /// The number of enclosing expressions, modules and states
+    depth: usize,
 }
 
 /// The state of the element being parsed in an element sequence.
@@ -175,7 +182,25 @@ impl<'a> Parser<'a> {
             element: ElementState::default(),
             eof_error: None,
             selector_failure: None,
+            depth: 0,
         }
+    }
+
+    /// Parse a construct that can contain itself. Each level of nesting is
+    /// a level of recursion here and in every later pass over the syntax
+    /// tree, so nesting deeper than [MAX_NESTING] is an error instead of a
+    /// stack overflow.
+    fn nested<T>(&mut self, production: fn(&mut Parser<'a>) -> ParseResult<T>) -> ParseResult<T> {
+        if self.depth == MAX_NESTING {
+            self.commit();
+            return Err(SyntaxError::NestingTooDeep {
+                loc: self.cursor.next_token_span(),
+            });
+        }
+        self.depth += 1;
+        let out = production(self);
+        self.depth -= 1;
+        out
     }
 
     fn component_kind(&mut self) -> ParseResult<(ComponentKind, Token)> {
@@ -754,6 +779,11 @@ impl<'a> Parser<'a> {
     }
 
     fn def_module(&mut self) -> ParseResult<DefModule> {
+        self.nested(Parser::def_module_at_depth)
+    }
+
+    /// A module definition, inside the nesting limit
+    fn def_module_at_depth(&mut self) -> ParseResult<DefModule> {
         let first = self.consume_keyword(Module)?;
         self.commit();
         let name = self.name()?;
@@ -807,6 +837,11 @@ impl<'a> Parser<'a> {
     }
 
     fn def_state(&mut self) -> ParseResult<DefState> {
+        self.nested(Parser::def_state_at_depth)
+    }
+
+    /// A state definition, inside the nesting limit
+    fn def_state_at_depth(&mut self) -> ParseResult<DefState> {
         let first = self.consume_keyword(State)?;
         let name = self.name()?;
         self.commit();
@@ -973,6 +1008,11 @@ impl<'a> Parser<'a> {
     }
 
     fn expr_node(&mut self) -> ParseResult<Expr> {
+        self.nested(Parser::expr_node_at_depth)
+    }
+
+    /// An expression, inside the nesting limit
+    fn expr_node_at_depth(&mut self) -> ParseResult<Expr> {
         self.left_assoc(Parser::shift_operand, |op| match op {
             ShiftLeft => Some(Binop::LShift),
             ShiftRight => Some(Binop::RShift),
@@ -3074,6 +3114,11 @@ impl<'a> Parser<'a> {
     }
 
     fn def_module_template(&mut self) -> ParseResult<DefModuleTemplate> {
+        self.nested(Parser::def_module_template_at_depth)
+    }
+
+    /// A module template definition, inside the nesting limit
+    fn def_module_template_at_depth(&mut self) -> ParseResult<DefModuleTemplate> {
         let first = self.consume_keyword(Module)?;
         self.consume_keyword(Template)?;
         self.commit();
