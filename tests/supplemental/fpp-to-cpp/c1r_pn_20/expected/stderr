@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.28
+struct S { a: U8 } default { b = 1 }
+                           ^
+error: cannot convert { b: Integer } to struct S

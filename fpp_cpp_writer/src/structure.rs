@@ -287,7 +287,7 @@ impl<'a> StructCppWriter<'a> {
             .members
             .iter()
             .map(|member| {
-                let size = write_static_serialized_size_expr(&member.t, &member.type_name);
+                let size = write_static_serialized_size_expr(self.s, &member.t, &member.type_name);
                 match member.size {
                     Some(n) => format!("{size} * {n}"),
                     None => size,
@@ -655,8 +655,11 @@ impl<'a> StructCppWriter<'a> {
                     None => format!("size += this->m_{name}.serializedSize();"),
                 },
                 _ => {
-                    let size =
-                        write_static_serialized_size_expr(&underlying_type, &member.type_name);
+                    let size = write_static_serialized_size_expr(
+                        self.s,
+                        &underlying_type,
+                        &member.type_name,
+                    );
                     match member.size {
                         Some(n) => format!("size += {size} * {n};"),
                         None => format!("size += {size};"),
@@ -857,6 +860,7 @@ impl<'a> StructCppWriter<'a> {
                 .iter()
                 .flat_map(|member| {
                     lines(&write_member_decl(
+                        self.s,
                         &member.type_name,
                         &member.name,
                         &member.t,
@@ -1024,4 +1028,49 @@ fn get_single_setter_function_member(member: &StructMember) -> Function {
         "void",
         body,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::{assert_has_lines, generate};
+
+    const MODEL: &str = "type FwSizeStoreType = U16
+        struct T { x: U32, s: string size 8, a: [2] F32 } default { x = 5 }";
+
+    #[test]
+    fn a_string_member_is_an_external_string_and_its_buffer() {
+        let files = generate(MODEL);
+        assert_has_lines(
+            &files["TSerializableAc.hpp"],
+            "U32 m_x;
+             char m___fprime_ac_s_buffer[Fw::StringBase::BUFFER_SIZE(8)];
+             Fw::ExternalString m_s;
+             F32 m_a[2];",
+        );
+    }
+
+    #[test]
+    fn the_serialized_size_adds_the_sizes_of_the_members() {
+        let files = generate(MODEL);
+        assert_has_lines(
+            &files["TSerializableAc.hpp"],
+            "SERIALIZED_SIZE =
+             sizeof(U32) +
+             Fw::StringBase::STATIC_SERIALIZED_SIZE(8) +
+             sizeof(F32) * 2",
+        );
+    }
+
+    #[test]
+    fn the_default_constructor_writes_the_default_value() {
+        let files = generate(MODEL);
+        assert_has_lines(
+            &files["TSerializableAc.cpp"],
+            "T() :
+             Serializable(),
+             m_x(5),
+             m_s(m___fprime_ac_s_buffer, sizeof m___fprime_ac_s_buffer, Fw::String(\"\")),
+             m_a()",
+        );
+    }
 }

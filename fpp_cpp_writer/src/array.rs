@@ -201,12 +201,12 @@ impl<'a> ArrayCppWriter<'a> {
                 |ELEMENT_BUFFER_SIZE = Fw::StringBase::BUFFER_SIZE(ELEMENT_STRING_SIZE),
                 |//! The serialized size of each element
                 |ELEMENT_SERIALIZED_SIZE = Fw::StringBase::STATIC_SERIALIZED_SIZE(ELEMENT_STRING_SIZE),",
-                write_string_size(*size)
+                write_string_size(self.s, size)
             ),
             _ => format!(
                 "//! The serialized size of each element
                 |ELEMENT_SERIALIZED_SIZE = {},",
-                write_static_serialized_size_expr(&self.elt_type, &self.elt_type_name)
+                write_static_serialized_size_expr(self.s, &self.elt_type, &self.elt_type_name)
             ),
         };
         let array_size = self
@@ -647,4 +647,49 @@ fn param(type_name: &str, name: &str, comment: &str) -> Param {
 /// A for loop over the indices of the array.
 fn index_iterator(body: Vec<Line>) -> Vec<Line> {
     wrap_in_for_loop("FwSizeType index = 0", "index < SIZE", "index++", body)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::{assert_has_lines, generate};
+
+    #[test]
+    fn a_uniform_default_value_is_written_once() {
+        let files = generate("array A = [3] U32 default [1, 1, 1]");
+        assert_has_lines(&files["AArrayAc.cpp"], "*this = A(1);");
+    }
+
+    #[test]
+    fn a_default_value_with_different_elements_is_written_in_full() {
+        let files = generate("array B = [3] U32 default [1, 2, 1]");
+        assert_has_lines(&files["BArrayAc.cpp"], "*this = B({1, 2, 1});");
+    }
+
+    #[test]
+    fn the_sizes_follow_the_element_type() {
+        let files = generate("array A = [3] U32");
+        assert_has_lines(
+            &files["AArrayAc.hpp"],
+            "SIZE = 3,
+             //! The serialized size of each element
+             ELEMENT_SERIALIZED_SIZE = sizeof(U32),",
+        );
+    }
+
+    #[test]
+    fn a_string_element_has_the_size_as_written_in_the_model() {
+        let files = generate(
+            "type FwSizeStoreType = U16
+             enum E { A = 1, B = 2 }
+             array S = [2] string size E.B",
+        );
+        let hpp = &files["SArrayAc.hpp"];
+        assert_has_lines(hpp, "using ElementType = Fw::ExternalString;");
+        assert_has_lines(hpp, "ELEMENT_STRING_SIZE = E::B,");
+        assert_has_lines(
+            hpp,
+            "ELEMENT_BUFFER_SIZE = Fw::StringBase::BUFFER_SIZE(ELEMENT_STRING_SIZE),",
+        );
+        assert_has_lines(hpp, "char buffers[SIZE][ELEMENT_BUFFER_SIZE];");
+    }
 }

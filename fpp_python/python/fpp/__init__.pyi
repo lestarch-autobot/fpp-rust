@@ -67,6 +67,7 @@ __all__ = [
     "StateMachineSymbol",
     "StateMachineTypedElement",
     "StateOrChoice",
+    "StringSize",
     "Symbol",
     "SyntaxTree",
     "TemplateExpansion",
@@ -1580,6 +1581,14 @@ class StateOrChoice:
         def __repr__(self) -> builtins.str: ...
 
 
+@typing.final
+class StringSize:
+    @property
+    def size(self) -> builtins.int: ...
+    @property
+    def value(self) -> Value.Variant: ...
+    def __repr__(self) -> builtins.str: ...
+
 class Symbol:
     Variant: typing.TypeAlias = Symbol.AbsType | Symbol.AliasType | Symbol.ArrayType | Symbol.Component | Symbol.ComponentInstance | Symbol.Constant | Symbol.EnumType | Symbol.EnumConstant | Symbol.Interface | Symbol.Module | Symbol.Port | Symbol.StateMachine | Symbol.StructType | Symbol.System | Symbol.Template | Symbol.Topology | Symbol.TemplateConstantArg | Symbol.TemplateTypeArg | Symbol.TemplateInterfaceArg
     @property
@@ -2109,7 +2118,7 @@ class Type:
     @typing.final
     class String(Type):
         @property
-        def value(self) -> typing.Optional[builtins.int]: ...
+        def value(self) -> typing.Optional[StringSize]: ...
         def __repr__(self) -> builtins.str: ...
 
     @typing.final

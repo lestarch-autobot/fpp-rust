@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.17
+enum E { A = B, B = 1 }
+                ^
+error: duplicate enum value 1
+previous occurrence is here:
+[ local path prefix ]/a.fpp:1.10
+enum E { A = B, B = 1 }
+         ^

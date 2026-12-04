@@ -181,3 +181,42 @@ fn includes_member(mut headers: Vec<String>) -> Member {
     let content: Vec<Line> = headers.into_iter().map(line).collect();
     lines_member(add_blank_prefix(content), LinesOutput::Hpp)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::{assert_has_lines, generate};
+
+    #[test]
+    fn an_alias_of_a_primitive_type_has_a_c_header() {
+        let files = generate("type X = U16");
+        assert_has_lines(
+            &files["XAliasAc.h"],
+            "typedef U16 X;\n#define PRI_X PRI_U16",
+        );
+        assert_has_lines(&files["XAliasAc.hpp"], "extern \"C\" {");
+    }
+
+    #[test]
+    fn an_alias_of_a_string_type_has_no_c_header() {
+        let files = generate(
+            "type FwSizeStoreType = U16
+             type Y = string size 4",
+        );
+        assert!(!files.contains_key("YAliasAc.h"));
+        assert_has_lines(
+            &files["YAliasAc.hpp"],
+            "#include \"Fw/Types/String.hpp\"\n\nusing Y = Fw::String;",
+        );
+    }
+
+    #[test]
+    fn an_alias_of_a_struct_type_includes_its_header() {
+        let files = generate(
+            "struct T { x: U32 }
+             type Z = T",
+        );
+        assert!(!files.contains_key("ZAliasAc.h"));
+        assert!(files["ZAliasAc.hpp"].contains("TSerializableAc.hpp\"\n"));
+        assert_has_lines(&files["ZAliasAc.hpp"], "using Z = T;");
+    }
+}

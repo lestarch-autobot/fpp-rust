@@ -32,7 +32,7 @@ impl ComponentCppWriter<'_, '_, '_> {
                     c.port_param_type_map[name]
                         .iter()
                         .map(|(n, tn, t)| {
-                            let var_decl = write_var_decl(tn, n, t);
+                            let var_decl = write_var_decl(c.s, tn, n, t);
                             flines!(
                                 "// Deserialize argument {n}
                                 |{var_decl}

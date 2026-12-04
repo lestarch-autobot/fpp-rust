@@ -50,7 +50,10 @@ impl DictionaryJsonEncoder<'_> {
                 ("kind", Json::string("string")),
                 (
                     "size",
-                    Json::int(size.map_or_else(|| self.fw_default_string_size(), BigInt::from)),
+                    Json::int(size.as_ref().map_or_else(
+                        || self.fw_default_string_size(),
+                        |size| BigInt::from(size.size),
+                    )),
                 ),
             ]),
             Type::Array(array) => self.qualified_identifier(Symbol::ArrayType(array.node.clone())),

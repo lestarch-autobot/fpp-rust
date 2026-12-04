@@ -1,3 +1,4 @@
+use crate::semantics::StringSize;
 use crate::semantics::{
     AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
 };
@@ -58,8 +59,8 @@ pub(crate) trait TypeVisitor {
         self.default(input, &Type::PrimitiveInt(kind))
     }
 
-    fn string(&self, input: Self::In<'_>, size: Option<i128>) -> Self::Out {
-        self.default(input, &Type::String(size))
+    fn string(&self, input: Self::In<'_>, size: &Option<StringSize>) -> Self::Out {
+        self.default(input, &Type::String(size.clone()))
     }
 
     fn struct_(&self, input: Self::In<'_>, t: &Arc<StructType>) -> Self::Out {
@@ -83,7 +84,7 @@ pub(crate) trait TypeVisitor {
             Type::Float(kind) => self.float(input, *kind),
             Type::Integer => self.integer(input),
             Type::PrimitiveInt(kind) => self.primitive_int(input, *kind),
-            Type::String(size) => self.string(input, *size),
+            Type::String(size) => self.string(input, size),
             Type::Struct(t) => self.struct_(input, t),
         }
     }

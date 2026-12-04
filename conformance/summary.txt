@@ -21,8 +21,8 @@ fpp-from-xml               9        0      10
 fpp-locate-defs           11        2      13
 fpp-locate-uses           14        1      15
 fpp-syntax               121       20     142
-fpp-to-cpp               258       10     270
+fpp-to-cpp               562       17     585
 fpp-to-dict               78        9      90
 fpp-to-fpp                19        0      19
 fpp-to-layout             25        1      26
-all                      846       84     948
+all                     1150       91    1263

@@ -1,6 +1,7 @@
 //! Helper functions and values for types
 
 use super::helpers::{expr_lit_int, name_with_id, node_for};
+use crate::semantics::StringSize;
 use crate::semantics::{
     AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
 };
@@ -53,7 +54,7 @@ pub fn integer() -> Arc<Type> {
     Arc::new(Type::Integer)
 }
 pub fn string(size: Option<i128>) -> Arc<Type> {
-    Arc::new(Type::String(size))
+    Arc::new(Type::String(size.map(StringSize::from_integer)))
 }
 
 // ---------------------------------------------------------------------------
@@ -132,7 +133,7 @@ pub fn enumeration(name: &str, rep_type: IntegerKind, id: u64) -> Arc<Type> {
 /// A `string size <size>` type. A string type holds its size as the value of
 /// the size expression, so no expression node is needed.
 pub fn string_with_size(size: i128) -> Arc<Type> {
-    Arc::new(Type::String(Some(size)))
+    Arc::new(Type::String(Some(StringSize::from_integer(size))))
 }
 
 /// A named struct type, with the member array sizes `sizes`

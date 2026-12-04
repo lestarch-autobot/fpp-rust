@@ -260,7 +260,7 @@ fn write_event_switch_case(c: &ComponentCppWriterUtils, id: i128, event: &Event)
         let name = format!("_event_arg_{}", param.name.data);
         let tn = c.write_formal_param_type(param, "Fw::LogStringArg");
         let param_type = &c.s.a.type_map[&param.type_name.id()];
-        let serialized_size_expr = write_static_serialized_size_expr(param_type, &tn);
+        let serialized_size_expr = write_static_serialized_size_expr(c.s, param_type, &tn);
         body.extend(lines(&format!(
             "
             |{tn} {name};

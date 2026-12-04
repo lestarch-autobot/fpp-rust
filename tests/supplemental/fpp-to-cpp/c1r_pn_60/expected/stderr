@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.1
+array A = [2] A
+^
+error: encountered a use-def cycle:
+  use A at [ local path prefix ]/a.fpp:1.15 refers to definition A at [ local path prefix ]/a.fpp:1.1

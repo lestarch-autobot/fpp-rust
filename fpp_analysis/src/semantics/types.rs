@@ -15,6 +15,35 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 /// An FPP Type
+/// The size of a string type `string size e`.
+///
+/// Two sizes are equal if their integers are.
+#[derive(Debug, Clone)]
+pub struct StringSize {
+    /// The size as an integer: the value of `e` converted to `Integer`
+    pub size: i128,
+    /// The value of `e` before the conversion. Generated code shows this
+    /// value, e.g. the enumerated constant `E::A` or `2.5`, as the reference
+    /// does.
+    pub value: Arc<Value>,
+}
+
+impl StringSize {
+    /// The size of `string size <size>` for an integer literal.
+    pub fn from_integer(size: i128) -> StringSize {
+        StringSize {
+            size,
+            value: Arc::new(Value::Integer(IntegerValue(BigInt::from(size)))),
+        }
+    }
+}
+
+impl PartialEq for StringSize {
+    fn eq(&self, other: &StringSize) -> bool {
+        self.size == other.size
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Type {
     /// Primitive integer types
@@ -25,7 +54,7 @@ pub enum Type {
     /// expression of a `string size e` type name, which `FinalizeTypeDefs`
     /// evaluates into the type; before that, and for a string with no size, it
     /// is `None`.
-    String(Option<i128>),
+    String(Option<StringSize>),
     /// The Boolean type
     Boolean,
     /// The type of arbitrary-width integers
@@ -951,7 +980,8 @@ impl TypeVisitor for SerializedSize {
         }
     }
 
-    fn string(&self, a: &crate::Analysis, size: Option<i128>) -> Self::Out {
+    fn string(&self, a: &crate::Analysis, size: &Option<StringSize>) -> Self::Out {
+        let size = size.as_ref().map(|size| size.size);
         use SerializedSizeError::Unavailable;
         let length_size = {
             let fw_store_size_symbol = a

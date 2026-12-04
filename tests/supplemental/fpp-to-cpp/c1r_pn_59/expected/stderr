@@ -1,0 +1,7 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.1
+type T = U
+^
+error: encountered a use-def cycle:
+  use U at [ local path prefix ]/a.fpp:1.10 refers to definition U at [ local path prefix ]/a.fpp:2.1
+  use T at [ local path prefix ]/a.fpp:2.10 refers to definition T at [ local path prefix ]/a.fpp:1.1

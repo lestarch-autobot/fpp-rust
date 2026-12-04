@@ -108,3 +108,32 @@ fn get_cpp_includes(u: &PortCppWriterUtils) -> Member {
     content.extend(headers.iter().map(|header| header_line(header)));
     lines_member(content, LinesOutput::Cpp)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::{assert_has_lines, generate};
+
+    const MODEL: &str = "type FwSizeStoreType = U16
+        port P(a: string size 3, ref b: U32)
+        port R(a: U8) -> U32";
+
+    #[test]
+    fn a_string_parameter_is_serialized_with_its_size() {
+        let files = generate(MODEL);
+        assert_has_lines(
+            &files["PPortAc.hpp"],
+            "Fw::StringBase::STATIC_SERIALIZED_SIZE(3) +\nsizeof(U32);",
+        );
+        assert_has_lines(
+            &files["PPortAc.hpp"],
+            "char m___fprime_ac_a_buffer[Fw::StringBase::BUFFER_SIZE(3)];",
+        );
+    }
+
+    #[test]
+    fn a_port_with_a_return_type_is_not_serialized() {
+        let files = generate(MODEL);
+        assert!(!files["RPortAc.hpp"].contains("SERIALIZED_SIZE"));
+        assert_has_lines(&files["RPortAc.hpp"], "typedef U32 (*CompFuncPtr)(");
+    }
+}

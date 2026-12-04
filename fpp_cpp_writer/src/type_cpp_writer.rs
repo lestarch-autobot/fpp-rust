@@ -43,6 +43,7 @@ pub fn get_name_with_string_type(
 mod tests {
     use super::*;
     use fpp_analysis::Analysis;
+    use fpp_analysis::semantics::StringSize;
     use fpp_ast::{FloatKind, IntegerKind};
 
     #[test]
@@ -59,7 +60,7 @@ mod tests {
     fn a_string_type_has_the_name_asked_for() {
         let mut a = Analysis::new();
         let s = CppWriterState::new(&mut a);
-        let string = Arc::new(Type::String(Some(80)));
+        let string = Arc::new(Type::String(Some(StringSize::from_integer(80))));
         assert_eq!(get_name(&s, &string), "Fw::StringBase");
         assert_eq!(
             get_name_with_string_type(&s, &string, "Fw::String"),

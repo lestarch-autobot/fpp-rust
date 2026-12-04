@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.22
+enum E { A } default 0
+                     ^
+error: cannot convert Integer to enum E

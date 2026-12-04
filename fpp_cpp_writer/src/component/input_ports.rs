@@ -454,7 +454,7 @@ fn write_async_handler_call(
         let serialize_expr = match t.as_deref() {
             Some(Type::String(size)) => format!(
                 "{n}.serializeTo({buffer_name}, {})",
-                write_string_size(*size)
+                write_string_size(c.s, size)
             ),
             _ => format!("{buffer_name}.serializeFrom({n})"),
         };

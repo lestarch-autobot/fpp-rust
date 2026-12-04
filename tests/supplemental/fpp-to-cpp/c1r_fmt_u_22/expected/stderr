@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.34
+array A = [2] U32 format "{}\n\t"q""
+                                 ^
+error: unexpected token

@@ -368,7 +368,7 @@ fn get_send_signal_function(
             let serialize_expr = match &*Type::underlying_type(get_type(c, tn)) {
                 Type::String(size) => format!(
                     "{VALUE_PARAM_NAME}.serializeTo(buffer, {})",
-                    write_string_size(*size)
+                    write_string_size(c.s, size)
                 ),
                 _ => format!("buffer.serializeFrom({VALUE_PARAM_NAME})"),
             };
@@ -537,7 +537,7 @@ fn get_specialized_sm_dispatch_function(
                         |const Fw::SerializeStatus status = buffer.deserializeTo(value);
                         |FW_ASSERT(status == Fw::FW_SERIALIZE_OK, static_cast<FwAssertArgType>(status));
                         |",
-                        write_var_decl(&cpp_type_name, VALUE_PARAM_NAME, t)
+                        write_var_decl(c.s, &cpp_type_name, VALUE_PARAM_NAME, t)
                     )
                 }
                 None => vec![],
@@ -725,12 +725,12 @@ fn signal_types_and_string_size(c: &ComponentCppWriterUtils) -> (BTreeMap<String
             let t = Type::underlying_type(get_type(c, tn));
             match &*t {
                 Type::String(size) => {
-                    string_size = max(string_size, write_string_size(*size));
+                    string_size = max(string_size, write_string_size(c.s, size));
                     types.insert("string".to_string(), String::new());
                 }
                 _ => {
                     let name = type_cpp_writer::get_name(c.s, &t);
-                    let size = write_static_serialized_size_expr(&t, &name);
+                    let size = write_static_serialized_size_expr(c.s, &t, &name);
                     types.insert(name, size);
                 }
             }

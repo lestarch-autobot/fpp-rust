@@ -542,6 +542,7 @@ impl ComponentCppWriter<'_, '_, '_> {
                 .iter()
                 .map(|param| {
                     write_static_serialized_size_expr(
+                        c.s,
                         &c.s.a.type_map[&param.type_name.id()],
                         &c.write_internal_port_param_type(param),
                     )

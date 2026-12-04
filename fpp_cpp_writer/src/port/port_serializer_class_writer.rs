@@ -87,7 +87,7 @@ fn get_string_buffer(u: &PortCppWriterUtils, param: &FormalParam) -> Vec<Line> {
         FppType::String(size) => lines(&format!(
             "char m_{}[Fw::StringBase::BUFFER_SIZE({})];",
             get_buffer_name(&param.name.data),
-            write_string_size(*size)
+            write_string_size(u.s, size)
         )),
         _ => Vec::new(),
     }
