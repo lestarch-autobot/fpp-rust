@@ -1,6 +1,6 @@
 use std::{mem, ops::Range};
 
-use fpp_core::{LineCol, LineIndex, TextRange, TextSize, WideLineCol};
+use fpp_core::{LineCol, LineIndex, TextSize, WideLineCol};
 use lsp_types::{SemanticToken, SemanticTokensEdit};
 
 use crate::lsp::capabilities::PositionEncoding;
@@ -31,29 +31,36 @@ pub(crate) fn offset(
             line_index.len()
         )
     })?;
-    let col = TextSize::from(line_col.col);
-    let clamped_len = col.min(line_range.len());
-    // FIXME: The cause for this is likely our request retrying. Commented out as this log is just too chatty and very easy to trigger.
-    // if clamped_len < col {
-    //     tracing::error!(
-    //         "Position {line_col:?} column exceeds line length {}, clamping it",
-    //         u32::from(line_range.len()),
-    //     );
-    // }
-    Ok(line_range.start() + clamped_len)
+    // A column past the end of the line means the end of the line (LSP 3.17,
+    // "Position").
+    let col = TextSize::from(line_col.col).min(line_range.len());
+    Ok(line_range.start() + col)
 }
 
-pub(crate) fn text_range(
+/// The byte range of `range` in `text`, for an edit. Unlike a request, an edit
+/// cannot be refused: the client has already applied it, and dropping it would
+/// leave the server with another text than the editor. So every range maps to
+/// some place, the way `vscode-languageserver-textdocument` does it: a line
+/// past the end is the end of the text, a reversed range is read backwards,
+/// and a position inside a character is the start of that character.
+fn edit_range(
+    text: &str,
     line_index: &LineIndex,
     enc: PositionEncoding,
     range: lsp_types::Range,
-) -> anyhow::Result<TextRange> {
-    let start = offset(line_index, enc, range.start)?;
-    let end = offset(line_index, enc, range.end)?;
-    match end < start {
-        true => Err(anyhow::anyhow!("Invalid Range")),
-        false => Ok(TextRange::new(start, end)),
-    }
+) -> Range<usize> {
+    let at = |position| {
+        let mut at = match offset(line_index, enc, position) {
+            Ok(offset) => usize::from(offset).min(text.len()),
+            Err(_) => text.len(),
+        };
+        while !text.is_char_boundary(at) {
+            at -= 1;
+        }
+        at
+    };
+    let (start, end) = (at(range.start), at(range.end));
+    start.min(end)..start.max(end)
 }
 
 pub(crate) fn apply_document_changes(
@@ -91,10 +98,9 @@ pub(crate) fn apply_document_changes(
             if index_valid <= range.end.line {
                 line_index = fpp_core::LineIndex::new(&text);
             }
-            index_valid = range.start.line;
-            if let Ok(range) = text_range(&line_index, encoding, range) {
-                text.replace_range(Range::<usize>::from(range), &change.text);
-            }
+            index_valid = range.start.line.min(range.end.line);
+            let range = edit_range(&text, &line_index, encoding, range);
+            text.replace_range(range, &change.text);
         }
     }
     text

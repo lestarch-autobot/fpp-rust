@@ -141,9 +141,15 @@ fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
     }
 
     tracing::info!("server is starting up");
-    GlobalState::run(workspace_folders, connection, client_capabilities);
+    let clean = GlobalState::run(workspace_folders, connection, client_capabilities);
     io_threads.join()?;
     tracing::info!("shutting down server");
+    if !clean {
+        // LSP 3.17, "Exit Notification": the exit code is 1 unless the client
+        // asked for the shutdown first.
+        eprintln!("fpp_lsp_server: the connection ended without a shutdown request");
+        std::process::exit(1);
+    }
 
     Ok(())
 }

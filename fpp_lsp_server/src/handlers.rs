@@ -66,8 +66,9 @@ pub fn handle_did_close_text_document(
     Ok(())
 }
 
-pub fn handle_exit(state: &mut GlobalState, _: ()) -> Result<()> {
-    state.shutdown_requested = true;
+/// `exit` needs no action: the transport closes the connection when it reads
+/// it, which ends the main loop.
+pub fn handle_exit(_: &mut GlobalState, _: ()) -> Result<()> {
     Ok(())
 }
 
@@ -511,11 +512,13 @@ pub fn handle_goto_definition(
     state: &GlobalState,
     request: GotoDefinitionParams,
 ) -> Result<Option<GotoDefinitionResponse>> {
-    let offset = position_to_offset(
+    let Some(offset) = position_to_offset(
         state,
         &request.text_document_position_params.text_document.uri,
         &request.text_document_position_params.position,
-    );
+    ) else {
+        return Ok(None);
+    };
 
     let uri = &request.text_document_position_params.text_document.uri;
 
@@ -556,11 +559,13 @@ pub fn handle_goto_definition(
 }
 
 pub fn handle_hover(state: &GlobalState, request: HoverParams) -> Result<Option<Hover>> {
-    let offset = position_to_offset(
+    let Some(offset) = position_to_offset(
         state,
         &request.text_document_position_params.text_document.uri,
         &request.text_document_position_params.position,
-    );
+    ) else {
+        return Ok(None);
+    };
 
     let nodes = match nodes_at_offset(
         state,
@@ -670,11 +675,13 @@ pub fn handle_references(
     state: &GlobalState,
     request: ReferenceParams,
 ) -> Result<Option<Vec<Location>>> {
-    let offset = position_to_offset(
+    let Some(offset) = position_to_offset(
         state,
         &request.text_document_position.text_document.uri,
         &request.text_document_position.position,
-    );
+    ) else {
+        return Ok(None);
+    };
 
     if let Some(nodes) = nodes_at_offset(
         state,
@@ -1446,7 +1453,7 @@ fn omit_uncovered_channels_action(
     request: &CodeActionParams,
 ) -> Option<CodeAction> {
     let uri = &request.text_document.uri;
-    let offset = position_to_offset(state, uri, &request.range.start);
+    let offset = position_to_offset(state, uri, &request.range.start)?;
     let set_node =
         nodes_at_offset(state, uri, offset)?
             .into_iter()

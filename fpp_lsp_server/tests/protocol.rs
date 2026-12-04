@@ -1,0 +1,226 @@
+//! The server survives what editors really send: positions of a text that has
+//! since changed, documents it does not know, edits inside a character,
+//! parameters it cannot read. These are the inputs of the external review of
+//! unit F (findings 2 and 8); each of them used to end the process.
+
+mod support;
+
+use serde_json::{Value, json};
+use support::{Client, Workspace};
+
+const A: &str = "constant a = 1\n";
+
+fn position(uri: &str, line: u32, character: u32) -> Value {
+    json!({"textDocument": {"uri": uri}, "position": {"line": line, "character": character}})
+}
+
+/// A request that the server may answer with a result or with an error, as
+/// long as it answers.
+fn answered(client: &mut Client, method: &str, params: Value) -> Value {
+    let response = client.request(method, params);
+    assert!(
+        response.get("result").is_some() || response.get("error").is_some(),
+        "{method}: {response}"
+    );
+    response
+}
+
+#[test]
+fn stale_and_out_of_range_positions() {
+    let workspace = Workspace::new("stale_positions", &[("a.fpp", A)]);
+    let uri = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    let text = "constant a = 1\n".repeat(50);
+    client.open(&uri, &text);
+    client.sync();
+    // The editor still has the cursor on line 40 of the text it replaced
+    client.change(&uri, 2, A);
+    let hover = client.request("textDocument/hover", position(&uri, 40, 3));
+    assert_eq!(hover["result"], Value::Null, "{hover}");
+
+    let far = json!({
+        "textDocument": {"uri": uri},
+        "position": {"line": 99, "character": 99999},
+        "range": {"start": {"line": 50, "character": 0}, "end": {"line": 99, "character": 5}},
+        "context": {"includeDeclaration": true, "diagnostics": []},
+        "newName": "b",
+        "options": {"tabSize": 4, "insertSpaces": true},
+    });
+    for method in [
+        "hover",
+        "definition",
+        "references",
+        "completion",
+        "rename",
+        "prepareRename",
+        "documentHighlight",
+        "semanticTokens/full",
+        "formatting",
+        "foldingRange",
+        "documentSymbol",
+        "codeAction",
+        "signatureHelp",
+        "inlayHint",
+    ] {
+        answered(&mut client, &format!("textDocument/{method}"), far.clone());
+    }
+    // A column past the end of the line is the end of the line
+    let hover = client.request("textDocument/hover", position(&uri, 0, 99999));
+    assert!(hover.get("error").is_none(), "{hover}");
+    client.stop();
+}
+
+#[test]
+fn unknown_documents() {
+    let workspace = Workspace::new("unknown_documents", &[("a.fpp", A), ("sub/x.txt", "x\n")]);
+    let mut client = Client::start(&workspace);
+    for uri in [
+        workspace.uri("sub/x.txt"),
+        workspace.uri("zz.fpp"),
+        "untitled:Untitled-1".to_string(),
+        "git:/x/a.fpp?ref".to_string(),
+        "file:///c%3A/x%20y/a.fpp".to_string(),
+        "not a uri".to_string(),
+    ] {
+        for method in ["hover", "definition", "references"] {
+            let mut params = position(&uri, 0, 10);
+            params["context"] = json!({"includeDeclaration": true});
+            answered(&mut client, &format!("textDocument/{method}"), params);
+        }
+        client.open(&uri, "constant q = zz\n");
+        answered(&mut client, "textDocument/hover", position(&uri, 0, 10));
+    }
+    // Notifications for documents that were never opened
+    client.change(&workspace.uri("never.fpp"), 2, "constant b = c\n");
+    client.notify(
+        "textDocument/didClose",
+        json!({"textDocument": {"uri": workspace.uri("never.fpp")}}),
+    );
+    client.stop();
+}
+
+#[test]
+fn invalid_parameters() {
+    let workspace = Workspace::new("invalid_parameters", &[("a.fpp", A)]);
+    let mut client = Client::start(&workspace);
+    client.notify("textDocument/didOpen", json!({"textDocument": 7}));
+    client.notify("textDocument/didChange", json!("nonsense"));
+    client.notify("workspace/didChangeWatchedFiles", json!({"changes": "all"}));
+    client.notify("$/cancelRequest", json!({"id": 1}));
+    client.notify("no/suchNotification", json!({}));
+    let response = client.request("textDocument/hover", json!({"textDocument": 7}));
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+    let response = client.request("no/suchRequest", json!({}));
+    assert_eq!(response["error"]["code"], -32601, "{response}");
+    client.stop();
+}
+
+/// An edit is applied even if its range is odd: the editor has applied it
+/// already, so dropping it would leave two different texts.
+#[test]
+fn odd_edit_ranges() {
+    let rocket = "@ \u{1F680}\u{1F680} rocket\nconstant a = undefined_sym\n";
+    let workspace = Workspace::new("odd_edit_ranges", &[("a.fpp", rocket)]);
+    let uri = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&uri, rocket);
+    assert_eq!(
+        client.diagnostics(&uri),
+        [(
+            1,
+            13,
+            1,
+            26,
+            "symbol undefined_sym is not defined".to_string()
+        )]
+    );
+
+    // Inside the first rocket (UTF-16 units 2 and 3): its start
+    client.edit(&uri, 2, (0, 3, 0, 3), "X");
+    client.sync();
+    answered(&mut client, "textDocument/hover", position(&uri, 0, 3));
+    // Reversed: replaces `undefined_sym` all the same
+    client.edit(&uri, 3, (1, 26, 1, 13), "1");
+    assert_eq!(client.diagnostics(&uri), []);
+    // Past the end of the text: appended
+    client.edit(&uri, 4, (50, 0, 99, 5), "constant b = nope\n");
+    assert_eq!(
+        client.diagnostics(&uri),
+        [(2, 13, 2, 17, "symbol nope is not defined".to_string())]
+    );
+    client.stop();
+}
+
+/// Requests keep being answered, in order, while edits and cancellations
+/// arrive (300 edits; every seventh request is cancelled after it was sent).
+#[test]
+fn requests_between_edits() {
+    let workspace = Workspace::new(
+        "requests_between_edits",
+        &[("a.fpp", A), ("b.fpp", "constant b = a\n")],
+    );
+    let (a, b) = (workspace.uri("a.fpp"), workspace.uri("b.fpp"));
+    let mut client = Client::start(&workspace);
+    client.open(&a, A);
+    client.open(&b, "constant b = a\n");
+    let mut ids = vec![];
+    for i in 0..300 {
+        let text = if i % 3 == 0 {
+            "constant a = \n".to_string()
+        } else {
+            format!("constant a{} = {i}\n", if i % 2 == 0 { "" } else { "1" })
+        };
+        client.change(&a, i + 2, &text);
+        ids.push(client.request_async("textDocument/hover", position(&b, 0, 13)));
+        let id = client.request_async("textDocument/definition", position(&b, 0, 13));
+        if i % 7 == 0 {
+            client.notify("$/cancelRequest", json!({"id": id}));
+        }
+        ids.push(id);
+    }
+    client.change(&a, 999, "constant a = 5\n");
+    for id in ids {
+        let response = client.wait(id);
+        assert!(response.get("error").is_none(), "{response}");
+    }
+    assert_eq!(client.diagnostics(&a), []);
+    assert_eq!(client.diagnostics(&b), []);
+    client.stop();
+}
+
+#[test]
+fn request_after_shutdown_is_invalid() {
+    let workspace = Workspace::new("after_shutdown", &[("a.fpp", A)]);
+    let mut client = Client::start(&workspace);
+    client.request("shutdown", Value::Null);
+    let response = client.request(
+        "textDocument/hover",
+        position(&workspace.uri("a.fpp"), 0, 9),
+    );
+    assert_eq!(response["error"]["code"], -32600, "{response}");
+    client.notify("exit", Value::Null);
+    assert!(client.wait_exit().expect("no exit").success());
+}
+
+/// Without `shutdown` the server still ends, with status 1 (LSP "exit").
+#[test]
+fn connection_ends_without_shutdown() {
+    type End = fn(&mut Client);
+    let ends: [(&str, End); 3] = [
+        ("end_of_input", |client| client.close_stdin()),
+        ("exit_only", |client| client.notify("exit", Value::Null)),
+        // A frame that is not JSON: the stream cannot be trusted afterwards
+        ("bad_frame", |client| {
+            client.send_raw(b"Content-Length: 5\r\n\r\n{\"a\":")
+        }),
+    ];
+    for (name, end) in ends {
+        let workspace = Workspace::new(name, &[("a.fpp", A)]);
+        let mut client = Client::start(&workspace);
+        end(&mut client);
+        let status = client
+            .wait_exit()
+            .unwrap_or_else(|| panic!("{name}: still running"));
+        assert_eq!(status.code(), Some(1), "{name}");
+    }
+}
