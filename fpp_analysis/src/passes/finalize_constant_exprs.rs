@@ -10,6 +10,8 @@ use crate::semantics::{
 use fpp_ast::{DefConstant, Expr, ExprKind, Node, Visitable, Visitor};
 use fpp_core::Spanned;
 use num_traits::{Signed, ToPrimitive};
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::ops::{ControlFlow, Deref};
 use std::sync::Arc;
 
@@ -20,6 +22,10 @@ use std::sync::Arc;
 /// updates any type or value that depends on a finalized type definition.
 pub struct FinalizeConstantExprs<'ast> {
     super_: UseAnalyzer<'ast, Self>,
+    /// The constant definitions that are finalized. Every use of a constant
+    /// visits its definition; without this set a chain of constants that
+    /// each use the previous one takes quadratic time.
+    finalized_constants: RefCell<HashSet<fpp_core::Node>>,
 }
 
 impl<'ast> Default for FinalizeConstantExprs<'ast> {
@@ -32,6 +38,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
     pub fn new() -> FinalizeConstantExprs<'ast> {
         Self {
             super_: UseAnalyzer::new(),
+            finalized_constants: RefCell::default(),
         }
     }
 
@@ -291,6 +298,9 @@ impl<'ast> Visitor<'ast> for FinalizeConstantExprs<'ast> {
         a: &mut Analysis,
         node: &'ast DefConstant,
     ) -> ControlFlow<Self::Break> {
+        if !self.finalized_constants.borrow_mut().insert(node.node_id) {
+            return ControlFlow::Continue(());
+        }
         self.super_visit(a, Node::DefConstant(node))?;
         if let Some(ty) = a.type_map.get(&node.value.node_id).cloned() {
             a.assign_type(node.node_id, ty);
