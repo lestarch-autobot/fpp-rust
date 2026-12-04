@@ -16,6 +16,7 @@ pub mod parameters;
 pub mod ports;
 pub mod state_machines;
 pub mod telemetry;
+pub mod test;
 pub mod utils;
 
 use crate::annotation_cpp_writer;

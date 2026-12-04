@@ -592,6 +592,14 @@ fpp-to-cpp/component/impl/queued
 fpp-to-cpp/component/impl/sm_choice
 fpp-to-cpp/component/impl/sm_initial
 fpp-to-cpp/component/impl/sm_state
+fpp-to-cpp/component/test-base/active
+fpp-to-cpp/component/test-base/empty
+fpp-to-cpp/component/test-base/passive
+fpp-to-cpp/component/test-base/queued
+fpp-to-cpp/component/test-impl/active
+fpp-to-cpp/component/test-impl/empty
+fpp-to-cpp/component/test-impl/passive
+fpp-to-cpp/component/test-impl/queued
 fpp-to-cpp/enum/duplicate
 fpp-to-cpp/port/duplicate
 fpp-to-cpp/struct/duplicate
