@@ -31,16 +31,30 @@ impl DictionaryJsonEncoder<'_> {
 
     /// The encodings of the used symbols that `f` selects, in the order of
     /// the Scala implementation, which maps the set of used symbols to a set
-    /// of JSON values. The used symbols always include the framework
-    /// definitions, which are more than four, so they are a Scala `HashSet`,
-    /// and so is every set derived from it: the JSON values iterate in the
-    /// order of their hashes, however few they are. Values with equal hashes
-    /// are in the order of the definitions.
+    /// of JSON values (DictionaryJsonEncoder.scala,
+    /// `dictionarySymbolSetAsJson`). The used symbols always include the
+    /// framework definitions, which are more than four, so they are a Scala
+    /// `HashSet`, and so is every set derived from it: the symbols iterate
+    /// in the order of their hashes, and so do the JSON values, however few
+    /// they are. Values with equal hashes are in the order of their symbols.
     fn symbol_set_as_json(&self, f: impl Fn(&Symbol) -> Option<Json>) -> Json {
-        let mut symbols: Vec<&Symbol> = self.dictionary.used_symbol_set.iter().collect();
-        symbols.sort_by_key(|symbol| symbol.node());
+        // Symbols with equal hashes would be in the order in which the
+        // reference finds the uses; here they are in the order of the
+        // definitions
+        let mut selected: Vec<(&Symbol, Json)> = Vec::new();
+        for symbol in &self.dictionary.used_symbol_set {
+            if let Some(json) = f(symbol) {
+                selected.push((symbol, json));
+            }
+        }
+        selected.sort_by_key(|(symbol, _)| symbol.node());
+        // The reference first selects the symbols (`getTypeDefSymbols`,
+        // `getConstantSymbols`): the order of the selection is that of a
+        // hash set of its symbols alone, which is not their order in the
+        // set of all used symbols
+        let selected = hash_set_order(selected, |(symbol, _)| symbol.scala_hash());
         let mut elements: Vec<Json> = Vec::new();
-        for json in symbols.into_iter().filter_map(f) {
+        for (_, json) in selected {
             if !elements.contains(&json) {
                 elements.push(json);
             }

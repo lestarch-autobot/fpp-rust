@@ -1742,6 +1742,9 @@ supplemental/fpp-to-dict/review_dp_kitchen
 supplemental/fpp-to-dict/review_dpstate_struct
 supplemental/fpp-to-dict/review_dup_json_nested
 supplemental/fpp-to-dict/review_empty_top
+supplemental/fpp-to-dict/review_hash_collision_a
+supplemental/fpp-to-dict/review_hash_collision_b
+supplemental/fpp-to-dict/review_hash_collision_many
 supplemental/fpp-to-dict/review_large
 supplemental/fpp-to-dict/review_large_order_31
 supplemental/fpp-to-dict/review_long_ann

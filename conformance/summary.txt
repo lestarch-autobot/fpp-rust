@@ -22,7 +22,7 @@ fpp-locate-defs           11        2      13
 fpp-locate-uses           14        1      15
 fpp-syntax               121       20     142
 fpp-to-cpp               204       10     218
-fpp-to-dict               78        9      90
+fpp-to-dict               81        9      90
 fpp-to-fpp                19        0      19
 fpp-to-layout             25        1      26
-all                      778       72     860
+all                      781       72     860
