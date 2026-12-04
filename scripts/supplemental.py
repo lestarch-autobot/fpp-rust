@@ -43,11 +43,15 @@ TIMEOUT_SECONDS = 300
 
 
 def find_tests(selected=()):
-    """The test directories, as paths relative to TESTS in posix form."""
+    """The test directories, as paths relative to TESTS in posix form.
+
+    A directory without any file is not a test: git does not track it, so it is
+    a leftover of another checkout.
+    """
     tests = sorted(
         path.relative_to(TESTS).as_posix()
         for path in TESTS.glob("*/*")
-        if path.is_dir()
+        if path.is_dir() and any(p.is_file() for p in path.rglob("*"))
     )
     unknown = set(selected) - set(tests)
     if unknown:
