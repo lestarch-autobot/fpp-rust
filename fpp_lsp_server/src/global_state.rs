@@ -112,7 +112,10 @@ impl GlobalState {
     }
 
     pub(crate) fn send(&self, message: lsp_server::Message) {
-        self.sender.send(message).unwrap();
+        // The client may be gone already; the main loop notices that itself.
+        if self.sender.send(message).is_err() {
+            tracing::warn!("the client closed the connection");
+        }
     }
 
     pub(crate) fn register_request(
@@ -228,7 +231,9 @@ impl GlobalState {
         Progress::begin(token, title, total, self.sender.clone())
     }
 
-    fn main_loop(&mut self, receiver: Receiver<lsp_server::Message>) {
+    /// Serves the client until it sends `shutdown` and `exit`. Returns false if
+    /// the connection ended without a `shutdown` request: the client is gone.
+    fn main_loop(&mut self, receiver: Receiver<lsp_server::Message>) -> bool {
         while !self.shutdown_requested {
             // Arm the debounce timer only while analysis is pending. It is recreated
             // on every iteration, so any task or incoming message resets the window;
@@ -252,8 +257,11 @@ impl GlobalState {
                     }
                 }
                 recv(receiver) -> msg => {
-                    if let Ok(msg) = msg {
-                        self.on_message(Instant::now(), msg)
+                    match msg {
+                        Ok(msg) => self.on_message(Instant::now(), msg),
+                        // The transport closed the channel: end of input, an
+                        // `exit` without `shutdown`, or a frame it cannot read.
+                        Err(_) => return false,
                     }
                 }
                 recv(analysis_timer) -> _ => {
@@ -267,18 +275,33 @@ impl GlobalState {
         // After `shutdown` the client sends `exit`, which makes the transport
         // close this channel. Keep receiving until then: dropping the receiver
         // early fails the transport thread and the process exits with an error.
-        for _ in receiver {}
+        // A request in between is an error (LSP 3.17, "Shutdown Request").
+        for msg in receiver {
+            if let lsp_server::Message::Request(req) = msg {
+                self.send(
+                    lsp_server::Response::new_err(
+                        req.id,
+                        lsp_server::ErrorCode::InvalidRequest as i32,
+                        "the server is shutting down".to_string(),
+                    )
+                    .into(),
+                );
+            }
+        }
+        true
     }
 
+    /// Runs the server on `connection`; see [`GlobalState::main_loop`] for the
+    /// result.
     pub fn run(
         workspace_folders: Option<Vec<WorkspaceFolder>>,
         connection: lsp_server::Connection,
         capabilities: lsp::capabilities::ClientCapabilities,
-    ) {
+    ) -> bool {
         let mut state = GlobalState::new(workspace_folders, connection.sender, capabilities);
         // Discover the `.fpp-lsp` project config and index the workspace on startup.
         state.task(Task::ReloadWorkspace);
-        state.main_loop(connection.receiver);
+        state.main_loop(connection.receiver)
     }
 }
 #[cfg(test)]

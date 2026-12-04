@@ -42,7 +42,9 @@ fn setup_stderr_logging(level: tracing_subscriber::filter::LevelFilter) -> anyho
 }
 
 #[derive(Parser, Debug)]
-#[command(version, author)]
+// The suffix tells editor plugins that this is the fpp-rust build, not the
+// upstream fpp-tools server of the same name (see editors/code/src/serverPath.ts).
+#[command(version = concat!(env!("CARGO_PKG_VERSION"), " (fpp-rust)"), author)]
 struct Args {
     /// Uses stdio as the communication channel (default)
     #[arg(long)]
@@ -139,9 +141,15 @@ fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
     }
 
     tracing::info!("server is starting up");
-    GlobalState::run(workspace_folders, connection, client_capabilities);
+    let clean = GlobalState::run(workspace_folders, connection, client_capabilities);
     io_threads.join()?;
     tracing::info!("shutting down server");
+    if !clean {
+        // LSP 3.17, "Exit Notification": the exit code is 1 unless the client
+        // asked for the shutdown first.
+        eprintln!("fpp_lsp_server: the connection ended without a shutdown request");
+        std::process::exit(1);
+    }
 
     Ok(())
 }

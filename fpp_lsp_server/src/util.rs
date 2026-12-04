@@ -9,7 +9,7 @@ use fpp_ast::{
     AstNode, Expr, ExprKind, FormalParam, FormalParamKind, MoveWalkable, Name, Node, TemplateParam,
     TemplateParamInterface, Visitor,
 };
-use fpp_core::{BytePos, CompilerContext, LineCol, SourceFile};
+use fpp_core::{BytePos, CompilerContext, SourceFile};
 use fpp_lsp_parser::{SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, TextSize};
 use lsp_types::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, Documentation, Hover,
@@ -98,7 +98,9 @@ pub fn nodes_at_offset<'a>(
         files
             .iter()
             .flat_map(|file| {
-                let cache = state.cache.get(&state.parent_file(*file)).unwrap();
+                let Some(cache) = state.cache.get(&state.parent_file(*file)) else {
+                    return vec![];
+                };
 
                 let visitor = FindPositionVisitor {
                     source_file: *file,
@@ -114,18 +116,18 @@ pub fn nodes_at_offset<'a>(
     )
 }
 
-#[inline]
-pub fn position_to_offset(state: &GlobalState, document: &Uri, position: &Position) -> BytePos {
-    state
-        .vfs
-        .get_lines(document.as_str())
-        .unwrap()
-        .offset(LineCol {
-            line: position.line,
-            col: position.character,
-        })
-        .unwrap()
-        .into()
+/// The byte offset of `position` in `document`, or `None` if the document is
+/// not open or the position is outside of it (a client may send a position of
+/// a text it has since replaced).
+pub fn position_to_offset(
+    state: &GlobalState,
+    document: &Uri,
+    position: &Position,
+) -> Option<BytePos> {
+    let lines = state.vfs.get_lines(document.as_str()).ok()?;
+    let encoding = state.capabilities.negotiated_encoding();
+    let offset = crate::lsp::utils::offset(&lines, encoding, *position).ok()?;
+    Some(offset.into())
 }
 
 pub(crate) fn symbol_at_position<'a>(
@@ -646,7 +648,7 @@ pub fn scope_at_offset<'a>(
     let files = state.files.get(document.as_str())?;
 
     files.first().and_then(|file| {
-        let cache = state.cache.get(&state.parent_file(*file)).unwrap();
+        let cache = state.cache.get(&state.parent_file(*file))?;
 
         let visitor = GetScopeVisitor {
             source_file: *file,

@@ -90,6 +90,17 @@ jobs:
             yarn test:e2e
           fi
 
+      # The extension as users install it: the server of this repository inside
+      - name: Package the VS Code extension with the language server
+        run: |
+          scripts/package-vsix.sh "$PWD/target/fpp-${{ matrix.name }}.vsix"
+          unzip -l "target/fpp-${{ matrix.name }}.vsix" | grep -q 'extension/server/fpp_lsp_server$'
+      - name: Upload the VS Code extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: vscode-extension-${{ matrix.name }}
+          path: target/fpp-${{ matrix.name }}.vsix
+
       - name: Upload the diagrams
         if: matrix.name == 'linux-x86_64'
         uses: actions/upload-artifact@v4
