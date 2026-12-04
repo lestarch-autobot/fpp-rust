@@ -41,6 +41,73 @@ pub fn hash_set_order<T>(elements: Vec<T>, hash: impl Fn(&T) -> i32) -> Vec<T> {
     ordered
 }
 
+/// The keys of a Scala immutable `Set` or `Map` that is built step by
+/// step, for the sites where the reference adds to and removes from a
+/// collection and the kind of the collection depends on that history.
+///
+/// The collection starts as a specialized small one. Adding a fifth element
+/// makes it a hashed one, and it stays so when elements are removed.
+#[derive(Debug, Clone)]
+pub struct Collection<T> {
+    /// Whether this is a `HashSet` or `HashMap`
+    hashed: bool,
+    /// The elements and their hashes, in insertion order
+    elements: Vec<(i32, T)>,
+}
+
+impl<T> Default for Collection<T> {
+    fn default() -> Self {
+        Collection {
+            hashed: false,
+            elements: Vec::new(),
+        }
+    }
+}
+
+impl<T: PartialEq> Collection<T> {
+    /// The empty `Set` or `Map`
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Add `element` with the hash code `hash`: `+`, `incl` or `updated`.
+    /// An element that is present keeps its place.
+    pub fn insert(&mut self, element: T, hash: i32) {
+        if self.elements.iter().any(|(_, e)| *e == element) {
+            return;
+        }
+        self.elements.push((hash, element));
+        self.hashed |= self.elements.len() > MAX_SMALL_COLLECTION;
+    }
+
+    /// Remove `element`: `-`, `excl` or `removed`
+    pub fn remove(&mut self, element: &T) {
+        self.elements.retain(|(_, e)| e != element);
+    }
+
+    /// Make the collection a hashed one, as `map`, `filter` and `collect` on
+    /// a hashed collection and `HashSet.from` do
+    pub fn into_hashed(mut self) -> Self {
+        self.hashed = true;
+        self
+    }
+
+    /// The elements in iteration order
+    pub fn into_ordered(self) -> Vec<T> {
+        if !self.hashed {
+            return self.elements.into_iter().map(|(_, e)| e).collect();
+        }
+        let hashed = self
+            .elements
+            .into_iter()
+            .map(|(hash, element)| (improve(hash), element))
+            .collect();
+        let mut ordered = Vec::new();
+        champ_order(hashed, 0, &mut ordered);
+        ordered
+    }
+}
+
 /// Append the elements of one node of the prefix tree in iteration order.
 /// The node at depth `shift / 5` indexes its elements by five bits of their
 /// hashes: it first holds the elements that are alone at their index, by

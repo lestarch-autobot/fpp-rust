@@ -389,6 +389,7 @@ dependencies = [
  "fpp_fs",
  "fpp_layout_writer",
  "fpp_parser",
+ "fpp_scala",
 ]
 
 [[package]]

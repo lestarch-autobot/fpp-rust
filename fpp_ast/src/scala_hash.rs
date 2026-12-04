@@ -585,16 +585,16 @@ impl ScalaHash for TransitionOrDo {
 impl ScalaHash for TemplateParam {
     fn scala_hash(&self) -> i32 {
         match self {
-            TemplateParam::Constant(p) => {
-                product_hash("Constant", &[p.name.scala_hash(), node(&p.type_name)])
-            }
-            TemplateParam::Type(p) => product_hash("Type", &[p.name.scala_hash()]),
-            TemplateParam::Interface(p) => {
-                product_hash("Interface", &[p.name.scala_hash(), node(&p.interface)])
-            }
+            TemplateParam::Constant(p) => p.scala_hash(),
+            TemplateParam::Type(p) => p.scala_hash(),
+            TemplateParam::Interface(p) => p.scala_hash(),
         }
     }
 }
+
+case_class!(TemplateParamConstant as "Constant", |d| [d.name.scala_hash(), node(&d.type_name)]);
+case_class!(TemplateParamType as "Type", |d| [d.name.scala_hash()]);
+case_class!(TemplateParamInterface as "Interface", |d| [d.name.scala_hash(), node(&d.interface)]);
 
 impl ScalaHash for TemplateArg {
     fn scala_hash(&self) -> i32 {
