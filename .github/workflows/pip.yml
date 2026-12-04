@@ -17,6 +17,7 @@ on:
       - "fpp_python_bindgen/**"
       - "fpp_python_macros/**"
       - "**/pyproject.toml"
+      - "scripts/wheel-smoke.py"
       - ".github/workflows/pip.yml"
   pull_request:
     paths:
@@ -24,6 +25,7 @@ on:
       - "fpp_python_bindgen/**"
       - "fpp_python_macros/**"
       - "**/pyproject.toml"
+      - "scripts/wheel-smoke.py"
       - ".github/workflows/pip.yml"
   release:
     types: [ published ]
@@ -42,18 +44,21 @@ jobs:
       matrix:
         # One runner per OS; architectures other than the runner's own are
         # cross-compiled (Linux in maturin's manylinux cross images, macOS and
-        # Windows with the host toolchain).
+        # Windows with the host toolchain). A `native` wheel runs on its runner.
         platform:
           - runner: ubuntu-latest
             target: x86_64
+            native: true
           - runner: ubuntu-latest
             target: aarch64
           - runner: macos-latest
             target: aarch64
+            native: true
           - runner: macos-latest
             target: x86_64
           - runner: windows-latest
             target: x64
+            native: true
           - runner: windows-latest
             target: aarch64
         package:
@@ -108,6 +113,18 @@ jobs:
           args: --release --out dist
           working-directory: ${{ matrix.package.dir }}
           manylinux: auto
+
+      # A wheel for the machine of the runner is installed and run, so that a
+      # wheel that builds but does not install or start fails the job.
+      - name: Python for the installed wheel
+        if: ${{ matrix.platform.native }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install the wheel and run it
+        if: ${{ matrix.platform.native }}
+        run: python scripts/wheel-smoke.py ${{ matrix.package.name }} ${{ matrix.package.dir }}/dist
 
       - name: Upload wheels
         uses: actions/upload-artifact@v4
