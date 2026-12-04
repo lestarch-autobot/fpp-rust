@@ -624,15 +624,21 @@ impl<'a> Parser<'a> {
     ) -> ParseResult<Expr> {
         self.scope(|p| {
             let mut left = operand(p)?;
+            // The Scala parser creates the nodes of the binary expressions
+            // after it parsed all the operands
+            let mut binops = vec![];
             loop {
                 let operator = p.pos;
                 let Some((_, op)) = operators.iter().find(|(kind, _)| *kind == p.peek()) else {
+                    binops.iter().for_each(fpp_core::Node::number);
                     return Ok(left);
                 };
                 p.pos += 1;
                 let right = operand(p).commit(p)?;
+                let node_id = p.plain_node(operator);
+                binops.push(node_id);
                 left = Expr {
-                    node_id: p.node(operator),
+                    node_id,
                     kind: ExprKind::Binop {
                         left: Box::new(left),
                         op: op.clone(),
@@ -746,6 +752,9 @@ impl<'a> Parser<'a> {
 
             let start = p.pos;
             let mut e = p.primary_expr()?;
+            // The Scala parser creates the nodes of the postfix expressions
+            // after it parsed all the selectors
+            let mut postfixes = vec![];
             loop {
                 let selector = p.opt(|p| {
                     alt!(
@@ -760,12 +769,14 @@ impl<'a> Parser<'a> {
                         e1: Box::new(e),
                         e2: Box::new(e2),
                     },
-                    None => return Ok(e),
+                    None => {
+                        postfixes.iter().for_each(fpp_core::Node::number);
+                        return Ok(e);
+                    }
                 };
-                e = Expr {
-                    node_id: p.node(start),
-                    kind,
-                };
+                let node_id = p.plain_node(start);
+                postfixes.push(node_id);
+                e = Expr { node_id, kind };
             }
         })
     }
