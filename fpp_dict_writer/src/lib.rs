@@ -9,7 +9,6 @@ mod encoder;
 mod json;
 mod json_hash;
 mod number;
-mod scala_hash;
 mod writer;
 
 pub use encoder::DictionaryMetadata;

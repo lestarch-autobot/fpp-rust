@@ -6,7 +6,7 @@
 
 use crate::json::Json;
 use crate::number::JsonNumber;
-use crate::scala_hash::{
+use fpp_codegen::scala_collections::{
     big_integer_hash, case_class_hash, indexed_seq_hash, map_hash, string_hash,
 };
 
@@ -49,7 +49,7 @@ fn number_hash(number: &JsonNumber) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scala_hash::collection_order;
+    use fpp_codegen::scala_collections::collection_order;
 
     /// JSON values with the hash codes that circe 0.14.3 on Scala 3.9.0
     /// computes for them.

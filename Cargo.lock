@@ -463,6 +463,7 @@ version = "0.0.0"
 dependencies = [
  "fpp_analysis",
  "fpp_ast",
+ "fpp_codegen",
  "fpp_core",
 ]
 
