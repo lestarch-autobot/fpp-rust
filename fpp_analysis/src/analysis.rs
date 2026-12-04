@@ -640,28 +640,12 @@ impl Analysis {
         }
     }
 
-    /// Converts an integer that the reference does not bound (an identifier,
-    /// a priority, a queue size) to the `i128` that the semantic model stores.
-    ///
-    /// A value beyond 127 bits is reported as out of range. This is a declared
-    /// divergence (see STATUS.md): the reference accepts any such value.
-    fn model_int_value(v: BigInt, loc: Span) -> SemanticResult<i128> {
-        match v.to_i128() {
-            Some(v) => Ok(v),
-            None => Err(SemanticError::InvalidIntValue {
-                loc,
-                v: Some(v),
-                msg: "value out of range".to_string(),
-            }),
-        }
-    }
-
     /// Gets a nonnegative integer value from an AST node
-    pub fn get_nonnegative_model_int_value(
+    pub fn get_nonnegative_big_int_value(
         &self,
         node: fpp_core::Node,
         loc: Span,
-    ) -> SemanticResult<i128> {
+    ) -> SemanticResult<BigInt> {
         let v = self.get_big_int_value(node).unwrap_or_default();
         if v.is_negative() {
             Err(SemanticError::InvalidIntValue {
@@ -670,7 +654,7 @@ impl Analysis {
                 msg: "value may not be negative".to_string(),
             })
         } else {
-            Self::model_int_value(v, loc)
+            Ok(v)
         }
     }
 
@@ -692,23 +676,20 @@ impl Analysis {
         }
     }
 
-    /// Gets an optional integer value from an AST node, as the semantic
-    /// model stores it (see [`Analysis::model_int_value`])
-    pub fn get_model_int_value_opt(&self, expr: &Option<Expr>) -> SemanticResult<Option<i128>> {
+    /// Gets an optional integer value from an AST node
+    pub fn get_big_int_value_opt(&self, expr: &Option<Expr>) -> Option<BigInt> {
         expr.as_ref()
-            .and_then(|e| Some((self.get_big_int_value(e.node_id)?, e.span())))
-            .map(|(v, loc)| Self::model_int_value(v, loc))
-            .transpose()
+            .and_then(|e| self.get_big_int_value(e.node_id))
     }
 
     /// Gets an optional nonnegative integer value from an AST node
-    pub fn get_nonnegative_model_int_value_opt(
+    pub fn get_nonnegative_big_int_value_opt(
         &self,
         expr: &Option<Expr>,
-    ) -> SemanticResult<Option<i128>> {
+    ) -> SemanticResult<Option<BigInt>> {
         match expr {
             Some(e) => Ok(Some(
-                self.get_nonnegative_model_int_value(e.node_id, e.span())?,
+                self.get_nonnegative_big_int_value(e.node_id, e.span())?,
             )),
             None => Ok(None),
         }
@@ -838,26 +819,20 @@ impl Analysis {
     /// Adds a dictionary element mapped by ID, returning the new default ID
     pub fn add_element_to_id_map<T, M: IdMap<T>>(
         map: &mut M,
-        id: i128,
+        id: BigInt,
         element: T,
         get_loc: impl Fn(&T) -> Span,
-    ) -> SemanticResult<i128> {
+    ) -> SemanticResult<BigInt> {
         match map.get(&id) {
             // Element already there: report the error
             Some(prev) => Err(SemanticError::DuplicateIdValue {
-                value: Analysis::display_id_value(id),
+                value: Analysis::display_id_value(&id),
                 loc: get_loc(&element),
                 prev_loc: get_loc(prev),
             }),
             // New element: compute the new map and the new default ID
             None => {
-                let next = id
-                    .checked_add(1)
-                    .ok_or_else(|| SemanticError::InvalidIntValue {
-                        loc: get_loc(&element),
-                        v: None,
-                        msg: format!("the default identifier after {} is out of range", id),
-                    })?;
+                let next = &id + 1;
                 map.insert(id, element);
                 Ok(next)
             }
@@ -1038,7 +1013,7 @@ impl Analysis {
     }
 
     /// Displays an ID value
-    pub fn display_id_value(value: i128) -> String {
+    pub fn display_id_value(value: &BigInt) -> String {
         format!("({} dec, {:X} hex)", value, value)
     }
 
@@ -1271,36 +1246,36 @@ impl Analysis {
 
 /// An ID-keyed dictionary map that [`Analysis::add_element_to_id_map`] can fill
 pub trait IdMap<T> {
-    fn get(&self, id: &i128) -> Option<&T>;
-    fn insert(&mut self, id: i128, element: T);
+    fn get(&self, id: &BigInt) -> Option<&T>;
+    fn insert(&mut self, id: BigInt, element: T);
     /// The values of the map in the order [`Analysis::check_dictionary_names`]
     /// visits them: insertion order for an insertion-ordered map, id order
     /// otherwise
     fn values_in_order(&self) -> Vec<&T>;
 }
 
-impl<T> IdMap<T> for HashMap<i128, T> {
-    fn get(&self, id: &i128) -> Option<&T> {
+impl<T> IdMap<T> for HashMap<BigInt, T> {
+    fn get(&self, id: &BigInt) -> Option<&T> {
         HashMap::get(self, id)
     }
 
-    fn insert(&mut self, id: i128, element: T) {
+    fn insert(&mut self, id: BigInt, element: T) {
         HashMap::insert(self, id, element);
     }
 
     fn values_in_order(&self) -> Vec<&T> {
-        let mut ids: Vec<&i128> = self.keys().collect();
+        let mut ids: Vec<&BigInt> = self.keys().collect();
         ids.sort();
         ids.into_iter().map(|id| &self[id]).collect()
     }
 }
 
-impl<T> IdMap<T> for indexmap::IndexMap<i128, T, FxBuildHasher> {
-    fn get(&self, id: &i128) -> Option<&T> {
+impl<T> IdMap<T> for indexmap::IndexMap<BigInt, T, FxBuildHasher> {
+    fn get(&self, id: &BigInt) -> Option<&T> {
         indexmap::IndexMap::get(self, id)
     }
 
-    fn insert(&mut self, id: i128, element: T) {
+    fn insert(&mut self, id: BigInt, element: T) {
         indexmap::IndexMap::insert(self, id, element);
     }
 
@@ -1309,12 +1284,12 @@ impl<T> IdMap<T> for indexmap::IndexMap<i128, T, FxBuildHasher> {
     }
 }
 
-impl<T> IdMap<T> for std::collections::BTreeMap<i128, T> {
-    fn get(&self, id: &i128) -> Option<&T> {
+impl<T> IdMap<T> for std::collections::BTreeMap<BigInt, T> {
+    fn get(&self, id: &BigInt) -> Option<&T> {
         std::collections::BTreeMap::get(self, id)
     }
 
-    fn insert(&mut self, id: i128, element: T) {
+    fn insert(&mut self, id: BigInt, element: T) {
         std::collections::BTreeMap::insert(self, id, element);
     }
 

@@ -13,6 +13,7 @@ use crate::utils::{
 use fpp_analysis::semantics::{Direction, GeneralKind, PortInstance, PortInstanceType, Type};
 use fpp_ast::{InputPortKind, QueueFull, SpecialPortInstanceKind};
 use fpp_codegen::{Line, intersperse_blank_lines, line, lines};
+use num_bigint::BigInt;
 use std::sync::Arc;
 
 fn is_serial(p: &PortInstance) -> bool {
@@ -309,7 +310,7 @@ fn get_handler_base_for_port(c: &ComponentCppWriterUtils, p: &PortInstance) -> C
 
 /// How the handler of an input port is called.
 enum InputKind {
-    Async(QueueFull, Option<i128>),
+    Async(QueueFull, Option<BigInt>),
     Guarded,
     Sync,
 }
@@ -320,7 +321,7 @@ fn input_kind(p: &PortInstance) -> Option<InputKind> {
             GeneralKind::AsyncInput {
                 priority,
                 queue_full,
-            } => Some(InputKind::Async(queue_full.clone(), *priority)),
+            } => Some(InputKind::Async(queue_full.clone(), priority.clone())),
             GeneralKind::GuardedInput => Some(InputKind::Guarded),
             GeneralKind::SyncInput => Some(InputKind::Sync),
             GeneralKind::Output => None,
@@ -330,7 +331,7 @@ fn input_kind(p: &PortInstance) -> Option<InputKind> {
                 special.queue_full.clone().unwrap_or_else(|| {
                     internal_error("async special port has a queue full behavior")
                 }),
-                special.priority,
+                special.priority.clone(),
             )),
             Some(InputPortKind::Guarded) => Some(InputKind::Guarded),
             Some(InputPortKind::Sync) => Some(InputKind::Sync),
@@ -364,7 +365,7 @@ fn get_handler_base_for_non_command_port(
     };
     let call = match input_kind(p) {
         Some(InputKind::Async(queue_full, priority)) => {
-            write_async_handler_call(c, p, &queue_full, priority)
+            write_async_handler_call(c, p, &queue_full, priority.as_ref())
         }
         Some(InputKind::Guarded) => [
             lines(
@@ -417,7 +418,7 @@ fn write_async_handler_call(
     c: &ComponentCppWriterUtils,
     p: &PortInstance,
     queue_full: &QueueFull,
-    priority: Option<i128>,
+    priority: Option<&BigInt>,
 ) -> Vec<Line> {
     let name = p.get_unqualified_name();
     let params = c.get_port_params(p);

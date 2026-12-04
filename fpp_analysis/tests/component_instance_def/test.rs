@@ -148,7 +148,7 @@ fn conflicting_ids_equal_base() {
     run_test("component_instance_def/conflicting_ids_equal_base")
 }
 
-/// An ID range past the 128-bit integer range is an error
+/// An ID range past the 128-bit integer range is accepted
 #[test]
 fn base_id_overflow() {
     run_test("component_instance_def/base_id_overflow")

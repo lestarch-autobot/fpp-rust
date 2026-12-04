@@ -127,12 +127,12 @@ impl<'a> DictionaryJsonEncoder<'a> {
 
 /// The entries of a dictionary map, by increasing identifier.
 fn entry_map_as_json<'m, T: 'm>(
-    map: impl IntoIterator<Item = (&'m i128, &'m T)>,
-    f: impl Fn(i128, &T) -> Json,
+    map: impl IntoIterator<Item = (&'m BigInt, &'m T)>,
+    f: impl Fn(&BigInt, &T) -> Json,
 ) -> Json {
-    let mut entries: Vec<(&i128, &T)> = map.into_iter().collect();
-    entries.sort_by_key(|(id, _)| **id);
-    Json::Array(entries.into_iter().map(|(id, e)| f(*id, e)).collect())
+    let mut entries: Vec<(&BigInt, &T)> = map.into_iter().collect();
+    entries.sort_by_key(|(id, _)| *id);
+    Json::Array(entries.into_iter().map(|(id, e)| f(id, e)).collect())
 }
 
 /// A JSON object whose fields are the entries of a Scala `Map` with string

@@ -11,6 +11,7 @@ use fpp_analysis::semantics::{
 use fpp_analysis::{Analysis, CheckSemantics};
 use fpp_ast::{QueueFull, TlmChannelLimitKind, TlmChannelUpdate};
 use fpp_core::{SourceFile, Spanned};
+use num_bigint::BigInt;
 
 /// Analyze a source string and hand the analysis to `f`. Panics if the input
 /// produced any diagnostic.
@@ -83,7 +84,7 @@ passive component C {{
         let component = the_component(a);
         let channel = component
             .tlm_channel_map
-            .get(&0x10)
+            .get(&BigInt::from(0x10))
             .expect("channel at id 0x10");
         assert_eq!(channel.get_name(), "T");
         assert!(matches!(
@@ -129,7 +130,7 @@ passive component C {{
     with_analysis(&src, |a| {
         let channel = the_component(a)
             .tlm_channel_map
-            .get(&0)
+            .get(&BigInt::from(0))
             .expect("channel at the default id");
         assert!(matches!(channel.update, TlmChannelUpdate::Always));
         assert!(channel.format.is_none());
@@ -156,12 +157,18 @@ passive component C {{
     );
     with_analysis(&src, |a| {
         let component = the_component(a);
-        let e0 = component.event_map.get(&0x10).expect("event at 0x10");
+        let e0 = component
+            .event_map
+            .get(&BigInt::from(0x10))
+            .expect("event at 0x10");
         assert_eq!(e0.get_name(), "E0");
         assert_eq!(e0.format.len(), 1);
         assert!(e0.throttle.is_none());
 
-        let e1 = component.event_map.get(&0x11).expect("event at 0x11");
+        let e1 = component
+            .event_map
+            .get(&BigInt::from(0x11))
+            .expect("event at 0x11");
         let throttle = e1.throttle.as_ref().expect("a throttle");
         assert_eq!(throttle.count, 4);
         let every = throttle.every.as_ref().expect("an interval");
@@ -188,7 +195,10 @@ passive component C {{
     );
     with_analysis(&src, |a| {
         let component = the_component(a);
-        let p = component.param_map.get(&0x10).expect("param at 0x10");
+        let p = component
+            .param_map
+            .get(&BigInt::from(0x10))
+            .expect("param at 0x10");
         assert_eq!(p.get_name(), "P");
         assert!(matches!(
             p.param_type.as_ref(),
@@ -199,15 +209,21 @@ passive component C {{
             "default value is the converted parameter value, got {:?}",
             p.default
         );
-        assert_eq!(p.set_opcode, 0x20);
-        assert_eq!(p.save_opcode, 0x21);
+        assert_eq!(p.set_opcode, BigInt::from(0x20));
+        assert_eq!(p.save_opcode, BigInt::from(0x21));
         assert!(!p.is_external);
         assert!(component.has_external_parameters());
 
         // Each parameter implies a set command and a save command, named after
         // the parameter and backed by its specifier node.
-        let set = component.command_map.get(&0x20).expect("set command");
-        let save = component.command_map.get(&0x21).expect("save command");
+        let set = component
+            .command_map
+            .get(&BigInt::from(0x20))
+            .expect("set command");
+        let save = component
+            .command_map
+            .get(&BigInt::from(0x21))
+            .expect("save command");
         assert_eq!(set.get_name(), "P_PRM_SET");
         assert_eq!(save.get_name(), "P_PRM_SAVE");
         assert!(matches!(
@@ -246,7 +262,10 @@ active component C {{
     );
     with_analysis(&src, |a| {
         let component = the_component(a);
-        let async_command = component.command_map.get(&0x10).expect("command at 0x10");
+        let async_command = component
+            .command_map
+            .get(&BigInt::from(0x10))
+            .expect("command at 0x10");
         assert_eq!(async_command.get_name(), "A");
         assert!(async_command.is_async());
         match async_command {
@@ -258,20 +277,20 @@ active component C {{
                     },
                 ..
             } => {
-                assert_eq!(*priority, Some(3));
+                assert_eq!(*priority, Some(BigInt::from(3)));
                 assert!(matches!(queue_full, QueueFull::Assert));
             }
             other => panic!("expected an async non-param command, got {other:?}"),
         }
         assert!(matches!(
-            component.command_map.get(&0x11),
+            component.command_map.get(&BigInt::from(0x11)),
             Some(Command::NonParam {
                 kind: NonParamKind::Guarded,
                 ..
             })
         ));
         assert!(matches!(
-            component.command_map.get(&0x12),
+            component.command_map.get(&BigInt::from(0x12)),
             Some(Command::NonParam {
                 kind: NonParamKind::Sync,
                 ..
@@ -298,11 +317,17 @@ passive component C {{
     );
     with_analysis(&src, |a| {
         let component = the_component(a);
-        let container = component.container_map.get(&0x10).expect("container");
+        let container = component
+            .container_map
+            .get(&BigInt::from(0x10))
+            .expect("container");
         assert_eq!(container.get_name(), "Con");
-        assert_eq!(container.default_priority, Some(3));
+        assert_eq!(container.default_priority, Some(BigInt::from(3)));
 
-        let scalar = component.record_map.get(&0x20).expect("scalar record");
+        let scalar = component
+            .record_map
+            .get(&BigInt::from(0x20))
+            .expect("scalar record");
         assert_eq!(scalar.get_name(), "Scalar");
         assert!(!scalar.is_array);
         assert!(matches!(
@@ -310,7 +335,10 @@ passive component C {{
             Type::PrimitiveInt(fpp_ast::IntegerKind::U32)
         ));
 
-        let arr = component.record_map.get(&0x21).expect("array record");
+        let arr = component
+            .record_map
+            .get(&BigInt::from(0x21))
+            .expect("array record");
         assert!(arr.is_array);
     });
 }
@@ -338,7 +366,7 @@ active component C {{
             .state_machine_instance_map
             .get("s1")
             .expect("instance s1");
-        assert_eq!(s1.priority, Some(5));
+        assert_eq!(s1.priority, Some(BigInt::from(5)));
         assert!(matches!(s1.queue_full, QueueFull::Drop));
         let s2 = component
             .state_machine_instance_map
@@ -371,11 +399,11 @@ instance c: C base id 0x100 \
         let instance = the_instance(a);
         assert_eq!(instance.get_unqualified_name(), "c");
         assert_eq!(instance.get_qualified_name(), "c");
-        assert_eq!(instance.base_id, 0x100);
-        assert_eq!(instance.queue_size, Some(10));
-        assert_eq!(instance.stack_size, Some(1024));
-        assert_eq!(instance.priority, Some(3));
-        assert_eq!(instance.cpu, Some(0));
+        assert_eq!(instance.base_id, BigInt::from(0x100));
+        assert_eq!(instance.queue_size, Some(BigInt::from(10)));
+        assert_eq!(instance.stack_size, Some(BigInt::from(1024)));
+        assert_eq!(instance.priority, Some(BigInt::from(3)));
+        assert_eq!(instance.cpu, Some(BigInt::from(0)));
         // The implementation file is resolved against the directory of the file
         // that specifies it, then normalized.
         let file = fpp_core::File::get_path("impl/C.hpp");
@@ -615,7 +643,7 @@ passive component C {{
         // default. So `x` is 0 here, even though the struct type defaults it to 5.
         let param = the_component(a)
             .param_map
-            .get(&0x10)
+            .get(&BigInt::from(0x10))
             .expect("param at 0x10");
         let members = match param.default.as_ref().expect("a param default") {
             Value::Struct(v) => &v.anon_struct.members,

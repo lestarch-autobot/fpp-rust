@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:1.1
+passive component C { 
+^
+error: component with event specifiers must have event port

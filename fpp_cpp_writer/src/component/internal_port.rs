@@ -132,7 +132,7 @@ fn write_handler_base_body(c: &ComponentCppWriterUtils, p: &PortInstance) -> Vec
         c.write_send_message_logic(
             "msg",
             &internal.queue_full,
-            internal.priority,
+            internal.priority.as_ref(),
             MessageType::Port,
             p.get_unqualified_name(),
             &c.get_port_function_params(p),

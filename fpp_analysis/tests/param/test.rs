@@ -87,13 +87,13 @@ fn ok() {
 
 // Rust-only tests (no Scala counterpart)
 
-/// A default save opcode past the 128-bit integer range is an error
+/// The default opcodes of a parameter after a 127-bit opcode wrap to 32 bits
 #[test]
 fn opcode_overflow() {
     run_test("param/opcode_overflow")
 }
 
-/// The default opcodes of a parameter follow an opcode past 32 bits
+/// The default opcodes of a parameter after the opcode 0xFFFFFFFF wrap to 0
 #[test]
 fn default_opcode_after_32_bits() {
     run_test("param/default_opcode_after_32_bits")

@@ -23,6 +23,7 @@ use fpp_ast::{
     QueueFull, SpecialPortInstanceKind, TlmChannelUpdate,
 };
 use fpp_codegen::{Line, intersperse_blank_lines, line, lines};
+use num_bigint::BigInt;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -109,31 +110,31 @@ pub struct ComponentCppWriterUtils<'s, 'a> {
     /// Internal ports with an overflow hook.
     pub internal_hook_ports: Vec<PortInstance>,
     /// Commands, sorted by opcode.
-    pub sorted_cmds: Vec<(i128, Command)>,
+    pub sorted_cmds: Vec<(BigInt, Command)>,
     /// Non-parameter commands.
-    pub non_param_cmds: Vec<(i128, Command)>,
+    pub non_param_cmds: Vec<(BigInt, Command)>,
     /// Async commands.
-    pub async_cmds: Vec<(i128, Command)>,
+    pub async_cmds: Vec<(BigInt, Command)>,
     /// Async commands with an overflow hook.
-    pub hook_cmds: Vec<(i128, Command)>,
+    pub hook_cmds: Vec<(BigInt, Command)>,
     /// Guarded commands.
-    pub guarded_cmds: Vec<(i128, Command)>,
+    pub guarded_cmds: Vec<(BigInt, Command)>,
     /// The function parameters of the non-parameter commands, by opcode.
-    pub cmd_param_map: HashMap<i128, Vec<Param>>,
+    pub cmd_param_map: HashMap<BigInt, Vec<Param>>,
     /// Events, sorted by identifier.
-    pub sorted_events: Vec<(i128, Event)>,
+    pub sorted_events: Vec<(BigInt, Event)>,
     /// Channels, sorted by identifier.
-    pub sorted_channels: Vec<(i128, TlmChannel)>,
+    pub sorted_channels: Vec<(BigInt, TlmChannel)>,
     /// Parameters, sorted by identifier.
-    pub sorted_params: Vec<(i128, FppParam)>,
+    pub sorted_params: Vec<(BigInt, FppParam)>,
     /// Containers, sorted by identifier.
-    pub containers_by_id: Vec<(i128, Container)>,
+    pub containers_by_id: Vec<(BigInt, Container)>,
     /// Containers, sorted by name.
-    pub containers_by_name: Vec<(i128, Container)>,
+    pub containers_by_name: Vec<(BigInt, Container)>,
     /// Records, sorted by identifier.
-    pub records_by_id: Vec<(i128, Record)>,
+    pub records_by_id: Vec<(BigInt, Record)>,
     /// Records, sorted by name.
-    pub records_by_name: Vec<(i128, Record)>,
+    pub records_by_name: Vec<(BigInt, Record)>,
     /// The state machines with an instance, sorted by C++ name.
     pub sm_symbols: Vec<Symbol>,
     /// Whether a general input port is guarded.
@@ -144,9 +145,9 @@ pub struct ComponentCppWriterUtils<'s, 'a> {
     /// port name.
     pub port_param_type_map: HashMap<String, Vec<ParamTypeMapInfo>>,
     /// The parameter names and types of the non-parameter commands.
-    pub cmd_param_type_map: HashMap<i128, Vec<ParamTypeMapInfo>>,
+    pub cmd_param_type_map: HashMap<BigInt, Vec<ParamTypeMapInfo>>,
     /// The parameter names and types of the events.
-    pub event_param_type_map: HashMap<i128, Vec<ParamTypeMapInfo>>,
+    pub event_param_type_map: HashMap<BigInt, Vec<ParamTypeMapInfo>>,
     pub(super) port_param_map: HashMap<String, Vec<Param>>,
 }
 
@@ -227,7 +228,7 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
             Command::NonParam { kind, .. } => Some(kind.clone()),
             Command::Param { .. } => None,
         };
-        let filter_cmds = |pred: &dyn Fn(&NonParamKind) -> bool| -> Vec<(i128, Command)> {
+        let filter_cmds = |pred: &dyn Fn(&NonParamKind) -> bool| -> Vec<(BigInt, Command)> {
             sorted_cmds
                 .iter()
                 .filter(|(_, cmd)| non_param_kind(cmd).is_some_and(|kind| pred(&kind)))
@@ -251,7 +252,7 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
             .map(|(opcode, cmd)| {
                 let params =
                     formal_params_cpp_writer::write(s, cmd_formal_params(cmd), "Fw::CmdStringArg");
-                (*opcode, params)
+                (opcode.clone(), params)
             })
             .collect();
         let cmd_param_type_map = non_param_cmds
@@ -261,14 +262,14 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
                     .iter()
                     .map(|param| param_type_info(s, param, "Fw::CmdStringArg"))
                     .collect();
-                (*opcode, params)
+                (opcode.clone(), params)
             })
             .collect();
 
         let sorted_events = sorted_by_id(&component.event_map);
         let event_param_type_map = sorted_events
             .iter()
-            .map(|(id, event)| (*id, event_param_types(s, event, "Fw::StringBase")))
+            .map(|(id, event)| (id.clone(), event_param_types(s, event, "Fw::StringBase")))
             .collect();
 
         let mut port_param_type_map = HashMap::new();
@@ -411,13 +412,13 @@ fn has_general_hook(p: &PortInstance) -> bool {
 
 /// The entries of an identifier map, sorted by identifier.
 fn sorted_by_id<'m, T: Clone + 'm>(
-    map: impl IntoIterator<Item = (&'m i128, &'m T)>,
-) -> Vec<(i128, T)> {
-    let mut entries: Vec<(i128, T)> = map
+    map: impl IntoIterator<Item = (&'m BigInt, &'m T)>,
+) -> Vec<(BigInt, T)> {
+    let mut entries: Vec<(BigInt, T)> = map
         .into_iter()
-        .map(|(id, value)| (*id, value.clone()))
+        .map(|(id, value)| (id.clone(), value.clone()))
         .collect();
-    entries.sort_by_key(|(id, _)| *id);
+    entries.sort_by(|(a, _), (b, _)| a.cmp(b));
     entries
 }
 

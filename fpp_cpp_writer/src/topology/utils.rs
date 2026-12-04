@@ -32,7 +32,7 @@ impl<'s, 'a> Context<'s, 'a> {
         let mut instances_by_base_id = instances.clone();
         // The sort is stable, so instances with equal base identifiers stay
         // in name order
-        instances_by_base_id.sort_by_key(|ci| ci.base_id);
+        instances_by_base_id.sort_by(|a, b| a.base_id.cmp(&b.base_id));
         Context {
             s,
             symbol,

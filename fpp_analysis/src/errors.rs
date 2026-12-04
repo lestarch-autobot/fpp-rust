@@ -450,11 +450,11 @@ pub enum SemanticError {
     },
     /// Overlapping ID ranges
     OverlappingIdRanges {
-        base_id1: i128,
+        base_id1: Box<BigInt>,
         name1: String,
         loc1: Span,
-        base_id2: i128,
-        max_id2: i128,
+        base_id2: Box<BigInt>,
+        max_id2: Box<BigInt>,
         name2: String,
         loc2: Span,
     },

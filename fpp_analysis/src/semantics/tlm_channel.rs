@@ -3,6 +3,7 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{Format, Type, Value};
 use fpp_ast::{SpecTlmChannel, TlmChannelLimit, TlmChannelLimitKind, TlmChannelUpdate};
 use fpp_core::{Node, Span, Spanned};
+use num_bigint::BigInt;
 use rustc_hash::FxHashMap as HashMap;
 use std::sync::Arc;
 
@@ -18,7 +19,7 @@ pub struct TlmChannel {
 }
 
 /// A telemetry channel ID
-pub type TlmChannelId = i128;
+pub type TlmChannelId = BigInt;
 
 /// A map from limit kinds to the node and value of the limit
 pub type Limits = HashMap<TlmChannelLimitKind, (Node, Value)>;

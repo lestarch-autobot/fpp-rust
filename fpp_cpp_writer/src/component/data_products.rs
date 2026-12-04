@@ -348,7 +348,7 @@ fn get_container_ids(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
         .containers_by_id
         .iter()
         .flat_map(|(id, container)| {
-            write_enum_constant(container.get_name(), *id, None, Radix::Decimal)
+            write_enum_constant(container.get_name(), id, None, Radix::Decimal)
         })
         .collect();
     id_enum("The container ids", "ContainerId", "FwDpIdType", constants)
@@ -359,8 +359,8 @@ fn get_container_priorities(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
         .containers_by_id
         .iter()
         .flat_map(|(_, container)| {
-            let priority = container.default_priority.unwrap_or(0);
-            write_enum_constant(container.get_name(), priority, None, Radix::Decimal)
+            let priority = container.default_priority.clone().unwrap_or_default();
+            write_enum_constant(container.get_name(), &priority, None, Radix::Decimal)
         })
         .collect();
     id_enum(
@@ -375,7 +375,7 @@ fn get_record_ids(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
     let constants = c
         .records_by_id
         .iter()
-        .flat_map(|(id, record)| write_enum_constant(record.get_name(), *id, None, Radix::Decimal))
+        .flat_map(|(id, record)| write_enum_constant(record.get_name(), id, None, Radix::Decimal))
         .collect();
     id_enum("The record ids", "RecordId", "FwDpIdType", constants)
 }

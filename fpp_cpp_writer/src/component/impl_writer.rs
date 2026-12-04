@@ -23,6 +23,7 @@ use fpp_analysis::semantics::{Command, PortInstance, StateMachineInstance, Symbo
 use fpp_ast::{QueueFull, TransUnit};
 use fpp_codegen::{Line, add_blank_prefix, line, lines};
 use fpp_core::Spanned;
+use num_bigint::BigInt;
 
 /// Writes the implementation templates of the components in a list of
 /// translation units (`ImplCppWriter`).
@@ -234,14 +235,14 @@ impl ComponentImplWriter<'_, '_, '_> {
             "Handler implementations for commands",
             c.non_param_cmds
                 .iter()
-                .map(|(opcode, cmd)| self.get_command_handler(*opcode, cmd))
+                .map(|(opcode, cmd)| self.get_command_handler(opcode, cmd))
                 .collect(),
         )
     }
 
-    fn get_command_handler(&self, opcode: i128, cmd: &Command) -> ClassMember {
+    fn get_command_handler(&self, opcode: &BigInt, cmd: &Command) -> ClassMember {
         let mut params = vec![opcode_param(), cmd_seq_param()];
-        params.extend(self.c.cmd_param_map[&opcode].iter().cloned());
+        params.extend(self.c.cmd_param_map[opcode].iter().cloned());
         function_class_member(
             Some(add_separated_string(
                 &format!("Handler implementation for command {}", cmd.get_name()),

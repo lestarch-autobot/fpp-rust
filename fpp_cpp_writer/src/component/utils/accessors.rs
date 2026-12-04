@@ -3,6 +3,7 @@
 //! `ComponentCppWriterUtils.scala`).
 
 use super::*;
+use num_bigint::BigInt;
 
 impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
     /// The name of the implementation class.
@@ -48,21 +49,21 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
     }
 
     /// Events with a throttle.
-    pub fn throttled_events(&self) -> Vec<&(i128, Event)> {
+    pub fn throttled_events(&self) -> Vec<&(BigInt, Event)> {
         self.events_where(|event| event.throttle.is_some())
     }
 
     /// Events with a throttle that has no timeout.
-    pub fn throttled_events_no_timeout(&self) -> Vec<&(i128, Event)> {
+    pub fn throttled_events_no_timeout(&self) -> Vec<&(BigInt, Event)> {
         self.events_where(|event| matches!(&event.throttle, Some(t) if t.every.is_none()))
     }
 
     /// Events with a throttle that has a timeout.
-    pub fn throttled_events_with_timeout(&self) -> Vec<&(i128, Event)> {
+    pub fn throttled_events_with_timeout(&self) -> Vec<&(BigInt, Event)> {
         self.events_where(|event| matches!(&event.throttle, Some(t) if t.every.is_some()))
     }
 
-    fn events_where(&self, pred: impl Fn(&Event) -> bool) -> Vec<&(i128, Event)> {
+    fn events_where(&self, pred: impl Fn(&Event) -> bool) -> Vec<&(BigInt, Event)> {
         self.sorted_events
             .iter()
             .filter(|(_, event)| pred(event))
@@ -70,7 +71,7 @@ impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
     }
 
     /// Channels updated on change.
-    pub fn update_on_change_channels(&self) -> Vec<&(i128, TlmChannel)> {
+    pub fn update_on_change_channels(&self) -> Vec<&(BigInt, TlmChannel)> {
         self.sorted_channels
             .iter()
             .filter(|(_, channel)| matches!(channel.update, TlmChannelUpdate::OnChange))

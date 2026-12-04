@@ -12,6 +12,7 @@ use crate::utils::{
 use fpp_analysis::semantics::{Command, NonParamKind, ParamKind, PortInstance};
 use fpp_ast::QueueFull;
 use fpp_codegen::{Line, intersperse_blank_lines, line, lines};
+use num_bigint::BigInt;
 
 fn has_commands_or_parameters(c: &ComponentCppWriterUtils) -> bool {
     c.has_commands() || c.has_parameters()
@@ -27,7 +28,7 @@ pub fn get_constant_members(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
         "Opcode",
         c.sorted_cmds
             .iter()
-            .flat_map(|(opcode, cmd)| write_opcode_constant(*opcode, cmd))
+            .flat_map(|(opcode, cmd)| write_opcode_constant(opcode, cmd))
             .collect(),
     ));
     vec![lines_class_member(content, LinesOutput::Hpp)]
@@ -64,7 +65,7 @@ pub(crate) fn command_annotation(cmd: &Command) -> Option<String> {
     }
 }
 
-fn write_opcode_constant(opcode: i128, cmd: &Command) -> Vec<Line> {
+fn write_opcode_constant(opcode: &BigInt, cmd: &Command) -> Vec<Line> {
     let comment = match cmd {
         Command::NonParam { .. } => command_annotation(cmd),
         Command::Param { node, kind } => Some(format!(
@@ -163,7 +164,7 @@ fn get_handlers(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
 fn write_async_handler_base_body(
     c: &ComponentCppWriterUtils,
     cmd: &Command,
-    priority: Option<i128>,
+    priority: Option<&BigInt>,
     queue_full: &QueueFull,
 ) -> Vec<Line> {
     let name = cmd.get_name();
@@ -218,10 +219,10 @@ fn write_async_handler_base_body(
 
 fn write_sync_or_guarded_handler_base_body(
     c: &ComponentCppWriterUtils,
-    opcode: i128,
+    opcode: &BigInt,
     cmd: &Command,
 ) -> Vec<Line> {
-    let cmd_param_types = &c.cmd_param_type_map[&opcode];
+    let cmd_param_types = &c.cmd_param_type_map[opcode];
     let cmd_is_guarded = matches!(non_param_cmd_kind(cmd), NonParamKind::Guarded);
     let handler_name = command_handler_name(&cmd.get_name());
     let (is_connected_name, invoker) = cmd_port_names(c.cmd_resp_port());
@@ -340,7 +341,7 @@ pub fn get_handler_base_for_command_port(
 
 fn get_handler_base_for_non_param_command(
     c: &ComponentCppWriterUtils,
-    opcode: i128,
+    opcode: &BigInt,
     cmd: &Command,
 ) -> ClassMember {
     let name = cmd.get_name();
@@ -348,7 +349,7 @@ fn get_handler_base_for_non_param_command(
         NonParamKind::Async {
             priority,
             queue_full,
-        } => write_async_handler_base_body(c, cmd, *priority, queue_full),
+        } => write_async_handler_base_body(c, cmd, priority.as_ref(), queue_full),
         _ => write_sync_or_guarded_handler_base_body(c, opcode, cmd),
     };
     function_class_member(
@@ -410,7 +411,7 @@ fn get_handler_bases(c: &ComponentCppWriterUtils) -> Vec<ClassMember> {
         |",
         c.non_param_cmds
             .iter()
-            .map(|(opcode, cmd)| get_handler_base_for_non_param_command(c, *opcode, cmd))
+            .map(|(opcode, cmd)| get_handler_base_for_non_param_command(c, opcode, cmd))
             .collect(),
         LinesOutput::Both,
         None,
