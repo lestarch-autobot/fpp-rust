@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 512 for instance i0 lies inside the ID range [512, 513] for instance i1
+i0 is defined here
+[ local path prefix ]/gen2_seed7.fpp:41.1
+instance i0: C1 base id 0x200 type "a@Z" queue size 10 
+^
+i1 is defined here
+[ local path prefix ]/gen2_seed7.fpp:43.1
+instance i1: C1 base id (512) queue size 5*2 
+^

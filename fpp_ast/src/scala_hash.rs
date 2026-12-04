@@ -31,7 +31,7 @@ pub fn node<T: ScalaHash + AstNode>(data: &T) -> i32 {
 fn node_hash(node: fpp_core::Node, data: i32) -> i32 {
     let id = node
         .reference_id()
-        .expect("a node of the reference has an identifier");
+        .expect("internal error: a node of the reference has an identifier");
     let hash = product_hash("AstNode", &[data, id as i32]);
     TRACE.with_borrow_mut(|trace| {
         if let Some(trace) = trace {

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/gen2_seed4.fpp:360.3
+  phase M.K1 """
+  ^
+error: duplicate initialization for phase 256
+previous occurrence is here:
+[ local path prefix ]/gen2_seed4.fpp:351.5
+    phase M.K1 """
+    ^

@@ -51,3 +51,42 @@ for kind in ("set", "map"):
                         ops += ["-%d:%d" % again, "+%d:%d" % again]
                         live.append(again)
                 print(" ".join([kind] + ops))
+
+
+def operand(keys):
+    """The operand of `++` or `--`: a second collection, hashed on demand"""
+    return ("!" if random.random() < 0.3 else "") + ",".join("%d:%d" % key for key in keys)
+
+
+# Operations on whole collections: `++`, `--`, `filter` and `map`
+for kind in ("set", "map"):
+    for style in ("random", "small", "colliding", "prefix"):
+        for size in SIZES:
+            for _ in range(4):
+                live, ops, next_id = [], [], 0
+                while next_id < size or not ops:
+                    action = random.random()
+                    if action < 0.4:
+                        live.append((next_id, hash_code(style)))
+                        ops.append("+%d:%d" % live[-1])
+                        next_id += 1
+                    elif action < 0.6:
+                        count = random.choice([0, 1, 2, 4, 5, 9])
+                        fresh = [(next_id + i, hash_code(style)) for i in range(count)]
+                        next_id += count
+                        other = fresh + random.sample(live, min(len(live), random.randint(0, 3)))
+                        random.shuffle(other)
+                        ops.append("++" + operand(other))
+                        live += fresh
+                    elif action < 0.75:
+                        gone = random.sample(live, min(len(live), random.choice([0, 1, 2, 5])))
+                        absent = [(10000 + i, hash_code(style)) for i in range(random.randint(0, 5))]
+                        ops.append("--" + operand(gone + absent))
+                        live = [key for key in live if key not in gone]
+                    elif action < 0.9:
+                        divisor = random.choice([2, 3, 5])
+                        ops.append("filter%d" % divisor)
+                        live = [key for key in live if key[0] % divisor]
+                    else:
+                        ops.append("map")
+                print(" ".join([kind] + ops))

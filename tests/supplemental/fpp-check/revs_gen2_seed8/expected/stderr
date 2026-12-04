@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 256 for instance i5 lies inside the ID range [256, 256] for instance i2
+i5 is defined here
+[ local path prefix ]/gen2_seed8.fpp:51.1
+instance i5: C0 base id 256+0 {
+^
+i2 is defined here
+[ local path prefix ]/gen2_seed8.fpp:42.1
+instance i2: C0 base id 0x100 @< '@9-^.  8Z >01X@;тест'тест9aá$X[`;Yß%d)!;aé.Z1{}
+^

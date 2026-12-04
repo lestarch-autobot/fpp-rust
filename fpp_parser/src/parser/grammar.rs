@@ -1516,8 +1516,11 @@ impl<'a> Parser<'a> {
                     p.keyword(Red).map(|_| TlmChannelLimitKind::Red),
                     p.keyword(Yellow).map(|_| TlmChannelLimitKind::Yellow),
                 )?;
+                // The reference creates the node of the kind before it parses
+                // the value; the node here stands for the whole limit
                 let node_id = p.node(start);
                 let value = p.expr_node().commit(p)?;
+                fpp_core::Node::relocate(&node_id, p.span_from(start));
                 Ok(TlmChannelLimit {
                     node_id,
                     kind,
