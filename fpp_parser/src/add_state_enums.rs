@@ -118,7 +118,7 @@ fn get_state_enum(node: &DefStateMachine, loc: Span) -> Result<DefEnum, TooManyL
     Ok(DefEnum {
         name: Name {
             data: "State".to_string(),
-            node_id: Node::new(loc),
+            node_id: Node::new_unnumbered(loc),
         },
         type_name: Some(type_name),
         constants: enum_constants,
@@ -245,7 +245,7 @@ mod get_enum_constants {
                 let constant = DefEnumConstant {
                     name: fpp_ast::Name {
                         data: a_name.name,
-                        node_id: Node::new(loc),
+                        node_id: Node::new_unnumbered(loc),
                     },
                     value: None,
                     node_id: Node::new(loc),

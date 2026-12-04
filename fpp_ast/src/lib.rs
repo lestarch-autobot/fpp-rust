@@ -137,11 +137,20 @@ impl TypeName {
 ///
 /// A visitor walks straight through it to its name.
 #[ast]
-#[derive(Debug, Clone, Replicate, DirectWalkable, serde::Serialize)]
+#[derive(Debug, Clone, DirectWalkable, serde::Serialize)]
 pub struct Unqualified {
     pub name: Ident,
     #[visitable(ignore)]
     pub is_absolute: bool,
+}
+
+impl Replicate for Unqualified {
+    /// `ExpandTemplates.cloneQualIdentNode`: an unqualified identifier of the
+    /// reference holds its name as a string, so only the identifier is a node
+    fn replicate(&mut self, r: &Replicator) {
+        self.name.node_id = r.plain_node(self.name.node_id);
+        self.node_id.replicate(r);
+    }
 }
 
 impl Unqualified {
