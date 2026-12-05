@@ -131,7 +131,7 @@ impl SemanticTokensState {
     fn new(analysis: Arc<Analysis>, encoding: PositionEncoding, text: &str) -> SemanticTokensState {
         SemanticTokensState {
             analysis,
-            lines: LineIndex::new(text),
+            lines: utils::client_lines(text),
             encoding,
             raw: Default::default(),
         }

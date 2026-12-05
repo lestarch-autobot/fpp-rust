@@ -5,6 +5,33 @@ use lsp_types::{SemanticToken, SemanticTokensEdit};
 
 use crate::lsp::capabilities::PositionEncoding;
 
+/// The lines of `text` as the client counts them. LSP 3.17 ends a line at
+/// `\n`, `\r\n` and a `\r` alone; the compiler, like the reference, only at
+/// `\n`. A lone `\r` is indexed as a `\n`, which keeps every byte offset.
+pub(crate) fn client_lines(text: &str) -> LineIndex {
+    if !text.contains('\r') {
+        return LineIndex::new(text);
+    }
+    let mut bytes = text.as_bytes().to_vec();
+    for at in 0..bytes.len() {
+        if bytes[at] == b'\r' && bytes.get(at + 1) != Some(&b'\n') {
+            bytes[at] = b'\n';
+        }
+    }
+    // Replacing one ASCII byte by another keeps the text valid UTF-8
+    LineIndex::new(&String::from_utf8_lossy(&bytes))
+}
+
+/// The lines of a file of the compiler context as the client counts them:
+/// see [`client_lines`].
+pub(crate) fn file_lines(file: &fpp_core::SourceFileData) -> std::borrow::Cow<'_, LineIndex> {
+    if file.content.contains('\r') {
+        std::borrow::Cow::Owned(client_lines(&file.content))
+    } else {
+        std::borrow::Cow::Borrowed(&file.lines)
+    }
+}
+
 pub(crate) fn offset(
     line_index: &LineIndex,
     enc: PositionEncoding,
@@ -120,7 +147,7 @@ pub(crate) fn apply_document_changes(
         return text;
     }
 
-    let mut line_index = fpp_core::LineIndex::new(&text);
+    let mut line_index = client_lines(&text);
 
     // The changes we got must be applied sequentially, but can cross lines so we
     // have to keep our line index updated.
@@ -132,7 +159,7 @@ pub(crate) fn apply_document_changes(
         // The None case can't happen as we have handled it above already
         if let Some(range) = change.range {
             if index_valid <= range.end.line {
-                line_index = fpp_core::LineIndex::new(&text);
+                line_index = client_lines(&text);
             }
             index_valid = range.start.line.min(range.end.line);
             let range = edit_range(&text, &line_index, encoding, range);
@@ -183,4 +210,16 @@ pub(crate) fn semantic_token_delta(
     let result_id = current.result_id.clone();
     let edits = diff_tokens(&previous.data, &current.data);
     lsp_types::SemanticTokensDelta { result_id, edits }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lone_carriage_return_ends_a_line() {
+        let lines = client_lines("a\rb\r\nc\nd");
+        let line_of = |offset: u32| lines.line_col(offset.into()).line;
+        assert_eq!([0, 2, 5, 7].map(line_of), [0, 1, 2, 3]);
+    }
 }

@@ -2,7 +2,7 @@ use crossbeam_channel::Sender;
 use lsp_types::notification::Notification;
 use lsp_types::{ProgressParams, ProgressParamsValue, ProgressToken};
 use std::fmt::{Debug, Formatter};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 #[derive(Clone)]
 pub(crate) struct Progress {
@@ -20,7 +20,10 @@ impl Debug for Progress {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Progress")
             .field("token", &self.token)
-            .field("done", &*self.done.lock().unwrap())
+            .field(
+                "done",
+                &*self.done.lock().unwrap_or_else(PoisonError::into_inner),
+            )
             .field("total", &self.total)
             .finish()
     }
@@ -75,7 +78,7 @@ impl Progress {
                 // Unknown total, assume 0%
                 (0, 0)
             } else {
-                let mut done_guard = self.done.lock().unwrap();
+                let mut done_guard = self.done.lock().unwrap_or_else(PoisonError::into_inner);
                 *done_guard += 1;
                 let done = *done_guard;
                 let f = done as f64 / self.total.max(1) as f64;
