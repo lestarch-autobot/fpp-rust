@@ -583,10 +583,11 @@ All 25 reference tests pass. The 928 distinct XML files of nasa/fprime at the
 tags NASA-v1.00, NASA-v1.3, NASA-v1.5.3, v2.1.0, v3.0.0 and v3.4.3 translate
 byte-identically (`scripts/differential-corpus.py --xml <dir>`).
 
-Of the 6204 supplemental tests of the tool (expected output from the Scala
-tool; the 1327 `rev_*`, the 2102 `rv2_*` and the 1949 `rv3_*` tests are the
+Of the 6203 supplemental tests of the tool (expected output from the Scala
+tool; the 1327 `rev_*`, the 2102 `rv2_*` and the 1948 `rv3_*` tests are the
 inputs of the three external adversarial reviews, the 172 `x11_*` tests
-exercise the scanner of XML 1.1), 419 do not pass:
+exercise the scanner of XML 1.1), 418 do not pass,
+and one difference is not a test:
 
 - The reference crashes with a JVM stack trace (418 tests, listed in
   `conformance/jvm-stack-traces.txt`). By decision of the program the frames
@@ -611,10 +612,12 @@ exercise the scanner of XML 1.1), 419 do not pass:
   - an imported dictionary whose path has only separators (`/`, `//`):
     `java.util.NoSuchElementException: head of empty list` (`rev_imp_02`,
     `rev_imp_03`).
-- `rv3_min_stackoverflow_4500_channels`: on a component with about 4,100
-  or more telemetry channels the reference overflows the JVM stack
-  (`java.lang.StackOverflowError`, status 1, no output); fpp-rust translates
-  the file. The limit depends on the stack size of the JVM.
+- Not a test: on a component with about 4,100 or more telemetry channels
+  the reference overflows the JVM stack (`java.lang.StackOverflowError`,
+  status 1, no output); fpp-rust translates the file. The limit depends on
+  the stack size of the JVM and the frames printed differ from run to run,
+  so the input of the third review (`min_stackoverflow_4500_channels`) has
+  no reproducible expected output and is not shipped.
 
 Charsets. The reference reads every charset of its JVM. The reader has
 UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, the 104 single-byte
