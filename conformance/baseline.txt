@@ -1384,6 +1384,8 @@ supplemental/fpp-check/lexer_errors_two_files
 supplemental/fpp-check/missing_file
 supplemental/fpp-check/overlapping_ids_included
 supplemental/fpp-check/repeated_option
+supplemental/fpp-check/rereview_opcode_wrap
+supplemental/fpp-check/rereview_opcode_wrap_save
 supplemental/fpp-check/rev2s_ambiguous_pattern
 supplemental/fpp-check/rev2s_ambiguous_pattern_1
 supplemental/fpp-check/rev2s_ambiguous_pattern_2
@@ -5901,6 +5903,15 @@ supplemental/fpp-to-dict/invariant_strsize_string
 supplemental/fpp-to-dict/missing_directory
 supplemental/fpp-to-dict/no_topology
 supplemental/fpp-to-dict/repeated_input
+supplemental/fpp-to-dict/rereview_opcode_wrap
+supplemental/fpp-to-dict/rereview_opcode_wrap_signed
+supplemental/fpp-to-dict/rereview_path_default
+supplemental/fpp-to-dict/rereview_path_dot_dir
+supplemental/fpp-to-dict/rereview_path_dot_inside
+supplemental/fpp-to-dict/rereview_path_slashes
+supplemental/fpp-to-dict/rereview_path_symlink
+supplemental/fpp-to-dict/rereview_string_size
+supplemental/fpp-to-dict/rereview_values
 supplemental/fpp-to-dict/rev2s_dict_col1
 supplemental/fpp-to-dict/rev2s_dict_col2
 supplemental/fpp-to-dict/rev2s_dict_col3
@@ -6011,6 +6022,7 @@ supplemental/fpp-to-layout/missing_directory
 supplemental/fpp-to-layout/nested_modules
 supplemental/fpp-to-layout/no_topology
 supplemental/fpp-to-layout/repeated_input
+supplemental/fpp-to-layout/rereview_symlink
 supplemental/fpp-to-layout/review_layout_dup_input
 supplemental/fpp-to-layout/review_layout_graphfile_is_dir
 supplemental/fpp-to-layout/review_layout_import_top

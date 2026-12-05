@@ -231,6 +231,7 @@ supplemental/fpp-check/advb_sm_t4 silent
 supplemental/fpp-check/advb_sm_t5 silent
 supplemental/fpp-check/advb_sm_t6 silent
 supplemental/fpp-check/advb_sys_6 silent
+supplemental/fpp-check/rereview_opcode_wrap_save silent
 supplemental/fpp-check/rev2s_ambiguous_pattern_2 silent
 supplemental/fpp-check/rev2s_pattern_seven_targets silent
 supplemental/fpp-check/rev3s_e_pattern_missing_2_9 silent
