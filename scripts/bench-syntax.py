@@ -2,7 +2,8 @@
 """Time lexing and parsing (`fpp-syntax`) of fpp-rust against the reference
 native-image build of the Scala tools.
 
-usage: scripts/bench-syntax.py [--runs N] [--native FPP] [--markdown] <directory> ...
+usage: scripts/bench-syntax.py [--runs N] [--native FPP] [--markdown]
+           [--accepted-only] [--min-speedup X] <directory> ...
 
   pip install fprime-fpp==4.0.0a2          # the native-image `fpp` of nasa/fpp
   scripts/bench-syntax.py ~/fprime         # nasa/fprime, branch devel
@@ -15,6 +16,11 @@ best wall-clock time of N runs:
   all files  one process parsing every model file
   x20        one process parsing every model file twenty times, so that
              process start-up no longer matters
+
+--accepted-only leaves out the files that fpp-rust rejects (a tree of tests
+has files with errors). --min-speedup X fails the run unless fpp-rust is at
+least X times as fast as the reference on every workload; CI uses it as a
+coarse guard on each platform.
 
 The reference native build is the `fpp` executable of the `fprime-fpp` Python
 package (found next to the `fprime_fpp` module), or the one given by --native
@@ -67,6 +73,12 @@ def run(command, files):
     return elapsed
 
 
+def accepts(tool, file):
+    """Whether `tool` accepts `file`."""
+    done = subprocess.run([tool, file], capture_output=True, check=False)
+    return done.returncode == 0
+
+
 def best(runs, workload):
     """The best time of `runs` executions of `workload`."""
     return min(workload() for _ in range(runs))
@@ -77,12 +89,16 @@ def main():
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--native")
     parser.add_argument("--markdown", action="store_true")
+    parser.add_argument("--accepted-only", action="store_true")
+    parser.add_argument("--min-speedup", type=float)
     parser.add_argument("directories", nargs="+")
     args = parser.parse_args()
 
     files = models(args.directories)
-    size = sum(os.path.getsize(file) for file in files)
     rust_bin = Path(os.environ.get("FPP_RUST_BIN", ROOT / "target" / "release"))
+    if args.accepted_only:
+        files = [file for file in files if accepts(str(rust_bin / "fpp-syntax"), file)]
+    size = sum(os.path.getsize(file) for file in files)
     tools = {"reference": native_tool(args.native), "fpp-rust": [str(rust_bin / "fpp-syntax")]}
     workloads = {
         "per file": lambda tool: sum(run(tool, [file]) for file in files),
@@ -104,6 +120,10 @@ def main():
         row = "{:<10} {:>13.1f} {:>12.1f} {:>8.1f}x"
     for name, reference, rust in rows:
         print(row.format(name, reference * 1e3, rust * 1e3, reference / rust))
+    if args.min_speedup is not None:
+        slow = [name for name, reference, rust in rows if reference / rust < args.min_speedup]
+        if slow:
+            sys.exit(f"speed-up below {args.min_speedup}x: {', '.join(slow)}")
 
 
 if __name__ == "__main__":

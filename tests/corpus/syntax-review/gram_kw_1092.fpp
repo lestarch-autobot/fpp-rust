@@ -1,0 +1,1 @@
+constant $time = $time.$time

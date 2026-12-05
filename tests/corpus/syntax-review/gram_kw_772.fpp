@@ -1,0 +1,1 @@
+constant $passive = $passive.$passive

@@ -1,0 +1,1 @@
+constant warning = 1

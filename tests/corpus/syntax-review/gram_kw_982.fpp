@@ -1,0 +1,1 @@
+constant $sizeof = $sizeof.$sizeof

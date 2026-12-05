@@ -1,0 +1,1 @@
+constant opcode = 1

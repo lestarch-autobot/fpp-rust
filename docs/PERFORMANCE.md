@@ -46,8 +46,15 @@ fpp-rust was measured between 749 ms and 960 ms), so read the ratios as
 
 Limits of these numbers:
 
-- The other platforms (macOS, aarch64 Linux) have not been measured.
-- CI does not guard them: no job fails when the tools get slower.
+- The reference is the native image of `fprime-fpp` 4.0.0a2, the newest one
+  published; it is nine commits older than the pinned reference commit, whose
+  lexer and parser differ from it by three keywords only. No native image of
+  the pinned commit itself was built.
+- CI guards the ratio, coarsely: the job "Conformance" runs
+  `scripts/bench-syntax.py --min-speedup 2` on the models of the reference
+  tests of `fpp-to-cpp` on Linux x86-64, Linux aarch64 and macOS, and fails
+  if a workload is less than twice as fast as the native image. Its log has
+  the numbers of each platform.
 - The speed-up is not uniform (measured by the external review of unit A,
   not by the script). On a file that is mostly annotations the two
   tools take about the same time, since process start-up dominates.

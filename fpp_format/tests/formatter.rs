@@ -160,26 +160,26 @@ fn component_inner() {
     run_test("component-inner", TopEntryPoint::Component);
 }
 
-/// The longest sum the lossless syntax tree accepts is formatted in no time, and a
-/// longer one is a syntax error (finding 4 of the external review of unit F:
-/// 20,000 terms overflowed the stack; finding 3 of its re-review: 300,000
-/// terms took more than 2 minutes).
+/// A sum of many terms is formatted in time: its tree is as deep as the sum
+/// is long, so the formatter needs the large stack of the tools (finding 4 of
+/// the review of unit F: 20,000 terms overflowed the stack; finding 3 of its
+/// re-review: 300,000 terms took more than 2 minutes). The parsers have no
+/// limit on the length of a sum, as the reference has none.
 #[test]
 fn long_sum() {
-    let options = FormatOptions::default;
-    let text = format!("constant a = {}1\n", "1 + ".repeat(1024));
-    let started = std::time::Instant::now();
-    let formatted = format_src(&text, TopEntryPoint::Module, options()).unwrap();
-    assert_eq!(formatted.matches('+').count(), 1024);
-    let reformatted = format_src(&formatted, TopEntryPoint::Module, options()).unwrap();
-    assert!(formatted == reformatted, "formatting is not idempotent");
-
-    let text = format!("constant a = {}1\n", "1 + ".repeat(300_000));
-    let error = format_src(&text, TopEntryPoint::Module, options()).unwrap_err();
-    let message = error.to_string();
-    assert!(message.starts_with("stdin:1.4112\n"), "{}", &message[..40]);
-    assert!(message.ends_with("^\nerror: expression too long"));
-    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    fpp_core::stack::with_large_stack(|| {
+        let options = FormatOptions::default;
+        let started = std::time::Instant::now();
+        for terms in [1024, 300_000] {
+            let text = format!("constant a = {}1\n", "1 + ".repeat(terms));
+            let formatted = format_src(&text, TopEntryPoint::Module, options()).unwrap();
+            assert_eq!(formatted.matches('+').count(), terms);
+            let reformatted = format_src(&formatted, TopEntryPoint::Module, options()).unwrap();
+            assert!(formatted == reformatted, "formatting is not idempotent");
+        }
+        assert!(started.elapsed() < std::time::Duration::from_secs(60));
+    })
+    .unwrap();
 }
 
 /// Input nested deeper than the parsers accept is a syntax error.

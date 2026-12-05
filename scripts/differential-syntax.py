@@ -52,6 +52,11 @@ def main():
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument("-j", type=int, default=os.cpu_count())
     parser.add_argument("-v", action="store_true")
+    parser.add_argument(
+        "--allow-reference-crashes", action="store_true",
+        help="an input on which the reference dies of a Java exception is not a difference "
+        "if fpp-rust reports an error with status 1",
+    )
     parser.add_argument("tool")
     parser.add_argument("options", nargs=argparse.REMAINDER)
     # argparse would drop a `--` that directly follows the tool
@@ -71,17 +76,25 @@ def main():
     def compare(file):
         return file, run(reference, options, file), run(rust, options, file)
 
-    differing = 0
+    def reference_crashed(expected, actual):
+        return b"Exception in thread" in expected[2] and actual[0] == 1
+
+    differing = crashes = 0
     with ThreadPoolExecutor(max_workers=args.j) as pool:
         for file, expected, actual in pool.map(compare, files):
             if expected == actual:
+                continue
+            if args.allow_reference_crashes and reference_crashed(expected, actual):
+                crashes += 1
                 continue
             differing += 1
             print(f"DIFFERENT {file}")
             if args.v:
                 diff = difflib.unified_diff(describe(expected), describe(actual), "reference", "rust", lineterm="", n=1)
                 print("\n".join(list(diff)[:20]))
-    print(f"{len(files) - differing} of {len(files)} files identical")
+    print(f"{len(files) - differing - crashes} of {len(files)} files identical")
+    if crashes:
+        print(f"{crashes} files on which the reference dies of a Java exception")
     sys.exit(1 if differing else 0)
 
 

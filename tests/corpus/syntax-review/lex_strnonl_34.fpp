@@ -1,0 +1,4 @@
+constant a = """
+ a
+	b
+"""

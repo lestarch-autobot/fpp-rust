@@ -1,0 +1,1 @@
+constant topology = 1

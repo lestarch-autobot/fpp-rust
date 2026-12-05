@@ -95,6 +95,8 @@ tests/supplemental/<tool>/<test>/
   stdin       standard input (optional)
   dirs        empty directories to make before the tool runs, one per line
               (optional; git does not track them)
+  java-options  JVM options for the reference tool (optional); `-Xss1g` gives
+              it the stack of the reference's native image, for deep nesting
   *.fpp ...   input files
   expected/   generated: stdout, stderr, status, files/ (files the tool wrote),
               written (permissions and paths of what it created or wrote to)

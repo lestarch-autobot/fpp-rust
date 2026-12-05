@@ -1,0 +1,1 @@
+constant $machine = $machine.$machine

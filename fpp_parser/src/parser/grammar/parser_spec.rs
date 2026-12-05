@@ -1256,12 +1256,19 @@ fn nested_input(open: &str, inner: &str, close: &str, depth: usize) -> String {
     format!("{}{inner}{}", open.repeat(depth), close.repeat(depth))
 }
 
-/// Run `test` on a stack for the deepest nesting: an unoptimized build needs
-/// more than the stack of a test thread
+/// Run `test` on the stack of the tools
 fn on_deep_stack(test: fn()) {
-    let thread = std::thread::Builder::new().stack_size(1 << 28).spawn(test);
-    thread.unwrap().join().unwrap();
+    fpp_core::stack::with_large_stack(test).unwrap();
 }
+
+/// The opening and closing text of the expressions that nest. The last one
+/// nests two levels at a time.
+const NESTING_EXPRESSIONS: [(&str, &str, usize); 4] = [
+    ("(", ")", 1),
+    ("[", "]", 1),
+    ("{ x = ", " }", 1),
+    ("[{ x = ", " }]", 2),
+];
 
 #[test]
 fn nesting_up_to_the_limit_ok() {
@@ -1269,15 +1276,11 @@ fn nesting_up_to_the_limit_ok() {
 }
 
 fn nesting_up_to_the_limit() {
-    let depth = crate::parser::MAX_NESTING - 1;
-    parse_all_ok(
-        |p| p.expr_node(),
-        &[
-            &nested_input("(", "1", ")", depth),
-            &nested_input("[", "1", "]", depth),
-            &nested_input("{ x = ", "1", " }", depth),
-        ],
-    );
+    for (open, close, levels) in NESTING_EXPRESSIONS {
+        let depth = (crate::parser::MAX_EXPRESSION_NESTING - 1) / levels;
+        parse_all_ok(|p| p.expr_node(), &[&nested_input(open, "1", close, depth)]);
+    }
+    let depth = crate::parser::MAX_DEFINITION_NESTING - 1;
     parse_all_ok(trans_unit, &[&nested_input("module M {", "", "}", depth)]);
     parse_all_ok(
         |p| p.def_state(),
@@ -1291,19 +1294,20 @@ fn nesting_beyond_the_limit_error() {
 }
 
 fn nesting_beyond_the_limit() {
-    let depth = crate::parser::MAX_NESTING + 1;
     let too_deep = |result: Result<(), String>| {
         let message = result.expect_err("parsed input nested beyond the limit");
         // The error of a nonterminal, or the diagnostic of an element sequence
         let reported = message.contains("nesting too deep");
         assert!(reported, "{message}");
     };
-    for (open, close) in [("(", ")"), ("[", "]"), ("{ x = ", " }")] {
+    for (open, close, levels) in NESTING_EXPRESSIONS {
+        let depth = crate::parser::MAX_EXPRESSION_NESTING / levels + 1;
         too_deep(parse_string(
             |p| p.expr_node(),
             &nested_input(open, "1", close, depth),
         ));
     }
+    let depth = crate::parser::MAX_DEFINITION_NESTING + 1;
     too_deep(parse_string(
         trans_unit,
         &nested_input("module M {", "", "}", depth),

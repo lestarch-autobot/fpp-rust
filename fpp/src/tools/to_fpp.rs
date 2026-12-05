@@ -40,5 +40,6 @@ fn run(matches: &Matches) -> ToolResult {
         .take(file_count)
         .flat_map(fpp_writer::trans_unit)
         .collect();
-    write_stdout(&lines)
+    write_stdout(&lines);
+    Ok(())
 }

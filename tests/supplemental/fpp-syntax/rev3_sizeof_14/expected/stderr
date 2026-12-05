@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/a.fpp:1.25
+constant a = sizeof(F64 x)
+                        ^
+error: ) expected
