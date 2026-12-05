@@ -566,12 +566,18 @@ takes 7 ms. Not optimized: F Prime XML files are a few kilobytes.
 - The `Developer tools` workflow runs the end-to-end checks listed in
   [docs/developer-tools.md](docs/developer-tools.md) on the three platforms:
   the language server over LSP stdio on the F Prime `Ref` model (diagnostics
-  equal to `fpp-check` for the clean model and four injected errors; hover,
+  equal to `fpp-check` for the clean model and each injected error; hover,
   definition, references, completion, formatting), the diagrams of its 5
   topologies, 88 components and 4 state machines, the Python tests, and the VS
   Code extension in a headless VS Code.
 - Diagnostics are compared one error at a time: `fpp-check` stops at the first
-  error, the server also reports the errors that follow from it.
+  error, the server also reports the errors that follow from it. What is equal
+  is the file, line, column (UTF-16 code units, also after characters outside
+  the BMP) and message of that first error; the smoke test lists the errors
+  that follow and accepts no other. For an error with two locations (a
+  duplicate definition), the server analyzes the files in path order, so
+  which definition is the primary one does not depend on the order in which
+  the editor opened them; `fpp-check` takes the order of its command line.
 - Conventions these crates do not meet (external reviews of unit F):
   - `fpp_python` has `unsafe` in `noderef.rs` and `ir_core.rs`: a Python
     object holds a type-erased pointer into the immutable AST that it keeps
