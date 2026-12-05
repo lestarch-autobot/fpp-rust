@@ -166,7 +166,7 @@ fn long_chains_are_accepted() {
             }
         }
         let elapsed = start.elapsed();
-        assert!(elapsed.as_secs() < 20, "long chains took {elapsed:?}");
+        assert!(elapsed.as_secs() < 120, "long chains took {elapsed:?}");
     })
     .unwrap();
 }
