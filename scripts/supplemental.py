@@ -65,7 +65,7 @@ AUTHOR = rb"// \\author [user name]"
 JDK_FRAME = re.compile(rb"^(\tat java\.base/[^(\n]*)\([^)\n]*\)$", re.MULTILINE)
 JDK_FRAME_LOCATION = rb"\1([ location ])"
 FPRIME = ROOT / "reference" / "fpp" / "compiler" / "tools" / "fpp-to-cpp" / "test" / "fprime"
-RESERVED = {"args", "stdin", "expected"}
+RESERVED = {"args", "stdin", "dirs", "expected"}
 TIMEOUT_SECONDS = 300
 # The tests that are about an unknown option, and how the reference reports one
 OPTION_ERRORS_FILE = TESTS / "option-errors.txt"
@@ -107,6 +107,10 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
             shutil.rmtree(directory)
     result.mkdir(parents=True)
     shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected"))
+    if (source / "dirs").exists():
+        # Empty directories, which git does not track
+        for directory in (source / "dirs").read_text().split():
+            (work / directory).mkdir(parents=True, exist_ok=True)
     args = shlex.split((source / "args").read_text()) if (source / "args").exists() else []
     args = [arg.replace("$PWD", str(work)).replace("$F", str(FPRIME)) for arg in args]
     stdin = (source / "stdin").read_bytes() if (source / "stdin").exists() else b""

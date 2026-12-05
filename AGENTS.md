@@ -93,6 +93,8 @@ tests/supplemental/<tool>/<test>/
               is the directory the tool runs in, `$F` the F Prime models of
               the reference tests of fpp-to-cpp
   stdin       standard input (optional)
+  dirs        empty directories to make before the tool runs, one per line
+              (optional; git does not track them)
   *.fpp ...   input files
   expected/   generated: stdout, stderr, status, files/ (files the tool wrote),
               written (permissions and paths of what it created or wrote to)
