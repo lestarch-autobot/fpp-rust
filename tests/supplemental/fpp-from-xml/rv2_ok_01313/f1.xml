@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="array" namespace="M.N" typeid=""><comment>/* */</comment><members><member name="b28" type="Bool" comment=" "><default>"a" "b"</default></member><member name="import" type="ENUM" array_size="" format="\" comment="x&#10;y"><enum name="Z6"></enum><default>inf</default></member><member name="g25" type="Fw::Buffer" size="0x10000000000000000"></member><member name="x" type="type"><default>-.5</default></member></members></serializable>

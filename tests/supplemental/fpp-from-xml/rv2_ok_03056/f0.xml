@@ -1,0 +1,7 @@
+<packets name="action" namespace="." size="3">
+  <packet name="f46" id="65535" level="-2147483649">
+  <channel name="a:b"/>
+  <channel name="x.y"/>
+  <channel name="a."/>
+  </packet>
+  </packets>

@@ -1,0 +1,13 @@
+<assembly name="d30">
+  <instance name="module" type="Bool" namespace="a::b::c::d" base_id="" base_id_window="1e2"/>
+  <instance name="param" type="FwIndexType" base_id="-1"/>
+  <instance name="a b" type="A::B" namespace="." base_id="007"/>
+  <connection name="f79">
+  <source component="zz" port="save" type="type" num="x"/>
+  <target component="" port="b49" type="I64" num="00"/>
+  </connection>
+  <connection name="base">
+  <source component="param" port="c56" type="POINTER" num="0xFF"/>
+  <target component="param" port="x" type="string" num="100"/>
+  </connection>
+  </assembly>

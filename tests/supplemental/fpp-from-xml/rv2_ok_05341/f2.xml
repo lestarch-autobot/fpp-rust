@@ -1,0 +1,1 @@
+<interface name="x"><args><arg name="g63" type="unsigned int" comment="x&#10;  y&#10;    z"></arg><arg name="high" type="::" size="9223372036854775808"></arg><arg name="Z49" type="Fw::String"></arg></args></interface>

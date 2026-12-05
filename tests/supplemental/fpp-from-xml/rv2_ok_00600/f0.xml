@@ -1,0 +1,1 @@
+<packets name="serial" namespace="M.N"><packet name="e66" id="2" level="00"><channel name=""/><channel name=".b"/><channel name="x.y"/></packet><packet name="X82" id="1" level="65535"><channel name="a b.c"/></packet></packets>

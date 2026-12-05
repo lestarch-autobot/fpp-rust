@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="::::" namespace='packets'><import_topology>
+    %s</import_topology><import_topology> a
+b</import_topology><import_topology> ::</import_topology><ignore> <channel name="omit"> 1</channel> </ignore></packets>

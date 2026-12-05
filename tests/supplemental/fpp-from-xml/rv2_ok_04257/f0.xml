@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="at" namespace="::M"><comment> </comment><members><member name="Y2" type="::" array_size="-1" format="%*d"></member><member name="Z16" type="I8" format="%D"></member><member name="else" type="std::string" default="\"><default>::A</default></member><member name="f48" type="const U8&amp;" format="%10.3f" comment="{ }"><default>1/2</default></member></members></serializable>

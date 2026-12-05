@@ -1,0 +1,50 @@
+<component name="b94" kind="queued">
+  <comment>
+  <![CDATA[a\b]]>
+  </comment>
+  <ports>
+  <port name="Y68" data_type="ENUM" kind="async_input" priority="9223372036854775807" role="ParamSet">
+  <comment>x
+y</comment>
+  </port>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="f57" full="drop">
+  <comment>ab<!-- c -->ab</comment>
+  <args>
+  <arg name="f86" type="unsigned int">
+  <comment>x
+y</comment>
+  </arg>
+  <arg name="c38" type="Bool">
+  </arg>
+  <arg name="async" type="type">
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands opcode_base="4294967295">
+  <command kind="async" opcode="1e2" mnemonic="Y86" priority="10">
+  <comment>
+  <![CDATA[]]>
+  </comment>
+  <args>
+  </args>
+  </command>
+  <command kind="guarded" opcode="0x0" mnemonic="a1">
+  <comment>
+  </comment>
+  <args>
+  <arg name="guard" type="M::type">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <telemetry>
+  <channel id="0x10000000000000000" name="A_b" data_type="u8" low_orange="false">
+  <comment>
+  <![CDATA[a  b]]>
+  </comment>
+  </channel>
+  </telemetry>
+  </component>

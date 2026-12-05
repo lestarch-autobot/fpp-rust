@@ -1,0 +1,13 @@
+<?xml version="1.0"?><packets size="0x10" name="a::::b" namespace='time'>
+  <import_topology>
+a
+b</import_topology>
+  <ignore>
+<channel
+    p:name="pfx"
+    name="x y">
+a
+b</channel>
+</ignore>
+  </packets>
+<!-- e -->

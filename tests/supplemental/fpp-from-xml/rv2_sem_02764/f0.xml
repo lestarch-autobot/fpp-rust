@@ -1,0 +1,7 @@
+<?xml version="1.0"?><packets  size="0b1"  name
+ =
+ ':'  namespace="every"> <import_topology extra="1">
+U32</import_topology> <import_topology></import_topology> <import_topology extra="1">
+a.xml</import_topology> <packet level="+1" name="id" id="0b1"><channel name="packet">
+      <?pi x?></channel>0x10</packet> <packet level="1 " xmlns="urn:x" id="0b1" name="F64"/> <ignore/> </packets>
+<!-- e -->

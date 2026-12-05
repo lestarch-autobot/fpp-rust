@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="recv" namespace='&#xA0;x&#xA0;' size='-99999999999999999999'>
+<import_topology> %s</import_topology>
+<packet id="1_000" name="$x" level="1e3">
+x<!-- c -->y
+<channel name="array"> .xml</channel>
+</packet>
+<ignore>
+    <channel	name='#'></channel>
+    <channel name="&quot;&quot;&quot;"> A::B</channel>
+    </ignore>
+</packets>

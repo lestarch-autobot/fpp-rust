@@ -1,0 +1,16 @@
+<serializable name="on" namespace="M:N" typeid="0b1">
+  <comment>//</comment>
+  <import_serializable_type>x/YSerializableAi.xml</import_serializable_type>
+  <members>
+  <member name="a1" type="String" size="0x10" format="%lu%%" comment="&#9;x" default='"a\"b"'>
+  </member>
+  <member name="Z50" type="type" format="{d}" comment="xy">
+  <default>\</default>
+  </member>
+  <member name="block" type="ENUM" format="%lld%lld" default="NaN">
+  <enum name="fatal">
+  <item value="5" comment="a&#13;&#10;b"/>
+  </enum>
+  </member>
+  </members>
+  </serializable>

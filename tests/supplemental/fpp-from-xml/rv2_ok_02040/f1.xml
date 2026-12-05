@@ -1,0 +1,10 @@
+<packets name="Y83" namespace="type::module">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <packet name="with" id="4294967295" level="0">
+  <channel name="a"/>
+  <channel name="a.b::c"/>
+  <channel name="a.b::c"/>
+  </packet>
+  <packet name="X34" id="0x7fffffffffffffff">
+  </packet>
+  </packets>

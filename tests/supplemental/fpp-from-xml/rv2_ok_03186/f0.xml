@@ -1,0 +1,10 @@
+<packets name="b44">
+  <packet name="X65" id="-1" level="9223372036854775808">
+  <channel name=" a.b "/>
+  <channel name=""/>
+  <channel name="1.a"/>
+  </packet>
+  <ignore>
+  <channel name="a.b::c"/>
+  </ignore>
+  </packets>

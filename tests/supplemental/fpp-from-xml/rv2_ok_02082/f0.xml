@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="Y26" namespace="M::"><comment>a	b</comment><type>NATIVE_INT_TYPE</type><size>0x00ff</size><format>%u</format><default><value>1e+</value><value>010</value><value>0x10</value><value>+.5</value><value>inf</value></default></array>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets size="1L" name="a&lt;b" namespace="import"> <import_topology>
+     </import_topology> <packet level='0b1' id
+ =
+ "1L" name="::::">
+    <channel name="guarded">
+a//b.xml</channel>
+    </packet> <ignore>
+<channel p:name="pfx">a b</channel>
+<channel  name='&quot;q&quot;'> x.xml.xml</channel>
+</ignore> </packets>
+<!-- e -->

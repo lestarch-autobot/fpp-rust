@@ -1,0 +1,7 @@
+<!-- c -->
+<ports>
+  <port kind="sync" full
+ =
+ "block" priority="\" name="telemetry" data_type='A::B' max_number='18446744073709551616' role=""> <comment> A::B::C</comment> </port>
+  </ports>
+<!-- e -->

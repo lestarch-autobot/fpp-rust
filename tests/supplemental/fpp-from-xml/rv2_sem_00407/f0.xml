@@ -1,0 +1,13 @@
+<packets name="text" namespace="&#9;x">
+<import_topology  extra="1">
+
+  x
+  </import_topology>
+<packet	xmlns="urn:x"	id=""	level='0'	name="external"> <channel name="a-b">
+a
+b</channel> </packet>
+<packet name="packets" level=" 1" id='١٢'> <channel name="guarded">a/</channel> </packet>
+<ignore><channel name="&quot;q&quot;">
+<b/></channel></ignore>
+</packets>
+<!-- e -->

@@ -1,0 +1,1 @@
+<packets name="b70"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="b80" id="100" level="0b1"></packet><ignore><channel name="a:b"/></ignore></packets>

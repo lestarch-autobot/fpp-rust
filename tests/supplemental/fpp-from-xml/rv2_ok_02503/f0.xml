@@ -1,0 +1,8 @@
+<packets name="d94" namespace=" M ">
+  <packet name="_a" id="2" level="0xFF">
+  <channel name=""/>
+  <channel name="a"/>
+  </packet>
+  <ignore>
+  </ignore>
+  </packets>

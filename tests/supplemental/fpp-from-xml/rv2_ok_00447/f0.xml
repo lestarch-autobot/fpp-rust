@@ -1,0 +1,16 @@
+<packets name="d41" namespace="type::module" size="">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <ignore>
+  <channel name="a."/>
+  </ignore>
+  <packet name="U8" id="00" level="0xffffffffffffffff">
+  <channel name=" a.b "/>
+  <channel name="x.y"/>
+  <channel name="x.y"/>
+  </packet>
+  <packet name="b55" id="0b1" level="0x0">
+  <channel name=" a.b "/>
+  <channel name=""/>
+  <channel name="x.y"/>
+  </packet>
+  </packets>

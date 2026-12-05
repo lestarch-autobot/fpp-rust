@@ -1,0 +1,42 @@
+<component name="locate" kind="passive" namespace="M">
+  <ports>
+  <port name="Y54" data_type="A.B" kind="output" max_number="1e2" priority="65535" role="ProductRequest">
+  <comment> x <!-- c --> x </comment>
+  </port>
+  </ports>
+  <events>
+  <event id="0xffffffffffffffff" name="Z2" severity="fatal" format_string="%s and %d %%%d">
+  <args>
+  <arg name="opcode" type="unsigned int" size="0">
+  <comment>{ }</comment>
+  <enum name="Y35">
+  <item name="g24" value="+5"/>
+  <item name="d18" comment="a&#13;&#10;b"/>
+  </enum>
+  </arg>
+  <arg name="f48" type="T">
+  </arg>
+  </args>
+  </event>
+  <event id="0xffffffffffffffff" name="x" format_string="%Lf %.0f" throttle="18446744073709551616">
+  <comment>a　b</comment>
+  <args>
+  <arg name="a83" type="NATIVE_INT_TYPE" size="2">
+  </arg>
+  <arg name="_a" type="U32[3]" comment="x&#10;  y&#10;    z">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <telemetry>
+  <channel id="x" name="resp" data_type="serial" size="0xffffffffffffffff" format_string="%x" low_red="010">
+  <comment>a
+b<!-- c -->a
+b</comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="00" name="instance" data_type="serial" set_opcode="10">
+  </parameter>
+  </parameters>
+  </component>

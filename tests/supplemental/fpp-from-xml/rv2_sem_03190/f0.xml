@@ -1,0 +1,6 @@
+<!-- c -->
+<packets p:name="pfx" name='a\b' namespace="request" size='4294967295'><import_topology>
+    <![CDATA[x]]></import_topology><packet name="machine" id="0x" level="1_000"> / </packet><ignore>
+<channel name="a&lt;b">
+%d</channel>
+</ignore></packets>

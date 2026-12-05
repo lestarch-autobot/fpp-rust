@@ -1,0 +1,8 @@
+<interface name="d14">
+  <comment>line1
+@ line2</comment>
+  <args>
+  <arg name="f37" type="U16" size="3">
+  </arg>
+  </args>
+  </interface>

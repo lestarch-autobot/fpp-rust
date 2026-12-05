@@ -1,0 +1,10 @@
+<commands>
+  <command kind="async" opcode="10" mnemonic="x">
+  <args>
+  <arg name="b44" type="::" size="0b1">
+  </arg>
+  <arg name="a55" type="BOOL" comment="  leading" pass_by="Value">
+  </arg>
+  </args>
+  </command>
+  </commands>

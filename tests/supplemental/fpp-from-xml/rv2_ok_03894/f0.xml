@@ -1,0 +1,1 @@
+<packets name="machine" size="0x0"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="X47" id="1024" level="0"><channel name=""/><channel name="."/><channel name=".b"/></packet><ignore><channel name="a..b"/><channel name="a..b"/></ignore></packets>

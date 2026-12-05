@@ -1,0 +1,18 @@
+<packets name="&quot;q&quot;" size='1L' namespace="active">
+<import_topology> %d</import_topology>
+<import_topology>
+
+@ a
+
+</import_topology>
+<import_topology> <![CDATA[]]></import_topology>
+<packet level="+1" id="1.5" name="resp">
+<channel name="send">string</channel>
+</packet>
+<ignore>
+<channel name="text"/>
+<channel name="constant">
+      a/</channel>
+<b>y</b>
+</ignore>
+</packets>

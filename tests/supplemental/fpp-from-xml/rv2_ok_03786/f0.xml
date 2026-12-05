@@ -1,0 +1,42 @@
+<component name="queued" kind="passive">
+  <ports>
+  </ports>
+  <comment>line1
+@ line2</comment>
+  <commands>
+  <command kind="async" opcode="0x0" mnemonic="X3" priority="3" full="block">
+  <comment>/* */</comment>
+  </command>
+  <command kind="async" opcode="0X1f" mnemonic="interface">
+  <comment> x </comment>
+  <args>
+  <arg name="b53" type="I32" size="2147483648" comment="#">
+  <comment/>
+  </arg>
+  <arg name="c64" type="::">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <telemetry>
+  <channel id="0x7fffffffffffffff" name="X4" data_type="bool" format_string="%G">
+  </channel>
+  <channel id="0" name="activity" data_type="char" high_red="false">
+  </channel>
+  </telemetry>
+  <events>
+  <event id="9223372036854775808" name="component" severity="ACTIVITY_LO" format_string="%zu %llX">
+  <comment>﻿x</comment>
+  </event>
+  <event id="10" name="a::b" severity="" format_string="%lc %lu" throttle="18446744073709551616">
+  <args>
+  <arg name="internal" type="serial" size="3">
+  </arg>
+  <arg name="X90" type="T" comment="{ }">
+  </arg>
+  <arg name="every" type="M::type" comment="line1&#10;@ line2">
+  </arg>
+  </args>
+  </event>
+  </events>
+  </component>

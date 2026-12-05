@@ -1,0 +1,11 @@
+<packets name="A_b" size="1024">
+  <packet name="low" id="-2147483649" level="3">
+  <channel name="a:b"/>
+  <channel name="a.b"/>
+  <channel name="a.b"/>
+  </packet>
+  <ignore>
+  <channel name=""/>
+  <channel name="."/>
+  </ignore>
+  </packets>

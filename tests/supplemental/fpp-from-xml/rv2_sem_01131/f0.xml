@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters opcode_base="1L" parameter_base="A::B">&lt;x&gt;<parameter data_type="::" set_opcode='1.0f' default="&quot;1&quot;" comment="line1&#xD;&#xA;line2" name="entry" size="-99999999999999999999" save_opcode='١٢' external="true"> <enum
+    namespace="cpu"
+    name='packet'
+    comment="a&#9;"/> <comment>f.xml
+</comment> </parameter></parameters>

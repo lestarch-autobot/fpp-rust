@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="container" size="1_000" namespace="at">
+<packet extra="1" p:name="pfx" level="-0" name = "size" id='1L'>
+<channel name="x y">a
+b</channel>
+<channel name="array">&#10;</channel>
+</packet>
+<ignore>
+<channel name="dictionary">
+      %.2f</channel>
+<channel name='initial'> a
+b</channel>
+</ignore>
+<ignore>
+<channel name='.'>
+      é</channel>
+</ignore>
+</packets>

@@ -1,0 +1,1 @@
+<serializable name="S"><import_serializable_type>/a</import_serializable_type><include_header>/a</include_header><import_enum_type>/a</import_enum_type><import_array_type>/a</import_array_type><members><member name="m" type="U8"/></members></serializable>

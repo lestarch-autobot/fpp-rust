@@ -1,0 +1,10 @@
+<!-- c -->
+<packets size='.5' name=":">
+<import_topology/>
+<packet level=".5" name = "change" id="0x"><channel name='a.'>%.2f</channel></packet>
+<ignore>
+    <channel name='packets'>
+  x
+  </channel>
+    </ignore>
+</packets>

@@ -1,0 +1,7 @@
+<interface name="packets">
+  <comment>line1
+@ line2<!-- c -->line1
+@ line2</comment>
+  <args>
+  </args>
+  </interface>

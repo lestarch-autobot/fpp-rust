@@ -1,0 +1,1 @@
+<packets name="abababababababababababababababababababab" namespace="::" size="0x0"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="Y60" id="0x00ff" level=""><channel name="a.b::c"/><channel name="a:b"/><channel name="a.b.c"/></packet><ignore></ignore></packets>

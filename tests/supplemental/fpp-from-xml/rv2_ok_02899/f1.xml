@@ -1,0 +1,11 @@
+<interface name="product" namespace="M::type">
+  <comment>/* */</comment>
+  <args>
+  <arg name="X72" type="const U8&amp;" size="3" pass_by="value">
+  </arg>
+  <arg name="orange" type="U16">
+  </arg>
+  <arg name="d5" type="POINTER" size="" pass_by="">
+  </arg>
+  </args>
+  </interface>

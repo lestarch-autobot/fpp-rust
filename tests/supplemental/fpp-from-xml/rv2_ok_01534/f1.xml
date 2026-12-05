@@ -1,0 +1,1 @@
+<enum name="warning" namespace="::M" default="0.1E-5"><comment>.</comment><item name="pattern"/><item name="recv" value="9223372036854775808"/><item value="9223372036854775807"/></enum>

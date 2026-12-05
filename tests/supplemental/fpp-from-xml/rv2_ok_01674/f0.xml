@@ -1,0 +1,8 @@
+<assembly name="orange" namespace="M:N">
+  <comment/>
+  <instance type="NATIVE_INT_TYPE" namespace="" base_id="100" base_id_window="1"/>
+  <connection>
+  <source component="a2" port="a::b" type="string" num="0"/>
+  <target component="zz" port="every" type="I8" num="x"/>
+  </connection>
+  </assembly>

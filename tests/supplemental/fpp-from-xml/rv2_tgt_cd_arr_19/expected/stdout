@@ -1,0 +1,7 @@
+@ FPP from XML: could not translate array value [ a  b1, 2 ]
+@ <![CDATA[a]]>
+@ 
+@ <!-- c -->
+@ 
+@ <![CDATA[b]]>
+array A = [a  b2] a  bU8 format "a  b{}"

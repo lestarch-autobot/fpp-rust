@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="red" namespace="."><ignore><channel name="x.y"/><channel name="a:b"/></ignore><packet name="priority" id="-2147483649" level="0x10000000000000000"><channel name="type.id"/></packet></packets>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="Z52" namespace="M::type"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="A_b" id="4294967295" level=""><channel name="type.id"/></packet><packet name="record" id="4294967295" level="18446744073709551616"><channel name="a"/></packet><ignore><channel name="x.y"/></ignore></packets>

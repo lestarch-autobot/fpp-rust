@@ -1,0 +1,1 @@
+<packets name="X23" namespace=":" size="0xFF"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="a18" id="00" level="1e2"></packet><packet name="Z84" id="5" level="1024"><channel name="a:b"/><channel name="x.y"/></packet></packets>

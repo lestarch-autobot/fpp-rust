@@ -1,0 +1,3 @@
+@ FPP from XML: could not translate array value [ <!-- x -->1, 2 ]
+@ <![CDATA[<!-- x -->]]>
+array A = [<!-- x -->2] <!-- x -->U8 format "<!-- x -->{}"

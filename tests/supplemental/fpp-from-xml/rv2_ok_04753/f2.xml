@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="">
+  <size>1</size>
+  <import_enum_type>a/EEnumAi.xml</import_enum_type>
+  <default>
+  </default>
+  <type>A.B</type>
+  <comment>#</comment>
+  <format>%5d</format>
+  </array>

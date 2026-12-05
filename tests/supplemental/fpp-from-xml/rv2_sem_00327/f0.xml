@@ -1,0 +1,16 @@
+<?xml version="1.0"?><packets size='1.5' namespace=":::" name="priority">
+  <import_topology>
+    </import_topology>
+  <import_topology> </import_topology>
+  <import_topology>
+a
+b</import_topology>
+  <packet id="1.5" level='1E+5' name
+ =
+ "output">
+    <channel name='B_c'>
+      <![CDATA[]]></channel>
+    </packet>
+  <ignore/>
+  </packets>
+<!-- e -->

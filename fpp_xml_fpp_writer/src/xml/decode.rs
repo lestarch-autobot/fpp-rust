@@ -1,6 +1,6 @@
 //! Decoding of the bytes of an XML document, as the readers of Xerces do.
 
-use super::charsets::CHARSETS;
+use super::charsets::{CHARSETS, Charset};
 
 /// A character encoding of a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +27,7 @@ pub enum Encoding {
     Latin1,
     /// A single-byte character set of the Java runtime that extends
     /// US-ASCII, given by the characters of the bytes 0x80 to 0xFF
-    SingleByte(&'static str),
+    SingleByte(&'static Charset),
     /// US-ASCII, read by Xerces: a byte above 0x7F is an error
     Ascii,
     /// US-ASCII, read by the Java runtime: a byte above 0x7F is U+FFFD
@@ -75,6 +75,10 @@ impl Encoding {
             [0x3C, 0x00, 0x00, 0x00, ..] => (Encoding::Ucs4 { big_endian: false }, 0),
             [0x00, 0x3C, 0x00, 0x3F, ..] => (Encoding::Utf16 { big_endian: true }, 0),
             [0x3C, 0x00, 0x3F, 0x00, ..] => (Encoding::Utf16 { big_endian: false }, 0),
+            // `<?xm` in EBCDIC, which Xerces reads as IBM037
+            [0x4C, 0x6F, 0xA7, 0x94, ..] => {
+                (Encoding::from_name("CP037").unwrap_or(Encoding::Utf8), 0)
+            }
             _ => (Encoding::Utf8, 0),
         }
     }
@@ -114,13 +118,15 @@ impl Encoding {
             | "L1" | "IBM819" | "CP819" | "ISO-IR-100" | "CSISOLATIN1" | "819" => {
                 Some(Encoding::Latin1)
             }
+            // the names that the `EncodingMap` of Xerces maps to its own reader
             "ASCII" | "ISO646-US" | "ANSI_X3.4-1968" | "ANSI_X3.4-1986" | "ISO_646.IRV:1991"
-            | "ISO-IR-6" | "US" | "IBM367" | "CP367" | "CSASCII" | "646" | "ISO_646.IRV:1983"
-            | "ASCII7" => Some(Encoding::AsciiLossy),
+            | "ISO-IR-6" | "US" | "IBM367" | "CP367" | "CSASCII" => Some(Encoding::Ascii),
+            // the names that only the Java runtime knows
+            "646" | "ISO_646.IRV:1983" | "ASCII7" => Some(Encoding::AsciiLossy),
             name => CHARSETS
                 .iter()
                 .find(|charset| charset.names.contains(&name))
-                .map(|charset| Encoding::SingleByte(charset.high)),
+                .map(Encoding::SingleByte),
         }
     }
 
@@ -130,7 +136,7 @@ impl Encoding {
         match self {
             Encoding::Utf8 => decode_utf8(bytes, first_chunk),
             Encoding::Utf8Lossy => Decoded {
-                chars: String::from_utf8_lossy(bytes).chars().collect(),
+                chars: decode_utf8_lossy(bytes),
                 ..Decoded::default()
             },
             Encoding::AsciiLossy => Decoded {
@@ -158,14 +164,16 @@ impl Encoding {
                 chars: bytes.iter().map(|&byte| char::from(byte)).collect(),
                 ..Decoded::default()
             },
-            Encoding::SingleByte(high) => {
-                let high: Vec<char> = high.chars().collect();
-                let decode = |&byte: &u8| match byte.checked_sub(0x80) {
-                    Some(index) => high[usize::from(index)],
-                    None => char::from(byte),
+            Encoding::SingleByte(charset) => {
+                let table: Vec<char> = match charset.low {
+                    Some(low) => low.chars().chain(charset.high.chars()).collect(),
+                    None => (0..0x80)
+                        .map(char::from)
+                        .chain(charset.high.chars())
+                        .collect(),
                 };
                 Decoded {
-                    chars: bytes.iter().map(decode).collect(),
+                    chars: bytes.iter().map(|&byte| table[usize::from(byte)]).collect(),
                     ..Decoded::default()
                 }
             }
@@ -174,19 +182,42 @@ impl Encoding {
     }
 }
 
-fn invalid_byte(position: u8, count: u8) -> String {
-    format!("Invalid byte {position} of {count}-byte UTF-8 sequence.")
+fn invalid_byte(position: u8, count: u8) -> Malformed {
+    Malformed::Byte(format!(
+        "Invalid byte {position} of {count}-byte UTF-8 sequence."
+    ))
 }
 
-fn expected_byte(position: u8, count: u8) -> String {
-    format!("Expected byte {position} of {count}-byte UTF-8 sequence.")
+fn expected_byte(position: u8, count: u8) -> Malformed {
+    Malformed::Byte(format!(
+        "Expected byte {position} of {count}-byte UTF-8 sequence."
+    ))
 }
 
 /// Decode one UTF-8 sequence at the start of `bytes`, which is not empty, with
 /// the checks and the messages of `UTF8Reader`.
-fn utf8_sequence(bytes: &[u8]) -> Result<(u32, usize), String> {
+/// A malformed UTF-8 sequence.
+enum Malformed {
+    /// A byte that the sequence may not have, or a missing one: the message
+    Byte(String),
+    /// The bits of a code point above U+10FFFF
+    HighSurrogate(u32),
+}
+
+impl Malformed {
+    fn message(self) -> String {
+        match self {
+            Malformed::Byte(message) => message,
+            Malformed::HighSurrogate(high) => format!(
+                "High surrogate bits in UTF-8 sequence must not exceed 0x10 but found 0x{high:x}."
+            ),
+        }
+    }
+}
+
+fn utf8_sequence(bytes: &[u8]) -> Result<(u32, usize), Malformed> {
     let b0 = u32::from(bytes[0]);
-    let continuation = |index: usize, count: u8| -> Result<u32, String> {
+    let continuation = |index: usize, count: u8| -> Result<u32, Malformed> {
         let position = u8::try_from(index + 1).unwrap_or(u8::MAX);
         match bytes.get(index) {
             None => Err(expected_byte(position, count)),
@@ -215,9 +246,7 @@ fn utf8_sequence(bytes: &[u8]) -> Result<(u32, usize), String> {
         let b3 = continuation(3, 4)?;
         let high = ((b0 << 2) & 0x1C) | ((b1 >> 4) & 0x03);
         if high > 0x10 {
-            return Err(format!(
-                "High surrogate bits in UTF-8 sequence must not exceed 0x10 but found 0x{high:x}."
-            ));
+            return Err(Malformed::HighSurrogate(high));
         }
         let code = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F);
         Ok((code, 4))
@@ -241,6 +270,26 @@ fn drop_chunk<T>(chars: &mut Vec<T>, first_chunk: usize) {
     chars.truncate(start);
 }
 
+/// Decode as the UTF-8 decoder of the Java runtime does, which replaces each
+/// malformed sequence with U+FFFD. It differs from the standard library in
+/// one case: the encoding of a surrogate (`ED A0..BF`, with or without its
+/// third byte) is one malformed sequence.
+fn decode_utf8_lossy(bytes: &[u8]) -> Vec<char> {
+    let mut chars = Vec::new();
+    let mut rest = bytes;
+    while let Some(start) = rest
+        .windows(2)
+        .position(|pair| pair[0] == 0xED && (0xA0..=0xBF).contains(&pair[1]))
+    {
+        chars.extend(String::from_utf8_lossy(&rest[..start]).chars());
+        chars.push('\u{FFFD}');
+        let third = rest.get(start + 2).is_some_and(|b| b & 0xC0 == 0x80);
+        rest = &rest[start + 2 + usize::from(third)..];
+    }
+    chars.extend(String::from_utf8_lossy(rest).chars());
+    chars
+}
+
 fn decode_utf8(bytes: &[u8], first_chunk: usize) -> Decoded {
     let mut decoded = Decoded::default();
     let mut index = 0;
@@ -253,11 +302,11 @@ fn decode_utf8(bytes: &[u8], first_chunk: usize) -> Decoded {
                     .push(char::from_u32(code).unwrap_or('\u{FFFD}'));
                 index += length;
             }
-            Err(message) => {
-                if message.starts_with("High surrogate") {
+            Err(malformed) => {
+                if matches!(malformed, Malformed::HighSurrogate(_)) {
                     drop_chunk(&mut decoded.chars, first_chunk);
                 }
-                decoded.error = Some(message);
+                decoded.error = Some(malformed.message());
                 break;
             }
         }
@@ -300,7 +349,7 @@ fn decode_utf16(bytes: &[u8], big_endian: bool, first_chunk: usize) -> Decoded {
     if !rest.is_empty() {
         drop_chunk(&mut units, first_chunk);
         // The reader shares this message with the reader of UTF-8
-        decoded.error = Some(expected_byte(2, 2));
+        decoded.error = Some(expected_byte(2, 2).message());
     }
     decoded.push_units(units);
     decoded
@@ -473,6 +522,12 @@ mod tests {
             Some(Encoding::SingleByte(_))
         ));
         assert_eq!(named("default"), None);
+        // Xerces reads the names of its map strictly, the others as Java does
+        assert_eq!(named("ascii"), Some(Encoding::Ascii));
+        assert_eq!(named("cp367"), Some(Encoding::Ascii));
+        assert_eq!(named("ASCII7"), Some(Encoding::AsciiLossy));
+        let ebcdic = named("IBM037").map(|encoding| text(encoding, b"\x4C\x81\x61\x6E"));
+        assert_eq!(ebcdic.as_deref(), Some("<a/>"));
         assert_eq!(named("Shift_JIS"), None);
     }
 
@@ -489,6 +544,10 @@ mod tests {
     #[test]
     fn lossy_decoders_replace_malformed_input() {
         assert_eq!(text(Encoding::Utf8Lossy, b"a\xFFb"), "a\u{FFFD}b");
+        // the encoding of a surrogate is one malformed sequence
+        assert_eq!(text(Encoding::Utf8Lossy, b"\xED\xA0\x80a"), "\u{FFFD}a");
+        assert_eq!(text(Encoding::Utf8Lossy, b"\xED\xA0a"), "\u{FFFD}a");
+        assert_eq!(text(Encoding::Utf8Lossy, b"\xE2\x82a"), "\u{FFFD}a");
         assert_eq!(text(Encoding::AsciiLossy, b"a\x80"), "a\u{FFFD}");
         assert_eq!(text(Encoding::Latin1, b"a\xE9"), "a\u{E9}");
         let little = Encoding::Utf16Lossy { big_endian: false };

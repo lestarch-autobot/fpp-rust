@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="&quot;q&quot;" namespace="&#x85;">
+  &#x41;
+  <return size='true' pass_by='value' type="::::">
+<enum name="async" comment='NaN' namespace="import"/>
+</return>
+  </interface>

@@ -1,0 +1,8 @@
+<!-- c -->
+<packets namespace=' a ' size='10' name="a">
+  <packet level="0.1E-5" name="B_c" id='5.'>
+<channel name="struct"> <!-- c --></channel>
+</packet>
+  <ignore> <channel extra="1"> /a/b/c.xml</channel> </ignore>
+  </packets>
+<!-- e -->

@@ -1,0 +1,17 @@
+<packets namespace="reg" name='#'><import_topology>
+    U32</import_topology><packet id='99999999999999999999999999999' name="::::" level="">
+<channel	name="default">
+      </channel>
+</packet><ignore>
+    <channel/>
+    </ignore><ignore>
+<channel name='A::B.c'/>
+<channel>	</channel>
+<channel p:name="pfx">
+:</channel>
+</ignore><ignore>
+<channel name='/*' extra="1">é</channel>
+<channel>a.xmlx</channel>
+<channel p:name="pfx" name='{'>
+      {}</channel>
+</ignore></packets>

@@ -1,0 +1,1 @@
+<packets name="X94" size="00"><packet name="c1" id="100" level="18446744073709551616"><channel name="a b.c"/><channel name=""/></packet><packet name="abababababababababababababababababababab" id="100" level="0x10"><channel name="a."/></packet><ignore><channel name="type.id"/><channel name="a..b"/></ignore></packets>

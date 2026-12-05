@@ -1,0 +1,15 @@
+<interface namespace = "A:B">
+<comment>"q"</comment>
+<return	type
+ =
+ ""	size="0b1"	pass_by=''> <enum comment="" name="command">
+      <item
+    value="1 "
+    comment=" 1"
+    p:name="pfx"
+    name='initial'>
+x<b/></item>
+      <item comment="line1&#xD;&#xA;line2" name="&quot;q&quot;"> &amp;</item>
+      </enum> </return>
+<include_header> A::B</include_header>
+</interface>

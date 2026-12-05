@@ -1,0 +1,13 @@
+<serializable name="pattern">
+  <comment>#</comment>
+  <members>
+  <member name="d37" type="U32[3]" array_size="9223372036854775807" default="A::B::C">
+  </member>
+  <member name="1a" type="NATIVE_UINT_TYPE" array_size="" format="%e" comment=" ">
+  </member>
+  <member name="_" type="I32" size="x" format="%.2e" comment=" &#10; ">
+  </member>
+  <member name="é" type="I64" size="2">
+  </member>
+  </members>
+  </serializable>

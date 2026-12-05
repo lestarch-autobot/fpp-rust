@@ -1,0 +1,7 @@
+<packets namespace='action' name="opcode"> <import_topology>A::B</import_topology> <packet id="&quot;1&quot;" level="007" name="event">
+    -1
+    <channel name='async'>
+      <![CDATA[]]></channel>
+    </packet> <ignore>
+<channel name="B_c"> </channel>
+</ignore> </packets>

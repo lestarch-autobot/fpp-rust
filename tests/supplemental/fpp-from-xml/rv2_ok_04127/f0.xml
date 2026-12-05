@@ -1,0 +1,8 @@
+<packets name="x">
+  <ignore>
+  <channel name="a."/>
+  </ignore>
+  <packet name="choice" id="" level="10">
+  <channel name="a."/>
+  </packet>
+  </packets>

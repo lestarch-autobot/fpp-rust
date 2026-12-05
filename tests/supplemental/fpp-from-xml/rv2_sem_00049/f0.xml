@@ -1,0 +1,12 @@
+<!-- c -->
+<telemetry telemetry_base='4294967295'><channel high_orange="&quot;a&quot;&#x2028;" high_red="a.b" low_orange='false' size='5.' format_string="%lx" high_yellow="0x" comment="c" update='' low_red='-99999999999999999999' low_yellow="true" name='recv' abbrev="-0" id = '10' data_type="::"><comment>
+</comment><enum name="stack" comment="@ x" namespace="constant">
+<item comment = " @&lt; x" name="include">
+        a
+b</item>
+</enum></channel><channel format_string="%i" abbrev="1" comment="x\" high_red="A::B" low_orange="[1,2]" high_yellow
+ =
+ 'E::A' high_orange="&quot;a&quot;&#x85;" id="1.5" data_type='ENUM' low_red='A::' update="always" low_yellow="1e">
+<comment>1 </comment>
+<enum namespace="resp" name='guarded' comment="@ x"> <item name='\' value="1" comment="line1&#xD;&#xA;line2"></item> </enum>
+</channel></telemetry>

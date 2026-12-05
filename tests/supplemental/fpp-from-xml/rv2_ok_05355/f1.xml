@@ -1,0 +1,1 @@
+<packets name="hook" size="x"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="active" id="2" level="10"><channel name="a"/></packet><packet name="module" id="0b1" level="0x0"><channel name="x.y"/></packet></packets>

@@ -1,0 +1,14 @@
+<?xml version="1.0"?><packets namespace="output" size="18446744073709551616" name = "group">
+<import_topology> 	</import_topology>
+<packet	id=".5"	level='٣.٥'	name="choice">
+    <channel p:name="pfx" name='guard'> U32</channel>
+    </packet>
+<packet level="5." name="choice" id="-inf">
+<channel name = "a&quot;b">
+      a/b.xml</channel>
+<channel name="default"> 	</channel>
+</packet>
+<import_topology/>
+<ignore> <channel>
+a//b.xml</channel> <?pi x?> <channel name='with'>[ 1, 2 ]</channel> <channel name="param"> &lt;x&gt;</channel> </ignore>
+</packets>

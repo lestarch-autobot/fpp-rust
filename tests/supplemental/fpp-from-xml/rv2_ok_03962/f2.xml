@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="d31" namespace="" size="">
+  <packet name="c15" id="+5" level="1">
+  <channel name="a b.c"/>
+  <channel name="a."/>
+  <channel name="x.y"/>
+  </packet>
+  <packet name="a::b" id="3" level="00">
+  </packet>
+  <ignore>
+  <channel name="a.b"/>
+  <channel/>
+  </ignore>
+  </packets>

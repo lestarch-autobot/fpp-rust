@@ -1,0 +1,9 @@
+<packets name="state" namespace="::" size="1e2">
+  <packet name="private" id="255" level="0x0">
+  <channel name="type.id"/>
+  </packet>
+  <ignore>
+  <channel name="a."/>
+  <channel name="a."/>
+  </ignore>
+  </packets>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="base">
+  <type size="00">Fw::Buffer</type>
+  <size>255</size>
+  <format>
+  </format>
+  <default>
+  <value>::</value>
+  </default>
+  </array>

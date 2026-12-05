@@ -1,0 +1,6 @@
+<packets  name="string"  namespace = "&#xA0;x&#xA0;"  size='-99999999999999999999'>
+<import_topology extra="1">
+{}</import_topology>
+<ignore> <channel  name="active"/> é </ignore>
+</packets>
+<!-- e -->

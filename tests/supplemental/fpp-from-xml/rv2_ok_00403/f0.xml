@@ -1,0 +1,12 @@
+<array name="update" namespace="type::module">
+  <comment/>
+  <type>::</type>
+  <size>1e2</size>
+  <format>%.2e</format>
+  <default>
+  <value>"a"b</value>
+  <value>١</value>
+  <value>True</value>
+  <value>"a" "b"</value>
+  </default>
+  </array>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="Z84" namespace="M::N" size="100">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <packet name="c48" id="00" level="18446744073709551615">
+  <channel name="a."/>
+  <channel/>
+  </packet>
+  </packets>

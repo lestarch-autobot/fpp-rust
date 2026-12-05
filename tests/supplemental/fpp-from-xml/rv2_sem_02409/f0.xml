@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace="@x" size="inf" name="&#9;x">
+  <packet level='+1' id="-99999999999999999999" name="::">
+    <channel name="&#9;x"> A::B</channel>
+    </packet>
+  <ignore extra="1">
+<channel name='A.type'> <![CDATA[x]]></channel>
+</ignore>
+  <ignore><channel	name="é">
+      a/</channel><channel name="instance"/><channel name="enum"> 1.5</channel></ignore>
+  </packets>

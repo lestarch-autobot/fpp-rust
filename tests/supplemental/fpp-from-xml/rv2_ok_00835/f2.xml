@@ -1,0 +1,32 @@
+<internal_interfaces>
+  <internal_interface name="Z77">
+  <comment>
+
+</comment>
+  <args>
+  <arg name="c43" type="::">
+  <comment>/* */<!-- c -->/* */</comment>
+  </arg>
+  <arg name="_a" type="String">
+  </arg>
+  </args>
+  </internal_interface>
+  <internal_interface name="c27">
+  <comment> 
+ </comment>
+  <args>
+  <arg name="Y17" type="Fw::String" size="007" comment="//">
+  <enum name="stack">
+  <item name="f97"/>
+  </enum>
+  </arg>
+  <arg name="Z67" type="U64">
+  </arg>
+  <arg name="change" type="int">
+  <enum name="b79">
+  <item name="F32" value="255"/>
+  </enum>
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>

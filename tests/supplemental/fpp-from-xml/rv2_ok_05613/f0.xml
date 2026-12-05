@@ -1,0 +1,13 @@
+<assembly name="X37">
+  <comment>"q"</comment>
+  <instance name="g27" type="F32 " namespace="M::N" base_id="2" base_id_window="0xffffffffffffffff"/>
+  <instance name="_" type="serial" namespace="" base_id="007"/>
+  <connection>
+  <source component="g27" port="Y67" type="I16" num="1e2"/>
+  <target component="g27" port="X62" type="int" num="1e2"/>
+  </connection>
+  <connection>
+  <source component="_" port="output" type="I32" num="0"/>
+  <target component="g27" port="unmatched" type="A::B" num="255"/>
+  </connection>
+  </assembly>

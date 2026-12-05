@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="type" namespace="::" size=""><packet name="c56" id="-1" level="0xffffffffffffffff"><channel name="a..b"/><channel name="a.type"/></packet><ignore><channel name="a"/><channel name=""/></ignore></packets>

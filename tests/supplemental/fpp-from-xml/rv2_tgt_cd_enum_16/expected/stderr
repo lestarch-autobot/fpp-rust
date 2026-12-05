@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: org.xml.sax.SAXParseException; systemId: file:[ local path prefix ]/a.xml; lineNumber: 1; columnNumber: 34; An invalid XML character (Unicode: 0x1) was found in the CDATA section.

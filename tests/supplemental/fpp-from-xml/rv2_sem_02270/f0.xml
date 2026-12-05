@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters> <parameter default="a b" id="00" comment="a&#9;" name='Fw::Time' data_type="::" save_opcode="99999999999999999999999999999" external="true" size="1,2"> <enum name='packet' namespace = ":"/> </parameter> </parameters>
+<!-- e -->

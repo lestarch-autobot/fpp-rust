@@ -1,0 +1,18 @@
+<!-- c -->
+<packets size=" 1" extra="1" name="import">
+  <import_topology extra="1"><b/></import_topology>
+  <packet
+    level='0'
+    name="/*"
+    id='0x'>
+<channel name='a&quot;b'> 1 </channel>
+</packet>
+  <packet level='.5' id='-99999999999999999999' name="container">
+    <channel  name="locate">
+      line1
+
+
+line2
+</channel>
+    </packet>
+  </packets>

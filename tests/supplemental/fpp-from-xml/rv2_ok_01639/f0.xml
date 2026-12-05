@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="bool" kind="active" namespace="">
+  <telemetry>
+  <channel id="-2147483649" name="c19" data_type="U8 " update="always" format_string="%1$d">
+  </channel>
+  <channel id="0x10" name="e62" data_type="String" format_string="%i" low_orange="-1.5" low_yellow="A::B" high_yellow="True" high_orange="0XfF">
+  </channel>
+  </telemetry>
+  <ports>
+  <port name="e77" data_type="Serial" kind="sync_input" role="LogTextEvent">
+  <comment>
+  </comment>
+  </port>
+  <port name="g73" data_type="BOOL" kind="input" max_number="1" full="Drop">
+  <comment>ab</comment>
+  </port>
+  </ports>
+  <parameters parameter_base="007">
+  <parameter id="00" name="Y18" data_type="FwIndexType" set_opcode="9223372036854775807">
+  <comment>a　b</comment>
+  </parameter>
+  </parameters>
+  <events event_base="-2147483649">
+  <event id="1024" name="g63" severity="ACTIVITY_HI" format_string="%+d %lX" throttle="0x00ff">
+  <comment>//</comment>
+  <args>
+  <arg name="get" type="string" comment=" &#10; ">
+  </arg>
+  <arg name="é" type="U8" comment="@ at">
+  <comment>line1
+@ line2</comment>
+  </arg>
+  <arg name="Y54" type="I64" comment="x&#10;&#10;y">
+  <comment>{ }<!-- c -->{ }</comment>
+  </arg>
+  </args>
+  </event>
+  <event id="255" name="a.b" format_string="%X %o">
+  <comment>trailing  </comment>
+  <args>
+  <arg name="c9" type="F64" pass_by="">
+  </arg>
+  <arg name="if" type="F32" size="1">
+  </arg>
+  <arg name="X66" type="::A" size="-2147483649">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <internal_interfaces>
+  <internal_interface name="d83" priority="10" full="drop">
+  <comment>/* */<!-- c -->/* */</comment>
+  <args>
+  <arg name="g47" type="int" size="0x10000000000000000" pass_by="">
+  <comment>
+  <![CDATA[
+
+]]>
+  </comment>
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  </component>

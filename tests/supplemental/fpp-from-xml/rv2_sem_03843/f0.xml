@@ -1,0 +1,16 @@
+<?xml version="1.0"?><packets size="4294967295" namespace='A::B::C' name='x1'><import_topology>"q"</import_topology><packet id="1_000" name="every" level="4294967295">
+<channel p:name="pfx" name = 'port'>
+      ::</channel>
+</packet><ignore>
+<channel name='deployment'>
+
+
+@ a
+
+</channel>
+<channel>{}</channel>
+<channel
+    name='&#9;x'>
+      <![CDATA[]]></channel>
+</ignore></packets>
+<!-- e -->

@@ -1,0 +1,17 @@
+<?xml version="1.0"?><packets size="1E+5" name='a&amp;b' namespace="container" xmlns="urn:x">
+<import_topology>
+&amp;</import_topology>
+<packet id="99999999999999999999999999999" level="١٢" name='enum'>
+<channel name="queued" extra="1"> </channel>
+</packet>
+<import_topology> x<![CDATA[y]]>z</import_topology>
+<ignore>
+<channel name="" p:name="pfx"><b>y</b></channel>
+<channel xmlns="urn:x">
+	</channel>
+<channel name='match'>
+      
+  x
+  </channel>
+</ignore>
+</packets>

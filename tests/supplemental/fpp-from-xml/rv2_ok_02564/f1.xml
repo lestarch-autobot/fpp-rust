@@ -1,0 +1,9 @@
+<commands>
+  <command kind="sync" opcode=" 7" mnemonic="a1">
+  </command>
+  <command kind="sync" opcode="" mnemonic="entry" priority="0xffffffffffffffff">
+  <comment>a　b<!-- c -->a　b</comment>
+  <args>
+  </args>
+  </command>
+  </commands>

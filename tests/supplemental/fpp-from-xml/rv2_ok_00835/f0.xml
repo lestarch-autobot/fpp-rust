@@ -1,0 +1,6 @@
+<assembly name="X33">
+  <comment>line1
+@ line2</comment>
+  <import_component_type>a/CComponentAi.xml</import_component_type>
+  <instance name="g34" type="U8 " namespace="." base_id="2"/>
+  </assembly>

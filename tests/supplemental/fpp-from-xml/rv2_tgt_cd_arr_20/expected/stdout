@@ -1,0 +1,7 @@
+@ <![CDATA[a]]>
+@ <?pi x?>
+@ <![CDATA[b]]>
+array A = [ab2] abU8 default [
+                               ab1
+                               2
+                             ] format "ab{}"

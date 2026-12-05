@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="Z67" namespace="a::b::c::d"><import_serializable_type>x/YSerializableAi.xml</import_serializable_type><members><member name="c16" type="U8 "></member><member name="g88" type="int" format="%f"></member><member name="b89" type="::" array_size="+5"><default>--1</default></member><member name="include" type="serial"></member></members></serializable>

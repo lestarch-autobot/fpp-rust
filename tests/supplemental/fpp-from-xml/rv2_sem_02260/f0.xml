@@ -1,0 +1,16 @@
+<?xml version="1.0"?><packets size="NaN" name="B_c"><import_topology> true</import_topology><import_topology>
+    </import_topology><import_topology>
+    </import_topology><packet level="A::B" name='dictionary'>
+<channel name="&#10;"> a
+b</channel>
+<channel name="port">
+	</channel>
+<channel name="phase">
+x<!-- c -->y</channel>
+//
+</packet><packet name="event" id="-0" level="007"><channel name="change">A::B</channel></packet><ignore>
+<channel extra="1" name
+ =
+ 'size'/>
+</ignore></packets>
+<!-- e -->

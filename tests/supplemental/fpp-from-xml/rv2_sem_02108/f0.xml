@@ -1,0 +1,4 @@
+<?xml version="1.0"?><packets extra="1" name="resp"> <import_topology>
+    &#x41;</import_topology> <import_topology> <![CDATA[]]></import_topology> <packet p:name="pfx" level="00" name="::"> <channel name="recv"> a/</channel> <channel name="struct">%d</channel> </packet> <ignore>
+<channel name='priority'>1.5</channel>
+</ignore> </packets>

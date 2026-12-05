@@ -1,0 +1,11 @@
+<!-- c -->
+<packets namespace="topology" size="a.b.c" name="]"><import_topology><?pi x?></import_topology><packet p:name="pfx" level='+-1' name='a' id="1_000">
+<channel name="telemetry">
+ </channel>
+<channel>
+&lt;x&gt;</channel>
+</packet><ignore>
+<channel>
+      a.xmlx</channel>
+</ignore></packets>
+<!-- e -->

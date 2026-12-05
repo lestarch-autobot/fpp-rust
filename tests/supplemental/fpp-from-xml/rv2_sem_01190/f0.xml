@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets	name="&#10;"	namespace="default"	size="-0">
+  <import_topology/>
+  <packet level="-99999999999999999999" name="telemetry" id="true"> <channel name="A::">
+a.XML</channel> </packet>
+  <ignore><channel extra="1" name="a&quot;b">line1
+
+
+line2
+</channel><channel>
+1</channel></ignore>
+  </packets>
+<!-- e -->

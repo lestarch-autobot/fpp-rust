@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="a81"><import_component_type>a/CComponentAi.xml</import_component_type><instance name="1a" type="type" namespace="M::" base_id="9223372036854775807"/><connection name="queued"><source component="zz" port="b41" type="u8" num="0"/><target component="zz" port="product" type="U8" num="255"/></connection></assembly>

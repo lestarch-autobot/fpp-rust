@@ -1,0 +1,34 @@
+<component name="e62" kind="queued" modeler="x">
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <comment/>
+  <ports>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="f46">
+  </internal_interface>
+  </internal_interfaces>
+  <events>
+  <event id="" name="Y0" severity="WARNING_HI" format_string="%u%u %10.3f">
+  <comment>é 日本 😀</comment>
+  <args>
+  <arg name="size" type="bool" pass_by="value">
+  </arg>
+  <arg name="d0" type="POINTER" size="18446744073709551616">
+  </arg>
+  </args>
+  </event>
+  <event id="0b1" name="b73" severity="ERROR" format_string="%.3f %.3lf">
+  <comment>
+  <![CDATA[]]>
+  </comment>
+  <args>
+  <arg name="c96" type="::" size="9223372036854775808" comment="xy">
+  </arg>
+  <arg name="X85" type="String" pass_by="Value">
+  </arg>
+  <arg name="d1" type="string" size="65535">
+  </arg>
+  </args>
+  </event>
+  </events>
+  </component>

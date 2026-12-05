@@ -1,0 +1,1 @@
+<packets name="opcode" namespace="M::type"><packet name="a-b" id="0xffffffffffffffff" level="+5"><channel name="type.id"/><channel name="a.type"/></packet><packet name="x" id="9223372036854775807" level="0b1"><channel name="a."/><channel name="a.b"/></packet></packets>

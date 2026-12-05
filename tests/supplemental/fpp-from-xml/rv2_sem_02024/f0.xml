@@ -1,0 +1,5 @@
+<packets namespace="cpu" p:name="pfx" size="--1" name="#"> <import_topology> <b>y</b></import_topology> <packet level="A::B" id="request" name="queue"><channel name='cpu'> %d</channel></packet> <ignore>
+    <channel name="sync">
+[ 1, 2 ]</channel>
+    </ignore> </packets>
+<!-- e -->

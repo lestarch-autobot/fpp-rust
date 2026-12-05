@@ -1,0 +1,14 @@
+<!-- c -->
+<packets name="$x" namespace='..' size="0.1E-5">
+<import_topology>{}</import_topology>
+<import_topology>U32</import_topology>
+<packet name="cpu" level='1L'><channel name="record" xmlns="urn:x">@ x</channel><channel name="F64">
+é</channel></packet>
+<ignore>
+<channel name="a	b" extra="1">
+      </channel>
+<channel name="resp" xmlns="urn:x">::</channel>
+<channel name="9x">
+&amp;</channel>
+</ignore>
+</packets>

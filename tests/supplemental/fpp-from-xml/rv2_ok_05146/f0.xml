@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="request" size="10"><packet name="text" id="18446744073709551615" level="18446744073709551616"><channel name="1.a"/><channel name="a:b"/><channel name="a b.c"/></packet><packet name="a.b" id="" level="2147483648"><channel name="a.1"/><channel/><channel name=""/></packet><ignore><channel name="a.1"/><channel name="M::a.b"/></ignore></packets>

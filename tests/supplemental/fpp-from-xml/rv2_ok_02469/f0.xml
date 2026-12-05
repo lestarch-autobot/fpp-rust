@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="d26" kind="passive">
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <comment>@ at</comment>
+  <ports>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="_a" priority="+5" full="drop">
+  </internal_interface>
+  </internal_interfaces>
+  <commands opcode_base="+5">
+  <command kind="guarded" opcode=" 7" mnemonic="c91">
+  <comment>
+x
+</comment>
+  <args>
+  <arg name="import" type="::" size="4294967295" comment="&#10;x&#10;">
+  </arg>
+  <arg name="diagnostic" type="type" size="2">
+  </arg>
+  <arg name="_a" type="U8">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <events>
+  <event id="-1" name="if" severity="ERROR" format_string="%lld %j">
+  <comment>@&lt; x</comment>
+  <args>
+  <arg name="c33" type="A::B" size="9223372036854775807" pass_by="">
+  </arg>
+  <arg name="a::b" type="Fw::Buffer" pass_by="">
+  </arg>
+  <arg name="recv" type="F32" comment="﻿x" pass_by="">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <telemetry>
+  <channel id="18446744073709551616" name="e72" data_type="serial" update="on_change" low_red="0">
+  <comment>a\b</comment>
+  </channel>
+  <channel id="0b1" name="Z39" data_type="A::" format_string="%ll">
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="9223372036854775807" name="_a" data_type="char" default=".5" set_opcode="+5" save_opcode="+5">
+  </parameter>
+  <parameter id="-1" name="phase" data_type="bool" default="'c'" set_opcode="2" save_opcode="0x0">
+  </parameter>
+  </parameters>
+  </component>

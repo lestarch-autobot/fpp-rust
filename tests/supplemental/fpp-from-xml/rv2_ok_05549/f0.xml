@@ -1,0 +1,1 @@
+<packets name="initial"><ignore><channel name="a..b"/><channel name="a"/></ignore><packet name="e12" id="00" level="100"><channel name="M::a.b"/></packet></packets>

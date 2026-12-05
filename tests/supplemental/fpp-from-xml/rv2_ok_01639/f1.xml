@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="fatal" kind="Active">
+  <commands>
+  <command kind="x" opcode="0x10000000000000000" mnemonic="initial">
+  <comment>x
+  y
+    z</comment>
+  <args>
+  <arg name="c25" size="">
+  <comment>
+x
+</comment>
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <ports>
+  <port name="f21" kind="sync_input" role="Cmd">
+  </port>
+  </ports>
+  <parameters parameter_base="0X1f">
+  <parameter id="1e2" name="Y16" data_type="M::type" default="E::X">
+  <comment> </comment>
+  </parameter>
+  <parameter id="10" name="action" data_type="serial">
+  </parameter>
+  </parameters>
+  </component>

@@ -1,0 +1,1 @@
+<enum name="event" namespace="type::module" serialize_type="F32 "><item name="Y75" value="0x10"/><item name="Y52" comment="a  b"/><item name="a::b" comment="a b"/></enum>

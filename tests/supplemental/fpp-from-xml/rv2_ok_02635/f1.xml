@@ -1,0 +1,1 @@
+<serializable name="output" namespace=""><comment>a  b</comment><members><member name="string" type="U64" size="2" format="é%dé" comment="//"></member><member name="_" type="::" format="%x"></member><member name="a b" type="A::"><default>+.5</default></member><member></member></members></serializable>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name
+ =
+ "A::B.c"><packet id="0" level='-99999999999999999999' name="bool">
+    <channel name="with">
+      dir.xml/f</channel>
+    a/b.xml
+    <channel name="event"/>
+    <channel name="format">
+      é</channel>
+    </packet><ignore> <channel name='::A'/> <channel name="always">
+x</channel> </ignore><import_topology></import_topology><import_topology>
+    1.5</import_topology><import_topology/></packets>

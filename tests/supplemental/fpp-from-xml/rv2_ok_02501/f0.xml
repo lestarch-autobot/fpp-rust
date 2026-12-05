@@ -1,0 +1,53 @@
+<component name="f53" kind="passive" namespace="M:N">
+  <ports>
+  <port name="e60" data_type="int" kind="async_input" full="assert">
+  </port>
+  <port name="Y42" data_type="const U8&amp;" kind="guarded_input" role="CmdRegistration">
+  </port>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="a85">
+  </internal_interface>
+  <internal_interface name="a-b">
+  <args>
+  <arg name="g85" type="T" size="x">
+  </arg>
+  <arg name="Z47" type="serial" size="-2147483649">
+  <comment>/* */</comment>
+  <enum name="Y9">
+  </enum>
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <events event_base="0x10000000000000000">
+  <event id="2" name="c73" severity="ACTIVITY_HI" format_string="%u%u %E" throttle="x">
+  <args>
+  <arg name="topology" type="T" comment=" x ">
+  </arg>
+  <arg name="b5" type="I32" size="0" comment='"q"' pass_by="value">
+  </arg>
+  </args>
+  </event>
+  <event id="1e2" name="get" severity="FATAL" format_string="%d% %%%d">
+  <comment>x
+y</comment>
+  <args>
+  <arg name="a$" type="I16">
+  </arg>
+  <arg name="always" type="I16">
+  <comment> x </comment>
+  </arg>
+  <arg name="match" type="::" comment="﻿x">
+  <comment>	x</comment>
+  </arg>
+  </args>
+  </event>
+  </events>
+  <telemetry telemetry_base="1024">
+  <channel name="abababababababababababababababababababab" data_type="NATIVE_INT_TYPE" size="9223372036854775808" low_yellow="-1.5">
+  </channel>
+  <channel id=" 7" name="a b" data_type="U16">
+  </channel>
+  </telemetry>
+  </component>

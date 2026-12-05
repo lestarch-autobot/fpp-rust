@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="machine"><comment>a\b<!-- c -->a\b</comment><args><arg name="format" type="NATIVE_UINT_TYPE"></arg><arg name="g88" type="Bool" comment="x&#10;  y&#10;    z" pass_by="pointer"></arg><arg name="a38" type="Fw::Buffer" size="0"></arg></args></interface>

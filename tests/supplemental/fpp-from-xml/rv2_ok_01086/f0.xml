@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="a25" typeid="0x0">
+  <members>
+  <member name="e19" type="std::string" format="%+.2f">
+  </member>
+  <member name="F32" type="U64" comment="//">
+  </member>
+  <member name="Y41" type="::" size="255" format="%lu%%">
+  </member>
+  <member name="c36" type="serial" format="%x" default="NaN">
+  </member>
+  </members>
+  </serializable>

@@ -1,0 +1,32 @@
+<component name="_" kind="queued">
+  <internal_interfaces>
+  <internal_interface name="c69" priority="0b1">
+  <comment>.<!-- c -->.</comment>
+  <args>
+  <arg name="c3" type="::" size="65535" comment="line1&#10;@ line2">
+  </arg>
+  <arg name="a0" type="F32" size="10">
+  <comment>
+x
+</comment>
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <events>
+  <event id="65535" name="X37" severity="ACTIVITY_HI" format_string="%hhu %-5d" throttle="1e2">
+  <comment>xy</comment>
+  <args>
+  <arg name="always" type="u8" pass_by="Value">
+  </arg>
+  <arg name="X43" type="U8">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <telemetry>
+  <channel id="18446744073709551615" name="level" data_type="::" size="0x10" format_string="%l" low_orange="0x10">
+  <comment>@ at</comment>
+  </channel>
+  </telemetry>
+  </component>

@@ -1,0 +1,11 @@
+<packets name="a2" namespace="M::type" size="2">
+  <packet name="b37" id="0" level="+5">
+  <channel name="1.a"/>
+  <channel name=""/>
+  <channel name="a..b"/>
+  </packet>
+  <ignore>
+  <channel name="a:b"/>
+  <channel name="a.b.c"/>
+  </ignore>
+  </packets>

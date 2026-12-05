@@ -1,0 +1,1 @@
+<packets name="d90" namespace="" size="1024"><packet name="priority" id="5" level="2"><channel name="1.a"/><channel name="M::a.b"/></packet><packet name="unmatched" id="0x10000000000000000" level="0xffffffffffffffff"><channel name="a"/></packet><ignore><channel name="."/><channel name="a"/></ignore></packets>

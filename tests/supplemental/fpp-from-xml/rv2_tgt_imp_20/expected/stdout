@@ -1,0 +1,8 @@
+passive component C {
+
+  include """
+          a
+          b.fppi
+          """
+
+}

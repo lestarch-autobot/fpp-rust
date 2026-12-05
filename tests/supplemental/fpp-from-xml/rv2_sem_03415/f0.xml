@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace="interface" name="on"> <import_topology>A</import_topology> <import_topology>%s</import_topology> <import_topology>	</import_topology> <ignore> <channel name="topology">/</channel> <channel name="set">
+      %d</channel> <channel name="@x">
+      a/b.xml</channel> </ignore> </packets>
+<!-- e -->

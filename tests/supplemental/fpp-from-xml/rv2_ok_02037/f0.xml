@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="ref">
+  <packet name="g7" id="2147483648" level="4294967295">
+  <channel name="a.1"/>
+  </packet>
+  <packet name="f88" id="255" level="-2147483649">
+  </packet>
+  <ignore>
+  <channel name="a"/>
+  <channel name="a.type"/>
+  </ignore>
+  </packets>

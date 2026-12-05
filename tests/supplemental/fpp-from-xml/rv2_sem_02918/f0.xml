@@ -1,0 +1,5 @@
+<?xml version="1.0"?><packets name='&#x85;' size='false' namespace="bool">
+<import_topology extra="1"> x<![CDATA[y]]>z</import_topology>
+<ignore> <channel name="a'b">/a/b/c.xml</channel> </ignore>
+</packets>
+<!-- e -->

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="group" namespace="M::type"><ignore></ignore><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="red" id="100" level="255"></packet><packet name="get" id="10" level="3"><channel name="a.b::c"/><channel name=""/><channel name="M::a.b"/></packet></packets>

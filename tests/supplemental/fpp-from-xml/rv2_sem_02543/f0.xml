@@ -1,0 +1,21 @@
+<serializable namespace='A.type'> <members>
+    <member type="a&amp;b" comment="a&#9;" name = 'group' size="18446744073709551616"><default>	</default></member>
+    <member comment="a&#9;" name='active' type="B_c" size="1">
+<enum name="get">
+<item value="-inf">
+a.XML</item>
+</enum>
+<default>
+x<b/></default>
+</member>
+    <member array_size="007" format='%.3g'>
+<enum name="group" comment="
+" namespace='packets'>
+<item name='deployment' value="٣.٥">@ x</item>
+<item comment="  " name="A::B.c"><![CDATA[]]></item>
+</enum>
+<default><?pi x?></default>
+</member>
+    </members> <import_serializable_type></import_serializable_type> <import_serializable_type>
+    /a/b/c.xml</import_serializable_type> </serializable>
+<!-- e -->

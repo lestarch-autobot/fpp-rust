@@ -1,0 +1,2 @@
+<serializable name="passive" namespace="M::type"><comment>line1
+@&lt; line2</comment><import_serializable_type>x/YSerializableAi.xml</import_serializable_type><members><member name="b11" type="F32 " format="%-5.2f"></member><member name="f71" type="" size="0xffffffffffffffff" comment="a&#9;b"></member><member name="c73" type="Serial" size="-2147483649" array_size="0X1f"></member><member name="a-b" type="::"></member></members></serializable>

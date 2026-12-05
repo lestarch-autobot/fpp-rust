@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="f75" kind="active"><import_port_type>a/b/PPortAi.xml</import_port_type><import_dictionary>a/b/Cmds.xml</import_dictionary><comment><![CDATA[x
+y]]></comment><ports></ports><internal_interfaces><internal_interface name="constant" priority="00"><args><arg name="activity" type="u8" size="3"><comment>{ }<!-- c -->{ }</comment></arg></args></internal_interface><internal_interface name="instance"><args><arg name="at" type="u8" size="0xFF"></arg><arg name="c16" type="I16" comment="a\b"><comment> x </comment></arg><arg name="passive" type="::"><comment>x
+
+y<!-- c -->x
+
+y</comment></arg></args></internal_interface></internal_interfaces><commands opcode_base="0x7fffffffffffffff"></commands><events><event id="0x7fffffffffffffff" name="group" severity="FATAL" format_string="%.10g %#x"><comment>line1
+@&lt; line2</comment><args><arg name="c68" type="void*"><comment><![CDATA[ x ]]></comment></arg><arg name="unmatched" type="NATIVE_INT_TYPE"></arg><arg name="constant" type="std::string" pass_by="pointer"><comment> </comment></arg></args></event></events><telemetry telemetry_base="65535"><channel id="2147483648" name="default" data_type="string" update="on_change"><comment>/* */</comment></channel><channel id="0x7fffffffffffffff" name="a.b" data_type="A.B" size="3"><comment> </comment></channel></telemetry><parameters><parameter id="1" name="g36" data_type="u8" set_opcode="-2147483649" save_opcode="9223372036854775808"></parameter></parameters></component>

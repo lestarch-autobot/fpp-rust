@@ -1,0 +1,35 @@
+<component name="d85" kind="passive" namespace=".">
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <comment/>
+  <ports>
+  <port name="phase" data_type="I64" kind="output" role="CmdResponse">
+  </port>
+  <port name="update" data_type="FwIndexType" kind="output" role="TimeGet">
+  <comment> x </comment>
+  </port>
+  <port name="g31" data_type="Fw::Buffer" kind="async_input" role="TimeGet">
+  <comment>//</comment>
+  </port>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="product" priority="0x10">
+  <args>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands>
+  <command kind="guarded" opcode="5" mnemonic="e26" full="block">
+  <comment>"q"<!-- c -->"q"</comment>
+  </command>
+  </commands>
+  <telemetry>
+  <channel id="18446744073709551616" name="_a" data_type="Fw::String" low_red="1e3">
+  </channel>
+  <channel id="65535" name="id" data_type="I32">
+  </channel>
+  </telemetry>
+  <parameters parameter_base="0x0">
+  <parameter id="0x00ff" name="a35" data_type="String" default="1U" set_opcode="100" save_opcode="9223372036854775807">
+  </parameter>
+  </parameters>
+  </component>

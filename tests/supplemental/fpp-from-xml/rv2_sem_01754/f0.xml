@@ -1,0 +1,8 @@
+<?xml version="1.0"?><packets name
+ =
+ 'request' namespace="action">
+  <import_topology>A::B</import_topology>
+  <ignore> <channel name='action'> f.xml </channel> <channel name="import">a
+b</channel> </ignore>
+  </packets>
+<!-- e -->

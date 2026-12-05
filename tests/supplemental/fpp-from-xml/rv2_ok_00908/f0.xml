@@ -1,0 +1,12 @@
+<packets name="e83" size="+5">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <packet name="a.b" id="0x10" level="9223372036854775807">
+  <channel name="a."/>
+  <channel name="1.a"/>
+  </packet>
+  <packet name="a.b" id="00" level="65535">
+  <channel name="."/>
+  </packet>
+  <ignore>
+  </ignore>
+  </packets>

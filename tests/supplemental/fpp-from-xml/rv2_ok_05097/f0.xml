@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="1a" namespace="M.N" size="x"><packet name="A_b" id="9223372036854775807" level="18446744073709551616"><channel name="a..b"/><channel name=""/><channel name="a:b"/></packet><packet name="opcode" id="100" level="9223372036854775807"><channel name="1.a"/><channel name="a.1"/><channel name="a."/></packet></packets>

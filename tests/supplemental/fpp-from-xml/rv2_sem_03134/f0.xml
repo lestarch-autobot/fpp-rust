@@ -1,0 +1,13 @@
+<?xml version="1.0"?><packets name="constant"><import_topology>x.xml.xml</import_topology><packet extra="1" level="99999999999999999999999999999" id='0x' name="input">
+<channel name='guard'> A::B::C</channel>
+</packet><import_topology/><packet  name="&#10;"  level = "1 "  id="10">
+<channel name = "名前"> <![CDATA[<a>]]></channel>
+</packet><ignore>
+<channel name="locate">
+      
+
+@ a
+
+</channel>
+</ignore></packets>
+<!-- e -->

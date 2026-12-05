@@ -1,0 +1,1 @@
+<serializable name="Z92" namespace="::M"><members><member name="guarded" type="M::type" array_size="5"></member><member name="every" type="serial" array_size="x" format="%u"></member><member name="e98" type="I8"></member></members></serializable>

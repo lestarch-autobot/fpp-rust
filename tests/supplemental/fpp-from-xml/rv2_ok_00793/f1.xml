@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="c36" namespace=" M ">
+  <comment>
+
+</comment>
+  <args>
+  <arg name="e12" type="FwOpcodeType" comment="a\b">
+  <comment>
+  <![CDATA[x]]>
+  </comment>
+  </arg>
+  <arg name="output" type="U16">
+  </arg>
+  <arg name="Y28" type="::" size="1024">
+  </arg>
+  </args>
+  <return type="F64">
+  </return>
+  </interface>

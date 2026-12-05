@@ -1,0 +1,46 @@
+<component name="d52" kind="active" namespace="..">
+  <ports>
+  </ports>
+  <comment>.</comment>
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <commands>
+  <command kind="sync" opcode="00" mnemonic="bool" full="drop">
+  <comment>é 日本 😀</comment>
+  <args>
+  <arg name="health" type="I32" comment="line1&#10;@&lt; line2">
+  </arg>
+  <arg name="text" type="::" comment=" x ">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <internal_interfaces>
+  <internal_interface name="a81" priority="9223372036854775807">
+  <args>
+  <arg name="update" type="U32[3]">
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <events>
+  <event id="-1" name="e39" severity="ACTIVITY_HI" format_string="%.10g %10.3f">
+  <args>
+  <arg name="c28" comment=" x ">
+  <enum name="a26">
+  <item name="Z76" value="0xffffffffffffffff"/>
+  <item name="Y35"/>
+  <item name="Z75"/>
+  </enum>
+  </arg>
+  </args>
+  </event>
+  <event id="1" name="Z0" severity="DIAGNOSTIC" format_string="%p %*d">
+  <args>
+  <arg name="orange" type="BOOL">
+  </arg>
+  <arg type="std::string">
+  </arg>
+  </args>
+  </event>
+  </events>
+  </component>

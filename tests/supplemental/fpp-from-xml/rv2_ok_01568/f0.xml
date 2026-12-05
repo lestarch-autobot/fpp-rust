@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="Y85" kind="queued" namespace="a::b::c::d">
+  <comment>
+  </comment>
+  <internal_interfaces>
+  <internal_interface name="g60" priority="1e2">
+  <comment>#</comment>
+  <args>
+  <arg name="d95" type="u8">
+  </arg>
+  <arg name="c43" type="serial" size="0xffffffffffffffff">
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands>
+  <command kind="guarded" opcode="007" mnemonic="c2" priority="">
+  <comment>﻿x<!-- c -->﻿x</comment>
+  <args>
+  </args>
+  </command>
+  </commands>
+  <events>
+  <event id="4294967295" name="c94" severity="ACTIVITY_LO" format_string="%8.3lf %.*f">
+  <comment>
+
+</comment>
+  <args>
+  <arg name="command" type="F32 " comment=" ">
+  </arg>
+  <arg name="enum" type="::">
+  </arg>
+  <arg name="X43" type="string" size="0xFF">
+  </arg>
+  </args>
+  </event>
+  <event id="100" name="b56" format_string="% d &#9;">
+  <args>
+  <arg name="external" type="unsigned int" comment="a&#9;b">
+  </arg>
+  <arg name="1a" type="U64" size="0x10000000000000000">
+  <enum name="assert">
+  <item name="U8" value="0x7fffffffffffffff"/>
+  </enum>
+  </arg>
+  <arg name="A_b" type="void*" size="4294967295" comment="{ }" pass_by="Value">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <parameters>
+  <parameter id="0xffffffffffffffff" name="command" data_type="POINTER" set_opcode="18446744073709551615" save_opcode="100">
+  <comment>@&lt; x</comment>
+  </parameter>
+  </parameters>
+  </component>

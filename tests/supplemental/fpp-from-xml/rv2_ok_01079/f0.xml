@@ -1,0 +1,9 @@
+<array name="hook">
+  <size>9223372036854775808</size>
+  <default>
+  <value>.</value>
+  </default>
+  <comment>.<!-- c -->.</comment>
+  <type>::</type>
+  <format>%5s</format>
+  </array>

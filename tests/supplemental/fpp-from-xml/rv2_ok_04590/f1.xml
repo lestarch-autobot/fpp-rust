@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="g53" namespace="M::N" size="9223372036854775808">
+  <packet name="Y29" id="0X1f" level="9223372036854775807">
+  </packet>
+  <packet name="interface" id="00" level="100">
+  <channel name="a"/>
+  <channel name=""/>
+  </packet>
+  <ignore>
+  </ignore>
+  </packets>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace='sync' size="1e" name='implements'> <packet p:name="pfx" level="&quot;1&quot;" id='1e' name="priority"> <channel name = 'stack'> 	</channel> </packet> <ignore><channel name="at" extra="1">
+.xml</channel><channel name="param"/><channel name="queued"><![CDATA[x]]></channel></ignore> </packets>
+<!-- e -->

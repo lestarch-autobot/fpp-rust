@@ -1,0 +1,1 @@
+<packets name="record" namespace="::" size="65535"><packet name="e17" id="18446744073709551616" level="4294967295"><channel name="a.b::c"/><channel name="a:b"/></packet><ignore></ignore></packets>

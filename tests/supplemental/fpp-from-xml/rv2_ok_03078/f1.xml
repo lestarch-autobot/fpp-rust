@@ -1,0 +1,1 @@
+<packets name="packet" namespace="M::N" size="0x0"><packet name="Y49" id="4294967295" level="5"><channel name="a."/><channel name="a..b"/><channel name="a b.c"/></packet></packets>

@@ -1,0 +1,10 @@
+<array name="Y10">
+  <size>3</size>
+  <type size="0x00ff">Fw::String</type>
+  <format>  </format>
+  <default>
+  <value>a b</value>
+  <value>x</value>
+  <value>  </value>
+  </default>
+  </array>

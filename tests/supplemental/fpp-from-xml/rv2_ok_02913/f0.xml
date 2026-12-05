@@ -1,0 +1,11 @@
+<packets name="Y56">
+  <packet name="a1" id="65535" level="0xFF">
+  <channel name="M::a.b"/>
+  <channel name=""/>
+  <channel name="a.b"/>
+  </packet>
+  <ignore>
+  <channel name="a.1"/>
+  <channel name="M::a.b"/>
+  </ignore>
+  </packets>

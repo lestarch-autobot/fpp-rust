@@ -1,0 +1,13 @@
+<serializable name="Z44" namespace="M:N">
+  <comment> 
+ </comment>
+  <members>
+  <member name="throttle" type="bool" format="%ls">
+  </member>
+  <member name="diagnostic" type="std::string">
+  <default>.5</default>
+  </member>
+  <member name="a b" type="F32 ">
+  </member>
+  </members>
+  </serializable>

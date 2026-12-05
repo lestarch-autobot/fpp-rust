@@ -1,0 +1,15 @@
+<assembly base_id=" 1" namespace="&quot;q&quot;">
+  <comment>
+&#x41;</comment>
+  <import_component_type>
+dir.xml/f</import_component_type>
+  <instance namespace="size" base_id="1e3" base_id_window=' 1' name="@x">
+    a/</instance>
+  <connection type="U32">
+x<!-- c -->y
+<source port="a,b" component='$x'/>
+<source type='Serial' port='send'></source>
+<source num="00"> <![CDATA[<a>]]></source>
+<target num="٣.٥" component="omit" port="9x">x</target>
+</connection>
+  </assembly>

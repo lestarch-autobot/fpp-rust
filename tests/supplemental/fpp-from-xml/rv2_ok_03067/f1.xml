@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="locate" namespace=":">
+  <members>
+  <member name="" type="type" size="0xffffffffffffffff" array_size="0x7fffffffffffffff">
+  <default>-99999999999999999999</default>
+  </member>
+  </members>
+  </serializable>

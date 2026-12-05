@@ -1,0 +1,2 @@
+<array name="base"><comment>line1
+@ line2</comment><type>POINTER</type><size>5</size><format>%3.f</format><default><value>A.B.C</value><value> 1 </value><value></value><value>é</value><value>1L</value><value>1F</value></default></array>

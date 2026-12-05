@@ -1,0 +1,1 @@
+<packets name="g19"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="X86" id="1e2" level="9223372036854775807"><channel name="a."/><channel name=" a.b "/></packet><packet name="d83" id="9223372036854775807" level="3"><channel name="a.b::c"/><channel name=" a.b "/></packet></packets>

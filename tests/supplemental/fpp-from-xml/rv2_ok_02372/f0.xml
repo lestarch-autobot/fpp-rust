@@ -1,0 +1,1 @@
+<packets name="e15" namespace="M::N" size="65535"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="text" id="2" level="18446744073709551616"><channel name="a"/><channel name="a b.c"/></packet><ignore><channel name=" a.b "/><channel name=""/></ignore></packets>

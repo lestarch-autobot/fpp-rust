@@ -1,0 +1,1 @@
+<packets name="Z40" namespace=""><packet name="interface" id="9223372036854775807" level="0x0"><channel name="a.type"/><channel name="a"/></packet><packet name="diagnostic" id="9223372036854775807" level="00"><channel/><channel name="M::a.b"/><channel name="a b.c"/></packet><ignore><channel name="1.a"/><channel name="M::a.b"/></ignore></packets>

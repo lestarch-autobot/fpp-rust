@@ -1,0 +1,1 @@
+<packets name="x" namespace=":" size="10"><packet name="X2" id="4294967295" level="0x0"><channel name="1.a"/></packet><packet name="opcode" id="+5" level="0x10000000000000000"><channel name="a"/><channel name=".b"/><channel name="a.b.c"/></packet><ignore></ignore></packets>

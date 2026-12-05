@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="save" namespace="M::"><comment> x </comment><type>::A</type><size>0</size><format>%.</format><default><value>::</value></default><include_header>a/b.hpp</include_header></array>

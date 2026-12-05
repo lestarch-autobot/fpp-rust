@@ -1,0 +1,5 @@
+<enum name="component"><comment>x
+  y
+    z<!-- c -->x
+  y
+    z</comment><item name="Y25" value="0xffffffffffffffff" comment="a&#9;b"/></enum>

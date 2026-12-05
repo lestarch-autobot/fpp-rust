@@ -1,0 +1,10 @@
+<packets name="c70" size="2">
+  <packet name="a-b" level="x">
+  <channel name="a.b::c"/>
+  <channel name="a.b.c"/>
+  <channel name="a b.c"/>
+  </packet>
+  <ignore>
+  <channel name="a."/>
+  </ignore>
+  </packets>

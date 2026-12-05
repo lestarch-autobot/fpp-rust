@@ -1,0 +1,16 @@
+<packets name="X9" size="1">
+  <packet name="f54" id="10" level="">
+  <channel name="type.id"/>
+  <channel name=" a.b "/>
+  <channel name="x.y"/>
+  </packet>
+  <packet name="a$" id="1024" level="9223372036854775808">
+  <channel name="a."/>
+  <channel name=" a.b "/>
+  <channel name=""/>
+  </packet>
+  <ignore>
+  <channel name="type.id"/>
+  <channel name=""/>
+  </ignore>
+  </packets>

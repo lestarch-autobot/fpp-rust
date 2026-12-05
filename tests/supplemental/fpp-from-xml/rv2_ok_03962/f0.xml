@@ -1,0 +1,1 @@
+<packets name="d89" namespace="M.N" size="3"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="X48" id="0xffffffffffffffff" level="+5"><channel name="a.b.c"/><channel name="a..b"/><channel name="a.1"/></packet><ignore></ignore></packets>

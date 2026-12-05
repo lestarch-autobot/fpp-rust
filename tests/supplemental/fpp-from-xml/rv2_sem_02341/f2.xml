@@ -1,0 +1,13 @@
+<!-- c -->
+<packets size = "1E+5" namespace="A::" name="instance">
+<import_topology>10</import_topology>
+<import_topology>
+    "s"</import_topology>
+<import_topology>
+    a
+b</import_topology>
+<packet name="::::" level="1.5" id='inf'><channel name='import'> A::B</channel></packet>
+<ignore> <channel name="with">
+      </channel> </ignore>
+string
+</packets>

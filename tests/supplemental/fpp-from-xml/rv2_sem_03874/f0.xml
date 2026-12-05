@@ -1,0 +1,14 @@
+<packets namespace="system" name = "reg" size="0b1"><import_topology>
+"q"</import_topology><packet	id="1"	name="A:B"	level="1e3">
+<channel name="every">
+      %.2f</channel>
+<channel name
+ =
+ "constant"></channel>
+<channel name='reg'> a/b.xml</channel>
+</packet><packet name = '::A' id="--1" level="1,2">
+    <channel name="é">
+      A::B</channel>
+    </packet><ignore> <channel name="ref">
+      A::B::C</channel> <channel name='default'>
+a//b.xml</channel> </ignore><packet level="1" name="A:B"> <channel name=" a ">f.xml </channel> </packet><ignore></ignore></packets>

@@ -1,0 +1,8 @@
+<array name="b30">
+  <type size="9223372036854775807">const U8&amp;</type>
+  <size>10</size>
+  <format>%d</format>
+  <default>
+  <value>[1,2]</value>
+  </default>
+  </array>

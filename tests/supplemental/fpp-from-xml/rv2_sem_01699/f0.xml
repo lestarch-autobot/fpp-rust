@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface namespace='group' xmlns="urn:x" name="bool">
+<comment>
+</comment>
+<args>
+<arg type='::' comment = "a
+ 
+b" name='x y'>
+<enum name="phase" namespace="." comment='a&#13;b'> <item comment=" @&lt; x" name='container'>
+          <b/></item> a/b.xml </enum>
+<comment> A::B::C</comment>
+</arg>
+"s"
+</args>
+<return size='$(X)' pass_by='value' type="BOOL"></return>
+<include_header>
+    "s"</include_header>
+<include_header>
+    .xml</include_header>
+</interface>

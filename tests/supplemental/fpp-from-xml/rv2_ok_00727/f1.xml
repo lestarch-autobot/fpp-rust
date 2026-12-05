@@ -1,0 +1,1 @@
+<packets name="high" namespace="M::type"><packet name="assert" id="007" level="10"><channel name="a.b"/><channel name="a."/><channel name="type.id"/></packet><packet name="connections" id="1e2" level="007"><channel name=" a.b "/><channel name=" a.b "/></packet><ignore><channel name="a.b"/><channel name="a..b"/></ignore></packets>

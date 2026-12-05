@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="queue" kind="active">
+  <ports>
+  </ports>
+  <import_dictionary>a/b/Cmds.xml</import_dictionary>
+  <parameters>
+  <parameter id="9223372036854775807" name="_a" data_type="::" set_opcode="9223372036854775807">
+  </parameter>
+  </parameters>
+  <telemetry>
+  <channel id="0" name="abababababababababababababababababababab" data_type="std::string" format_string="}">
+  </channel>
+  </telemetry>
+  <events event_base="3">
+  <event id="0x10000000000000000" name="Y73" severity="DIAGNOSTIC" format_string="%.2g %%">
+  <comment> 
+ </comment>
+  <args>
+  <arg name="machine" type="serial">
+  <comment>line1
+@&lt; line2</comment>
+  </arg>
+  </args>
+  </event>
+  </events>
+  </component>

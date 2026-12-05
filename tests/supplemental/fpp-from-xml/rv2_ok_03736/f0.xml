@@ -1,0 +1,1 @@
+<interface name="e98"><comment></comment><args><arg name="locate" type="F32 "></arg><arg name="Z91"></arg></args><return type="::A"><enum name="Y9"><item name="e0"/><item name="d38"/></enum></return></interface>

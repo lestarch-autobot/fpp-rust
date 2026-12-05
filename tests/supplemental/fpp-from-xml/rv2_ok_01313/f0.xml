@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a46" kind="active">
+  <ports>
+  <port name="format" data_type="Fw::Buffer" priority="x" role="LogTextEvent">
+  <comment>a\b</comment>
+  </port>
+  <port name="f43" data_type="Fw::Buffer" kind="guarded_input" max_number="0x00ff" role="LogTextEvent">
+  <comment> 
+ </comment>
+  </port>
+  </ports>
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <events>
+  <event id=" 7" name="c96" severity="ERROR" format_string="%n 100%" throttle="0b1">
+  <comment>a	b</comment>
+  <args>
+  <arg name="connections" type="type">
+  <enum name="level">
+  <item name="save" comment="&#10;x&#10;"/>
+  <item name="e45" value="255" comment="a　b"/>
+  </enum>
+  </arg>
+  </args>
+  </event>
+  <event id="0x0" name="g6" severity="ERROR" format_string="%5 %Lf">
+  <comment> x </comment>
+  <args>
+  <arg name="a1" type="Bool">
+  <enum name="a$">
+  <item name="c51" value="007" comment=" x "/>
+  <item name="X38" value="0x0"/>
+  <item name="a::b" value=""/>
+  </enum>
+  </arg>
+  <arg name="recv" type="bool" pass_by="Value">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <comment/>
+  <parameters>
+  <parameter id="x" name="" data_type="char" set_opcode="0x7fffffffffffffff" save_opcode="0xffffffffffffffff">
+  <comment>
+  <![CDATA[a
+b]]>
+  </comment>
+  </parameter>
+  <parameter id="100" name="é" data_type="" set_opcode="0xffffffffffffffff" save_opcode="100">
+  </parameter>
+  </parameters>
+  <internal_interfaces>
+  <internal_interface name="unmatched">
+  <comment>é 日本 😀</comment>
+  <args>
+  <arg name="red" type="BOOL">
+  </arg>
+  <arg name="enum" type="::">
+  </arg>
+  </args>
+  </internal_interface>
+  <internal_interface name="limit" full="assert">
+  <args>
+  <arg name="" type="NATIVE_UINT_TYPE">
+  </arg>
+  <arg name="passive" type="I32">
+  </arg>
+  <arg name="Z33" type="I64" size="0xFF" comment="@" pass_by="Value">
+  <comment>a b</comment>
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  </component>

@@ -1,0 +1,17 @@
+<packets namespace="module" name='"q"' size="-inf">
+<import_topology>
+    1 </import_topology>
+<packet name="\" id="１２" level="１２">
+    <channel name='&#10;'>
+{}</channel>
+    <?pi x?>
+    </packet>
+<packet id='٣.٥' level="0b1">
+<channel name="名前">
+      </channel>
+<channel
+    name="system"></channel>
+</packet>
+<ignore><channel name="always">
+      /</channel></ignore>
+</packets>

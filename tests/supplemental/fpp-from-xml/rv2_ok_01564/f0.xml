@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="a9" namespace="a::b::c::d"><members><member name="b5" type="::" default="١"><default>A[0]</default></member><member name="Y20" type="U32" size="10" format="%.0f"></member></members></serializable>

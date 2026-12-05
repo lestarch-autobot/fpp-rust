@@ -1,0 +1,1 @@
+<array name="f61" namespace="::M"><comment>"q"</comment><type>U32[3]</type><size>3</size><format>%x</format><default><value>" "</value><value>1_0</value><value>inf</value></default></array>

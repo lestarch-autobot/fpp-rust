@@ -1,0 +1,1 @@
+<packets name="Z14" size="2"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="x" id="10" level="0x00ff"><channel name="1.a"/><channel name="a:b"/><channel name="x.y"/></packet><packet name="request" level="0"><channel name="a.1"/><channel name="a"/></packet><ignore><channel name="a.1"/></ignore></packets>

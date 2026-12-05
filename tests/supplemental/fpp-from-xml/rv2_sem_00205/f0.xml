@@ -1,0 +1,17 @@
+<?xml version="1.0"?><packets namespace="type" name="9x" size='1.0f'><packet name="with" level='0.1E-5' id='1 '>
+    <channel name="constant"/>
+    <channel name=""> a/b.xml</channel>
+    <channel name='stack'>
+      </channel>
+    </packet><packet id="+1" name="A::B::C" level="1E+5">
+<channel	name='product'>
+      string</channel>
+<channel name="group">
+A</channel>
+</packet><packet level
+ =
+ "1.5" name='output'>
+    <channel name="id">
+      {}</channel>
+    </packet></packets>
+<!-- e -->

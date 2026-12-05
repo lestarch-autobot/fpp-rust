@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="phase">
+  <comment>{ }<!-- c -->{ }</comment>
+  <members>
+  <member name="Z21" type="String" comment="//">
+  <default>.</default>
+  </member>
+  <member name="e17" type="::" comment="//">
+  </member>
+  <member name="Z96" type="F32" format="%g">
+  <default>0.</default>
+  </member>
+  </members>
+  </serializable>

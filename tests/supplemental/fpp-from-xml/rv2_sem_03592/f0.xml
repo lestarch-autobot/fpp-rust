@@ -1,0 +1,15 @@
+<!-- c -->
+<serializable name="active" namespace='implements' type_id='"1"'>
+<members><member comment="&#10;" array_size=".5" format="%u" type="F64" name="instance">
+<enum namespace=' a ' comment=" @&lt; x" name='a	b'><item comment="
+" value='99999999999999999999999999999' name='request'> /</item></enum>
+<default>
+        :</default>
+<default>
+{}</default>
+</member><member array_size = '-0' type="::" size='١٢' format="%.10e" name="topology">
+<default/>
+</member></members>
+[ 1, 2 ]
+<import_serializable_type/>
+</serializable>

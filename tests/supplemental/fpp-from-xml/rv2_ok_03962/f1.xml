@@ -1,0 +1,26 @@
+<component name="a$" kind="queued">
+  <comment>trailing  </comment>
+  <ports>
+  <port name="e6" data_type="Fw::String" kind="guarded_input" max_number="007">
+  </port>
+  <port name="Y97" data_type="Bool" kind="output" priority="10" role="cmd">
+  </port>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="g32" priority="-2147483649">
+  <comment>"q"</comment>
+  </internal_interface>
+  </internal_interfaces>
+  <telemetry telemetry_base="18446744073709551615">
+  <channel id="0" name="enter" data_type="Serial" size="9223372036854775807" format_string="%.">
+  <comment>.</comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="1e2" name="event" data_type="string" save_opcode="4294967295">
+  </parameter>
+  <parameter id="" name="g2">
+  <comment> </comment>
+  </parameter>
+  </parameters>
+  </component>

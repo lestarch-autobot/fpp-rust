@@ -1,0 +1,20 @@
+<!-- c -->
+<assembly name="a.b" base_id_window="1" namespace
+ =
+ "a\b"><comment>
+a/</comment><instance namespace='queued' type="F32" name="interface" base_id_window="1E+5" base_id="1u">
+::</instance><connection name = 'param' type="NATIVE_INT_TYPE">
+    <source num="00" port='format' component='save' extra="1" type="::A">
+      
+
+@ a
+
+</source>
+    <target port='{' component="change" num="1" type="NATIVE_INT_TYPE">
+a/b.xml</target>
+    <target num="-inf" type="I32" component="dictionary">a.xml</target>
+    </connection><instance namespace="throttle" base_id="0x" name="string" base_id_window = "" p:name="pfx">
+    a.xmlx</instance><import_component_type extra="1"/><instance namespace="M::type" base_id_window
+ =
+ "1 " name="priority" base_id=".5">/a/b/c.xml</instance></assembly>
+<!-- e -->

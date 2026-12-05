@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="a$" size="00">
+  <packet name="f29" id="0x0" level="00">
+  <channel name="a:b"/>
+  <channel name=".b"/>
+  </packet>
+  <packet name="f25" id="x" level="1024">
+  </packet>
+  <ignore>
+  <channel name="a.1"/>
+  <channel name="type.id"/>
+  </ignore>
+  </packets>

@@ -1,0 +1,40 @@
+<component name="Y24" kind="queued" namespace="">
+  <ports>
+  <port name="e81" data_type="::A" kind="sync_input" priority="0x00ff" role="CmdResponse">
+  <comment>a\b</comment>
+  </port>
+  <port name="group" data_type="const U8&amp;" kind="input" max_number="0x00ff" priority="1024" full="hook" role="CmdRegistration">
+  </port>
+  <port name="d65" data_type="const U8&amp;" kind="guarded_input" priority="1e2">
+  </port>
+  </ports>
+  <events>
+  <event id="5" name="module" severity="DIAGNOSTIC" format_string='%hx a\"b'>
+  <comment> x </comment>
+  <args>
+  <arg name="g61" type="Fw::String" comment="&#10;x&#10;">
+  <comment>a
+b</comment>
+  </arg>
+  <arg name="g72" type="Bool">
+  <comment/>
+  </arg>
+  <arg name="reg" type="::A" comment="/* */">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <telemetry>
+  <channel id="1024" name="Y25" data_type="::">
+  <comment>@<!-- c -->@</comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="007" name="raw" data_type="FwOpcodeType" size="0x10000000000000000" set_opcode="00">
+  <comment>
+  <![CDATA[line1
+@ line2]]>
+  </comment>
+  </parameter>
+  </parameters>
+  </component>

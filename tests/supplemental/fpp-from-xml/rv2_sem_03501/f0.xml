@@ -1,0 +1,11 @@
+<?xml version="1.0"?><packets name="stack" namespace="&#10;" size="1,2">
+<import_topology>
+%d</import_topology>
+<import_topology>"s"</import_topology>
+<packet id='-0' name="U32" level='0x'>
+
+</packet>
+<ignore><![CDATA[]]><channel name="every">
+      @ x</channel><channel name='set'>x<!-- c -->y</channel></ignore>
+</packets>
+<!-- e -->

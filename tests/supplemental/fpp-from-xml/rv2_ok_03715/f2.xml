@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="X67" namespace="type::module">
+  <packet name="public" id="-2147483649" level="-1">
+  <channel name="a b.c"/>
+  <channel name=".b"/>
+  <channel name="a"/>
+  </packet>
+  </packets>

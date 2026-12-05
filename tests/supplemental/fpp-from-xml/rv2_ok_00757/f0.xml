@@ -1,0 +1,5 @@
+<component name="async" kind="active" namespace="::"><import_dictionary>a/b/Cmds.xml</import_dictionary><comment>  leading</comment><ports></ports><internal_interfaces><internal_interface name="active" priority="007"><comment><![CDATA[
+
+]]></comment><args></args></internal_interface><internal_interface name="g81" priority="3"><args><arg name="d54" type="U8" comment="x&#10;  y&#10;    z"><comment>x
+y<!-- c -->x
+y</comment></arg><arg name="f2" type="Serial" size="255"></arg><arg name="b47" type="::"></arg></args></internal_interface></internal_interfaces><commands></commands><events><event id="18446744073709551615" name="X0" severity="" format_string="%.10g {{}}"><comment></comment></event></events><parameters><parameter id="x" name="set" data_type="M::type"></parameter><parameter id="0x10" name="a14" data_type="Fw::Buffer" size="0x00ff" set_opcode="0X1f" save_opcode="1e2"><comment>a b</comment></parameter></parameters></component>

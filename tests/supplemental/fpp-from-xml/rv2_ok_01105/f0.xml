@@ -1,0 +1,6 @@
+<interface name="X77">
+  <comment>a
+b</comment>
+  <return type="I64">
+  </return>
+  </interface>

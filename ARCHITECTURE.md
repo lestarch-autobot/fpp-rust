@@ -289,14 +289,20 @@ build `fpp_ast` nodes with empty spans and print them with
   the message, line and column of Xerces. No XML crate reproduces these (a
   crate has its own messages and positions, and most drop what `scala.xml`
   keeps or keep what it drops), so a wrapper around one would be a second
-  reader anyway. `xml/reader.rs` follows the scanners of Xerces (declaration,
-  prolog, content, attribute values, references, the limits of the JDK on
-  depth, name length and attributes; a DOCTYPE is rejected), `xml/decode.rs`
-  its readers (UTF-8, UTF-16, ISO-8859-1, US-ASCII and where each reports a
-  malformed byte or an unpaired surrogate), `xml/charsets.rs` the other
-  single-byte charsets of the Java runtime (a table generated from it by
-  `tools/Charsets.java`; a crate such as `encoding_rs` follows the WHATWG
-  tables, which differ from those of Java), `xml/chars.rs` the character classes of
+  reader anyway. `xml/reader.rs` follows the scanners of the document
+  (prolog, elements, attribute values, references, content, the limits of
+  the JDK on depth, attributes and entity references; a DOCTYPE is
+  rejected), `xml/declaration.rs` the XML declaration and the change of
+  encoding, `xml/scanner.rs` the entity scanner (characters and their
+  positions, line ends, names, and what the 8192-character buffer of Xerces
+  does to the position of an error), `xml/decode.rs` its readers (UTF-8,
+  UTF-16, UCS-4, US-ASCII and where each reports a malformed byte or an
+  unpaired surrogate) and those of the Java runtime, `xml/charsets.rs` the
+  single-byte charsets of the Java runtime, EBCDIC included (a table
+  generated from it by `tools/Charsets.java`, which
+  `scripts/check-charsets.sh` regenerates and compares in CI; a crate such
+  as `encoding_rs` follows the WHATWG tables, which differ from those of
+  Java), `xml/chars.rs` the character classes of
   XML 1.0 and 1.1, and `xml/node.rs` the tree of `scala.xml` with `text`,
   the namespace scope and `toString`.
 - `java.rs` holds the pieces of the Java runtime the reference relies on:

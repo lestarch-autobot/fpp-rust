@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="A_b" namespace="a::b::c::d"><ignore><channel name="a"/><channel name="x.y"/></ignore></packets>

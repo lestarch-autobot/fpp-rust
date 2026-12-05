@@ -1,0 +1,1 @@
+<interface name="_a"><comment>a  b</comment><args><arg name="d9" type="serial" size="0x7fffffffffffffff"></arg><arg name="d26" type="void*"></arg><arg name="set" type="U8"></arg></args></interface>

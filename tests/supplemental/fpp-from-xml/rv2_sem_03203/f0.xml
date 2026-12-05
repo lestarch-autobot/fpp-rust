@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace="constant" size="1_000" name="a&quot;b"> <packet name = "&#xA0;x&#xA0;" id = " 1" level
+ =
+ "$(X)"><channel name="state">f.xml </channel></packet> <ignore extra="1">
+<channel name="a&quot;b">
+      ::</channel>
+</ignore> </packets>
+<!-- e -->

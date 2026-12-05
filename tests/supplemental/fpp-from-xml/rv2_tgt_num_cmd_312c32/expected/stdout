@@ -1,0 +1,32 @@
+active component C {
+
+  async input port p: [1,2] P \
+    priority 1,2
+
+  internal port i \
+    priority 1,2
+
+  async command X \
+    opcode 1,2 \
+    priority 1,2 \
+    drop
+
+  event e \
+    severity fatal \
+    id 1,2 \
+    format "x" \
+    throttle 1,2
+
+  param p: U32 default 1,2 id 1,2 \
+    set opcode 1,2 \
+    save opcode 1,2
+
+  telemetry c: U32 id 1,2 \
+    low {
+      orange 1,2
+    } \
+    high {
+      red 1,2
+    }
+
+}

@@ -1,0 +1,4 @@
+<?xml version="1.0"?><packets namespace="😀" name='signal'><packet  name='get'  id="a.b"  level='"1"'></packet><import_topology> a/</import_topology><ignore>
+<channel name="/*">
+      	</channel>
+</ignore></packets>

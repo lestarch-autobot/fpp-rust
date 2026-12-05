@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="X57" base_id="0b1"><comment>a	b</comment><import_component_type>a/CComponentAi.xml</import_component_type><instance name="Y79" type="I32" base_id="0xFF"/><instance name="g74" type="Fw::String" namespace="M::type" base_id="4294967295"/><connection><source port="g15" type="BOOL" num="0x7fffffffffffffff"/><target port="d88" type="U8 " num=""/></connection></assembly>

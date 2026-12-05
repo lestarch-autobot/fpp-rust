@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters>
+  <parameter id="9223372036854775808" name="opcode" data_type="FwOpcodeType" set_opcode="18446744073709551616" save_opcode=" 7">
+  </parameter>
+  <parameter id="4294967295" name="locate" data_type="::" size="10" default='"a\"b"'>
+  </parameter>
+  </parameters>

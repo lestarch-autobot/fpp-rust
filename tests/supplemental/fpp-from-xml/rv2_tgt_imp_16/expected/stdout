@@ -1,0 +1,6 @@
+passive component C {
+
+  @ FPP from XML: original path was a/.
+  include "."
+
+}

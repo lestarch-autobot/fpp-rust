@@ -1,0 +1,12 @@
+<packets name="priority">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <packet name="c19" id="0x0" level="0x10000000000000000">
+  <channel name=".b"/>
+  <channel name=".b"/>
+  </packet>
+  <packet name="input" level="">
+  <channel name="a"/>
+  <channel name="a.b"/>
+  <channel/>
+  </packet>
+  </packets>

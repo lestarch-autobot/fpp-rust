@@ -1,0 +1,12 @@
+<serializable name="g12" namespace=" M ">
+  <comment>
+  <![CDATA[x]]>
+  </comment>
+  <members>
+  <member name="a47" type="A::" comment="trailing  ">
+  <default>5.</default>
+  </member>
+  <member name="Y84" type="serial">
+  </member>
+  </members>
+  </serializable>

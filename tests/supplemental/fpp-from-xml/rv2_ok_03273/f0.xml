@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a70" kind="active">
+  <comment>xy</comment>
+  <ports>
+  </ports>
+  <commands>
+  <command kind="sync" opcode="9223372036854775807" mnemonic="cpu">
+  <args>
+  <arg name="Z12" type="F32 " comment="a&#9;b">
+  <enum name="e13">
+  <item name="reg"/>
+  <item name="f78" value="0x10000000000000000"/>
+  <item name="" comment="trailing  "/>
+  </enum>
+  </arg>
+  <arg name="text" type="Fw::Buffer" pass_by="">
+  </arg>
+  </args>
+  </command>
+  <command kind="x" opcode="2147483648" mnemonic="a b" priority="0x10000000000000000">
+  <comment>"q"</comment>
+  <args>
+  <arg name="telemetry">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <events>
+  <event id="0x10" name="d82" severity="WARNING_LO" format_string="%+d %lx">
+  <comment> <!-- c --> </comment>
+  </event>
+  </events>
+  <telemetry>
+  <channel id="0xffffffffffffffff" name="orange" data_type="I8" update="ALWAYS">
+  <comment> x </comment>
+  </channel>
+  <channel id="0x7fffffffffffffff" name="machine" data_type="A::" format_string="" high_orange="+1">
+  <comment>
+  <![CDATA[
+x
+]]>
+  </comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="100" name="default" data_type="char" default="NaN" set_opcode="4294967295">
+  </parameter>
+  <parameter id="0x10000000000000000" name="module" data_type="F32" size="0x0" set_opcode="9223372036854775807" save_opcode="0b1">
+  </parameter>
+  </parameters>
+  </component>

@@ -1,0 +1,1 @@
+<packets name="f31" namespace=".."><packet name="Y39" id="255" level="100"><channel name="a"/><channel name="a.b"/><channel name="a."/></packet><ignore><channel name=" a.b "/><channel name="x.y"/></ignore></packets>

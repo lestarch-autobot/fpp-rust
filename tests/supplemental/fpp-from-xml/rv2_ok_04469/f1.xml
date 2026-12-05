@@ -1,0 +1,71 @@
+<component name="dictionary" kind="queued" namespace="M.N">
+  <import_dictionary>a/b/Cmds.xml</import_dictionary>
+  <comment>x
+  y
+    z</comment>
+  <internal_interfaces>
+  <internal_interface name="id" priority="0x0">
+  <args>
+  <arg name="a70" type="::">
+  <comment> 
+ </comment>
+  </arg>
+  <arg name="e10" type="U16" size="3">
+  </arg>
+  <arg name="external" type="::A" size="0b1">
+  </arg>
+  </args>
+  </internal_interface>
+  <internal_interface name="d26" priority="1024">
+  <comment>
+  <![CDATA[trailing  ]]>
+  </comment>
+  <args>
+  <arg name="a b" type="F64">
+  </arg>
+  <arg name="a-b" type="BOOL" size="9223372036854775807">
+  </arg>
+  <arg name="Y71" type="U32">
+  <enum name="serial">
+  <item name="a94"/>
+  </enum>
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <events event_base="-2147483649">
+  <event id="0x10000000000000000" name="on" severity="ACTIVITY_HI" format_string="%D %lx">
+  <comment>
+x
+</comment>
+  <args>
+  </args>
+  </event>
+  <event id="0" name="f61" severity="COMMAND" format_string="%hhu %j">
+  <args>
+  <arg name="b55" type="void*" comment='"q"'>
+  </arg>
+  <arg name="assert" type="int">
+  </arg>
+  <arg name="a-b" type="String" size="2">
+  <comment>a\b<!-- c -->a\b</comment>
+  </arg>
+  </args>
+  </event>
+  </events>
+  <telemetry telemetry_base="18446744073709551616">
+  <channel id="2147483648" name="e75" data_type="const U8&amp;" abbrev="x" low_yellow="A::B">
+  <comment>line1
+@ line2</comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="255" name="X31" data_type="U32">
+  <comment>
+
+</comment>
+  </parameter>
+  <parameter id="0" name="a90" data_type="string" size="1" default="::" set_opcode="0b1" save_opcode="1e2">
+  </parameter>
+  </parameters>
+  </component>

@@ -1,0 +1,11 @@
+<serializable name="abababababababababababababababababababab">
+  <import_serializable_type>x/YSerializableAi.xml</import_serializable_type>
+  <members>
+  <member name="e96" type="Fw::String" size="0x7fffffffffffffff" comment="//">
+  </member>
+  <member name="topology" type="I32">
+  </member>
+  <member name="f79" type="void*" size="9223372036854775808">
+  </member>
+  </members>
+  </serializable>

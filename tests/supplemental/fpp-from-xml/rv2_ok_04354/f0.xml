@@ -1,0 +1,7 @@
+<packets name="X83" namespace="::M" size="1024">
+  <packet name="g73" id="65535" level="255">
+  </packet>
+  <packet name="g8" id=" 7" level="-1">
+  <channel name="a"/>
+  </packet>
+  </packets>

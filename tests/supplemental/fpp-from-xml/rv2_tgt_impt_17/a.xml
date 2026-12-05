@@ -1,0 +1,1 @@
+<assembly name="T"><import_component_type>café/日.xml</import_component_type><import_topology>café/日.xml</import_topology><instance name="i" type="C" namespace="M" base_id="1"/></assembly>

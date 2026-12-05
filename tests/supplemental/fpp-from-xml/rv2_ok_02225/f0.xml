@@ -1,0 +1,1 @@
+<packets name="e25" namespace="M.N" size="1e2"><ignore><channel name="M::a.b"/><channel name="."/></ignore><packet name="on" id="255" level=""><channel name="a:b"/><channel/><channel name="a..b"/></packet><packet name="c48" id="9223372036854775807" level="0X1f"><channel name="a.1"/><channel name="a.type"/></packet></packets>

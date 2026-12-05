@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="x" namespace="a::b::c::d" size="100">
+  <packet name="limit" id="255" level="2">
+  <channel name="a.b::c"/>
+  <channel name="."/>
+  </packet>
+  <packet name="d83" id="255" level="-1">
+  <channel name=" a.b "/>
+  <channel name="a b.c"/>
+  </packet>
+  <ignore>
+  </ignore>
+  </packets>

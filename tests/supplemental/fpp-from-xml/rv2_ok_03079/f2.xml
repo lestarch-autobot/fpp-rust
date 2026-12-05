@@ -1,0 +1,6 @@
+<packets name="x" size="18446744073709551616">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <ignore>
+  <channel name="a."/>
+  </ignore>
+  </packets>

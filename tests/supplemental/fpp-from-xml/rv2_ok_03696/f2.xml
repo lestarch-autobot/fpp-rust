@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="g5"><comment>x
+y</comment><members><member name="e3" type="I8" size="2147483648" comment=" x " default="NaN"></member><member name="bool" type="String" array_size="0X1f" format="%u%u" comment="a&#9;b"><default>-1.5</default></member></members></serializable>

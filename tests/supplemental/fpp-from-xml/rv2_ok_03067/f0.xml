@@ -1,0 +1,11 @@
+<assembly name="f74">
+  <comment>	x</comment>
+  <connection name="state">
+  <source component="" port="c70" type="M::type" num="-1"/>
+  <target component="" port="Z5" type="F64" num="0x10"/>
+  </connection>
+  <connection name="c65">
+  <source component="" port="drop" type="T" num="-2147483649"/>
+  <target component="zz" port="e87" type="::" num="007"/>
+  </connection>
+  </assembly>

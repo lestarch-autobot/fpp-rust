@@ -1,0 +1,7 @@
+<?xml version="1.0"?><packets namespace="9x" size='007' name="every"><import_topology>
+A</import_topology><import_topology/><import_topology> </import_topology><packet name="include" level="0b1" id="&quot;1&quot;">
+    <channel name="external">
+&#10;</channel>
+    </packet><ignore>
+<channel name="format">x<b/></channel>
+</ignore></packets>

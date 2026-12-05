@@ -1,0 +1,12 @@
+<packets name="f17" namespace="M:N" size="1024">
+  <ignore>
+  </ignore>
+  <packet name="Z1" id="0xFF" level="9223372036854775807">
+  <channel name="a."/>
+  </packet>
+  <packet name="" id="255" level="5">
+  <channel name="a.type"/>
+  <channel name=".b"/>
+  <channel name="x.y"/>
+  </packet>
+  </packets>

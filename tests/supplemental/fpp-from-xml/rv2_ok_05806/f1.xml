@@ -1,0 +1,13 @@
+<interface name="phase">
+  <comment>é 日本 😀</comment>
+  <args>
+  <arg name="c84" type="BOOL">
+  <enum name="">
+  </enum>
+  </arg>
+  <arg name="d19" type="I8" size="65535" comment="a  b">
+  </arg>
+  </args>
+  <return type="I16">
+  </return>
+  </interface>

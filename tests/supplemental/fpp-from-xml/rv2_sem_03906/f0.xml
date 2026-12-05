@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly base_id_window="$(X)" name=''><comment/><comment>
+    a.xml</comment><instance type='U32 ' namespace="match" base_id='0' base_id_window='10' name="string">
+%d</instance><connection type="::" name = "async"><source component="::" port="a
+b" num="99999999999999999999999999999" extra="1">f.xml
+</source><target component='array' type="BOOL">a.xmlx</target><target type="command" port="é">a b</target></connection><comment>
+<![CDATA[x]]></comment><import_component_type>
+a
+b</import_component_type></assembly>

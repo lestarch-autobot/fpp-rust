@@ -1,0 +1,5 @@
+<!-- c -->
+<packets name='resp' size=".5" namespace="$x" p:name="pfx"><packet level='NaN' name="container" id=""> <channel name="signal"> %s</channel> <channel
+    name='every'> </channel> <channel name = "system">
+      a//b.xml</channel> </packet><ignore><channel name="packets">
+x<![CDATA[y]]>z</channel></ignore></packets>

@@ -1,0 +1,1 @@
+<packets name="c1" namespace="type::module" size="2147483648"><packet name="A_b" id="007" level="100"><channel name=".b"/><channel name="type.id"/><channel name="x.y"/></packet><packet name="severity" id="0x10" level="007"><channel name=".b"/><channel name="1.a"/><channel name="a"/></packet></packets>

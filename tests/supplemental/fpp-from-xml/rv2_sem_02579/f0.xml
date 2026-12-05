@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ports>
+<port full="hook" priority='NaN' role="" kind=":">
+    <comment/>
+    </port>
+<port max_number='4294967295' role="cmd" data_type="I8" priority="1e" full="assert">
+<comment>a b</comment>
+</port>
+<port name=":" max_number="0X1f" role='ParamGet'>
+    <comment extra="1">
+      </comment>
+    </port>
+</ports>
+<!-- e -->

@@ -1,0 +1,1 @@
+<packets name="at" namespace="M::type"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="warning" id="0x10000000000000000" level="2"><channel name=""/><channel name="a.b.c"/></packet></packets>

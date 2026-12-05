@@ -1,0 +1,4 @@
+<ports><port name="f11" data_type="unsigned int" kind="" role="Cmd"><comment>
+x
+</comment></port><port name="_a" data_type="u8" kind="async_input" role="CmdRegistration"><comment>line1
+@&lt; line2</comment></port></ports>

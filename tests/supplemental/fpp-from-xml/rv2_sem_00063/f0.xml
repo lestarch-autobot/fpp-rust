@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="Fw::Time" size="1.5">
+<import_topology>
+    f.xml </import_topology>
+<ignore>
+    <channel name='x1'>
+ </channel>
+    </ignore>
+</packets>

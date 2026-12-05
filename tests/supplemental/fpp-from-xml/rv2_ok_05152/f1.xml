@@ -1,0 +1,1 @@
+<assembly name="component"><import_component_type>a/CComponentAi.xml</import_component_type><instance name="on" type="U16" namespace="M" base_id="5"/></assembly>

@@ -1,0 +1,8 @@
+<telemetry telemetry_base="٣.٥">
+<channel low_red="&quot;&quot;&#10;" data_type="bool" id="1u" low_yellow="4294967295" comment="a
+b" format_string='%$'><comment> f.xml
+</comment><enum name="external" namespace="every" comment="&#10;">
+<item comment="a&#10;b" value='٣.٥'>
+        string</item>
+</enum></channel>
+</telemetry>

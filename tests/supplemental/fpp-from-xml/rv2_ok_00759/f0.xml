@@ -1,0 +1,15 @@
+<interface name="d16" namespace=":">
+  <comment>x
+
+y</comment>
+  <args>
+  <arg name="module" type="U8" comment="//">
+  </arg>
+  <arg name="Y34" type="::" size="0X1f" pass_by="Value">
+  </arg>
+  <arg name="b42" type="NATIVE_INT_TYPE" comment="xy">
+  </arg>
+  </args>
+  <return type="int">
+  </return>
+  </interface>

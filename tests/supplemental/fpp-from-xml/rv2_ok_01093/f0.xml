@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="d97" kind="passive" namespace="."><commands><command kind="sync" opcode="5" mnemonic="d35" full="assert"><comment>x
+y</comment><args><arg name="a$" type="int" comment="a\b"></arg></args></command></commands><internal_interfaces><internal_interface name="e85" priority="0x10"><comment/><args><arg type="A::" comment=" "></arg></args></internal_interface></internal_interfaces><telemetry><channel id="65535" name="Z38" update="always" format_string="%.*f" low_orange="false"></channel></telemetry></component>

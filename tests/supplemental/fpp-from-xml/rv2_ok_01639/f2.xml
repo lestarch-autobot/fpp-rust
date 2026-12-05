@@ -1,0 +1,2 @@
+<serializable name="a b" namespace=""><comment>a
+b</comment><members><member name="param" type="::"><default>-1</default></member><member type=""></member><member name="queued" type="Fw::Buffer" format="%ls" comment="x&#10;y"><default>&amp;amp;</default></member><member name="red" type="::" format="%ll"></member></members></serializable>

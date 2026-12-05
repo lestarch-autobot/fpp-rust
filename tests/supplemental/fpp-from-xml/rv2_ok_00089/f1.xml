@@ -1,0 +1,1 @@
+<serializable name="a b" namespace="a::b::c::d"><comment>	x</comment><members><member name="warning" type="::" format="%.f" comment="a&#13;b" default="::A"></member><member name="record" type="::A" size="x" format="%5d"></member></members></serializable>

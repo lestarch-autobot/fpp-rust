@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="text" namespace="type::module">
+  <import_serializable_type>x/YSerializableAi.xml</import_serializable_type>
+  <members>
+  <member name="g35" type="unsigned int" format="%ls" comment=".">
+  </member>
+  <member name="g73" type="type" array_size="100" comment="a&#13;&#10;b">
+  </member>
+  <member name="constant" type="NATIVE_INT_TYPE" format="%.2e" comment="#">
+  <default>0x1p3</default>
+  </member>
+  <member name="output" type="I8">
+  </member>
+  </members>
+  </serializable>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="Y53" size="0xFF">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <ignore>
+  <channel name="a.b"/>
+  <channel name="a:b"/>
+  </ignore>
+  </packets>

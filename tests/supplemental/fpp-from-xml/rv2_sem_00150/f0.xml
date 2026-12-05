@@ -1,0 +1,18 @@
+<!-- c -->
+<packets size="-inf" name="&quot;&quot;&quot;" namespace = "topology"> <import_topology>
+    a.xml</import_topology> <packet level = "-1" name='external' id=".5">
+<channel name="match">
+      line1
+
+
+line2
+</channel>
+<channel
+    p:name="pfx"
+    extra="1">
+a/b.xml</channel>
+</packet> <ignore>
+<channel name='a
+b'/>
+string
+</ignore> </packets>

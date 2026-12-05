@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="warning" namespace="M::.::N"><packet name="change" id="10" level="2147483648"><channel name="a."/></packet><packet name="d80" id="+5" level="0x10"><channel name="a.b::c"/><channel name="."/><channel/></packet></packets>

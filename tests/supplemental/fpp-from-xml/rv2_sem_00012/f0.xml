@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name='😀' namespace="machine"><import_topology> x<!-- c -->y</import_topology><import_topology>
+    a
+b</import_topology><packet id='-inf' level="-99999999999999999999" name="@x">
+<channel name="a::::b">a.xml</channel>
+</packet><packet level="inf" name="machine" id="0"> <channel name
+ =
+ "state">
+      <b>y</b></channel> </packet><ignore>
+<channel name='array'>&#x41;</channel>
+</ignore></packets>

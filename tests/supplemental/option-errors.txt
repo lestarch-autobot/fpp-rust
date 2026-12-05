@@ -59,6 +59,9 @@ fpp-from-xml/opt_file_then_option
 fpp-from-xml/opt_unknown_short
 fpp-from-xml/rev_cli_bad_opt
 fpp-from-xml/rev_cli_version
+fpp-from-xml/rv2_tgt_file_opt_bad
+fpp-from-xml/rv2_tgt_file_opt_dashfile
+fpp-from-xml/rv2_tgt_file_opt_version
 fpp-from-xml/unknown_option
 fpp-locate-defs/adv2_dh
 fpp-locate-defs/adv_d_a_d_b

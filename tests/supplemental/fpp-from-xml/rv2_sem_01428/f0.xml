@@ -1,0 +1,12 @@
+<!-- c -->
+<packets namespace='"""' name="ref" size="00"><import_topology>
+    true</import_topology>::<packet level="+-1" name='&quot;q&quot;'>
+<channel name="product">
+      <!-- c --></channel>
+<channel>&#x41;</channel>
+</packet><packet name="product" id="5." level="0x10"> <channel>
+      "q"</channel> </packet><packet level="inf">
+<channel>
+U32</channel>
+</packet></packets>
+<!-- e -->

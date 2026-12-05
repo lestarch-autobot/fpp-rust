@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="request" kind="active" namespace="a::b::c::d"><ports><port name="Y31" data_type="M::type" kind="input" role="Cmd"></port></ports><internal_interfaces><internal_interface name="d39"><comment>line1
+@&lt; line2</comment><args><arg name="e67" type="U32[3]"><comment>
+x
+<!-- c -->
+x
+</comment></arg><arg name="d87" type="::"></arg></args></internal_interface><internal_interface name="Z68" priority="0X1f" full="drop"></internal_interface></internal_interfaces><commands><command opcode="2" mnemonic="get"><args><arg name="reg" type="serial" size="0x10" comment="x&#10;  y&#10;    z" pass_by="value"></arg><arg name="Z3" type="I32"></arg><arg name="cpu" type="BOOL" comment="//"></arg></args></command></commands><parameters><parameter id="0x0" name="param" data_type="const U8&amp;" set_opcode="2147483648" save_opcode="00"><comment>xy</comment></parameter></parameters></component>
