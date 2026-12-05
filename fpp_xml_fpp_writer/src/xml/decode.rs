@@ -4,8 +4,8 @@
 
 use super::charsets::{CHARSETS, Charset};
 use super::java_io::{BufferedReader, Decoder, Step, StreamDecoder};
-use super::multibyte;
 use super::readers::CharReader;
+use super::{iscii91, iso2022cn, multibyte};
 
 /// A character encoding of a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +29,10 @@ pub enum Encoding {
     /// A multi-byte character set of the Java runtime whose decoder keeps no
     /// state between characters, by its place in the tables of `multibyte`
     MultiByte(usize),
+    /// x-ISCII91 of the Java runtime
+    Iscii91,
+    /// ISO-2022-CN of the Java runtime
+    Iso2022Cn,
     /// US-ASCII, read by Xerces: a byte above 0x7F is an error
     Ascii,
     /// US-ASCII, read by the Java runtime: a byte above 0x7F is U+FFFD
@@ -80,7 +84,13 @@ impl Encoding {
                 .iter()
                 .find(|charset| charset.names.contains(&name))
                 .map(Encoding::SingleByte)
-                .or_else(|| multibyte::find(name).map(Encoding::MultiByte)),
+                .or_else(|| multibyte::find(name).map(Encoding::MultiByte))
+                .or_else(|| iscii91::DATA.has_name(name).then_some(Encoding::Iscii91))
+                .or_else(|| {
+                    iso2022cn::DATA
+                        .has_name(name)
+                        .then_some(Encoding::Iso2022Cn)
+                }),
         }
     }
 
@@ -119,6 +129,8 @@ impl Encoding {
             Encoding::Cesu8 => java(Box::new(Cesu8Decoder)),
             Encoding::Latin1 => java(Box::new(Latin1Decoder)),
             Encoding::SingleByte(charset) => java(Box::new(SingleByteDecoder::new(charset))),
+            Encoding::Iso2022Cn => java(Box::new(iso2022cn::Iso2022CnDecoder::new())),
+            Encoding::Iscii91 => java(Box::new(iscii91::Iscii91Decoder::new())),
             Encoding::MultiByte(place) => java(Box::new(multibyte::Charset::at(place).decoder())),
         }
     }

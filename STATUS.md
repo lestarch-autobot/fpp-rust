@@ -494,7 +494,7 @@ byte-identically (`scripts/differential-corpus.py --xml <dir>`).
 
 Of the 6032 supplemental tests of the tool (expected output from the Scala
 tool; the 1327 `rev_*`, the 2102 `rv2_*` and the 1949 `rv3_*` tests are the
-inputs of the three external adversarial reviews), 440 do not pass:
+inputs of the three external adversarial reviews), 419 do not pass:
 
 - The reference crashes with a JVM stack trace (418 tests, listed in
   `conformance/jvm-stack-traces.txt`). By decision of the program the frames
@@ -519,52 +519,50 @@ inputs of the three external adversarial reviews), 440 do not pass:
   - an imported dictionary whose path has only separators (`/`, `//`):
     `java.util.NoSuchElementException: head of empty list` (`rev_imp_02`,
     `rev_imp_03`).
-- Charsets (16 tests: `rev_enc_ascii_011`, `rev_enc_ascii_063`,
-  `rv2_tgt_sb_x-ISCII91_*`, `mb_ISO_2022_CN_*`, `mb_x_ISCII91_*`). The
-  reference reads every charset of its JVM. The reader has UTF-8, CESU-8,
-  UTF-16 and UCS-2, UTF-32 and UCS-4, the 104 single-byte charsets
-  (US-ASCII, ISO-8859, windows-125x, KOI8, the IBM and Mac code pages, the
-  EBCDIC code pages; `xml/charsets.rs`) and 53 multi-byte charsets
-  (Shift_JIS, windows-31j, EUC-JP, GBK, GB2312, GB18030, Big5, Big5-HKSCS,
-  EUC-KR, EUC-TW, Johab, JIS X 0208 and 0212, ISO-2022-JP, ISO-2022-JP-2,
-  ISO-2022-KR, the multi-byte IBM and windows code pages, the EBCDIC ones
-  with shifts included; `xml/multibyte.bin`, 1.3 MB), with their aliases.
-  Both tables are generated from the Java runtime of the reference
-  (`tools/Charsets.java`, `tools/Multibyte.java`), and CI regenerates and
-  compares them (`scripts/check-charsets.sh`). The multi-byte generator
-  probes the decoder of the runtime into a trie for each state of the
-  decoder and then requires that the tries decode random input (20,000
-  byte strings for each charset, 300,000 if it has states) as the runtime
-  does, malformed and unmappable sequences included; a charset that does not
-  meet that has no table. `scripts/differential-xml-charsets.py` compares
-  the tools on documents in each charset, with the characters anywhere in
-  the buffers of the decoder and of the scanner: 5,280 documents (seeds 1
-  to 3) in the 44 charsets it names that have a table, no difference; 138
-  of its documents are the `mb_*` tests. Not read, and rejected with
-  `java.io.UnsupportedEncodingException: <name>` (the error of the reference
-  for a charset that Java does not have), are the five charsets that have
-  no table:
-  - ISO-2022-CN, x-ISO-2022-CN-CNS, x-ISO-2022-CN-GB: the decoder of the
-    runtime depends on how its input is cut (a shift followed by a malformed
-    escape sequence in one call is read again in the state after the
-    shift);
-  - x-ISCII91: the decoder holds a character back until it has seen the
-    next;
-  - x-JISAutoDetect: the decoder guesses the charset from the input.
 - `rv3_min_stackoverflow_4500_channels`: on a component with about 4,100
   or more telemetry channels the reference overflows the JVM stack
   (`java.lang.StackOverflowError`, status 1, no output); fpp-rust translates
   the file. The limit depends on the stack size of the JVM.
-- `rv3_dirlist_0` to `_4`: a directory as input, whose listing Java orders
-  with the collator of the locale (see below).
+
+Charsets. The reference reads every charset of its JVM. The reader has
+UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, the 104 single-byte
+charsets (US-ASCII, ISO-8859, windows-125x, KOI8, the IBM and Mac code
+pages, the EBCDIC code pages; `xml/charsets.rs`), 53 multi-byte charsets
+(Shift_JIS, windows-31j, EUC-JP, GBK, GB2312, GB18030, Big5, Big5-HKSCS,
+EUC-KR, EUC-TW, Johab, JIS X 0208 and 0212, ISO-2022-JP, ISO-2022-JP-2,
+ISO-2022-KR, the multi-byte IBM and windows code pages, the EBCDIC ones with
+shifts included; `xml/multibyte.bin`, 1.3 MB), and ports of the decoders of
+x-ISCII91 (it holds a character back until it has seen the next) and of
+ISO-2022-CN, x-ISO-2022-CN-CNS and x-ISO-2022-CN-GB (a malformed escape
+sequence changes its state), with their aliases. All tables are generated
+from the Java runtime of the reference (`tools/Charsets.java`,
+`tools/Multibyte.java`, `tools/Ported.java`), and CI regenerates and
+compares them (`scripts/check-charsets.sh`). The multi-byte generator probes
+the decoder of the runtime into a trie for each state of the decoder and
+then requires that the tries decode random input (20,000 byte strings for
+each charset, 300,000 if it has states) as the runtime does, malformed and
+unmappable sequences included; a charset that does not meet that has no
+table. The ports replay 2,000 byte strings each that the runtime decoded.
+`scripts/differential-xml-charsets.py` compares the tools on documents in 46
+charset names, with characters, escape sequences and arbitrary bytes
+anywhere in the buffers of the decoder and of the scanner (2,760 documents
+at seed 6: no difference); 138 of its documents are the `mb_*` tests. Not
+read, and rejected with `java.io.UnsupportedEncodingException: <name>` (the
+error of the reference for a charset that Java does not have), is
+x-JISAutoDetect, whose decoder guesses the charset from the input; no test
+uses it.
 
 Matched behavior of the reference that looks wrong:
 
 - Several files are translated last to first.
 - A directory as a file is read as its listing (what Java reads from a
   `file:` URL of a directory), so the error is about the first file name.
-  The listing is in byte order here; Java orders it with the collator of the
-  locale.
+  Java orders the listing with the collator of the locale; here it is the
+  collator of the root locale and of English (`collator.rs`, a port of
+  `RuleBasedCollator.compare` with the collation elements generated from the
+  runtime, checked in CI by `scripts/check-charsets.sh`), whatever the
+  locale. Names that the collator does not tell apart are in byte order (in
+  the reference: the order in which the system lists them).
 - The limits of the JDK apply: element depth 100, name length 1000, 200
   attributes per element.
 - `%%d` and other formats with `%%` next to a conversion are not translated
