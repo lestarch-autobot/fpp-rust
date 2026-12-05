@@ -25,6 +25,12 @@ pub enum ToolError {
         /// The message
         message: String,
     },
+    /// The reference ends here with an uncaught Java exception, given by its
+    /// class and message. The tool reports the first line of the Java
+    /// runtime, `Exception in thread "main" <class>: <message>`, and not the
+    /// stack trace that follows it (frames of the JVM and line numbers of
+    /// the Scala sources); the exit status is 1 in both.
+    UncaughtException(String),
     /// The tool, or the requested mode of the tool, is not implemented yet.
     NotImplemented(&'static str),
 }
@@ -73,6 +79,9 @@ impl Tool {
             (None, Err(ToolError::Message(message))) => message,
             (None, Err(ToolError::Xml { file, message })) => {
                 return Some(format!("{}\nfile: {file}\nerror: {message}\n", self.name));
+            }
+            (None, Err(ToolError::UncaughtException(exception))) => {
+                return Some(format!("Exception in thread \"main\" {exception}\n"));
             }
             (None, Err(ToolError::NotImplemented(what))) => {
                 format!("{what} is not implemented yet in fpp-rust")

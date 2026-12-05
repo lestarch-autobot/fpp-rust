@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:5.25
+dictionary constant k = Arr
+                        ^
+error: symbol Arr is not defined
+note: looking for a constant here

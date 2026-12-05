@@ -1,0 +1,10 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.21
+  sync command K(a: Fw.Success)
+                    ^
+error: type of command parameter is not displayable
+
+[ local path prefix ]/prelude.fpp:89.3
+  type Success
+  ^
+Type is defined here

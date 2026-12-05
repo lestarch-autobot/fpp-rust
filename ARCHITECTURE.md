@@ -267,7 +267,9 @@ libraries behind the Scala writer, not just the encoder:
   `symbols`, `entries`); `writer` ports `DictionaryJsonWriter.scala` and the
   duplicate-file check of `ComputeGeneratedFiles`.
 - `json` is the Circe document model: objects keep insertion order,
-  `deep_merge` is Circe's, and `print` is `Printer.spaces2`.
+  `deep_merge` is Circe's, and `write` is `Printer.spaces2` (the layout of
+  Circe, so it does not go through `fpp_codegen`). It streams to the file,
+  and an array that repeats one value is held as the value and a count.
 - `number` prints doubles as `java.lang.Double.toString` does (JDK 19 and
   later): the shortest decimal that rounds to the double, the closest one if
   there are several. Its unit test holds a table computed by a JVM.
@@ -279,6 +281,11 @@ libraries behind the Scala writer, not just the encoder:
   CHAMP `HashSet` and of `Set1`..`Set4` (used where the reference builds a
   small set or map directly); `json_hash` ports the Circe `Json` hash codes.
   Their unit tests hold values computed with the reference jar.
+- `fpp_layout_writer::java_files` ports the behavior of
+  `java.nio.file.Files.createDirectories` and `java.io.File.listFiles` that
+  decides what `fpp-to-layout` creates and which uncaught exception the
+  reference ends with (`ToolError::UncaughtException`: the first line of the
+  report of the JVM, without the stack trace).
 - Invariant: the generators (`fpp_dict_writer`, `fpp_layout_writer`) run only
   after `tool::check` saw no error, so they index the maps of the analysis
   directly and panic if a fact the checks establish is broken, where the

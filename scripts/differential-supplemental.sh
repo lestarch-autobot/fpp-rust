@@ -13,7 +13,9 @@
 #
 # A test that differs fails the run unless conformance/known-failures.txt
 # lists it; those differences (known deviations, see STATUS.md) are only
-# reported.
+# reported. A test that writes outside of its directory (-d /dev/null,
+# -d a/../..) cannot be run live (differential.sh refuses, status 2); it
+# is counted apart and compared with the checked-in output only.
 # ----------------------------------------------------------------------
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,6 +24,7 @@ known_failures=$root/conformance/known-failures.txt
 test $# -gt 0 || set -- fpp-to-dict fpp-to-layout
 
 identical=0
+skipped=0
 known=0
 failed=0
 for tool in "$@"
@@ -35,9 +38,15 @@ do
     args=$(cat "$dir/args" 2> /dev/null)
     stdin=/dev/null
     if test -f "$dir/stdin"; then stdin=$dir/stdin; fi
-    if (cd "$work" && eval "\"$root/scripts/differential.sh\" $tool $args" < "$stdin" > "$work.log" 2>&1)
+    (cd "$work" && eval "\"$root/scripts/differential.sh\" $tool $args" < "$stdin" > "$work.log" 2>&1)
+    status=$?
+    if test $status -eq 0
     then
       identical=$((identical + 1))
+    elif test $status -eq 2 && grep -q 'the files written there cannot be compared$' "$work.log"
+    then
+      skipped=$((skipped + 1))
+      echo "NOT RUN (writes outside of its directory): $name"
     elif grep -q -x "supplemental/$name" "$known_failures"
     then
       known=$((known + 1))
@@ -51,5 +60,5 @@ do
   done
 done
 
-echo "$identical identical, $known different and known failures, $failed different"
+echo "$identical identical, $known different and known failures, $failed different, $skipped not run"
 test $failed -eq 0

@@ -42,7 +42,7 @@ impl DictionaryJsonEncoder<'_> {
         let members = value.anon_struct.members.iter().map(|(name, v)| {
             let json = self.value_as_json(v);
             let json = match struct_type.sizes.get(name) {
-                Some(size) => Json::Array(vec![json; *size as usize]),
+                Some(size) => Json::Repeat(Box::new(json), *size as usize),
                 None => json,
             };
             (name.clone(), json)

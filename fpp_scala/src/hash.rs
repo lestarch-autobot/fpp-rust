@@ -46,27 +46,39 @@ pub fn string_hash(s: &str) -> i32 {
 /// The hash of an indexed sequence (`MurmurHash3.indexedSeqHash` with the
 /// sequence seed), given the hashes of its elements.
 pub fn indexed_seq_hash(hashes: &[i32]) -> i32 {
+    indexed_seq_hash_of(hashes.iter().copied())
+}
+
+/// [`indexed_seq_hash`] of the hashes that an iterator yields, for a
+/// sequence that is too long to hold in memory.
+pub fn indexed_seq_hash_of(mut hashes: impl Iterator<Item = i32>) -> i32 {
     let seed = string_hash("Seq");
-    match hashes {
-        [] => finalize_hash(seed, 0),
-        [only] => finalize_hash(mix(seed, *only), 1),
-        [initial, second, rest @ ..] => {
-            let h0 = mix(seed, *initial);
-            let range_diff = second.wrapping_sub(*initial);
-            let mut h = h0;
-            let mut prev = *second;
-            for (i, hash) in rest.iter().enumerate() {
-                h = mix(h, prev);
-                if range_diff != hash.wrapping_sub(prev) || range_diff == 0 {
-                    h = rest[i..].iter().fold(h, |h, hash| mix(h, *hash));
-                    return finalize_hash(h, hashes.len() as i32);
-                }
-                prev = *hash;
+    let Some(initial) = hashes.next() else {
+        return finalize_hash(seed, 0);
+    };
+    let h0 = mix(seed, initial);
+    let Some(second) = hashes.next() else {
+        return finalize_hash(h0, 1);
+    };
+    let range_diff = second.wrapping_sub(initial);
+    let mut h = h0;
+    let mut prev = second;
+    let mut length = 2i32;
+    while let Some(hash) = hashes.next() {
+        h = mix(h, prev);
+        length = length.wrapping_add(1);
+        if range_diff != hash.wrapping_sub(prev) || range_diff == 0 {
+            h = mix(h, hash);
+            for hash in hashes {
+                h = mix(h, hash);
+                length = length.wrapping_add(1);
             }
-            // The hashes form an arithmetic progression: hash it as a range
-            avalanche(mix(mix(h0, range_diff), prev))
+            return finalize_hash(h, length);
         }
+        prev = hash;
     }
+    // The hashes form an arithmetic progression: hash it as a range
+    avalanche(mix(mix(h0, range_diff), prev))
 }
 
 /// The hash of a map (`MurmurHash3.mapHash`), given the hashes of the keys

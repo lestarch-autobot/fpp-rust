@@ -14,6 +14,7 @@
 //! of the generator rely on it and panic if it is broken, like the reference,
 //! which throws an internal error at the same points.
 
+mod java_files;
 mod layout;
 
 pub use layout::{LayoutError, write_layouts};

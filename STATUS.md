@@ -159,18 +159,69 @@ Notes on the numbers:
     which the reference orders by the order in which it finds the uses and
     `fpp-to-dict` by the order of the definitions; no input with such a
     collision is known (the hash covers the node identifiers).
-  - Where the reference dies with an uncaught Java exception and its stack
-    trace because a layout directory cannot be created, `fpp-to-layout`
-    prints `error: cannot open file <path>`. Both exit with status 1 and
-    write nothing. A stack trace names JVM internals and line numbers of the
-    Scala sources, so it is not reproduced. The cases: a regular file has the
-    name of a layout directory (`java.nio.file.FileAlreadyExistsException`);
-    the output directory of `-d` is a regular file (the same exception); the
-    output directory is not writable (`java.nio.file.AccessDeniedException`).
+  - Where the reference dies with an uncaught Java exception because of the
+    file system, `fpp-to-layout` prints the first line of the report of the
+    JVM, `Exception in thread "main" <exception class>: <message>`, and exits
+    with status 1 after the same effects on the file system. The lines of the
+    stack trace that follow in the reference name JVM internals and line
+    numbers of the Scala sources and are not reproduced (program decision),
+    so the standard error of these cases differs after its first line. The
+    cases (`fpp_layout_writer/src/java_files.rs` ports the parts of
+    `java.nio.file.Files.createDirectories` and `java.io.File` that decide
+    them):
+    - an existing layout directory cannot be listed
+      (`java.lang.NullPointerException`: `File.listFiles` returns null);
+    - a regular file or a dangling symbolic link has the name of a layout
+      directory (`java.nio.file.FileAlreadyExistsException`,
+      `r3_lay_layout_is_file`, `r3_lay_dangling`);
+    - the output directory of `-d` is or is below something that is not a
+      directory, e.g. a regular file or `/dev/null`
+      (`java.nio.file.FileSystemException: <path>: Not a directory`,
+      `r3_lay_dir_is_file`, `r3_lay_dir_below_file`, `r3_lay_dir_dev_null`);
+    - the output directory cannot be created or written to
+      (`java.nio.file.AccessDeniedException`, or
+      `java.nio.file.NoSuchFileException` below `/proc`).
+
+    The supplemental tests named above compare the whole standard error and
+    so are known failures (`conformance/known-failures.txt`); status, first line and
+    files are compared by unit tests of `fpp_layout_writer` and were compared
+    with the reference by hand, also for the cases that need permission bits
+    (which Git cannot store). The text of the message of an operating system
+    error is the one of Linux.
+  - The reference deletes the old files of `<dir>/<name>Layout` (string
+    concatenation) and writes to `Paths.get(dir, name + "Layout")`. The two
+    differ for `-d ""`, where the deleted directory is `/<name>Layout` and
+    the stale files of `./<name>Layout` stay (`r3_lay_empty_d`). Directories
+    are created along the normalized path, files are opened through the path
+    as given: with `-d missing/../q` the reference creates `q/<name>Layout`
+    and writes no file (`r3_lay_dotdot`). Both are reproduced.
   - A graph file that cannot be written is skipped silently by both. A layout
     directory that is a symbolic link to a directory is replaced by a real
     directory after the files of its target are deleted, as in the reference
-    (`rereview_symlink`).
+    (`rereview_symlink`, `r3_lay_symchain`).
+  - Two connection graphs whose names differ only in case (`CON`, `con`)
+    are two files on a case-sensitive file system and one file, written
+    twice, elsewhere, in both implementations. The input of the third review
+    for it (`lay_collide`) ships without the graph `con`, because a
+    checkout on macOS cannot hold both expected files.
+  - A struct member array with a huge size (`x: [400000000] U8`, used by a
+    dictionary entry): the reference builds the list of the element values
+    and dies with `java.lang.OutOfMemoryError: Java heap space` and status 1
+    at a size that depends on the heap of the JVM. `fpp-to-dict` keeps one
+    element and a count and streams the dictionary to the file, so it writes
+    the dictionary that the reference would write with enough memory, in
+    constant space, with status 0.
+  - `type T = string size true` (or a string) as an alias definition: the
+    reference dies with `internal error: cannot convert value true to type
+    Integer` and a stack trace; the shared analysis reports `cannot convert
+    bool to a numeric type` at the expression, also with status 1
+    (`r3_strsize_alias_*`, `r3_pan_strsize`; outside of this unit, known
+    failures).
+- `scripts/differential-generated.sh` compares `fpp-to-dict` and
+  `fpp-to-layout` with the reference on seeded generated models: seeds 1 to
+  20 on every pull request (linux-x86_64), and a new range of 40 seeds on
+  every scheduled run of the workflow `differential-generated.yml` on Linux
+  x86_64, Linux aarch64 and macOS. The run prints its seeds.
 - A broken invariant of the analysis in a generator is a Rust panic, which
   the tool layer reports as the reference reports its `InternalError`: the
   tool name, `internal error: <cause>`, and status 1 (`fpp/src/lib.rs`). The

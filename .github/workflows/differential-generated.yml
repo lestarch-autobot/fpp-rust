@@ -1,0 +1,57 @@
+# Exploration with generated models: every scheduled run compares
+# fpp-to-dict and fpp-to-layout with the reference tools on a range of
+# seeds that no earlier run used. The range is derived from the run number
+# and printed, so a difference is reproduced with
+# `scripts/differential-generated.sh <seeds> <first seed>`.
+# Pull requests run the fixed seeds 1 to 20 (ci.yml).
+name: Differential (generated models)
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: Number of seeds
+        default: '40'
+      first:
+        description: First seed (default: derived from the run number)
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  generated:
+    name: Generated models (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest }
+          - { name: linux-aarch64, os: ubuntu-24.04-arm }
+          - { name: macos, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the tools
+        run: cargo build --release -p fpp
+      - name: Fetch the reference tools
+        run: scripts/fetch-reference.sh
+      - name: Compare the dictionaries and layouts of generated models
+        env:
+          SEEDS: ${{ inputs.seeds || '40' }}
+          FIRST: ${{ inputs.first }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # Seeds 1 to 20 belong to the pull requests; run N takes the
+          # N-th range of 40 seeds after them
+          first=${FIRST:-$((21 + (RUN_NUMBER - 1) * 40))}
+          scripts/differential-generated.sh "$SEEDS" "$first"

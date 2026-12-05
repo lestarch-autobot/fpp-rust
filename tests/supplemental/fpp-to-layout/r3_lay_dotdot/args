@@ -1,0 +1,1 @@
+-d ./nonexist/../q/ -i prelude.fpp model.fpp

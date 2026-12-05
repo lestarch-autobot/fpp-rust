@@ -1,0 +1,15 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:5.12
+  param p: Arr
+           ^
+error: type of parameter is not displayable
+
+[ local path prefix ]/model.fpp:2.17
+array Arr = [2] A
+                ^
+because this type is not displayable
+
+[ local path prefix ]/model.fpp:1.1
+type A
+^
+Type is defined here
