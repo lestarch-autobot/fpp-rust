@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:8.1
+}
+^
+error: topology member expected

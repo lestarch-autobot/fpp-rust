@@ -277,15 +277,20 @@ impl QualIdent {
     }
 }
 
-/// The span from the start of `first` to the end of `last`
+/// The span from the start of `first` to the end of `last`, included and
+/// expanded where `first` is
 fn span_through(first: fpp_core::Span, last: fpp_core::Span) -> fpp_core::Span {
     let start = first.start().pos();
-    fpp_core::Span::new(
+    let span = fpp_core::Span::new(
         first.file(),
         start,
         last.end().pos() - start,
         first.including_span(),
-    )
+    );
+    match first.expanding_span() {
+        Some(expanding) => span.expanded_at(expanding),
+        None => span,
+    }
 }
 
 /// A qualified identifier represented as a list of identifier nodes

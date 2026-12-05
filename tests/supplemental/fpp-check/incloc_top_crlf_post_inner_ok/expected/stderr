@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.inc:2.1
+y
+^
+  included at [ local path prefix ]/model.fpp:4.11
+error: unexpected token

@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/a.inc:1.16
+constant x = M.N.b + k
+               ^
+  included at [ local path prefix ]/model.fpp:7.11
+  expanded at [ local path prefix ]/model.fpp:10.3
+error: symbol N is not defined
+note: looking for a constant here

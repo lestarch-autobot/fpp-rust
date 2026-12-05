@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/b.inc:1.14
+constant k = undefined + 1
+             ^
+  included at [ local path prefix ]/a.inc:3.9
+  included at [ local path prefix ]/model.fpp:1.9
+error: symbol undefined is not defined
+note: looking for a constant here
