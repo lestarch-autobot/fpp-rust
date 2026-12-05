@@ -4081,6 +4081,7 @@ supplemental/fpp-to-cpp/constants_misc
 supplemental/fpp-to-cpp/duplicate_file_across_modules
 supplemental/fpp-to-cpp/enum_misc
 supplemental/fpp-to-cpp/error_writes_nothing
+supplemental/fpp-to-cpp/fprime_enum_name_shadow
 supplemental/fpp-to-cpp/help
 supplemental/fpp-to-cpp/missing_file
 supplemental/fpp-to-cpp/nothing_to_generate
