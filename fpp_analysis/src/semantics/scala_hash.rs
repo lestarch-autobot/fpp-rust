@@ -16,6 +16,8 @@ use fpp_scala::hash::{
 };
 
 use crate::Analysis;
+use std::collections::HashMap;
+
 use crate::semantics::AnonArrayValue;
 use crate::semantics::command::{Command, NonParamKind, ParamKind};
 use crate::semantics::component::{Component, PortMatching};
@@ -98,30 +100,63 @@ fn id_map<'a, V: 'a>(
 impl Analysis {
     /// The hash of a `Dictionary.TlmChannelEntry`
     pub fn tlm_channel_entry_scala_hash(&self, entry: &TlmChannelEntry) -> i32 {
-        product_hash(
-            "TlmChannelEntry",
-            &[
-                self.component_instance_scala_hash(&entry.instance),
-                self.tlm_channel_hash(&entry.tlm_channel),
-            ],
-        )
+        self.tlm_channel_entry_scala_hashes(&[entry])[0]
+    }
+
+    /// The hashes of some `Dictionary.TlmChannelEntry`s, in their order.
+    ///
+    /// The hash of an entry holds the hash of its instance, which holds the
+    /// hash of its whole component: each is computed once for all entries.
+    pub fn tlm_channel_entry_scala_hashes(&self, entries: &[&TlmChannelEntry]) -> Vec<i32> {
+        let mut components: HashMap<&Symbol, i32> = HashMap::new();
+        let mut instances: HashMap<fpp_core::Node, i32> = HashMap::new();
+        entries
+            .iter()
+            .map(|entry| {
+                let instance = &entry.instance;
+                let instance_hash = *instances.entry(instance.node.node_id).or_insert_with(|| {
+                    let component =
+                        *components
+                            .entry(&instance.component_symbol)
+                            .or_insert_with(|| {
+                                self.component_hash(&self.component_map[&instance.component_symbol])
+                            });
+                    Self::component_instance_hash(instance, component)
+                });
+                product_hash(
+                    "TlmChannelEntry",
+                    &[instance_hash, self.tlm_channel_hash(&entry.tlm_channel)],
+                )
+            })
+            .collect()
     }
 
     /// The hash of a `ComponentInstance`
     pub fn component_instance_scala_hash(&self, instance: &ComponentInstance) -> i32 {
         let component = &self.component_map[&instance.component_symbol];
+        Self::component_instance_hash(instance, self.component_hash(component))
+    }
+
+    /// The hash of a `ComponentInstance` whose component has the hash
+    /// `component`
+    fn component_instance_hash(instance: &ComponentInstance, component: i32) -> i32 {
+        // A qualified name has a base name; an empty name hashes as the
+        // empty string, as `split` gives one part for any string
         let names: Vec<i32> = instance
             .qualified_name
             .split('.')
             .map(string_hash)
             .collect();
-        let (base, qualifier) = names.split_last().expect("a name has a base");
+        let (base, qualifier) = match names.split_last() {
+            Some((base, qualifier)) => (*base, qualifier),
+            None => (string_hash(""), &[][..]),
+        };
         product_hash(
             "ComponentInstance",
             &[
                 annotated_node(&*instance.node),
-                product_hash("Qualified", &[list_hash(qualifier), *base]),
-                self.component_hash(component),
+                product_hash("Qualified", &[list_hash(qualifier), base]),
+                component,
                 big_int_scala_hash(&instance.base_id),
                 big_int_scala_hash(&instance.max_id),
                 option(instance.file.as_ref(), |file| string_hash(file)),

@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/m.fpp:93.3
+  choice Jx29 { if g enter Jx28 else enter Init }
+  ^
+error: encountered a choice cycle:
+  choice transition at [ local path prefix ]/m.fpp:93.22 to choice Jx28
+  choice transition at [ local path prefix ]/m.fpp:84.38 to choice Jx29

@@ -1,0 +1,164 @@
+@ pre
+def constant
+  ident a
+  expr dot
+    expr struct
+      struct member
+        ident x
+        literal int 1
+      struct member
+        ident y
+        expr array
+          literal int 1
+          literal int 2
+      struct member
+        ident z
+        expr struct
+          struct member
+            ident q
+            literal string s
+    ident x
+@< post
+spec loc
+  kind constant
+  symbol qual ident b
+  file b.fpp
+spec loc
+  kind instance
+  symbol qual ident M.i
+  file c.fpp
+def abs type
+  ident T
+def alias type
+  ident U
+  type name qual ident M.N.T
+def module
+  ident M
+  def component instance
+    ident i
+    component qual ident C
+    base id literal int 0x100
+    queue size literal int 10
+    stack size literal int 1
+    priority literal int 2
+    cpu literal int 3
+    spec init
+      phase literal int 1
+      code code
+def constant
+  ident b
+  ident a
+def component
+  kind passive
+  ident C
+  spec port instance general
+    kind sync input
+    ident p
+    array size ident b
+  spec port instance general
+    kind output
+    ident q
+    port type qual ident P
+    priority literal int 3
+  spec internal port
+    ident ip
+    formal param
+      kind value
+      ident a
+      type name U8
+    priority literal int 1
+    queue full assert
+  spec port matching
+    ident q
+    ident p
+  spec tlm channel
+    ident t
+    type name U32
+    id literal int 1
+    update on change
+    format {}
+    low limit
+      red
+      literal int 1
+    low limit
+      orange
+      literal int 2
+    high limit
+      yellow
+      literal int 3
+  spec param
+    ident pp
+    type name F32
+    default literal float 1.0
+    id literal int 2
+    set opcode literal int 3
+    save opcode literal int 4
+  external spec param
+    ident e
+    type name U8
+  spec record
+    ident r
+    type name U32 array
+    id literal int 1
+  spec container
+    ident c
+    id literal int 2
+    default priority literal int 3
+  spec state machine instance
+    ident m
+    state machine qual ident S
+    priority literal int 1
+    queue full drop
+def port
+  ident P
+  formal param
+    kind ref
+    ident a
+    type name U32
+  formal param
+    kind value
+    ident b
+    type name string
+  return type name U32
+def interface
+  ident I
+  spec port instance general
+    kind sync input
+    ident p
+    port type qual ident P
+  spec interface import
+    qual ident J
+def interface
+  ident J
+def topology
+  ident T
+  spec interface instance
+    qual ident U
+  spec interface instance
+    qual ident M.i
+  spec top port
+    ident x
+    qual ident M.i.p
+  spec connection graph pattern
+    kind command
+    source qual ident M.i
+  spec connection graph pattern
+    kind health
+    source qual ident M.i
+    target qual ident M.i
+  spec tlm packet set
+    ident P
+    members
+      spec tlm packet
+        ident A
+        id literal int 1
+        group literal int 2
+        tlm channel identifier
+          qual ident M.i.t
+    omitted
+      qual ident M.i.t
+def topology
+  ident U
+dictionary def constant
+  ident dc
+  literal int 1

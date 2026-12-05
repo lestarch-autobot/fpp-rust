@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/e2.fpp:1.40
+state machine S { state X { on s enter } }
+                                       ^
+error: identifier expected

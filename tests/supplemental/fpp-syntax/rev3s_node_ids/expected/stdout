@@ -1,0 +1,116 @@
+def module
+  ident M
+  def constant
+    ident a
+    expr binop
+      literal int 1
+      binop +
+      expr binop
+        literal int 2
+        binop *
+        expr paren
+          expr binop
+            literal int 3
+            binop -
+            expr unop
+              unop -
+              literal int 4
+  def enum
+    ident E
+    def enum constant
+      ident X
+    def enum constant
+      ident Y
+      literal int 2
+  def constant
+    ident c
+    expr array
+      literal int 1
+      literal int 2
+      literal int 3
+  def struct
+    ident A2
+    struct type member
+      ident x
+      type name qual ident M.E
+    struct type member
+      ident y
+      array size literal int 3
+      type name U8
+def component
+  kind active
+  ident C
+  spec event
+    ident Ev
+    formal param
+      kind value
+      ident x
+      type name U32
+    severity warning low
+    format {}
+  spec command
+    kind async
+    name ident K
+    formal param
+      kind value
+      ident a
+      type name U32
+    formal param
+      kind value
+      ident b
+      type name string
+        size literal int 3
+    opcode literal int 0x10
+  spec event
+    ident Ev
+    formal param
+      kind value
+      ident x
+      type name U32
+    severity warning low
+    format {}
+def topology
+  ident T
+  spec interface instance
+    qual ident i
+  spec connection graph direct
+    ident G
+    connection
+      from port qual ident i.a
+      index literal int 0
+      to port qual ident i.b
+      index literal int 1
+    unmatched connection
+      from port qual ident i.c
+      to port qual ident i.d
+def state machine
+  ident S
+  def enum
+    ident State
+    type name U8
+    @ The uninitialized state
+    def enum constant
+      ident __FPRIME_UNINITIALIZED
+    def enum constant
+      ident X_Y
+  def signal
+    ident s
+  def action
+    ident a
+  spec initial
+    action ident a
+    target qual ident X
+  def state
+    ident X
+    spec state transition
+      signal ident s
+      guard ident g
+      action ident a
+      action ident a
+      target qual ident X
+    def state
+      ident Y
+    spec initial
+      target qual ident Y
+  def guard
+    ident g

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:2489.5
+    iAa.outf_x -> iBBBB.inXx
+    ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/m.fpp:103.3
+  match outf_x with inXx
+  ^

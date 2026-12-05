@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:161.5
+    iBBAa.outBBAa[1] -> ipp.inrr
+    ^
+error: duplicate connection at output port 1
+previous occurrence is here:
+[ local path prefix ]/m.fpp:166.5
+    iBBAa.outBBAa[1] -> iBBBB.inrr
+    ^

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:15.3
+  output port outBBAa: [2] Ports.P
+  ^
+error: too many ports connected here (found 3, max is 2)
+for this component instance:
+[ local path prefix ]/m.fpp:25.1
+instance iAaAa: Q base id 5000
+^

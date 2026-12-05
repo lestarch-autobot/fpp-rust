@@ -41,7 +41,9 @@ impl TlmChannel {
         node: &SpecTlmChannel,
     ) -> SemanticResult<TlmChannel> {
         let channel_type = a
-            .get_finalized_type(node.type_name.node_id)
+            .type_map
+            .get(&node.type_name.node_id)
+            .cloned()
             .expect("FinalizeTypeDefs finalized the type of the node");
         let update = node.update.clone().unwrap_or(TlmChannelUpdate::Always);
         // An invalid format string is reported, and the channel has no format

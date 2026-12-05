@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/m.fpp:1.1
+constant Kgg = Kj0
+^
+error: encountered a use-def cycle:
+  use Kj0 at [ local path prefix ]/m.fpp:1.16 refers to definition Kj0 at [ local path prefix ]/m.fpp:2.1
+  use Kgg at [ local path prefix ]/m.fpp:2.16 refers to definition Kgg at [ local path prefix ]/m.fpp:1.1

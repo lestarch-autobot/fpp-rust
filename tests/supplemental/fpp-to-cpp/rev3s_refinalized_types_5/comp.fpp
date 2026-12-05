@@ -1,0 +1,8 @@
+passive component C {
+  telemetry port tlmOut
+  time get port timeGetOut
+  telemetry Ch0: T2 id 0
+  telemetry Ch1: T0 id 1
+  telemetry Ch2: T1 id 2
+  telemetry Ch3: T3 id 3
+}

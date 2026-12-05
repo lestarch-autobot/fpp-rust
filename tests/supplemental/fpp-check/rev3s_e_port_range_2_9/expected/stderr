@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:41.19
+    iAaAa.outBBAa[3] -> iDq.inq[2]
+                  ^
+error: invalid port number 3 for port iAaAa.outBBAa (max is 1)
+port instance is specified here:
+[ local path prefix ]/m.fpp:15.3
+  output port outBBAa: [2] Ports.P
+  ^

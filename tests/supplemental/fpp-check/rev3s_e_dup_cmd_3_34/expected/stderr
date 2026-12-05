@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:62.3
+  async command XALPHA_PRM_SAVE opcode 1059
+  ^
+error: duplicate command name XALPHA_PRM_SAVE
+previous occurrence is here:
+[ local path prefix ]/m.fpp:30.3
+  param Xalpha: U32 id 59 set opcode 118 save opcode 119
+  ^

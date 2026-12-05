@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:28.3
+  choice Jf_x { if g enter Sn else enter SAa }
+  ^
+error: choice Jf_x is unreachable
