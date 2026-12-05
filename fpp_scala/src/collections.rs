@@ -100,6 +100,15 @@ impl<T: PartialEq> Collection<T> {
     /// stays hashed however few elements remain.
     pub fn filter(&mut self, keep: impl Fn(&T) -> bool) {
         self.elements.retain(|(_, element)| keep(element));
+        self.index_by_hash();
+    }
+
+    /// Rebuild the index of the elements by hash after their places changed
+    fn index_by_hash(&mut self) {
+        self.by_hash.clear();
+        for (i, (hash, _)) in self.elements.iter().enumerate() {
+            self.by_hash.entry(*hash).or_default().push(i);
+        }
     }
 
     /// Add the elements of the set `other`: `++`, `concat` or `union`
@@ -175,11 +184,8 @@ impl<T: PartialEq> Collection<T> {
                 }
             }
         }
-        self.by_hash.clear();
-        for (i, (hash, _)) in merged.iter().enumerate() {
-            self.by_hash.entry(*hash).or_default().push(i);
-        }
         self.elements = merged;
+        self.index_by_hash();
     }
 
     /// For each element, the depth of the tree node that holds it: the
