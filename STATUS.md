@@ -195,6 +195,9 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   (framework: 57 files, 118 lines; Ref: 64 files, 139 lines); CI runs it.
   nasa/fprime has no branch or pull request that moves to the newer FPP
   (searched 2026-12-04), so the patch stays; there is no compatibility mode.
+  The supplemental test `fpp-to-cpp/fprime_enum_name_shadow` records the
+  generated code for a component whose command, event, telemetry and
+  parameter names are those enumeration names (the F Prime case).
 - **Not provided:** `fpp-to-json` (removed from nasa/fpp before the pinned
   commit; not run by F Prime).
 - **Not verified:** generated-file comparison on aarch64 and macOS (the
