@@ -1,0 +1,1 @@
+<!DOCTYPE enum [<!ENTITY e "<item name='B'/>">]><enum name="E"><item name="A"/>&e;</enum>

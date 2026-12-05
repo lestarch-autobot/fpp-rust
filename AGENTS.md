@@ -45,6 +45,7 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | --- | --- | --- |
 | `manifest.txt` | every test of the reference suites | a test that reports no result (its suite died) has failed; regenerated from a run of the reference tools, which must pass all of them |
 | `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch |
+| `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list) |
 
 - **A PR that adds passing tests edits no file in `conformance/`**, so such
   PRs do not conflict with each other. (The earlier list of passing tests
@@ -135,6 +136,8 @@ scripts/differential-cli.sh      # usage text and option errors of every tool
 scripts/test-differential.sh     # differential.sh itself: paths with spaces, paths it refuses
 scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and fpp-to-layout, live
 scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded generated models
+scripts/differential-xml-buffers.py    # fpp-from-xml on generated documents around the buffer bounds of Xerces
+scripts/bench-from-xml.py              # time and memory of fpp-from-xml on a 50 MB document
 scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory
 scripts/differential-cpp-corpus.py reference/fpp/compiler/tools   # fpp-to-cpp on every .fpp file
 scripts/differential-node-ids.py --allow-locations reference/fpp   # node identifiers and Scala hashes of the syntax tree

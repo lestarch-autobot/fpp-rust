@@ -4,9 +4,13 @@ mod chars;
 mod charsets;
 mod declaration;
 mod decode;
+mod entity;
+mod entity_11;
+mod java_io;
 pub mod node;
 pub mod reader;
-mod scanner;
+mod readers;
+mod stream;
 
 pub use node::{Elem, Node};
 pub use reader::{ReadError, read};

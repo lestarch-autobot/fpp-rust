@@ -1,0 +1,1 @@
+<!DOCTYPE enum [<!ENTITY e "&#60;">]><enum name="E"><item name="A" comment="&e;"/></enum>

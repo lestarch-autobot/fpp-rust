@@ -560,6 +560,87 @@ const NAME_11: &[(u32, u32)] = &[
     (0x10000, 0xEFFFF),
 ];
 
+// The classes of UTF-16 code units below are those of `XMLChar` and
+// `XML11Char` of Xerces, which its scanner applies to the code units of its
+// buffer: a surrogate is in none of them.
+
+/// Whether `c` is a character of XML 1.0 (`!XMLChar.isInvalid`).
+pub fn is_valid(c: u16) -> bool {
+    matches!(c, 0x9 | 0xA | 0xD | 0x20..=0xD7FF | 0xE000..=0xFFFD)
+}
+
+/// Whether `c` is white space of XML 1.0 (`XMLChar.isSpace`).
+pub fn is_space(c: u16) -> bool {
+    matches!(c, 0x20 | 0x9 | 0xA | 0xD)
+}
+
+/// Whether `c` is character data of XML 1.0 that the scanner passes on
+/// without a look (`XMLChar.isContent`): not a line end, `<`, `&` or `]`.
+pub fn is_content(c: u16) -> bool {
+    is_valid(c) && !matches!(c, 0xA | 0xD | 0x26 | 0x3C | 0x5D)
+}
+
+/// Whether `c` starts a name (`XMLChar.isNameStart`, `XML11Char.isXML11NameStart`).
+pub fn is_name_start_unit(c: u16, xml11: bool) -> bool {
+    char::from_u32(u32::from(c)).is_some_and(|c| is_name_start(c, xml11))
+}
+
+/// Whether `c` continues a name (`XMLChar.isName`, `XML11Char.isXML11Name`).
+pub fn is_name_unit(c: u16, xml11: bool) -> bool {
+    char::from_u32(u32::from(c)).is_some_and(|c| is_name(c, xml11))
+}
+
+/// Whether `c` is a control character of XML 1.1, which a document may only
+/// hold as a character reference.
+fn is_control_11(c: u16) -> bool {
+    matches!(c, 0x1..=0x8 | 0xB | 0xC | 0xE..=0x1F | 0x7F..=0x84 | 0x86..=0x9F)
+}
+
+/// Whether a character reference of XML 1.1 may name `c`
+/// (`XML11Char.isXML11Valid`).
+pub fn is_valid_11(c: u16) -> bool {
+    matches!(c, 0x1..=0xD7FF | 0xE000..=0xFFFD)
+}
+
+/// Whether `c` may appear literally in a document of XML 1.1
+/// (`XML11Char.isXML11ValidLiteral`).
+pub fn is_valid_literal_11(c: u16) -> bool {
+    is_valid_11(c) && !is_control_11(c)
+}
+
+/// Whether `c` is white space of XML 1.1 (`XML11Char.isXML11Space`).
+pub fn is_space_11(c: u16) -> bool {
+    is_space(c) || c == 0x85 || c == 0x2028
+}
+
+/// Whether `c` is character data of XML 1.1 that the scanner passes on
+/// without a look (`XML11Char.isXML11Content`). U+0085 and U+2028 are in
+/// this class; the scanner looks for them itself.
+pub fn is_content_11(c: u16) -> bool {
+    is_valid_literal_11(c) && !matches!(c, 0xA | 0xD | 0x26 | 0x3C | 0x5D)
+}
+
+/// Whether `c` is a high surrogate of a character that may be in a name of
+/// XML 1.1 (`XML11Char.isXML11NameHighSurrogate`).
+pub fn is_name_high_surrogate_11(c: u16) -> bool {
+    (0xD800..=0xDB7F).contains(&c)
+}
+
+/// Whether `c` is a high surrogate.
+pub fn is_high_surrogate(c: u16) -> bool {
+    (0xD800..=0xDBFF).contains(&c)
+}
+
+/// Whether `c` is a low surrogate.
+pub fn is_low_surrogate(c: u16) -> bool {
+    (0xDC00..=0xDFFF).contains(&c)
+}
+
+/// The code point of a surrogate pair (`XMLChar.supplemental`).
+pub fn supplemental(high: u16, low: u16) -> u32 {
+    0x10000 + ((u32::from(high) - 0xD800) << 10) + (u32::from(low) - 0xDC00)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

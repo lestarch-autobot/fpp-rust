@@ -37,8 +37,7 @@ pub fn strip_quotes(text: &str) -> String {
         .unwrap_or("");
     let body = &text[..text.len() - terminator.len()];
     if let Some(body) = body.strip_suffix('"') {
-        // The pattern matches before the terminator, then again at the end
-        let terminator = terminator.strip_suffix('"').unwrap_or(terminator);
+        // The pattern matches before the terminator, which stays
         return format!("{body}{terminator}");
     }
     text.strip_suffix('"').unwrap_or(text).to_string()

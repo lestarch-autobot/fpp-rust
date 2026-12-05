@@ -215,7 +215,10 @@ pub fn get_attribute_opt(node: &Node, name: &str) -> Option<String> {
 /// Writes a file list: the translations of the files, separated by blank
 /// lines.
 pub fn write_file_list(files: &[File]) -> Result<Vec<Line>> {
-    let files: Vec<Vec<Line>> = files.iter().map(File::write).collect::<Result<_>>()?;
+    fpp_builder::forget_shared_node();
+    let files = files.iter().map(File::write).collect::<Result<Vec<_>>>();
+    fpp_builder::forget_shared_node();
+    let files: Vec<Vec<Line>> = files?;
     Ok(Line::blank_separated(Clone::clone, &files))
 }
 
