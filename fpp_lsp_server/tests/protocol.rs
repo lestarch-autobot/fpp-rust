@@ -232,9 +232,10 @@ fn connection_ends_without_shutdown() {
     let ends: [(&str, End); 3] = [
         ("end_of_input", |client| client.close_stdin()),
         ("exit_only", |client| client.notify("exit", Value::Null)),
-        // A header that cannot be read: the next frame cannot be found
-        ("bad_header", |client| {
-            client.send_raw(b"Content-Length: x\r\n\r\n")
+        // The stream ends inside a frame
+        ("truncated_frame", |client| {
+            client.send_raw(b"Content-Length: 50\r\n\r\n{");
+            client.close_stdin()
         }),
     ];
     for (name, end) in ends {
@@ -263,7 +264,8 @@ fn connection_ends_while_starting() {
 }
 
 /// A frame that holds no message is answered with a JSON-RPC error, and the
-/// server goes on (third review of unit F, finding 5).
+/// server goes on (third review of unit F, finding 5); so is a header block
+/// that cannot be read (fourth review, finding 3).
 #[test]
 fn frames_that_hold_no_message() {
     let workspace = Workspace::new("bad_frames", &[("a.fpp", A)]);
@@ -272,7 +274,14 @@ fn frames_that_hold_no_message() {
     client.open(&a, A);
     // The header of a frame, the length of the content that follows it, and
     // the error that answers it
-    let frames: [(&[u8], usize, i64); 3] = [
+    let frames: [(&[u8], usize, i64); 9] = [
+        (b"Content-Length: abc\r\n\r\n", 0, -32700),
+        (b"Content-Length: -1\r\n\r\n", 0, -32700),
+        (b"Content-Type: x\r\n\r\n", 0, -32700),
+        (b"garbage\r\n\r\n", 0, -32700),
+        (b"Content-Length: 2\r\nContent-Length: 3\r\n\r\n", 0, -32700),
+        // Line feeds alone end the lines of a header
+        (b"Content-Length: 2\n\n{}", 0, -32600),
         (b"Content-Length: 5\r\n\r\n{bad}", 0, -32700),
         (b"Content-Length: 2\r\n\r\n[]", 0, -32600),
         // Longer than the server reads: it skips the content

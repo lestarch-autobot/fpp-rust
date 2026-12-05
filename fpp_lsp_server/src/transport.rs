@@ -2,7 +2,8 @@
 //!
 //! The transport of `lsp-server` ends at the first frame it cannot read, and
 //! allocates what `Content-Length` says before it reads. A client that sends
-//! one bad frame is answered here as JSON-RPC asks, and the server goes on.
+//! a bad frame, header or content, is answered here as JSON-RPC asks, and the
+//! server goes on: only the end of the stream ends the reading.
 
 use crossbeam_channel::{Receiver, Sender, bounded};
 use lsp_server::{Connection, Message};
@@ -14,6 +15,10 @@ use std::thread::{self, JoinHandle};
 /// The largest message that is read. The largest message of a client is a
 /// whole document, and the tools do not read files this long either.
 const MAX_CONTENT_LENGTH: u64 = 1 << 30;
+
+/// The longest line of a header block that is kept. `Content-Length` and
+/// `Content-Type` are a few dozen bytes.
+const MAX_HEADER_LINE: u64 = 1 << 12;
 
 /// JSON-RPC: "Invalid JSON was received by the server"
 const PARSE_ERROR: i32 = -32700;
@@ -120,33 +125,22 @@ enum Frame {
     },
 }
 
-/// Read one frame: `None` at the end of the stream. A header that cannot be
-/// read is an error, since the next frame cannot be found after it.
+/// Read one frame: `None` at the end of the stream.
+///
+/// A header block that cannot be read is answered and skipped up to its empty
+/// line, where the next frame is looked for; only the end of the stream ends
+/// the reading. Line ends may be `\r\n` or `\n`.
 fn read_frame(input: &mut impl BufRead) -> io::Result<Option<Frame>> {
-    let invalid = |message: String| io::Error::new(io::ErrorKind::InvalidData, message);
-    let mut content_length = None;
-    let mut line = String::new();
-    loop {
-        line.clear();
-        if input.read_line(&mut line)? == 0 {
-            return Ok(None);
+    let length = match read_header(input)? {
+        None => return Ok(None),
+        Some(Ok(length)) => length,
+        Some(Err(message)) => {
+            return Ok(Some(Frame::Rejected {
+                code: PARSE_ERROR,
+                message,
+            }));
         }
-        let Some(header) = line.strip_suffix("\r\n") else {
-            return Err(invalid(format!("malformed LSP header: {line:?}")));
-        };
-        if header.is_empty() {
-            break;
-        }
-        let Some((name, value)) = header.split_once(": ") else {
-            return Err(invalid(format!("malformed LSP header: {header:?}")));
-        };
-        if name.eq_ignore_ascii_case("Content-Length") {
-            let length = value.parse::<u64>();
-            content_length =
-                Some(length.map_err(|_| invalid(format!("malformed Content-Length: {value:?}")))?);
-        }
-    }
-    let length = content_length.ok_or_else(|| invalid("no Content-Length header".to_string()))?;
+    };
     let mut content = input.take(length);
     if length > MAX_CONTENT_LENGTH {
         // Skip the content, so that the next frame is read
@@ -162,12 +156,83 @@ fn read_frame(input: &mut impl BufRead) -> io::Result<Option<Frame>> {
     let mut text = Vec::new();
     content.read_to_end(&mut text)?;
     if (text.len() as u64) < length {
-        return Err(io::Error::new(
-            io::ErrorKind::UnexpectedEof,
-            "the stream ends inside a message",
-        ));
+        tracing::warn!("the stream ends inside a message");
+        return Ok(None);
     }
     Ok(Some(parse(&text)))
+}
+
+/// Read the header block of a frame up to its empty line: the length of the
+/// content, or what is wrong with the block. `None` at the end of the stream.
+fn read_header(input: &mut impl BufRead) -> io::Result<Option<Result<u64, String>>> {
+    let mut content_length = None;
+    let mut problem = None;
+    let mut line = Vec::new();
+    loop {
+        let Some(complete) = read_header_line(input, &mut line)? else {
+            return Ok(None);
+        };
+        let header = String::from_utf8_lossy(&line);
+        let header = header.trim_end_matches(['\r', '\n']);
+        if header.is_empty() && complete {
+            break;
+        }
+        // The content of a frame whose length was not known runs into the
+        // header of the next frame: that header starts the block anew
+        let header = match find_content_length(header) {
+            Some(start) if start > 0 => {
+                (content_length, problem) = (None, None);
+                &header[start..]
+            }
+            _ => header,
+        };
+        let field = header
+            .split_once(':')
+            .map(|(name, value)| (name, value.trim()));
+        match field {
+            _ if !complete => problem = problem.or(Some("an LSP header line is too long".into())),
+            None => problem = problem.or(Some(format!("malformed LSP header: {header:?}"))),
+            Some((name, value)) if name.eq_ignore_ascii_case("Content-Length") => {
+                match value.parse::<u64>() {
+                    Ok(length) if content_length.is_some_and(|known| known != length) => {
+                        problem = problem.or(Some("two different Content-Length headers".into()));
+                    }
+                    Ok(length) => content_length = Some(length),
+                    Err(_) => {
+                        problem = problem.or(Some(format!("malformed Content-Length: {value:?}")));
+                    }
+                }
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(Some(match (problem, content_length) {
+        (Some(problem), _) => Err(problem),
+        (None, None) => Err("no Content-Length header".to_string()),
+        (None, Some(length)) => Ok(length),
+    }))
+}
+
+/// Where `Content-Length:` starts in a header line, whatever its case.
+fn find_content_length(header: &str) -> Option<usize> {
+    const NAME: &[u8] = b"content-length:";
+    header
+        .as_bytes()
+        .windows(NAME.len())
+        .position(|window| window.eq_ignore_ascii_case(NAME))
+        .filter(|start| header.is_char_boundary(*start))
+}
+
+/// Read one line of a header block into `line`, at most
+/// [`MAX_HEADER_LINE`] bytes of it: whether the line ends there (`false`: it
+/// goes on, and the next call reads more of it). `None` at the end of the
+/// stream.
+fn read_header_line(input: &mut impl BufRead, line: &mut Vec<u8>) -> io::Result<Option<bool>> {
+    line.clear();
+    if input.take(MAX_HEADER_LINE).read_until(b'\n', line)? == 0 {
+        return Ok(None);
+    }
+    Ok(Some(line.ends_with(b"\n")))
 }
 
 /// The message that the content of a frame is, or why it is none.
@@ -259,18 +324,50 @@ mod tests {
         assert_eq!(frames(huge), ["rejected -32600"]);
     }
 
+    /// The inputs of the fourth review of unit F, finding 3: a header block
+    /// that cannot be read is answered, and the next frame is read
     #[test]
-    fn streams_that_cannot_be_read_further() {
-        assert_eq!(
-            frames(b"Content-Length: 9\r\n\r\n{}"),
-            ["error UnexpectedEof"]
-        );
-        assert_eq!(
-            frames(b"Content-Length: x\r\n\r\n{}"),
-            ["error InvalidData"]
-        );
-        assert_eq!(frames(b"\r\n{}"), ["error InvalidData"]);
-        assert_eq!(frames(b"nonsense\n"), ["error InvalidData"]);
+    fn header_blocks_that_cannot_be_read() {
+        let headers: [&[u8]; 9] = [
+            b"Content-Length: abc\r\n\r\n",
+            b"Content-Length: -1\r\n\r\n",
+            b"Content-Length: 99999999999999999999999\r\n\r\n",
+            b"Content-Type: x\r\n\r\n",
+            b"garbage\r\n\r\n",
+            b"\r\n",
+            b"Content-Length: 2\r\nContent-Length: 3\r\n\r\n",
+            b"\xff\xfe\x00\r\n\r\n",
+            b"Content-Length: x\r\n\r\n{}",
+        ];
+        for header in headers {
+            let stream = [header, EXIT].concat();
+            assert_eq!(
+                frames(&stream),
+                ["rejected -32700", "notification exit"],
+                "{:?}",
+                String::from_utf8_lossy(header)
+            );
+        }
+        let long_line = [&[b'x'; 10_000][..], b"\r\n\r\n", EXIT].concat();
+        assert_eq!(frames(&long_line), ["rejected -32700", "notification exit"]);
+    }
+
+    #[test]
+    fn line_ends_and_spaces_of_the_header() {
+        let line_feeds = b"Content-Length: 33\n\n{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}";
+        assert_eq!(frames(line_feeds), ["notification exit"]);
+        let no_space = b"content-length:33\r\n\r\n{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}";
+        assert_eq!(frames(no_space), ["notification exit"]);
+        let twice = [b"Content-Length: 33\r\n".as_slice(), EXIT].concat();
+        assert_eq!(frames(&twice), ["notification exit"]);
+    }
+
+    /// The stream ends inside a frame: the reading ends, without an error
+    #[test]
+    fn streams_that_end_inside_a_frame() {
+        assert_eq!(frames(b"Content-Length: 9\r\n\r\n{}"), [] as [&str; 0]);
+        assert_eq!(frames(b"Content-Length: 9\r\n"), [] as [&str; 0]);
+        assert_eq!(frames(b"nonsense\n"), [] as [&str; 0]);
     }
 
     #[test]
