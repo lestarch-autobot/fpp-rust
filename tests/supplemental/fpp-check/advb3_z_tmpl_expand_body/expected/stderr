@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/z_tmpl_expand_body.fpp:2.48
+module M { expand T(constant 7) { constant e = d + 1 } }
+                                               ^
+error: symbol d is not defined
+note: looking for a constant here

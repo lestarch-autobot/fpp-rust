@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/i_phase_str.fpp:2.37
+instance s: S base id 0x300 { phase "x" "a" }
+                                    ^
+error: cannot convert string to a numeric type

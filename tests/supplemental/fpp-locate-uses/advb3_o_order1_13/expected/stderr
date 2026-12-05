@@ -1,0 +1,5 @@
+fpp-locate-uses
+stdin:1.10
+constant = 
+         ^
+error: identifier expected

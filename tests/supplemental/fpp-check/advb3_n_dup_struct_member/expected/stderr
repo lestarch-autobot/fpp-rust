@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_dup_struct_member.fpp:1.26
+struct S { a: U8, b: U8, a: U16 }
+                         ^
+error: duplicate struct member a
+previous member is here:
+[ local path prefix ]/n_dup_struct_member.fpp:1.12
+struct S { a: U8, b: U8, a: U16 }
+           ^

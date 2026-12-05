@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_pat_cmd_dup.fpp:6.3
+  command connections instance d
+  ^
+error: duplicate command pattern
+previous occurrence is here:
+[ local path prefix ]/t_pat_cmd_dup.fpp:5.3
+  command connections instance d
+  ^

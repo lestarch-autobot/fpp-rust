@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_redef_mod_const.fpp:2.1
+constant X = 1
+^
+error: redefinition of symbol X
+previous definition is here:
+[ local path prefix ]/n_redef_mod_const.fpp:1.1
+module X { }
+^

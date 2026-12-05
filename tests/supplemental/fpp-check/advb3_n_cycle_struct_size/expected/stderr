@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/n_cycle_struct_size.fpp:3.27
+struct T { s: S } default { s = { x = [n, n] } }
+                          ^
+error: cannot convert { s: { x: [2] Integer } } to struct T

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_many_errors_order.fpp:1.14
+constant a = undefined1
+             ^
+error: symbol undefined1 is not defined
+note: looking for a constant here

@@ -1,0 +1,20 @@
+fpp-check
+[ local path prefix ]/e_bitops.fpp:1.16
+constant a = 5 & 3
+               ^
+error: invalid token: unicode value 38, hex 0x26
+fpp-check
+[ local path prefix ]/e_bitops.fpp:2.16
+constant b = 5 | 3
+               ^
+error: invalid token: unicode value 124, hex 0x7c
+fpp-check
+[ local path prefix ]/e_bitops.fpp:3.16
+constant c = 5 ^ 3
+               ^
+error: invalid token: unicode value 94, hex 0x5e
+fpp-check
+[ local path prefix ]/e_bitops.fpp:4.14
+constant d = ~5
+             ^
+error: invalid token: unicode value 126, hex 0x7e

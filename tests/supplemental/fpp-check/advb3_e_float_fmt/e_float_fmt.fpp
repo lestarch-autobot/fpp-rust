@@ -1,0 +1,9 @@
+constant a = 1.0
+constant b = 1e100
+constant c = 1e-100
+constant d = 0.1 + 0.2
+constant e = 1.0e7
+constant f = 1.0e-3
+constant g = 123456789.125
+array A = [a] U8
+array B = [f] U8

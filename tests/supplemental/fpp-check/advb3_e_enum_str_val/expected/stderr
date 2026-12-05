@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_enum_str_val.fpp:1.14
+enum E { A = "x" }
+             ^
+error: cannot convert string to a numeric type

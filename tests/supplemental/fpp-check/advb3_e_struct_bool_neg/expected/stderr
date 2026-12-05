@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_struct_bool_neg.fpp:1.14
+constant a = -{x=true}
+             ^
+error: cannot convert { x: bool } to a numeric type

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_default_conv2.fpp:1.28
+array E = [3] bool default 1
+                           ^
+error: cannot convert Integer to array E

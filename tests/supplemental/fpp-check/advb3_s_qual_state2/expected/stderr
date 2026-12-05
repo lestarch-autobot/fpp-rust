@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s_qual_state2.fpp:8.1
+state U {
+^
+error: state U is unreachable

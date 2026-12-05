@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_comp_as_type.fpp:2.10
+type T = C
+         ^
+error: invalid use of symbol C: not a type symbol
+symbol is defined here:
+[ local path prefix ]/n_comp_as_type.fpp:1.1
+passive component C { }
+^

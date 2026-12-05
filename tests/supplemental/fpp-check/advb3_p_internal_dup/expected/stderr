@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/p_internal_dup.fpp:4.3
+  async input port I: P
+  ^
+error: duplicate port instance I
+previous instance is here:
+[ local path prefix ]/p_internal_dup.fpp:3.3
+  internal port I
+  ^

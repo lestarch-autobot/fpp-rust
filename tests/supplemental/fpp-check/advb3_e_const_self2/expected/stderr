@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/e_const_self2.fpp:1.1
+constant a = [a]
+^
+error: encountered a use-def cycle:
+  use a at [ local path prefix ]/e_const_self2.fpp:1.15 refers to definition a at [ local path prefix ]/e_const_self2.fpp:1.1

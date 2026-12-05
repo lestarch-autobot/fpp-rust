@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_matched_missing.fpp:12.5
+    a1.o -> a2.i
+    ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/t_matched_missing.fpp:5.1
+match o with i }
+^

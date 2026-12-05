@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_int_lit_forms2.fpp:3.15
+constant c = 1_000
+              ^
+error: unexpected token

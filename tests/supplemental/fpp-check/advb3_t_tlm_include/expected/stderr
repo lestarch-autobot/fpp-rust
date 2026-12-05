@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_tlm_include.fpp:13.29
+packet P1 group 1 { include "nope.fppi" } }
+                            ^
+error: cannot open file [ local path prefix ]/nope.fppi

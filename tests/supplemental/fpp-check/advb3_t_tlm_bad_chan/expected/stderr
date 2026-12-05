@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_tlm_bad_chan.fpp:14.28
+packet P1 group 1 { a.X, a.Q } }
+                           ^
+error: Q is not a telemetry channel of component A

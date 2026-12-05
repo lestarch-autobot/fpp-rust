@@ -1,0 +1,15 @@
+fpp-check
+[ local path prefix ]/x_dict_type4.fpp:2.1
+dictionary struct S { x: T }
+^
+error: dictionary type is not displayable
+
+[ local path prefix ]/x_dict_type4.fpp:2.26
+dictionary struct S { x: T }
+                         ^
+because this type is not displayable
+
+[ local path prefix ]/x_dict_type4.fpp:1.1
+type T
+^
+Type is defined here

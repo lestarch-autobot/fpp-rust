@@ -36,10 +36,8 @@ pub fn resolve(a: &Analysis, t: &mut Topology) -> SemanticResult {
         let Some(iface) = a.get_interface(param_def.interface.id())? else {
             continue;
         };
-        t.add_instance(
-            InterfaceInstance::from_template_arg(param_def.clone(), iface, ii),
-            loc,
-        );
+        let ii = InterfaceInstance::from_template_arg(param_def.clone(), iface, ii);
+        t.add_instance(ii, loc);
     }
 
     Ok(())

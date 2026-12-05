@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/s_action_conv2.fpp:13.11
+on s do { a }
+          ^
+error: type mismatch at state transition
+type of state transition is enum E
+type of action is U32

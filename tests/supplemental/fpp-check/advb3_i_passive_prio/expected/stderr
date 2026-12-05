@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/i_passive_prio.fpp:2.38
+instance s: S base id 0x300 priority 10
+                                     ^
+error: invalid component instance definition s: passive component may not have priority

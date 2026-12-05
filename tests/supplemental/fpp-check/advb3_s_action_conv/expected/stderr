@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s_action_conv.fpp:9.1
+state T {
+^
+error: state T is unreachable

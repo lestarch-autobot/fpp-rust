@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s_shadow.fpp:10.1
+state T } }
+^
+error: state T is unreachable

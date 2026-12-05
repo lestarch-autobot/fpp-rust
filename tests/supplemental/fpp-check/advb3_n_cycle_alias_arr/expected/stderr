@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/n_cycle_alias_arr.fpp:1.8
+type A = [2] A
+       ^
+error: unexpected token

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_many_errors_order8.fpp:3.12
+array A = [0] U8
+           ^
+error: invalid array size 0
+note: size must be greater than zero

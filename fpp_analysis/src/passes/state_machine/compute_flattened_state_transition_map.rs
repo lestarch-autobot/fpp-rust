@@ -37,7 +37,6 @@ impl StateMachineAnalysisVisitor for ComputeFlattenedStateTransitionMap {
 
     fn def_state(&self, sma: &mut StateMachineAnalysis, node: &DefState) -> SmResult {
         let state_transitions = Self::get_state_transition_specifiers(node);
-        let saved_stm = sma.signal_transition_map.clone();
         let mut stm = sma.signal_transition_map.clone();
         for sts in state_transitions {
             let signal = sma.get_signal_symbol(&sts.signal);
@@ -73,7 +72,7 @@ impl StateMachineAnalysisVisitor for ComputeFlattenedStateTransitionMap {
         match Self::get_state_defs(node).as_slice() {
             [] => {
                 let state = StateMachineSymbol::State(Arc::new(node.clone()));
-                let mut fstm = sma.flattened_state_transition_map.clone();
+                let mut fstm = std::mem::take(&mut sma.flattened_state_transition_map);
                 for (s, gt) in &stm {
                     let soc = StateOrChoice::State(state.clone());
                     let cft = ConstructFlattenedTransition::new(sma, soc);
@@ -89,10 +88,10 @@ impl StateMachineAnalysisVisitor for ComputeFlattenedStateTransitionMap {
                 ControlFlow::Continue(())
             }
             _ => {
-                sma.signal_transition_map = stm;
-                state_analyzer::def_state(self, sma, node)?;
+                let saved_stm = std::mem::replace(&mut sma.signal_transition_map, stm);
+                let result = state_analyzer::def_state(self, sma, node);
                 sma.signal_transition_map = saved_stm;
-                ControlFlow::Continue(())
+                result
             }
         }
     }

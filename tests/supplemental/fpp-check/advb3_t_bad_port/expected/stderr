@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_bad_port.fpp:9.8
+    a1.zz -> a1.i
+       ^
+error: zz is not a port instance of component a1

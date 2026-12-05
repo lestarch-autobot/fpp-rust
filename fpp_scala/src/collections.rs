@@ -12,6 +12,7 @@
 //! and return them in iteration order.
 
 use crate::hash::improve;
+use std::collections::{HashMap, HashSet};
 
 /// The number of elements up to which a Scala immutable set or map is a
 /// specialized class that iterates in insertion order.
@@ -63,6 +64,8 @@ pub struct Collection<T> {
     hashed: bool,
     /// The elements and their hashes, in insertion order
     elements: Vec<(i32, T)>,
+    /// The indices in `elements` of the elements with each hash
+    by_hash: HashMap<i32, Vec<usize>>,
 }
 
 impl<T> Default for Collection<T> {
@@ -70,6 +73,7 @@ impl<T> Default for Collection<T> {
         Collection {
             hashed: false,
             elements: Vec::new(),
+            by_hash: HashMap::default(),
         }
     }
 }
@@ -83,9 +87,11 @@ impl<T: PartialEq> Collection<T> {
     /// Add `element` with the hash code `hash`: `+` or `incl`.
     /// An element that is present keeps its place.
     pub fn insert(&mut self, element: T, hash: i32) {
-        if self.elements.iter().any(|(_, e)| *e == element) {
+        let same_hash = self.by_hash.entry(hash).or_default();
+        if same_hash.iter().any(|i| self.elements[*i].1 == element) {
             return;
         }
+        same_hash.push(self.elements.len());
         self.elements.push((hash, element));
         self.hashed |= self.elements.len() > MAX_SMALL_COLLECTION;
     }
@@ -122,30 +128,28 @@ impl<T: PartialEq> Collection<T> {
         // The two trees are merged. That decides the order among elements
         // with equal hashes, the only order a hashed collection keeps.
         let (left_depths, right_depths) = (self.depths(), other.depths());
-        let left = std::mem::take(&mut self.elements);
-        let mut right: Vec<Option<(i32, T)>> = other.elements.into_iter().map(Some).collect();
-        let mut merged: Vec<(i32, T)> = Vec::new();
         let mut hashes: Vec<i32> = Vec::new();
-        for (hash, _) in left.iter().chain(right.iter().flatten()) {
-            if !hashes.contains(hash) {
-                hashes.push(*hash);
+        let mut groups = |elements: Vec<(i32, T)>, depths: Vec<u32>| {
+            let mut groups: HashMap<i32, (Vec<(i32, T)>, u32)> = HashMap::default();
+            for (entry, depth) in elements.into_iter().zip(depths) {
+                let group = groups.entry(entry.0).or_insert_with(|| {
+                    hashes.push(entry.0);
+                    (Vec::new(), depth)
+                });
+                group.0.push(entry);
+                group.1 = depth;
             }
-        }
-        let mut left: Vec<Option<(i32, T)>> = left.into_iter().map(Some).collect();
+            groups
+        };
+        let mut left = groups(std::mem::take(&mut self.elements), left_depths);
+        let mut right = groups(other.elements, right_depths);
+        // The hashes in the order of their first element, left side first
+        let mut seen = HashSet::new();
+        hashes.retain(|hash| seen.insert(*hash));
+        let mut merged: Vec<(i32, T)> = Vec::new();
         for hash in hashes {
-            let take = |side: &mut Vec<Option<(i32, T)>>, depths: &[u32]| {
-                let mut depth = 0;
-                let mut group = Vec::new();
-                for (entry, entry_depth) in side.iter_mut().zip(depths) {
-                    if entry.as_ref().is_some_and(|(h, _)| *h == hash) {
-                        depth = *entry_depth;
-                        group.extend(entry.take());
-                    }
-                }
-                (group, depth)
-            };
-            let (left, left_depth) = take(&mut left, &left_depths);
-            let (right, right_depth) = take(&mut right, &right_depths);
+            let (left, left_depth) = left.remove(&hash).unwrap_or_default();
+            let (right, right_depth) = right.remove(&hash).unwrap_or_default();
             // A group of several elements is a collision node; one element is
             // an entry of the node at its depth, and a node absorbs an entry
             let right_first = match (left.len(), right.len()) {
@@ -171,6 +175,10 @@ impl<T: PartialEq> Collection<T> {
                 }
             }
         }
+        self.by_hash.clear();
+        for (i, (hash, _)) in merged.iter().enumerate() {
+            self.by_hash.entry(*hash).or_default().push(i);
+        }
         self.elements = merged;
     }
 
@@ -178,17 +186,23 @@ impl<T: PartialEq> Collection<T> {
     /// number of five-bit digits its hash shares with the hash of another
     /// element
     fn depths(&self) -> Vec<u32> {
-        let improved: Vec<u32> = self.elements.iter().map(|(h, _)| improve(*h)).collect();
         let shared = |a: u32, b: u32| ((a ^ b).trailing_zeros() / 5).min(7);
-        (0..improved.len())
-            .map(|i| {
-                let others = (0..improved.len()).filter(|j| *j != i);
-                others
-                    .map(|j| shared(improved[i], improved[j]))
-                    .max()
-                    .unwrap_or(0)
-            })
-            .collect()
+        // The digits are shared from the low end, so among the hashes ordered
+        // by their reversed bits a neighbor shares the most digits
+        let mut order: Vec<(u32, usize)> = self
+            .elements
+            .iter()
+            .enumerate()
+            .map(|(i, (h, _))| (improve(*h).reverse_bits(), i))
+            .collect();
+        order.sort_unstable();
+        let mut depths = vec![0; order.len()];
+        for pair in order.windows(2) {
+            let depth = shared(pair[0].0.reverse_bits(), pair[1].0.reverse_bits());
+            depths[pair[0].1] = depths[pair[0].1].max(depth);
+            depths[pair[1].1] = depths[pair[1].1].max(depth);
+        }
+        depths
     }
 
     /// The elements in iteration order

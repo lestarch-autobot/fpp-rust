@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/y_dep_inst2.fpp:3.25
+deployment topology V { import U }
+                        ^
+error: invalid use of symbol U: use of deployment topology is not allowed here
+symbol is defined here:
+[ local path prefix ]/y_dep_inst2.fpp:2.1
+deployment topology U { instance T }
+^

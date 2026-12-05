@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p_active_noasync.fpp:1.1
+active component C { }
+^
+error: active component must have async input

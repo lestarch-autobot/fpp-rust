@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/p_special_prio2.fpp:3.3
+  async product recv port pr priority 3 hook
+  ^
+error: symbol Fw is not defined
+note: looking for a port here
+note: the symbol Fw.DpResponse has an implied use at the point of the error

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/i_neg_stack.fpp:3.50
+instance a: A base id 1 queue size 10 stack size -1
+                                                 ^
+error: invalid integer value -1
+value may not be negative

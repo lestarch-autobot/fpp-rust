@@ -1,0 +1,3 @@
+locate constant .IM.ic2 at "../inc.fpp"
+locate constant .ic at "../inc.fpp"
+locate constant .ic3 at "../inc.fpp"

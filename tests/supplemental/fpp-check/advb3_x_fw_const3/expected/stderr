@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/x_fw_const3.fpp:1.64
+module Fw { module DpCfg { constant CONTAINER_USER_DATA_SIZE = -1 } }
+                                                               ^
+error: invalid integer value -1
+framework definition Fw.DpCfg.CONTAINER_USER_DATA_SIZE must be a positive integer constant

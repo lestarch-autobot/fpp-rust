@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_struct_fmt.fpp:1.25
+struct S { x: U8 format "{x} {}" }
+                        ^
+error: invalid format string: too many replacement fields

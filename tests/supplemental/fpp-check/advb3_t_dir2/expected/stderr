@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/t_dir2.fpp:9.5
+    a1.o -> a1.o
+    ^
+error: invalid directions output -> output (should be output -> input)
+from port is specified here:
+[ local path prefix ]/t_dir2.fpp:3.1
+output port o: [2] P
+^
+to port is specified here:
+[ local path prefix ]/t_dir2.fpp:3.1
+output port o: [2] P
+^

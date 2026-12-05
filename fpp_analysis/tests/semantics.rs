@@ -805,3 +805,41 @@ fn member_selection_chain_is_linear() {
     // optimization.
     assert!(start.elapsed() < std::time::Duration::from_secs(30));
 }
+
+/// The transition graph and the flattened transition map of a state machine
+/// are built in place, so a state machine with many states and transitions
+/// must not copy what was built so far for each of them.
+#[test]
+fn large_state_machine_is_not_quadratic() {
+    const SIZE: usize = 4_000;
+    let mut src = String::from("state machine M {\n initial enter S0\n");
+    for i in 0..SIZE {
+        src.push_str(&format!(" signal s{i}\n state S{} {{ }}\n", i + 1));
+    }
+    src.push_str(" state S0 {\n");
+    for i in 0..SIZE {
+        src.push_str(&format!("  on s{i} enter S{}\n", i + 1));
+    }
+    src.push_str(" }\n}\n");
+    let start = std::time::Instant::now();
+    with_analysis(&src, |a| assert_eq!(a.state_machine_map.len(), 1));
+    // Without the copies this takes about a second; with them, minutes.
+    assert!(start.elapsed() < std::time::Duration::from_secs(30));
+}
+
+/// A topology shares the instances of the topologies it imports and looks up
+/// their hashes, so a chain of imports must not hash every definition again
+/// at each link.
+#[test]
+fn topology_import_chain_is_fast() {
+    const LENGTH: usize = 1_000;
+    let mut src = String::from(
+        "passive component C { }\ninstance i: C base id 0\ntopology T0 { instance i }\n",
+    );
+    for i in 1..LENGTH {
+        src.push_str(&format!("topology T{i} {{ import T{} }}\n", i - 1));
+    }
+    let start = std::time::Instant::now();
+    with_analysis(&src, |a| assert_eq!(a.topology_map.len(), LENGTH));
+    assert!(start.elapsed() < std::time::Duration::from_secs(30));
+}

@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/s_action_type2.fpp:6.11
+on s do { a } enter S } }
+          ^
+error: type mismatch at state transition
+type of state transition is None
+type of action is U32

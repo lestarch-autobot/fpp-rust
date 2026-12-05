@@ -348,7 +348,9 @@ handling.
 
 The same parser serves the developer tools: with a `Recovery` state it goes on
 after an error, reports it and returns a partial tree. The compiler tools stop
-at the first syntax error (`fpp::tool::parse_files`).
+at the first syntax error, and read and parse the input files one at a time,
+so an error in a file is reported before a later file is opened
+(`fpp::tool::parse_files`).
 
 Lexer errors are collected while scanning; the reference prints all of them
 for a file, so the tool layer renders every lexer error and only the first
@@ -376,6 +378,9 @@ error: cannot convert [2] Integer to array B
   invariant breaks, `fpp::main` (the panic hook) prints the tool name and
   `internal error: <message> (<file>:<line>)` and the tool exits with status
   1: no Rust backtrace reaches the user, and a wrong result is never written.
+  The other consumers contain it as well: the Python bindings turn it into
+  an exception, and the LSP server stops that analysis run, keeps what was
+  analyzed and stays up (`fpp_lsp_server::analysis`).
 - The **message** of a diagnostic is the reference text after `error: `
   (`Error.scala`). What the reference prints after that line are the child
   messages of the diagnostic. The kind of a child

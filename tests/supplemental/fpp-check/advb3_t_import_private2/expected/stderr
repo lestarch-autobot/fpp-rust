@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_import_private2.fpp:8.3
+  private instance a1
+  ^
+error: } expected

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_tlm_dup_set.fpp:14.3
+  telemetry packets P {
+  ^
+error: duplicate telemetry packet set P
+previous set is here:
+[ local path prefix ]/t_tlm_dup_set.fpp:12.3
+  telemetry packets P {
+  ^

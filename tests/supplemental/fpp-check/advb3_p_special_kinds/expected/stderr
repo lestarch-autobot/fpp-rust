@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/p_special_kinds.fpp:2.3
+  time get port t
+  ^
+error: symbol Fw is not defined
+note: looking for a port here
+note: the symbol Fw.Time has an implied use at the point of the error

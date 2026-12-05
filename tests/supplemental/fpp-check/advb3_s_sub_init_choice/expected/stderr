@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/s_sub_init_choice.fpp:5.1
+initial enter C
+^
+error: initial transition of state must go to state or choice defined in the same state
+transition path goes here:
+[ local path prefix ]/s_sub_init_choice.fpp:6.1
+choice C { if g enter A else enter T }
+^
+transition path goes here:
+[ local path prefix ]/s_sub_init_choice.fpp:8.1
+state T }
+^

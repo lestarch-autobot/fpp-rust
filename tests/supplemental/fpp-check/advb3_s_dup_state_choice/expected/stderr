@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/s_dup_state_choice.fpp:5.1
+choice S { if g enter S else enter S } }
+^
+error: redefinition of symbol S
+previous definition is here:
+[ local path prefix ]/s_dup_state_choice.fpp:4.1
+state S
+^

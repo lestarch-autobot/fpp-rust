@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_enum_type.fpp:1.10
+enum E : F32 { A, B }
+         ^
+error: primitive integer type required

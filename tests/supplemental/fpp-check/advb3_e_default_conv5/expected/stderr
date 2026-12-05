@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_default_conv5.fpp:1.26
+array E = [3] U8 default [1, 2, 3, 4]
+                         ^
+error: cannot convert [4] Integer to array E

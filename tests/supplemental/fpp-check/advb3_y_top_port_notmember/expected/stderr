@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/y_top_port_notmember.fpp:5.12
+  port x = c.o
+           ^
+error: instance c is not a member of topology A

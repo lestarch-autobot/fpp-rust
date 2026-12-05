@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_arr_fmt14.fpp:2.25
+array A2 = [2] H format "{d}"
+                        ^
+error: invalid format string: array H is not an integer type

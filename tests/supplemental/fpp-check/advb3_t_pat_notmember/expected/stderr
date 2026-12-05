@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_pat_notmember.fpp:4.32
+  command connections instance d
+                               ^
+error: instance d is not a member of topology T

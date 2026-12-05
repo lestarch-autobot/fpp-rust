@@ -1,0 +1,4 @@
+locate component M.C at "a.fpp"
+locate instance M.c at "a.fpp"
+locate interface I at "a.fpp"
+locate port P at "a.fpp"

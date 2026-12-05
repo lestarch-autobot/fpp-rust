@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/z_tmpl_not_tmpl2.fpp:2.8
+expand T
+       ^
+error: invalid use of symbol T: not a template symbol
+symbol is defined here:
+[ local path prefix ]/z_tmpl_not_tmpl2.fpp:1.1
+module T { }
+^

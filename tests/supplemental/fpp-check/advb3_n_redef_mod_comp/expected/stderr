@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_redef_mod_comp.fpp:2.1
+passive component X { }
+^
+error: redefinition of symbol X
+previous definition is here:
+[ local path prefix ]/n_redef_mod_comp.fpp:1.1
+module X { }
+^

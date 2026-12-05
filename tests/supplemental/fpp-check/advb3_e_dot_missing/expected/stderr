@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/e_dot_missing.fpp:2.16
+constant b = a.y
+               ^
+error: no member y in anonymous struct value
+symbol is defined here:
+[ local path prefix ]/e_dot_missing.fpp:1.1
+constant a = {x=1}
+^

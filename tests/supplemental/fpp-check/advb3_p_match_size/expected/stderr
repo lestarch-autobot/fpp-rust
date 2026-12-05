@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p_match_size.fpp:5.3
+  match a with b
+  ^
+error: mismatched port sizes (2 vs. 3)

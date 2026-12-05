@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p_serial2.fpp:4.32
+  guarded input port b: serial drop
+                               ^
+error: only async input may have queue full behavior

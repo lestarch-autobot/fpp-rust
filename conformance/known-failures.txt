@@ -9,6 +9,8 @@ supplemental/fpp-check/advb2_id_struct
 supplemental/fpp-check/advb2_ns12
 supplemental/fpp-check/advb2_ns7
 supplemental/fpp-check/advb2_unterminated_ml
+supplemental/fpp-check/advb3_n_qual_const_as_mod2
+supplemental/fpp-check/advb3_n_qual_enum3
 supplemental/fpp-check/advb_num_dot5
 supplemental/fpp-check/advb_num_idx3
 supplemental/fpp-check/advb_num_idx7

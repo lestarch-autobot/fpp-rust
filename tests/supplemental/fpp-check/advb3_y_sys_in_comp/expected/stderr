@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/y_sys_in_comp.fpp:2.23
+passive component C { system S: T }
+                      ^
+error: } expected

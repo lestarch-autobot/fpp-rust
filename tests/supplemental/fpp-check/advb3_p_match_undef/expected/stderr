@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p_match_undef.fpp:4.16
+  match a with zz
+               ^
+error: zz is not a port instance of component C

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_cycle_array_size.fpp:2.14
+constant k = A.x
+             ^
+error: symbol A is not defined
+note: looking for a constant here

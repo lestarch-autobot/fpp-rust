@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/x_arr_size0.fpp:1.12
+array A = [0] U8
+           ^
+error: invalid array size 0
+note: size must be greater than zero

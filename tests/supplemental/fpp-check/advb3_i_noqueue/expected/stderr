@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/i_noqueue.fpp:3.1
+instance a: A base id 0x100
+^
+error: invalid component instance definition a: active component must have queue size

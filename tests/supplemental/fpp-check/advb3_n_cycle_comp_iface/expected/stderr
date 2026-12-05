@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_cycle_comp_iface.fpp:1.1
+interface I { import I }
+^
+error: encountered a use-def cycle:
+  use I at [ local path prefix ]/n_cycle_comp_iface.fpp:1.22 refers to definition I at [ local path prefix ]/n_cycle_comp_iface.fpp:1.1

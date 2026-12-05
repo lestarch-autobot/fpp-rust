@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/y_top_port_unknown.fpp:11.7
+    A.q -> A.x
+      ^
+error: q is not a port instance of topology A

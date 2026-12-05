@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/i_passive_queue.fpp:2.40
+instance s: S base id 0x300 queue size 10
+                                       ^
+error: invalid component instance definition s: passive component may not have queue size

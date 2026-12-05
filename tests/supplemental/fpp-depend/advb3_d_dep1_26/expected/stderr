@@ -1,0 +1,10 @@
+fpp-depend
+[ local path prefix ]/locs3.fpp:2.22
+locate constant b at "c.fpp"
+                     ^
+error: inconsistent location path [ local path prefix ]/c.fpp
+previous occurrence is here:
+[ local path prefix ]/locs3.fpp:1.22
+locate constant b at "b.fpp"
+                     ^
+previous path is [ local path prefix ]/b.fpp

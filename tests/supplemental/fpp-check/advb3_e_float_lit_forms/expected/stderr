@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_float_lit_forms.fpp:5.17
+constant e = 0x1p3
+                ^
+error: unexpected token

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/z_tmpl_include.fpp:2.11
+  include "nope.fppi"
+          ^
+error: cannot open file [ local path prefix ]/nope.fppi

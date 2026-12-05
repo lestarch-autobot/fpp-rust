@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_init_nested.fpp:4.15
+initial enter V
+              ^
+error: symbol V is not defined
+note: looking for a state here

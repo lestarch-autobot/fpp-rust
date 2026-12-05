@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/s_entry_type.fpp:5.12
+entry do { a } } }
+           ^
+error: type mismatch at entry actions
+type of entry actions is None
+type of action is U32

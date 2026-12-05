@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s_noinit.fpp:1.1
+state machine M { state S }
+^
+error: state machine must have initial transition

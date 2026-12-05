@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/p_port_ret.fpp:3.3
+  async input port p: P
+  ^
+error: async input port may not return a value
+port definition is here:
+[ local path prefix ]/p_port_ret.fpp:1.1
+port P(a: U8) -> U8
+^

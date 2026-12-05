@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/y_impl_notiface.fpp:2.23
+topology A implements P { }
+                      ^
+error: symbol P is not defined
+note: looking for a interface here

@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/z_tmpl_nested_err_loc.fpp:2.29
+  module Inner { array A = [c] U8 }
+                            ^
+  expanded at [ local path prefix ]/z_tmpl_nested_err_loc.fpp:6.5
+error: invalid array size 0
+note: size must be greater than zero

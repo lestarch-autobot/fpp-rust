@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/z_tmpl_cycle.fpp:2.30
+module M { expand T(constant M.d) }
+                             ^
+error: encountered a use-def cycle:
+  use M.d at [ local path prefix ]/z_tmpl_cycle.fpp:2.30 refers to definition d at [ local path prefix ]/z_tmpl_cycle.fpp:1.38
+  use c at [ local path prefix ]/z_tmpl_cycle.fpp:1.51 refers to definition c at [ local path prefix ]/z_tmpl_cycle.fpp:2.30

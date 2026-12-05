@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s_noinit_sub.fpp:3.1
+state S {
+^
+error: state with substates must have initial transition

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_arr_fmt12.fpp:1.27
+array H = [3] bool format "{d}"
+                          ^
+error: invalid format string: bool is not an integer type

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_enum_default.fpp:2.25
+enum F { A, B } default E.A
+                        ^
+error: cannot convert enum E to enum F
