@@ -11,8 +11,10 @@
    - every test of `manifest.txt` must report; one that does not has failed;
    - the failing tests must be exactly those of `known-failures.txt`: a
      regression fails, and so does a pass that is still listed;
-   - with `--base REF`, every test that the commit REF requires to pass (its
-     tests without its known failures) must still exist and pass.
+   - every test that the base commit requires to pass (its tests without its
+     known failures) must still exist and pass, and must not have become
+     vacuous. The base is `--base REF`, by default the commit where the
+     branch left `origin/main`.
 4. The tests that a tool doing nothing passes are measured (scripts/vacuous.py)
    and counted apart in the pass matrix, which is printed and written next to
    the results (`target/conformance/summary.txt`). Neither is checked in.
@@ -52,7 +54,8 @@ def parse_args():
     parser.add_argument("--no-check", action="store_true",
                         help="only report; do not compare with the known failures (coverage runs)")
     parser.add_argument("--base", metavar="REF",
-                        help="also fail if a test that this git commit requires to pass does not")
+                        help="the git commit whose passing tests must keep passing and stay "
+                             "real passes (default: the merge base with origin/main)")
     parser.add_argument("--jobs", type=int, default=None,
                         help="number of suites to run in parallel (default: one per CPU)")
     parser.add_argument("--results", type=Path, default=ROOT / "target" / "conformance" / "results.txt",
@@ -91,15 +94,27 @@ def run_reference(args):
 
 def run_supplemental(args):
     supplemental.check_option_errors()
-    results = supplemental.run_all(args.bin_dir.resolve())
-    return {ratchet.SUPPLEMENTAL + test: results[test]
-            for test in selected(results, args.tool)}
+    results = supplemental.run_all(args.bin_dir.resolve(), tools=args.tool)
+    return {ratchet.SUPPLEMENTAL + test: passed for test, passed in results.items()}
 
 
-def check(results, stale, args):
+def became_vacuous(base, required, known_vacuous):
+    """The tests among `required` (those that the commit `base` requires to
+    pass) that a stub passes now and did not pass at `base`."""
+    vacuous_now = required & known_vacuous.keys()
+    reference_tests = {test for test in vacuous_now if not test.startswith(ratchet.SUPPLEMENTAL)}
+    if reference_tests and not ratchet.same_reference(base):
+        print(f"The reference pin moved since {base}: the vacuous reference tests are not "
+              "compared with it.")
+    # With the same pin the reference tests are the same: none became vacuous.
+    vacuous_now -= reference_tests
+    return vacuous_now - vacuous.measure_supplemental_at(base, vacuous_now) if vacuous_now else set()
+
+
+def check(results, stale, known_vacuous, args):
     """Compare a run with the checked-in files; return the list of problems.
     `stale` are the tests that no tool can fail: they are not evidence, so
-    they may be listed or not."""
+    they may be listed or not. `known_vacuous` are the tests a stub passes."""
     failing = {test for test, passed in results.items() if not passed}
     known = selected(ratchet.read_ids(ratchet.KNOWN_FAILURES), args.tool)
     problems = []
@@ -111,13 +126,17 @@ def check(results, stale, args):
     report("REGRESSIONS: tests fail that are not known failures", failing - known)
     report("known failures pass or do not exist (run --update-known-failures and commit)",
            known - failing - stale)
-    if args.base:
-        required = ratchet.must_pass_at(args.base)
-        if required is None:
-            print(f"{args.base} has no list of known failures: nothing to compare with.")
-        else:
-            report(f"tests that pass at {args.base} were deleted or made known failures",
-                   selected(required, args.tool) - (results.keys() - failing) - stale)
+    base = args.base or ratchet.default_base()
+    required = ratchet.must_pass_at(base) if base else None
+    if required is None:
+        print(f"No base commit with a list of known failures ({base or 'no origin/main'}): "
+              "deleted tests and passes that became vacuous are not detected.")
+    else:
+        required = selected(required, args.tool)
+        report(f"tests that pass at {base} were deleted or made known failures",
+               required - (results.keys() - failing) - stale)
+        report(f"tests that are real passes at {base} are vacuous now (a tool that does "
+               "nothing passes them)", became_vacuous(base, required, known_vacuous))
     return problems
 
 
@@ -163,9 +182,9 @@ def main():
 
     stale = ratchet.uninformative(known_vacuous, vacuous.STUBS)
     if args.update_known_failures:
-        update_known_failures(results, args.base or "origin/main")
+        update_known_failures(results, args.base or ratchet.default_base() or "origin/main")
     elif not args.no_check:
-        problems = check(results, stale, args)
+        problems = check(results, stale, known_vacuous, args)
         if problems:
             sys.exit("\n" + "\n\n".join(problems))
         print("\nThe failing tests are exactly the known failures.")
