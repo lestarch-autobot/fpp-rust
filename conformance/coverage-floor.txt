@@ -20,3 +20,6 @@ fpp_macros      80
 fpp_parser      91
 fpp_query       78
 fpp_xml_fpp_writer 95
+# A name with a slash is a directory or a file below the repository root
+fpp_cpp_writer/src/state_machine 95
+fpp_cpp_writer/src/topology 95

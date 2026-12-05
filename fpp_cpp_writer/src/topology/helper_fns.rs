@@ -141,7 +141,7 @@ fn get_connect_components_fn(c: &Context) -> HelperFn {
         let port_name = pii.port_instance.get_unqualified_name().to_string();
         let port_number =
             c.t.get_port_number(&pii.port_instance, connection)
-                .expect("a connection has port numbers");
+                .expect("checked by check_analysis");
         (cpp_qualified_name, port_name, port_number)
     };
     let write_connection = |connection: Connection| {

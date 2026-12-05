@@ -1,28 +1,23 @@
 //! Writes the topology C++ of a component definition
-//! (`ComponentCppWriter/TopComponentCppWriter.scala`), with the parts of
-//! `ComponentCppWriterUtils.scala` and `PortCppWriterUtils.scala` that it
-//! uses.
+//! (`ComponentCppWriter/TopComponentCppWriter.scala`).
 
 use super::components::{ComponentInstanceMap, PortNameMap, PortNumberMap};
-use super::utils::{Context, qualifier};
+use super::utils::{Context, component_instance, qualifier};
+use crate::component::utils::{
+    ComponentCppWriterUtils, SERIAL_PORT_PARAM_NAME, add_guard_for_port, num_ports_constant_name,
+};
 use crate::cpp_doc::cpp_writer::write_params;
 use crate::cpp_doc::{Param, Type};
 use crate::cpp_writer_state::{
-    CppWriterState, ident_from_qualified_name, ident_from_qualifier, is_primitive,
-    write_qualified_name,
+    CppWriterState, ident_from_qualified_name, ident_from_qualifier, write_qualified_name,
 };
-use crate::state_machine::annotation_as_string_opt;
-use crate::type_cpp_writer;
 use crate::utils::{wrap_in_block, wrap_in_switch, write_function_call};
 use fpp_analysis::semantics::{
     Component, ComponentInstance, Connection, PortInstance, PortInstanceType, Symbol,
 };
-use fpp_ast::{DefPort, FormalParam, FormalParamKind, SpecialPortInstanceKind};
+use fpp_ast::DefPort;
 use fpp_codegen::{Line, indent_in, line, lines};
 use std::sync::Arc;
-
-/// The name of the parameter of a serial port.
-const SERIAL_PORT_PARAM_NAME: &str = "buffer";
 
 /// Writes the lines of a case of a port number switch, given the port
 /// number and its connection.
@@ -33,6 +28,9 @@ pub struct TopComponentWriter<'c, 's, 'a> {
     c: &'c Context<'s, 'a>,
     s: &'s CppWriterState<'a>,
     component: &'c Component,
+    /// The helpers that the component generators share
+    /// (`ComponentCppWriterUtils.scala`).
+    utils: ComponentCppWriterUtils<'c, 'a>,
     port_name_map: &'c PortNameMap,
     component_class_name: String,
     /// The qualifier of the instance identifiers of the topology.
@@ -57,6 +55,7 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
             c,
             s: c.s,
             component,
+            utils: ComponentCppWriterUtils::new(c.s, &component.node),
             port_name_map,
             component_class_name: format!("{component_name}ComponentBase"),
             instance_ids: format!("{topology_qualifier_prefix}InstanceIds"),
@@ -75,7 +74,7 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
     pub fn write_out_fns(&self) -> Vec<Line> {
         self.port_name_map
             .iter()
-            .filter(|(name, _)| self.invoker_required(self.port_instance(name)))
+            .filter(|(name, _)| self.utils.invoker_required(self.port_instance(name)))
             .flat_map(|(name, map)| self.write_out_fn_for_port(name, map))
             .collect()
     }
@@ -110,12 +109,16 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
     ) -> Vec<Line> {
         if component_instance_map.len() == 1 {
             // In the case of one instance, omit the instance switch
-            let port_number_map = component_instance_map.values().next().expect("one entry");
-            return write_port_num_switch(
-                write_inner_case_lines,
-                inner_default_lines,
-                port_number_map,
-            );
+            return component_instance_map
+                .values()
+                .flat_map(|port_number_map| {
+                    write_port_num_switch(
+                        write_inner_case_lines,
+                        inner_default_lines,
+                        port_number_map,
+                    )
+                })
+                .collect();
         }
         let mut cases = lines(
             "default:\n\
@@ -169,7 +172,7 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
         port_instance: &PortInstance,
         component_instance_map: &ComponentInstanceMap,
     ) -> Vec<Line> {
-        let return_type = self.get_invoker_return_type_as_string(port_instance);
+        let return_type = self.utils.get_invoker_return_type_as_string(port_instance);
         let non_void_return = return_type != "void";
         let mut ll = write_port_num_assertion(&num_ports_constant_name(port_instance));
         if non_void_return {
@@ -191,10 +194,7 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
         let to_port = &connection.to.port;
         let to_port_instance = &to_port.port_instance;
         let to_port_num = self.c.t.to_port_number_map[connection].to_string();
-        let to_component_instance = to_port
-            .interface_instance
-            .get_component_instance_opt()
-            .expect("topology connections are flattened");
+        let to_component_instance = component_instance(to_port);
         let function_name = format!(
             "{}.{}_handlerBase",
             write_qualified_name(&to_component_instance.qualified_name),
@@ -218,7 +218,7 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
                 write_function_call(
                     &function_name,
                     &[to_port_num],
-                    &self.get_port_param_names(from_port_instance),
+                    &self.utils.get_port_param_names(from_port_instance),
                 )
             }
         }
@@ -230,11 +230,11 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
         component_instance_map: &ComponentInstanceMap,
     ) -> Vec<Line> {
         let port_instance = self.port_instance(port_name);
-        let return_type = self.get_invoker_return_type_as_string(port_instance);
+        let return_type = self.utils.get_invoker_return_type_as_string(port_instance);
         let name = format!("{}::{port_name}_out", self.component_class_name);
         let mut params =
             vec![Param::new(Type::new("FwIndexType"), "portNum").with_comment("The port number")];
-        params.extend(self.get_port_function_params(port_instance));
+        params.extend(self.utils.get_port_function_params(port_instance));
         let prototype_lines = write_params(&format!("{return_type} {name}"), &params);
         let suffix = match port_instance.get_type() {
             Some(PortInstanceType::Serial) => " {",
@@ -307,105 +307,6 @@ impl<'c, 's, 'a> TopComponentWriter<'c, 's, 'a> {
         ));
         wrap_in_block(ll)
     }
-
-    /// Whether the component has an invoker for a port instance
-    /// (`ComponentCppWriterUtils.invokerRequired`).
-    fn invoker_required(&self, port_instance: &PortInstance) -> bool {
-        use SpecialPortInstanceKind::*;
-        let component = self.component;
-        let has_parameters = !component.param_map.is_empty();
-        match port_instance.get_special_kind() {
-            Some(CommandReg | CommandResp) => !component.command_map.is_empty() || has_parameters,
-            Some(Event | TextEvent) => !component.event_map.is_empty(),
-            Some(ParamGet | ParamSet) => has_parameters,
-            Some(ProductGet | ProductRequest | ProductSend) => component.has_data_products(),
-            Some(Telemetry) => !component.tlm_channel_map.is_empty(),
-            _ => true,
-        }
-    }
-
-    /// The C++ return type of the invoker of a port instance.
-    fn get_invoker_return_type_as_string(&self, port_instance: &PortInstance) -> String {
-        match port_instance.get_type() {
-            Some(PortInstanceType::Serial) => "Fw::SerializeStatus".to_string(),
-            Some(PortInstanceType::DefPort(def)) => match &def.return_type {
-                Some(type_name) => type_cpp_writer::get_name_with_string_type(
-                    self.s,
-                    &self.s.a.type_map[&type_name.node_id],
-                    "Fw::String",
-                ),
-                None => "void".to_string(),
-            },
-            None => "void".to_string(),
-        }
-    }
-
-    /// The names of the parameters of a port instance.
-    fn get_port_param_names(&self, port_instance: &PortInstance) -> Vec<String> {
-        match port_instance.get_type() {
-            Some(PortInstanceType::DefPort(def)) => {
-                def.params.iter().map(|p| p.name.data.clone()).collect()
-            }
-            _ => vec![SERIAL_PORT_PARAM_NAME.to_string()],
-        }
-    }
-
-    /// The parameters of a port instance as function parameters.
-    fn get_port_function_params(&self, port_instance: &PortInstance) -> Vec<Param> {
-        match port_instance.get_type() {
-            Some(PortInstanceType::DefPort(def)) => def
-                .params
-                .iter()
-                .map(|param| {
-                    let mut p = Param::new(self.get_formal_param_type(param), &param.name.data);
-                    p.comment = annotation_as_string_opt(param);
-                    p
-                })
-                .collect(),
-            _ => vec![
-                Param::new(Type::new("Fw::LinearBufferBase&"), SERIAL_PORT_PARAM_NAME)
-                    .with_comment("The serialization buffer"),
-            ],
-        }
-    }
-
-    /// The C++ type of a formal parameter
-    /// (`FormalParamsCppWriter.getFormalParamType`).
-    fn get_formal_param_type(&self, param: &FormalParam) -> Type {
-        let t = &self.s.a.type_map[&param.type_name.node_id];
-        let type_name = type_cpp_writer::get_name(self.s, t);
-        Type::new(match param.kind {
-            // Reference formal parameters become non-constant references
-            FormalParamKind::Ref => format!("{type_name}&"),
-            // Primitive value parameters are passed by value
-            FormalParamKind::Value if is_primitive(t) => type_name,
-            // Other value parameters become constant references
-            FormalParamKind::Value => format!("const {type_name}&"),
-        })
-    }
-}
-
-/// The name of the constant for the number of ports of a port instance.
-fn num_ports_constant_name(port_instance: &PortInstance) -> String {
-    let direction = port_instance
-        .get_direction()
-        .expect("a port in a connection has a direction");
-    format!(
-        "NUM_{}_{}_PORTS",
-        port_instance.get_unqualified_name().to_uppercase(),
-        direction.to_string().to_uppercase()
-    )
-}
-
-/// Text event ports exist only when text logging is enabled.
-fn add_guard_for_port(port_instance: &PortInstance, port_lines: Vec<Line>) -> Vec<Line> {
-    if port_instance.get_special_kind() != Some(SpecialPortInstanceKind::TextEvent) {
-        return port_lines;
-    }
-    let mut ll = vec![Line::blank(), line("#if FW_ENABLE_TEXT_LOGGING == 1")];
-    ll.extend(port_lines);
-    ll.extend(lines("\n#endif"));
-    ll
 }
 
 fn write_port_num_assertion(num_ports: &str) -> Vec<Line> {

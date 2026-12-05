@@ -26,7 +26,9 @@ use utils::Context;
 
 /// Writes the files of a deployment topology.
 pub fn write(s: &mut CppWriterState, def: &fpp_ast::DefTopology) -> CppWriterResult {
-    let cpp_doc = cpp_doc(&Context::new(s, def));
+    let c = Context::new(s, def);
+    c.check_analysis(def)?;
+    let cpp_doc = cpp_doc(&c);
     write_cpp_doc(s, &cpp_doc, &[])
 }
 

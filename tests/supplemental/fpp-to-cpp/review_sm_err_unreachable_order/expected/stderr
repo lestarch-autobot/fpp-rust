@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/sm.fpp:26.5
+    choice CH2 { if g enter Q2 else enter Q }
+    ^
+error: choice CH2 is unreachable
