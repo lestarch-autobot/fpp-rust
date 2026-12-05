@@ -3,7 +3,6 @@ use crate::errors::SemanticResult;
 use crate::semantics::{InterfaceInstance, Symbol, Topology};
 use fpp_ast::AstNode;
 use fpp_core::Span;
-use std::sync::Arc;
 
 /// Resolve a topology.
 ///
@@ -14,7 +13,7 @@ pub fn resolve(a: &Analysis, t: &mut Topology) -> SemanticResult {
     let tops: Vec<(Symbol, Span)> = Topology::in_map_order(&t.direct_topologies);
     for (ti, loc) in tops {
         let ii = InterfaceInstance::from_topology(&a.topology_map[&ti]);
-        t.add_instance(Arc::new(ii), loc);
+        t.add_instance(ii, loc);
     }
 
     let comps: Vec<(Symbol, Span)> = Topology::in_map_order(&t.direct_component_instances);
@@ -22,7 +21,7 @@ pub fn resolve(a: &Analysis, t: &mut Topology) -> SemanticResult {
         // An instance whose definition failed to check is not in the map
         if let Some(ci) = a.component_instance_map.get(&ci) {
             let ii = InterfaceInstance::from_component_instance(ci.clone());
-            t.add_instance(Arc::new(ii), loc);
+            t.add_instance(ii, loc);
         }
     }
 
@@ -38,7 +37,7 @@ pub fn resolve(a: &Analysis, t: &mut Topology) -> SemanticResult {
             continue;
         };
         let ii = InterfaceInstance::from_template_arg(param_def.clone(), iface, ii);
-        t.add_instance(Arc::new(ii), loc);
+        t.add_instance(ii, loc);
     }
 
     Ok(())

@@ -238,7 +238,12 @@ impl Topology {
     }
 
     /// Add an instance that may already be there
-    pub fn add_instance(&mut self, instance: Arc<InterfaceInstance>, loc: Span) {
+    pub fn add_instance(&mut self, instance: InterfaceInstance, loc: Span) {
+        self.add_shared_instance(Arc::new(instance), loc);
+    }
+
+    /// Add an instance imported from another topology, sharing its storage
+    pub(crate) fn add_shared_instance(&mut self, instance: Arc<InterfaceInstance>, loc: Span) {
         // Use the previous location, if it exists
         self.instance_map.entry(instance).or_insert(loc);
     }

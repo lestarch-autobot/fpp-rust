@@ -177,7 +177,7 @@ fn resolve_interfaces_to_component_instances(a: &Analysis, t: &mut Topology) {
 fn resolve_instances(a: &Analysis, t: &mut Topology) {
     fn import_instance(t: &mut Topology, map_entry: (&Arc<InterfaceInstance>, &Span)) {
         let (instance, loc) = map_entry;
-        t.add_instance(instance.clone(), *loc);
+        t.add_shared_instance(instance.clone(), *loc);
     }
     fn import_instances(a: &Analysis, into: &mut Topology, from_symbol: &Symbol) {
         for map_entry in &a.topology_map[from_symbol].instance_map {
