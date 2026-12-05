@@ -1,20 +1,81 @@
-//! The lossless parser and the compiler parser agree on a corpus.
+//! The lossless syntax tree on a corpus.
 //!
-//! Every `.fpp` file below the corpus directories is parsed as a translation
-//! unit by both `fpp_lsp_parser` and `fpp_parser`; the two must agree on
-//! whether the file has a syntax error and, if it has none, on its expression
-//! trees (`parity/mod.rs`). The same holds for ten random edits of each file. The corpus is the reference checkout
-//! (`reference/fpp`, a submodule), the supplemental tests
-//! (`tests/supplemental`) plus the directories listed in
-//! `FPP_PARITY_CORPUS` (separated like `PATH`), e.g. a checkout of F Prime.
+//! The tree is made from what the parser of the compiler tools, `fpp_parser`,
+//! records while it parses (`src/shared.rs`). For every `.fpp` file below the
+//! corpus directories, and for ten random edits of each file:
+//!
+//! - the text of the tree is the text of the file, byte for byte;
+//! - the tree has an error if and only if the compiler tools report a syntax
+//!   error for the file, and its first error then is that error, message and
+//!   place: recording the tree does not change what is accepted or reported
+//!   (but for chains of more than 1024 operators, which the tree refuses).
+//!
+//! The corpus is the reference checkout (`reference/fpp`, a submodule), the
+//! supplemental tests (`tests/supplemental`) plus the directories listed in
+//! `FPP_SYNTAX_CORPUS` (separated like `PATH`), e.g. a checkout of F Prime.
 //!
 //! Ignored by default because the submodule may be absent:
-//! `cargo test -p fpp_lsp_parser --test corpus_parity -- --ignored`.
+//! `cargo test -p fpp_lsp_parser --test corpus -- --ignored`.
 
+use fpp_lsp_parser::{TopEntryPoint, parse};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-mod parity;
+/// The message, with its notes, and the offset of each diagnostic of the
+/// compiler parser.
+struct Collector<'a>(&'a mut Vec<(String, u32)>);
+
+impl fpp_core::DiagnosticEmitter for Collector<'_> {
+    fn emit(&mut self, diagnostic: fpp_core::DiagnosticData) {
+        let mut message = diagnostic.message;
+        for child in diagnostic.children {
+            message.push_str("\nnote: ");
+            message.push_str(&child.message);
+        }
+        self.0.push((message, diagnostic.span.start));
+    }
+}
+
+/// The syntax error that the compiler tools report for `text` as a
+/// translation unit, if they report one.
+fn compiler_error(text: &str) -> Option<(String, u32)> {
+    let mut errors = vec![];
+    let mut ctx = fpp_core::CompilerContext::new(Collector(&mut errors));
+    fpp_core::run(&mut ctx, || {
+        let src = fpp_core::SourceFile::new("input.fpp", text.to_string());
+        fpp_parser::parse(src, |p| p.trans_unit(), None);
+    });
+    drop(ctx);
+    errors.into_iter().next()
+}
+
+/// Whether `fpp_parser` parses `text` as a translation unit without error.
+fn compiler_parser_accepts(text: &str) -> bool {
+    compiler_error(text).is_none()
+}
+
+/// What is wrong with the lossless tree of `text`, if anything.
+fn disagreement(text: &str) -> Option<String> {
+    let tree = parse(text, TopEntryPoint::Module);
+    if tree.syntax_node().text() != text {
+        return Some("the text of the tree is not the text parsed".to_string());
+    }
+    let errors = tree.errors();
+    // The one difference, by design: a chain of more than 1024 operators is
+    // an error of the tree, whose depth is the length of the chain
+    // (`tests/supplemental/fpp-syntax/long_operator_chain`).
+    let too_long = |error: &fpp_lsp_parser::SyntaxError| error.to_string() == "expression too long";
+    if !errors.is_empty() && errors.iter().all(too_long) {
+        return None;
+    }
+    let first = errors
+        .first()
+        .map(|error| (error.to_string(), u32::from(error.range().start())));
+    let compiler = compiler_error(text);
+    (first != compiler).then(|| {
+        format!("the compiler tools report {compiler:?}, the first error of the tree is {first:?}")
+    })
+}
 
 /// All `.fpp` files below `dir`, sorted.
 fn fpp_files(dir: &Path, files: &mut Vec<PathBuf>) {
@@ -105,7 +166,7 @@ fn corpus() -> Vec<(PathBuf, String)> {
         workspace.join("reference/fpp"),
         workspace.join("tests/supplemental"),
     ];
-    if let Some(extra) = env::var_os("FPP_PARITY_CORPUS") {
+    if let Some(extra) = env::var_os("FPP_SYNTAX_CORPUS") {
         roots.extend(env::split_paths(&extra));
     }
     let mut files = vec![];
@@ -127,7 +188,7 @@ fn corpus() -> Vec<(PathBuf, String)> {
 fn report(inputs: usize, disagreements: &[String]) {
     assert!(
         disagreements.is_empty(),
-        "the parsers disagree on {} of {inputs} inputs:\n{}",
+        "the tree is wrong for {} of {inputs} inputs:\n{}",
         disagreements.len(),
         disagreements.join("\n")
     );
@@ -135,12 +196,12 @@ fn report(inputs: usize, disagreements: &[String]) {
 
 #[test]
 #[ignore = "needs the reference submodule"]
-fn both_parsers_agree_on_the_corpus() {
+fn the_tree_of_each_file_is_lossless_and_has_the_errors_of_the_compiler() {
     let corpus = corpus();
     let (mut accepted, mut disagreements) = (0, vec![]);
     for (file, text) in &corpus {
-        accepted += usize::from(parity::compiler_parser_accepts(text));
-        if let Some(disagreement) = parity::disagreement(text) {
+        accepted += usize::from(compiler_parser_accepts(text));
+        if let Some(disagreement) = disagreement(text) {
             disagreements.push(format!("{}: {disagreement}", file.display()));
         }
     }
@@ -155,7 +216,7 @@ fn both_parsers_agree_on_the_corpus() {
 /// and texts that are valid in another way than the author meant.
 #[test]
 #[ignore = "needs the reference submodule"]
-fn both_parsers_agree_on_mutations_of_the_corpus() {
+fn the_tree_of_each_mutation_is_lossless_and_has_the_errors_of_the_compiler() {
     const MUTATIONS_PER_FILE: usize = 10;
     let (mut inputs, mut accepted, mut disagreements) = (0, 0, vec![]);
     for (index, (file, text)) in corpus().iter().enumerate() {
@@ -169,8 +230,8 @@ fn both_parsers_agree_on_mutations_of_the_corpus() {
                 mutated = mutate(&mutated, &mut random);
             }
             inputs += 1;
-            accepted += usize::from(parity::compiler_parser_accepts(&mutated));
-            if let Some(disagreement) = parity::disagreement(&mutated) {
+            accepted += usize::from(compiler_parser_accepts(&mutated));
+            if let Some(disagreement) = disagreement(&mutated) {
                 disagreements.push(format!(
                     "{} mutation {mutation}: {disagreement}\n{mutated}",
                     file.display()

@@ -3,10 +3,13 @@ mod cursor;
 mod error;
 mod parser;
 mod resolve_spec_include;
+mod syntax_kind;
 mod token;
 
 pub use add_state_enums::*;
 pub use cursor::INVALID_TOKEN_PREFIX;
 pub use parser::Parser;
 pub use parser::parse;
+pub use parser::{SyntaxEvent, parse_syntax};
 pub use resolve_spec_include::*;
+pub use syntax_kind::SyntaxKind;

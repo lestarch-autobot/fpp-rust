@@ -418,6 +418,20 @@ where
     run1(&container, f)
 }
 
+/// [`run`] for a context of its own inside another run: the developer tools
+/// parse a text for its syntax tree while they hold the context of the
+/// model. Inside `f` the outer context is out of reach.
+pub fn run_apart<F, T, E>(ctx: &mut CompilerContext<E>, f: F) -> T
+where
+    F: FnOnce() -> T,
+    E: DiagnosticEmitter,
+{
+    let container = Container::new(ctx);
+    let interface: &dyn CompilerInterface = &container;
+    let ptr: *const () = (&raw const interface) as _;
+    TLV.set(&Cell::new(ptr), f)
+}
+
 fn run1<F, T>(interface: &dyn CompilerInterface, f: F) -> T
 where
     F: FnOnce() -> T,

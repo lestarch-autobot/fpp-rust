@@ -1,24 +1,17 @@
-# FPP LSP Parser
+# FPP lossless syntax tree
 
-This is the second of the two parsers in FPP. This parser's responsibility
-is to provide a syntax tree (_not_ abstract syntax tree) that losslessly
-represents the source text.
+This crate makes the lossless syntax tree (_not_ the abstract syntax tree) of
+an FPP text: every token, comment, blank and line continuation is in the
+tree, so the source text can be recreated from it. The formatter and the
+language server (semantic highlighting, edits, completion context) work on
+this tree.
 
-This implementation is based on Rust Analyzer's Rowan implementation which
-implements a Red/Green Syntax tree. Much of the basic helper/builder code
-is copied directly from the Rust Analyzer source. Nearly all the code in the
-top level of the crate is directly from Rust Analyzer. The FPP parsing code
-can be found in `src/grammar`.
+There is no grammar here. The one FPP parser, `fpp_parser`, records where
+each syntax node opens and closes while it parses
+(`fpp_parser::parse_syntax`, with error recovery); `src/shared.rs` turns
+those events and the tokens of `fpp_lexer` into a tree. The compiler tools
+call the same parser without recording.
 
-The primary difference between this parser and the parser in `fpp_parser`
-is that this parser simply groups tokens in syntactical nodes while the
-`fpp_parser` extracts semantic meaning from the token stream. The semantic
-meaning is lossy meaning you cannot recreate the original token stream
-from the AST. This parser's grouping is lossless meaning the original
-source text can be recreated. This makes it a good fit for operations
-and transformations that operate on the source text rather than
-language semantics.
-
-This parser interfaces with the language server to provide semantic
-highlighting, edits, formatting, auto-complete etc. It can also be
-used standalone for formatting.
+The tree is a red/green tree of [Rowan](https://github.com/rust-analyzer/rowan);
+the helper and builder code at the top level of the crate follows that of
+Rust Analyzer.

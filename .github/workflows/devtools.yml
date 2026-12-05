@@ -63,10 +63,10 @@ jobs:
       - name: Build the tools
         run: cargo build --release -p fpp -p fpp_lsp_server -p fpp_format -p fpp_diagram
 
-      - name: The lossless parser and the compiler parser accept the same language
-        run: cargo test --release -p fpp_lsp_parser --test corpus_parity -- --ignored --nocapture
+      - name: The lossless syntax tree of the one parser, on the reference and F Prime models and edits of them
+        run: cargo test --release -p fpp_lsp_parser --test corpus -- --ignored --nocapture
         env:
-          FPP_PARITY_CORPUS: ${{ github.workspace }}/fprime-model
+          FPP_SYNTAX_CORPUS: ${{ github.workspace }}/fprime-model
 
       - name: Language server on the Ref deployment (LSP over stdio, diagnostics against fpp-check)
         run: python3 scripts/lsp-smoke.py --fprime fprime-model

@@ -1,6 +1,6 @@
 //! Deep and long input (finding 4 of the external review of unit F): the
-//! lossless parser accepts exactly the nesting that the compiler parser
-//! accepts, reports deeper input as one error, and takes linear time and
+//! lossless syntax tree is made for exactly the nesting that the compiler tools
+//! accept, reports deeper input as one error, and takes linear time and
 //! memory on an expression of many operators.
 
 use fpp_lsp_parser::{TopEntryPoint, parse};
@@ -53,7 +53,7 @@ fn nested(depth: usize) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// The two parsers accept the same depths, and the lossless parser reports
+/// With and without the lossless tree the same depths are accepted, and the tree reports
 /// the first depth that is too deep as one error.
 #[test]
 fn both_parsers_have_the_same_nesting_limit() {
@@ -94,9 +94,9 @@ fn very_deep_input_is_one_error() {
     .unwrap();
 }
 
-/// A long array is not nested, and both parsers accept it. A sum of as many
+/// A long array is not nested and is accepted with and without the tree. A sum of as many
 /// terms nests as deep as it is long, since the operators associate to the
-/// left: the compiler parser accepts it, the lossless parser has a limit
+/// left: the compiler tools accept it, the tree has a limit
 /// (`long_chains_are_one_error`).
 #[test]
 fn long_expressions_are_accepted() {
@@ -125,7 +125,7 @@ fn chains(length: usize) -> Vec<(&'static str, String)> {
             "subscripts",
             format!("constant a = x{}\n", "[0]".repeat(length)),
         ),
-        // Two signs are one operator: the second one is a term without operand
+        // A sign has no sign as its operand: this is no chain, and one error
         (
             "minus signs",
             format!("constant a = {}1\n", "--".repeat(length + 1)),
@@ -155,9 +155,13 @@ fn long_chains_are_one_error() {
     for length in [1025, 20_000, 300_000] {
         for (chain, text) in chains(length) {
             let errors = lossless_parser_errors(&text);
+            let expected = match chain {
+                "minus signs" => "expression expected",
+                _ => "expression too long",
+            };
             assert_eq!(
                 errors.last().map(String::as_str),
-                Some("expression too long"),
+                Some(expected),
                 "{chain} of {length}"
             );
         }

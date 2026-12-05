@@ -1,10 +1,9 @@
 # FPP Parser
 
-This is one of the two parsers in FPP. This parser is responsible to
-generating the abstract syntax tree (AST) in the `fpp_ast` crate.
-
-The other parser lives in `fpp_lsp_parser` and is primarily meant to
-build the syntax tree for language servers.
+This is the parser of FPP. It generates the abstract syntax tree (AST) of
+the `fpp_ast` crate for the compiler tools and, when asked to
+(`parse_syntax`), also records the lossless syntax tree that the formatter
+and the language server use; `fpp_lsp_parser` turns that record into a tree.
 
 There are two parsing layers to this package. `cursor` and `parser`.
 

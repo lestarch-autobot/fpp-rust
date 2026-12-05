@@ -17,7 +17,7 @@ use crate::{
 };
 
 #[derive(Debug)]
-enum TriviaRegion {
+pub(crate) enum TriviaRegion {
     Keep(SyntaxKind),
     Replace(usize, SyntaxKind),
     RemoveAfter(usize, SyntaxKind),
@@ -26,23 +26,9 @@ enum TriviaRegion {
 
 #[derive(Debug)]
 pub enum StrStep<'a> {
-    Token {
-        kind: SyntaxKind,
-        text: &'a str,
-    },
-    Enter {
-        kind: SyntaxKind,
-    },
+    Token { kind: SyntaxKind, text: &'a str },
+    Enter { kind: SyntaxKind },
     Exit,
-    Error {
-        msg: &'a str,
-        pos: usize,
-    },
-    Expected {
-        kind: SyntaxKind,
-        start: usize,
-        end: usize,
-    },
 }
 
 impl LexedStr<'_> {
@@ -75,7 +61,7 @@ impl LexedStr<'_> {
     ///     `:`, `,`, `(`, `{` and `[` absorb the newlines after them, up to a
     ///     line continuation.
     ///   * Whitespace and characters that cannot begin a token are skipped.
-    fn as_trivia(&self, i: usize) -> TriviaRegion {
+    pub(crate) fn as_trivia(&self, i: usize) -> TriviaRegion {
         assert!(i < self.len(), "{} < {}", i, self.len());
 
         let mut skip = 0;
@@ -126,34 +112,6 @@ impl LexedStr<'_> {
         TriviaRegion::Remove(skip)
     }
 
-    pub fn to_input(&self) -> crate::Input {
-        let mut res = crate::Input::with_capacity(self.len());
-        let mut i = 0;
-        while i < self.len() {
-            let t = self.as_trivia(i);
-            match t {
-                TriviaRegion::Keep(k) => {
-                    // Normal token
-                    res.push(k);
-                    i += 1;
-                }
-                TriviaRegion::Replace(n, token) => {
-                    res.push(token);
-                    i += n;
-                }
-                TriviaRegion::RemoveAfter(n, token) => {
-                    res.push(token);
-                    i += n + 1;
-                }
-                TriviaRegion::Remove(n) => {
-                    i += n;
-                }
-            }
-        }
-
-        res
-    }
-
     /// NB: only valid to call with Output from Reparser/TopLevelEntry.
     pub fn intersperse_trivia(
         &self,
@@ -175,19 +133,9 @@ impl LexedStr<'_> {
                 } => builder.token(kind, n_raw_tokens),
                 Step::Enter { kind } => builder.enter(kind),
                 Step::Exit => builder.exit(),
-                Step::Error { msg } => {
-                    // An error is reported at the next token
+                Step::Cut => {
                     builder.flush_pending_exit();
                     builder.eat_whitespace_outer();
-                    let text_pos = builder.lexed.text_start(builder.pos);
-                    (builder.sink)(StrStep::Error { msg, pos: text_pos });
-                }
-                Step::Expected { kind } => {
-                    builder.flush_pending_exit();
-                    let start = builder.lexed.text_start(builder.pos);
-                    builder.eat_whitespace_outer();
-                    let end = builder.lexed.text_start(builder.pos);
-                    (builder.sink)(StrStep::Expected { kind, start, end });
                 }
             }
         }

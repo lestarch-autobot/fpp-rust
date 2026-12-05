@@ -326,8 +326,8 @@ Known differences, all of them inputs on which the reference crashes:
 
 Open:
 
-- `fpp_lsp_parser` is a second, lossless parser (see ARCHITECTURE.md); it was
-  not changed by this unit and its error messages are its own.
+- None: the lossless tree of the developer tools is recorded by `fpp_parser`
+  itself (see ARCHITECTURE.md), so its errors are those of the compiler tools.
 
 ### Analysis (unit B)
 
@@ -609,14 +609,20 @@ a few kilobytes.
 
 ### Developer tools (unit F)
 
-- `fpp_lsp_parser` is a second, lossless parser (shared lexer, separate
-  grammar) used by the formatter and the language server. The test
-  `corpus_parity` checks that it and `fpp_parser` accept and reject the same
-  texts and build the same expression trees: all `.fpp` files of the reference
-  checkout and of nasa/fprime `devel` agree (1472 accepted, 14 rejected), and
-  so do 14,620 random edits of them (4298 accepted, 10322 rejected). Why there
-  are two parsers, and what is not compared (the trees after a syntax error),
-  is in ARCHITECTURE.md.
+- One parser. `fpp_lsp_parser` no longer has a grammar: `fpp_parser` records
+  the lossless syntax tree while it parses, with error recovery, when asked
+  to (`parse_syntax`); the compiler tools do not ask, and their output, error
+  text and node numbering are unchanged (conformance baseline and node-id
+  differential). Before the second grammar was deleted, the tree of the one
+  parser was compared with its tree, node for node, on the 1472 `.fpp` files
+  of the reference checkout and nasa/fprime `devel` that parse: no
+  difference. The test `corpus` now checks that the tree is lossless, has
+  an error exactly when the compiler tools report one, and that its first
+  error is theirs, message and place: 3835 files (3581 accepted, 254
+  rejected) and 36,920 random edits (9450 accepted, 27,470 rejected). So
+  `fpp-format` and `fpp-syntax` report the same error for the same text
+  (`fuzzparse.py` of the third review: 7000 of 7000 the same; it had found
+  1473 of 3000 different).
 - The `Developer tools` workflow runs the end-to-end checks listed in
   [docs/developer-tools.md](docs/developer-tools.md) on the three platforms:
   the language server over LSP stdio on the F Prime `Ref` model (diagnostics
@@ -722,14 +728,14 @@ passes over it need the large stack (with the 64 MiB fallback stack,
 Long chains (`a.b.c...`, `1 + 2 + 3...`), measured with the inputs of the
 re-review of unit F:
 
-- `fpp_lsp_parser`, and with it `fpp-format` and the syntax features of the
-  language server, accepts at most 1024 operators in one chain (`MAX_CHAIN`)
-  and reports `expression too long` beyond it. The work on a lossless tree
-  grows with the square of its depth: 300,000 terms took more than 2 minutes
-  and 20,000 members overflowed the stack of `fpp-format`; both now are an
-  error in under 0.1 s. This is the one input on which the two parsers
-  disagree: `fpp_parser` has no such limit, and the reference `fpp-check`
-  overflows its stack below 1000 operators.
+- The lossless tree, and with it `fpp-format` and the syntax features of the
+  language server, accepts at most 1024 operators in one chain (`MAX_CHAIN`
+  in `fpp_parser`, applied only when the tree is recorded) and reports
+  `expression too long` beyond it. The work on a lossless tree grows with
+  the square of its depth: 300,000 terms took more than 2 minutes and 20,000
+  members overflowed the stack of `fpp-format`; both now are an error in
+  under 0.1 s. The compiler tools have no such limit, and the reference
+  `fpp-check` overflows its stack below 1000 operators.
 - `fpp-check` on a chain of 20,000 members used 11 GB, because the names of all
   prefixes were alive at once; it now uses 39 MB. It still takes 8 s, since a
   use that does not resolve is looked up once per prefix, as in the reference.
