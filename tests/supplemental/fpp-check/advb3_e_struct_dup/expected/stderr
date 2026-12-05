@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/e_struct_dup.fpp:1.20
+constant a = {x=1, x=2}
+                   ^
+error: duplicate struct member x
+previous member is here:
+[ local path prefix ]/e_struct_dup.fpp:1.15
+constant a = {x=1, x=2}
+              ^

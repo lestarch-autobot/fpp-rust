@@ -1,0 +1,5 @@
+fpp-depend
+[ local path prefix ]/syn.fpp:1.10
+constant = 
+         ^
+error: identifier expected

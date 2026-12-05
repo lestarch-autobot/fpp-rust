@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/n_abs_type.fpp:4.25
+array B = [2] T default 0
+                        ^
+error: cannot convert Integer to array B

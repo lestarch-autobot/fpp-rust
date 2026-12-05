@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/f_iface_dup.fpp:4.1
+sync input port a: P }
+^
+error: duplicate port instance a
+previous instance is here:
+[ local path prefix ]/f_iface_dup.fpp:3.1
+sync input port a: P
+^

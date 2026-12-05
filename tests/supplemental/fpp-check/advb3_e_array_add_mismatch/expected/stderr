@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_array_add_mismatch.fpp:1.21
+constant a = [1, 2] + [3, 4, 5]
+                    ^
+error: cannot compute common type of [2] Integer and [3] Integer

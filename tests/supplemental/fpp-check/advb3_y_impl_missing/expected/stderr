@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/y_impl_missing.fpp:6.23
+topology A implements I {
+                      ^
+error: port interface not implemented
+fpp-check
+[ local path prefix ]/y_impl_missing.fpp:3.2
+ output port o2: P }
+ ^
+error: port instance missing

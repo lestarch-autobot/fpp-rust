@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/x_arr_size_big.fpp:1.12
+array A = [0x80000000] U8
+           ^
+error: invalid integer value 2147483648
+value out of range

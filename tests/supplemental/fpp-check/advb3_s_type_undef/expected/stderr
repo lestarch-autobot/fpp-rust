@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_type_undef.fpp:2.11
+action a: T
+          ^
+error: symbol T is not defined
+note: looking for a type here

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_struct_def4.fpp:1.28
+struct S { x: U8 } default { x = "a" }
+                           ^
+error: cannot convert { x: string } to struct S

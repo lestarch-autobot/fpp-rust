@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/y_top_port_idx.fpp:6.15
+  port x = c.o[1]
+              ^
+error: } expected

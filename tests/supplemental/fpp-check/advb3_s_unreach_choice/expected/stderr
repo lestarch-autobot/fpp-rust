@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s_unreach_choice.fpp:5.1
+choice C { if g enter S else enter S } }
+^
+error: choice C is unreachable

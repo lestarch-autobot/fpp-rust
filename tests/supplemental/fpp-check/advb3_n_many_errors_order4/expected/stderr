@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_many_errors_order4.fpp:2.1
+constant a = 2
+^
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/n_many_errors_order4.fpp:1.1
+constant a = 1 + true
+^

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/z_tmpl_qual_expand.fpp:3.21
+module C { expand B.T }
+                    ^
+error: symbol T is not defined
+note: looking for a template here

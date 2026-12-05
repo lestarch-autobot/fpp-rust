@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/s_dup_guard.fpp:3.1
+guard a
+^
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/s_dup_guard.fpp:2.1
+guard a
+^

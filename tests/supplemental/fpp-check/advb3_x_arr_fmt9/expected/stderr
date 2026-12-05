@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/x_arr_fmt9.fpp:3.25
+array E = [3] U8 format "{X}"
+                        ^
+error: invalid format string: 
+{X}
+ ^
+invalid replacement field

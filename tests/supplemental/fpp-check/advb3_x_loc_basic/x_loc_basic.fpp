@@ -1,0 +1,7 @@
+locate constant a at "a.fpp"
+locate type T at "b.fpp"
+locate port P at "c.fpp"
+locate component C at "d.fpp"
+locate instance i at "e.fpp"
+locate state machine SM at "g.fpp"
+locate interface I at "h.fpp"

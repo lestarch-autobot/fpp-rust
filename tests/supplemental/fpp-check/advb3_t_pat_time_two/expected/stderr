@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_pat_time_two.fpp:13.29
+  time connections instance s
+                            ^
+error: ambiguous pattern: instance s has time get input ports tg, tg2

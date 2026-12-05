@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_dup_conn.fpp:12.5
+    a1.o[0] -> a2.i[1]
+    ^
+error: duplicate connection at output port 0
+previous occurrence is here:
+[ local path prefix ]/t_dup_conn.fpp:11.5
+    a1.o[0] -> a2.i[0]
+    ^

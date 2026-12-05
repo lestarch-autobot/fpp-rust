@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/n_qual_const_as_mod.fpp:2.16
+constant b = A.x
+               ^
+error: no member x in value of type Integer

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/t_tlm_neg.fpp:13.14
+packet P1 id -1 group 1 { a.X } }
+             ^
+error: invalid integer value -1
+value may not be negative

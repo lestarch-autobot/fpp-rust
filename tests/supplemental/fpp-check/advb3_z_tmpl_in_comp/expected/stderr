@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/z_tmpl_in_comp.fpp:1.23
+passive component C { module template T { } }
+                      ^
+error: } expected

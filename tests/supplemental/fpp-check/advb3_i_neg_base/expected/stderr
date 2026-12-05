@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/i_neg_base.fpp:2.23
+instance s: S base id -1
+                      ^
+error: invalid integer value -1
+value may not be negative

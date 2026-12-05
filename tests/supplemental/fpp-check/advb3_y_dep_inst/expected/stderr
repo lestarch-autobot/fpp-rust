@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/y_dep_inst.fpp:2.14
+topology U { instance T }
+             ^
+error: invalid use of symbol T: use of deployment topology is not allowed here
+symbol is defined here:
+[ local path prefix ]/y_dep_inst.fpp:1.1
+deployment topology T {}
+^

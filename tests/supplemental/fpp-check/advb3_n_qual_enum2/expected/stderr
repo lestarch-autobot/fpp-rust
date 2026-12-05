@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_qual_enum2.fpp:2.14
+constant c = E
+             ^
+error: invalid use of symbol E: not a constant symbol
+symbol is defined here:
+[ local path prefix ]/n_qual_enum2.fpp:1.1
+enum E { A, B }
+^

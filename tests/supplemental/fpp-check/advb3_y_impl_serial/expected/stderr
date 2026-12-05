@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/y_impl_serial.fpp:6.23
+topology A implements I {
+                      ^
+error: port interface not implemented
+fpp-check
+[ local path prefix ]/y_impl_serial.fpp:8.3
+  port o = c.o
+  ^
+error: port instance does not match definition in interface:
+[ local path prefix ]/y_impl_serial.fpp:2.15
+interface I { output port o: serial }
+              ^

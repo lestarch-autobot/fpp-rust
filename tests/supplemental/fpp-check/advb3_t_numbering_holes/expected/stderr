@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_numbering_holes.fpp:3.1
+output port o: [5] P
+^
+error: too many ports connected here (found 6, max is 5)
+for this component instance:
+[ local path prefix ]/t_numbering_holes.fpp:5.1
+instance a1: A base id 0x100
+^

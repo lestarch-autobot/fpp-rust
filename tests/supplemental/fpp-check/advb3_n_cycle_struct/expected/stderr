@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_cycle_struct.fpp:1.1
+struct S { x: S }
+^
+error: encountered a use-def cycle:
+  use S at [ local path prefix ]/n_cycle_struct.fpp:1.15 refers to definition S at [ local path prefix ]/n_cycle_struct.fpp:1.1

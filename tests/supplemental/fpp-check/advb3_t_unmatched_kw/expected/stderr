@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_unmatched_kw.fpp:9.15
+    unmatched a1.o -> a1.i
+              ^
+error: unmatched connection must go from or to a matched port

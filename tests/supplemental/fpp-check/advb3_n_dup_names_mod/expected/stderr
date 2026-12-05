@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_dup_names_mod.fpp:2.12
+module M { constant a = 2 }
+           ^
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/n_dup_names_mod.fpp:1.12
+module M { constant a = 1 }
+           ^

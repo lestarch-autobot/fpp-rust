@@ -1,0 +1,11 @@
+array C = [3] U8 format "{c}"
+array D = [3] I64 format "pre{o}post"
+array E = [3] U8 format "{X}"
+array F = [3] F64 format "{e}"
+array G = [3] F64 format "{g}"
+array H = [3] F64 format "{.0e}"
+array I = [3] F64 format "{.5g}"
+array J = [3] bool format "{}"
+enum En { A }
+array K = [3] En format "{}"
+array L = [3] En format "{d}"

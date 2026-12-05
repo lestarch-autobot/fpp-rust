@@ -1,0 +1,30 @@
+fpp-check
+[ local path prefix ]/x_dict_type5.fpp:5.1
+dictionary type D = AA
+^
+error: dictionary type is not displayable
+
+[ local path prefix ]/x_dict_type5.fpp:5.21
+dictionary type D = AA
+                    ^
+because this type is not displayable
+
+[ local path prefix ]/x_dict_type5.fpp:4.11
+type AA = A
+          ^
+because this type is not displayable
+
+[ local path prefix ]/x_dict_type5.fpp:3.15
+array A = [2] Q
+              ^
+because this type is not displayable
+
+[ local path prefix ]/x_dict_type5.fpp:2.19
+struct Q { x: [2] T }
+                  ^
+because this type is not displayable
+
+[ local path prefix ]/x_dict_type5.fpp:1.1
+type T
+^
+Type is defined here

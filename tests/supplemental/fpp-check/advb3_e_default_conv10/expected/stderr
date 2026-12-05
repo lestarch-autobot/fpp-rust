@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_default_conv10.fpp:3.25
+array E = [3] X default Y.A
+                        ^
+error: cannot convert enum Y to array E

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_same_name_groups.fpp:4.1
+passive component X { sync input port X: X }
+^
+error: redefinition of symbol X
+previous definition is here:
+[ local path prefix ]/n_same_name_groups.fpp:2.1
+type X = U8
+^

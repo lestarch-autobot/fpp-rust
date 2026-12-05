@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/n_abs_type2.fpp:3.25
+array B = [2] S default [ { t = c }, { t = c } ]
+                        ^
+error: cannot convert [2] { t: Integer } to array B

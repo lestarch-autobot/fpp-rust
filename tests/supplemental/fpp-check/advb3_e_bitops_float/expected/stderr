@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_bitops_float.fpp:1.18
+constant a = 5.0 & 3
+                 ^
+error: invalid token: unicode value 38, hex 0x26

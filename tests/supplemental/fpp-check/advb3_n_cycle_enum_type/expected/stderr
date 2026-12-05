@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/n_cycle_enum_type.fpp:1.1
+enum E : T { A }
+^
+error: encountered a use-def cycle:
+  use T at [ local path prefix ]/n_cycle_enum_type.fpp:1.10 refers to definition T at [ local path prefix ]/n_cycle_enum_type.fpp:2.1
+  use E at [ local path prefix ]/n_cycle_enum_type.fpp:2.10 refers to definition E at [ local path prefix ]/n_cycle_enum_type.fpp:1.1

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/t_neg_idx.fpp:9.10
+    a1.o[-1] -> a1.i
+         ^
+error: invalid integer value -1
+value may not be negative

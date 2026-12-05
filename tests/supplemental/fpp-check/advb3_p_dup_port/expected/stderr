@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/p_dup_port.fpp:4.3
+  output port a: P
+  ^
+error: duplicate port instance a
+previous instance is here:
+[ local path prefix ]/p_dup_port.fpp:3.3
+  sync input port a: P
+  ^

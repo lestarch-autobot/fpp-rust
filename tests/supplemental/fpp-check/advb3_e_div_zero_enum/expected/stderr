@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_div_zero_enum.fpp:2.18
+constant a = 1 / E.A
+                 ^
+error: division by zero

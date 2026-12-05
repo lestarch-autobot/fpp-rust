@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/p_dp_missing4.fpp:2.3
+  product request port prq
+  ^
+error: symbol Fw is not defined
+note: looking for a port here
+note: the symbol Fw.DpRequest has an implied use at the point of the error

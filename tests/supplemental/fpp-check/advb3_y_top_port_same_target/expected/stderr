@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/y_top_port_same_target.fpp:2.23
+passive component C { output port o: P }
+                      ^
+error: too many ports connected here (found 2, max is 1)
+for this component instance:
+[ local path prefix ]/y_top_port_same_target.fpp:3.1
+instance c: C base id 0
+^

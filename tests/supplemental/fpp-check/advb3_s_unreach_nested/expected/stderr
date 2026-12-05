@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s_unreach_nested.fpp:6.1
+state B } }
+^
+error: state B is unreachable

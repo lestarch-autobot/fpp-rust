@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/z_tmpl_param_conv.fpp:2.19
+expand T(constant "str")
+                  ^
+error: cannot convert string to U8

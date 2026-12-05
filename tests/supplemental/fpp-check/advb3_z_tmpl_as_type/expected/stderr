@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/z_tmpl_as_type.fpp:2.15
+array A = [2] T
+              ^
+error: symbol T is not defined
+note: looking for a type here

@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/i_overlap.fpp:2.3
+  telemetry port tlmOut
+  ^
+error: symbol Fw is not defined
+note: looking for a port here
+note: the symbol Fw.Tlm has an implied use at the point of the error

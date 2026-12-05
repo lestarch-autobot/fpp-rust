@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/s_init_choice.fpp:6.22
+choice C { if g do { a } enter S else enter S } }
+                     ^
+error: type mismatch at choice
+type of choice is None
+type of action is U8

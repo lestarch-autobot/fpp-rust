@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/s_inst_dup.fpp:4.1
+state machine instance m: M }
+^
+error: duplicate state machine instance name m
+previous occurrence is here:
+[ local path prefix ]/s_inst_dup.fpp:3.1
+state machine instance m: M
+^

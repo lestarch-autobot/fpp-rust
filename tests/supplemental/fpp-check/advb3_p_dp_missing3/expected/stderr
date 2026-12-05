@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/p_dp_missing3.fpp:2.3
+  product get port pg
+  ^
+error: symbol Fw is not defined
+note: looking for a port here
+note: the symbol Fw.DpGet has an implied use at the point of the error

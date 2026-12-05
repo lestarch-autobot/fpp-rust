@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_tlm_dup_id.fpp:15.5
+    packet P3 group 1 { a.X }
+    ^
+error: duplicate identifier value (1 dec, 1 hex)
+previous occurrence is here:
+[ local path prefix ]/t_tlm_dup_id.fpp:13.5
+    packet P1 id 1 group 1 { a.X }
+    ^

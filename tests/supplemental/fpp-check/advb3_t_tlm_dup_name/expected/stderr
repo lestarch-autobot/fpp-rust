@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_tlm_dup_name.fpp:14.5
+    packet P1 group 1 { a.X }
+    ^
+error: duplicate packet name P1
+previous occurrence is here:
+[ local path prefix ]/t_tlm_dup_name.fpp:13.5
+    packet P1 group 1 { a.X }
+    ^

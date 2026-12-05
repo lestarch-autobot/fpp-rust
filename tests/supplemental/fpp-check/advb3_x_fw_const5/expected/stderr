@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_fw_const5.fpp:1.1
+constant FW_ASSERT_COUNT_MAX = 1.5
+^
+error: the F Prime framework constant FW_ASSERT_COUNT_MAX must have an integer type

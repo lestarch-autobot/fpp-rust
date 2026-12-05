@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/e_shift_256.fpp:1.19
+constant a = 1 << 256
+                  ^
+error: invalid shift amount
+note: shift amount must be a non-negative value that must be in the range [0,255]

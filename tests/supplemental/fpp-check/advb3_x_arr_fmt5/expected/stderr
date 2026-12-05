@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_arr_fmt5.fpp:2.26
+array B = [3] F32 format "{.101f}"
+                         ^
+error: invalid format string: precision value 101 is out of range

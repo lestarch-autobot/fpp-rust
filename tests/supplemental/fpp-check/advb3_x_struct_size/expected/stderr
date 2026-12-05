@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/x_struct_size.fpp:1.16
+struct S { x: [0] U8 }
+               ^
+error: invalid array size 0
+note: size must be greater than zero

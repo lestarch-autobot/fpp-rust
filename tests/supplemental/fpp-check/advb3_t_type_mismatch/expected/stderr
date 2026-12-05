@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/t_type_mismatch.fpp:10.5
+    a1.o -> a1.i
+    ^
+error: cannot connect port types P and Q
+from port is specified here:
+[ local path prefix ]/t_type_mismatch.fpp:4.1
+output port o: [2] P
+^
+to port is specified here:
+[ local path prefix ]/t_type_mismatch.fpp:5.1
+sync input port i: [2] Q }
+^

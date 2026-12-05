@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p_queued_noasync.fpp:2.1
+queued component C { sync input port p: P }
+^
+error: queued component must have async input

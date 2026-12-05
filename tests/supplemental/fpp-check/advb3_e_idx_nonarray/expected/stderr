@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_idx_nonarray.fpp:2.14
+constant b = a[0]
+             ^
+error: Integer is not an array type

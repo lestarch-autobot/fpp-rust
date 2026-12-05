@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/x_loc_dict5.fpp:2.1
+locate constant c at "x_loc_dict5.fpp"
+^
+error: incorrect location specifier
+actual definition is here:
+[ local path prefix ]/x_loc_dict5.fpp:1.1
+dictionary constant c = 1
+^
+note: one specifies dictionary and one does not

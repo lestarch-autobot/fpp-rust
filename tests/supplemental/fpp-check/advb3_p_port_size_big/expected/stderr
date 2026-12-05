@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/p_port_size_big.fpp:2.39
+passive component C { output port q: [0x80000000] P }
+                                      ^
+error: invalid integer value 2147483648
+value out of range

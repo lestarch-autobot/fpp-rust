@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_pat_time_bad_target.fpp:11.33
+  time connections instance s { q }
+                                ^
+error: instance q has no time get port

@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/x_arr_fmt11.fpp:1.26
+array H = [3] F64 format "{.3}"
+                         ^
+error: invalid format string: 
+{.3}
+   ^
+e, f, or g expected

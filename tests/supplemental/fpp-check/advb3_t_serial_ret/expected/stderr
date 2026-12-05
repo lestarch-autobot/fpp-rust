@@ -1,0 +1,17 @@
+fpp-check
+[ local path prefix ]/t_serial_ret.fpp:9.5
+    a1.r -> a1.i
+    ^
+error: cannot connect output port of type R, which returns a value, to serial input port
+from port is specified here:
+[ local path prefix ]/t_serial_ret.fpp:4.1
+output port r: R }
+^
+to port is specified here:
+[ local path prefix ]/t_serial_ret.fpp:3.1
+sync input port i: [2] serial
+^
+from port type is defined here:
+[ local path prefix ]/t_serial_ret.fpp:1.1
+port R -> U8
+^

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_array_mixed.fpp:2.15
+constant b = [1, "x"]
+              ^
+error: cannot compute common type of Integer and string

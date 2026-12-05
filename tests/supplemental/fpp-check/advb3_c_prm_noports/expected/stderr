@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/c_prm_noports.fpp:1.1
+passive component C {
+^
+error: component with parameter specifiers must have param get port

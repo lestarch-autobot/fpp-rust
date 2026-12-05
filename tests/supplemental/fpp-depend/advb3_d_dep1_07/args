@@ -1,0 +1,1 @@
+-a -d d.txt -m m.txt -f f.txt -g g.txt -u u.txt -i i.txt a.fpp locs.fpp

@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/s_action_type3.fpp:3.14
+initial do { a } enter S
+             ^
+error: type mismatch at initial transition
+type of initial transition is None
+type of action is U32

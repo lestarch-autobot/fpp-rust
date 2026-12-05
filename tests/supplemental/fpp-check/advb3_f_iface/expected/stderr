@@ -1,0 +1,25 @@
+fpp-check
+[ local path prefix ]/f_iface.fpp:11.1
+import J }
+^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/f_iface.fpp:3.1
+sync input port a: P }
+^
+error: duplicate port instance a
+port imported from here
+[ local path prefix ]/f_iface.fpp:5.1
+import I
+^
+[ local path prefix ]/f_iface.fpp:11.1
+import J }
+^
+previous instance is here:
+[ local path prefix ]/f_iface.fpp:3.1
+sync input port a: P }
+^
+previous instance imported from here
+[ local path prefix ]/f_iface.fpp:10.1
+import I
+^

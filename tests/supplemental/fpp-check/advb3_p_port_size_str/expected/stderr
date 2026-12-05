@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p_port_size_str.fpp:2.39
+passive component C { output port q: ["a"] P }
+                                      ^
+error: cannot convert string to a numeric type

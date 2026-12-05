@@ -28,12 +28,17 @@ impl std::fmt::Display for InterfaceInstance {
 impl InterfaceInstance {
     /// Gets the qualified name of the interface instance
     pub fn qualified_name(&self) -> String {
+        self.qualified_name_ref().to_string()
+    }
+
+    /// The fully qualified name, borrowed
+    fn qualified_name_ref(&self) -> &str {
         match self {
-            InterfaceInstance::Component(ci) => ci.qualified_name.clone(),
-            InterfaceInstance::Topology(t) => t.qualified_name.clone(),
+            InterfaceInstance::Component(ci) => &ci.qualified_name,
+            InterfaceInstance::Topology(t) => &t.qualified_name,
             // A bound parameter is not a global definition, so its name is the
             // identifier it introduces in the expansion
-            InterfaceInstance::TemplateArg(arg) => arg.param_def.name.data.clone(),
+            InterfaceInstance::TemplateArg(arg) => &arg.param_def.name.data,
         }
     }
 
@@ -160,8 +165,8 @@ impl PartialOrd for InterfaceInstance {
 /// Ordering on interface instances.
 impl Ord for InterfaceInstance {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.qualified_name()
-            .cmp(&other.qualified_name())
+        self.qualified_name_ref()
+            .cmp(other.qualified_name_ref())
             .then_with(|| self.kind_ordinal().cmp(&other.kind_ordinal()))
             .then_with(|| match (self, other) {
                 // Two bound template parameters with the same name are the same

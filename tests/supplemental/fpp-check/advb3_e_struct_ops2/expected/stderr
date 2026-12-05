@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_struct_ops2.fpp:1.25
+constant a = {x=1, y=2} + {x=3}
+                        ^
+error: cannot convert { x: Integer, y: Integer } to a numeric or string type

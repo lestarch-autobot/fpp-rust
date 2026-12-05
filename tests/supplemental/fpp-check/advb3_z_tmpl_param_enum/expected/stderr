@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/z_tmpl_param_enum.fpp:4.30
+module M { expand T(constant 1) }
+                             ^
+error: cannot convert Integer to enum E

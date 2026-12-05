@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/z_tmpl_default2.fpp:1.35
+module template T(constant c: U32 = "x") { constant d = c }
+                                  ^
+error: ) expected

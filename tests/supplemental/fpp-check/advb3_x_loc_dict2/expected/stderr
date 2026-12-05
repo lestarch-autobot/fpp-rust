@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/x_loc_dict2.fpp:4.1
+locate constant c at "a.fpp"
+^
+error: inconsistent location specifier
+previous occurrence is here:
+[ local path prefix ]/x_loc_dict2.fpp:3.1
+locate dictionary constant c at "a.fpp"
+^
+note: one specifies dictionary and one does not

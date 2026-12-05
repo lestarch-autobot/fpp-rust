@@ -1,0 +1,14 @@
+fpp-check
+[ local path prefix ]/t_matched_ok.fpp:12.5
+    a1.o[0] -> a2.i[0]
+    ^
+error: duplicate connection between a matched port array and a single instance
+previous occurrence is here:
+[ local path prefix ]/t_matched_ok.fpp:14.5
+    a1.o -> a2.i
+    ^
+port matching is specified here:
+[ local path prefix ]/t_matched_ok.fpp:5.1
+match o with i }
+^
+note: each port in a matched port array must be connected to a separate instance

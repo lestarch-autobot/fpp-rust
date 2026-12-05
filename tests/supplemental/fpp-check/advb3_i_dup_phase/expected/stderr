@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/i_dup_phase.fpp:4.1
+phase 1 "b" }
+^
+error: duplicate initialization for phase 1
+previous occurrence is here:
+[ local path prefix ]/i_dup_phase.fpp:3.1
+phase 1 "a"
+^

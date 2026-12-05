@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/n_enum_scope.fpp:1.1
+enum E { A, B = A }
+^
+error: enum constants must be all explicit or all implied

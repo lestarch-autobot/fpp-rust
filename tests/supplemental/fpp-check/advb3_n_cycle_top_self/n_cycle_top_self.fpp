@@ -1,0 +1,1 @@
+topology A { import A }

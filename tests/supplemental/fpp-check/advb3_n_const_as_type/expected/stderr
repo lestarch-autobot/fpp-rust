@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_const_as_type.fpp:2.10
+type T = c
+         ^
+error: symbol c is not defined
+note: looking for a type here

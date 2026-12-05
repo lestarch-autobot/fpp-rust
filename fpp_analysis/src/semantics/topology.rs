@@ -15,6 +15,9 @@ use std::sync::Arc;
 pub struct Topology {
     /// The symbol of the topology definition
     pub symbol: Symbol,
+    /// The Scala hash of the symbol. It is computed once: it hashes the
+    /// definition, and every topology that imports this one needs it.
+    pub(crate) symbol_hash: i32,
     /// Fully qualified name of the topology
     pub qualified_name: String,
     /// The directly imported topologies
@@ -26,8 +29,9 @@ pub struct Topology {
     /// The transitively imported topologies, in the iteration order of the
     /// Scala `Set` of the reference
     pub transitive_import_set: IndexSet<Symbol>,
-    /// The instances of this topology
-    pub instance_map: BTreeMap<InterfaceInstance, Span>,
+    /// The instances of this topology. An instance is shared with the
+    /// topologies that import this one.
+    pub instance_map: BTreeMap<Arc<InterfaceInstance>, Span>,
     /// List of the ports in the topology to resolve later
     pub ports: Vec<Arc<ast::SpecTopPort>>,
     /// The direct connection graph specifiers of this topology, in source
@@ -69,6 +73,7 @@ impl Topology {
     /// Creates a topology with no members from the symbol of its definition
     pub fn new(symbol: Symbol, qualified_name: String) -> Topology {
         Topology {
+            symbol_hash: symbol.scala_hash(),
             symbol,
             qualified_name,
             direct_topologies: IndexMap::default(),
@@ -234,6 +239,11 @@ impl Topology {
 
     /// Add an instance that may already be there
     pub fn add_instance(&mut self, instance: InterfaceInstance, loc: Span) {
+        self.add_shared_instance(Arc::new(instance), loc);
+    }
+
+    /// Add an instance imported from another topology, sharing its storage
+    pub(crate) fn add_shared_instance(&mut self, instance: Arc<InterfaceInstance>, loc: Span) {
         // Use the previous location, if it exists
         self.instance_map.entry(instance).or_insert(loc);
     }

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_oob.fpp:11.10
+    a1.o[2] -> a2.i
+         ^
+error: invalid port number 2 for port a1.o (max is 1)
+port instance is specified here:
+[ local path prefix ]/t_oob.fpp:3.1
+output port o: [2] P
+^

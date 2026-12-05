@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/x_loc_dict.fpp:2.1
+locate type T at "a.fpp"
+^
+error: inconsistent location specifier
+previous occurrence is here:
+[ local path prefix ]/x_loc_dict.fpp:1.1
+locate dictionary type T at "a.fpp"
+^
+note: one specifies dictionary and one does not

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_array_add.fpp:1.21
+constant a = [1, 2] + [3, 4]
+                    ^
+error: cannot convert [2] Integer to a numeric or string type
