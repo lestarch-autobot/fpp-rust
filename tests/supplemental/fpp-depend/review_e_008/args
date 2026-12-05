@@ -1,0 +1,1 @@
+locs.fpp comp.fpp -g g.txt -u u.txt -a -t

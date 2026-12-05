@@ -11,14 +11,14 @@
 # output of the reference tools, this runs the reference tools themselves,
 # so it also guards against expected output that went stale.
 #
-# A test that differs fails the run if conformance/baseline.txt lists it
-# as passing; the other differences (known deviations, see STATUS.md) are
-# only reported.
+# A test that differs fails the run unless conformance/known-failures.txt
+# lists it; those differences (known deviations, see STATUS.md) are only
+# reported.
 # ----------------------------------------------------------------------
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 tests=$root/tests/supplemental
-baseline=$root/conformance/baseline.txt
+known_failures=$root/conformance/known-failures.txt
 test $# -gt 0 || set -- fpp-to-dict fpp-to-layout
 
 identical=0
@@ -38,18 +38,18 @@ do
     if (cd "$work" && eval "\"$root/scripts/differential.sh\" $tool $args" < "$stdin" > "$work.log" 2>&1)
     then
       identical=$((identical + 1))
-    elif grep -q -x "supplemental/$name" "$baseline"
+    elif grep -q -x "supplemental/$name" "$known_failures"
     then
+      known=$((known + 1))
+      echo "DIFFERENT (a known failure): $name"
+    else
       failed=$((failed + 1))
       echo "DIFFERENT: $name"
       cat "$work.log"
-    else
-      known=$((known + 1))
-      echo "DIFFERENT (not in the baseline): $name"
     fi
     rm -rf "$work" "$work.log"
   done
 done
 
-echo "$identical identical, $known different and not in the baseline, $failed different"
+echo "$identical identical, $known different and known failures, $failed different"
 test $failed -eq 0

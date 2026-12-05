@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/types.fpp:3.3
+  enum Couleur : U8 { Rouge = 1, Vert = 2, Bleu = 7 } default Vert
+  ^
+error: redefinition of symbol Couleur
+previous definition is here:
+[ local path prefix ]/types.fpp:3.3
+  enum Couleur : U8 { Rouge = 1, Vert = 2, Bleu = 7 } default Vert
+  ^

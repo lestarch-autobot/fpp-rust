@@ -60,7 +60,8 @@ here=$(pwd -P)
 # in a comma-separated list (-i /a.fpp,/b.fpp).
 for arg in "$@"
 do
-  for path in $(printf '%s\n' "$arg" | tr '=:,' '\n\n\n' | grep '^/')
+  # Read line by line: a path may hold spaces.
+  printf '%s\n' "$arg" | tr '=:,' '\n\n\n' | grep '^/' | while IFS= read -r path
   do
     case $path in
       "$here"|"$here"/*) ;;
@@ -69,7 +70,7 @@ do
         exit 2
         ;;
     esac
-  done
+  done || exit 2
 done
 # A relative path that leaves the current directory leaves the copy too.
 for arg in "$@"

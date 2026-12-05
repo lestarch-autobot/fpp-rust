@@ -4,15 +4,11 @@
 Two stub tool sets stand in for the real tools: `silent` prints nothing and
 succeeds, `failing` prints an error and fails. A test that a stub passes is
 vacuous: the conformance report counts it apart from the real passes. A test
-that both stubs pass cannot fail at all and is kept out of the baseline.
+that both stubs pass cannot fail at all.
 
 Usage:
-  scripts/vacuous.py            check conformance/vacuous.txt against the stubs
-  scripts/vacuous.py --update   rewrite it
+  scripts/vacuous.py            print the vacuous tests and the stubs that pass them
 """
-
-import argparse
-import sys
 
 import ratchet
 import reference_suites
@@ -35,15 +31,17 @@ def install_stub(name):
     return directory
 
 
-def measure():
-    """Run every suite against every stub; return {test id: stubs passing it}."""
+def measure(tools=(), jobs=None):
+    """Run the suites of `tools` (all by default) against every stub; return
+    {test id: stubs passing it}."""
     vacuous = {}
     for name in STUBS:
         bin_dir = install_stub(name)
-        results = reference_suites.run_all(bin_dir)
+        results = reference_suites.run_all(bin_dir, tools, jobs)
         results.update({
             ratchet.SUPPLEMENTAL + test: passed
             for test, passed in supplemental.run_all(bin_dir).items()
+            if not tools or ratchet.tool_of(test) in tools
         })
         for test, passed in results.items():
             if passed:
@@ -52,17 +50,8 @@ def measure():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--update", action="store_true", help="rewrite conformance/vacuous.txt")
-    args = parser.parse_args()
-    measured = measure()
-    for name in STUBS:
-        print(f"stub '{name}' passes {sum(name in stubs for stubs in measured.values())} tests")
-    if args.update:
-        ratchet.write_vacuous(measured)
-        print(f"Updated {ratchet.VACUOUS}")
-    elif measured != ratchet.read_vacuous():
-        sys.exit(f"error: {ratchet.VACUOUS} is out of date; run scripts/vacuous.py --update")
+    for test, stubs in sorted(measure().items()):
+        print(test, *sorted(stubs))
 
 
 if __name__ == "__main__":

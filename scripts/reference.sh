@@ -1,4 +1,5 @@
 # Shared definitions for the reference-tool scripts. Source, do not execute.
+# shellcheck shell=bash disable=SC2034
 
 # The pinned nasa/fpp commit that defines the behavior fpp-rust must match.
 # Keep in sync with the reference/fpp submodule (CI checks this).

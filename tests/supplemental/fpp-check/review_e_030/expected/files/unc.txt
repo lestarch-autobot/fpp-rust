@@ -1,0 +1,24 @@
+Topology Ete.Top:
+  Ete.c1.cmdIn
+  Ete.c1.cmdRegOut
+  Ete.c1.cmdResponseOut
+  Ete.c1.logOut
+  Ete.c1.logTextOut
+  Ete.c1.pG
+  Ete.c1.pIn
+  Ete.c1.prmGetOut
+  Ete.c1.prmSetOut
+  Ete.c1.timeGetOut
+  Ete.c1.tlmOut
+  Ete.c2.cmdIn
+  Ete.c2.cmdRegOut
+  Ete.c2.cmdResponseOut
+  Ete.c2.logOut
+  Ete.c2.logTextOut
+  Ete.c2.pG
+  Ete.c2.pSync
+  Ete.c2.prmGetOut
+  Ete.c2.prmSetOut
+  Ete.c2.timeGetOut
+  Ete.c2.tlmOut
+

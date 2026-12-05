@@ -13,6 +13,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=scripts/fprime/pins.sh
 . "$here/pins.sh"
 directory=$1
 

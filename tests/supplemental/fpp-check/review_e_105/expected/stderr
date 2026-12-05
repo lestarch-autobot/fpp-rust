@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/errors/array_struct_convert.fpp:22.32
+    param ParamId: Pts default [{x=1,y=2,tag="a",c=Couleur.Rouge,a=[1,2,3]},{x=1,y=2,tag="a",c=Couleur.Rouge,a=0},{x=1,y=2,tag="a",c=Couleur.Rouge,a=0},{x=1,y=2,tag="a",c=Couleur.Rouge,a=0}] id 0x30 set opcode 0x80 save opcode 0x81
+                               ^
+error: cannot convert [4] { x: Integer, y: Integer, tag: string, a: [3] Integer, c: enum Couleur } to array Pts

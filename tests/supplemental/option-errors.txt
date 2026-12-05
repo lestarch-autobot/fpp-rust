@@ -170,3 +170,6 @@ fpp/adv_syntax_x
 fpp/adv_to_dash_cpp_x
 fpp/adv_x
 fpp/adv_x_check_h
+fpp-depend/review_e_008
+fpp-syntax/review_e_032
+fpp-to-cpp/review_e_019

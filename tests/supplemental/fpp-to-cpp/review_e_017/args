@@ -1,0 +1,1 @@
+-u -t -d out -i fw/fw.fpp,types.fpp,top.fpp comp.fpp -p $PWD

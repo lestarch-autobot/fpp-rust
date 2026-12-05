@@ -38,7 +38,7 @@ cargo llvm-cov clean --workspace
 
 cargo build -p fpp
 if $unit_tests; then cargo test --workspace; fi
-python3 scripts/conformance.py --bin-dir "${CARGO_TARGET_DIR:-$root/target}/debug" --no-baseline
+python3 scripts/conformance.py --bin-dir "${CARGO_TARGET_DIR:-$root/target}/debug" --no-check
 
 out="$root/target/coverage"
 mkdir -p "$out"

@@ -30,13 +30,13 @@ cargo build --release -p fpp && python3 scripts/conformance.py
 (`reference/fpp/compiler/tools/*/test/**/run`) exactly as written, with
 `compiler/bin` pointing at our binaries, in a scratch copy under
 `target/conformance`, then the supplemental tests. It prints the tests passed
-per tool and fails unless the passing tests are exactly those listed in
-`conformance/baseline.txt`.
+per tool and fails unless the failing tests are exactly those listed in
+`conformance/known-failures.txt`.
 
 ```sh
-python3 scripts/conformance.py                    # everything (a few seconds)
+python3 scripts/conformance.py                    # everything (under a minute)
 python3 scripts/conformance.py --tool fpp-check   # one tool
-python3 scripts/conformance.py --update-baseline  # after making more tests pass
+python3 scripts/conformance.py --update-known-failures  # after making more tests pass
 ```
 
 The files in `conformance/` make the numbers a ratchet (CI enforces each):
@@ -44,23 +44,24 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | File | Content | Rule |
 | --- | --- | --- |
 | `manifest.txt` | every test of the reference suites | a test that reports no result (its suite died) has failed; regenerated from a run of the reference tools, which must pass all of them |
-| `baseline.txt` | the tests that pass | a regression fails, a pass that is not recorded fails, and a PR may not remove a test that the base branch lists |
-| `vacuous.txt` | tests that a tool doing nothing passes (`scripts/vacuous.py`) | counted apart from the real passes; a test that no tool can fail is not in the baseline |
+| `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch |
 
-- When your change makes more tests pass, run `--update-baseline` and commit
-  `conformance/baseline.txt`. The command refuses to drop a test; a test that
-  is not in the baseline is a known failure.
+- **A PR that adds passing tests edits no file in `conformance/`**, so such
+  PRs do not conflict with each other. (The earlier list of passing tests
+  conflicted on every merge: GitHub does not apply `merge=union`.)
+- When your change makes a known failure pass, run `--update-known-failures`
+  and commit the shorter list. A new test that the Rust tools do not pass yet
+  may be committed: the same command lists it. The command refuses to list a
+  test that passes on `origin/main` (`--base REF` to name another commit).
+- Vacuous passes are measured, not listed: every run first runs the suites
+  against two stub tool sets that do nothing (`scripts/vacuous.py`). A test
+  that a stub passes is counted apart from the real passes; a test that both
+  stubs pass is no evidence either way and is ignored by the ratchet.
 - The pass matrix (tests passed per tool, real and vacuous apart) is derived:
-  every run prints it and writes it to `target/conformance/summary.txt`, and
-  the Conformance jobs of CI show it in their summary. It is not checked in,
-  so do not copy its numbers into documents; name the commit when you quote
-  them.
-- Pull requests that add tests do not conflict: the lists hold one test per
-  line, sorted, and `.gitattributes` merges them as a union (both sides' lines
-  are kept). After a rebase or merge that touched `baseline.txt`, run
-  `--update-baseline` again; it rewrites the file sorted and without
-  duplicates. CI runs on the merge with `main`, so the ratchet is checked
-  against the union.
+  every run prints it and writes it to `target/conformance/summary.txt` (the
+  vacuous tests to `target/conformance/vacuous.txt`), and the Conformance jobs
+  of CI show it in their summary. It is not checked in, so do not copy its
+  numbers into documents; name the commit when you quote them.
 - The status of every test is in `target/conformance/results.txt`; the diff of
   a failing test is next to the test in the scratch copy, e.g.
   `target/conformance/fpp/compiler/tools/fpp-check/test/array/default_error.diff.txt`.
@@ -99,8 +100,8 @@ python3 scripts/supplemental.py                    # run them against target/rel
 
 `scripts/conformance.py` runs the supplemental tests after the reference
 suites, reports them in a separate table, and ratchets them through the same
-baseline (ids start with `supplemental/`). A supplemental test may be committed
-before the Rust tool passes it; it then is not in the baseline: a known failure.
+list of known failures (ids start with `supplemental/`). A supplemental test
+may be committed before the Rust tool passes it, as a known failure.
 After moving the reference pin, run `--update` for all tests and review the
 diff.
 
@@ -131,6 +132,7 @@ scripts/fetch-reference.sh       # pre-built fpp.jar -> target/reference/bin
 scripts/differential.sh fpp-check model.fpp
 scripts/differential.sh fpp-to-cpp -d out model.fpp
 scripts/differential-cli.sh      # usage text and option errors of every tool
+scripts/test-differential.sh     # differential.sh itself: paths with spaces, paths it refuses
 scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and fpp-to-layout, live
 scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded generated models
 scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory
@@ -148,7 +150,7 @@ rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 `FPP_REF_JAVA`, then `JAVA_HOME`, then `PATH`.
 
 To move the pin: update the submodule, `scripts/reference.sh`, rebuild and
-publish the jar as a new release, and re-measure the baseline. Then run
+publish the jar as a new release, and re-measure the known failures. Then run
 `scripts/audit-scala-collections.py` (JDK >= 25): it lists the lines of the
 reference that iterate over a hashed collection and have no row in
 `docs/SCALA-COLLECTIONS.md`. Then check the

@@ -1,0 +1,1 @@
+-d $PWD/sub $PWD/types.fpp $PWD/comp.fpp '$PWD/sp ace/dé/a b.fpp' link.fpp linkdir/n2.fpp

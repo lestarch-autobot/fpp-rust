@@ -1,0 +1,10 @@
+fpp-depend
+[ local path prefix ]/errors/unicode_ident.fpp:12.8
+module Été {
+       ^
+error: invalid token: unicode value 201, hex 0xc9
+fpp-depend
+[ local path prefix ]/errors/unicode_ident.fpp:12.10
+module Été {
+         ^
+error: invalid token: unicode value 233, hex 0xe9

@@ -21,7 +21,9 @@ on:
         default: framework ref framework-ut ref-ut fpptest-ut
 
 concurrency:
-  group: fprime-${{ github.event.pull_request.number || github.ref }}
+  # A push to main is its own group: a merge does not cancel the run of
+  # the merge before it. A push to a pull request cancels its older run.
+  group: fprime-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 defaults:
@@ -123,6 +125,41 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fprime-build-${{ matrix.name }}
+          path: out/*.log
+
+  # The unit tests of F Prime that run generated code, built with fpp-rust:
+  # the framework (which includes Svc), Ref and FppTest. `fprime-util check`
+  # fails if a test fails.
+  unit-tests:
+    name: F Prime unit tests (linux-x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build, inspect, install and run the wheel
+        uses: ./.github/actions/fprime-wheel
+        with:
+          name: linux-x86_64-unit-tests
+          target: x86_64-unknown-linux-gnu
+      - name: Check out nasa/fprime at the pinned commit
+        run: scripts/fprime/checkout.sh "$FPRIME"
+      - name: F Prime environment with the fpp-rust wheel
+        run: |
+          python3 -m venv venv
+          . venv/bin/activate
+          pip install -q -r "$FPRIME/requirements.txt"
+          pip install --force-reinstall --no-deps fpp/dist/*.whl
+      - name: Build and run the unit tests (tools version check on)
+        run: |
+          . venv/bin/activate
+          FPRIME_CHECK=1 scripts/fprime/build.sh "$FPRIME" out/rust framework-ut ref-ut fpptest-ut
+      - name: Upload the logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fprime-unit-tests
           path: out/*.log
 
   # No F Prime build on this platform: the wheel is built, installed and run

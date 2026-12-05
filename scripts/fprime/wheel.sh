@@ -7,8 +7,14 @@
 # usage: scripts/fprime/wheel.sh [maturin build arguments ...]
 #   e.g. scripts/fprime/wheel.sh --target aarch64-apple-darwin
 #
-# The wheel is written to target/wheels. Requires maturin
-# (`python3 -m pip install 'maturin>=1.7,<2.0'`).
+# The wheel is written to target/wheels, or to the directory of an --out
+# argument. Requires maturin (`python3 -m pip install 'maturin>=1.7,<2.0'`).
+#
+# The platform tag of a wheel built here is that of this machine: on Linux
+# `manylinux_2_<n>` for its glibc, so the wheel runs on this glibc and later.
+# CI builds in the manylinux 2.28 container (.github/actions/fprime-wheel);
+# for the same locally, add `--zig --compatibility manylinux_2_28`
+# (`pip install ziglang`).
 #
 # The tools of the wheel report the version of the package (`fpp-check
 # --help` prints `fpp-check v4.0.0a2`), because the F Prime build compares
@@ -20,5 +26,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 FPP_VERSION=$(scripts/fprime/wheel-version.sh)
 export FPP_VERSION
+for file in LICENSE NOTICE
+do
+  cmp "$file" "fpp/$file.txt" || { echo "error: copy $file to fpp/$file.txt" >&2; exit 1; }
+done
+# The time stamp of the files in the wheel: that of the last commit, so that
+# two builds of one commit are the same file.
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}
+export SOURCE_DATE_EPOCH
 cd fpp
-exec maturin build --release --out ../target/wheels "$@"
+case " $* " in
+  *" --out "*|*" -o "*) exec maturin build --release "$@" ;;
+  *) exec maturin build --release --out ../target/wheels "$@" ;;
+esac
