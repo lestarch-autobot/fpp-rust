@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.44
+passive component C { param p: string size true }
+                                           ^
+error: cannot convert bool to a numeric type

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.16
+constant c = 1 + "x"
+               ^
+error: cannot compute common type of Integer and string

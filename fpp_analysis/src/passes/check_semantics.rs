@@ -43,7 +43,9 @@ impl CheckSemantics {
         a.use_def_matching_list = use_def_matching_list;
         result?;
         CheckTypeUses::new().visit_trans_units(a, tul())?;
-        CheckExprTypes::new().visit_trans_units(a, tul())?;
+        let check_expr_types = CheckExprTypes::new();
+        check_expr_types.visit_trans_units(a, tul())?;
+        check_expr_types.check_alias_type_names(a)?;
         CheckFrameworkDefs.visit_trans_units(a, tul())?;
         EvalImpliedEnumConsts::new().visit_trans_units(a, tul())?;
         EvalConstantExprs::new().visit_trans_units(a, tul())?;

@@ -220,10 +220,13 @@ Notes on the numbers:
     constant space, with status 0.
   - `type T = string size true` (or a string) as an alias definition: the
     reference dies with `internal error: cannot convert value true to type
-    Integer` and a stack trace; the shared analysis reports `cannot convert
-    bool to a numeric type` at the expression, also with status 1
-    (`r3_strsize_alias_*`, `r3_pan_strsize`; outside of this unit, known
-    failures).
+    Integer` and a JVM stack trace in `FinalizeTypeDefs`; the shared analysis
+    reports `cannot convert bool to a numeric type` at the expression, at
+    the same point of the analysis and also with status 1. Every error that
+    the reference reports before it dies there is reported first
+    (`fpp-check/strsize_alias_*`). The stack trace is not reproduced, so
+    `r3_strsize_alias_*`, `r3_pan_strsize` and four `fpp-check/strsize_*`
+    tests stay known failures.
 - `scripts/differential-generated.sh` compares `fpp-to-dict` and
   `fpp-to-layout` with the reference on seeded generated models: seeds 1 to
   20 on every pull request (linux-x86_64), and a new range of 40 seeds on

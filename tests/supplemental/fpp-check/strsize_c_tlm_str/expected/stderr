@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.48
+passive component C { telemetry t: string size "x" }
+                                               ^
+error: cannot convert string to a numeric type

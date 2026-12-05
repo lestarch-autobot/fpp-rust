@@ -2,6 +2,7 @@ use crate::Analysis;
 use crate::analyzers::analyzer::Analyzer;
 use crate::analyzers::type_expression_analyzer::TypeExpressionAnalyzer;
 use crate::errors::SemanticError;
+use crate::passes::CheckExprTypes;
 use crate::semantics::StringSize;
 use crate::semantics::{
     AliasType, AnonArrayType, AnonStructType, ArrayType, ArrayValue, Format, StructType,
@@ -82,6 +83,15 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
     ) -> ControlFlow<Self::Break> {
         self.visit_if_needed(a, node, |a| {
             let def = a.interned_def(node);
+            // `CheckExprTypes` does not check that the size of a string type
+            // is numeric when the type name is that of an alias. The
+            // reference dies with an internal error at this point.
+            if let TypeNameKind::String(Some(size)) = &node.type_name.kind
+                && let Err(err) = CheckExprTypes::string_size_not_numeric(a, size)
+            {
+                err.emit();
+                return ControlFlow::Break(());
+            }
             // Visit the referenced type
             let referenced_type = self.type_name_node(a, &node.type_name)?;
             // Update A in the type map
