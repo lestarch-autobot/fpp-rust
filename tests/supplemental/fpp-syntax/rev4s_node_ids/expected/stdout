@@ -1,0 +1,1930 @@
+def module
+  ident M
+  def module
+    ident N
+    dictionary def struct
+      ident S2
+      struct type member
+        ident f0
+        type name U8
+      struct type member
+        ident f8
+        type name U32
+      struct type member
+        ident f3
+        type name qual ident M.BBS1
+      struct type member
+        ident f4
+        type name qual ident M.BBS1
+      struct type member
+        ident f5
+        type name qual ident M.BBS1
+      struct type member
+        ident f1
+        type name I32
+      struct type member
+        ident f2
+        type name I8
+      struct type member
+        ident f6
+        type name U8
+      struct type member
+        ident f7
+        type name I64
+def module
+  ident K
+  dictionary def enum
+    ident E3
+    type name I32
+    def enum constant
+      ident K0
+    def enum constant
+      ident K1
+    def enum constant
+      ident K2
+    def enum constant
+      ident K3
+    def enum constant
+      ident K4
+def module
+  ident M
+  dictionary def constant
+    ident c5
+    literal int 42
+def module
+  ident M
+  dictionary def array
+    ident BBA7
+    size literal int 5
+    type name qual ident M.E4
+def module
+  ident M
+  def module
+    ident N
+    dictionary def enum
+      ident E8
+      def enum constant
+        ident K0
+      def enum constant
+        ident K1
+      def enum constant
+        ident K2
+      def enum constant
+        ident K3
+      def enum constant
+        ident K4
+      def enum constant
+        ident K5
+      def enum constant
+        ident K6
+      def enum constant
+        ident K7
+      def enum constant
+        ident K8
+def module
+  ident M
+  dictionary def struct
+    ident S9
+    struct type member
+      ident f2
+      type name I64
+    struct type member
+      ident f0
+      type name U32
+    struct type member
+      ident f1
+      type name F64
+def module
+  ident M
+  dictionary def constant
+    ident c11
+    literal int 88
+def constant
+  ident c13
+  expr struct
+    struct member
+      ident m1
+      expr struct
+        struct member
+          ident a
+          literal int 1
+        struct member
+          ident b
+          literal int 2
+        struct member
+          ident c
+          literal int 3
+        struct member
+          ident d
+          literal int 4
+        struct member
+          ident e
+          literal int 5
+        struct member
+          ident f
+          literal int 6
+    struct member
+      ident m6
+      literal bool true
+    struct member
+      ident m8
+      literal int 1
+    struct member
+      ident m3
+      expr array
+        literal int 1
+        literal int 2
+    struct member
+      ident m2
+      expr array
+        literal int 1
+        literal int 2
+    struct member
+      ident m5
+      literal bool true
+    struct member
+      ident m4
+      expr struct
+        struct member
+          ident a
+          literal int 1
+        struct member
+          ident b
+          literal int 2
+        struct member
+          ident c
+          literal int 3
+        struct member
+          ident d
+          literal int 4
+        struct member
+          ident e
+          literal int 5
+        struct member
+          ident f
+          literal int 6
+    struct member
+      ident m0
+      expr array
+        literal int 1
+        literal int 2
+    struct member
+      ident m7
+      expr array
+        literal int 1
+        literal int 2
+def module
+  ident K
+  def array
+    ident A14
+    size literal int 3
+    type name qual ident M.E4
+def module
+  ident M
+  def module
+    ident N
+    def struct
+      ident S15
+      struct type member
+        ident f8
+        type name I16
+      struct type member
+        ident f3
+        array size literal int 3
+        type name F32
+      struct type member
+        ident f6
+        type name qual ident M.S9
+      struct type member
+        ident f0
+        type name qual ident K.T10
+      struct type member
+        ident f5
+        type name U32
+      struct type member
+        ident f7
+        type name U16
+      struct type member
+        ident f4
+        type name I8
+      struct type member
+        ident f2
+        type name U16
+      struct type member
+        ident f1
+        type name I8
+def module
+  ident M
+  dictionary def struct
+    ident S16
+    struct type member
+      ident f7
+      type name I16
+    struct type member
+      ident f4
+      type name I8
+    struct type member
+      ident f3
+      type name I16
+    struct type member
+      ident f2
+      type name U16
+    struct type member
+      ident f8
+      type name qual ident M.S12
+    struct type member
+      ident f5
+      type name I64
+    struct type member
+      ident f0
+      type name I64
+    struct type member
+      ident f1
+      array size literal int 3
+      type name U64
+    struct type member
+      ident f6
+      type name qual ident M.BBA7
+dictionary def alias type
+  ident T19
+  type name F64
+def module
+  ident M
+  def port
+    ident P23
+    formal param
+      kind value
+      ident a0
+      type name U64
+def module
+  ident M
+  def component
+    kind active
+    ident C27
+    spec port instance special
+      kind telemetry
+      ident tlmOut
+    spec port instance special
+      kind command reg
+      ident cmdRegOut
+    spec port instance special
+      kind event
+      ident eventOut
+    spec port instance special
+      kind param set
+      ident prmSetOut
+    spec port instance special
+      kind time get
+      ident timeGetOut
+    spec port instance special
+      kind command recv
+      ident cmdIn
+    spec port instance special
+      kind product send
+      ident productSendOut
+    spec port instance special
+      input kind sync
+      kind product recv
+      ident productRecvIn
+    spec port instance special
+      kind text event
+      ident textEventOut
+    spec port instance special
+      kind product request
+      ident productRequestOut
+    spec port instance special
+      kind product get
+      ident productGetOut
+    spec port instance special
+      kind command resp
+      ident cmdResponseOut
+    spec port instance special
+      kind param get
+      ident prmGetOut
+    spec command
+      kind sync
+      name ident cmd3
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.N.E8
+      formal param
+        kind value
+        ident a1
+        type name I32
+    spec command
+      kind async
+      name ident cmd0
+      formal param
+        kind value
+        ident a0
+        type name bool
+    spec command
+      kind async
+      name ident cmd6
+      formal param
+        kind value
+        ident a0
+        type name U8
+    spec command
+      kind async
+      name ident cmd8
+      formal param
+        kind value
+        ident a0
+        type name qual ident T19
+      formal param
+        kind value
+        ident a1
+        type name bool
+    spec container
+      ident cont5
+    spec record
+      ident rec0
+      type name I64
+    spec event
+      ident ev15
+      severity activity high
+      format e
+    spec container
+      ident cont1
+    spec record
+      ident rec5
+      type name qual ident M.S9 array
+    spec event
+      ident ev9
+      formal param
+        kind value
+        ident a0
+        type name U16
+      formal param
+        kind value
+        ident a1
+        type name qual ident M.S18
+      severity activity high
+      format e {} {}
+    spec record
+      ident rec6
+      type name qual ident M.S16 array
+    spec param
+      ident prm4
+      type name I32
+      default literal int 1
+    spec command
+      kind async
+      name ident cmd10
+    spec command
+      kind guarded
+      name ident cmd13
+    spec event
+      ident ev3
+      severity diagnostic
+      format e
+    spec event
+      ident ev14
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.S16
+      severity activity high
+      format e {}
+    spec port instance general
+      kind output
+      ident po4
+      array size literal int 3
+      port type qual ident M.N.P21
+    spec container
+      ident cont7
+    spec event
+      ident ev6
+      severity warning low
+      format e
+    spec record
+      ident rec3
+      type name string array
+    spec tlm channel
+      ident ch0
+      type name qual ident M.E17
+      update on change
+    spec command
+      kind sync
+      name ident cmd11
+    spec container
+      ident cont6
+    spec param
+      ident prm7
+      type name I16
+      default literal int 1
+    spec record
+      ident rec1
+      type name U8
+    spec port instance general
+      kind guarded input
+      ident pi3
+      array size literal int 3
+      port type qual ident M.P22
+    spec param
+      ident prm1
+      type name U64
+      default literal int 1
+    spec event
+      ident ev13
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.N.S2
+      severity diagnostic
+      format e {}
+    spec command
+      kind async
+      name ident cmd16
+      formal param
+        kind value
+        ident a0
+        type name U32
+    spec param
+      ident prm5
+      type name I16
+      default literal int 1
+    spec event
+      ident ev10
+      formal param
+        kind value
+        ident a0
+        type name I16
+      formal param
+        kind value
+        ident a1
+        type name I8
+      severity warning low
+      format e {} {}
+    spec event
+      ident ev8
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.S18
+      formal param
+        kind value
+        ident a1
+        type name F32
+      severity warning low
+      format e {} {}
+    spec command
+      kind async
+      name ident cmd9
+    spec event
+      ident ev1
+      formal param
+        kind value
+        ident a0
+        type name qual ident K.E3
+      severity activity high
+      format e {}
+    spec port instance general
+      kind guarded input
+      ident pi0
+      array size literal int 3
+      port type qual ident M.P22
+    spec port instance general
+      kind sync input
+      ident pi1
+      port type qual ident M.N.P21
+    spec command
+      kind async
+      name ident cmd1
+    spec tlm channel
+      ident ch1
+      type name I8
+      update on change
+    spec param
+      ident prm0
+      type name F32
+      default literal int 1
+    spec command
+      kind async
+      name ident cmd5
+    spec param
+      ident prm2
+      type name U16
+      default literal int 1
+    spec event
+      ident ev16
+      severity warning low
+      format e
+    spec record
+      ident rec4
+      type name I16
+    spec container
+      ident cont0
+    spec param
+      ident prm8
+      type name I8
+      default literal int 1
+    spec container
+      ident cont3
+    spec command
+      kind sync
+      name ident cmd2
+      formal param
+        kind value
+        ident a0
+        type name U32
+      formal param
+        kind value
+        ident a1
+        type name U8
+    spec event
+      ident ev12
+      formal param
+        kind value
+        ident a0
+        type name I64
+      formal param
+        kind value
+        ident a1
+        type name F64
+      severity warning low
+      format e {} {}
+    spec record
+      ident rec2
+      type name qual ident M.S18
+    spec record
+      ident rec8
+      type name U32
+    spec event
+      ident ev11
+      severity warning low
+      format e
+    spec container
+      ident cont4
+    spec event
+      ident ev5
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.E4
+      severity warning low
+      format e {}
+    spec port instance general
+      kind async input
+      ident pi2
+      port type qual ident M.N.P21
+    spec event
+      ident ev4
+      formal param
+        kind value
+        ident a0
+        type name string
+      formal param
+        kind value
+        ident a1
+        type name I16
+      severity diagnostic
+      format e {} {}
+    spec event
+      ident ev0
+      formal param
+        kind value
+        ident a0
+        type name I64
+      severity diagnostic
+      format e {}
+    spec command
+      kind async
+      name ident cmd14
+      formal param
+        kind value
+        ident a0
+        type name I32
+    spec interface import
+      qual ident If25
+    spec record
+      ident rec7
+      type name U32 array
+    spec event
+      ident ev7
+      severity warning low
+      format e
+    spec container
+      ident cont2
+    spec container
+      ident cont8
+    spec command
+      kind guarded
+      name ident cmd15
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.S12
+      formal param
+        kind value
+        ident a1
+        type name qual ident M.N.S15
+    spec command
+      kind async
+      name ident cmd4
+      formal param
+        kind value
+        ident a0
+        type name I64
+    spec param
+      ident prm3
+      type name I8
+      default literal int 1
+    spec event
+      ident ev2
+      severity diagnostic
+      format e
+    spec param
+      ident prm6
+      type name U8
+      default literal int 1
+    spec command
+      kind sync
+      name ident cmd12
+      formal param
+        kind value
+        ident a0
+        type name U32
+      formal param
+        kind value
+        ident a1
+        type name qual ident M.N.E8
+    spec command
+      kind async
+      name ident cmd7
+def module
+  ident M
+  def topology
+    ident Top30
+    spec interface instance
+      qual ident M.N.i28
+def module
+  ident M
+  def topology
+    ident Top31
+    spec interface instance
+      qual ident M.Top30
+    spec interface instance
+      qual ident M.N.i28
+    spec connection graph direct
+      ident G0
+      connection
+        from port qual ident M.N.i28.po4
+        index literal int 0
+        to port qual ident M.N.i28.pi1
+      connection
+        from port qual ident M.N.i28.x0o6
+        index literal int 0
+        to port qual ident M.N.i28.x0i5
+    spec connection graph direct
+      ident G1
+      connection
+        from port qual ident M.N.i28.x0o4
+        to port qual ident M.N.i28.pi1
+      connection
+        from port qual ident M.N.i28.x0o3
+        index literal int 0
+        to port qual ident M.N.i28.x0i8
+      connection
+        from port qual ident M.N.i28.x0o1
+        to port qual ident M.N.i28.pi2
+        index literal int 0
+      connection
+        from port qual ident M.N.i28.x0o3
+        to port qual ident M.N.i28.x0i8
+      connection
+        from port qual ident M.N.i28.x0o6
+        to port qual ident M.N.i28.x0i5
+    spec connection graph direct
+      ident G2
+      connection
+        from port qual ident M.N.i28.po4
+        index literal int 1
+        to port qual ident M.N.i28.pi1
+    spec connection graph direct
+      ident G3
+      connection
+        from port qual ident M.N.i28.x0o3
+        to port qual ident M.N.i28.pi3
+    spec connection graph direct
+      ident G4
+      connection
+        from port qual ident M.N.i28.po4
+        index literal int 2
+        to port qual ident M.N.i28.pi1
+def module
+  ident K
+  def deployment topology
+    ident Top32
+    spec interface instance
+      qual ident M.N.i28
+    spec tlm packet set
+      ident PS0
+      members
+        spec tlm packet
+          ident Pk0
+          id literal int 0
+          group literal int 3
+          tlm channel identifier
+            qual ident M.N.i28.ch1
+        spec tlm packet
+          ident Pk1
+          id literal int 2
+          group literal int 3
+        spec tlm packet
+          ident Pk2
+          id literal int 4
+          group literal int 2
+        spec tlm packet
+          ident Pk3
+          group literal int 0
+        spec tlm packet
+          ident Pk4
+          id literal int 8
+          group literal int 3
+        spec tlm packet
+          ident Pk5
+          id literal int 10
+          group literal int 3
+      omitted
+        qual ident M.N.i28.ch0
+    spec tlm packet set
+      ident PS1
+      members
+        spec tlm packet
+          ident Pk0
+          group literal int 2
+        spec tlm packet
+          ident Pk1
+          id literal int 2
+          group literal int 3
+        spec tlm packet
+          ident Pk2
+          group literal int 1
+        spec tlm packet
+          ident Pk3
+          id literal int 6
+          group literal int 1
+        spec tlm packet
+          ident Pk4
+          id literal int 8
+          group literal int 1
+        spec tlm packet
+          ident Pk5
+          group literal int 0
+        spec tlm packet
+          ident Pk6
+          id literal int 12
+          group literal int 2
+        spec tlm packet
+          ident Pk7
+          group literal int 0
+        spec tlm packet
+          ident Pk8
+          id literal int 16
+          group literal int 2
+      omitted
+        qual ident M.N.i28.ch1
+        qual ident M.N.i28.ch0
+    spec tlm packet set
+      ident PS2
+      members
+        spec tlm packet
+          ident Pk0
+          id literal int 0
+          group literal int 3
+          tlm channel identifier
+            qual ident M.N.i28.ch0
+        spec tlm packet
+          ident Pk1
+          group literal int 0
+          tlm channel identifier
+            qual ident M.N.i28.ch0
+        spec tlm packet
+          ident Pk2
+          id literal int 4
+          group literal int 0
+        spec tlm packet
+          ident Pk3
+          group literal int 2
+        spec tlm packet
+          ident Pk4
+          id literal int 8
+          group literal int 0
+        spec tlm packet
+          ident Pk5
+          id literal int 10
+          group literal int 1
+        spec tlm packet
+          ident Pk6
+          group literal int 2
+        spec tlm packet
+          ident Pk7
+          id literal int 14
+          group literal int 2
+        spec tlm packet
+          ident Pk8
+          group literal int 2
+      omitted
+        qual ident M.N.i28.ch1
+    spec tlm packet set
+      ident PS3
+      members
+        spec tlm packet
+          ident Pk0
+          group literal int 1
+          tlm channel identifier
+            qual ident M.N.i28.ch0
+          tlm channel identifier
+            qual ident M.N.i28.ch0
+        spec tlm packet
+          ident Pk1
+          group literal int 2
+          tlm channel identifier
+            qual ident M.N.i28.ch1
+        spec tlm packet
+          ident Pk2
+          id literal int 4
+          group literal int 2
+        spec tlm packet
+          ident Pk3
+          group literal int 0
+        spec tlm packet
+          ident Pk4
+          group literal int 2
+        spec tlm packet
+          ident Pk5
+          id literal int 10
+          group literal int 0
+        spec tlm packet
+          ident Pk6
+          id literal int 12
+          group literal int 1
+      omitted
+    spec tlm packet set
+      ident PS4
+      members
+        spec tlm packet
+          ident Pk0
+          group literal int 3
+          tlm channel identifier
+            qual ident M.N.i28.ch1
+        spec tlm packet
+          ident Pk1
+          group literal int 1
+        spec tlm packet
+          ident Pk2
+          id literal int 4
+          group literal int 2
+        spec tlm packet
+          ident Pk3
+          id literal int 6
+          group literal int 1
+        spec tlm packet
+          ident Pk4
+          group literal int 0
+        spec tlm packet
+          ident Pk5
+          id literal int 10
+          group literal int 1
+        spec tlm packet
+          ident Pk6
+          id literal int 12
+          group literal int 1
+          tlm channel identifier
+            qual ident M.N.i28.ch1
+        spec tlm packet
+          ident Pk7
+          group literal int 0
+        spec tlm packet
+          ident Pk8
+          group literal int 2
+      omitted
+        qual ident M.N.i28.ch0
+def deployment topology
+  ident Top33
+  spec interface instance
+    qual ident M.Top31
+  spec interface instance
+    qual ident M.N.i28
+  spec connection graph direct
+    ident G0
+    connection
+      from port qual ident M.N.i28.x0o6
+      to port qual ident M.N.i28.x0i5
+      index literal int 1
+    connection
+      from port qual ident M.N.i28.x0o1
+      to port qual ident M.N.i28.pi1
+      index literal int 0
+    connection
+      from port qual ident M.N.i28.x0o3
+      index literal int 0
+      to port qual ident M.N.i28.pi0
+    connection
+      from port qual ident M.N.i28.po4
+      to port qual ident M.N.i28.pi1
+      index literal int 0
+    connection
+      from port qual ident M.N.i28.x0o3
+      to port qual ident M.N.i28.pi3
+    connection
+      from port qual ident M.N.i28.po4
+      index literal int 1
+      to port qual ident M.N.i28.pi2
+    connection
+      from port qual ident M.N.i28.x0o3
+      to port qual ident M.N.i28.pi3
+    connection
+      from port qual ident M.N.i28.x0o6
+      index literal int 1
+      to port qual ident M.N.i28.x0i2
+      index literal int 1
+    connection
+      from port qual ident M.N.i28.x0o4
+      to port qual ident M.N.i28.pi1
+      index literal int 0
+  spec tlm packet set
+    ident PS0
+    members
+      spec tlm packet
+        ident Pk0
+        id literal int 0
+        group literal int 3
+      spec tlm packet
+        ident Pk1
+        group literal int 2
+      spec tlm packet
+        ident Pk2
+        group literal int 0
+      spec tlm packet
+        ident Pk3
+        group literal int 3
+    omitted
+      qual ident M.N.i28.ch0
+      qual ident M.N.i28.ch1
+def module
+  ident M
+  def topology
+    ident Top34
+    spec interface instance
+      qual ident M.N.i28
+    spec interface instance
+      qual ident M.Top31
+    spec interface instance
+      qual ident M.Top30
+    spec interface instance
+      qual ident Fx.cmdDisp
+    spec interface instance
+      qual ident Fx.evLog
+    spec interface instance
+      qual ident Fx.txtLog
+    spec interface instance
+      qual ident Fx.tlmDb
+    spec interface instance
+      qual ident Fx.prmDb
+    spec interface instance
+      qual ident Fx.timeSrc
+    spec interface instance
+      qual ident Fx.hlth
+    spec connection graph pattern
+      kind telemetry
+      source qual ident Fx.tlmDb
+      target qual ident M.N.i28
+    spec connection graph pattern
+      kind command
+      source qual ident Fx.cmdDisp
+    spec connection graph direct
+      ident G0
+      connection
+        from port qual ident M.N.i28.x0o4
+        to port qual ident M.N.i28.pi1
+      connection
+        from port qual ident M.N.i28.x0o6
+        to port qual ident M.N.i28.x0i2
+        index literal int 3
+      connection
+        from port qual ident M.N.i28.x0o3
+        index literal int 0
+        to port qual ident M.N.i28.pi0
+        index literal int 0
+      connection
+        from port qual ident M.N.i28.x0o3
+        index literal int 1
+        to port qual ident M.N.i28.pi0
+def module
+  ident M
+  dictionary def struct
+    ident BBS1
+    struct type member
+      ident f0
+      type name bool
+    struct type member
+      ident f7
+      type name U8
+    struct type member
+      ident f6
+      type name U64
+    struct type member
+      ident f4
+      type name I64
+    struct type member
+      ident f3
+      array size literal int 1
+      type name U8
+    struct type member
+      ident f1
+      type name F32
+    struct type member
+      ident f8
+      array size literal int 2
+      type name U8
+    struct type member
+      ident f5
+      type name U8
+    struct type member
+      ident f2
+      type name F32
+def module
+  ident M
+  dictionary def enum
+    ident E4
+    type name U8
+    def enum constant
+      ident K0
+    def enum constant
+      ident K1
+    def enum constant
+      ident K2
+    def enum constant
+      ident K3
+    def enum constant
+      ident K4
+    def enum constant
+      ident K5
+    def enum constant
+      ident K6
+    def enum constant
+      ident K7
+    def enum constant
+      ident K8
+def module
+  ident M
+  def module
+    ident N
+    def constant
+      ident c6
+      expr dot
+        expr dot
+          ident K
+          ident E3
+        ident K1
+def module
+  ident K
+  dictionary def alias type
+    ident T10
+    type name string
+def module
+  ident M
+  def struct
+    ident S12
+    struct type member
+      ident f0
+      type name U32
+def module
+  ident M
+  def enum
+    ident E17
+    type name I32
+    def enum constant
+      ident K0
+    def enum constant
+      ident K1
+    def enum constant
+      ident K2
+def module
+  ident M
+  def struct
+    ident S18
+    struct type member
+      ident f11
+      type name qual ident K.T10
+    struct type member
+      ident f5
+      type name I16
+    struct type member
+      ident f10
+      array size literal int 3
+      type name U16
+    struct type member
+      ident f15
+      type name I64
+    struct type member
+      ident f12
+      array size literal int 2
+      type name F64
+    struct type member
+      ident f14
+      type name qual ident M.N.S15
+    struct type member
+      ident f9
+      type name U64
+    struct type member
+      ident f4
+      type name qual ident M.S16
+    struct type member
+      ident f8
+      type name I16
+    struct type member
+      ident f2
+      type name U8
+    struct type member
+      ident f7
+      type name U64
+    struct type member
+      ident f16
+      type name U32
+    struct type member
+      ident f13
+      type name F32
+    struct type member
+      ident f3
+      type name U8
+    struct type member
+      ident f6
+      array size literal int 2
+      type name U64
+    struct type member
+      ident f0
+      type name F32
+    struct type member
+      ident f1
+      array size literal int 1
+      type name U32
+def constant
+  ident c20
+  expr struct
+    struct member
+      ident m2
+      literal int 1
+    struct member
+      ident m8
+      literal float 2.5
+    struct member
+      ident m6
+      expr array
+        literal int 1
+        literal int 2
+    struct member
+      ident m4
+      literal int 1
+    struct member
+      ident m0
+      expr array
+        literal int 1
+        literal int 2
+    struct member
+      ident m3
+      literal float 2.5
+    struct member
+      ident m7
+      literal float 2.5
+    struct member
+      ident m1
+      literal bool true
+    struct member
+      ident m5
+      literal int 1
+def module
+  ident M
+  def module
+    ident N
+    def port
+      ident P21
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.S12
+      formal param
+        kind value
+        ident a1
+        type name U32
+def module
+  ident M
+  def port
+    ident P22
+def module
+  ident M
+  def port
+    ident P24
+def interface
+  ident If25
+  spec port instance general
+    kind output
+    ident x0o0
+    array size literal int 3
+    port type qual ident M.P23
+  spec port instance general
+    kind output
+    ident x0o1
+    port type qual ident M.N.P21
+  spec port instance general
+    kind sync input
+    ident x0i2
+    array size literal int 6
+    port type qual ident M.P24
+  spec port instance general
+    kind output
+    ident x0o3
+    array size literal int 3
+    port type qual ident M.P22
+  spec port instance general
+    kind output
+    ident x0o4
+    port type qual ident M.N.P21
+  spec port instance general
+    kind sync input
+    ident x0i2
+    array size literal int 6
+    port type qual ident M.P24
+  spec port instance general
+    kind guarded input
+    ident x0i5
+    array size literal int 6
+    port type qual ident M.P24
+  spec port instance general
+    kind output
+    ident x0o6
+    array size literal int 2
+    port type qual ident M.P24
+  spec port instance general
+    kind output
+    ident x0o7
+    port type qual ident M.P23
+  spec port instance general
+    kind sync input
+    ident x0i8
+    array size literal int 3
+    port type qual ident M.P22
+def module
+  ident M
+  def component
+    kind queued
+    ident C26
+    spec port instance special
+      kind telemetry
+      ident tlmOut
+    spec port instance special
+      kind command recv
+      ident cmdIn
+    spec port instance special
+      input kind sync
+      kind product recv
+      ident productRecvIn
+    spec port instance special
+      kind product send
+      ident productSendOut
+    spec port instance special
+      kind product get
+      ident productGetOut
+    spec port instance special
+      kind time get
+      ident timeGetOut
+    spec port instance special
+      kind command reg
+      ident cmdRegOut
+    spec port instance special
+      kind param get
+      ident prmGetOut
+    spec port instance special
+      kind param set
+      ident prmSetOut
+    spec port instance special
+      kind command resp
+      ident cmdResponseOut
+    spec port instance special
+      kind event
+      ident eventOut
+    spec port instance special
+      kind text event
+      ident textEventOut
+    spec port instance special
+      kind product request
+      ident productRequestOut
+    spec port instance general
+      kind output
+      ident po0
+      port type qual ident M.P24
+    spec port instance general
+      kind sync input
+      ident pi1
+      port type qual ident M.N.P21
+    spec port instance general
+      kind sync input
+      ident pi2
+      array size literal int 6
+      port type qual ident M.P22
+    spec port instance general
+      kind output
+      ident po3
+      array size literal int 6
+      port type qual ident M.P22
+    spec port instance general
+      kind sync input
+      ident pi4
+      port type qual ident M.P22
+    spec port instance general
+      kind guarded input
+      ident pi5
+      port type qual ident M.P24
+    spec port instance general
+      kind output
+      ident po6
+      port type qual ident M.N.P21
+    spec port instance general
+      kind output
+      ident po7
+      port type qual ident M.N.P21
+    spec port instance general
+      kind output
+      ident po8
+      array size literal int 3
+      port type qual ident M.P24
+    spec interface import
+      qual ident If25
+    spec command
+      kind async
+      name ident NOP
+    spec tlm channel
+      ident ch0
+      type name qual ident M.S16
+      id literal int 0x0
+    spec tlm channel
+      ident ch1
+      type name F32
+      id literal int 0x3
+      update on change
+    spec tlm channel
+      ident ch2
+      type name qual ident M.E17
+      id literal int 0x6
+      update on change
+    spec tlm channel
+      ident ch3
+      type name qual ident M.N.E8
+      update on change
+    spec event
+      ident ev0
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.N.S2
+      formal param
+        kind value
+        ident a1
+        type name qual ident M.S16
+      severity warning low
+      format e {} {}
+    spec event
+      ident ev1
+      severity activity high
+      id literal int 0x3
+      format e
+    spec event
+      ident ev2
+      formal param
+        kind value
+        ident a0
+        type name U8
+      severity warning low
+      format e {}
+    spec event
+      ident ev3
+      severity diagnostic
+      format e
+    spec event
+      ident ev4
+      severity activity high
+      format e
+    spec event
+      ident ev5
+      formal param
+        kind value
+        ident a0
+        type name qual ident K.T10
+      formal param
+        kind value
+        ident a1
+        type name U32
+      severity diagnostic
+      format e {} {}
+    spec event
+      ident ev6
+      severity diagnostic
+      id literal int 0x12
+      format e
+    spec event
+      ident ev7
+      severity diagnostic
+      id literal int 0x15
+      format e
+    spec event
+      ident ev8
+      severity activity high
+      id literal int 0x18
+      format e
+    spec command
+      kind sync
+      name ident cmd0
+      formal param
+        kind value
+        ident a0
+        type name F64
+    spec command
+      kind guarded
+      name ident cmd1
+      formal param
+        kind value
+        ident a0
+        type name F32
+      formal param
+        kind value
+        ident a1
+        type name qual ident M.S9
+    spec command
+      kind guarded
+      name ident cmd2
+      formal param
+        kind value
+        ident a0
+        type name I8
+      formal param
+        kind value
+        ident a1
+        type name I64
+    spec command
+      kind guarded
+      name ident cmd3
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.S18
+      formal param
+        kind value
+        ident a1
+        type name qual ident M.E4
+    spec command
+      kind async
+      name ident cmd4
+    spec param
+      ident prm0
+      type name I32
+      default literal int 1
+      id literal int 0x0
+    spec param
+      ident prm1
+      type name I32
+      default literal int 1
+      id literal int 0x3
+    spec param
+      ident prm2
+      type name F32
+      default literal int 1
+    spec param
+      ident prm3
+      type name I64
+      default literal int 1
+      id literal int 0x9
+    spec param
+      ident prm4
+      type name U16
+      default literal int 1
+    spec record
+      ident rec0
+      type name bool
+    spec record
+      ident rec1
+      type name U64
+      id literal int 0x3
+    spec record
+      ident rec2
+      type name I16
+    spec record
+      ident rec3
+      type name bool array
+    spec container
+      ident cont0
+      id literal int 0x0
+    spec container
+      ident cont1
+      id literal int 0x3
+    spec container
+      ident cont2
+    spec container
+      ident cont3
+      id literal int 0x9
+    spec container
+      ident cont4
+    spec container
+      ident cont5
+    spec container
+      ident cont6
+      id literal int 0x12
+    spec container
+      ident cont7
+      id literal int 0x15
+    spec container
+      ident cont8
+    spec internal port
+      ident ip0
+    spec internal port
+      ident ip1
+    spec internal port
+      ident ip2
+      formal param
+        kind value
+        ident a0
+        type name qual ident K.A14
+    spec internal port
+      ident ip3
+    spec internal port
+      ident ip4
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.BBS1
+      formal param
+        kind value
+        ident a1
+        type name U16
+    spec internal port
+      ident ip5
+      formal param
+        kind value
+        ident a0
+        type name string
+          size literal int 39
+      formal param
+        kind value
+        ident a1
+        type name qual ident M.N.S15
+    spec internal port
+      ident ip6
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.BBA7
+    spec internal port
+      ident ip7
+    spec internal port
+      ident ip8
+      formal param
+        kind value
+        ident a0
+        type name qual ident M.S9
+      formal param
+        kind value
+        ident a1
+        type name qual ident M.N.E8
+def module
+  ident M
+  def module
+    ident N
+    def component instance
+      ident i28
+      component qual ident M.C27
+      base id literal int 0x10000
+      queue size literal int 10
+      stack size literal int 1024
+      priority literal int 5
+def module
+  ident M
+  def deployment topology
+    ident BBTop29
+    spec interface instance
+      qual ident M.N.i28
+    spec interface instance
+      qual ident Fx.cmdDisp
+    spec interface instance
+      qual ident Fx.evLog
+    spec interface instance
+      qual ident Fx.txtLog
+    spec interface instance
+      qual ident Fx.tlmDb
+    spec interface instance
+      qual ident Fx.prmDb
+    spec interface instance
+      qual ident Fx.timeSrc
+    spec interface instance
+      qual ident Fx.hlth
+    spec connection graph pattern
+      kind param
+      source qual ident Fx.prmDb
+def alias type
+  ident BaseIdType
+  type name U32
+def alias type
+  ident FwChanIdType
+  type name qual ident BaseIdType
+def alias type
+  ident FwDpIdType
+  type name qual ident BaseIdType
+def alias type
+  ident FwDpPriorityType
+  type name qual ident BaseIdType
+def alias type
+  ident FwEventIdType
+  type name qual ident BaseIdType
+def alias type
+  ident FwOpcodeType
+  type name qual ident BaseIdType
+def alias type
+  ident FwPacketDescriptorType
+  type name qual ident BaseIdType
+def alias type
+  ident FwTlmPacketizeIdType
+  type name U16
+def alias type
+  ident FwSizeType
+  type name qual ident BaseIdType
+def alias type
+  ident FwSizeStoreType
+  type name U16
+@ The type used to serialize a time base value
+def alias type
+  ident FwTimeBaseStoreType
+  type name U16
+@ The type used to serialize a time context value
+def alias type
+  ident FwTimeContextStoreType
+  type name U8
+def module
+  ident Fw
+  def enum
+    ident DpState
+    type name U8
+    @ The untransmitted state
+    def enum constant
+      ident UNTRANSMITTED
+    @ The partially transmitted state
+    @ A data product is in this state from the start of transmission
+    @ until transmission is complete.
+    def enum constant
+      ident PARTIAL
+    @ The transmitted state
+    def enum constant
+      ident TRANSMITTED
+    default ident UNTRANSMITTED
+  def module
+    ident DpCfg
+    @ The container user data size
+    def constant
+      ident CONTAINER_USER_DATA_SIZE
+      literal int 32
+    @ A bit mask for selecting the type of processing to perform on
+    @ a container before writing it to disk.
+    def enum
+      ident ProcType
+      type name U8
+      @ Processing type 0
+      def enum constant
+        ident PROC_TYPE_ZERO
+        literal int 0x01
+      @ Processing type 1
+      def enum constant
+        ident PROC_TYPE_ONE
+        literal int 0x02
+      @ Processing type 2
+      def enum constant
+        ident PROC_TYPE_TWO
+        literal int 0x04
+def constant
+  ident BUFFER_SIZE
+  literal int 512
+def constant
+  ident STRING_SIZE
+  literal int 256
+def constant
+  ident FW_ASSERT_COUNT_MAX
+  literal int 10
+def constant
+  ident FW_CMD_ARG_BUFFER_MAX_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_CMD_STRING_MAX_SIZE
+  ident STRING_SIZE
+def constant
+  ident FW_COM_BUFFER_MAX_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_CONTEXT_DONT_CARE
+  literal int 0xFF
+def constant
+  ident FW_FILE_BUFFER_MAX_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_FIXED_LENGTH_STRING_SIZE
+  ident STRING_SIZE
+def constant
+  ident FW_INTERNAL_INTERFACE_STRING_MAX_SIZE
+  ident STRING_SIZE
+def constant
+  ident FW_LOG_BUFFER_MAX_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_LOG_STRING_MAX_SIZE
+  ident STRING_SIZE
+def constant
+  ident FW_LOG_TEXT_BUFFER_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_OBJ_SIMPLE_REG_BUFF_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_OBJ_SIMPLE_REG_ENTRIES
+  literal int 500
+def constant
+  ident FW_PARAM_BUFFER_MAX_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_PARAM_STRING_MAX_SIZE
+  ident STRING_SIZE
+def constant
+  ident FW_QUEUE_NAME_BUFFER_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_QUEUE_SIMPLE_QUEUE_ENTRIES
+  literal int 100
+def constant
+  ident FW_SM_SIGNAL_BUFFER_MAX_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_STATEMENT_ARG_BUFFER_MAX_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_TASK_NAME_BUFFER_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_TLM_BUFFER_MAX_SIZE
+  ident BUFFER_SIZE
+def constant
+  ident FW_TLM_STRING_MAX_SIZE
+  ident STRING_SIZE
+dictionary def constant
+  ident FW_SERIALIZE_FALSE_VALUE
+  literal int 0x00
+dictionary def constant
+  ident FW_SERIALIZE_TRUE_VALUE
+  literal int 0xFF
+def module
+  ident Fw
+  def port
+    ident Cmd
+  def port
+    ident CmdReg
+  def port
+    ident CmdResponse
+  def port
+    ident PrmGet
+  def port
+    ident PrmSet
+  def port
+    ident Log
+  def port
+    ident LogText
+  def port
+    ident Time
+  def port
+    ident Tlm
+  def port
+    ident DpGet
+  def port
+    ident DpSet
+  def port
+    ident DpRequest
+  def port
+    ident DpResponse
+  def port
+    ident DpSend
+  def abs type
+    ident Success
+def module
+  ident Ports
+  def port
+    ident P
+def module
+  ident Svc
+  def port
+    ident Sched
+def module
+  ident Svc
+  def port
+    ident Ping
+def module
+  ident Fx
+  def component
+    kind passive
+    ident CmdDisp
+    spec port instance general
+      kind sync input
+      ident cmdRegIn
+      array size literal int 80
+      port type qual ident Fw.CmdReg
+    spec port instance general
+      kind output
+      ident cmdOut
+      array size literal int 80
+      port type qual ident Fw.Cmd
+    spec port instance general
+      kind sync input
+      ident cmdResponseIn
+      array size literal int 80
+      port type qual ident Fw.CmdResponse
+  def component
+    kind passive
+    ident EvLog
+    spec port instance general
+      kind sync input
+      ident logIn
+      array size literal int 80
+      port type qual ident Fw.Log
+  def component
+    kind passive
+    ident TxtLog
+    spec port instance general
+      kind sync input
+      ident textIn
+      array size literal int 80
+      port type qual ident Fw.LogText
+  def component
+    kind passive
+    ident TlmDb
+    spec port instance general
+      kind sync input
+      ident tlmIn
+      array size literal int 80
+      port type qual ident Fw.Tlm
+  def component
+    kind passive
+    ident PrmDb
+    spec port instance general
+      kind sync input
+      ident getIn
+      array size literal int 80
+      port type qual ident Fw.PrmGet
+    spec port instance general
+      kind sync input
+      ident setIn
+      array size literal int 80
+      port type qual ident Fw.PrmSet
+  def component
+    kind passive
+    ident TimeSrc
+    spec port instance general
+      kind sync input
+      ident timeIn
+      array size literal int 80
+      port type qual ident Fw.Time
+  def component
+    kind passive
+    ident Health
+    spec port instance general
+      kind output
+      ident pingOut
+      array size literal int 80
+      port type qual ident Svc.Ping
+    spec port instance general
+      kind sync input
+      ident pingIn
+      array size literal int 80
+      port type qual ident Svc.Ping
+  def component instance
+    ident cmdDisp
+    component qual ident CmdDisp
+    base id literal int 0x7000000
+  def component instance
+    ident evLog
+    component qual ident EvLog
+    base id literal int 0x7100000
+  def component instance
+    ident txtLog
+    component qual ident TxtLog
+    base id literal int 0x7200000
+  def component instance
+    ident tlmDb
+    component qual ident TlmDb
+    base id literal int 0x7300000
+  def component instance
+    ident prmDb
+    component qual ident PrmDb
+    base id literal int 0x7400000
+  def component instance
+    ident timeSrc
+    component qual ident TimeSrc
+    base id literal int 0x7500000
+  def component instance
+    ident hlth
+    component qual ident Health
+    base id literal int 0x7600000

@@ -16,6 +16,7 @@ How a collection is built decides which function orders it:
 | grow-only: `+`, `updated`, a builder (`toMap`, `toSet`, `map` of a list) | insertion up to four, hash beyond | `collection_order`, `string_map_values`, `big_int_map_values` |
 | derived from a collection of more than four elements by `filter`, `collect`, `map`, `flatMap`, `-` | hash, whatever the size | `hash_set_order` |
 | union of sets (`union`, `++`) | merge of the two trees | `Collection::concat_set` |
+| union of maps with distinct keys (`++`) | merge of the two trees; equal hashes: right operand first | `Collection::concat_map` |
 | holds a `Location` (identity hash) | not deterministic | declared in STATUS.md |
 
 "sorted" means that the reference sorts the elements before it uses them and
@@ -35,15 +36,15 @@ collection does not reach the output.
 | `CheckComponentInstanceDefs.scala:47` | `componentInstanceMap.values` (grow-only) | `check_component_instance_defs.rs` | `collection_order` |
 | `CheckInterfaceDefs.scala:27` | `importMap` (grow-only) | `interface.rs` | `collection_order` |
 | `CheckFrameworkConstantValues.scala:10` | `constantMap` (grow-only) | `check_framework_constant_values.rs` | `collection_order` |
-| `CheckTemplateInterfaceArgs.scala:11`, `:13` | `templateExpansionMap`, `params.values` (grow-only) | `check_template_interface_args.rs` | `collection_order`, `params_in_map_order` |
+| `CheckTemplateInterfaceArgs.scala:11`, `:13-14` | `templateExpansionMap`, `params.values` (grow-only) | `check_template_interface_args.rs` | `collection_order`, `params_in_map_order` |
 | `TemplateExpandAnalyzer.scala:40`, `CheckUses.scala:238` | `params.values` (grow-only) | `template_expansion.rs` | `param_indices_in_map_order` |
-| `EnterTemplateExpansionSymbols.scala:191` | scope maps (grow-only) | `enter_template_expansion_symbols.rs` | `collection_order`, `string_map_values` |
+| `EnterTemplateExpansionSymbols.scala:191-193` | scope maps (grow-only) | `enter_template_expansion_symbols.rs` | `collection_order`, `string_map_values` |
 | `BasicUseAnalyzer.scala:293-303` | `getImpliedUses`: `Set[ImpliedUse]` (grow-only) | `int_values.rs`, implied uses | `collection_order` |
 | `CheckSystemDefs.scala:16` | `systemMap.keys` | `check_system_defs.rs` | at most one entry when the error is raised |
 | `CheckTopologyInstances.scala:28` | `directTopologies` (grow-only) | `check_topology_instances.rs` | `Topology::in_map_order` |
 | `ResolveTopologyInstances.scala:12`, `:20`, `:28` | `directTopologies`, `directComponentInstances`, `directTemplateArgs` (grow-only) | `resolve_topology_instances.rs` | `Topology::in_map_order` |
-| `Topology.scala:54` | `directTopologies.keys`, `directTemplateArgs.keys` (grow-only) | `topology.rs` `get_imported_topology_symbols` | `Topology::in_map_order` |
-| `ResolvePartiallyNumbered.scala:68` | `tis.union(transitiveImportSet) + ts` (union) | `resolve_partially_numbered.rs` `compute_transitive_imports` | `Collection::concat_set` |
+| `Topology.scala:54-55` | `directTopologies.keys`, `directTemplateArgs.keys` (grow-only) | `topology.rs` `get_imported_topology_symbols` | `Topology::in_map_order` |
+| `ResolvePartiallyNumbered.scala:68-70` | `tis.union(transitiveImportSet) + ts` (union) | `resolve_partially_numbered.rs` `compute_transitive_imports` | `Collection::concat_set` |
 | `ResolvePartiallyNumbered.scala:114`, `:115` | `transitiveImportSet`, `localConnectionMap` (grow-only) | `resolve_partially_numbered.rs` | stored in set order; `collection_order` |
 | `ResolvePartiallyNumbered.scala:23`, `:40` | `connectionMap`, `portMap` (grow-only) | `resolve_partially_numbered.rs` | `string_map_values` |
 | `ResolvePartiallyNumbered.scala:78` | `patternMap.values` (grow-only) | `resolve_partially_numbered.rs` | `collection_order` |
@@ -56,20 +57,20 @@ collection does not reach the output.
 | `MatchedPortNumbering.scala:228` | `icm1.toList`: remote instances to connections (grow-only), first missing connection | `matched_port_numbering.rs` `check_for_missing_connections` | `collection_order` by `component_instance_scala_hash` (found by the run of the reference, `rev3s_missing_connection_*`) |
 | `MatchedPortNumbering.scala:166` | `icm1.toList.sortWith` | `matched_port_numbering.rs` | sorted by connection |
 | `MatchedPortNumbering.scala:188` | `pcm1.keys.toSet ++ pcm2.keys.toSet` | `matched_port_numbering.rs` | lookup |
-| `TransitionGraph.scala:39` | `arcMap.values`, each `Set[Arc]` (grow-only) | `transition_graph.rs` `get_reverse_graph` | `TransitionGraph::nodes`, `::arcs` |
+| `TransitionGraph.scala:39-40` | `arcMap.values`, each `Set[Arc]` (grow-only) | `transition_graph.rs` `get_reverse_graph` | `TransitionGraph::nodes`, `::arcs` |
 | `ComputeTypeOptionMap.scala:24`, `CheckChoiceCycles.scala:45` | `arcMap(node)`: `Set[Arc]` (grow-only) | `compute_type_option_map.rs`, `check_choice_cycles.rs` | `TransitionGraph::arcs` |
 | `CheckChoiceCycles.scala:10`, `CheckTGReachability.scala:10` | `arcMap.keys` (grow-only) | same | `TransitionGraph::nodes` |
 | `CheckTGReachability.scala:26` | visited `Set[Node]` | `check_tg_reachability.rs` | lookup |
 | `EvalConstantExprs.scala:327` | `anonStruct.members` (grow-only) | `eval_constant_exprs.rs` `struct_` | `collection_order` |
 | `FinalizeTypeDefs.scala:238`, `Type.scala:324`, `:370`, `Value.scala:90`, `:460`, `:479`, `:496` | members of an anonymous struct mapped to a new map | `types.rs`, `value.rs`, `finalize_type_defs.rs` | the new map has the same keys in the same order, and at most one error is raised. The values are what matters: see "Hashes that depend on finalization" |
 | `Type.scala:380`, `Value.scala:487` | members shown in an error message (grow-only) | `types.rs`, `value/display.rs` | `collection_order` |
-| `Type.scala:560` | `members2.filter`, then `t1ResolvedMembers ++ t2ResolvedMembers` | `types/convert.rs` `two_anon_structs` | the members of the first struct, then the others of the second in their order: the result has more than four members whenever the second is hashed, so only the order among equal hashes remains, which is that of insertion on both sides |
+| `Type.scala:560-561` | `members2.filter`, then `t1ResolvedMembers ++ t2ResolvedMembers` (`Map`s from names to types) | `types/convert.rs` `two_anon_structs` | `Collection::filter` and `Collection::concat_map` on the member names: the merge of the two tries, where of several names with one hash (`AaAa`, `BBBB`) those of the second struct come first (`HashCollisionMapNode.concat`; a set keeps the left ones first) |
 | `CheckTGReachability.scala:40` | `arcMap(node)` folded into the visited set | `check_tg_reachability.rs` | order-independent: the result is the set of reachable nodes |
 | `ComputeFlattenedStateTransitionMap.scala:49` | `signalTransitionMap` folded into `flattenedStateTransitionMap` | `compute_flattened_state_transition_map.rs` | the result is only looked up (`StateMachineCppWriter.scala:231`) |
-| `EnterTemplateExpansionSymbols.scala:176` | module symbols of a scope collected to a set and folded into `localScopeMap` | `enter_template_expansion_symbols.rs` | the result is only looked up (`CheckUses.scala:21`, `:27`) |
+| `EnterTemplateExpansionSymbols.scala:176-179` | module symbols of a scope collected to a set and folded into `localScopeMap` | `enter_template_expansion_symbols.rs` | the result is only looked up (`CheckUses.scala:21`, `:27`) |
 | `Component.scala:79` | `map.keys.max` | `component.rs` | a maximum |
 | `DictionaryEntries.scala:46` | specifier map of a component folded into an entry map (grow-only) | `dictionary` entries | the entry maps are sorted by identifier where written; `collection_order` among equal names (`TlmPacketSetCppWriter.scala:37`) |
-| `DictionaryUsedSymbols.scala:14`, `:69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (STATUS.md) |
+| `DictionaryUsedSymbols.scala:13-20`, `:53-60`, `:68-69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (STATUS.md) |
 | `PatternResolver.scala:71`, `ResolvePartiallyNumbered.scala:85` | targets of a pattern and the connections made from them (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md); the connections go to `TreeSet`s |
 | `Lexer.scala:139` | `keywords.keys` to a set | `fpp_lexer` | lookup |
 | `Type.scala:668` | members summed | `serialized_size.rs` | a sum |
@@ -78,10 +79,10 @@ collection does not reach the output.
 | `TlmPacketSet.scala:134` | `tlmChannelEntryMap.keys` (grow-only) | `tlm_packet_set.rs` `check_channel_usage` | `collection_order` |
 | `Dictionary.scala:30` | `tlmChannelEntryMap` folded into the reverse map | `dictionary.rs` | lookup |
 | `Analysis.scala:632` | `checkDictionaryNames(dictionary.toList)`: the command, event, channel, parameter, record, container and packet maps (grow-only) | `checks.rs` `check_dictionary_names` | `big_int_map_values` (`IdMap::values_in_order`) |
-| `UsedSymbols.scala:132` | `usedSymbolSet.flatMap` | `used_symbols.rs` | the consumers sort or reorder the set (below) |
+| `UsedSymbols.scala:132-134` | `usedSymbolSet.flatMap` | `used_symbols.rs` | the consumers sort or reorder the set (below) |
 | `AddDependencies.scala:44`, `ComputeDependencies.scala:29` | `locationSpecifierMap.values`, `dependencyFileSet.diff` | `fpp_analysis` dependencies | the files go to sets that `fpp-depend` sorts |
-| `AddStateEnums.scala:63`, `:115` | `aNames`: `Set` of annotated names | `add_state_enums.rs` | sorted by name; two equal names are an error located at the state machine either way |
-| `GenericScope.scala:34` | scope shown as text | none | not printed by any tool |
+| `AddStateEnums.scala:63`, `:114-115` | `aNames`: `Set` of annotated names | `add_state_enums.rs` | sorted by name; two equal names are an error located at the state machine either way |
+| `GenericScope.scala:34-35` | scope shown as text | none | not printed by any tool |
 
 ## Tools and code generation
 
@@ -99,16 +100,29 @@ collection does not reach the output.
 | `ComponentCppWriterUtils.scala:53-296` | port, command, event, channel, parameter, record, container and state machine maps | `fpp_cpp_writer` component utilities | sorted |
 | `TopComponents.scala:17-76`, `TopHelperFns.scala:153`, `TopologyCppWriterUtils.scala:21`, `TopComponentCppWriter.scala:41` | instance, connection and port maps | `fpp_cpp_writer/src/topology` | sorted |
 | `TopComponentIncludes.scala:15`, `TopTlmPacketIncludes.scala:15`, `CppWriterState.scala:191-212`, `AliasCppWriter.scala:59` | include paths from maps and from `usedSymbolSet` | `fpp_cpp_writer` includes | sorted by the writer of each file |
-| `ComputeCppFiles.scala:142`, `:150` | `templateMap` (five patterns) folded over a file name | `compute_cpp_files.rs` `is_template`, `convert_template_to_actual` | order-independent: each pattern is anchored at the end of the name, three replace a match by itself and the other two cannot produce a match of another |
+| `ComputeCppFiles.scala:142-144`, `:150` | `templateMap` (five patterns) folded over a file name | `compute_cpp_files.rs` `is_template`, `convert_template_to_actual` | order-independent: each pattern is anchored at the end of the name, three replace a match by itself and the other two cannot produce a match of another |
 | `TopHelperFns.scala:58` | `fnNames: Set[String]` | `fpp_cpp_writer/src/topology` | lookup |
 | `StateMachineCppWriterUtils.scala:36`, `ComponentInternalStateMachines.scala:630` | leaf states, signal types | `fpp_cpp_writer` state machines | sorted |
-| `DictionaryJsonEncoder.scala:41-66`, `:654`, `:666` | `usedSymbolSet` and the sets selected from it (`filter`, `collect`: derived from more than four framework definitions) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order` |
-| `DictionaryJsonEncoder.scala:33`, `:71-96` | entry maps keyed by identifier | `encoder/entries.rs` | sorted by identifier |
-| `DictionaryJsonEncoder.scala:37`, `:574`, `:587` | `tlmPacketSetMap`, `packetMap`, `omittedIdSet` (grow-only) | `encoder/entries.rs` | `collection_order` |
+| `DictionaryJsonEncoder.scala:41-66`, `:654-656`, `:666-667` | `usedSymbolSet` and the sets selected from it (`filter`, `collect`: derived from more than four framework definitions) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order` |
+| `DictionaryJsonEncoder.scala:33-34`, `:71-96` | entry maps keyed by identifier | `encoder/entries.rs` | sorted by identifier |
+| `DictionaryJsonEncoder.scala:37-38`, `:574`, `:587` | `tlmPacketSetMap`, `packetMap`, `omittedIdSet` (grow-only) | `encoder/entries.rs` | `collection_order` |
 | `DictionaryJsonEncoder.scala:180`, `:492`, `:631`, `:643` | members, limits and optional fields as JSON objects (grow-only) | `encoder/mod.rs` | `collection_order` by key |
 | `TopComponentCppWriter.scala:16`, `:234` | `portNameMap`, `portNumberMap` | `fpp_cpp_writer/src/topology` | sorted by key |
 | `XmlFppWriter.scala:30-182` | sets inside `scala.xml` (`Node.toString`) | `fpp_from_xml` | internal to the XML library: text and attributes are sequences |
 | `LayoutWriter.scala:39` | `connectionMap` | `fpp_layout_writer` | one file per graph |
+
+## Sites whose order is not observed
+
+The static enumeration (see below) also finds these calls. They produce an
+ordered view of a `Set` or `Map`, but what consumes it does not depend on the
+order.
+
+| Scala site | Operation | Why the order does not reach the output |
+| --- | --- | --- |
+| `Component.scala:54`, `ComponentCppWriterUtils.scala:331` | `paramMap.values.exists` | a Boolean |
+| `Type.scala:296`, `:374`, `:446` | `members.values.forall` | a Boolean |
+| `ComputeFrameworkDependencies.scala:24` | `s ++ d` on the `Set[FrameworkDependency]` | `fpp-depend.scala:65` sorts the set (`FrameworkDependency.sort`) |
+| `DictionaryJsonEncoder.scala:644` | `optionals.foldLeft` | every caller passes a literal `Map` of at most three entries: insertion order, which `dictionary_json_encoder.rs` follows |
 
 ## Hashes that depend on finalization
 
@@ -139,25 +153,68 @@ structs, nested types, three and more files and several file orders, and
 `scripts/differential-entry-hashes.py` compares the hashes themselves with
 the reference in CI.
 
+## Limits
+
+- **Identity hashes.** `Topology.unmatchedConnectionSet` and
+  `ConnectionPattern.targets` hold source locations, whose hash is the
+  identity hash of an object of the JVM: with five or more elements in
+  error, the reference itself does not choose the same one in every
+  environment. fpp-rust reports a member of the set (`STATUS.md`,
+  `fpp/tests/identity_hash_order.rs`). A differential run on random models
+  shows these as differences of standard error, which hide any other
+  difference in the same model: generate models without them to test another
+  site.
+- **Rejected inputs.** The node identifiers of an input with a syntax error
+  are not compared (`STATUS.md`): the parsers abandon a failed parse at
+  different points, and no tool prints anything that depends on an
+  identifier after a syntax error.
+- **The hash functions mirror the case classes of the reference field by
+  field** (`fpp_ast/src/scala_hash.rs`,
+  `fpp_analysis/src/semantics/scala_hash.rs`). A field added to or moved in
+  a case class changes its hash without any change of the Rust code. CI
+  therefore compares the hashes with the reference itself on every pull
+  request: syntax trees (`scripts/differential-node-ids.py`), telemetry
+  entries (`scripts/differential-entry-hashes.py`), symbols, implied uses
+  and used symbols (`scripts/differential-semantic-oracles.py`).
+
 ## How the table is kept complete
 
 A search of the sources for the names of collection fields misses a
 collection held in a local variable, returned by a helper or built by a
-fold or a `for` comprehension. The table is therefore checked against a run
-of the reference itself: `scripts/scala-audit/IterTrace.java` is a Java
-agent that records, for every method of the Scala hashed and small `Set`
-and `Map` classes other than a lookup or an insertion, the line of
-`fpp.compiler` that called it (`scripts/audit-scala-collections.py` runs
-the reference tools under it on the reference and supplemental inputs and
-lists the lines that no row covers). It sees a site whatever names the
-collection, provided some input reaches it; the text search remains the
-check for code that no input reaches.
+fold or a `for` comprehension. `scripts/audit-scala-collections.py` checks
+the table against the reference itself, in two ways; both fail if a site
+has no row, and a row covers exactly the lines it names.
+
+- `--static` (in CI) reads the byte code of `fpp.jar` and lists every call
+  in `fpp.compiler` of an order-dependent method whose declared receiver is
+  an immutable `Set` or `Map` type (`iterator`, `foreach`, `map`, `filter`,
+  `foldLeft`, `toList`, `head`, `keys`, `values`, `++`, `union`, ...). It
+  needs no input, so it also sees code that no test reaches. It does not
+  see a collection whose static type is wider (`Iterable`, `IterableOnce`,
+  a `for` comprehension over a value of such a type).
+- Without options it runs the reference tools on the reference and
+  supplemental inputs under a Java agent (`scripts/scala-audit/IterTrace.java`)
+  that records, for every method of the Scala hashed and small `Set` and
+  `Map` classes other than a lookup or an insertion, the line of
+  `fpp.compiler` that called it and the class of the receiver. It sees a
+  site whatever the static type, provided some input reaches it, and it
+  prints `small only` for a site that no input reaches with a hashed
+  collection (more than four elements): such a row is checked by reasoning
+  or by a directed supplemental test, not by the corpus. A tool that cannot
+  be run or times out fails the audit. This takes about an hour and JDK 25
+  or later; run it when the pin moves (`AGENTS.md`).
+
+Rows are keyed by line numbers of the pinned reference. When the pin moves,
+both modes list the lines that no longer have a row; the rows are re-keyed
+from that list.
 
 ## Evidence
 
 Each handled site has supplemental tests with expected output from the
 reference (`hash_order_*`, `advb_*`, `revs_*`, `rev2s_*`, `review_hash_*`,
+`rev3s_*`, `rev4s_*`,
 `topology_omitted_*`, `c1_anon_struct_order`), with five or more elements so
 that the collection is hashed. The functions themselves are compared with
 the Scala library for histories of `+`, `-`, `--`, `filter`, `collect`,
-`map`, `updated` and `++` (`fpp_scala/tests/collection_order.rs`).
+`map`, `updated`, `++` of sets and `++` of maps
+(`fpp_scala/tests/collection_order.rs`).

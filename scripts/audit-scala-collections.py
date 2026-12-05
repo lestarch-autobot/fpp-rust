@@ -1,22 +1,38 @@
 #!/usr/bin/env python3
-"""Audit of docs/SCALA-COLLECTIONS.md against a run of the reference tools.
+"""Audit of docs/SCALA-COLLECTIONS.md against the reference tools.
 
-usage: scripts/audit-scala-collections.py [--jobs N] [--keep DIR]
+usage: scripts/audit-scala-collections.py --static
+       scripts/audit-scala-collections.py [--jobs N] [--every N] [--keep DIR]
+       scripts/audit-scala-collections.py --trace DIR
 
-Runs the reference (Scala) tools under the Java agent
+Two enumerations of the lines of `fpp.compiler` that operate on a Scala `Set`
+or `Map` other than by a lookup or an insertion, whatever names the
+collection (a field, a local variable, the result of a helper, a fold or a
+`for` comprehension). A line that no row of docs/SCALA-COLLECTIONS.md names
+is printed and the exit status is 1: it needs a look at the reference, the
+handling in fpp-rust if the order reaches output, and a row. A row covers
+the lines it names and no others.
+
+`--static` is the completeness check. It disassembles the classes of the
+reference jar (`javap`, any JDK) and lists each call of a method of an
+immutable `Set`/`Map` interface or class, by the static type of the receiver.
+It takes seconds, needs no input, and runs in CI.
+
+Without `--static` the reference tools run under the Java agent
 scripts/scala-audit/IterTrace.java on every supplemental test and on every
-`.fpp` file of the reference test tree. The agent records each line of
-`fpp.compiler` that calls a method of a Scala hashed or small `Set` or `Map`
-other than a lookup or an insertion, whatever names the collection: a field,
-a local variable, the result of a helper, a fold or a `for` comprehension.
-The lines that iterate over, or derive a collection from, such a collection
-and that no row of docs/SCALA-COLLECTIONS.md covers are printed; the exit
-status is 1 if there are any. A new line needs a look at the reference, the
-handling in fpp-rust if the order reaches output, and a row.
+`.fpp` file of the reference test tree; the agent records the lines that
+reach a method of a hashed or small `Set` or `Map` class, with the class of
+the receiver. This confirms the static list on the lines the corpus executes
+(a call through a helper of the Scala library is charged to the right line)
+and tells which lines were never reached with a hashed receiver (five or
+more elements): on those the corpus cannot show a difference of order, and
+they are printed as `small only`. `--every N` runs one job in N (CI runs a
+sample so that the script keeps working); `--trace DIR` reads the traces
+that an earlier run kept with `--keep DIR`.
 
-Needs a JDK >= 25 (`java.lang.classfile`): FPP_REF_JAVA, JAVA_HOME or PATH.
-It takes about an hour on eight cores and is not part of CI: run it after
-moving the reference pin (AGENTS.md).
+The trace needs a JDK >= 25 (`java.lang.classfile`): FPP_REF_JAVA, JAVA_HOME
+or PATH. A full run takes about an hour on eight cores: run it after moving
+the reference pin (AGENTS.md).
 """
 
 import argparse
@@ -29,6 +45,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
@@ -44,18 +61,29 @@ CORPUS_TOOLS = [
     ("fpp-to-cpp", ["-d", "{out}", "-t"]),
     ("fpp-to-dict", ["-d", "{out}"]),
     ("fpp-to-layout", ["-d", "{out}"]),
-    ("fpp-to-json", ["-d", "{out}", "-a"]),
     ("fpp-depend", []),
     ("fpp-locate-defs", []),
 ]
 
-# Operations whose result does not depend on the order of the collection
+# Operations whose result does not depend on the order of the collection. A
+# union (`++`, `concat`, `union`) is not one of them: the order of its result
+# depends on the order and the history of both operands.
 ORDER_FREE = re.compile(
-    r"\.(apply|get|contains|\$plus|size|getOrElse|updated|isEmpty|nonEmpty|from|newBuilder"
-    r"|\$minus|incl|excl|removed|exists|forall|subsetOf|equals|hashCode|\$plus\$plus|lift"
-    r"|isDefinedAt|applyOrElse|concat|union|diff|\$minus\$minus|removedAll|sum|count|toSet"
-    r"|toMap)$"
+    r"\.(apply|get|contains|\$plus|size|knownSize|getOrElse|updated|isEmpty|nonEmpty|from"
+    r"|newBuilder|empty|\$minus|incl|excl|removed|exists|forall|subsetOf|equals|hashCode|lift"
+    r"|isDefinedAt|applyOrElse|diff|\$minus\$minus|removedAll|sum|count|toSet|toMap"
+    r"|withDefault|withDefaultValue|default|toString|<init>)$"
 )
+
+# The receivers of the static enumeration: the unsorted immutable sets and
+# maps and their views. `TreeMap`/`TreeSet` iterate in sorted order.
+STATIC_OWNER = re.compile(
+    r"^scala/collection/(immutable/)?(Set|Map|HashSet|HashMap|SetOps|MapOps|MapView|ListMap"
+    r"|ListSet|Set\$Set\d|Map\$Map\d)$"
+)
+
+# The classes of the trace that hold five or more elements
+HASHED = re.compile(r"^Hash(Set|Map)\.")
 
 
 def java_tool(name):
@@ -95,7 +123,7 @@ def jobs():
 
 
 def run(job, env):
-    """Run one tool; its output does not matter, the agent writes the trace"""
+    """Run one tool and return whether it ran; the agent writes the trace"""
     tool, args, directory, copy = job
     with tempfile.TemporaryDirectory() as scratch:
         cwd = directory
@@ -114,64 +142,122 @@ def run(job, env):
                 timeout=300,
                 check=False,
             )
-        except subprocess.TimeoutExpired:
-            print(f"timeout: {tool} in {directory}", file=sys.stderr)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            print(f"not run: {tool} in {directory}: {error}", file=sys.stderr)
+            return False
+    return True
+
+
+def run_reference(trace, every, workers):
+    """Run one job in `every` under the agent, which writes into `trace`"""
+    missing = sorted({tool for tool, _ in CORPUS_TOOLS if not (REFERENCE_BIN / tool).exists()})
+    if missing:
+        sys.exit(f"no {', '.join(missing)} in {REFERENCE_BIN}: run scripts/fetch-reference.sh")
+    jar = build_agent()
+    env = dict(os.environ, ITERTRACE_DIR=str(trace), JAVA_TOOL_OPTIONS=f"-javaagent:{jar}")
+    env.pop("JDK_JAVA_OPTIONS", None)
+    selected = [job for index, job in enumerate(jobs()) if index % every == 0]
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        ran = sum(pool.map(lambda job: run(job, env), selected))
+    print(f"{ran} of {len(selected)} runs of the reference", file=sys.stderr)
+    if ran != len(selected):
+        sys.exit("some runs of the reference failed to start or timed out")
 
 
 def covered_lines():
-    """The lines that the rows of the document name: file -> [(first, last)]"""
-    covered = {}
+    """The lines that the rows of the document name: {(file, line)}"""
+    covered = set()
     site = r"`([A-Za-z-]+\.scala):(\d+)(?:-(\d+))?`((?:, `:\d+(?:-\d+)?`)*)"
     for match in re.finditer(site, DOCUMENT.read_text()):
-        ranges = covered.setdefault(match.group(1), [])
-        ranges.append((int(match.group(2)), int(match.group(3) or match.group(2))))
-        for more in re.finditer(r":(\d+)(?:-(\d+))?", match.group(4)):
-            ranges.append((int(more.group(1)), int(more.group(2) or more.group(1))))
+        ranges = [(match.group(2), match.group(3))]
+        ranges += re.findall(r":(\d+)(?:-(\d+))?", match.group(4))
+        for first, last in ranges:
+            for line in range(int(first), int(last or first) + 1):
+                covered.add((match.group(1), line))
     return covered
 
 
 def traced_sites(trace):
-    """The order-dependent operations of the trace: `File.scala:line` -> operations"""
+    """The order-dependent operations of the trace: (file, line) -> {operation: receivers}"""
     sites = {}
     for path in trace.glob("*.txt"):
         for line in path.read_text().splitlines():
-            fields = line.split()
-            # A line of another version of the agent (a kept directory)
-            if len(fields) != 3:
-                continue
-            location, operation, method = fields
+            location, operation, receiver = line.split()
             # A builder fills a new collection: not an iteration
-            if not method.endswith("buildTo") and not ORDER_FREE.search(operation):
-                sites.setdefault(location, set()).add(operation.replace("immutable.", ""))
+            if receiver.endswith("buildTo") or ORDER_FREE.search(operation):
+                continue
+            file, line = location.split(":")
+            operations = sites.setdefault((file, int(line)), {})
+            operations.setdefault(operation.replace("immutable.", ""), set()).add(receiver[1:])
     return sites
+
+
+def static_sites():
+    """The order-dependent calls in the classes of the reference: (file, line) -> {operation}"""
+    with tempfile.TemporaryDirectory() as scratch:
+        with zipfile.ZipFile(REFERENCE_BIN / "fpp.jar") as jar:
+            names = [name for name in jar.namelist() if re.match(r"fpp/.*\.class$", name)]
+            jar.extractall(scratch, names)
+        listing = subprocess.run(
+            [java_tool("javap"), "-c", "-l", "-p", *names],
+            cwd=scratch,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    call = re.compile(
+        r"^\s+(\d+): invoke\w+\s+#\d+(?:,\s*\d+)?\s+// (?:Interface)?Method (\S+)\.\"?([^\s\":]+)\"?:",
+        re.M,
+    )
+    sites = {}
+    for unit in re.split(r"\n(?=Compiled from )", listing):
+        source = re.match(r'Compiled from "(.*?)"', unit)
+        for method in re.split(r"\n\n", unit) if source else []:
+            # The table of a method: the first instruction of each line, ascending
+            table = sorted((int(pc), int(line)) for line, pc in re.findall(r"line (\d+): (\d+)", method))
+            for match in call.finditer(method):
+                owner, name = match.group(2), match.group(3)
+                operation = f"{owner.rsplit('/', 1)[-1]}.{name}"
+                if not STATIC_OWNER.match(owner) or ORDER_FREE.search(operation):
+                    continue
+                lines = [line for pc, line in table if pc <= int(match.group(1))]
+                if lines:
+                    sites.setdefault((source.group(1), lines[-1]), set()).add(operation)
+    return sites
+
+
+def report(sites):
+    """Print the sites without a row and return their number"""
+    covered = covered_lines()
+    missing = sorted(site for site in sites if site not in covered)
+    for file, line in missing:
+        print(f"{file}:{line} {' '.join(sorted(sites[file, line]))}")
+    print(f"{len(sites)} sites, {len(missing)} without a row")
+    return len(missing)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--static", action="store_true", help="enumerate the calls in the jar")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    parser.add_argument("--every", type=int, default=1, help="run one job in N")
     parser.add_argument("--keep", type=pathlib.Path, help="keep the trace files in this directory")
+    parser.add_argument("--trace", type=pathlib.Path, help="read the trace files of this directory")
     args = parser.parse_args()
-    jar = build_agent()
+    if args.static:
+        sites = static_sites()
+        sys.exit(1 if report(sites) or not sites else 0)
     with tempfile.TemporaryDirectory() as scratch:
-        trace = args.keep or pathlib.Path(scratch)
-        trace.mkdir(parents=True, exist_ok=True)
-        env = dict(os.environ, ITERTRACE_DIR=str(trace), JAVA_TOOL_OPTIONS=f"-javaagent:{jar}")
-        env.pop("JDK_JAVA_OPTIONS", None)
-        with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-            list(pool.map(lambda job: run(job, env), jobs()))
+        trace = args.trace or args.keep or pathlib.Path(scratch)
+        if not args.trace:
+            trace.mkdir(parents=True, exist_ok=True)
+            run_reference(trace, args.every, args.jobs)
         sites = traced_sites(trace)
-    covered = covered_lines()
-    missing = []
-    for location, operations in sites.items():
-        file, line = location.split(":")
-        # A statement of several lines is recorded at any of its lines
-        ranges = covered.get(file, [])
-        if not any(first - 1 <= int(line) <= last + 3 for first, last in ranges):
-            missing.append((file, int(line), " ".join(sorted(operations))))
-    for file, line, operations in sorted(missing):
-        print(f"{file}:{line} {operations}")
-    print(f"{len(sites)} sites, {len(missing)} without a row")
-    sys.exit(1 if missing or not sites else 0)
+    for (file, line), operations in sorted(sites.items()):
+        receivers = set().union(*operations.values())
+        if not any(HASHED.match(receiver) for receiver in receivers):
+            print(f"small only: {file}:{line} {' '.join(sorted(operations))}")
+    sys.exit(1 if report(sites) or not sites else 0)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 use super::{AliasType, AnonArrayType, AnonStructType, ArrayType, StructMember, StructType, Type};
 use fpp_ast::FloatKind;
 use fpp_core::Diagnostic;
+use fpp_scala::collections::Collection;
 use std::fmt::Debug;
 use std::ops::Deref;
 use std::sync::Arc;
@@ -260,15 +261,31 @@ impl Type {
             // if it exists
             let t1_resolved_members =
                 StructType::resolve_members(resolve_t1_member, &anon_struct1.members)?;
-            let t2_resolved_members = anon_struct2
-                .members
-                .iter()
-                .filter(|(name, _)| !anon_struct1.has_member(name))
-                .cloned();
+            // The members are Scala `Map`s from names to types, and the
+            // result is `t1ResolvedMembers ++ members2.filter(pred)`
+            // (Type.scala:560-561). The order of a member list (that of
+            // insertion or of iteration) and its length tell the history of
+            // its map as far as the order of the concatenation depends on it.
+            fn map_of(members: &[StructMember]) -> Collection<&str> {
+                let mut map = Collection::new();
+                for (name, _) in members {
+                    map.insert(name.as_str(), fpp_scala::hash::string_hash(name));
+                }
+                map
+            }
+            let mut names = map_of(&t1_resolved_members);
+            let mut t2_resolved_names = map_of(&anon_struct2.members);
+            t2_resolved_names.filter(|name| !anon_struct1.has_member(name));
+            names.concat_map(t2_resolved_names);
+            let member = |name: &str| {
+                let members = t1_resolved_members.iter().chain(&anon_struct2.members);
+                members.clone().find(|(member, _)| member == name).cloned()
+            };
             Some(Arc::new(Type::AnonStruct(AnonStructType {
-                members: t1_resolved_members
+                members: names
+                    .into_ordered()
                     .into_iter()
-                    .chain(t2_resolved_members)
+                    .filter_map(member)
                     .collect(),
             })))
         }

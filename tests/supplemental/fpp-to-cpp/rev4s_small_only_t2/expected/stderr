@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/t2.fpp:1.1
+port P
+^
+error: duplicate C++ file PPortAc.hpp
+previous file would be generated here:
+[ local path prefix ]/prelude.fpp:93.3
+  port P
+  ^

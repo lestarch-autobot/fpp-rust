@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p1.fpp:5.20
+    telemetry ch2: [3] X
+                   ^
+error: type name expected

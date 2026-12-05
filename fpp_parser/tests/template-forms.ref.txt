@@ -159,7 +159,7 @@ TransUnit(
                         },
                     },
                     node_id: Span {
-                        start: [ local path prefix ]/template-forms.fpp:20:8,
+                        start: [ local path prefix ]/template-forms.fpp:20:10,
                         end: [ local path prefix ]/template-forms.fpp:20:11,
                     },
                 },
@@ -530,7 +530,7 @@ TransUnit(
                         },
                     },
                     node_id: Span {
-                        start: [ local path prefix ]/template-forms.fpp:42:17,
+                        start: [ local path prefix ]/template-forms.fpp:42:19,
                         end: [ local path prefix ]/template-forms.fpp:42:20,
                     },
                 },

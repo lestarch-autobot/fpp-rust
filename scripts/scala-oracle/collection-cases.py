@@ -6,7 +6,8 @@
         < fpp_scala/tests/collection_order.cases > fpp_scala/tests/collection_order.expected
 
 Each case is a sequence of operations on a Scala immutable set or map (see
-CollectionOrder.java). Adding a key that a map holds is `updated` with a new
+CollectionOrder.java); a `concat` case is two such sequences on maps with
+disjoint keys, whose results are concatenated. Adding a key that a map holds is `updated` with a new
 value. The sizes cover the specialized small collections, the
 first hashed sizes, a full root node and deep trees; the hash codes cover
 random ones, ones that share prefixes at every level, and equal ones.
@@ -98,3 +99,20 @@ for style in ("random", "small", "colliding", "prefix"):
                     ops.append("++" + ",".join("%d:%d" % key for key in other))
                     live += fresh
             print(" ".join(["union"] + ops))
+
+
+# Concatenations of maps with disjoint keys: `left ++ right`, each side grown
+# and filtered, small or hashed by its history
+def map_side(style, size, first_id):
+    ops = ["+%d:%d" % (first_id + i, hash_code(style)) for i in range(size)]
+    if random.random() < 0.5:
+        ops.append("filter" + str(random.choice([2, 3, 5])))
+    return ops
+
+
+for style in ("random", "small", "colliding", "prefix"):
+    for left in (0, 1, 3, 4, 5, 6, 9, 33):
+        for right in (0, 1, 4, 5, 6, 9, 33):
+            for _ in range(3):
+                sides = map_side(style, left, 0) + ["|"] + map_side(style, right, 1000)
+                print(" ".join(["concat"] + sides))

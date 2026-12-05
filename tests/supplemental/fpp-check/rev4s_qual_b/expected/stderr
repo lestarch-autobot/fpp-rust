@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/b.fpp:1.17
+struct S2 { f3: S2.E }
+                ^
+error: invalid use of symbol S2: not a qualifier
+symbol is defined here:
+[ local path prefix ]/b.fpp:1.1
+struct S2 { f3: S2.E }
+^

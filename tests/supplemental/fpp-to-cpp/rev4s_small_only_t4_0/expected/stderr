@@ -1,0 +1,10 @@
+fpp-to-cpp
+[ local path prefix ]/t4_0.fpp:23.17
+  module Sub5 { constant q = 5 }
+                ^
+  expanded at [ local path prefix ]/t4_0.fpp:32.1
+error: redefinition of symbol q
+previous definition is here:
+[ local path prefix ]/t4_0.fpp:31.15
+module Sub5 { constant q = 1 }
+              ^

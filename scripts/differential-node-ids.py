@@ -2,7 +2,7 @@
 """Differential test of the node identifiers and structural hashes that the
 order of the Scala hash collections depends on.
 
-usage: scripts/differential-node-ids.py [--jobs N] [--every N [--offset K]] [--allow-locations] <dir or file> ...
+usage: scripts/differential-node-ids.py [--jobs N] [--every N [--offset K]] <dir or file> ...
 
 For every `.fpp` file found, and for the files of every directory that holds
 several taken together in both orders (the identifiers count across the files
@@ -25,9 +25,8 @@ hashes are compared when it parses and does not check. For node-ids, fpp-rust mu
 as many identifiers as the reference, and every node it prints must be one
 that the reference prints. The inputs
 that differ are printed; the exit status is 1 if there are any, or if there
-is no input. With `--allow-locations`, an input whose identifiers
-agree and whose locations differ is reported but is not a failure (STATUS.md:
-the node of a qualifier of several parts). `--every N` takes one input in N,
+is no input. An input whose identifiers agree and whose locations differ is
+reported as such. `--every N` takes one input in N,
 starting at the input `--offset K`: each costs two starts of the JVM, and a
 caller that varies the offset covers every input over N runs.
 
@@ -144,7 +143,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("paths", nargs="+", type=pathlib.Path)
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
-    parser.add_argument("--allow-locations", action="store_true")
     parser.add_argument("--every", type=int, default=1)
     parser.add_argument("--offset", type=int, default=0)
     args = parser.parse_args()
@@ -158,7 +156,6 @@ def main():
                 counts[example][result] = counts[example].get(result, 0) + 1
                 if result in ("differs", "locations"):
                     print(f"{example}: {result}: {' '.join(str(path) for path in files)}")
-                if result == "differs" or (result == "locations" and not args.allow_locations):
                     failed = True
     for example, count in counts.items():
         summary = ", ".join(f"{n} {result}" for result, n in sorted(count.items()))

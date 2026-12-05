@@ -1,0 +1,6 @@
+Topology Top:
+  c1.timeGetOut
+  c1.tlmOut
+  c2.timeGetOut
+  c2.tlmOut
+

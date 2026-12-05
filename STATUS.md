@@ -383,10 +383,14 @@ Open:
   it from run to run (not re-measured here). There is no order to match: fpp-rust reports a member of the set the
   reference chooses from (`fpp/tests/identity_hash_order.rs`), and equals
   the reference up to four elements and on every valid model.
-- The location of the node of a qualifier with two or more parts (`A.B` in
-  `A.B.c`) is that of its first part here and of its last part in the
-  reference. No error of the reference is reported at such a node
-  (unverified beyond the tests).
+- **Node identifiers of an input with a syntax error are not compared**
+  (waiver). The two parsers do not abandon a failed parse at the same point,
+  so the number of identifiers allocated before the error differs (on the
+  inputs of `tests/supplemental/fpp-syntax/rev4s_nid_err_*`: 8 against 16,
+  132 against 156). Every tool stops at the first syntax error, and nothing
+  it prints then depends on an identifier; `scripts/differential-node-ids.py`
+  counts such inputs as rejected. If a tool ever continues after a syntax
+  error, these identifiers must be made equal and compared.
 - **Integers are arbitrary precision** (`num_bigint::BigInt`), as in the
   reference: expression values and the identifiers, opcodes, priorities,
   queue sizes, stack sizes and CPUs of the semantic model

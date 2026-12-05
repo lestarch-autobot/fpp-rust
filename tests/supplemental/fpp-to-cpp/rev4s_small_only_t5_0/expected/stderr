@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/t5_0.fpp:1.1
+type BaseIdType = U32
+^
+error: redefinition of symbol BaseIdType
+previous definition is here:
+[ local path prefix ]/prelude.fpp:1.1
+type BaseIdType = U32
+^

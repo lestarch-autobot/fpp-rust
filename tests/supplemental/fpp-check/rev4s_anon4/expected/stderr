@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:3.25
+array A = [3] S default c
+                        ^
+error: cannot convert [3] { e: Integer, f: Integer, a: Integer, b: Integer, g: Integer, zz: string, d: Integer, c: Integer, h: F64 } to array A

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/l5.fpp:3.25
+array A = [2] S default [ c, c ]
+                        ^
+error: cannot convert [2] { x: Integer, y: Integer, zz: Integer, BBBB: Integer, AaAa: Integer, BBAa: Integer, AaBB: Integer } to array A

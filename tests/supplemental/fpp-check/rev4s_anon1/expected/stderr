@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:1.59
+constant c = { a = 1, b = 2, c = 3, d = 4, e = 5, f = 6 } + 1
+                                                          ^
+error: cannot convert { e: Integer, f: Integer, a: Integer, b: Integer, c: Integer, d: Integer } to a numeric or string type
