@@ -7,6 +7,7 @@ mod decode;
 mod entity;
 mod entity_11;
 mod java_io;
+mod multibyte;
 pub mod node;
 pub mod reader;
 mod readers;

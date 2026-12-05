@@ -137,6 +137,7 @@ scripts/test-differential.sh     # differential.sh itself: paths with spaces, pa
 scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and fpp-to-layout, live
 scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded generated models
 scripts/differential-xml-buffers.py    # fpp-from-xml on generated documents around the buffer bounds of Xerces
+scripts/differential-xml-charsets.py   # fpp-from-xml on generated documents in the multi-byte charsets of Java
 scripts/bench-from-xml.py              # time and memory of fpp-from-xml on a 50 MB document
 scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory
 scripts/differential-cpp-corpus.py reference/fpp/compiler/tools   # fpp-to-cpp on every .fpp file
