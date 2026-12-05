@@ -6,30 +6,53 @@
 mod entry_fns;
 mod utils;
 
+use crate::annotation_cpp_writer;
 use crate::cpp_doc::writer::{write_banner_comment, write_doxygen_comment};
 use crate::cpp_doc::{
     Class, ClassMember, Constructor, CppDoc, Destructor, LinesOutput, Member, Param, SvQualifier,
     Type,
 };
-use crate::cpp_writer::{CppWriterResult, create_cpp_doc, write_cpp_doc};
+use crate::cpp_writer::{CppWriterError, CppWriterResult, create_cpp_doc, write_cpp_doc};
 use crate::cpp_writer_state::{CppWriterState, header_string};
 use crate::utils::{
     STANDARD_USER_CPP_HEADERS, STANDARD_USER_HPP_HEADERS, add_access_tag_and_comment,
     lines_class_member, lines_member, wrap_in_enum_class, wrap_in_namespaces, wrap_in_switch,
 };
 use fpp_analysis::UsedSymbols;
+use fpp_analysis::semantics::Symbol;
 use fpp_analysis::semantics::state_machine::{StateMachine, StateMachineSymbol};
 use fpp_ast::{DefStateMachine, StateMachineMember};
 use fpp_codegen::{Line, add_blank_prefix, indent_in, line, lines};
-pub(crate) use utils::annotation_as_string_opt;
-use utils::{Context, INITIAL_TRANSITION_NAME, function_class_member};
+use fpp_core::Spanned;
+use utils::{Context, INITIAL_TRANSITION_NAME, annotation, function_class_member, value_type_name};
 
 /// Writes the files of an internal state machine.
 pub fn write(s: &mut CppWriterState, def: &DefStateMachine) -> CppWriterResult {
     let used_symbols = UsedSymbols::shallow(s.a, def);
     let symbol_headers = s.write_include_directives(&used_symbols);
+    if find_state_enum(s, def).is_none() {
+        let name = &def.name.data;
+        def.span()
+            .error(format!(
+                "internal error: state machine {name} has no state enumeration"
+            ))
+            .emit();
+        return Err(CppWriterError::Reported);
+    }
     let cpp_doc = cpp_doc(&Context::new(s, def), symbol_headers);
     write_cpp_doc(s, &cpp_doc, &[])
+}
+
+/// The enumeration of the leaf states, which the front end adds to an
+/// internal state machine.
+fn find_state_enum(s: &CppWriterState, def: &DefStateMachine) -> Option<Symbol> {
+    let members = def.members.iter().flatten();
+    members.into_iter().find_map(|member| match member {
+        StateMachineMember::DefEnum(def) if def.name.data == "State" => {
+            s.a.symbol_map.get(&def.node_id).cloned()
+        }
+        _ => None,
+    })
 }
 
 fn cpp_doc(c: &Context, symbol_headers: Vec<String>) -> CppDoc {
@@ -46,7 +69,7 @@ fn cpp_doc(c: &Context, symbol_headers: Vec<String>) -> CppDoc {
 
 fn get_members(c: &Context, symbol_headers: Vec<String>) -> Vec<Member> {
     let cls = Member::Class(Class {
-        comment: annotation_as_string_opt(c.def),
+        comment: annotation_cpp_writer::as_string_opt(c.def),
         name: c.class_name.clone(),
         superclass_decls: None,
         members: get_class_members(c),
@@ -129,18 +152,7 @@ fn get_type_members(c: &Context) -> Vec<ClassMember> {
 /// The alias for the enumeration of the leaf states, which the front end
 /// adds to the state machine as its first member.
 fn get_state_enum_class_member(c: &Context) -> ClassMember {
-    let state_enum_symbol = c
-        .def
-        .members
-        .iter()
-        .flatten()
-        .find_map(|member| match member {
-            StateMachineMember::DefEnum(def) if def.name.data == "State" => {
-                Some(c.s.a.symbol_map[&def.node_id].clone())
-            }
-            _ => None,
-        })
-        .expect("an internal state machine has a state enumeration");
+    let state_enum_symbol = find_state_enum(c.s, c.def).expect("checked by write");
     let enum_name = c.s.write_symbol(&state_enum_symbol);
     let mut ll = write_doxygen_comment("The state type");
     ll.extend(lines(&format!("using State = {enum_name};")));
@@ -274,13 +286,10 @@ fn get_send_signal_members(c: &Context) -> Vec<ClassMember> {
 }
 
 fn get_send_signal_member(c: &Context, sym: &StateMachineSymbol) -> ClassMember {
-    let StateMachineSymbol::Signal(def) = sym else {
-        unreachable!("signals are signal symbols")
-    };
     function_class_member(
-        annotation_as_string_opt(&**def),
+        annotation(sym),
         c.get_send_signal_function_name(sym),
-        c.get_value_params_with_type_name_opt(def.type_name.as_ref()),
+        c.get_value_params_with_type_name_opt(value_type_name(sym)),
         "void",
         get_send_signal_member_lines(c, sym),
         SvQualifier::NonSv,
@@ -325,13 +334,10 @@ fn get_action_members(c: &Context) -> Vec<ClassMember> {
         .actions
         .iter()
         .map(|sym| {
-            let StateMachineSymbol::Action(def) = sym else {
-                unreachable!("actions are action symbols")
-            };
             function_class_member(
-                annotation_as_string_opt(&**def),
+                annotation(sym),
                 c.get_action_function_name(sym),
-                c.get_params_with_type_name_opt(def.type_name.as_ref()),
+                c.get_params_with_type_name_opt(value_type_name(sym)),
                 "void",
                 Vec::new(),
                 SvQualifier::PureVirtual,
@@ -348,13 +354,10 @@ fn get_guard_members(c: &Context) -> Vec<ClassMember> {
         .guards
         .iter()
         .map(|sym| {
-            let StateMachineSymbol::Guard(def) = sym else {
-                unreachable!("guards are guard symbols")
-            };
             function_class_member(
-                annotation_as_string_opt(&**def),
+                annotation(sym),
                 c.get_guard_function_name(sym),
-                c.get_params_with_type_name_opt(def.type_name.as_ref()),
+                c.get_params_with_type_name_opt(value_type_name(sym)),
                 "bool",
                 Vec::new(),
                 SvQualifier::PureVirtual,

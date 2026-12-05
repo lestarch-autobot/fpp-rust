@@ -1,0 +1,13 @@
+fpp-to-cpp
+[ local path prefix ]/sm.fpp:14.3
+  choice C5 { if g5 do { a6 } enter S else do { a3 } enter S }
+  ^
+error: type mismatch at choice
+[ local path prefix ]/sm.fpp:10.136
+  on s1 if g1 do { a1 } enter C1; on s2 if g2 do { a2 }; on s3 if g3 do { a3 }; on s4 if g4 do { a4 }; on s5 if g5 do { a5 } enter C5; on s6 if g6 do { a6 } enter C5
+                                                                                                                                       ^
+type of transition is Alias2
+[ local path prefix ]/sm.fpp:10.104
+  on s1 if g1 do { a1 } enter C1; on s2 if g2 do { a2 }; on s3 if g3 do { a3 }; on s4 if g4 do { a4 }; on s5 if g5 do { a5 } enter C5; on s6 if g6 do { a6 } enter C5
+                                                                                                       ^
+type of transition is Alias

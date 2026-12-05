@@ -1,0 +1,7 @@
+fpp-to-cpp
+[ local path prefix ]/sm.fpp:12.17
+      on t do { a } }
+                ^
+error: type mismatch at state transition
+type of state transition is enum State
+type of action is enum State

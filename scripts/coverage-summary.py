@@ -6,6 +6,9 @@ Usage: scripts/coverage-summary.py target/coverage/summary.json [--floor FILE]
 A crate is the first directory of a source file below the repository root.
 With --floor, fail if the line coverage of a crate is below the percentage
 that FILE gives for it (lines of `<crate> <percent>`; `#` starts a comment).
+A name with a `/` is a directory or file below the repository root instead,
+e.g. `fpp_cpp_writer/src/topology 90`, so that a well-covered crate cannot
+hide a module that no test reaches.
 """
 
 import collections
@@ -21,11 +24,15 @@ def main():
     data = json.loads(Path(sys.argv[1]).read_text())["data"][0]
     # crate -> metric -> [covered, count]
     totals = collections.defaultdict(lambda: {metric: [0, 0] for metric in METRICS})
+    # source file, relative to the repository root -> [covered lines, lines]
+    file_lines = {}
     for file in data["files"]:
         path = Path(file["filename"])
         if not path.is_relative_to(ROOT):
             continue
         crate = path.relative_to(ROOT).parts[0]
+        lines = file["summary"].get("lines", {})
+        file_lines[path.relative_to(ROOT)] = [lines.get("covered", 0), lines.get("count", 0)]
         for metric in METRICS:
             summary = file["summary"].get(metric, {})
             totals[crate][metric][0] += summary.get("covered", 0)
@@ -42,7 +49,8 @@ def main():
     print(f"{'all':<22}" + "".join(cell(overall[metric]) for metric in metrics))
 
     if len(sys.argv) == 4 and sys.argv[2] == "--floor":
-        check_floor(Path(sys.argv[3]), {crate: totals[crate]["lines"] for crate in totals})
+        crate_lines = {crate: totals[crate]["lines"] for crate in totals}
+        check_floor(Path(sys.argv[3]), crate_lines, file_lines)
 
 
 def percent(covered_and_count):
@@ -50,20 +58,32 @@ def percent(covered_and_count):
     return 100.0 * covered / count if count else 100.0
 
 
-def check_floor(path, lines):
-    """Exit with an error if a crate has less line coverage than its floor."""
+def lines_below(directory, file_lines):
+    """The [covered lines, lines] of the source files at or below a path."""
+    below = [
+        lines for file, lines in file_lines.items() if file.is_relative_to(directory)
+    ]
+    # No file: the floor names something that is gone, which must not pass
+    return [sum(l[0] for l in below), sum(l[1] for l in below)] if below else [0, 1]
+
+
+def check_floor(path, crate_lines, file_lines):
+    """Exit with an error if a crate or a path has less line coverage than its floor."""
     failures = []
     for line in path.read_text().splitlines():
         line = line.split("#")[0].split()
         if not line:
             continue
-        crate, floor = line[0], float(line[1])
-        actual = percent(lines.get(crate, [0, 1]))
+        name, floor = line[0], float(line[1])
+        if "/" in name:
+            actual = percent(lines_below(Path(name), file_lines))
+        else:
+            actual = percent(crate_lines.get(name, [0, 1]))
         if actual < floor:
-            failures.append(f"  {crate}: {actual:.1f}% of lines covered, floor {floor:.1f}%")
+            failures.append(f"  {name}: {actual:.1f}% of lines covered, floor {floor:.1f}%")
     if failures:
         sys.exit(f"\nCoverage is below the floor of {path.name}:\n" + "\n".join(failures))
-    print(f"\nEvery crate is at or above its floor ({path.name}).")
+    print(f"\nEvery crate and path is at or above its floor ({path.name}).")
 
 
 def cell(covered_and_count):

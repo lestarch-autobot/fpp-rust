@@ -1,0 +1,3 @@
+# The cases of scripts/differential-cpp-corpus.py that are known to differ
+# from the reference, one path per line, relative to the repository (CI: the
+# differing cases must be exactly these). None at present.
