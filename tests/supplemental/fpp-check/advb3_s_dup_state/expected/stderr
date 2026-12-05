@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/s_dup_state.fpp:4.1
+state S }
+^
+error: redefinition of symbol S
+previous definition is here:
+[ local path prefix ]/s_dup_state.fpp:3.1
+state S
+^

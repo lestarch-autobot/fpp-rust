@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_init_top_nested.fpp:2.15
+initial enter T
+              ^
+error: symbol T is not defined
+note: looking for a state here

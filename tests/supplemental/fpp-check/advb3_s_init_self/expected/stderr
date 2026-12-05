@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/s_init_self.fpp:4.1
+initial enter S
+^
+error: initial transition of state must go to state or choice defined in the same state
+transition path goes here:
+[ local path prefix ]/s_init_self.fpp:3.1
+state S {
+^

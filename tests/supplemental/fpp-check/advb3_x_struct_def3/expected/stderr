@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_struct_def3.fpp:1.32
+struct S { x: [2] U8 } default { x = [1,2,3] }
+                               ^
+error: cannot convert { x: [3] Integer } to struct S

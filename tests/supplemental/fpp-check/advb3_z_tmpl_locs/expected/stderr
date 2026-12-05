@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/z_tmpl_locs.fpp:3.12
+  constant é = "é" + c
+           ^
+error: invalid token: unicode value 233, hex 0xe9

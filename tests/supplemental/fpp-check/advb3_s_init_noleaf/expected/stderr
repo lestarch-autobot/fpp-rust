@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/s_init_noleaf.fpp:4.1
+initial enter T }
+^
+error: initial transition of state must go to state or choice defined in the same state
+transition path goes here:
+[ local path prefix ]/s_init_noleaf.fpp:5.1
+state T }
+^

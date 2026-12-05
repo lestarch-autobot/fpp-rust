@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/t_unmatched.fpp:13.5
+    a2.o[1] -> a1.i[0]
+    ^
+error: mismatched port numbers (1 vs. 0)
+conflicting port number is here:
+[ local path prefix ]/t_unmatched.fpp:12.16
+    a1.o[0] -> a2.i[0]
+               ^
+port matching is specified here:
+[ local path prefix ]/t_unmatched.fpp:5.1
+match o with i }
+^

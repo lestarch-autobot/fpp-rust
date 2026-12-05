@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_dup_enum_const.fpp:1.16
+enum E { A, B, A }
+               ^
+error: redefinition of symbol A
+previous definition is here:
+[ local path prefix ]/n_dup_enum_const.fpp:1.10
+enum E { A, B, A }
+         ^

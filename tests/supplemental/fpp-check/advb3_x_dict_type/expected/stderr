@@ -1,0 +1,15 @@
+fpp-check
+[ local path prefix ]/x_dict_type.fpp:2.1
+dictionary type A = T
+^
+error: dictionary type is not displayable
+
+[ local path prefix ]/x_dict_type.fpp:2.21
+dictionary type A = T
+                    ^
+because this type is not displayable
+
+[ local path prefix ]/x_dict_type.fpp:1.1
+type T
+^
+Type is defined here

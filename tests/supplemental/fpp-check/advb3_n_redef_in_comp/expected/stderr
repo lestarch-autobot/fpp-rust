@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_redef_in_comp.fpp:4.3
+  enum T { A }
+  ^
+error: redefinition of symbol T
+previous definition is here:
+[ local path prefix ]/n_redef_in_comp.fpp:2.3
+  type T = U8
+  ^

@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/z_tmpl_inst_arg_noimpl.fpp:6.19
+expand T(instance c)
+                  ^
+error: port interface not implemented
+fpp-check
+[ local path prefix ]/z_tmpl_inst_arg_noimpl.fpp:2.15
+interface I { output port o: P }
+              ^
+error: port instance missing

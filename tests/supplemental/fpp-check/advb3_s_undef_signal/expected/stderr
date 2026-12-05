@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_undef_signal.fpp:4.4
+on s enter S } }
+   ^
+error: symbol s is not defined
+note: looking for a signal here

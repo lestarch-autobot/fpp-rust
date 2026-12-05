@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_idx_string.fpp:2.16
+constant b = a["x"]
+               ^
+error: cannot convert string to a numeric type

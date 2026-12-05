@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/e_float_size_neg.fpp:1.12
+array B = [-1.5] U8
+           ^
+error: invalid array size -1
+note: size must be greater than zero

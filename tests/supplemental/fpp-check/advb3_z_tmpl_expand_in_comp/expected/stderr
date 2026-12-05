@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/z_tmpl_expand_in_comp.fpp:2.23
+passive component C { expand T }
+                      ^
+error: } expected

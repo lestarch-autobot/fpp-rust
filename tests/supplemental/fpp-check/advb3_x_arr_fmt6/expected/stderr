@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/x_arr_fmt6.fpp:2.25
+array C = [3] U8 format "}"
+                        ^
+error: invalid format string: 
+}
+^
+illegal character

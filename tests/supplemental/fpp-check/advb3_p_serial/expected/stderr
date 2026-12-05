@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p_serial.fpp:3.42
+  sync input port b: [3] serial priority 3
+                                         ^
+error: only async input may have a priority

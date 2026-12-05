@@ -529,8 +529,18 @@ impl GlobalState {
                     // The cached units already have their includes resolved and
                     // their state enums added, so the analysis starts from the
                     // steps that follow those in ExpandSyntaxAndEnterSymbols.
-                    if fpp_analysis::resolve_templates(&mut analysis, &mut asts).is_continue() {
-                        let _ = fpp_analysis::check_semantics(&mut analysis, asts.iter().collect());
+                    // The passes rely on what earlier passes established. If
+                    // half-typed code breaks such an invariant, the analysis
+                    // stops there: the server keeps what was analyzed and the
+                    // diagnostics reported so far.
+                    let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        if fpp_analysis::resolve_templates(&mut analysis, &mut asts).is_continue() {
+                            let _ =
+                                fpp_analysis::check_semantics(&mut analysis, asts.iter().collect());
+                        }
+                    }));
+                    if checked.is_err() {
+                        tracing::error!("internal error: the semantic analysis panicked");
                     }
                     tracing::info!(
                         "analyzed {} Translation Units in {:.2?}",

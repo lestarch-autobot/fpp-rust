@@ -1,0 +1,2 @@
+port X
+interface X {}

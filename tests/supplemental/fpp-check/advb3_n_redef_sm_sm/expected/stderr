@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_redef_sm_sm.fpp:2.1
+state machine X
+^
+error: redefinition of symbol X
+previous definition is here:
+[ local path prefix ]/n_redef_sm_sm.fpp:1.1
+state machine X
+^

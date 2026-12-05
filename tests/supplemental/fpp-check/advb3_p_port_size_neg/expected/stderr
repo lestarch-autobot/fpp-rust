@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/p_port_size_neg.fpp:2.39
+passive component C { output port q: [-1] P }
+                                      ^
+error: invalid array size -1
+note: size must be greater than zero

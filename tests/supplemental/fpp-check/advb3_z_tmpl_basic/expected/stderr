@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/z_tmpl_basic.fpp:10.38
+module N { expand T(constant 4, type string, instance ci) }
+                                     ^
+error: symbol FW_FIXED_LENGTH_STRING_SIZE is not defined
+note: looking for a constant here
+note: the symbol FW_FIXED_LENGTH_STRING_SIZE has an implied use at the point of the error
+note: use of a string type with default size requires this definition

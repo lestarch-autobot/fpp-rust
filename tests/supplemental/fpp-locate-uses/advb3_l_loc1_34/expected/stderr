@@ -1,0 +1,6 @@
+fpp-locate-uses
+[ local path prefix ]/sem.fpp:1.14
+constant s = undefined_thing
+             ^
+error: symbol undefined_thing is not defined
+note: looking for a constant here

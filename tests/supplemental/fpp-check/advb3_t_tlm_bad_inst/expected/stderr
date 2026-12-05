@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_tlm_bad_inst.fpp:14.26
+packet P1 group 1 { a.X, b.X } }
+                         ^
+error: channel b.X is not in the dictionary for topology T

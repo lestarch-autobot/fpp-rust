@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_pat_param_missing.fpp:11.30
+  param connections instance s
+                             ^
+error: instance s has no param set input port

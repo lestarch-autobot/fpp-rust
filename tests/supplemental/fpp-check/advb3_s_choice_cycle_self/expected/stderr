@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_choice_cycle_self.fpp:5.2
+ choice C { if g enter C else enter S }
+ ^
+error: encountered a choice cycle:
+  choice transition at [ local path prefix ]/s_choice_cycle_self.fpp:5.18 to choice C

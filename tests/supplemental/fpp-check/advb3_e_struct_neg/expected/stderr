@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_struct_neg.fpp:1.14
+constant a = -{x=1, y=[1,2]}
+             ^
+error: cannot convert { x: Integer, y: [2] Integer } to a numeric type

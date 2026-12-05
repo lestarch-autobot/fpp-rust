@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_dot_nonstruct.fpp:2.16
+constant b = a.x
+               ^
+error: no member x in value of type Integer

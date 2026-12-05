@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/y_top_port_dir.fpp:13.5
+    A.y -> A.x
+    ^
+error: invalid directions input -> output (should be output -> input)
+from port is specified here:
+[ local path prefix ]/y_top_port_dir.fpp:8.3
+  port y = c.i
+  ^
+to port is specified here:
+[ local path prefix ]/y_top_port_dir.fpp:7.3
+  port x = c.o
+  ^

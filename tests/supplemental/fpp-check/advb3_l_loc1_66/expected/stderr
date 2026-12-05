@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/tm.fpp:1.23
+module Fw { port Time port Tlm }
+                      ^
+error: } expected

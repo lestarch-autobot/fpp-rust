@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_default_conv13.fpp:3.27
+struct U { s: S } default { s = { x = [1, 2] } }
+                          ^
+error: cannot convert { s: { x: [2] Integer } } to struct U

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/x_arr_size_big3.fpp:3.14
+constant c = B
+             ^
+error: symbol B is not defined
+note: looking for a constant here

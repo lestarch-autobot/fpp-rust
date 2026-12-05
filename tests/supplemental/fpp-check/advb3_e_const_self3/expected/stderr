@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/e_const_self3.fpp:1.12
+module M { constant a = M.a + 1 }
+           ^
+error: encountered a use-def cycle:
+  use M.a at [ local path prefix ]/e_const_self3.fpp:1.25 refers to definition a at [ local path prefix ]/e_const_self3.fpp:1.12

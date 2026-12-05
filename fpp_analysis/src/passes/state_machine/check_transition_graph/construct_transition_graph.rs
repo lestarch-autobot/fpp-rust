@@ -30,7 +30,7 @@ impl StateMachineAnalysisVisitor for ConstructTransitionGraph {
         let sym = StateMachineSymbol::State(Arc::new(node.clone()));
         let soc = StateOrChoice::State(sym);
         let graph_node = TgNode { soc };
-        sma.transition_graph = sma.transition_graph.add_node(graph_node);
+        sma.transition_graph.insert_node(graph_node);
         transition_expr_analyzer::def_state(self, sma, node)
     }
 
@@ -38,7 +38,7 @@ impl StateMachineAnalysisVisitor for ConstructTransitionGraph {
         let sym = StateMachineSymbol::Choice(Arc::new(node.clone()));
         let soc = StateOrChoice::Choice(sym);
         let graph_node = TgNode { soc };
-        sma.transition_graph = sma.transition_graph.add_node(graph_node);
+        sma.transition_graph.insert_node(graph_node);
         transition_expr_analyzer::def_choice(self, sma, node)
     }
 
@@ -61,7 +61,7 @@ impl TransitionExprAnalyzer for ConstructTransitionGraph {
             a_node: Arc::new(a_node.clone()),
             end_node,
         };
-        sma.transition_graph = sma.transition_graph.add_arc(arc);
+        sma.transition_graph.insert_arc(arc);
         ControlFlow::Continue(())
     }
 
@@ -74,24 +74,17 @@ impl TransitionExprAnalyzer for ConstructTransitionGraph {
         // Construct the end node
         let end_node = Self::get_node_from_expr(sma, expr_node);
         // Update the transition graph
-        sma.transition_graph = match &sma.parent_state {
+        match sma.parent_state.clone() {
             // We are in a state S. Record the arc from S.
-            Some(start_state) => {
-                let arc = TgArc::Initial {
-                    start_state: start_state.clone(),
-                    a_node: Arc::new(a_node.clone()),
-                    end_node,
-                };
-                sma.transition_graph.add_arc(arc)
-            }
+            Some(start_state) => sma.transition_graph.insert_arc(TgArc::Initial {
+                start_state,
+                a_node: Arc::new(a_node.clone()),
+                end_node,
+            }),
             // We are not in a state, so this is the state machine initial
             // transition. Record it.
-            None => {
-                let mut tg = sma.transition_graph.clone();
-                tg.initial_node = Some(end_node);
-                tg
-            }
-        };
+            None => sma.transition_graph.initial_node = Some(end_node),
+        }
         ControlFlow::Continue(())
     }
 
@@ -107,7 +100,7 @@ impl TransitionExprAnalyzer for ConstructTransitionGraph {
             a_node: Arc::new(expr_node.clone()),
             end_node,
         };
-        sma.transition_graph = sma.transition_graph.add_arc(arc);
+        sma.transition_graph.insert_arc(arc);
         ControlFlow::Continue(())
     }
 }

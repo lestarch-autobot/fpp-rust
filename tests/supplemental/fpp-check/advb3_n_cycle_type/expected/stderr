@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/n_cycle_type.fpp:1.1
+type A = B
+^
+error: encountered a use-def cycle:
+  use B at [ local path prefix ]/n_cycle_type.fpp:1.10 refers to definition B at [ local path prefix ]/n_cycle_type.fpp:2.1
+  use A at [ local path prefix ]/n_cycle_type.fpp:2.10 refers to definition A at [ local path prefix ]/n_cycle_type.fpp:1.1

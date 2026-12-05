@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_many_errors_order9.fpp:4.14
+instance c2: D base id 0
+             ^
+error: symbol D is not defined
+note: looking for a component here

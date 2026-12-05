@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_dup_inst.fpp:5.3
+  instance a1
+  ^
+error: duplicate instance a1
+previous occurrence is here:
+[ local path prefix ]/t_dup_inst.fpp:4.3
+  instance a1
+  ^

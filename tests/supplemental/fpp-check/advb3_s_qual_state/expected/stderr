@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_qual_state.fpp:9.12
+on s enter M.S.T } } }
+           ^
+error: symbol M is not defined
+note: looking for a state here

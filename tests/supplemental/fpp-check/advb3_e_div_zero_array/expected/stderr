@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_div_zero_array.fpp:1.21
+constant a = [1, 2] / [1, 0]
+                    ^
+error: cannot convert [2] Integer to a numeric type

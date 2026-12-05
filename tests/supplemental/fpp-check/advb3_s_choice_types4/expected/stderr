@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/s_choice_types4.fpp:11.2
+ choice C { if g enter S else enter S }
+ ^
+error: type mismatch at choice
+[ local path prefix ]/s_choice_types4.fpp:9.1
+on s enter C
+^
+type of transition is enum E
+[ local path prefix ]/s_choice_types4.fpp:10.1
+on u enter C }
+^
+type of transition is enum F

@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/n_cycle_array_default.fpp:2.1
+constant c = [d, d]
+^
+error: encountered a use-def cycle:
+  use c at [ local path prefix ]/n_cycle_array_default.fpp:1.26 refers to definition c at [ local path prefix ]/n_cycle_array_default.fpp:2.1
+  use d at [ local path prefix ]/n_cycle_array_default.fpp:2.15 refers to definition d at [ local path prefix ]/n_cycle_array_default.fpp:3.1
+  use c at [ local path prefix ]/n_cycle_array_default.fpp:3.14 refers to definition c at [ local path prefix ]/n_cycle_array_default.fpp:2.1

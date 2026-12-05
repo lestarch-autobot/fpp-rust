@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/e_arrsize_enum.fpp:2.12
+array T = [E.A] U8
+           ^
+error: invalid array size 0
+note: size must be greater than zero

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_type_as_const.fpp:2.14
+constant c = T
+             ^
+error: symbol T is not defined
+note: looking for a constant here

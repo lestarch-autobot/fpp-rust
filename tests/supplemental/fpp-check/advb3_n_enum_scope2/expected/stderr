@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_enum_scope2.fpp:2.17
+enum E { A = 1, B = A }
+                ^
+error: duplicate enum value 1
+previous occurrence is here:
+[ local path prefix ]/n_enum_scope2.fpp:2.10
+enum E { A = 1, B = A }
+         ^

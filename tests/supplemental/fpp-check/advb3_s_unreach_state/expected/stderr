@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s_unreach_state.fpp:4.1
+state T }
+^
+error: state T is unreachable

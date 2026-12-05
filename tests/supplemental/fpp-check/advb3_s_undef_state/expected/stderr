@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_undef_state.fpp:2.15
+initial enter Q
+              ^
+error: symbol Q is not defined
+note: looking for a state here

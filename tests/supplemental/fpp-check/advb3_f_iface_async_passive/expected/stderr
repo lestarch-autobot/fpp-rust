@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/f_iface_async_passive.fpp:2.15
+interface I { async input port a: P }
+              ^
+error: passive component may not have async input
+port instance was imported from here
+[ local path prefix ]/f_iface_async_passive.fpp:3.23
+passive component C { import I }
+                      ^

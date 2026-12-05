@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_comp_as_port.fpp:2.42
+passive component C { sync input port p: D }
+                                         ^
+error: symbol D is not defined
+note: looking for a port here

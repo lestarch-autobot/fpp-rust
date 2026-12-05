@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_inst_undef.fpp:1.48
+active component C { state machine instance m: M }
+                                               ^
+error: symbol M is not defined
+note: looking for a state machine here

@@ -1,0 +1,5 @@
+fpp-filenames
+[ local path prefix ]/uni.fpp:2.10
+constant é = "é😀" @< post 😀
+         ^
+error: invalid token: unicode value 233, hex 0xe9

@@ -14,7 +14,7 @@ so it is not checked in. "real" counts the passes that need a working tool;
 
 | Tool | State |
 | --- | --- |
-| `fpp-check` | complete, except for the order of the topologies in the `-u` report of a model with more than four (see "Gaps") |
+| `fpp-check` | complete |
 | `fpp-depend` | complete |
 | `fpp-filenames` | complete |
 | `fpp-from-xml` | complete (unit D2), see "`fpp-from-xml` (unit D2)" for the differences |
@@ -77,12 +77,18 @@ identical everywhere; the only differences are in the text of analysis and
 syntax errors (162 and 167 runs, exit status 1 in both implementations),
 listed under "Gaps".
 
-For the tools of unit B (51 tests) they cover: error rendering (the inputs of the adversarial review:
-CRLF, tabs, non-ASCII columns, lexer errors, include chains and cycles),
-standard input, every option and option combination of `fpp-depend` and
-`fpp-filenames`, dictionary and template dependencies, base directories of the
-locate tools, and the `-u` report. 1 of them fails, on the order of topologies
-in the `-u` report (see "Analysis" below).
+For the tools of unit B (`fpp-check`, `fpp-depend`, `fpp-filenames`,
+`fpp-locate-defs`, `fpp-locate-uses`; counts in `conformance/summary.txt`)
+they cover: error rendering (CRLF, tabs, non-ASCII columns, lexer errors,
+include chains and cycles), standard input, every option and option
+combination of `fpp-depend` and `fpp-filenames`, dictionary and template
+dependencies, base directories of the locate tools, the `-u` report, the
+orders of hashed collections, arbitrary-precision integers, and the order
+in which the input files are read and parsed (`advb3_o_order*`: the tools
+stop at the first file that cannot be read or parsed, before opening the
+next). The ones that fail are `fpp-check` inputs on which the reference ends
+with a JVM exception (see "Analysis" below) and
+`fpp-check/component_adv2_x01_alias_array_promotion` (not a unit B input).
 
 Differential runs of the unit B tools against the reference, byte for byte on
 standard output, standard error, exit status and files written
@@ -97,7 +103,8 @@ standard output, standard error, exit status and files written
 - the F Prime framework plus the `Ref` deployment as one model (224 files):
   `fpp-check` (status 0), `fpp-locate-defs`, `fpp-locate-uses`,
   `fpp-filenames` (all modes) and `fpp-depend` (all outputs) identical;
-  `fpp-check -u` identical up to the order of the topologies.
+  `fpp-check -u` identical up to the order of the topologies when measured
+  (the order has since been ported: `hash*` and `advb3_u_*` tests).
 
 Coverage at this commit, reference and supplemental suites only
 (`scripts/coverage.sh --no-unit-tests`), lines: `fpp` 98.5%, `fpp_cpp_writer`
@@ -421,10 +428,40 @@ Open:
   - a missing member of a nested anonymous struct value, `s.b.d`:
     `NoSuchElementException` in the reference, `no member d in anonymous
     struct value` here (`fpp-check/advb2_ns7`);
+  - a missing member of an anonymous struct value reached through a
+    constant, `A.x.z`, and a member of an enum constant reached through a
+    module, `M.E.A.B`: `NoSuchElementException` in the reference, `no member
+    z in anonymous struct value` and `no member B in value of type enum E`
+    here (`fpp-check/advb3_n_qual_const_as_mod2`, `advb3_n_qual_enum3`);
   - an unterminated `"""` string or a line continuation at the end of the
     file: `NegativeArraySizeException` or `ArrayIndexOutOfBoundsException` in
     the reference, a lexer error here (`fpp-check/advb2_unterminated_ml`,
     `advb2_continuation_eof`, `adv_unterminated_ml_fpp`).
+- **Messages that only fpp-rust prints.** The inputs of the list above are
+  mostly plain typos, and the reference has no error message for them, so
+  the text below is ours. It is to be replaced by the text of the reference
+  once the reference reports these as errors.
+
+  | Input class | Example | Reference | fpp-rust |
+  | --- | --- | --- | --- |
+  | string where a number is required (base id, id, opcode, stack size, queue size, priority, cpu, string size, port index) | `instance c: C base id "s"` | internal error `cannot convert value "s" to type Integer` | `cannot convert string to a numeric type` |
+  | Boolean where a number is required (same places) | `base id true`, `[true]` | internal error `cannot convert value true to type Integer` | `cannot convert bool to a numeric type` |
+  | struct or array value where a number is required | `base id { x = 1 }`, `id [ 1, 2 ]` | internal error `cannot convert value ... to type Integer` | `cannot convert ... to a numeric type` |
+  | array index that is not an integer | `a[1.5]`, `a[E.X]` | internal error | `type of index should be an integer type` |
+  | member of an enum constant | `E.A.x`, `M.E.A.B` | `NoSuchElementException` | `no member x in value of type enum E` |
+  | missing member of a nested anonymous struct value | `s.b.d`, `A.x.z` | `NoSuchElementException` | `no member d in anonymous struct value` |
+  | qualified name that ends at a symbol that is not a constant | `constant d = A.B`, `B` a module | internal error `expected a constant use` | `invalid use of symbol` |
+  | unterminated `"""` string | | `NegativeArraySizeException` | `invalid token: unclosed multi-line string literal` |
+  | line continuation at the end of the file | | `ArrayIndexOutOfBoundsException` | `invalid token: expected line continuation` |
+
+- **Large models.** A state machine with thousands of states or
+  transitions and a chain of thousands of topology imports are analyzed
+  faster than by the reference (8000 transitions in one state: 0.14 s, the
+  reference 27 s; a chain of 4000 imports: 7 s and 0.7 GB, the reference
+  13 s and 1.1 GB). The chain stays quadratic in both: each topology holds
+  the set of all topologies it imports transitively. A state machine whose
+  states form a chain thousands deep overflows the stack of the reference
+  (`StackOverflowError`); fpp-rust analyzes it.
 - **Default value of a very large array.** For a valid model with an array of
   about 2^31 elements (`array A = [2147483647] U32`, or a floating-point size
   such as `1e10`, which saturates to that) the reference runs out of Java

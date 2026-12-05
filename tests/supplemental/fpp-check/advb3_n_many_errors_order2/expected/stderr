@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_many_errors_order2.fpp:1.10
+type T = Undefined2
+         ^
+error: symbol Undefined2 is not defined
+note: looking for a type here

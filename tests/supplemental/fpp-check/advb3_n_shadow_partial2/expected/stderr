@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/n_shadow_partial2.fpp:4.18
+  constant z = A.B.x
+                 ^
+error: symbol B is not defined
+note: looking for a constant here

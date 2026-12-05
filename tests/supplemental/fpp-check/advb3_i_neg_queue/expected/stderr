@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/i_neg_queue.fpp:3.40
+instance q: Q base id 0x200 queue size -1
+                                       ^
+error: invalid integer value -1
+value may not be negative

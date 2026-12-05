@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/t_not_member2.fpp:10.5
+    a2.o -> a1.i
+    ^
+error: instance a2 is not a member of topology T

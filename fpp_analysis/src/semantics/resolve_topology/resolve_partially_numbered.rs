@@ -12,6 +12,7 @@ use fpp_scala::collections::{Collection, collection_order, string_map_values};
 use fpp_scala::hash::{case_object_hash, string_hash};
 use indexmap::{IndexMap, IndexSet};
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 /// Check that connection instances are legal
 fn check_connection_instances(t: &Topology) -> SemanticResult {
@@ -68,14 +69,14 @@ fn compute_transitive_imports(a: &Analysis, t: &mut Topology) {
     let set_of = |symbols: &IndexSet<Symbol>| {
         let mut set = Collection::new();
         for symbol in symbols {
-            set.insert(symbol.clone(), symbol.scala_hash());
+            set.insert(symbol.clone(), a.topology_map[symbol].symbol_hash);
         }
         set
     };
     let mut tis = Collection::new();
     for ts in t.get_imported_topology_symbols(a) {
         tis.concat_set(set_of(&a.topology_map[&ts].transitive_import_set));
-        let hash = ts.scala_hash();
+        let hash = a.topology_map[&ts].symbol_hash;
         tis.insert(ts, hash);
     }
     t.transitive_import_set = tis.into_ordered().into_iter().collect();
@@ -174,7 +175,7 @@ fn resolve_interfaces_to_component_instances(a: &Analysis, t: &mut Topology) {
 
 /// Resolve the instances of t
 fn resolve_instances(a: &Analysis, t: &mut Topology) {
-    fn import_instance(t: &mut Topology, map_entry: (&InterfaceInstance, &Span)) {
+    fn import_instance(t: &mut Topology, map_entry: (&Arc<InterfaceInstance>, &Span)) {
         let (instance, loc) = map_entry;
         t.add_instance(instance.clone(), *loc);
     }

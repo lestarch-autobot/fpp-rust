@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/z_tmpl_inst_arg_use_port.fpp:10.4
+ i.o2 -> c.i } } }
+   ^
+  expanded at [ local path prefix ]/z_tmpl_inst_arg_use_port.fpp:11.1
+error: o2 is not a port instance of interface I

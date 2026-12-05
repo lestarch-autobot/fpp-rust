@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/c_cmd_noports.fpp:1.1
+active component C {
+^
+error: component with command specifiers must have command recv port

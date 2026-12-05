@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/t_import_cycle.fpp:3.1
+topology S { import T }
+^
+error: encountered a use-def cycle:
+  use T at [ local path prefix ]/t_import_cycle.fpp:3.21 refers to definition T at [ local path prefix ]/t_import_cycle.fpp:4.1
+  use S at [ local path prefix ]/t_import_cycle.fpp:4.21 refers to definition S at [ local path prefix ]/t_import_cycle.fpp:3.1

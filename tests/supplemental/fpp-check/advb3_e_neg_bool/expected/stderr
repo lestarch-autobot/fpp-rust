@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_neg_bool.fpp:1.14
+constant a = -true
+             ^
+error: cannot convert bool to a numeric type

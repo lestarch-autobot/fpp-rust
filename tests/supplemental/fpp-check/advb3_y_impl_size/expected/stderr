@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/y_impl_size.fpp:5.23
+topology A implements I {
+                      ^
+error: port interface not implemented
+fpp-check
+[ local path prefix ]/y_impl_size.fpp:7.3
+  port o = c.o
+  ^
+error: port instance does not match definition in interface:
+[ local path prefix ]/y_impl_size.fpp:2.15
+interface I { output port o: [3] P }
+              ^

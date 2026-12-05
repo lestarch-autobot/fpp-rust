@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_bitnot_float.fpp:1.14
+constant a = ~5.0
+             ^
+error: invalid token: unicode value 126, hex 0x7e

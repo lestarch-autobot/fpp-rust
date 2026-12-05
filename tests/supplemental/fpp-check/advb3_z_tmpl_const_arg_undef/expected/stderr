@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/z_tmpl_const_arg_undef.fpp:2.19
+expand T(constant nope)
+                  ^
+error: symbol nope is not defined
+note: looking for a constant here

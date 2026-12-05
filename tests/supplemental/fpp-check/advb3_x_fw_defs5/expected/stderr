@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_fw_defs5.fpp:1.1
+array FwOpcodeType = [3] U8
+^
+error: the F Prime framework type FwOpcodeType must be an alias of an integer type

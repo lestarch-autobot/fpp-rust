@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/e_div_neg_size.fpp:2.14
+array A = [e + 3] U8
+             ^
+error: invalid array size 0
+note: size must be greater than zero

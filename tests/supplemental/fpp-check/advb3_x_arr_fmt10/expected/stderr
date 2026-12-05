@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/x_arr_fmt10.fpp:1.26
+array H = [3] F64 format "{.e}"
+                         ^
+error: invalid format string: 
+{.e}
+  ^
+string matching regex '[0-9]+' expected but 'e' found

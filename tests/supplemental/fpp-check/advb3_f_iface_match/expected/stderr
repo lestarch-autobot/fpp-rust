@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/f_iface_match.fpp:5.1
+match a with b }
+^
+error: } expected

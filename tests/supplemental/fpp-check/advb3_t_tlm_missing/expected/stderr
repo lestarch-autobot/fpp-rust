@@ -1,0 +1,16 @@
+fpp-check
+[ local path prefix ]/t_tlm_missing.fpp:13.3
+  telemetry packets P {
+  ^
+error: invalid telemetry packet set P
+telemetry channel a.Y is neither used nor marked as omitted
+
+component instance is specified here:
+[ local path prefix ]/t_tlm_missing.fpp:12.3
+  instance a
+  ^
+
+telemetry channel is specified here:
+[ local path prefix ]/t_tlm_missing.fpp:8.3
+  telemetry Y: U32
+  ^

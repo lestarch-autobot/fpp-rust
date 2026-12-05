@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/e_float_fmt.fpp:9.12
+array B = [f] U8
+           ^
+error: invalid array size 0
+note: size must be greater than zero

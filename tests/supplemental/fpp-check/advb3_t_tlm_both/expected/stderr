@@ -1,0 +1,16 @@
+fpp-check
+[ local path prefix ]/t_tlm_both.fpp:13.3
+  telemetry packets P {
+  ^
+error: invalid telemetry packet set P
+telemetry channel a.X is both used and marked omitted
+
+used here:
+[ local path prefix ]/t_tlm_both.fpp:14.30
+    packet P1 id 0 group 1 { a.X }
+                             ^
+
+marked omitted here:
+[ local path prefix ]/t_tlm_both.fpp:15.12
+  } omit { a.X, a.Y }
+           ^

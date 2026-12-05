@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/x_loc_wrong.fpp:2.22
+locate constant a at "zz.fpp"
+                     ^
+error: incorrect location path [ local path prefix ]/zz.fpp
+actual location is [ local path prefix ]/x_loc_wrong.fpp:1.1
+constant a = 1
+^

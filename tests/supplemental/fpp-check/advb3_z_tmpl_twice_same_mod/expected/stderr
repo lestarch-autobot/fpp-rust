@@ -1,0 +1,11 @@
+fpp-check
+[ local path prefix ]/z_tmpl_twice_same_mod.fpp:1.38
+module template T(constant c: U32) { constant d = c }
+                                     ^
+  expanded at [ local path prefix ]/z_tmpl_twice_same_mod.fpp:3.1
+error: redefinition of symbol d
+previous definition is here:
+[ local path prefix ]/z_tmpl_twice_same_mod.fpp:1.38
+module template T(constant c: U32) { constant d = c }
+                                     ^
+  expanded at [ local path prefix ]/z_tmpl_twice_same_mod.fpp:2.1

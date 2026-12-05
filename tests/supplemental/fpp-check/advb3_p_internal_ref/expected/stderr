@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/p_internal_ref.fpp:2.3
+  internal port I(ref a: U8)
+  ^
+error: internal port may not have ref parameters

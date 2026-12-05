@@ -31,6 +31,8 @@ fpp-check/adv_uh
 fpp-check/adv_uout_txt_ok_fpp
 fpp-check/adv_x_long_help
 fpp-check/adv_x_y
+fpp-check/advb3_l_loc1_68
+fpp-check/advb3_l_loc1_70
 fpp-check/repeated_option
 fpp-check/unknown_option
 fpp-depend/adv2_a_dash_d_x
@@ -46,12 +48,19 @@ fpp-depend/adv_f_a_g_b_i_c_d_e_u_f_a_x
 fpp-depend/adv_i_a_i_a_x
 fpp-depend/adv_m_a_m_b
 fpp-depend/adv_xa
+fpp-depend/advb3_d_dep1_08
+fpp-depend/advb3_d_dep1_09
+fpp-depend/advb3_d_dep1_10
+fpp-depend/advb3_d_dep1_20
+fpp-depend/advb3_d_dep1_23
+fpp-depend/review_e_008
 fpp-depend/unknown_option
 fpp-filenames/adv2_atux
 fpp-filenames/adv2_long_template_long_template
 fpp-filenames/adv2_tt
 fpp-filenames/adv_atua
 fpp-filenames/adv_u_t_a_x
+fpp-filenames/advb3_l_loc1_52
 fpp-filenames/unknown_option
 fpp-from-xml/adv_x
 fpp-from-xml/adv_x_h
@@ -66,11 +75,14 @@ fpp-from-xml/unknown_option
 fpp-locate-defs/adv2_dh
 fpp-locate-defs/adv_d_a_d_b
 fpp-locate-defs/adv_da
+fpp-locate-defs/advb3_l_loc1_16
 fpp-locate-defs/unknown_option
 fpp-locate-uses/adv2_di
 fpp-locate-uses/adv2_i_a_i_b_ok_fpp
 fpp-locate-uses/adv_i_a_comma_b_i_c_x
 fpp-locate-uses/adv_id
+fpp-locate-uses/advb3_l_loc1_35
+fpp-locate-uses/advb3_l_loc1_39
 fpp-locate-uses/unknown_option
 fpp-syntax/adv2_aa
 fpp-syntax/adv2_ae_a
@@ -86,6 +98,7 @@ fpp-syntax/adv_ei_ok_fpp
 fpp-syntax/adv_i_ok_fpp
 fpp-syntax/adv_ie_ok_fpp
 fpp-syntax/adv_long_include_ok_fpp
+fpp-syntax/review_e_032
 fpp-syntax/unknown_option
 fpp-to-cpp/adv2_at_ut
 fpp-to-cpp/adv2_d_x_d_y
@@ -126,6 +139,7 @@ fpp-to-cpp/c1r_opt_54
 fpp-to-cpp/c1r_opt_55
 fpp-to-cpp/c1r_opt_59
 fpp-to-cpp/c1r_opt_60
+fpp-to-cpp/review_e_019
 fpp-to-cpp/unknown_option
 fpp-to-dict/adv2_dlp
 fpp-to-dict/adv2_f_1_f_2_ok_fpp
@@ -170,6 +184,3 @@ fpp/adv_syntax_x
 fpp/adv_to_dash_cpp_x
 fpp/adv_x
 fpp/adv_x_check_h
-fpp-depend/review_e_008
-fpp-syntax/review_e_032
-fpp-to-cpp/review_e_019

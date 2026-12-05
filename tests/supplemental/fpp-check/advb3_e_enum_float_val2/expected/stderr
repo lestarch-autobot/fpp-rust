@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/e_enum_float_val2.fpp:1.19
+enum E { A = 1.0, B = 1.9 }
+                  ^
+error: duplicate enum value 1
+previous occurrence is here:
+[ local path prefix ]/e_enum_float_val2.fpp:1.10
+enum E { A = 1.0, B = 1.9 }
+         ^

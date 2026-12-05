@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_idx_bool.fpp:2.16
+constant b = a[true]
+               ^
+error: cannot convert bool to a numeric type

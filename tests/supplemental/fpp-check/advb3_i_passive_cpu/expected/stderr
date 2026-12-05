@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/i_passive_cpu.fpp:2.33
+instance s: S base id 0x300 cpu 10
+                                ^
+error: invalid component instance definition s: passive component may not have CPU affinity

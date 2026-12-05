@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/z_tmpl_dup2.fpp:2.1
+module T { }
+^
+error: redefinition of symbol T
+previous definition is here:
+[ local path prefix ]/z_tmpl_dup2.fpp:1.1
+module template T { }
+^

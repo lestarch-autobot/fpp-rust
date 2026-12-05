@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/f_iface_undef.fpp:1.30
+passive component D { import I }
+                             ^
+error: symbol I is not defined
+note: looking for a interface here

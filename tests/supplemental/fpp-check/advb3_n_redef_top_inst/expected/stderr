@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/n_redef_top_inst.fpp:3.1
+topology X { }
+^
+error: redefinition of symbol X
+previous definition is here:
+[ local path prefix ]/n_redef_top_inst.fpp:2.1
+instance X: C base id 0
+^

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_shift_float.fpp:1.19
+constant a = 1 << 1.0
+                  ^
+error: F64 is not an integer or enum type

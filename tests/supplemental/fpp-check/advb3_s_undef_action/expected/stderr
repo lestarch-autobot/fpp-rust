@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/s_undef_action.fpp:2.14
+initial do { a } enter S
+             ^
+error: symbol a is not defined
+note: looking for a action here

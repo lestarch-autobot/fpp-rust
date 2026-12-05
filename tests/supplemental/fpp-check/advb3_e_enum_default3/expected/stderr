@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_enum_default3.fpp:3.29
+enum G { A, B } default G.B + 0
+                            ^
+error: cannot convert Integer to enum G

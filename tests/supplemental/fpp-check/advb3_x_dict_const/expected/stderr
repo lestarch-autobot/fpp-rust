@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/x_dict_const.fpp:6.1
+dictionary constant f = [1,2]
+^
+error: dictionary constant must have a numeric, Boolean, string, or enum type

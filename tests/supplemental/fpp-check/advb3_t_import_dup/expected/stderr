@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/t_import_dup.fpp:6.3
+  import S
+  ^
+error: duplicate instance S
+previous occurrence is here:
+[ local path prefix ]/t_import_dup.fpp:5.3
+  import S
+  ^
