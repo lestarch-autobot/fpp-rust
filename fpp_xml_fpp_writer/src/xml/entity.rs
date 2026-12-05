@@ -685,12 +685,12 @@ impl<'a> Scanner<'a> {
         if self.xml11 {
             return self.skip_string_11(expected);
         }
-        let length = expected.len();
+        let length = expected.encode_utf16().count();
         if !self.arrange_capacity(length)? {
             return Ok(false);
         }
         let found = &self.ch[self.position..self.position + length];
-        if !found.iter().copied().eq(expected.bytes().map(u16::from)) {
+        if !found.iter().copied().eq(expected.encode_utf16()) {
             return Ok(false);
         }
         self.position += length;

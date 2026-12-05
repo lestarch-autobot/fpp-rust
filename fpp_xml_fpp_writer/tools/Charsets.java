@@ -82,6 +82,11 @@ public class Charsets {
         out.append(entry.getValue()).append("\"),\n");
       }
     }
+    out.append("];\n\n");
+    out.append("/// The names of the encoding map of Xerces, sorted: the only ones that a\n");
+    out.append("/// document of XML 1.1 may declare.\n");
+    out.append("pub const XERCES_NAMES: &[&str] = &[\n");
+    for (String name : xerces.keySet()) out.append("    \"").append(name).append("\",\n");
     out.append("];\n");
     System.out.print(out);
   }

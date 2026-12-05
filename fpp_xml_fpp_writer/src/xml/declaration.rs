@@ -4,7 +4,7 @@
 //! asks for (`XMLEntityScanner.setEncoding`).
 
 use super::chars;
-use super::charsets::MISSING;
+use super::charsets::{MISSING, XERCES_NAMES};
 use super::decode::Encoding;
 use super::entity::{Scan, Stop, text};
 use super::reader::{Document, PREMATURE_EOF, ReadError, Result};
@@ -282,6 +282,13 @@ impl Document<'_> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
         if !valid_name {
+            return self
+                .scanner
+                .fail(format!("Invalid encoding name \"{name}\"."));
+        }
+        // The scanner of XML 1.1 does not allow the names of Java
+        // (`fAllowJavaEncodings`); that of XML 1.0 does.
+        if self.scanner.xml11 && XERCES_NAMES.binary_search(&upper).is_err() {
             return self
                 .scanner
                 .fail(format!("Invalid encoding name \"{name}\"."));
