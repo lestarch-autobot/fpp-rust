@@ -76,15 +76,16 @@ WRITTEN = "written"
 INPUT_TIME = 946684800
 
 
-def find_tests(selected=()):
-    """The test directories, as paths relative to TESTS in posix form.
+def find_tests(selected=(), tests_dir=TESTS):
+    """The test directories of `tests_dir`, as paths relative to it in posix
+    form.
 
     A directory without any file is not a test: git does not track it, so it is
     a leftover of another checkout.
     """
     tests = sorted(
-        path.relative_to(TESTS).as_posix()
-        for path in TESTS.glob("*/*")
+        path.relative_to(tests_dir).as_posix()
+        for path in tests_dir.glob("*/*")
         if path.is_dir() and any(p.is_file() for p in path.rglob("*"))
     )
     unknown = set(selected) - set(tests)
@@ -93,11 +94,11 @@ def find_tests(selected=()):
     return [test for test in tests if not selected or test in selected]
 
 
-def run_tool(bin_dir, test, name):
+def run_tool(bin_dir, test, name, tests_dir=TESTS):
     """Run the tool of `test` in a scratch copy; return the directory holding
     stdout, stderr, status, files/ and written in the layout of expected/,
     or None if the tool could not be run or did not end in time."""
-    source = TESTS / test
+    source = tests_dir / test
     tool = test.split("/")[0]
     result = SCRATCH / name / test
     work = SCRATCH / "work" / test
@@ -208,12 +209,16 @@ def check_option_errors():
         sys.exit(1)
 
 
-def run_all(bin_dir, selected=()):
-    """Run the tests against the tools in `bin_dir`; return {test: passed}."""
+def run_all(bin_dir, selected=(), tests_dir=TESTS, scratch="actual", tools=()):
+    """Run the tests of `tests_dir` (those of `selected` and of the tools
+    `tools`, if given) against the tools in `bin_dir`; return {test: passed}.
+    The output of the tools is left in SCRATCH/`scratch`."""
     results = {}
-    for test in find_tests(selected):
-        expected = TESTS / test / "expected"
-        actual = run_tool(bin_dir, test, "actual")
+    for test in find_tests(selected, tests_dir):
+        if tools and test.split("/")[0] not in tools:
+            continue
+        expected = tests_dir / test / "expected"
+        actual = run_tool(bin_dir, test, scratch, tests_dir)
         results[test] = bool(actual) and expected.is_dir() and same_tree(expected, actual)
     return results
 

@@ -40,13 +40,27 @@ def measure(tools=(), jobs=None):
         results = reference_suites.run_all(bin_dir, tools, jobs)
         results.update({
             ratchet.SUPPLEMENTAL + test: passed
-            for test, passed in supplemental.run_all(bin_dir).items()
-            if not tools or ratchet.tool_of(test) in tools
+            for test, passed in supplemental.run_all(bin_dir, tools=tools).items()
         })
         for test, passed in results.items():
             if passed:
                 vacuous.setdefault(test, set()).add(name)
     return vacuous
+
+
+def measure_supplemental_at(git_ref, tests):
+    """Those of the supplemental tests with the ids `tests` that a stub passes
+    at the commit `git_ref`, where they must all exist. The tests are run from
+    a copy of that commit's `tests/supplemental` under `target/conformance`."""
+    tests_dir = ratchet.export_supplemental(git_ref, STUB_ROOT.parent / "base-tests")
+    selected = [test.removeprefix(ratchet.SUPPLEMENTAL) for test in tests]
+    return {
+        ratchet.SUPPLEMENTAL + test
+        for name in STUBS
+        for test, passed in supplemental.run_all(
+            install_stub(name), selected, tests_dir, scratch="base").items()
+        if passed
+    }
 
 
 def main():
