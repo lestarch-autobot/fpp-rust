@@ -1,0 +1,7 @@
+active component C {
+
+  async command X \
+    opcode 𞓱 \
+    priority 𞓱
+
+}

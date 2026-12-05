@@ -1,0 +1,13 @@
+<?xml version="1.0"?><packets name='match' size="10"><packet id="0" name="a,b" level="١٢">
+<channel name=" "> &lt;x&gt;</channel>
+<channel name="a.b.c">
+      &amp;</channel>
+</packet><packet level="1_000" name="a&lt;b" id=".5">
+    <channel name="1e10">
+a.XML</channel>
+    </packet><packet id
+ =
+ "1e3" level="99999999999999999999999999999" extra="1" name="stack">
+    
+    </packet><ignore></ignore></packets>
+<!-- e -->

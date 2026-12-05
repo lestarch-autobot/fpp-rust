@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets size="1e" name="module" namespace="state">
+<import_topology/>
+<import_topology>
+a.XML</import_topology>
+<import_topology extra="1">
+"s"</import_topology>
+<packet level='1 ' name="a&lt;b" id="-0"> <channel name="&quot;q&quot;">
+      "q"</channel> @ x </packet>
+<ignore><channel name="a"> x<b/></channel></ignore>
+</packets>

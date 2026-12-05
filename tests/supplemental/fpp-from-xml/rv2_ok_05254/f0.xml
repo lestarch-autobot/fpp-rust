@@ -1,0 +1,5 @@
+<packets name="c46" size="5">
+  <ignore>
+  <channel name="a."/>
+  </ignore>
+  </packets>

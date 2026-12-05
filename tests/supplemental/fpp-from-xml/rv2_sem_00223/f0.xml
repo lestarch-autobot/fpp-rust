@@ -1,0 +1,13 @@
+<?xml version="1.0"?><packets size="-99999999999999999999" namespace='a\b' name="initial">
+<import_topology> a
+b</import_topology>
+<packet id='1 ' level='NaN' name="1,2">
+    string
+    <channel name="a&lt;b">
+      x.xml.xml</channel>
+    </packet>
+<ignore> %d <channel name='F64'>
+
+  x
+  </channel> </ignore>
+</packets>

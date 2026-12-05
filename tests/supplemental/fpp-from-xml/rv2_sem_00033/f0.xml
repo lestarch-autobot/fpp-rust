@@ -1,0 +1,9 @@
+<packets size="" name='telemetry' namespace='9x'><import_topology><![CDATA[]]></import_topology><packet  name="::"  id="0b1"  level="0b1"><channel name="a'b">
+</channel><channel>
+      <![CDATA[x]]></channel></packet><packet level="99999999999999999999999999999" id = "$(X)" name="port"></packet><ignore>
+<channel name="packets">
+      
+  x
+  </channel>
+</ignore></packets>
+<!-- e -->

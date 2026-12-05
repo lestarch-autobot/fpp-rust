@@ -1,0 +1,3 @@
+@ FPP from XML: could not translate array value [ &#65;&amp;1, 2 ]
+@ <![CDATA[&#65;&amp;]]>
+array A = [&#65;&amp;2] &#65;&amp;U8 format "&#65;&amp;{}"

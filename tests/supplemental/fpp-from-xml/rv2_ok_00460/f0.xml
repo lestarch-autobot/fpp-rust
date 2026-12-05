@@ -1,0 +1,5 @@
+<component name="Z91" kind="queued" namespace="::"><ports><port name="b13" data_type="FwOpcodeType" kind="" priority="0x10" full="drop" role="ProductRecv"><comment>x
+
+y<!-- c -->x
+
+y</comment></port></ports><internal_interfaces><internal_interface name="Z9"><args><arg name="low" type="M::type" size="0" comment="a&#13;b"><enum name="packets"><item name="dictionary" comment=" x "/></enum></arg></args></internal_interface><internal_interface name="component" priority="x"><comment>a  b</comment><args></args></internal_interface></internal_interfaces><commands><command kind="x" opcode="0x10000000000000000" mnemonic="e18" full="drop"><args><arg name="id" type="Bool" pass_by="value"></arg><arg name="d3" type="NATIVE_INT_TYPE"><comment><![CDATA[x]]></comment></arg></args></command></commands><events event_base=" 7"><event id="2147483648" name="passive" severity="ACTIVITY_HI" format_string="%d%% %hhu" throttle="0x10000000000000000"><args></args></event></events><parameters><parameter id="0x7fffffffffffffff" name="output" data_type="I64" default="[1,2]" set_opcode="1" save_opcode="0xFF"></parameter></parameters></component>

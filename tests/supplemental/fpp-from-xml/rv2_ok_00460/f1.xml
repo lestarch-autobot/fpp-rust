@@ -1,0 +1,1 @@
+<assembly name="f56"><instance name="struct" type="Fw::Buffer" namespace="M::N" base_id="0x00ff" base_id_window="9223372036854775808"/><connection name="a76"><source component="" port="Z10" type="::" num="3"/><target component="" port="public" type="unsigned int" num="2147483648"/></connection></assembly>

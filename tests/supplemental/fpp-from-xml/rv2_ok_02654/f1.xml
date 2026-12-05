@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="omit" namespace="M:N" size="18446744073709551615">
+  <packet name="b88" id="0x00ff" level="x">
+  <channel name="M::a.b"/>
+  <channel name="a.b"/>
+  </packet>
+  <packet name="a31" id="0" level="x">
+  </packet>
+  <ignore>
+  <channel name="a:b"/>
+  </ignore>
+  </packets>

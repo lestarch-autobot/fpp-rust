@@ -1,0 +1,1 @@
+<array name="Z60" namespace="M"><type size="0x00ff">int</type><size>00</size><format>%zu</format><default><value>-inf</value></default><include_header>a/b.hpp</include_header></array>

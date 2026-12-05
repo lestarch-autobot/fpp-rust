@@ -1,0 +1,1 @@
+<packets name="health" namespace=".." size="0x0"><packet name="Z84" id="1e2" level="0X1f"><channel name=".b"/><channel name="a.b.c"/></packet><packet name="a$" id="9223372036854775807" level="0x0"><channel name=".b"/></packet><ignore><channel name="a.type"/><channel name="a"/></ignore></packets>

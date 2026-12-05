@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="a21" namespace="M::type"><packet name="machine" id=" 7" level="x"><channel name="a."/></packet><packet name="request" id="1" level="0xFF"><channel name="a.type"/><channel name="a..b"/></packet><ignore><channel name=".b"/><channel name="a..b"/></ignore></packets>

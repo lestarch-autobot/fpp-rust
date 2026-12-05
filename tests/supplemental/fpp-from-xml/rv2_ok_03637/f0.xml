@@ -1,0 +1,46 @@
+<component name="$a" kind="active" namespace="M:::N">
+  <internal_interfaces>
+  <internal_interface name="g17" full="hook">
+  <args>
+  <arg name="Z34" type="::">
+  <comment>x
+  y
+    z</comment>
+  </arg>
+  <arg name="f4" type="u8">
+  <comment>line1
+@ line2</comment>
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands>
+  <command kind="sync" opcode="1e2" mnemonic="a.b">
+  <comment>  leading</comment>
+  <args>
+  </args>
+  </command>
+  </commands>
+  <telemetry>
+  <channel id="" name="sync" data_type="I8" size="0xffffffffffffffff" update="always" format_string="%h" high_red="TRUE">
+  <comment>//</comment>
+  </channel>
+  </telemetry>
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <events>
+  <event id="3" name="X78" severity="fatal" format_string="%s and %d %-5.2f">
+  <args>
+  <arg name="health" size="0">
+  </arg>
+  <arg name="omit" type="T" size="007" comment=".">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <ports>
+  </ports>
+  <comment>
+  <![CDATA[#]]>
+  </comment>
+  <import_dictionary>a/b/Cmds.xml</import_dictionary>
+  </component>

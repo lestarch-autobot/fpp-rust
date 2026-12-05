@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="cpu" namespace="M::.::N" size="0x00ff"><packet name="1a" id="0xFF" level="3"></packet><packet name="assert" id="0b1" level="0x0"><channel name="a:b"/><channel name="a.1"/><channel name=""/></packet></packets>

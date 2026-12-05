@@ -1,0 +1,14 @@
+<?xml version="1.0"?><array namespace="raw" name="async">
+<comment>
+{}</comment>
+<size>
+    </size>
+<type size='1L'>::</type>
+<default>
+<value/>
+</default>
+<include_header>a
+b</include_header>
+<import_serializable_type>
+    &lt;x&gt;</import_serializable_type>
+</array>

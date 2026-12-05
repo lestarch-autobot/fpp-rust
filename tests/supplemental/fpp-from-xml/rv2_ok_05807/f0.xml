@@ -1,0 +1,13 @@
+<packets name="f57" namespace="::" size="0xffffffffffffffff">
+  <packet name="Y58" id="0x10000000000000000" level="18446744073709551615">
+  <channel name="M::a.b"/>
+  <channel name=""/>
+  </packet>
+  <packet name="g55" id="" level="0xffffffffffffffff">
+  <channel name="."/>
+  <channel name=".b"/>
+  <channel name="a.b.c"/>
+  </packet>
+  <ignore>
+  </ignore>
+  </packets>

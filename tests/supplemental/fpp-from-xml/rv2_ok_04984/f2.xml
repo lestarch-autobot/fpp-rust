@@ -1,0 +1,1 @@
+<serializable name="yellow"><members><member name="f87" type="bool" format="%+.2f" default="A::"></member><member name="sync" type="I64" array_size="10" comment="line1&#10;@&lt; line2"></member><member name="d21" type="F32" size="1e2" array_size="x"></member></members></serializable>

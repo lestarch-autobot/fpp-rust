@@ -1,0 +1,8 @@
+<!-- c -->
+<packets size="0X1f" name='queued' namespace="$x">
+  <ignore>
+    <channel name="a&quot;b">1.5</channel>
+    </ignore>
+  <packet  id="type"  name='choice'  level="0X1f"><channel name="é"> [ 1, 2 ]</channel>a
+b</packet>
+  </packets>

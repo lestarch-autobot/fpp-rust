@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing child ignore for node <packets name="P" namespace="M" size="0x-1"><packet name="p" id="0x-1" level="0x-1"><channel name="a.b"/></packet></packets>

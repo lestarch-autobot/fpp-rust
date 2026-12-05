@@ -1,0 +1,11 @@
+<packets namespace="locate" size='5.' name="throttle">
+<import_topology>
+A::B</import_topology>
+<import_topology>
+10</import_topology>
+<packet id="4294967295" name="match" level="1e">
+    <channel name="bool"> </channel>
+    </packet>
+<ignore><channel name="implements">-1</channel></ignore>
+</packets>
+<!-- e -->

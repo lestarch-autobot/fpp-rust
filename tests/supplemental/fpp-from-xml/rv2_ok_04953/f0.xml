@@ -1,0 +1,17 @@
+<component name="X82" kind="Active" namespace="a::b::c::d">
+  <comment>a\b</comment>
+  <ports>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="a$" priority="+5">
+  <comment> x </comment>
+  </internal_interface>
+  </internal_interfaces>
+  <telemetry>
+  <channel id="0x7fffffffffffffff" name="" data_type="string" size="0" update="always">
+  <comment>
+
+</comment>
+  </channel>
+  </telemetry>
+  </component>

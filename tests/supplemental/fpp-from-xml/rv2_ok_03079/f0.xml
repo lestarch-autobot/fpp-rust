@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters opcode_base="100">
+  <parameter id="0" name="" data_type="bool" set_opcode="0xffffffffffffffff" save_opcode="-1">
+  </parameter>
+  <parameter id="255" name="a.b" data_type="M::type" default='a"b"' set_opcode="+5">
+  </parameter>
+  </parameters>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="X42" kind="active">
+  <comment>
+  <![CDATA[	x]]>
+  </comment>
+  <ports>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="e37">
+  <comment>x
+y</comment>
+  <args>
+  <arg name="U8" type="char" comment="@">
+  </arg>
+  <arg name="priority" type="::" size="18446744073709551616">
+  </arg>
+  <arg name="e38" type="serial" comment="a\b" pass_by="Value">
+  </arg>
+  </args>
+  </internal_interface>
+  <internal_interface name="initial" priority="10">
+  <comment> x </comment>
+  </internal_interface>
+  </internal_interfaces>
+  <commands opcode_base="-2147483649">
+  <command kind="async" mnemonic="Y30" priority="0x00ff">
+  <args>
+  <arg name="fatal" type="type" size="">
+  </arg>
+  </args>
+  </command>
+  <command kind="async" opcode="5" mnemonic="telemetry" priority="1024">
+  </command>
+  </commands>
+  <telemetry>
+  <channel id="255" name="unmatched" data_type="const U8&amp;">
+  <comment>.</comment>
+  </channel>
+  </telemetry>
+  </component>

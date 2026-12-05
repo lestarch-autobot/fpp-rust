@@ -1,0 +1,11 @@
+<packets name="a96" namespace="::M">
+  <packet name="omit" id="-1" level="65535">
+  <channel name="type.id"/>
+  <channel name="1.a"/>
+  <channel name="a.b::c"/>
+  </packet>
+  <ignore>
+  <channel name="."/>
+  <channel name="x.y"/>
+  </ignore>
+  </packets>

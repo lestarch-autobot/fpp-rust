@@ -463,13 +463,16 @@ All 25 reference tests pass. The 928 distinct XML files of nasa/fprime at the
 tags NASA-v1.00, NASA-v1.3, NASA-v1.5.3, v2.1.0, v3.0.0 and v3.4.3 translate
 byte-identically (`scripts/differential-corpus.py --xml <dir>`).
 
-Of the 1836 supplemental tests of the tool (expected output from the Scala
-tool; the 1327 `rev_*` tests are the inputs of the external adversarial
-review), 81 are known failures:
+Of the 3938 supplemental tests of the tool (expected output from the Scala
+tool; the 1327 `rev_*` and the 2102 `rv2_*` tests are the inputs of the two
+external adversarial reviews), 546 are known failures:
 
 - The reference crashes with a JVM stack trace; fpp-rust reports the message
-  of the exception as an error of the file and exits with the same status 1
-  (13 tests):
+  of the exception as an error of the file and exits with the same status 1;
+  the 40 to 78 lines of the stack trace (frames of the Scala classes and of
+  the JVM) are not reproduced (418 tests: the 13 named here, and 405 `rv2_*`
+  tests, most of them generated documents with an empty channel name in a
+  packet):
   - an empty qualified name (`""`, `"::"`, `"."`) as a type, a port type, an
     instance or a channel name: `internal error: node list should not be
     empty` (`struct_type_colons`, `pkt_channel_name_{0,1,3}`,
@@ -480,29 +483,22 @@ review), 81 are known failures:
   - an imported dictionary whose path has only separators (`/`, `//`):
     `java.util.NoSuchElementException: head of empty list` (`rev_imp_02`,
     `rev_imp_03`).
-- Charsets (65 tests). Of the charsets of the Java runtime, the reader has
-  UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, US-ASCII and the 65
-  single-byte charsets that extend US-ASCII (ISO-8859, windows-125x, KOI8,
-  the IBM and Mac code pages; table in `xml/charsets.rs`, generated from the
-  runtime by `tools/Charsets.java`; CI does not regenerate it), with their
-  aliases. The reference reads every charset of its JVM. Not read, and
-  rejected with `java.io.UnsupportedEncodingException: <name>` (the error of
-  the reference for a charset that Java does not have):
-  - the multi-byte charsets: GBK, GB2312, GB18030, Big5 and Big5-HKSCS,
-    EUC-JP, EUC-KR, EUC-TW, Shift_JIS and windows-31j, the ISO-2022
-    family, the windows-93x/94x/95x code pages, Johab, ISCII91, JIS X 0208
-    and 0212 (`xml_encoding_shift_jis`, `rev_ok_sjis_real`,
-    `rev_ok_gbk_ascii`, `rev_ok_eucjp_real`, 40 of `rev_enc_ascii_*`, 8 of
-    `rev_enc_real_*`);
-  - EBCDIC: IBM037, IBM273, IBM500, IBM1047, IBM01140, IBM-Thai, IBM930
-    (`xml_encoding_cp037_ebcdic`, 10 of `rev_enc_ascii_*`, 2 of
-    `rev_enc_real_*`).
-
-  They need mapping tables of the JDK (those of `encoding_rs` are the
-  WHATWG ones, which differ); no F Prime XML file uses one.
-- `xml_encoding_cp924_unsupported`: for a name that Xerces maps to a charset
-  that Java does not have, the reference reports the mapped name (`CP924`),
-  the reader the name of the document (`IBM00924`).
+- Charsets (126 tests). Of the charsets of the Java runtime, the reader has
+  UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, and the 104
+  single-byte charsets (US-ASCII, ISO-8859, windows-125x, KOI8, the IBM and
+  Mac code pages, the EBCDIC code pages; table in `xml/charsets.rs`,
+  generated from the runtime by `tools/Charsets.java`; CI regenerates and
+  compares it with `scripts/check-charsets.sh`), with their aliases. The
+  reference reads every charset of its JVM. Not read, and rejected with
+  `java.io.UnsupportedEncodingException: <name>` (the error of the reference
+  for a charset that Java does not have): the multi-byte charsets, which are
+  GBK, GB2312, GB18030, Big5 and Big5-HKSCS, EUC-JP, EUC-KR, EUC-TW,
+  Shift_JIS and windows-31j, the ISO-2022 family, the multi-byte IBM and
+  windows code pages (IBM930 and the like), Johab, ISCII91, JIS X 0208 and
+  0212 (`xml_encoding_shift_jis`, `rev_ok_sjis_real`, `rev_ok_gbk_ascii`,
+  `rev_ok_eucjp_real`, and tests named `rev_enc_*`, `rv2_tgt_bom_*`,
+  `rv2_tgt_sb_x-ISCII91_*`, `rv2_tgt_sb_x-JIS0208_*`). Their tables in the
+  JDK are megabytes; no F Prime XML file uses one.
 - `rev_utf8_f5_long`, `rev_utf8_over_max_long`: the position of a malformed
   UTF-8 sequence far into a document (see below).
 
@@ -525,27 +521,47 @@ name, the start of the name: Xerces advances the column after the whole
 name), and the cases of the F Prime corpus. Not reproduced: a sequence in a
 later block, whose bounds move with every name or literal that crosses the
 end of the 8192-character buffer; the line and column then differ (2 `rev_`
-tests, and 50 of 1100 documents of a differential fuzz run).
+tests, and 50 of 1100 documents of a differential fuzz run). In a comment,
+a processing instruction or a CDATA section, Xerces reads as far ahead as
+the delimiter is long, so the column is past the sequence; this is
+reproduced.
 
 A carriage return without a line feed counts as two line ends for the column
 of Xerces, so its columns after one are too small, down to negative ones (at
--1 the exception text has no column at all); this is reproduced.
+-1 the exception text has no column at all); this is reproduced, with the
+run of line ends that ends the 32 characters that Xerces reads first, where
+it counts again.
+
+A name that fills the 8192-character buffer of Xerces is checked against the
+limit on names there, so the error has that length and the column of the
+start of the name; this is reproduced.
 
 Of the other limits of the JDK, the one on general entities is reproduced:
 the 100,001st reference to a predefined entity (`&amp;` and the like) in a
 document is an error (`jdk.xml.maxGeneralEntitySizeLimit`); character
-references do not count.
+references do not count, and `&gt;` and `&quot;` in an attribute value count
+twice.
+
+The names `UTF8` and `unicode-1-1-utf-8` and the ASCII names that only the
+Java runtime knows (`646`, `ASCII7`) are read by the decoders of the
+runtime, which replace malformed input (the encoding of a surrogate with
+one U+FFFD); the names of the encoding map of Xerces (`ASCII`, `ISO646-US`,
+`cp367` and the like) by its strict readers.
 
 Review inputs not shipped as tests: `cli_upper` (the name of an existing
 file in another case, which exists on a case-insensitive file system) and
 the eight large (100 kB to 1 MB) or empty inputs; all match the
-reference on Linux.
+reference on Linux. Of the second review: the 11 inputs above 300 kB, and
+the 8 `tgt_file_*` cases whose arguments are absolute paths, directories or
+a symbolic link loop; all match the reference on Linux.
 
 Large input: the document is held in memory as characters and as a tree
-before it is translated. A 17 MB enumeration of 460,000 constants takes
-4.0 s and 1.04 GB (0.85 s and 0.46 GB of it to read the XML), about the
-time of the reference on the JVM; the largest file of the reference suite
-takes 7 ms. Not optimized: F Prime XML files are a few kilobytes.
+before it is translated. A 46 MB enumeration of 700,000 constants takes
+7.3 s and 1.8 GB (1.7 s and 0.8 GB of it to read the XML; 3.5 s to build
+the FPP syntax tree and its lines, 0.9 s to write them), about the time of
+the reference on the JVM; the largest file of the reference suite takes
+7 ms, against 0.4 s for the reference. Not optimized: F Prime XML files are
+a few kilobytes.
 
 ### Components (unit C2)
 

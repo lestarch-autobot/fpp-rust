@@ -1,0 +1,6 @@
+passive component C {
+
+  @ FPP from XML: original path was café/日.xml
+  include "日.fppi"
+
+}

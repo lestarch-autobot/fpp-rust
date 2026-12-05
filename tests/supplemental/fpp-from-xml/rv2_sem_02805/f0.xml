@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters extra="1" parameter_base="٣.٥">
+<parameter id
+ =
+ "" size='0.1E-5' data_type='i32' name="save" external="F64" set_opcode="0X1f" default="::A" comment="a
+ 
+b">
+    <comment>
+
+@ a
+
+</comment>
+    <enum xmlns="urn:x" namespace="signal">
+      <item name="A:B">
+a//b.xml</item>
+      </enum>
+    </parameter>
+</parameters>

@@ -1,0 +1,9 @@
+<packets name="if" size="3">
+  <packet name="f44" id="+5" level="100">
+  <channel name="a"/>
+  </packet>
+  <ignore>
+  <channel name="a b.c"/>
+  <channel name="a.1"/>
+  </ignore>
+  </packets>

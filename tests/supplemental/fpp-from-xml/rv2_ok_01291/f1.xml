@@ -1,0 +1,1 @@
+<serializable name="e76"><members><member name="g55" type="U64" format="%hx" comment="a&#13;b"></member><member name="Z26" type="::" array_size="" default="A"></member><member type="FwOpcodeType" format="%.3s"><default>1.f</default></member></members></serializable>

@@ -1,0 +1,10 @@
+@ FPP from XML: could not translate array value [  a
+ b 1, 2 ]
+@ <![CDATA[ a
+@ b ]]>
+array A = [ a
+            b 2]  a
+                  b U8 format """
+                               a
+                               b {}
+                              """

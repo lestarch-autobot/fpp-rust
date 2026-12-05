@@ -1,0 +1,11 @@
+<array name="$a" namespace="M::N">
+  <comment>@ at</comment>
+  <type>FwIndexType</type>
+  <size>3</size>
+  <format>%lld</format>
+  <default>
+  <value>-99999999999999999999</value>
+  <value>"a" "b"</value>
+  <value>::</value>
+  </default>
+  </array>

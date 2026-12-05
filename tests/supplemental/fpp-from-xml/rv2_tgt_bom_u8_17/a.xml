@@ -1,0 +1,5 @@
+﻿<?xml version="1.0" encoding="latin1"?>
+<enum name="E" namespace="M">
+  <item name="A" value="1" comment="café 日本"/>
+  <item name="B"/>
+</enum>

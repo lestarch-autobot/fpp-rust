@@ -1,0 +1,17 @@
+<?xml version="1.0"?><packets name="interface" namespace = "bool" size="$(X)">
+<import_topology>  </import_topology>
+<packet level="NaN" name="format" id = "inf">
+<channel name="ref">%d</channel>
+</packet>
+<packet id="1.0f" level="A::B" name="throttle">
+<channel
+    name='constant'><b>y</b></channel>
+<channel>-1</channel>
+</packet>
+<packet
+    name="import"
+    level="-0"
+    id='4294967295'>
+<channel name='system'><?pi x?></channel>
+</packet>
+</packets>

@@ -1,0 +1,22 @@
+<parameters opcode_base="-99999999999999999999" parameter_base="0"><parameter id="٣.٥" save_opcode="-1" data_type="::" name="A:B" size="١٢" external="true" comment="a&#10;b">
+<comment>
+      	</comment>
+<enum namespace="priority" name="string"><item name='::A'> &lt;x&gt;</item></enum>
+</parameter><parameter save_opcode='0' name='A::B.c' comment="a
+ 
+b" default='0x' id="1.5" external="false" set_opcode='5.'>
+    <comment>
+
+@ a
+
+</comment>
+    <comment>
+</comment>
+    <enum comment="
+" name='guarded' namespace='"q"'>
+      <item value = "007" extra="1" comment = "a&#9;" name="omit">
+
+  x
+  </item>
+      </enum>
+    </parameter></parameters>

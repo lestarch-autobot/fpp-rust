@@ -1,0 +1,23 @@
+<?xml version="1.0"?><parameters parameter_base="$(X)" opcode_base=".5">
+  <parameter data_type="F32" set_opcode='' id=" 1" default
+ =
+ "true" save_opcode="$(X)" comment="a
+b" external = '0' size='NaN'>
+<?pi x?>
+<enum	name="a."	namespace='event'> <item name="signal" value="0x">
+&amp;</item> </enum>
+<enum namespace="locate" comment="machine" name="phase"> <item value="99999999999999999999999999999" name="A::" comment="a
+b">
+f.xml
+</item> </enum>
+</parameter>
+  <parameter size='inf' default="true" comment="
+" data_type='x1' set_opcode
+ =
+ "-99999999999999999999" save_opcode="0b1" external
+ =
+ "" id="0X1f">
+    <comment>%s</comment>
+    <enum name="match" namespace="with" comment="&#10;"> <item name="cpu" comment="">::</item> </enum>
+    </parameter>
+  </parameters>

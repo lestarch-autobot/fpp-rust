@@ -1,0 +1,1 @@
+<packets name="1a"><packet name="product" id="0" level="10"><channel name=" a.b "/></packet><packet name="packet" id="0x0" level="1"><channel name="a"/><channel name=".b"/></packet><ignore><channel name="a.b"/><channel name="a"/></ignore></packets>

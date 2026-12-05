@@ -1,0 +1,16 @@
+<packets size="inf" name="instance" namespace="A::"> <import_topology><?pi x?></import_topology> <packet name="always" id='+1' level=''>
+<channel name = '&quot;q&quot;'> a
+b</channel>
+</packet> <packet id='0X1f' extra="1" level="1e" name='.'>
+    <channel name="a&quot;b">
+A::B</channel>
+    </packet> <ignore>
+<channel name="]">
+      1 </channel>
+<channel name
+ =
+ "::">
+A::B</channel>
+<channel name='enum'>
+1</channel>
+</ignore> </packets>

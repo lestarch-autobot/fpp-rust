@@ -1,0 +1,10 @@
+<packets name="b74" namespace="" size="0x10000000000000000">
+  <packet name="assert" id="3" level="1024">
+  <channel name="1.a"/>
+  <channel name="a."/>
+  <channel name="a.1"/>
+  </packet>
+  <packet name="A_b" id="0X1f">
+  <channel name="a.type"/>
+  </packet>
+  </packets>

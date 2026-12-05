@@ -1,0 +1,1 @@
+<assembly name="T"><import_component_type>a//b</import_component_type><import_topology>a//b</import_topology><instance name="i" type="C" namespace="M" base_id="1"/></assembly>

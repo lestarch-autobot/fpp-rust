@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="Y94"><comment>a\b</comment><import_component_type>a/CComponentAi.xml</import_component_type><instance name="f43" type="POINTER" base_id="0b1"/><connection name="time"><source component="" type="char" num="1e2"/><target component="zz" port="a-b" type="u8" num="1"/></connection></assembly>

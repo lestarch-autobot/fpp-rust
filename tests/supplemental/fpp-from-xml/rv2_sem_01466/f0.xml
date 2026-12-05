@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets size="1,2" namespace = 'active' name="}">
+  <import_topology>
+a.xml</import_topology>
+  <packet level="1.5" id="'x'" name="a\b">
+
+</packet>
+  <ignore><channel name
+ =
+ '&#9;x'><b/></channel></ignore>
+  </packets>
+<!-- e -->

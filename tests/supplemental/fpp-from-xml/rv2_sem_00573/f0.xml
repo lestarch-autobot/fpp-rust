@@ -1,0 +1,6 @@
+<packets name="throttle" namespace="B_c">
+<packet name = "system" id="&quot;1&quot;" level = "true" xmlns="urn:x"> <channel name="product">
+<?pi x?></channel> </packet>
+<ignore><channel	name='.'><!-- c --></channel><channel name="input"> 	</channel><channel>1.5</channel></ignore>
+</packets>
+<!-- e -->

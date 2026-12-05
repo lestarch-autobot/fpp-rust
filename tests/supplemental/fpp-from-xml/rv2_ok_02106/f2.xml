@@ -1,0 +1,14 @@
+<commands opcode_base="1024">
+  <command kind="guarded" opcode="2147483648" mnemonic="diagnostic" priority="">
+  <comment>@</comment>
+  </command>
+  <command kind="guarded" opcode="255" mnemonic="f71">
+  <args>
+  <arg name="e63" type="string" comment="a  b">
+  </arg>
+  <arg name="c66" type="T" comment="é 日本 😀">
+  <comment>a	b</comment>
+  </arg>
+  </args>
+  </command>
+  </commands>

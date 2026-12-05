@@ -1,0 +1,1 @@
+<parameters opcode_base="4294967295"><parameter id="0b1" name="_" data_type="A.B" default="::" set_opcode="00" save_opcode="9223372036854775808"></parameter><parameter id="100" name="x" data_type="NATIVE_INT_TYPE" set_opcode="+5" save_opcode="0x7fffffffffffffff"><comment>@&lt; x<!-- c -->@&lt; x</comment></parameter></parameters>

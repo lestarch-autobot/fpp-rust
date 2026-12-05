@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="f64" size="18446744073709551616"><packet name="b73" id="0x7fffffffffffffff" level="0b1"><channel name="a.b.c"/><channel name=""/><channel name="a b.c"/></packet><ignore></ignore></packets>

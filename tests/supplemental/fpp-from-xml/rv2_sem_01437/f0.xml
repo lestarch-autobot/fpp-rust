@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name=" a " size="--1" namespace="save">
+<import_topology>
+    a.xmlx</import_topology>
+<packet id='--1' level="0" name="time">
+<channel name="array">
+      </channel>
+<channel> A::B::C</channel>
+</packet>
+<ignore><channel name="base"/></ignore>
+</packets>
+<!-- e -->

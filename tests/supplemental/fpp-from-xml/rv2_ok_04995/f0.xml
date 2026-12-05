@@ -1,0 +1,12 @@
+<serializable name="d93" namespace="M.N" typeid="18446744073709551616">
+  <members>
+  <member name="bool" type="::" format="%e">
+  </member>
+  <member name="machine" type="U8 " format="%j" default="0e0">
+  <default>#</default>
+  </member>
+  <member name="fatal" type="char" size="2147483648" format="%n">
+  <default>True</default>
+  </member>
+  </members>
+  </serializable>

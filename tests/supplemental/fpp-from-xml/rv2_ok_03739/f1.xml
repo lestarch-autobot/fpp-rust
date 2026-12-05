@@ -1,0 +1,10 @@
+<packets name="Y88" namespace=" M ">
+  <packet name="Y89" id="0" level="18446744073709551615">
+  <channel name="a.type"/>
+  <channel name="a:b"/>
+  <channel name="."/>
+  </packet>
+  <ignore>
+  <channel name="."/>
+  </ignore>
+  </packets>

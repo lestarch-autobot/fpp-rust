@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="array" namespace="M::N" size="0x10000000000000000">
+  <ignore>
+  <channel name="a:b"/>
+  <channel name="a.b::c"/>
+  </ignore>
+  </packets>

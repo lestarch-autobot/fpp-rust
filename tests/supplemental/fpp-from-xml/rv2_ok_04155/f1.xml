@@ -1,0 +1,10 @@
+<packets name="Y25" namespace="::M" size="2">
+  <packet name="base" id="+5" level="2">
+  <channel name=""/>
+  <channel name="type.id"/>
+  <channel name="a..b"/>
+  </packet>
+  <packet id="5" level="1024">
+  <channel name="1.a"/>
+  </packet>
+  </packets>

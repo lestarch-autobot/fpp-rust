@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry>
+<channel size="0.1E-5" high_yellow='0' low_red='&quot;x&quot;&#10;' low_orange="99999999999999999999999999999" data_type="::A" low_yellow="0x" format_string="%c" name="telemetry" id="0" update="" comment='' high_orange="true" high_red="abc"><enum comment="a
+ 
+b" name="a.b" namespace="instance">
+<item
+    comment="A::B::C"
+    value="4294967295"
+    extra="1"
+    name='guard'>
+&lt;x&gt;</item>
+<item name
+ =
+ "queue" value="1.0f" comment="&#10;">a/</item>
+<item name="array" comment=" a 
+
+ b 
+
+" value="+-1"/>
+</enum></channel>
+</telemetry>

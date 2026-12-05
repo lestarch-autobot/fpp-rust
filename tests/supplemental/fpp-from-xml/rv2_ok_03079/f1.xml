@@ -1,0 +1,53 @@
+<component name="bool" kind="active" namespace=".">
+  <comment>{ }</comment>
+  <ports>
+  <port name="a27" data_type="string" kind="async_input" max_number="1" role="ProductRecv">
+  </port>
+  <port name="phase" data_type="POINTER" kind="sync_input" max_number="" priority="1e2">
+  <comment>
+  </comment>
+  </port>
+  <port name="" data_type="F64" kind="async_input">
+  <comment>a b</comment>
+  </port>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="c79">
+  <comment>
+  </comment>
+  </internal_interface>
+  <internal_interface name="a.b">
+  <comment>/* */</comment>
+  <args>
+  <arg name="Y76" type="const U8&amp;">
+  </arg>
+  <arg name="b20" type="I8" comment="a&#9;b" pass_by="">
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands opcode_base="0X1f">
+  <command kind="async" opcode="2" mnemonic="">
+  <args>
+  <arg name="g17" type="A::" pass_by="">
+  </arg>
+  <arg type="">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <events>
+  <event id="100" name="b29" severity="WARNING_HI" format_string="%. 100%" throttle="0x10000000000000000">
+  </event>
+  </events>
+  <telemetry>
+  <channel id="0X1f" name="machine" data_type="F32" format_string="%u">
+  </channel>
+  <channel id="5" name="a.b" data_type="int" low_red="1">
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="18446744073709551616" name="low" data_type="u8" set_opcode="5">
+  </parameter>
+  </parameters>
+  </component>

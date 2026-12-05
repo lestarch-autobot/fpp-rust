@@ -1,0 +1,17 @@
+<!-- c -->
+<packets name="array" namespace='x1'>
+  <import_topology> :</import_topology>
+  A::B
+  <packet name="external" id='1L' level="0.1E-5">
+<channel name="a.b.c" p:name="pfx" extra="1">
+      f.xml </channel>
+<channel name="]"> {}</channel>
+<channel name='A::'>.xml</channel>
+</packet>
+  <packet id="1e" name="unmatched" level = 'true'>
+<channel name='import' extra="1">
+1</channel>
+<channel extra="1" name=':'>
+      f.xml </channel>
+</packet>
+  </packets>

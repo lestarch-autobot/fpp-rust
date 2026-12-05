@@ -1,0 +1,1 @@
+<packets name="high" namespace=":"><packet name="g3" id="00" level="2"><channel name=" a.b "/><channel name="a"/></packet><packet name="a$" id="0x7fffffffffffffff" level="1"><channel name="a"/><channel name="."/></packet></packets>

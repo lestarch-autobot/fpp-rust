@@ -1,0 +1,3 @@
+array A = [१] U32 default [
+                            0
+                          ]

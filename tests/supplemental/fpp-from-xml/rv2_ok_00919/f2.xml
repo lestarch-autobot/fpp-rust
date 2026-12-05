@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="b48" namespace="::M"><comment>line1
+@ line2</comment><import_serializable_type>x/YSerializableAi.xml</import_serializable_type><members><member name="d64" type="BOOL"></member><member name="group" type="string"></member><member name="on" type="::"></member><member name="é" type="ENUM" format="%lu%%" comment="line1&#10;@ line2"><enum name="struct"><item name="g88"/></enum></member></members></serializable>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="recv" size="4294967295"><packet name="f3" id="x" level=""><channel name=""/><channel name="a.b::c"/></packet><packet name="U8" id="2147483648" level="9223372036854775808"></packet></packets>

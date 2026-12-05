@@ -1,0 +1,10 @@
+<packets name="f67" namespace="M::.::N" size="0x10">
+  <packet name="high" id="0X1f" level="-1">
+  <channel name="a.b::c"/>
+  <channel name="1.a"/>
+  </packet>
+  <ignore>
+  <channel name=""/>
+  <channel name=".b"/>
+  </ignore>
+  </packets>

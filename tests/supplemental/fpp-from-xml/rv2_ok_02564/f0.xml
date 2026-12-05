@@ -1,0 +1,6 @@
+<packets name="instance">
+  <ignore>
+  <channel name="type.id"/>
+  <channel name="a"/>
+  </ignore>
+  </packets>

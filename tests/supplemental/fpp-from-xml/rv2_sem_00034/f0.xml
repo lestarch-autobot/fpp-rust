@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace="." size="0x" name
+ =
+ 'command'>
+<packet extra="1" name='sync' level="0b1" id="1e3"> x.xml.xml <channel name='save'> %.2f</channel> </packet>
+<import_topology> .xml</import_topology>
+<ignore> <channel name='x y'>a/</channel> <channel>
+      string</channel> <channel name=" a "> </channel> </ignore>
+</packets>
+<!-- e -->

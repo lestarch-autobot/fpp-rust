@@ -1,0 +1,27 @@
+<?xml version="1.0"?><packets name="a
+b" namespace="packet" size="A::B">
+<import_topology>10</import_topology>
+<packet id="007" name="packet" level="0b1">
+<channel name='A::B::C'>&lt;x&gt;</channel>
+</packet>
+<packet xmlns="urn:x">
+<channel>
+      A</channel>
+<channel name="resp"></channel>
+<channel extra="1" name="every">
+dir.xml/f</channel>
+<![CDATA[x]]>
+</packet>
+<packet name
+ =
+ "dictionary" level="A::B">
+    <channel>{}</channel>
+    &#x41;
+    </packet>
+<ignore>
+<channel>
+1 </channel>
+<channel>
+&#x41;</channel>
+</ignore>
+</packets>

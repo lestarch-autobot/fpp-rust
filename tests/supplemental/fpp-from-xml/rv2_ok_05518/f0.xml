@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="A_b" namespace="M:N"><type>I64</type><size>1e2</size><format>100%</format><default><value>00.5</value><value>-99999999999999999999</value></default></array>

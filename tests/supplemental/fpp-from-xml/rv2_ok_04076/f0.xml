@@ -1,0 +1,9 @@
+<interface name="f23" namespace="M:::N">
+  <comment>{ }<!-- c -->{ }</comment>
+  <args>
+  </args>
+  <return type="::" pass_by="value">
+  <enum name="d20">
+  </enum>
+  </return>
+  </interface>

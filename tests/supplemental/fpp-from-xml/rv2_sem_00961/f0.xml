@@ -1,0 +1,6 @@
+<packets name='input' namespace="$x" size='.5'><import_topology>1.5</import_topology><packet p:name="pfx" level="-99999999999999999999" id="4294967295" name=""><channel extra="1" name="a
+b">a b</channel><channel>
+      </channel><channel  extra="1"  name="text">
+f.xml
+</channel></packet><ignore><channel name="名前">%.2f</channel></ignore></packets>
+<!-- e -->

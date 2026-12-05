@@ -1,0 +1,4 @@
+<!-- c -->
+<packets name='..'> <import_topology>
+    	</import_topology> <packet level='-0' id="١٢" name=".."> <channel name="exit">
+1</channel> <channel name="@x"></channel> </packet> </packets>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="group" size = "false" extra="1" namespace="bool"><import_topology> a.XML</import_topology><packet level="1u" id="10" name="sync">
+    <channel name="A::B.c"/>
+    <channel name="a\b">
+	</channel>
+    </packet><ignore>é<channel name="a&gt;b">
+      %.2f</channel></ignore></packets>

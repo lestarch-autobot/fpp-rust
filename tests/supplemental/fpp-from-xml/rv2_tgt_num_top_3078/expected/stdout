@@ -1,0 +1,11 @@
+instance i: M.C base id 0x
+
+topology T {
+
+  instance i
+
+  connections XML {
+    i.o[0x] -> i.i[0x]
+  }
+
+}

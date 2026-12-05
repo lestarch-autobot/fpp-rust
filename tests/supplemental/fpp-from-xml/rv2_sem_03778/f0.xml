@@ -1,0 +1,11 @@
+<!-- c -->
+<packets name="external" namespace='😀'>
+<import_topology> <b/></import_topology>
+<packet id
+ =
+ "true" level
+ =
+ "-1" name="locate"> -1 <channel name="&quot;q&quot;">&amp;</channel> </packet>
+<packet id='١٢' name=" a "><channel name="..">
+U32</channel></packet>
+</packets>

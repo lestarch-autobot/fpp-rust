@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command kind="async" opcode="0x10" mnemonic="record"></command><command kind="sync" opcode=" 7" mnemonic="e6" priority="9223372036854775807"><args><arg name="connections" type="U32[3]" comment="a\b"><comment><![CDATA[ x ]]></comment></arg><arg name="g41" type="Fw::Buffer"></arg></args></command></commands>

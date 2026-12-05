@@ -1,0 +1,3 @@
+@ FPP from XML: could not translate array value [ >1, 2 ]
+@ &gt;
+array A = [>2] >U8 format ">{}"

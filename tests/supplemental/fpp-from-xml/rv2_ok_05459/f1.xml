@@ -1,0 +1,6 @@
+<ports>
+  <port name="c79" data_type="I8" kind="guarded_input" priority="18446744073709551616" role="CmdRegistration">
+  </port>
+  <port name="g86" data_type="I32" kind="async_input" max_number="10" role="CmdResponse">
+  </port>
+  </ports>

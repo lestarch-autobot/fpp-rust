@@ -1,0 +1,8 @@
+<?xml version="1.0"?><packets namespace='phase' name=".."><import_topology>
+    -1</import_topology><packet id="1e3" level="4294967295" name="action"></packet><ignore>
+<channel name="::A">
+
+  x
+  </channel>
+A
+</ignore></packets>

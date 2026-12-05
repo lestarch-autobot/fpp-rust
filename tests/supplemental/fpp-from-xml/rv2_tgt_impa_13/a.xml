@@ -1,0 +1,1 @@
+<array name="A"><import_serializable_type> </import_serializable_type><include_header> </include_header><import_enum_type> </import_enum_type><import_array_type> </import_array_type><type>U8</type><size>2</size><format>%u</format><default><value>1</value><value>2</value></default></array>

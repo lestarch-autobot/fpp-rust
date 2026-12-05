@@ -1,0 +1,13 @@
+<!-- c -->
+<packets name="::A" namespace="phase">
+  <import_topology>
+true</import_topology>
+  <packet level="0" name="throttle" id="1_000">
+
+</packet>
+  <packet	id="0X1f"	name="名前"	level="1e3"> a//b.xml <channel name="interface">
+      </channel> </packet>
+  <ignore extra="1">
+<channel name="&#10;"> %.2f</channel>
+</ignore>
+  </packets>

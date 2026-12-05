@@ -1,0 +1,1 @@
+<packets name="$a" namespace=".."><ignore><channel name=" a.b "/></ignore><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="a73" id="0x10" level="0xffffffffffffffff"><channel name="a:b"/></packet><packet name="b17" id="1" level=" 7"></packet></packets>

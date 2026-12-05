@@ -1,0 +1,3 @@
+<component name="d95" kind="queued" namespace="."><import_port_type>a/b/PPortAi.xml</import_port_type><ports></ports><commands><command kind="async" opcode="0xffffffffffffffff" mnemonic="f67" full="block"><comment>
+
+</comment><args></args></command></commands><events><event id="1024" name="A_b" severity="FATAL" format_string="%hhu %hx" throttle="0x00ff"></event><event id="9223372036854775808" name="a::b" severity="fatal" format_string="%.f &#9;"><comment>/* */</comment></event></events><parameters parameter_base="-1"><parameter id="+5" name="constant" data_type="bool" save_opcode="0x00ff"></parameter><parameter id="0" name="g3" data_type="serial" set_opcode="10"></parameter></parameters></component>

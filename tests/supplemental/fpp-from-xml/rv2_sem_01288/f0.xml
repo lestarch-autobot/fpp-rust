@@ -1,0 +1,8 @@
+<?xml version="1.0"?><packets size='-1' name="command" namespace
+ =
+ "change"> <import_topology>line1
+
+
+line2
+</import_topology> <packet name=":" level="0X1f"><channel extra="1" name='&#xA0;x&#xA0;'>
+%s</channel></packet> </packets>

@@ -1,0 +1,9 @@
+<?xml version="1.0"?><packets name='a.' namespace='raw'><import_topology>string</import_topology><import_topology>
+    1.5</import_topology><import_topology>
+    dir.xml/f</import_topology><ignore>
+<channel name
+ =
+ 'queued'>
+      %d</channel>
+</ignore></packets>
+<!-- e -->

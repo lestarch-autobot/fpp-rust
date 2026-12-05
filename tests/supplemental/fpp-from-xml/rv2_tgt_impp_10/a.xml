@@ -1,0 +1,1 @@
+<interface name="P"><import_serializable_type>.xml</import_serializable_type><include_header>.xml</include_header><import_enum_type>.xml</import_enum_type><import_array_type>.xml</import_array_type><args><arg name="m" type="U8"/></args></interface>

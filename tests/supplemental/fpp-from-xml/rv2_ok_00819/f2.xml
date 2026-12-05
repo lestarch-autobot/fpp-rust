@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="set" size="-2147483649"><packet name="orange" id="+5" level="0xFF"><channel name="a b.c"/><channel name="type.id"/></packet><packet name="queue" id="255" level="0x10000000000000000"><channel name="a"/></packet></packets>

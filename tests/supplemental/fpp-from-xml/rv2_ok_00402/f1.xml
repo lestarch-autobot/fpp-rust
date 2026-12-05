@@ -1,0 +1,1 @@
+<interface name="f59"><comment><![CDATA[{ }]]></comment><args><arg name="health" type="::A"></arg></args><return type="I32" pass_by="value"></return></interface>

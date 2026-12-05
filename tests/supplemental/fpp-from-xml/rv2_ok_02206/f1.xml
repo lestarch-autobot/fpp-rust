@@ -1,0 +1,16 @@
+<interface name="time">
+  <args>
+  <arg name="g81" type="I8">
+  </arg>
+  <arg name="é" type="I16" size="0x10000000000000000">
+  </arg>
+  <arg name="c51" type="::">
+  </arg>
+  </args>
+  <return type="ENUM">
+  <enum name="d72">
+  <item name="import" comment="#"/>
+  <item name="c31" value="9223372036854775807" comment="."/>
+  </enum>
+  </return>
+  </interface>

@@ -1,0 +1,1 @@
+<packets name="g69" namespace=".." size="0x00ff"><packet name="telemetry" id="100" level="0xFF"><channel name="M::a.b"/><channel name="type.id"/><channel name="a."/></packet><packet name="priority" id="00" level="18446744073709551616"><channel name="a.1"/><channel name="a"/><channel name="x.y"/></packet></packets>

@@ -1,0 +1,11 @@
+<?xml version="1.0"?><packets name="component" namespace='base' size="-99999999999999999999">
+  <import_topology>a b</import_topology>
+  <packet name="opcode" level="0">
+    <channel name="packets">
+      //</channel>
+    <channel name="container"> <?pi x?></channel>
+    </packet>
+  <ignore><channel extra="1" name="severity"> a
+b</channel><channel> A::B::C</channel></ignore>
+  </packets>
+<!-- e -->

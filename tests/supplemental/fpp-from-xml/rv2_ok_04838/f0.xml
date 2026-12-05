@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="a$">
+  <comment>é 日本 😀</comment>
+  <members>
+  <member name="$a" type="::" size="18446744073709551615" format="%%">
+  </member>
+  </members>
+  </serializable>

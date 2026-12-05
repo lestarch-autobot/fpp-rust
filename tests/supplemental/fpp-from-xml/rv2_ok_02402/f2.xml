@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="f94">
+  <connection>
+  <source component="zz" port="get" type="u8" num="65535"/>
+  <target component="" port="abababababababababababababababababababab" type="unsigned int" num="4294967295"/>
+  </connection>
+  <connection name="save">
+  <source component="" port="g93" type="std::string" num="3"/>
+  <target component="" port="queued" type="std::string" num="0"/>
+  </connection>
+  </assembly>

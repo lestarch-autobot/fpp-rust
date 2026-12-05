@@ -1,0 +1,9 @@
+<?xml version="1.0"?><packets name="a." namespace="&#9;x"> <import_topology> -1</import_topology> <ignore extra="1"> line1
+
+
+line2
+ <channel name='text'/> </ignore> <ignore> <channel name='resp'>x<b/></channel> </ignore> <packet level='-1' name="a.b" id="1E+5">
+    <channel name="}">
+</channel>
+    <channel name="phase"> </channel>
+    </packet> </packets>

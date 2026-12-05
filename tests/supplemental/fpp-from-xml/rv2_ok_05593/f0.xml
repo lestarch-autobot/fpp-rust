@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="choice" namespace=".."><packet name="$a" id="1024" level="1024"></packet><ignore><channel name="a."/><channel name="x.y"/></ignore></packets>

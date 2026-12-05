@@ -1,0 +1,3 @@
+<serializable name="port" namespace=".."><comment>a
+b<!-- c -->a
+b</comment><members><member name="Z72" type="BOOL" comment=" x "></member><member name="_a" type="::A" size="18446744073709551616" format="\" comment="&#10;x&#10;"><default>_</default></member><member name="serial" type="Bool" format="%s and %d"></member><member name="f61" type="NATIVE_UINT_TYPE" size="-2147483649" format="%i"><default>.e1</default></member></members></serializable>

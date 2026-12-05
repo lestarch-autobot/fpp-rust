@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="enum" namespace="M::type" size="0x00ff"><packet name="serial" id="10" level="0x00ff"><channel name="a.type"/><channel name="a"/></packet></packets>

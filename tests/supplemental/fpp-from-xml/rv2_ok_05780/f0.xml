@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="Y77"><members><member name="g18" type="U16" size=""><default>E::X</default></member><member name="array" type="::" comment="@ at"></member><member name="interface" type="int" size="0x10"></member><member name="include" type="U32" format="{{}}" default="1E-3"></member></members></serializable>

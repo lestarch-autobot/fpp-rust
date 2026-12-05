@@ -1,0 +1,9 @@
+<packets name="b47" size="1e2">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <packet name="X0" id="0xFF" level="">
+  <channel name="M::a.b"/>
+  </packet>
+  <ignore>
+  <channel name="a."/>
+  </ignore>
+  </packets>

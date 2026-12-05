@@ -1,0 +1,12 @@
+<serializable name="d12" typeid="65535">
+  <members>
+  <member name="b9" type="void*" size="0xFF" array_size=" 7" format="%hd" comment="line1&#10;@ line2" default="A::">
+  </member>
+  <member name="e56" type="U32[3]">
+  </member>
+  <member name="f78" type="Fw::String" size="0x00ff">
+  </member>
+  <member name="_" type="::" size="18446744073709551616" comment="  leading">
+  </member>
+  </members>
+  </serializable>

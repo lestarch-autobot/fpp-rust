@@ -1,0 +1,10 @@
+<packets name="input" namespace="type::module">
+  <packet name="Z35" id="0x7fffffffffffffff" level="2">
+  <channel name="a:b"/>
+  <channel name="."/>
+  </packet>
+  <ignore>
+  <channel name="a"/>
+  <channel name=" a.b "/>
+  </ignore>
+  </packets>

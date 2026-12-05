@@ -1,0 +1,12 @@
+<packets name="A.type" size = "0X1f">
+<import_topology>
+    1 </import_topology>
+<import_topology>/a/b/c.xml</import_topology>
+<packet name="{" id='0b1' level="&quot;1&quot;">
+
+</packet>
+<ignore><channel name="event">
+ </channel><channel p:name="pfx">
+      a
+b</channel></ignore>
+</packets>

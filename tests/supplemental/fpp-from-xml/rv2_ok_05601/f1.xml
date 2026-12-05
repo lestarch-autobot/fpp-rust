@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="f58" namespace=""><comment><![CDATA[ x ]]></comment><type size="00">serial</type><size>0</size><format>%d
+%d</format><default><value>-.5</value></default><include_header>a/b.hpp</include_header></array>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="a1" size="0x10"><packet name="a$" id="4294967295" level="0x7fffffffffffffff"><channel name="a.b"/><channel name="a.type"/><channel name="a"/></packet></packets>

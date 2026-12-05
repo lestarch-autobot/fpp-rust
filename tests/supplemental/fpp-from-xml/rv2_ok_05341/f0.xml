@@ -1,0 +1,58 @@
+<component name="X80" kind="passive" namespace="::">
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <comment> x </comment>
+  <ports>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="Y44" full="drop">
+  <comment>é 日本 😀</comment>
+  </internal_interface>
+  </internal_interfaces>
+  <commands>
+  <command kind="async" opcode="5" mnemonic="topology" full="drop">
+  <comment>#</comment>
+  <args>
+  <arg name="f14" type="U64" comment="/* */" pass_by="pointer">
+  </arg>
+  </args>
+  </command>
+  <command kind="sync" opcode="007" mnemonic="c91" priority="">
+  <args>
+  <arg name="a7" type="String" pass_by="value">
+  <enum name="update">
+  <item name="Y48" value="0x0"/>
+  <item name="type" comment="x&#10;&#10;y"/>
+  </enum>
+  </arg>
+  <arg name="1a" type="A.B">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <events event_base="1e2">
+  <event id="0x10000000000000000" name="module" severity="COMMAND" format_string="%#x %l">
+  <comment/>
+  <args>
+  <arg name="X43" type="unsigned int">
+  <comment>line1
+@ line2</comment>
+  </arg>
+  <arg name="X48" type="String" size="0x00ff">
+  </arg>
+  </args>
+  </event>
+  </events>
+  <telemetry>
+  <channel id="100" name="X53" data_type="type" update="on_change" format_string="%o">
+  <comment> 
+ </comment>
+  </channel>
+  <channel id="0x0" name="fatal" data_type="I8" low_red="+1" high_red="True">
+  </channel>
+  </telemetry>
+  <parameters opcode_base="0xFF">
+  <parameter id="1" name="public" data_type="serial" size="" default="-0x10" set_opcode="0" save_opcode="00">
+  <comment>a  b</comment>
+  </parameter>
+  </parameters>
+  </component>

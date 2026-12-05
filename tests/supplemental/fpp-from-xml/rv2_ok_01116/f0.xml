@@ -1,0 +1,14 @@
+<serializable name="ref">
+  <members>
+  <member name="always" type="I8" array_size="3">
+  </member>
+  <member name="a::b" type="U16" format="{}">
+  </member>
+  <member name="raw" type="std::string" default="A">
+  <default>true</default>
+  </member>
+  <member name="" type="::" size="10" format="%lld">
+  <default>A::B</default>
+  </member>
+  </members>
+  </serializable>

@@ -1,0 +1,1 @@
+<array name="base" namespace=".."><type>U32</type><size> 7</size><format>%d</format><default><value>1.0</value><value>inf</value><value>""</value></default></array>

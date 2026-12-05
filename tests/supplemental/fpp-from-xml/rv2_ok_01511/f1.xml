@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="f3">
+  <include_header>a/b.hpp</include_header>
+  <size>2</size>
+  <default>
+  <value>"a"b</value>
+  <value>inf</value>
+  </default>
+  <type>::</type>
+  <format>%o</format>
+  </array>

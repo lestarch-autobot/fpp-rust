@@ -1,0 +1,6 @@
+<?xml version="1.0"?><packets namespace='telemetry' name='reg' size="١٢">
+  <import_topology>
+    </import_topology>
+  <packet id="１２" name="a.b.c" level="+1"> <channel  name = 'time'> </channel> </packet>
+  </packets>
+<!-- e -->

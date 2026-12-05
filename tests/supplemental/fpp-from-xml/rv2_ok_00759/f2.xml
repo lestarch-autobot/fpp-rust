@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="Z35" namespace="M" size="0x00ff"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="set" id="0x10000000000000000" level="007"><channel name="a"/><channel name="a.b.c"/></packet><packet name="packets" id="9223372036854775808" level="007"><channel name="a.type"/><channel name="a.1"/><channel name=".b"/></packet><ignore><channel name="a.b::c"/></ignore></packets>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="cpu" namespace="type::module" size="0xffffffffffffffff"><packet name="g50" id="10" level="100"><channel name="a."/></packet><ignore></ignore></packets>

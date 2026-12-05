@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="1a" size="9223372036854775808">
+  <packet name="X50" id="9223372036854775807" level="65535">
+  <channel name="M::a.b"/>
+  <channel name="a."/>
+  </packet>
+  <ignore>
+  <channel name="a.1"/>
+  </ignore>
+  </packets>

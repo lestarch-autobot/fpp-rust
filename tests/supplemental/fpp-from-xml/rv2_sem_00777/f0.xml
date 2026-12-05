@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name=".." size="0x" namespace="A::">
+<import_topology>
+    </import_topology>
+<packet id="1,2" level='1 ' name="A::B::C">
+<channel
+    name="opcode"> &lt;x&gt;</channel>
+</packet>
+<ignore>
+    <channel p:name="pfx" name="exit">
+&#10;</channel>
+    <channel name='/*'><?pi x?></channel>
+    <channel name='command'>
+      	</channel>
+    </ignore>
+</packets>
+<!-- e -->

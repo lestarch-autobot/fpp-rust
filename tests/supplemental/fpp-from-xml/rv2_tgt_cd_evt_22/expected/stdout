@@ -1,0 +1,12 @@
+@ a]]b
+passive component C {
+
+  @ a]]b
+  event e(
+           a: U8 @< a]]b
+         ) \
+    severity fatal \
+    id 1 \
+    format "x"
+
+}

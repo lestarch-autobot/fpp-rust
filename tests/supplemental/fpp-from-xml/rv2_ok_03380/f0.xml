@@ -1,0 +1,7 @@
+<packets name="X32">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <ignore>
+  <channel name="M::a.b"/>
+  <channel name="a:b"/>
+  </ignore>
+  </packets>

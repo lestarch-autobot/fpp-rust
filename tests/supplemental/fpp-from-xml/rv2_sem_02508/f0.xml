@@ -1,0 +1,12 @@
+<?xml version="1.0"?><packets namespace="dictionary" size='18446744073709551616' name='group'><import_topology> &amp;</import_topology><packet name="throttle" level="18446744073709551616" extra="1" id="--1">
+    <channel name="A::">
+      </channel>
+    <channel name="Fw::Time"><![CDATA[]]></channel>
+    <channel name="telemetry"> U32</channel>
+    </packet><packet level="0X1f" name='throttle'>
+<channel name="A.type">
+a
+b</channel>
+<channel name="instance" p:name="pfx"/>
+</packet><ignore> <channel>%d</channel> </ignore></packets>
+<!-- e -->

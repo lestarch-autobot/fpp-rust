@@ -1,0 +1,1 @@
+<packets name="get" size="0"><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="e43" id="65535" level="00"><channel name=""/><channel name="a."/></packet><ignore><channel name="a.type"/><channel name="."/></ignore></packets>

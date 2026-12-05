@@ -1,0 +1,69 @@
+<component name="c28" kind="active">
+  <comment>
+x
+</comment>
+  <internal_interfaces>
+  <internal_interface name="abababababababababababababababababababab" full="hook">
+  <args>
+  <arg name="f79" type="char" comment="x&#10;&#10;y">
+  <enum name="default">
+  <item name="d50"/>
+  <item name="é" value="10"/>
+  </enum>
+  </arg>
+  <arg name="g8" type="U8 " pass_by="reference">
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands opcode_base="3">
+  <command kind="x" opcode="007" mnemonic="request">
+  <comment>"q"</comment>
+  <args>
+  <arg name="low" type="A::B">
+  </arg>
+  <arg name="send" type="Serial" comment="x">
+  </arg>
+  <arg name="1a" type="Serial">
+  <comment>@&lt; x<!-- c -->@&lt; x</comment>
+  </arg>
+  </args>
+  </command>
+  <command kind="sync" opcode="" mnemonic="a-b">
+  <args>
+  <arg name="d17" type="F64" pass_by="reference">
+  <comment>
+  <![CDATA[
+x
+]]>
+  </comment>
+  </arg>
+  <arg type="Serial">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <events>
+  <event id="5" name="Z55" severity="ACTIVITY_LO" format_string="%+d %u%u" throttle="">
+  <comment>a
+b</comment>
+  </event>
+  <event id="255" name="" severity="ACTIVITY_LO" format_string="%-10s %5d" throttle="1">
+  <args>
+  <arg name="queued" type="void*">
+  </arg>
+  <arg name="X48" type="A::B" comment=".">
+  <comment> x </comment>
+  </arg>
+  </args>
+  </event>
+  </events>
+  <telemetry>
+  <channel id="18446744073709551616" name="d32" data_type="std::string" update="ALWAYS">
+  <comment>x
+y</comment>
+  </channel>
+  <channel id="-2147483649" name="a1" data_type="A.B" high_yellow="-1">
+  </channel>
+  </telemetry>
+  </component>

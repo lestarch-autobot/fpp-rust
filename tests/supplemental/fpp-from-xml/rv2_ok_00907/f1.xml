@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="set" namespace=".." size="1e2"><ignore><channel name="a.1"/><channel name=""/></ignore><import_topology>a/TTopologyAppAi.xml</import_topology><packet name="1a" id="-2147483649" level="0x10000000000000000"><channel name=" a.b "/></packet></packets>

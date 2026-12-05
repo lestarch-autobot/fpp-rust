@@ -1,0 +1,28 @@
+<component name="X33" kind="passive" namespace=".">
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <ports>
+  <port name="a b" data_type="bool" kind="guarded_input" max_number="65535" role="LogEvent">
+  </port>
+  </ports>
+  <commands>
+  <command kind="async" opcode="10" mnemonic="d81">
+  <comment>x
+
+y</comment>
+  <args>
+  <arg name="do" type="u8" comment="@ at">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <telemetry telemetry_base="0xffffffffffffffff">
+  <channel id="0xffffffffffffffff" name="else" data_type="Fw::String" size="18446744073709551616" format_string="%f" low_yellow="true">
+  <comment>@ at</comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="0x7fffffffffffffff" name="e61" data_type="::" save_opcode="00">
+  <comment>ab</comment>
+  </parameter>
+  </parameters>
+  </component>

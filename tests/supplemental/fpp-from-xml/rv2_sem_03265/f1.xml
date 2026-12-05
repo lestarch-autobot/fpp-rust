@@ -1,0 +1,13 @@
+<?xml version="1.0"?><array namespace='&#9;x' name="save">
+<size>
+x<b/></size>
+<type extra="1">
+<b>y</b></type>
+<include_header/>
+<include_header xmlns="urn:x">
+0x10</include_header>
+<include_header> <?pi x?></include_header>
+<import_serializable_type>0x10</import_serializable_type>
+<import_serializable_type>
+1</import_serializable_type>
+</array>

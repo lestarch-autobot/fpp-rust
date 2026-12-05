@@ -1,0 +1,23 @@
+<!-- c -->
+<telemetry telemetry_base="5."> <channel format_string="%p" id = '0' comment="&#x2028;" update="" high_yellow='"a"&#x2028;' size="1u" name='instance' low_yellow='&quot;x&quot;&#10;' data_type="::">
+<comment>
+      ::</comment>
+<enum
+    namespace="external"
+    name="resp"
+    comment="a&#9;"><item name="import" value="0" p:name="pfx" comment = 'a&#13;b'>
+        <!-- c --></item></enum>
+</channel> <channel abbrev="١٢" id = '+1' low_yellow="007" name="A::" high_yellow="9" update="on_change" low_red="0X1f" high_red="a-b" high_orange
+ =
+ "1.5" data_type='exit' low_orange="a b" size="1.5" comment='&#10;' format_string="%-5d">
+<enum namespace='A.type' comment=" @&lt; x" name="id">
+      <item name
+ =
+ "&#9;x" comment="&#10;">
+        1</item>
+      <item comment="  " value="007" name="x1">
+/a/b/c.xml</item>
+      <item value="10" comment='&#x2028;'>"s"</item>
+      </enum>
+<comment/>
+</channel> </telemetry>

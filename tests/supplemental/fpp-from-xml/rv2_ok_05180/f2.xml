@@ -1,0 +1,12 @@
+<array name="get">
+  <comment>@<!-- c -->@</comment>
+  <type>type</type>
+  <size>3</size>
+  <format>%.3f</format>
+  <default>
+  <value>x</value>
+  <value>1</value>
+  <value>1.0</value>
+  <value>A::B</value>
+  </default>
+  </array>

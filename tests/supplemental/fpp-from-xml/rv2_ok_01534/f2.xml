@@ -1,0 +1,1 @@
+<internal_interfaces><internal_interface name="assert"><comment><![CDATA[é 日本 😀]]></comment><args><arg name="false" type="char" comment="x&#10;  y&#10;    z" pass_by="reference"><comment/></arg><arg name="public" type="::" comment="x&#10;  y&#10;    z"><comment>xy</comment></arg></args></internal_interface></internal_interfaces>

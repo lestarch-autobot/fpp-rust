@@ -1,0 +1,1 @@
+<enum name="b4" namespace="M::type" default='"s"'><comment><![CDATA[]]></comment><item value="1024"/><item value="2"/><item name="X9" value="0xffffffffffffffff" comment="@"/></enum>

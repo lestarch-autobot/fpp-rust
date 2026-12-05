@@ -1,0 +1,64 @@
+<component name="severity" kind="active" namespace="M::.::N">
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <import_dictionary>a/b/Cmds.xml</import_dictionary>
+  <ports>
+  <port name="" data_type="serial" kind="input" role="cmd">
+  </port>
+  <port name="record" data_type="serial" kind="output" priority="18446744073709551616" role="CmdResponse">
+  <comment>é 日本 😀</comment>
+  </port>
+  <port name="e35" data_type="ENUM" kind="sync_input" role="ParamSet">
+  <comment>x
+  y
+    z</comment>
+  </port>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="f10" full="drop">
+  <args>
+  <arg name="d35" type="U32[3]" comment="x&#10;&#10;y">
+  <comment>
+  <![CDATA[
+x
+]]>
+  </comment>
+  </arg>
+  <arg name="constant" type="U32">
+  </arg>
+  <arg name="a35" type="unsigned int">
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands>
+  <command kind="sync" opcode="1e2" mnemonic="a13" priority="1e2" full="assert">
+  <comment> 
+ </comment>
+  <args>
+  <arg name="U8" type="const U8&amp;" size="0xFF">
+  </arg>
+  <arg name="b79" type="unsigned int">
+  </arg>
+  <arg name="f76" type="F32" pass_by="Value">
+  </arg>
+  </args>
+  </command>
+  <command kind="guarded" opcode="1" mnemonic="f72">
+  <comment>"q"</comment>
+  <args>
+  <arg name="enter" type="U8" comment="//">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <telemetry>
+  <channel id="0x0" name="b29" data_type="String" low_orange="0XfF" low_yellow="0">
+  <comment>xy</comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="9223372036854775808" name="d97" data_type="Bool" default="4.9e-324" set_opcode="00" save_opcode="255">
+  <comment>"q"</comment>
+  </parameter>
+  </parameters>
+  </component>

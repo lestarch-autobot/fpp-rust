@@ -1,0 +1,6 @@
+<?xml version="1.0"?><packets namespace='active' size="0x10" name='packet'> <import_topology><!-- c --></import_topology> <import_topology>
+string</import_topology> <packet id="F64" name="cpu" level="1_000">
+<channel name='component'>
+f.xml </channel>
+<channel name="system">f.xml </channel>
+</packet> </packets>

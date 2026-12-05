@@ -1,0 +1,1 @@
+<interface name="d61"><comment>a b</comment><args><arg name="g53" type="BOOL" size="1e2"></arg><arg name="string" type="string"></arg></args><return type="U64"></return></interface>

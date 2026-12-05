@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="fatal" namespace="type::module">
+  <packet name="d92" id="0b1" level="1024">
+  <channel name="a..b"/>
+  <channel name="a"/>
+  </packet>
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <ignore>
+  <channel name="a b.c"/>
+  </ignore>
+  </packets>

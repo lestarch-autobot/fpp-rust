@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="b74" namespace="..">
+  <packet name="yellow" id="1024" level="x">
+  <channel name="a..b"/>
+  <channel name="M::a.b"/>
+  </packet>
+  <ignore>
+  <channel name="a:b"/>
+  </ignore>
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  </packets>

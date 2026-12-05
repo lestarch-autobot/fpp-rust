@@ -1,0 +1,5 @@
+<interface name="module" namespace="..">
+  <comment>xy</comment>
+  <args>
+  </args>
+  </interface>

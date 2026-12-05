@@ -1,0 +1,1 @@
+<serializable name="S"><import_serializable_type>/.xml</import_serializable_type><include_header>/.xml</include_header><import_enum_type>/.xml</import_enum_type><import_array_type>/.xml</import_array_type><members><member name="m" type="U8"/></members></serializable>

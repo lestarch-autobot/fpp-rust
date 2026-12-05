@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="private" typeid=" 7"><comment>a　b</comment><members><member name="set" type="U16"></member><member name="X14" type="NATIVE_INT_TYPE"></member><member name="c85" type="FwIndexType" array_size="2"></member></members></serializable>

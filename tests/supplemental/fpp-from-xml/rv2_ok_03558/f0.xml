@@ -1,0 +1,12 @@
+<packets name="d6" size="100">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <ignore>
+  <channel name="1.a"/>
+  <channel name="1.a"/>
+  </ignore>
+  <packet name="exit" id="9223372036854775808" level="0x10000000000000000">
+  <channel name=" a.b "/>
+  <channel name="a:b"/>
+  <channel name="a.b"/>
+  </packet>
+  </packets>

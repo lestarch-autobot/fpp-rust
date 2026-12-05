@@ -1,0 +1,12 @@
+<interface name="format" namespace="M">
+  <args>
+  <arg name="throttle" type="::">
+  <enum name="$a">
+  </enum>
+  </arg>
+  <arg name="queued" type="int" size="0X1f" pass_by="Value">
+  </arg>
+  <arg name="packets" type="char" size="65535">
+  </arg>
+  </args>
+  </interface>

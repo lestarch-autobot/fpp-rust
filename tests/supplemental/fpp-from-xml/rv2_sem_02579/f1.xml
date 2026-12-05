@@ -1,0 +1,6 @@
+<!-- c -->
+<packets size="1,2" name="machine"><import_topology	xmlns="urn:x">
+</import_topology><packet level="-inf" name="async" id="--1">
+<channel name="&quot;q&quot;">
+      x</channel>
+</packet><packet level="--1" id="00" name="base"> <channel name="bool"/> <channel name="always"> a.XML</channel> </packet></packets>

@@ -1,0 +1,1 @@
+<component name="C" kind="passive"><comment><![CDATA[]]><![CDATA[]]></comment><events><event id="1" name="e" severity="FATAL" format_string="x"><comment><![CDATA[]]><![CDATA[]]></comment><args><arg name="a" type="U8"><comment><![CDATA[]]><![CDATA[]]></comment></arg></args></event></events></component>

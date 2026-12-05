@@ -1,0 +1,1 @@
+<assembly name="T"><instance name="i" type="C" namespace="M" base_id="١٢٣٤٥٦٧٨٩٠١٢٣٤٥٦٧٨٩٠" base_id_window="١٢٣٤٥٦٧٨٩٠١٢٣٤٥٦٧٨٩٠"/><connection name="c"><source component="i" port="o" type="P" num="١٢٣٤٥٦٧٨٩٠١٢٣٤٥٦٧٨٩٠"/><target component="i" port="i" type="P" num="١٢٣٤٥٦٧٨٩٠١٢٣٤٥٦٧٨٩٠"/></connection></assembly>

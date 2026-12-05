@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="high"><comment>a　b</comment><type size="+5">A.B</type><size> 7</size><format>%hx</format><default><value>-0x10</value><value>0x10</value><value>::</value></default></array>

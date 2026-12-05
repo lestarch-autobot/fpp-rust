@@ -1,0 +1,6 @@
+<?xml version="1.0"?><packets size='+-1' name="group"> <import_topology> a
+b</import_topology> <ignore>
+<channel name="resp">
+a.XML</channel>
+</ignore> </packets>
+<!-- e -->

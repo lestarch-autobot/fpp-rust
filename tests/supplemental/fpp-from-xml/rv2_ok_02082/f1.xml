@@ -1,0 +1,52 @@
+<component name="abababababababababababababababababababab" kind="queued" namespace="a::b::c::d">
+  <events event_base="5">
+  <event id="9223372036854775808" severity="DIAGNOSTIC" format_string="%1$d %1$d" throttle="">
+  <args>
+  <arg name="external" type="M::type">
+  </arg>
+  <arg name="packet" type="I8">
+  </arg>
+  </args>
+  </event>
+  <event id="x" format_string="%#x %3.f">
+  <comment>
+  <![CDATA[ x ]]>
+  </comment>
+  <args>
+  </args>
+  </event>
+  </events>
+  <internal_interfaces>
+  <internal_interface name="abababababababababababababababababababab" full="assert">
+  <comment>
+
+</comment>
+  <args>
+  <arg name="b67" type="::">
+  </arg>
+  </args>
+  </internal_interface>
+  <internal_interface name="a41" full="assert">
+  <comment>
+  <![CDATA[line1
+@ line2]]>
+  </comment>
+  <args>
+  <arg name="" type="T" pass_by="value">
+  </arg>
+  <arg name="reg" type="u8">
+  </arg>
+  <arg name="Z41" type="I64">
+  <comment>é 日本 😀</comment>
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <telemetry telemetry_base="0xffffffffffffffff">
+  <channel name="b37" data_type="NATIVE_UINT_TYPE" size="0x10" update="ALWAYS" high_yellow="-0x10">
+  </channel>
+  </telemetry>
+  <commands>
+  </commands>
+  <comment>#</comment>
+  </component>

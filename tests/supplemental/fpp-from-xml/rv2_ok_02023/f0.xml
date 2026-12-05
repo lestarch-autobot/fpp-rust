@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="telemetry" namespace=""><type>I8</type><size>10</size><format>%u</format><default><value>A(1)</value></default></array>

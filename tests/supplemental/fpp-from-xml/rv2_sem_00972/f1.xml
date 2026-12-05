@@ -1,0 +1,5 @@
+<?xml version="1.0"?><ports> <port data_type="A::B" full=".a" name="." priority="+-1" kind="Active" role="LogEvent">
+<comment>
+      a
+b</comment>
+</port> </ports>

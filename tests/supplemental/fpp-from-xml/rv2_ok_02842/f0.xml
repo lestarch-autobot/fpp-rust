@@ -1,0 +1,1 @@
+<array name="b14" namespace="::"><type>NATIVE_INT_TYPE</type><size>3</size><default><value>010</value><value>1e3</value><value>0.1E-5</value><value>TRUE</value></default><include_header>a/b.hpp</include_header></array>

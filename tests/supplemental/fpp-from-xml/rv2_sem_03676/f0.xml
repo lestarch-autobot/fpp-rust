@@ -1,0 +1,3 @@
+<?xml version="1.0"?><telemetry telemetry_base="0.1E-5">
+  <channel id="١٢" size="--1" name='at' abbrev="1_000" low_red="[1,2]" high_orange="+1" high_red="00" high_yellow="1 " comment="a&#13;b" data_type="::"><comment>&#10;</comment><enum namespace="id" extra="1" comment='x\' name="system">  </enum></channel>
+  </telemetry>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="X18" namespace="M::N"><comment>@&lt; x</comment><args><arg name="X46" type="I16" size="10" comment="a&#13;b"></arg><arg name="g48" type="::" comment="x&#10;  y&#10;    z"></arg><arg name="Y59"></arg></args></interface>

@@ -1,0 +1,15 @@
+<!-- c -->
+<packets name='locate' namespace="exit"><import_topology> </import_topology><packet
+    name
+ =
+ "sync"
+    level='1'
+    id=""><channel name="match">
+
+
+@ a
+
+</channel></packet><packet level="1.0f" name="é" id='1e3'> <channel>1.5</channel> </packet><packet id='0' name='output' level=" 1">
+    <channel name="product">
+</channel>
+    </packet><ignore> <channel name="&#10;"> a.XML</channel> </ignore></packets>

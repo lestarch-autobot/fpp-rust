@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands opcode_base="1e2">
+  <command kind="sync" opcode="18446744073709551616" mnemonic="e96" full="block">
+  <comment> </comment>
+  <args>
+  <arg name="Z34" type="const U8&amp;">
+  <comment>/* */</comment>
+  </arg>
+  <arg name="X75" type="unsigned int">
+  </arg>
+  </args>
+  </command>
+  </commands>

@@ -1,0 +1,22 @@
+<!-- c -->
+<events><event format_string="%le" throttle="1" name="packets" id='.5' severity="">
+<comment>U32</comment>
+<args><arg type='::' pass_by="pointer" name="import" size='1u' extra="1" comment='a&#13;b'> <enum name="omit" namespace = "A.type" comment="
+">
+<item name="a\b" p:name="pfx" value="output" comment = 'a&#13;b'> a/</item>
+<item value="true" name="A:B">
+            a
+b</item>
+</enum> <comment xmlns="urn:x">
+<![CDATA[<a>]]></comment> </arg><arg pass_by="value" name="A::B.c" type="F32">
+<enum name='system' namespace="a::::b" comment=' a 
+
+ b 
+
+'>
+x.xml.xml
+</enum>
+<comment>
+          <?pi x?></comment>
+</arg></args>
+</event>A::B</events>

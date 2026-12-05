@@ -1,0 +1,1 @@
+<interface name="param"><args><arg name="f66" type="String"><comment>a b</comment></arg><arg name="$a" type="NATIVE_INT_TYPE"></arg><arg name="d45" type="I32"><comment>{ }<!-- c -->{ }</comment></arg></args></interface>

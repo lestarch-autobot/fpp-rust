@@ -1,0 +1,11 @@
+<!-- c -->
+<packets name=' a ' size="1.0f" namespace="default">
+&amp;
+<import_topology/>
+<packet level='true' name="a&amp;b" id="1_000"> <channel p:name="pfx" name
+ =
+ "A:B">
+      a
+b</channel> </packet>
+</packets>
+<!-- e -->

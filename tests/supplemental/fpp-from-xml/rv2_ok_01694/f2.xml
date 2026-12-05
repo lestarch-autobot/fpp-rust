@@ -1,0 +1,5 @@
+<interface name="g86" namespace="">
+  <comment>a	b<!-- c -->a	b</comment>
+  <args>
+  </args>
+  </interface>

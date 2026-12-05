@@ -1,0 +1,8 @@
+<!-- c -->
+<packets	size="99999999999999999999999999999"	namespace="passive"	name="a
+b">
+  <import_topology>/a/b/c.xml</import_topology>
+  <packet level="1e3" id='1 ' name='with'> <channel name='\'>
+string</channel> <channel name='{1,2}'>
+      A::B</channel> <channel name="exit">é</channel> </packet>
+  </packets>

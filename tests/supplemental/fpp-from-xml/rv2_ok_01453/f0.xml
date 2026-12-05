@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="f60">
+  <ignore>
+  <channel name="M::a.b"/>
+  <channel name="."/>
+  </ignore>
+  <packet name="e31" id="1" level="65535">
+  <channel name="a.b"/>
+  <channel name="a:b"/>
+  <channel name="a."/>
+  </packet>
+  </packets>

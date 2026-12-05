@@ -1,0 +1,1 @@
+<?xml version="1.0"?><events event_base="-99999999999999999999"> <event throttle="1_000" severity='' format_string="a&quot;b" id="1u" name='deployment'> <comment> 1.5</comment> <args/> </event> <event severity='COMMAND' format_string='%lx' name="a.b.c" throttle="NaN" id="5."> <comment>%s</comment> <args/> </event> </events>

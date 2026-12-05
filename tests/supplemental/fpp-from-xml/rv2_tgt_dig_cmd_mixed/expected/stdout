@@ -1,0 +1,7 @@
+active component C {
+
+  async command X \
+    opcode 1٢ \
+    priority 1٢
+
+}

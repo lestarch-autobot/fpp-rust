@@ -1,0 +1,9 @@
+<?xml version="1.0"?><packets size="0.1E-5" namespace="A.type" p:name="pfx" name="sync">
+<import_topology>
+    <!-- c --></import_topology>
+<packet id='1_000' level="-0" name="on">
+    <channel name="名前">{}</channel>
+    <channel name='a\b'> /a/b/c.xml</channel>
+    </packet>
+<ignore/>
+</packets>

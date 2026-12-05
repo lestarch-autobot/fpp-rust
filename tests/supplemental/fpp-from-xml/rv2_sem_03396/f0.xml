@@ -1,0 +1,9 @@
+<!-- c -->
+<packets name='sync' size="0" namespace="opcode"> <import_topology extra="1">
+</import_topology> <import_topology xmlns="urn:x"> x.xml.xml</import_topology> <import_topology>%s</import_topology> <packet name='telemetry' id='+-1' level=".5">
+    <channel name="&#9;x" xmlns="urn:x">A</channel>
+    <channel name="\">
+      %d</channel>
+    </packet> <ignore>
+<channel name = ".." xmlns="urn:x"> [ 1, 2 ]</channel>
+</ignore> <ignore><channel name="stack">1</channel><channel name="set">&#x41;</channel></ignore> </packets>

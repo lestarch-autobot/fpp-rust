@@ -1,0 +1,10 @@
+<packets namespace="a&amp;b" name='action' size="1.5"> <import_topology>
+    	</import_topology> <packet level='18446744073709551616' name="&quot;q&quot;" id="1L">
+<channel name="default"/>
+<channel name="entry">
+       </channel>
+<channel name="signal">
+      x<!-- c -->y</channel>
+</packet> <ignore> <channel>
+f.xml
+</channel> A::B </ignore> </packets>

@@ -1,0 +1,7 @@
+<packets name="bool">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <ignore>
+  <channel name="a."/>
+  <channel name="a.type"/>
+  </ignore>
+  </packets>

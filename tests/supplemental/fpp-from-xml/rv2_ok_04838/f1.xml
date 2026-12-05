@@ -1,0 +1,21 @@
+<component name="c15" kind="queued" namespace="M::N" modeler="x">
+  <comment>  leading</comment>
+  <ports>
+  <port name="interface" kind="async_input" role="Telemetry">
+  <comment>xy</comment>
+  </port>
+  </ports>
+  <commands>
+  </commands>
+  <telemetry>
+  <channel id="18446744073709551615" name="Z73" data_type="U8 " high_red="1e2">
+  <comment>
+  <![CDATA[#]]>
+  </comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id="255" name="X66" data_type="I32" default="A[0]" set_opcode="-1" save_opcode="0x10000000000000000">
+  </parameter>
+  </parameters>
+  </component>

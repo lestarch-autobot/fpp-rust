@@ -1,0 +1,7 @@
+<packets p:name="pfx" name="default" namespace="a.b" size="١٢"> <import_topology>
+&amp;</import_topology> <import_topology> {}</import_topology> <packet id="4294967295" level="10" name='a.'>
+    <channel name = 'input'>
+      U32</channel>
+    <channel name="import"> <b/></channel>
+    </packet> </packets>
+<!-- e -->

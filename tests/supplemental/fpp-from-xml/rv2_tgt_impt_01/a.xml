@@ -1,0 +1,1 @@
+<assembly name="T"><import_component_type>//</import_component_type><import_topology>//</import_topology><instance name="i" type="C" namespace="M" base_id="1"/></assembly>

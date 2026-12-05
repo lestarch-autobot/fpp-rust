@@ -1,0 +1,6 @@
+<packets name="a$" namespace="a::b::c::d">
+  <import_topology>a/TTopologyAppAi.xml</import_topology>
+  <ignore>
+  <channel name="a"/>
+  </ignore>
+  </packets>

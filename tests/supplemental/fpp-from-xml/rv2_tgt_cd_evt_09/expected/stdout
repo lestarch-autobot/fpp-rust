@@ -1,0 +1,12 @@
+@ <![CDATA[a]]]>
+passive component C {
+
+  @ <![CDATA[a]]]>
+  event e(
+           a: U8 @< <![CDATA[a]]]>
+         ) \
+    severity fatal \
+    id 1 \
+    format "x"
+
+}

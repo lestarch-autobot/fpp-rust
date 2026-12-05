@@ -1,0 +1,6 @@
+<?xml version="1.0"?><packets size="1_000" namespace="packets" name="constant">
+<import_topology> <b/></import_topology>
+<ignore> <channel
+    name="/*">
+      A::B::C</channel> </ignore>
+</packets>

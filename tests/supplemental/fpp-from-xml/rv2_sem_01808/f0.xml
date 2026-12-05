@@ -1,0 +1,20 @@
+<packets namespace="&#10;" name = 'param' size="+-1">
+  <import_topology>
+    /</import_topology>
+  <ignore extra="1">
+<channel name="a."> <![CDATA[]]></channel>
+<channel name="passive">
+</channel>
+</ignore>
+  <packet
+    id='00'
+    level="-1"
+    name="a
+b"> <channel name='system'>
+      </channel> </packet>
+  <packet id="1.5" level="0X1f" name=" a ">
+<channel name="request">
+x</channel>
+</packet>
+  </packets>
+<!-- e -->

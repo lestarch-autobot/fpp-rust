@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets extra="1" namespace="constant" name='F64'>
+  <import_topology> <![CDATA[]]></import_topology>
+  <packet xmlns="urn:x" level="-1" name='id' id="１２"><channel name="import">
+      </channel>%.2f<channel
+    name="enum">
+      1.5</channel></packet>
+  <ignore></ignore>
+  <ignore><channel>-1</channel></ignore>
+  <ignore><channel>dir.xml/f</channel></ignore>
+  </packets>

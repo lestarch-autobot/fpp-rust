@@ -1,0 +1,1 @@
+<serializable name="a25" namespace="M.N"><members><member name="if" type="U32[3]"></member><member name="Z22" type="U8 " size="65535" format="%.3lf"></member><member name="with" type="type" array_size="0x00ff"></member></members></serializable>

@@ -1,0 +1,33 @@
+<component name="save" kind="queued" namespace=":">
+  <ports>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="e6" priority="007">
+  <args>
+  <arg name="at" type="F32 " pass_by="reference">
+  </arg>
+  <arg name="warning" type="::">
+  </arg>
+  <arg name="c19" type="I64" size="0x10000000000000000">
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands>
+  </commands>
+  <events>
+  <event id="+5" severity="ERROR" format_string="100% %zu">
+  <args>
+  <arg name="Y8" type="Fw::Buffer" pass_by="">
+  </arg>
+  <arg name="ref" type="Fw::String" size="5">
+  <enum name="a40">
+  </enum>
+  </arg>
+  <arg name="sync" type="U16">
+  <comment>xy<!-- c -->xy</comment>
+  </arg>
+  </args>
+  </event>
+  </events>
+  </component>

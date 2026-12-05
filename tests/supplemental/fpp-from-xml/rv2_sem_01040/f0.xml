@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name='a	b' size="007" namespace="active"><import_topology xmlns="urn:x"/><packet name="module" id="&quot;1&quot;" level="0x">
+    <channel name="string">
+<![CDATA[]]></channel>
+    <channel name='entry'> [ 1, 2 ]</channel>
+    </packet><packet level="1_000" id='inf' name=":"> <channel name="U32"/> </packet><packet level="0X1f" id
+ =
+ "0X1f" name="é"> <channel name="omit">
+      .xml</channel> </packet></packets>

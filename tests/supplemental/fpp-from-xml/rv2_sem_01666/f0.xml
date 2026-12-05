@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace="guarded" size=".5" name=":"><import_topology>a/</import_topology><ignore>
+<channel name
+ =
+ "constant" xmlns="urn:x"> %.2f</channel>
+</ignore></packets>

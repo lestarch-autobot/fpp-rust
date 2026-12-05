@@ -1,0 +1,1 @@
+<serializable name="f37" namespace="."><members><member name="priority" type="F32 " comment="&#9;x"><default>--1</default></member><member name="F32" type="ENUM" comment="x&#10;y" default="A"><enum name="1a"><item name="a-b" value="3"/></enum></member><member name="é" type="serial"></member><member name="send" type="F32 " comment="@&lt; x"></member></members></serializable>

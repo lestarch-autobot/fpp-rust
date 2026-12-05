@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets size="false" name="module" namespace="x y"> <import_topology>
+    </import_topology> <packet level='1,2' id='$(X)' name
+ =
+ "&quot;q&quot;"> <channel name='::::'>
+a.xml</channel> <channel name="x y">
+      U32</channel> <channel  name="[">//</channel> </packet> <ignore xmlns="urn:x"><channel	name="record">a/</channel></ignore> </packets>

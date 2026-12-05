@@ -1,0 +1,42 @@
+<component name="X62" kind="queued">
+  <import_port_type>a/b/PPortAi.xml</import_port_type>
+  <import_dictionary>a/b/Cmds.xml</import_dictionary>
+  <ports>
+  <port name="active" data_type="I8" kind="" full="" role="LogEvent">
+  </port>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="a92" priority="0xffffffffffffffff">
+  <comment>
+  <![CDATA[	x]]>
+  </comment>
+  <args>
+  <arg name="c70" type="F32" size="00" comment="xy">
+  </arg>
+  </args>
+  </internal_interface>
+  </internal_interfaces>
+  <commands opcode_base="9223372036854775808">
+  <command kind="async" opcode="0xFF" mnemonic="Z11">
+  <args>
+  <arg name="c22" type="U32" pass_by="reference">
+  </arg>
+  <arg name="level" type="BOOL" size="0x0">
+  <enum name="_">
+  <item name="async" value="-2147483649" comment="/* */"/>
+  <item name="Z76"/>
+  </enum>
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <events event_base="+5">
+  <event id="2" name="X98" severity="fatal" format_string="%llx %llx" throttle="x">
+  <comment>@&lt; x</comment>
+  <args>
+  <arg name="dictionary" type="::">
+  </arg>
+  </args>
+  </event>
+  </events>
+  </component>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters parameter_base="255"><parameter id="0X1f" name="b51" default="a b" save_opcode="0X1f"><comment>trailing  </comment></parameter></parameters>

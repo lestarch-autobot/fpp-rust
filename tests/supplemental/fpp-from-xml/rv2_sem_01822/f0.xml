@@ -1,0 +1,38 @@
+<!-- c -->
+<telemetry telemetry_base="1u">
+  <channel low_orange = "TRUE" update="on_change" format_string="%d" data_type="void" name="change" abbrev='٣.٥' high_yellow='0x' id="1L" high_orange="inf" high_red="0X1f" size="1.5" low_yellow="&quot;a&quot;&#13;" low_red="::" comment
+ =
+ " a 
+
+ b 
+
+">
+    <comment>
+&#x41;</comment>
+    </channel>
+  <channel low_red="1.0f" comment="&#10;" update="on_change" abbrev="0b1" high_red="1.0" format_string="\$" data_type="I32" low_orange="E::A" low_yellow='"\"' high_orange='--1' name="A::B::C" high_yellow=".5" id="0">
+<comment><?pi x?></comment>
+<enum name="set" namespace
+ =
+ "reg" comment="c">
+
+</enum>
+</channel>
+  <channel low_yellow="9" format_string='$1' size="$(X)" name="&#13;" high_yellow="1e" comment="system" high_orange="NaN" update="always" low_red='1_000' high_red
+ =
+ " 1" low_orange="0" data_type="$(X)">
+<comment> <![CDATA[x]]></comment>
+<enum name="update" comment="
+" namespace="U32">
+<item comment="
+" value="1.0f">f.xml
+</item>
+<item comment=" @&lt; x" extra="1" value="A::B" name="component">
+        10</item>
+<item name="&#xA0;x&#xA0;" value="٣.٥" comment="a
+ 
+b">
+</item>
+</enum>
+</channel>
+  </telemetry>

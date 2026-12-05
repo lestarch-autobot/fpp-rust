@@ -1,0 +1,1 @@
+<packets name="f66" size="1024"><packet name="f5" id="0x10000000000000000" level="100"><channel name="type.id"/><channel name="a"/></packet><ignore><channel name="a.b::c"/></ignore></packets>

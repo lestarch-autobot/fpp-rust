@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="b42" size=" 7">
+  <packet name="g22" id="18446744073709551615" level="">
+  <channel name="a."/>
+  <channel name="1.a"/>
+  </packet>
+  <packet name="recv" id="18446744073709551616" level="18446744073709551616">
+  <channel name=" a.b "/>
+  </packet>
+  </packets>

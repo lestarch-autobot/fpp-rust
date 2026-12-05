@@ -1,0 +1,9 @@
+<interface name="action" namespace="M::.::N">
+  <comment>@&lt; x<!-- c -->@&lt; x</comment>
+  <args>
+  <arg name="e30" type="::">
+  </arg>
+  <arg name="Z76" type="M::type" pass_by="reference">
+  </arg>
+  </args>
+  </interface>

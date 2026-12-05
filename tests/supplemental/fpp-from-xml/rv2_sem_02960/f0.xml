@@ -1,0 +1,15 @@
+<?xml version="1.0"?><packets	name='initial'	size="0x">a/b.xml<import_topology>
+    0x10</import_topology><packet level="00" id="0x10" name="a
+b">
+<channel name="group">
+      A</channel>
+<channel> 
+
+@ a
+
+</channel>
+<channel  name='..'>
+//</channel>
+</packet><ignore extra="1">
+    <channel name="interface">-1</channel>
+    </ignore></packets>

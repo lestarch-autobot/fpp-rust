@@ -1,0 +1,14 @@
+<!-- c -->
+<assembly name="a&gt;b" namespace="param" base_id="007"><comment>
+f.xml
+</comment><import_component_type>
+<![CDATA[x]]></import_component_type><instance base_id="" name="phase" namespace="&#10;" extra="1" type="U16" base_id_window
+ =
+ '-99999999999999999999'>
+/a/b/c.xml</instance><connection name="unmatched" type="">
+<target num="&quot;1&quot;" type="B_c" port="M::type" component="update">a.XML</target>
+<source num="1e" type
+ =
+ "string" port="x y" component="::::"></source>
+</connection><connection name="packet" type="::A"><source component='"x"&#10;&#10;' type="::A" num="1_000" port="command">
+10</source><target type='i32' component="get" num="1" port="initial"> x</target></connection></assembly>

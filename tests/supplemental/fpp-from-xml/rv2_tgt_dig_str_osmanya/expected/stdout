@@ -1,0 +1,4 @@
+struct S {
+  m: string size 𐒡
+  a: U8
+}

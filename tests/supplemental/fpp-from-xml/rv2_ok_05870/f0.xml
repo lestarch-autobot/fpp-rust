@@ -1,0 +1,9 @@
+<interface name="c90">
+  <comment>
+  <![CDATA[ x ]]>
+  </comment>
+  <args>
+  <arg name="f58" type="F32 " size="18446744073709551615">
+  </arg>
+  </args>
+  </interface>

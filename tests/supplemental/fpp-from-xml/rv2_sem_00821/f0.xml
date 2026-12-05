@@ -1,0 +1,13 @@
+<packets name="phase" size="0" namespace=":">
+  <import_topology xmlns="urn:x">a/</import_topology>
+  <packet name="param" level='4294967295' id='"1"'>
+    
+    </packet>
+  <ignore>
+    <channel name='interface'/>
+    <channel>
+      /</channel>
+    <channel  name="queue">
+      a.XML</channel>
+    </ignore>
+  </packets>

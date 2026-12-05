@@ -1,0 +1,5 @@
+<!-- c -->
+<packets namespace=":" size=".5" name="choice"> <import_topology>
+    <![CDATA[]]></import_topology> <packet id="inf" level="10" name='a.b'><channel name='constant'>
+0x10</channel></packet> <ignore> <channel extra="1" name="sync">
+      a.XML</channel> <channel xmlns="urn:x" name='instance'> dir.xml/f</channel> </ignore> </packets>

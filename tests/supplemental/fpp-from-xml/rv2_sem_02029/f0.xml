@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets size="00" name="reg"> <packet id="18446744073709551616" level="0b1" name='a&gt;b'> <channel name="output">
+string</channel> </packet> <ignore>
+    <channel name="base">"s"</channel>
+    <channel>
+      
+  x
+  </channel>
+    <channel name='queued'>f.xml
+</channel>
+    </ignore> </packets>

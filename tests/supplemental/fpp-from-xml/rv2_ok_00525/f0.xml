@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="a::b">
+  <args>
+  <arg name="b50" type="::" pass_by="reference">
+  </arg>
+  </args>
+  </interface>

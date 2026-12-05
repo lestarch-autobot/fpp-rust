@@ -1,0 +1,6 @@
+<packets name="é" namespace="M.N">
+  <ignore>
+  <channel name="1.a"/>
+  <channel name="a"/>
+  </ignore>
+  </packets>

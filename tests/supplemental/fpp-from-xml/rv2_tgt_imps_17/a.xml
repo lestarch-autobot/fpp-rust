@@ -1,0 +1,1 @@
+<serializable name="S"><import_serializable_type>café/日.xml</import_serializable_type><include_header>café/日.xml</include_header><import_enum_type>café/日.xml</import_enum_type><import_array_type>café/日.xml</import_array_type><members><member name="m" type="U8"/></members></serializable>

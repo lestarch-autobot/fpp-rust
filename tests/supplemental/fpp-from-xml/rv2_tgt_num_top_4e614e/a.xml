@@ -1,0 +1,1 @@
+<assembly name="T"><instance name="i" type="C" namespace="M" base_id="NaN" base_id_window="NaN"/><connection name="c"><source component="i" port="o" type="P" num="NaN"/><target component="i" port="i" type="P" num="NaN"/></connection></assembly>

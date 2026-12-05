@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="reg" serialize_type="const U8&amp;"><comment>line1
+@&lt; line2</comment><item name="X78" value="255"/></enum>

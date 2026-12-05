@@ -1,0 +1,3 @@
+array A = [0x١] U32 default [
+                              0
+                            ]

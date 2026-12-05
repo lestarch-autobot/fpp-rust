@@ -1,0 +1,53 @@
+<component name="X40" kind="passive">
+  <ports>
+  </ports>
+  <internal_interfaces>
+  <internal_interface name="1a" priority="0x10" full="hook">
+  <comment>
+x
+</comment>
+  <args>
+  <arg name="enum" type="::">
+  </arg>
+  <arg name="g46">
+  </arg>
+  <arg name="yellow" type="NATIVE_INT_TYPE" comment="x">
+  </arg>
+  </args>
+  </internal_interface>
+  <internal_interface name="Y71" priority="0xFF" full="assert">
+  </internal_interface>
+  </internal_interfaces>
+  <commands>
+  <command kind="x" opcode="0X1f" mnemonic="b84">
+  <comment>#</comment>
+  <args>
+  </args>
+  </command>
+  <command kind="x" opcode="0" mnemonic="d5" full="drop">
+  <comment>@</comment>
+  <args>
+  <arg name="_" type="char">
+  </arg>
+  <arg name="f96" type="U8 ">
+  <comment>trailing  <!-- c -->trailing  </comment>
+  </arg>
+  <arg name="a-b" type="int" pass_by="reference">
+  </arg>
+  </args>
+  </command>
+  </commands>
+  <telemetry telemetry_base="18446744073709551616">
+  <channel id="4294967295" name="a$" data_type="int" high_yellow="1E-3">
+  </channel>
+  <channel id="2" name="d49" data_type="I64" abbrev="x">
+  <comment>@ at</comment>
+  </channel>
+  </telemetry>
+  <parameters>
+  <parameter id=" 7" name="a::b" data_type="std::string" default="A::B.C" set_opcode="00" save_opcode="1024">
+  </parameter>
+  <parameter id="0xFF" name="c33" data_type="serial" default="M::type" set_opcode="007" save_opcode="-1">
+  </parameter>
+  </parameters>
+  </component>

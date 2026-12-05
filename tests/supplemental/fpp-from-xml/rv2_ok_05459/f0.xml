@@ -1,0 +1,10 @@
+<array name="$a">
+  <import_enum_type>a/EEnumAi.xml</import_enum_type>
+  <format>%I64d</format>
+  <type>::</type>
+  <default>
+  <value>010</value>
+  <value>/*c*/1</value>
+  </default>
+  <size>2</size>
+  </array>
