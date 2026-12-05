@@ -194,5 +194,50 @@ fn deep_nesting_is_a_syntax_error() {
             .to_string()
     })
     .unwrap();
-    assert_eq!(error, "Parse errors: nesting too deep, ");
+    assert!(error.ends_with("^\nerror: nesting too deep"), "{error}");
+}
+
+/// A syntax error is reported once, where `fpp-check` reports it and in its
+/// format; the errors of the recovery after it are not (review input
+/// `format/two_errors.fpp`).
+#[test]
+fn syntax_error_is_located_like_fpp_check() {
+    let text = "module M {\n  constant a = = 1\n  constant b = )\n}\n";
+    let error = format_src(text, TopEntryPoint::Module, FormatOptions::default()).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "stdin:2.16\n  constant a = = 1\n               ^\nerror: expression expected"
+    );
+}
+
+/// Columns count UTF-16 code units, as in the compiler tools.
+#[test]
+fn syntax_error_column_counts_utf16_code_units() {
+    let text = "constant t = \"\u{1f680}\" + = 1\n";
+    let error = format_src(text, TopEntryPoint::Module, FormatOptions::default()).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "stdin:1.21\n{}\n{}^\nerror: expression expected",
+            text.trim_end(),
+            " ".repeat(20)
+        )
+    );
+}
+
+/// An error at the end of the input has no source line to show.
+#[test]
+fn syntax_error_at_end_of_input() {
+    let error = format_src(
+        "module M {",
+        TopEntryPoint::Module,
+        FormatOptions::default(),
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .starts_with("stdin: end of input\nerror: "),
+        "{error}"
+    );
 }

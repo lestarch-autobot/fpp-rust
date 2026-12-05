@@ -1,5 +1,7 @@
 use clap::Parser;
-use fpp_format::{FormatOptions, PartialConfig, format_file_recursive, format_text, load_config};
+use fpp_format::{
+    FormatError, FormatOptions, PartialConfig, format_file_recursive, format_text, load_config,
+};
 use fpp_lsp_parser::TopEntryPoint;
 use std::fs;
 use std::io::{self, Read};
@@ -126,7 +128,7 @@ fn format_file_cmd(
 
     // Default: format only the named file, ignoring `include` specifiers.
     let original = fs::read_to_string(path)?;
-    let formatted = format_text(&original, entry, options)?;
+    let formatted = format_text(&original, entry, options).map_err(|error| error.in_file(path))?;
     apply_unit(path, &original, &formatted, check_only)
 }
 
@@ -164,6 +166,16 @@ fn main() {
     }
 }
 
+/// Print why `input` was not formatted: a syntax error in the format of the
+/// compiler tools (tool name, location, source line, message), anything else
+/// in one line.
+fn report(input: &str, error: &(dyn std::error::Error + 'static)) {
+    match error.downcast_ref::<FormatError>() {
+        Some(FormatError::ParseError(failure)) => eprintln!("fpp-format\n{failure}"),
+        _ => eprintln!("Error formatting {input}: {error}"),
+    }
+}
+
 fn run() {
     let args = Args::parse();
 
@@ -178,7 +190,7 @@ fn run() {
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let options = args.resolve_options(&cwd);
         if let Err(err) = format_stdin(args.check, entry, options) {
-            eprintln!("Error formatting stdin: {}", err);
+            report("stdin", err.as_ref());
             process::exit(1);
         }
         return;
@@ -198,7 +210,7 @@ fn run() {
                 }
             }
             Err(err) => {
-                eprintln!("Error formatting {}: {}", file.display(), err);
+                report(&file.display().to_string(), err.as_ref());
                 all_formatted = false;
             }
         }

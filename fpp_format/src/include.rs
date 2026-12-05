@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 use fpp_lsp_parser::{SyntaxKind::*, SyntaxNode, TopEntryPoint, parse};
 
-use crate::{FormatError, FormatOptions, Formatter, restore_line_endings};
+use crate::{FormatError, FormatOptions, Formatter, SyntaxFailure, restore_line_endings};
 
 /// A single file processed by [`format_file_recursive`].
 #[derive(Debug)]
@@ -87,9 +87,8 @@ fn format_recursive_inner(
 
     let original = std::fs::read_to_string(path)?;
     let parse = parse(&original, entry);
-    let errors = parse.errors();
-    if !errors.is_empty() {
-        return Err(FormatError::ParseError(errors));
+    if let Some(failure) = SyntaxFailure::first(&original, &parse.errors()) {
+        return Err(FormatError::ParseError(failure).in_file(path));
     }
     let root = parse.syntax_node();
     let formatted = restore_line_endings(&original, Formatter::new(options.clone()).format(&root));
