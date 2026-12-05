@@ -160,7 +160,11 @@ that prints the same).
 - **Unimplemented means an error.** Return `ToolError::NotImplemented`; never
   succeed without doing the work.
 - Small focused modules, doc comments on public items, no dead code, no
-  `unsafe`, tests next to the code (`#[cfg(test)]`).
+  `unsafe`, tests next to the code (`#[cfg(test)]`). The one exception to "no
+  `unsafe`" is `fpp_python` (`noderef.rs`, `ir_core.rs`): a Python object
+  holds a pointer into the immutable AST that it keeps alive, which PyO3
+  cannot express as a borrow. Each use there has a `SAFETY` comment; do not
+  add `unsafe` anywhere else.
 - Stay inside the files of your unit (ownership map in ARCHITECTURE.md). A
   change to a shared file goes in a small PR of its own.
 - Synchronize with fpp-tools by merging (`scripts/sync-fpp-tools.sh`), and land

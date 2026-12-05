@@ -1606,24 +1606,23 @@ pub fn completion_items_for_qual_ident(
         })
         .unwrap_or(vec![]);
 
-    if tokens.is_empty() {
+    // The final token before the cursor names the scope to complete in
+    let Some(last_token) = tokens.last() else {
         let in_param_list = in_template_param_list(&qual_ident);
-        completion_items_in_name_group(state, cursor_pos, ng, uri, in_param_list)
-    } else {
-        // Get the final token before the cursor to look it up in the AST
-        let last_token_pos = tokens.last().unwrap().text_range().start().into();
+        return completion_items_in_name_group(state, cursor_pos, ng, uri, in_param_list);
+    };
+    let last_token_pos = last_token.text_range().start().into();
 
-        // Look up the symbol before the cursor
-        symbol_at_position(state, uri, last_token_pos)
-            .and_then(|(_, symbol)| state.analysis.symbol_scope_map.get(&symbol))
-            .map(|scope| {
-                // Get all symbols under this symbol's scope in the proper
-                // name group
-                scope
-                    .get_group(ng)
-                    .iter()
-                    .map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
-                    .collect()
-            })
-    }
+    // Look up the symbol before the cursor
+    symbol_at_position(state, uri, last_token_pos)
+        .and_then(|(_, symbol)| state.analysis.symbol_scope_map.get(&symbol))
+        .map(|scope| {
+            // Get all symbols under this symbol's scope in the proper
+            // name group
+            scope
+                .get_group(ng)
+                .iter()
+                .map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
+                .collect()
+        })
 }

@@ -1,8 +1,6 @@
 use crate::lsp::capabilities::PositionEncoding;
 use fpp_core::{DiagnosticData, DiagnosticEmitter};
-use lsp_types::{
-    Diagnostic, DiagnosticRelatedInformation, DiagnosticSeverity, Location, Range, Uri,
-};
+use lsp_types::{Diagnostic, DiagnosticRelatedInformation, DiagnosticSeverity, Location, Uri};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
     str::FromStr,
@@ -97,10 +95,17 @@ impl LspDiagnosticsEmitter {
     }
 }
 
-fn span_data_to_range(span: &fpp_core::SpanData, encoding: PositionEncoding) -> Range {
-    let file = span.file.upgrade().unwrap();
+/// The location of a span. `None` if its file has been dropped from the
+/// compiler context (it was deleted while the analysis ran) or has a name
+/// that is not a URI: there is then no document to show a diagnostic in.
+fn span_data_to_location(
+    span: &fpp_core::SpanData,
+    encoding: PositionEncoding,
+) -> Option<Location> {
+    let file = span.file.upgrade()?;
     let end = span.start + span.length;
-    crate::lsp::utils::range(&file.lines, encoding, span.start.into(), end.into())
+    let range = crate::lsp::utils::range(&file.lines, encoding, span.start.into(), end.into());
+    Some(Location::new(Uri::from_str(&file.uri).ok()?, range))
 }
 
 /// The chain of template expansion specifiers that copied `span` here, as
@@ -117,13 +122,9 @@ fn expansion_related_information(
     let mut current = span.expand_span.clone();
     std::iter::from_fn(move || {
         let expand = current.take()?;
-        let file = expand.file.upgrade().unwrap();
         current = expand.expand_span.clone();
         Some(DiagnosticRelatedInformation {
-            location: Location::new(
-                Uri::from_str(&file.uri).unwrap(),
-                span_data_to_range(&expand, encoding),
-            ),
+            location: span_data_to_location(&expand, encoding)?,
             // The location carries the file and position that the command line
             // renderer prints after this phrase.
             message: "expanded at".to_string(),
@@ -144,9 +145,12 @@ fn diagnostic_level_to_severity(level: fpp_core::Level) -> DiagnosticSeverity {
 impl DiagnosticEmitter for LspDiagnosticsEmitter {
     fn emit(&mut self, diagnostic: DiagnosticData) {
         let encoding = self.1;
-        let file = diagnostic.span.file.upgrade().unwrap();
-        let uri = Uri::from_str(&file.uri).unwrap();
-        let range = span_data_to_range(&diagnostic.span, encoding);
+        let (Some(file), Some(Location { uri, range })) = (
+            diagnostic.span.file.upgrade(),
+            span_data_to_location(&diagnostic.span, encoding),
+        ) else {
+            return;
+        };
 
         let uri_c = uri.clone();
         let expansions = expansion_related_information(&diagnostic.span, encoding);
@@ -156,19 +160,16 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                 .into_iter()
                 // Text of the reference format: an editor note says the same
                 .filter(|sub| sub.kind != fpp_core::DiagnosticMessageKind::ReferenceLine)
-                .map(|sub| {
+                .filter_map(|sub| {
                     let location = match sub.span {
                         None => Location::new(uri_c.clone(), range),
-                        Some(span) => Location::new(
-                            Uri::from_str(&span.file.upgrade().unwrap().uri).unwrap(),
-                            span_data_to_range(&span, encoding),
-                        ),
+                        Some(span) => span_data_to_location(&span, encoding)?,
                     };
 
-                    DiagnosticRelatedInformation {
+                    Some(DiagnosticRelatedInformation {
                         location,
                         message: sub.message,
-                    }
+                    })
                 })
                 .chain(expansions)
                 .collect(),

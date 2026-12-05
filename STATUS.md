@@ -575,14 +575,17 @@ takes 7 ms. Not optimized: F Prime XML files are a few kilobytes.
   Code extension in a headless VS Code.
 - Diagnostics are compared one error at a time: `fpp-check` stops at the first
   error, the server also reports the errors that follow from it.
-- Conventions these crates do not meet (external review of unit F, finding
-  11), kept as they are so that `scripts/sync-fpp-tools.sh` keeps merging
-  fpp-tools without conflicts:
+- Conventions these crates do not meet (external reviews of unit F):
   - `fpp_python` has `unsafe` in `noderef.rs` and `ir_core.rs`: a Python
     object holds a type-erased pointer into the immutable AST that it keeps
-    alive, which PyO3 cannot express with a borrowed reference.
-  - `fpp_lsp_server/src/handlers.rs`, `fpp_lsp_server/src/util.rs` and
-    `fpp_python_macros/src/sem_bindings.rs` are longer than a focused module.
+    alive, which PyO3 cannot express with a borrowed reference. `AGENTS.md`
+    names this as the one exception to "no `unsafe`".
+  - `fpp_lsp_server/src/util.rs` and the generators of the Python bindings
+    (`fpp_python_macros/src/sem_bindings.rs`, `ast_bindings.rs`,
+    `fpp_python_bindgen/src/sem.rs`) are longer than a focused module; they
+    are kept as in fpp-tools so that `scripts/sync-fpp-tools.sh` keeps
+    merging. The handlers of the language server are split by request family
+    (`fpp_lsp_server/src/handlers/`).
   - The language server has no rename request.
 - A frame that is not JSON ends the language server with status 1 and the
   parse error on standard error (test `connection_ends_without_shutdown`):

@@ -422,7 +422,12 @@ impl GlobalState {
                 }
             }
             Task::Reprocess(source_file) => {
-                let old_cache = self.cache.remove(&source_file).unwrap();
+                // A file that was deleted since the task was queued has no
+                // cache entry: there is nothing to process again.
+                let Some(old_cache) = self.cache.remove(&source_file) else {
+                    tracing::warn!(source_file = ?source_file, "file to reprocess is not cached");
+                    return;
+                };
                 self.diagnostics
                     .cleanup_garbage_collection(&old_cache.diagnostics);
 

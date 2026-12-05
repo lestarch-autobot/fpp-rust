@@ -375,7 +375,7 @@ impl<'ast> SemanticUses<'ast> {
     fn node_range(&self, node: &fpp_core::Node) -> Option<TextRange> {
         let span = self.context.context.node_get_span(node);
         let span_data = self.context.context.span_get(&span);
-        let src_file_handle = span_data.file.upgrade().unwrap().handle;
+        let src_file_handle = span_data.file.upgrade()?.handle;
 
         if src_file_handle == self.source_file.handle {
             Some(TextRange::new(
@@ -576,10 +576,12 @@ pub(crate) fn compute(
     );
     parse.visit(&mut state, &SemanticTokenVisitor {});
 
-    if let Some(source_file) = source_file {
-        let parent_file = global_state.parent_file(source_file);
-        let cache = global_state.cache.get(&parent_file).unwrap();
-
+    // A file that has not been analyzed yet has syntactic tokens only
+    if let Some(source_file) = source_file
+        && let Some(cache) = global_state
+            .cache
+            .get(&global_state.parent_file(source_file))
+    {
         let _ = SemanticUses {
             source_file: global_state.context.file_get(&source_file),
             context: global_state,
