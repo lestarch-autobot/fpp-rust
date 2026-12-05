@@ -1,0 +1,1 @@
+-p $PWD f1.fpp f0.fpp prelude.fpp f3.fpp f2.fpp

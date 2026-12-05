@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/a.fpp:27.2
+ sync input port pBBBB: P
+ ^
+error: duplicate port instance pBBBB
+previous instance is here:
+[ local path prefix ]/a.fpp:19.2
+ sync input port pBBBB: P
+ ^
+previous instance imported from here
+[ local path prefix ]/a.fpp:26.2
+ import I
+ ^

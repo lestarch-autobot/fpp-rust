@@ -6,11 +6,13 @@ use crate::Analysis;
 use crate::analyzers::analyzer::Analyzer;
 use crate::analyzers::basic_use_analyzer::{BasicUseAnalyzer, UseAnalysisPass};
 use crate::semantics::QualifiedName;
+use crate::semantics::scala_hash::location_specifier_key_scala_hash;
 use fpp_ast::{
     DefModuleTemplate, DefTopology, Expr, Node, QualIdent, SpecLoc, SpecLocKind, TemplateArg,
     TemplateArgKind, TypeName, Visitable, Visitor, Walkable,
 };
 use fpp_core::{Error, FileReader, SourceFile, Spanned};
+use fpp_scala::collections::collection_order;
 use std::cell::Cell;
 use std::ops::ControlFlow;
 
@@ -58,13 +60,17 @@ impl<'ast, R: FileReader> Visitor<'ast> for AddDependencies<'_, R> {
             // This is the first deployment visited. Add the dependencies of
             // the dictionary specifiers seen so far.
             a.include_dictionary_deps = true;
-            let mut dictionary_spec_locs: Vec<_> = a
-                .location_specifier_map
-                .values()
-                .filter(|spec| spec.is_dictionary_def)
-                .cloned()
-                .collect();
-            dictionary_spec_locs.sort_by_key(|spec| get_file(spec));
+            // The values of `locationSpecifierMap` in the order of the
+            // map (AddDependencies.scala:44-45): the first file that cannot
+            // be parsed is the error
+            let entries = a.location_specifier_map.iter().collect();
+            let dictionary_spec_locs: Vec<_> = collection_order(entries, |((kind, name), _)| {
+                location_specifier_key_scala_hash(kind, name)
+            })
+            .into_iter()
+            .map(|(_, spec)| spec.clone())
+            .filter(|spec| spec.is_dictionary_def)
+            .collect();
             for spec in dictionary_spec_locs {
                 self.add_dependencies(a, &spec)?;
             }

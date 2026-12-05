@@ -443,7 +443,28 @@ Open:
   review of unit S observed the native binary of `fprime-fpp` 3.4.0 change
   it from run to run (not re-measured here). There is no order to match: fpp-rust reports a member of the set the
   reference chooses from (`fpp/tests/identity_hash_order.rs`), and equals
-  the reference up to four elements and on every valid model.
+  the reference up to four elements and on every valid model. The class is
+  an error chosen by iterating a set of values that hold a `Location`; it
+  shows in every tool that runs the analysis of topologies (`fpp-check`,
+  `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-layout`), not in one tool: with the
+  pattern `time connections instance clock { c0, ..., c16 }` over instances
+  without a time get port, the reference names one instance and fpp-rust
+  another (inputs `adv3/pt_*` of the fifth review of unit S).
+- **A signal type can appear twice in `SignalTypeUnion`** (matched; a bug of
+  the reference, whose output does not compile). The reference collects the
+  signal types of the state machines of a component in a `Set[Type]`
+  (`ComponentInternalStateMachines.scala:630`). Two signals typed by two
+  aliases of one struct give two unequal `Type` values when a member type
+  is defined in another file and was read before and after its definition
+  was finalized; `fpp-to-cpp` then writes the member `size_of_<name>` twice
+  (`fpp-to-cpp/rev5s_cism658_*`).
+- **The default value of a struct type is a tree, not a shared graph**
+  (open, unit B: `fpp_analysis/src/semantics/types.rs` `Type::default_value`
+  and the `AnonStructValue` of `value.rs`). A chain of 24 struct types, each
+  with two members of the previous one, is valid and needs 2^24 member
+  values: `fpp-check` aborts for lack of memory where the reference takes
+  4 s and 139 MB (input `adv/perf_dag/valid.fpp` of the fifth review of unit
+  S). Array defaults already share their element (`AnonArrayValue::repeated`).
 - **Node identifiers of an input with a syntax error are not compared**
   (waiver). The two parsers do not abandon a failed parse at the same point,
   so the number of identifiers allocated before the error differs (on the

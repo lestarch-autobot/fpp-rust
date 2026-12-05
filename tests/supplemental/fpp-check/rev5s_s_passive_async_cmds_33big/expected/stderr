@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:38.2
+ async command plam98 opcode 2147483648
+ ^
+error: duplicate opcode value (2147483648 dec, 80000000 hex)
+previous occurrence is here:
+[ local path prefix ]/a.fpp:32.2
+ async command prho84 opcode 2147483648
+ ^

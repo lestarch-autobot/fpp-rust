@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:23.2
+ async input port ppi35: P
+ ^
+error: passive component may not have async input

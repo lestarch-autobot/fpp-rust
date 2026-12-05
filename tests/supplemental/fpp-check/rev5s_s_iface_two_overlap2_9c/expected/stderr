@@ -1,0 +1,22 @@
+fpp-check
+[ local path prefix ]/a.fpp:42.2
+ import J
+ ^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/a.fpp:36.2
+ sync input port pxi61: P
+ ^
+error: duplicate port instance pxi61
+port imported from here
+[ local path prefix ]/a.fpp:42.2
+ import J
+ ^
+previous instance is here:
+[ local path prefix ]/a.fpp:21.2
+ sync input port pxi61: P
+ ^
+previous instance imported from here
+[ local path prefix ]/a.fpp:41.2
+ import I
+ ^

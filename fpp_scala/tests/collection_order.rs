@@ -34,7 +34,7 @@ fn union_order(ops: &[&str]) -> Vec<u32> {
     set.into_ordered()
 }
 
-/// The order of the concatenation of two maps with disjoint keys, each grown
+/// The order of the concatenation of maps with disjoint keys, each grown
 /// and filtered: [`Collection`]
 fn concat_order(ops: &[&str]) -> Vec<u32> {
     let side = |ops: &[&str]| {
@@ -55,7 +55,9 @@ fn concat_order(ops: &[&str]) -> Vec<u32> {
     };
     let mut sides = ops.split(|op| *op == "|");
     let mut map = side(sides.next().unwrap());
-    map.concat_map(side(sides.next().unwrap()));
+    for right in sides {
+        map.concat_map(side(right));
+    }
     map.into_ordered()
 }
 

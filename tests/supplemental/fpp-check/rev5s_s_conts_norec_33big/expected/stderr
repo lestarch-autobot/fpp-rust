@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:42.2
+ product container pzeta87 id 9223372036854775797
+ ^
+error: component that specifies containers must specify at least one record

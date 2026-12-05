@@ -1,0 +1,5 @@
+fpp-depend
+[ local path prefix ]/bad_c394.fpp:1.28
+dictionary constant c394 = @c394
+                           ^
+error: expression expected

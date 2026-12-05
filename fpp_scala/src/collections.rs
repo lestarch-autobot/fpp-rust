@@ -120,6 +120,12 @@ impl<T: PartialEq> Collection<T> {
     /// Add the keys of the map `other`, none of which is a key of this map:
     /// `++` or `concat` (`Map.scala`, `HashMap.scala`)
     pub fn concat_map(&mut self, other: Collection<T>) {
+        // An empty map gives the other map as it is, with its history
+        // (`EmptyMap.concat`; `HashMap.concat` of two hashed maps)
+        if self.elements.is_empty() && (!self.hashed || other.hashed) {
+            *self = other;
+            return;
+        }
         self.concat(other, true);
     }
 
@@ -303,12 +309,18 @@ mod tests {
     #[test]
     fn every_mutation_keeps_the_index() {
         type Mutation = fn(&mut Collection<u32>, u32);
-        let mutations: [Mutation; 5] = [
+        let mutations: [Mutation; 6] = [
             |c, _| c.insert(1000, 3),
             |c, _| c.filter(|element| element % 3 != 0),
             |c, _| c.filter(|_| false),
             |c, size| c.concat_set(collection(2, size)),
             |c, size| c.concat_map(collection(500, size)),
+            |c, size| {
+                let mut left = Collection::new();
+                left.concat_map(std::mem::take(c));
+                left.concat_map(collection(700, size));
+                *c = left;
+            },
         ];
         for size in [0, 3, 4, 5, 40] {
             for first in mutations {

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:4.27
+array A = [3] U32 default c
+                          ^
+error: cannot convert [4] { m7: Integer, m17: Integer, m39: Integer, m8: Integer, m18: Integer, m1: Integer, m0: Integer, m14: Integer, BBAaAa: Integer, m33: Integer, m9: Integer, m36: Integer, m30: Integer, m27: Integer, m5: Integer } to array A

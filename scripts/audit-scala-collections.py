@@ -13,10 +13,16 @@ is printed and the exit status is 1: it needs a look at the reference, the
 handling in fpp-rust if the order reaches output, and a row. A row covers
 the lines it names and no others.
 
-`--static` is the completeness check. It disassembles the classes of the
-reference jar (`javap`, any JDK) and lists each call of a method of an
-immutable `Set`/`Map` interface or class, by the static type of the receiver.
-It takes seconds, needs no input, and runs in CI.
+`--static` disassembles the classes of the reference jar (`javap`, any JDK)
+and lists each call of a method of a `Set`/`Map` interface or class, or of a
+type of the Scala library wide enough to hold one (`Iterable`,
+`IterableOnce`, `Iterator`, a view), by the static type of the receiver. A
+call on a wide type whose receiver is a sequence is listed with the reason
+in scripts/scala-audit/sequences.txt, and a line of that file that names no
+such call fails the run. It takes seconds, needs no input, and runs in CI.
+It is not a proof of completeness: it does not follow a hashed collection
+that was copied into a `List` and iterated later, and it does not list
+`exists`, `forall`, `toSet`, `toMap` and the other operations of ORDER_FREE.
 
 Without `--static` the reference tools run under the Java agent
 scripts/scala-audit/IterTrace.java on every supplemental test and on every
@@ -28,7 +34,8 @@ and tells which lines were never reached with a hashed receiver (five or
 more elements): on those the corpus cannot show a difference of order, and
 they are printed as `small only`. `--every N` runs one job in N (CI runs a
 sample so that the script keeps working); `--trace DIR` reads the traces
-that an earlier run kept with `--keep DIR`.
+that an earlier run kept with `--keep DIR`; `--record` writes the counts and
+the `small only` list of a full run to docs/SCALA-COLLECTIONS-RUN.txt.
 
 The trace needs a JDK >= 25 (`java.lang.classfile`): FPP_REF_JAVA, JAVA_HOME
 or PATH. A full run takes about an hour on eight cores: run it after moving
@@ -52,6 +59,7 @@ REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/
 AGENT_SOURCE = ROOT / "scripts/scala-audit/IterTrace.java"
 AGENT_DIR = ROOT / "target/scala-audit"
 DOCUMENT = ROOT / "docs/SCALA-COLLECTIONS.md"
+RECORD = ROOT / "docs/SCALA-COLLECTIONS-RUN.txt"
 
 # Tools and options run on each file of the reference test tree
 CORPUS_TOOLS = [
@@ -63,6 +71,11 @@ CORPUS_TOOLS = [
     ("fpp-to-layout", ["-d", "{out}"]),
     ("fpp-depend", []),
     ("fpp-locate-defs", []),
+    ("fpp-locate-uses", []),
+    ("fpp-syntax", ["-a", "-i"]),
+    ("fpp-to-fpp", []),
+    ("fpp-filenames", []),
+    ("fpp-filenames", ["-t"]),
 ]
 
 # Operations whose result does not depend on the order of the collection. A
@@ -75,24 +88,38 @@ ORDER_FREE = re.compile(
     r"|withDefault|withDefaultValue|default|toString|<init>)$"
 )
 
-# The receivers of the static enumeration: the unsorted immutable sets and
-# maps and their views. `TreeMap`/`TreeSet` iterate in sorted order.
+# The receivers of the static enumeration: the unsorted sets and maps and
+# their views, and the types of the Scala library wide enough to hold one
+# (a value declared `Iterable` may be a `Set`). `TreeMap`/`TreeSet` iterate
+# in sorted order; `List`, `Seq` and `Vector` receivers are sequences.
 STATIC_OWNER = re.compile(
-    r"^scala/collection/(immutable/)?(Set|Map|HashSet|HashMap|SetOps|MapOps|MapView|ListMap"
-    r"|ListSet|Set\$Set\d|Map\$Map\d)$"
+    r"^(scala/collection/(immutable/)?(Set|Map|HashSet|HashMap|SetOps|MapOps|MapView|ListMap"
+    r"|ListSet|Set\$Set\d|Map\$Map\d|IterableOnceOps|IterableOps|Iterable"
+    r"|StrictOptimizedIterableOps|IterableOnce|Iterator|View|WithFilter|MapOps\$WithFilter"
+    r"|IterableOps\$WithFilter)|scala/collection/mutable/(HashMap|HashSet|Map|Set|LinkedHashMap)"
+    r"|java/util/.*(Map|Set))$"
 )
+
+# The calls of the static enumeration whose receiver has a wide type and is
+# a sequence: one `File.scala:line reason` per line
+SEQUENCES = ROOT / "scripts/scala-audit/sequences.txt"
 
 # The classes of the trace that hold five or more elements
 HASHED = re.compile(r"^Hash(Set|Map)\.")
 
 
 def java_tool(name):
-    """The path of a JDK tool: FPP_REF_JAVA, then JAVA_HOME, then PATH"""
+    """The path of a tool of the JDK that runs the reference: FPP_REF_JAVA,
+    then JAVA_HOME, then the JDK of the `java` on PATH"""
     java = os.environ.get("FPP_REF_JAVA")
     if java:
         return str(pathlib.Path(java).with_name(name))
     home = os.environ.get("JAVA_HOME")
-    return str(pathlib.Path(home) / "bin" / name) if home else name
+    if home:
+        return str(pathlib.Path(home) / "bin" / name)
+    java = shutil.which("java")
+    sibling = pathlib.Path(java).resolve().with_name(name) if java else None
+    return str(sibling) if sibling and sibling.exists() else name
 
 
 def build_agent():
@@ -164,6 +191,19 @@ def run_reference(trace, every, workers):
         sys.exit("some runs of the reference failed to start or timed out")
 
 
+def sequences():
+    """The lines listed as sequences: {(file, line)}; each needs a reason"""
+    listed = set()
+    for line in SEQUENCES.read_text().splitlines():
+        if line and not line.startswith("#"):
+            site, _, reason = line.partition(" ")
+            if not reason.strip():
+                sys.exit(f"{SEQUENCES}: no reason for {site}")
+            file, number = site.split(":")
+            listed.add((file, int(number)))
+    return listed
+
+
 def covered_lines():
     """The lines that the rows of the document name: {(file, line)}"""
     covered = set()
@@ -226,14 +266,18 @@ def static_sites():
     return sites
 
 
-def report(sites):
-    """Print the sites without a row and return their number"""
+def report(sites, listed=frozenset()):
+    """Print the sites without a row and the stale lines of `listed`, the
+    sites accounted for otherwise; return the number of both"""
     covered = covered_lines()
-    missing = sorted(site for site in sites if site not in covered)
+    missing = sorted(site for site in sites if site not in covered and site not in listed)
     for file, line in missing:
         print(f"{file}:{line} {' '.join(sorted(sites[file, line]))}")
-    print(f"{len(sites)} sites, {len(missing)} without a row")
-    return len(missing)
+    stale = sorted(site for site in listed if site not in sites or site in covered)
+    for file, line in stale:
+        print(f"{SEQUENCES.name}: {file}:{line} is not a call without a row")
+    print(f"{len(sites)} sites, {len(listed) - len(stale)} sequences, {len(missing)} without a row")
+    return len(missing) + len(stale)
 
 
 def main():
@@ -243,21 +287,34 @@ def main():
     parser.add_argument("--every", type=int, default=1, help="run one job in N")
     parser.add_argument("--keep", type=pathlib.Path, help="keep the trace files in this directory")
     parser.add_argument("--trace", type=pathlib.Path, help="read the trace files of this directory")
+    parser.add_argument(
+        "--record", action="store_true", help=f"write the result of a full run to {RECORD.name}"
+    )
     args = parser.parse_args()
     if args.static:
         sites = static_sites()
-        sys.exit(1 if report(sites) or not sites else 0)
+        sys.exit(1 if report(sites, sequences()) or not sites else 0)
     with tempfile.TemporaryDirectory() as scratch:
         trace = args.trace or args.keep or pathlib.Path(scratch)
         if not args.trace:
             trace.mkdir(parents=True, exist_ok=True)
             run_reference(trace, args.every, args.jobs)
         sites = traced_sites(trace)
+    small = []
     for (file, line), operations in sorted(sites.items()):
         receivers = set().union(*operations.values())
         if not any(HASHED.match(receiver) for receiver in receivers):
-            print(f"small only: {file}:{line} {' '.join(sorted(operations))}")
-    sys.exit(1 if report(sites) or not sites else 0)
+            small.append(f"small only: {file}:{line} {' '.join(sorted(operations))}")
+    print("\n".join(small))
+    missing = report(sites)
+    if args.record:
+        if args.every != 1:
+            sys.exit("--record needs a full run")
+        commit = (REFERENCE_BIN / "REFERENCE_COMMIT").read_text().strip()
+        header = f"# scripts/audit-scala-collections.py --record, reference {commit}\n"
+        counts = f"{len(sites)} sites, {missing} without a row\n"
+        RECORD.write_text(header + counts + "".join(line + "\n" for line in small))
+    sys.exit(1 if missing or not sites else 0)
 
 
 if __name__ == "__main__":

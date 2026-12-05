@@ -1,0 +1,10 @@
+locate dictionary constant M.c702 at "bad_c702.fpp"
+locate dictionary constant c805 at "bad_c805.fpp"
+locate dictionary type M.c784 at "bad_c784.fpp"
+locate dictionary constant c901 at "bad_c901.fpp"
+locate dictionary constant M.c926 at "bad_c926.fpp"
+locate dictionary type M.N.c154 at "bad_c154.fpp"
+locate dictionary type M.c266 at "bad_c266.fpp"
+locate dictionary constant c690 at "bad_c690.fpp"
+locate dictionary type M.N.c650 at "bad_c650.fpp"
+deployment topology T {}

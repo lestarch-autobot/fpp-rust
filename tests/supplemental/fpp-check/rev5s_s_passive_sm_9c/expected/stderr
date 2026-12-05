@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:22.2
+ state machine instance pxi61: S
+ ^
+error: passive component may not have a state machine instance

@@ -36,7 +36,7 @@ collection does not reach the output.
 | `CheckComponentInstanceDefs.scala:47` | `componentInstanceMap.values` (grow-only) | `check_component_instance_defs.rs` | `collection_order` |
 | `CheckInterfaceDefs.scala:27` | `importMap` (grow-only) | `interface.rs` | `collection_order` |
 | `CheckFrameworkConstantValues.scala:10` | `constantMap` (grow-only) | `check_framework_constant_values.rs` | `collection_order` |
-| `CheckTemplateInterfaceArgs.scala:11`, `:13-14` | `templateExpansionMap`, `params.values` (grow-only) | `check_template_interface_args.rs` | `collection_order`, `params_in_map_order` |
+| `CheckTemplateInterfaceArgs.scala:11`, `:13-14`, `:16` | `templateExpansionMap`, `params.values` (grow-only) | `check_template_interface_args.rs` | `collection_order`, `params_in_map_order` |
 | `TemplateExpandAnalyzer.scala:40`, `CheckUses.scala:238` | `params.values` (grow-only) | `template_expansion.rs` | `param_indices_in_map_order` |
 | `EnterTemplateExpansionSymbols.scala:191-193` | scope maps (grow-only) | `enter_template_expansion_symbols.rs` | `collection_order`, `string_map_values` |
 | `BasicUseAnalyzer.scala:293-303` | `getImpliedUses`: `Set[ImpliedUse]` (grow-only) | `int_values.rs`, implied uses | `collection_order` |
@@ -49,7 +49,7 @@ collection does not reach the output.
 | `ResolvePartiallyNumbered.scala:23`, `:40` | `connectionMap`, `portMap` (grow-only) | `resolve_partially_numbered.rs` | `string_map_values` |
 | `ResolvePartiallyNumbered.scala:78` | `patternMap.values` (grow-only) | `resolve_partially_numbered.rs` | `collection_order` |
 | `ResolvePartiallyNumbered.scala:140-148` | `localConnectionMap` folded into new maps | `resolve_partially_numbered.rs` | the result is a map of at most four graphs in the same order, or a hashed one; connections go to `TreeSet`s |
-| `PatternResolver.scala:54` | `portMap.values.filter` (grow-only) | `pattern_resolver.rs` | `string_map_values` |
+| `PatternResolver.scala:54`, `:144`, `:147` | `portMap.values.filter` (grow-only), the ports found and their names in the "ambiguous" error | `pattern_resolver.rs` | `string_map_values` |
 | `PatternResolver.scala:40`, `:76`, `ResolvePartiallyNumbered.scala:57` | `ConnectionPattern.targets` (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md) |
 | `MatchedPortNumbering.scala:207` | `unmatchedConnectionSet` (identity hash) | `matched_port_numbering.rs` | not deterministic (STATUS.md) |
 | `MatchedPortNumbering.scala:213`, `ResolveUnconnectedPorts.scala:12`, `GeneralPortNumbering.scala:48`, `ResolvePartiallyNumbered.scala:79`, `DictionaryEntries.scala:48`, `DictionaryUsedSymbols.scala:17` | `componentInstanceMap.keys`: a `TreeMap` behind a `Map` type | `Topology::component_instance_map` | sorted (`BTreeMap`) |
@@ -71,7 +71,7 @@ collection does not reach the output.
 | `Component.scala:79` | `map.keys.max` | `component.rs` | a maximum |
 | `DictionaryEntries.scala:46` | specifier map of a component folded into an entry map (grow-only) | `dictionary` entries | the entry maps are sorted by identifier where written; `collection_order` among equal names (`TlmPacketSetCppWriter.scala:37`) |
 | `DictionaryUsedSymbols.scala:13-20`, `:53-60`, `:68-69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (STATUS.md) |
-| `PatternResolver.scala:71`, `ResolvePartiallyNumbered.scala:85` | targets of a pattern and the connections made from them (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md); the connections go to `TreeSet`s |
+| `PatternResolver.scala:70`, `:71`, `ResolvePartiallyNumbered.scala:85` | targets of a pattern and the connections made from them (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md); the connections go to `TreeSet`s |
 | `Lexer.scala:139` | `keywords.keys` to a set | `fpp_lexer` | lookup |
 | `Type.scala:668` | members summed | `serialized_size.rs` | a sum |
 | `TlmPacketSet.scala:50` | `getUsedIdSet` | `tlm_packet_set.rs` | lookup |
@@ -80,7 +80,8 @@ collection does not reach the output.
 | `Dictionary.scala:30` | `tlmChannelEntryMap` folded into the reverse map | `dictionary.rs` | lookup |
 | `Analysis.scala:632` | `checkDictionaryNames(dictionary.toList)`: the command, event, channel, parameter, record, container and packet maps (grow-only) | `checks.rs` `check_dictionary_names` | `big_int_map_values` (`IdMap::values_in_order`) |
 | `UsedSymbols.scala:132-134` | `usedSymbolSet.flatMap` | `used_symbols.rs` | the consumers sort or reorder the set (below) |
-| `AddDependencies.scala:44`, `ComputeDependencies.scala:29` | `locationSpecifierMap.values`, `dependencyFileSet.diff` | `fpp_analysis` dependencies | the files go to sets that `fpp-depend` sorts |
+| `AddDependencies.scala:44`, `:45` | `locationSpecifierMap.values` (grow-only), folded with `addDependencies`: the first dependency file that does not parse is the error | `add_dependencies.rs` `visit_def_topology` | `collection_order` by `location_specifier_key_scala_hash` |
+| `ComputeDependencies.scala:29` | `dependencyFileSet.diff` | `fpp_analysis` dependencies | the files go to sets that `fpp-depend` sorts |
 | `AddStateEnums.scala:63`, `:114-115` | `aNames`: `Set` of annotated names | `add_state_enums.rs` | sorted by name; two equal names are an error located at the state machine either way |
 | `GenericScope.scala:34-35` | scope shown as text | none | not printed by any tool |
 
@@ -102,7 +103,8 @@ collection does not reach the output.
 | `TopComponentIncludes.scala:15`, `TopTlmPacketIncludes.scala:15`, `CppWriterState.scala:191-212`, `AliasCppWriter.scala:59` | include paths from maps and from `usedSymbolSet` | `fpp_cpp_writer` includes | sorted by the writer of each file |
 | `ComputeCppFiles.scala:142-144`, `:150` | `templateMap` (five patterns) folded over a file name | `compute_cpp_files.rs` `is_template`, `convert_template_to_actual` | order-independent: each pattern is anchored at the end of the name, three replace a match by itself and the other two cannot produce a match of another |
 | `TopHelperFns.scala:58` | `fnNames: Set[String]` | `fpp_cpp_writer/src/topology` | lookup |
-| `StateMachineCppWriterUtils.scala:36`, `ComponentInternalStateMachines.scala:630` | leaf states, signal types | `fpp_cpp_writer` state machines | sorted |
+| `StateMachineCppWriterUtils.scala:36` | leaf states | `fpp_cpp_writer` state machines | sorted |
+| `ComponentInternalStateMachines.scala:630`, `:658` | `Set[Type]` of the signal types, sorted by name where written | `internal_state_machines.rs` `signal_types_and_string_size` | sorted by name; the set is one of `Type` values, not of names: two readings of one definition that differ (a member type read before and after its definition was finalized, in another file) are two elements and the name is written twice. The elements are told apart by `type_scala_hash` |
 | `DictionaryJsonEncoder.scala:41-66`, `:654-656`, `:666-667` | `usedSymbolSet` and the sets selected from it (`filter`, `collect`: derived from more than four framework definitions) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order` |
 | `DictionaryJsonEncoder.scala:33-34`, `:71-96` | entry maps keyed by identifier | `encoder/entries.rs` | sorted by identifier |
 | `DictionaryJsonEncoder.scala:37-38`, `:574`, `:587` | `tlmPacketSetMap`, `packetMap`, `omittedIdSet` (grow-only) | `encoder/entries.rs` | `collection_order` |
@@ -121,6 +123,7 @@ order.
 | --- | --- | --- |
 | `Component.scala:54`, `ComponentCppWriterUtils.scala:331` | `paramMap.values.exists` | a Boolean |
 | `Type.scala:296`, `:374`, `:446` | `members.values.forall` | a Boolean |
+| `Topology.scala:350` | `cs.foldLeft` into a `Set[Int]` of used port numbers | the set is looked up only (`GeneralPortNumbering.scala:30`) |
 | `ComputeFrameworkDependencies.scala:24` | `s ++ d` on the `Set[FrameworkDependency]` | `fpp-depend.scala:65` sorts the set (`FrameworkDependency.sort`) |
 | `DictionaryJsonEncoder.scala:644` | `optionals.foldLeft` | every caller passes a literal `Map` of at most three entries: insertion order, which `dictionary_json_encoder.rs` follows |
 
@@ -187,11 +190,19 @@ has no row, and a row covers exactly the lines it names.
 
 - `--static` (in CI) reads the byte code of `fpp.jar` and lists every call
   in `fpp.compiler` of an order-dependent method whose declared receiver is
-  an immutable `Set` or `Map` type (`iterator`, `foreach`, `map`, `filter`,
-  `foldLeft`, `toList`, `head`, `keys`, `values`, `++`, `union`, ...). It
-  needs no input, so it also sees code that no test reaches. It does not
-  see a collection whose static type is wider (`Iterable`, `IterableOnce`,
-  a `for` comprehension over a value of such a type).
+  a `Set` or `Map` type, or a type of the Scala library wide enough to hold
+  one: `Iterable`, `IterableOnce`, `Iterator`, a view, a mutable or Java
+  map (`iterator`, `foreach`, `map`, `filter`, `foldLeft`, `toList`, `head`,
+  `keys`, `values`, `++`, `union`, ...). It needs no input, so it also sees
+  code that no test reaches. A call on a wide type whose receiver is a
+  sequence is listed with its reason in `scripts/scala-audit/sequences.txt`;
+  a line of that file that names no such call fails the check. What it
+  cannot see: a hashed collection copied into a `List`, `Seq` or `Vector`
+  on one line (that line has the row) and iterated on another through the
+  sequence type; and the operations it takes as order-free (`exists`,
+  `forall`, `toSet`, `toMap`, `diff`, `--`, lookups and insertions), whose
+  result is a Boolean or a new collection that is listed where it is
+  iterated. It is a check of the table, not a proof of completeness.
 - Without options it runs the reference tools on the reference and
   supplemental inputs under a Java agent (`scripts/scala-audit/IterTrace.java`)
   that records, for every method of the Scala hashed and small `Set` and
@@ -201,8 +212,11 @@ has no row, and a row covers exactly the lines it names.
   prints `small only` for a site that no input reaches with a hashed
   collection (more than four elements): such a row is checked by reasoning
   or by a directed supplemental test, not by the corpus. A tool that cannot
-  be run or times out fails the audit. This takes about an hour and JDK 25
-  or later; run it when the pin moves (`AGENTS.md`).
+  be run or times out fails the audit. A full run takes about an hour and
+  JDK 25 or later; run it with `--record` when the pin moves (`AGENTS.md`):
+  it writes the counts and the `small only` list to
+  `docs/SCALA-COLLECTIONS-RUN.txt`. CI runs one job in 40 (`--every 40`)
+  so that the script and the agent keep working.
 
 Rows are keyed by line numbers of the pinned reference. When the pin moves,
 both modes list the lines that no longer have a row; the rows are re-keyed
