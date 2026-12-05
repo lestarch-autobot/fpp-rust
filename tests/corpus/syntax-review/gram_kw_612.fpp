@@ -1,0 +1,1 @@
+constant $instance = $instance.$instance

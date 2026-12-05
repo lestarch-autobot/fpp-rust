@@ -1,0 +1,1 @@
+constant activity = 1

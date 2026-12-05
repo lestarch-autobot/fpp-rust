@@ -1,0 +1,1 @@
+constant $base = $base.$base

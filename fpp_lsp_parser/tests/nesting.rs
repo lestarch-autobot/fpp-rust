@@ -58,22 +58,25 @@ fn nested(depth: usize) -> Vec<(&'static str, String)> {
 #[test]
 fn both_parsers_have_the_same_nesting_limit() {
     fpp_core::stack::with_large_stack(|| {
-        let mut rejected = 0;
-        for depth in 250..260 {
-            for (construct, text) in nested(depth) {
-                let errors = lossless_parser_errors(&text);
-                assert_eq!(
-                    compiler_parser_accepts(&text),
-                    errors.is_empty(),
-                    "{construct} nested {depth} deep: {errors:?}"
-                );
-                if !errors.is_empty() {
-                    assert_eq!(errors, ["nesting too deep"], "{construct} at {depth}");
-                    rejected += 1;
+        // Around the limit of definitions and around the one of expressions
+        for range in [250..260, 8188..8196] {
+            let mut rejected = 0;
+            for depth in range.clone() {
+                for (construct, text) in nested(depth) {
+                    let errors = lossless_parser_errors(&text);
+                    assert_eq!(
+                        compiler_parser_accepts(&text),
+                        errors.is_empty(),
+                        "{construct} nested {depth} deep: {errors:?}"
+                    );
+                    if !errors.is_empty() {
+                        assert_eq!(errors, ["nesting too deep"], "{construct} at {depth}");
+                        rejected += 1;
+                    }
                 }
             }
+            assert!(rejected > 0, "no limit in {range:?}");
         }
-        assert!(rejected > 0, "the limit is not between 250 and 260");
     })
     .unwrap();
 }
@@ -94,17 +97,15 @@ fn very_deep_input_is_one_error() {
     .unwrap();
 }
 
-/// A long array is not nested, and both parsers accept it. A sum of as many
-/// terms nests as deep as it is long, since the operators associate to the
-/// left: the compiler parser accepts it, the lossless parser has a limit
-/// (`long_chains_are_one_error`).
+/// A long array is not nested. A sum of as many terms nests as deep as it is
+/// long, since the operators associate to the left. Both parsers accept both.
 #[test]
 fn long_expressions_are_accepted() {
     fpp_core::stack::with_large_stack(|| {
         let sum = format!("constant a = {}1\n", "1 + ".repeat(100_000));
         let array = format!("constant a = [{}1]\n", "1, ".repeat(100_000));
         assert_eq!(lossless_parser_errors(&array), [] as [&str; 0]);
-        assert_eq!(lossless_parser_errors(&sum), ["expression too long"]);
+        assert_eq!(lossless_parser_errors(&sum), [] as [&str; 0]);
         for text in [sum, array] {
             assert!(compiler_parser_accepts(&text));
         }
@@ -141,27 +142,31 @@ fn chains(length: usize) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// A chain makes a tree as deep as it is long, so its length is limited; the
-/// longest chains accepted and chains longer than those of the review take
-/// seconds together (one of them took from 5 s to more than 2 minutes).
+/// A chain makes a tree as deep as it is long. Neither parser limits its
+/// length (the reference accepts 200,000 operators), both agree on every
+/// chain, and they take seconds together on chains longer than those of the
+/// review (one of them took from 5 s to more than 2 minutes).
 #[test]
-fn long_chains_are_one_error() {
-    let start = std::time::Instant::now();
-    for (chain, text) in chains(1024) {
-        if chain != "minus signs" {
-            assert_eq!(lossless_parser_errors(&text), [""; 0], "{chain}");
+fn long_chains_are_accepted() {
+    fpp_core::stack::with_large_stack(|| {
+        let start = std::time::Instant::now();
+        for length in [1024, 1025, 20_000, 300_000] {
+            for (chain, text) in chains(length) {
+                let errors = lossless_parser_errors(&text);
+                assert_eq!(
+                    errors.is_empty(),
+                    chain != "minus signs",
+                    "{chain} of {length}: {errors:?}"
+                );
+                assert_eq!(
+                    compiler_parser_accepts(&text),
+                    errors.is_empty(),
+                    "{chain} of {length}"
+                );
+            }
         }
-    }
-    for length in [1025, 20_000, 300_000] {
-        for (chain, text) in chains(length) {
-            let errors = lossless_parser_errors(&text);
-            assert_eq!(
-                errors.last().map(String::as_str),
-                Some("expression too long"),
-                "{chain} of {length}"
-            );
-        }
-    }
-    let elapsed = start.elapsed();
-    assert!(elapsed.as_secs() < 20, "long chains took {elapsed:?}");
+        let elapsed = start.elapsed();
+        assert!(elapsed.as_secs() < 120, "long chains took {elapsed:?}");
+    })
+    .unwrap();
 }

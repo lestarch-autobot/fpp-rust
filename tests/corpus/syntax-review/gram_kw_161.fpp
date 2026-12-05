@@ -1,0 +1,1 @@
+constant async = 1

@@ -61,6 +61,10 @@ def main():
     parser.add_argument("--count", type=int, default=500)
     parser.add_argument("-j", type=int)
     parser.add_argument("-v", action="store_true")
+    parser.add_argument(
+        "--allow-reference-crashes", action="store_true",
+        help="see scripts/differential-syntax.py",
+    )
     parser.add_argument("corpus", nargs="+", type=Path)
     args = parser.parse_args()
 
@@ -85,6 +89,8 @@ def main():
         command += ["-j", str(args.j)]
     if args.v:
         command.append("-v")
+    if args.allow_reference_crashes:
+        command.append("--allow-reference-crashes")
     command += ["fpp-syntax", "--", str(OUT)]
     sys.exit(subprocess.run(command, check=False).returncode)
 

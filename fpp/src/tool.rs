@@ -92,30 +92,33 @@ impl Tool {
 /// positional argument means standard input, and a file is named in
 /// diagnostics by its absolute, normalized path.
 pub fn parse_files(files: &[String], imports: &[String]) -> Result<Vec<TransUnit>, ToolError> {
-    let mut sources = Vec::new();
+    let mut tul = Vec::new();
     if files.is_empty() {
         let mut content = String::new();
         std::io::stdin()
             .read_to_string(&mut content)
             .map_err(|_| cannot_open("stdin"))?;
-        sources.push(SourceFile::new("stdin", content));
+        tul.push(parse_file(SourceFile::new("stdin", content))?);
     }
+    // As in the reference, a file is read when the ones before it have been
+    // parsed: a syntax error comes before a later file that cannot be opened
     for file in files.iter().chain(imports) {
         let path = File::get_path(file).to_string_lossy().into_owned();
         // As in the reference, a file that is not UTF-8 "cannot be opened".
         let content = std::fs::read_to_string(&path).map_err(|_| cannot_open(&path))?;
-        sources.push(SourceFile::new(&path, content));
+        tul.push(parse_file(SourceFile::new(&path, content))?);
     }
-    let tul = sources
-        .into_iter()
-        .map(|source| fpp_parser::parse(source, |parser| parser.trans_unit(), None))
-        .collect();
-    // The parser recovers from a syntax error for the developer tools; the
-    // compiler tools stop
+    Ok(tul)
+}
+
+/// Parse a file into a translation unit. The parser recovers from a syntax
+/// error for the developer tools; the compiler tools stop.
+fn parse_file(source: SourceFile) -> Result<TransUnit, ToolError> {
+    let unit = fpp_parser::parse(source, |parser| parser.trans_unit(), None);
     if error_reported() {
         return Err(ToolError::Reported);
     }
-    Ok(tul)
+    Ok(unit)
 }
 
 /// Open the output file `name` for writing, as `File.openWrite` does.

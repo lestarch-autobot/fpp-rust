@@ -83,6 +83,8 @@ tests/supplemental/<tool>/<test>/
               is the directory the tool runs in, `$F` the F Prime models of
               the reference tests of fpp-to-cpp
   stdin       standard input (optional)
+  java-options  JVM options for the reference tool (optional); `-Xss1g` gives
+              it the stack of the reference's native image, for deep nesting
   *.fpp ...   input files
   expected/   generated: stdout, stderr, status, files/ (files the tool wrote),
               written (permissions and paths of what it created or wrote to)

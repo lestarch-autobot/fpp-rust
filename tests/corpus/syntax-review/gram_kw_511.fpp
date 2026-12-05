@@ -1,0 +1,1 @@
+constant health = 1

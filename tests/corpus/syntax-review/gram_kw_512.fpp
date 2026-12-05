@@ -1,0 +1,1 @@
+constant $health = $health.$health

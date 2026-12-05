@@ -1,0 +1,1 @@
+constant $telemetry = $telemetry.$telemetry

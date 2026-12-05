@@ -1,0 +1,1 @@
+constant _ = 1

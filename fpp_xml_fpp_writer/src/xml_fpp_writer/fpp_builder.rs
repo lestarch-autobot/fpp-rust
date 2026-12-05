@@ -89,13 +89,8 @@ pub fn translate_qual_ident(file: &File, xml_qid: &str) -> Result<QualIdent> {
 /// The qualified identifier that has the given names. The reference fails
 /// with an internal error if there is none.
 pub fn qual_ident(file: &File, names: Vec<&str>) -> Result<QualIdent> {
-    if names.is_empty() {
-        return Err(file.semantic_error("internal error: node list should not be empty".into()));
-    }
-    Ok(QualIdent::from_node_list(
-        names.into_iter().map(ident).collect(),
-        false,
-    ))
+    QualIdent::from_idents(names.into_iter().map(ident), false)
+        .ok_or_else(|| file.semantic_error("internal error: node list should not be empty".into()))
 }
 
 /// The conversions of a printf format, in the order in which the reference

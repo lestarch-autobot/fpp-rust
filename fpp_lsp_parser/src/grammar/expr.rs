@@ -1,8 +1,9 @@
 use super::*;
 use crate::parser::CompletedMarker;
+use crate::parser::MAX_EXPRESSION_NESTING;
 
 pub(super) fn expr(p: &mut Parser) {
-    p.nested(shift_expr)
+    p.nested(MAX_EXPRESSION_NESTING, shift_expr)
 }
 
 fn shift_expr(p: &mut Parser) {
@@ -15,10 +16,9 @@ fn shift_expr(p: &mut Parser) {
         Some(lhs) => lhs,
     };
 
-    let mut operators = 0;
     loop {
         match p.current() {
-            SHIFT_LEFT | SHIFT_RIGHT if !p.chain_too_long(&mut operators) => {
+            SHIFT_LEFT | SHIFT_RIGHT => {
                 let m = lhs.precede(p);
                 let op = p.start();
                 p.bump_any();
@@ -37,10 +37,9 @@ fn shift_expr(p: &mut Parser) {
 fn expr_shift_operand(p: &mut Parser) -> Option<CompletedMarker> {
     let mut lhs = expr_add_sub_operand(p)?;
 
-    let mut operators = 0;
     loop {
         match p.current() {
-            PLUS | MINUS if !p.chain_too_long(&mut operators) => {
+            PLUS | MINUS => {
                 let m = lhs.precede(p);
                 let op = p.start();
                 p.bump_any();
@@ -56,10 +55,9 @@ fn expr_shift_operand(p: &mut Parser) -> Option<CompletedMarker> {
 fn expr_add_sub_operand(p: &mut Parser) -> Option<CompletedMarker> {
     let mut lhs = expr_mul_div_operand(p)?;
 
-    let mut operators = 0;
     loop {
         match p.current() {
-            STAR | SLASH if !p.chain_too_long(&mut operators) => {
+            STAR | SLASH => {
                 let m = lhs.precede(p);
                 let op = p.start();
                 p.bump_any();
@@ -95,10 +93,9 @@ fn expr_postfix(p: &mut Parser) -> Option<CompletedMarker> {
         Some(lhs) => lhs,
     };
 
-    let mut operators = 0;
     loop {
         match p.current() {
-            DOT if !p.chain_too_long(&mut operators) => {
+            DOT => {
                 found = true;
 
                 let m = lhs.precede(p);
@@ -106,7 +103,7 @@ fn expr_postfix(p: &mut Parser) -> Option<CompletedMarker> {
                 p.expect(IDENT);
                 lhs = m.complete(p, EXPR_MEMBER);
             }
-            LEFT_SQUARE if !p.chain_too_long(&mut operators) => {
+            LEFT_SQUARE => {
                 found = true;
 
                 let m = lhs.precede(p);

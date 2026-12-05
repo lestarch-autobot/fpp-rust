@@ -6,6 +6,7 @@ mod state_machine;
 mod topology;
 mod types;
 
+use crate::parser::MAX_DEFINITION_NESTING;
 use crate::token_set::TokenSet;
 use crate::{SyntaxKind, SyntaxKind::*, parser::Parser};
 
@@ -175,7 +176,7 @@ fn member_list(
     };
     // Modules and states contain modules and states
     if matches!(list_kind, MODULE_MEMBER_LIST | STATE_MEMBER_LIST) {
-        p.nested(sequence);
+        p.nested(MAX_DEFINITION_NESTING, sequence);
     } else {
         sequence(p);
     }
