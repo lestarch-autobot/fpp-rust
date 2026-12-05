@@ -1,0 +1,1 @@
+constant string = 1

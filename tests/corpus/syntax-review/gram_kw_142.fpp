@@ -1,0 +1,1 @@
+constant $array = $array.$array

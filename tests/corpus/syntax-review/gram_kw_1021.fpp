@@ -1,0 +1,1 @@
+constant struct = 1

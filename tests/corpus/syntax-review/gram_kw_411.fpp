@@ -1,0 +1,1 @@
+constant exit = 1

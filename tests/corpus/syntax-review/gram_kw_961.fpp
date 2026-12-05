@@ -1,0 +1,1 @@
+constant signal = 1

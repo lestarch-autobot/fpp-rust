@@ -1,0 +1,1 @@
+constant fatal = 1

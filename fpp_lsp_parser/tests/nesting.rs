@@ -58,22 +58,25 @@ fn nested(depth: usize) -> Vec<(&'static str, String)> {
 #[test]
 fn both_parsers_have_the_same_nesting_limit() {
     fpp_core::stack::with_large_stack(|| {
-        let mut rejected = 0;
-        for depth in 250..260 {
-            for (construct, text) in nested(depth) {
-                let errors = lossless_parser_errors(&text);
-                assert_eq!(
-                    compiler_parser_accepts(&text),
-                    errors.is_empty(),
-                    "{construct} nested {depth} deep: {errors:?}"
-                );
-                if !errors.is_empty() {
-                    assert_eq!(errors, ["nesting too deep"], "{construct} at {depth}");
-                    rejected += 1;
+        // Around the limit of definitions and around the one of expressions
+        for range in [250..260, 8188..8196] {
+            let mut rejected = 0;
+            for depth in range.clone() {
+                for (construct, text) in nested(depth) {
+                    let errors = lossless_parser_errors(&text);
+                    assert_eq!(
+                        compiler_parser_accepts(&text),
+                        errors.is_empty(),
+                        "{construct} nested {depth} deep: {errors:?}"
+                    );
+                    if !errors.is_empty() {
+                        assert_eq!(errors, ["nesting too deep"], "{construct} at {depth}");
+                        rejected += 1;
+                    }
                 }
             }
+            assert!(rejected > 0, "no limit in {range:?}");
         }
-        assert!(rejected > 0, "the limit is not between 250 and 260");
     })
     .unwrap();
 }

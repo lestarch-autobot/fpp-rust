@@ -1,0 +1,1 @@
+constant $every = $every.$every

@@ -1,0 +1,1 @@
+constant $template = $template.$template

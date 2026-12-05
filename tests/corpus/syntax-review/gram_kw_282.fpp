@@ -1,0 +1,1 @@
+constant $cpu = $cpu.$cpu

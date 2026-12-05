@@ -1,0 +1,1 @@
+constant $async = $async.$async

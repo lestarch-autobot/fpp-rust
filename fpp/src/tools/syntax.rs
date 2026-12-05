@@ -2,10 +2,11 @@
 
 use super::HELP;
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult, check, parse_files};
+use crate::tool::{Tool, ToolResult, check, parse_files};
 use fpp_analysis::{Analysis, ExpandSyntaxAndEnterSymbols};
 use fpp_codegen::Line;
 use fpp_fpp_writer::ast_writer;
+use std::io::Write;
 
 /// The `fpp-syntax` tool.
 pub const TOOL: Tool = Tool {
@@ -33,13 +34,14 @@ fn run(matches: &Matches) -> ToolResult {
     }
     if matches.flag("ast") {
         let lines: Vec<Line> = tul.iter().flat_map(ast_writer::trans_unit).collect();
-        write_stdout(&lines)?;
+        write_stdout(&lines);
     }
     Ok(())
 }
 
-/// Write `lines` to standard output.
-pub(super) fn write_stdout(lines: &[Line]) -> ToolResult {
-    fpp_codegen::write_lines(&mut std::io::stdout().lock(), lines)
-        .map_err(|error| ToolError::Message(format!("cannot write standard output: {error}")))
+/// Write `lines` to standard output. As in the reference tools, a failure to
+/// write them (closed pipe, full device) is not an error.
+pub(super) fn write_stdout(lines: &[Line]) {
+    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    let _ = fpp_codegen::write_lines(&mut out, lines).and_then(|()| out.flush());
 }

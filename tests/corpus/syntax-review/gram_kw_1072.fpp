@@ -1,0 +1,1 @@
+constant $text = $text.$text

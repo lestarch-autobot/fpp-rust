@@ -1,0 +1,1 @@
+constant interface = 1
