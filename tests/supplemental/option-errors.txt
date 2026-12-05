@@ -173,3 +173,5 @@ fpp/adv_x_check_h
 fpp-depend/review_e_008
 fpp-syntax/review_e_032
 fpp-to-cpp/review_e_019
+fpp-from-xml/rv3_cli_opt_after
+fpp-from-xml/rv3_cli_opt_eq

@@ -8,22 +8,44 @@ use fpp_ast::{
     DefEnum, DefEnumConstant, DefModule, Expr, ExprKind, Ident, LitString, ModuleMember, Name,
     QualIdent, TypeName, TypeNameKind,
 };
+use std::cell::Cell;
 
-/// The location of the nodes of a translated AST: an empty source file. The
-/// FPP writer prints an AST without looking at its locations.
-fn span() -> fpp_core::Span {
-    let file = fpp_core::SourceFile::new("", String::new());
-    fpp_core::Span::new(file, 0, 0, None)
+thread_local! {
+    /// The location and the node identifier that the nodes of a translated
+    /// AST share, once made in the compiler context of the translation.
+    static SHARED: Cell<Option<(fpp_core::Span, fpp_core::Node)>> = const { Cell::new(None) };
 }
 
-/// A fresh AST node identifier.
+/// Forget the shared location and node identifier. They belong to the
+/// compiler context in which they were made, so a translation starts and
+/// ends with this.
+pub fn forget_shared_node() {
+    SHARED.set(None);
+}
+
+/// The location of every node of a translated AST (an empty source file),
+/// and the identifier of every node without annotations.
+fn shared() -> (fpp_core::Span, fpp_core::Node) {
+    SHARED.get().unwrap_or_else(|| {
+        let file = fpp_core::SourceFile::new("", String::new());
+        let span = fpp_core::Span::new(file, 0, 0, None);
+        let shared = (span, fpp_core::Node::new(span));
+        SHARED.set(Some(shared));
+        shared
+    })
+}
+
+/// The AST node identifier of a node without annotations. The FPP writer
+/// prints an AST without looking at its locations, and looks at the
+/// identifier of a node for its annotations only, so these nodes share one:
+/// a large document does not fill the compiler context.
 pub fn node() -> fpp_core::Node {
-    fpp_core::Node::new(span())
+    shared().1
 }
 
 /// A fresh AST node identifier with annotations.
 pub fn annotated_node((pre, post): Annotations) -> fpp_core::Node {
-    let node = node();
+    let node = fpp_core::Node::new(shared().0);
     fpp_core::Node::annotate(&node, pre, post);
     node
 }
@@ -56,7 +78,7 @@ pub fn lit_string(data: impl Into<String>) -> LitString {
     LitString {
         node_id: node(),
         data: data.into(),
-        inner_span: span(),
+        inner_span: shared().0,
     }
 }
 

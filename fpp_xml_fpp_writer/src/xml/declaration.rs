@@ -1,17 +1,21 @@
-//! The XML declaration (`XMLScanner.scanXMLDeclOrTextDecl`) and the change of
-//! encoding that it asks for.
+//! The start of a document: the first look for its version
+//! (`XMLVersionDetector`), the XML declaration
+//! (`XMLScanner.scanXMLDeclOrTextDecl`) and the change of encoding that it
+//! asks for (`XMLEntityScanner.setEncoding`).
 
-use super::charsets::MISSING;
+use super::chars;
+use super::charsets::{MISSING, XERCES_NAMES};
 use super::decode::Encoding;
-use super::reader::{ReadError, Result};
-use super::scanner::{Reader, is_space};
+use super::entity::{Scan, Stop, text};
+use super::reader::{Document, PREMATURE_EOF, ReadError, Result};
+use super::readers::{CharReader, UcsReader};
 
-/// The number of characters of a version that Xerces reads when it looks for
-/// the version of the document.
-const DETECTED_VERSION_LENGTH: usize = 3;
+/// The start of a declaration as the version detector puts it back into
+/// the buffer (`fExpectedVersionString`), up to the quote of the version.
+const EXPECTED_VERSION: &str = "<?xml version=";
 
 /// The pseudo attribute that the XML declaration expects next.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum DeclState {
     Version,
     Encoding,
@@ -19,200 +23,286 @@ enum DeclState {
     Done,
 }
 
-impl Reader<'_> {
-    /// Scan the XML declaration, if the document starts with one.
-    pub(super) fn xml_declaration(&mut self) -> Result<()> {
-        if !self.skip_string("<?xml")? {
-            return Ok(());
+const fn unit(c: char) -> u16 {
+    c as u16
+}
+
+impl Document<'_> {
+    /// `XMLVersionDetector.determineDocVersion`: look at the start of the
+    /// document for `version="1.1"`, then put what was read back into the
+    /// buffer, in a canonical form. The end of the document here has no
+    /// location: Xerces has no locator yet.
+    pub(super) fn determine_version(&mut self) -> Result<()> {
+        self.scanner.detecting_version = true;
+        let detected = self.detect_version();
+        self.scanner.detecting_version = false;
+        match detected {
+            Ok(xml11) => {
+                self.scanner.xml11 = xml11;
+                Ok(())
+            }
+            Err(Stop::Eof) => Err(ReadError::Unlocated(PREMATURE_EOF.to_string())),
+            Err(Stop::Error(error)) => Err(error),
         }
-        self.top_level = false;
-        self.detecting_version = true;
-        if !self.peek()?.is_some_and(is_space) {
-            self.detecting_version = false;
-            // Xerces scans the text again as a processing instruction and
-            // keeps the column it has reached
-            self.pos = 0;
-            return Ok(());
+    }
+
+    fn detect_version(&mut self) -> Scan<bool> {
+        let mut expected: Vec<u16> = EXPECTED_VERSION.encode_utf16().collect();
+        expected.resize(19, unit(' '));
+        if !self.scanner.skip_string("<?xml")? {
+            return Ok(false);
         }
+        if !self.scanner.skip_spaces()? {
+            self.fixup(&expected[..5]);
+            return Ok(false);
+        }
+        if !self.scanner.skip_string("version")? {
+            self.fixup(&expected[..6]);
+            return Ok(false);
+        }
+        self.scanner.skip_spaces()?;
+        if self.scanner.peek_char()? != unit('=') {
+            self.fixup(&expected[..13]);
+            return Ok(false);
+        }
+        self.scanner.scan_char()?;
+        self.scanner.skip_spaces()?;
+        for place in &mut expected[14..19] {
+            *place = self.scanner.scan_char()?;
+        }
+        self.fixup(&expected);
+        Ok(expected[15..18] == [unit('1'), unit('.'), unit('1')])
+    }
+
+    /// `fixupCurrentEntity`: put `scanned` back at the start of the buffer,
+    /// before what is left to scan, and start again at line 1, column 1.
+    fn fixup(&mut self, scanned: &[u16]) {
+        let scanner = &mut self.scanner;
+        let length = scanned.len();
+        let rest = scanner.count - scanner.position;
+        if rest + length > scanner.ch.len() {
+            scanner.ch.resize(length + rest + 1, 0);
+        }
+        if scanner.position < length {
+            scanner
+                .ch
+                .copy_within(scanner.position..scanner.count, length);
+            scanner.count += length - scanner.position;
+        } else {
+            scanner.ch[length..scanner.position].fill(unit(' '));
+        }
+        scanner.ch[..length].copy_from_slice(scanned);
+        scanner.position = 0;
+        scanner.line = 1;
+        scanner.column = 1;
+    }
+
+    /// `XMLDeclDriver`: scan the XML declaration, if the document starts
+    /// with one. From here on the document is read in blocks.
+    pub(super) fn xml_declaration(&mut self) -> Scan<()> {
+        if self.scanner.skip_string("<?xml")? {
+            if chars::is_space(self.scanner.peek_char()?) {
+                self.scanner.markup_depth += 1;
+                let encoding = self.scan_xml_declaration()?;
+                self.scanner.markup_depth -= 1;
+                if let Some(name) = encoding {
+                    self.set_encoding(&name)?;
+                }
+            } else {
+                // scanned again as a processing instruction, with the
+                // column that the scanner has reached
+                self.scanner.position = 0;
+            }
+        }
+        self.scanner.stream.may_read_chunks = true;
+        Ok(())
+    }
+
+    /// `scanXMLDeclOrTextDecl`, after `<?xml`. Returns the declared
+    /// encoding.
+    fn scan_xml_declaration(&mut self) -> Scan<Option<String>> {
+        const SPACE_BEFORE_ENCODING: &str =
+            "White space is required before the encoding pseudo attribute in the XML declaration.";
         let mut state = DeclState::Version;
-        let mut saw_space = self.skip_spaces()?;
         let mut encoding = None;
         let mut seen_any = false;
-        while self.peek_inside()? != '?' {
+        let mut saw_space = self.scanner.skip_spaces()?;
+        while self.scanner.peek_char()? != unit('?') {
             seen_any = true;
             let (name, value) = self.pseudo_attribute()?;
-            self.detecting_version = false;
-            match (state, name.as_str()) {
+            match (state, name) {
                 (DeclState::Version, "version") => {
                     if !saw_space {
-                        return self.error("White space is required before the version pseudo attribute in the XML declaration.");
+                        return self.scanner.fail("White space is required before the version pseudo attribute in the XML declaration.");
                     }
-                    self.xml11 = value == "1.1";
-                    if value != "1.0" && !self.xml11 {
-                        return self.error(format!(
+                    state = DeclState::Encoding;
+                    if value != "1.0" && value != "1.1" {
+                        return self.scanner.fail(format!(
                             "XML version \"{value}\" is not supported, only XML 1.0 is supported."
                         ));
                     }
-                    state = DeclState::Encoding;
                 }
                 (DeclState::Version, _) => {
-                    return self.error("The version is required in the XML declaration.");
+                    return self
+                        .scanner
+                        .fail("The version is required in the XML declaration.");
                 }
                 (DeclState::Encoding, "encoding") => {
                     if !saw_space {
-                        return self.error("White space is required before the encoding pseudo attribute in the XML declaration.");
+                        return self.scanner.fail(SPACE_BEFORE_ENCODING);
                     }
                     encoding = Some(value);
                     state = DeclState::Standalone;
                 }
                 (DeclState::Encoding | DeclState::Standalone, "standalone") => {
                     if !saw_space {
-                        return self.error("White space is required before the encoding pseudo attribute in the XML declaration.");
-                    }
-                    if value != "yes" && value != "no" {
-                        return self.error(format!("The standalone document declaration value must be \"yes\" or \"no\", not \"{value}\"."));
+                        return self.scanner.fail(SPACE_BEFORE_ENCODING);
                     }
                     state = DeclState::Done;
+                    if value != "yes" && value != "no" {
+                        return self.scanner.fail(format!("The standalone document declaration value must be \"yes\" or \"no\", not \"{value}\"."));
+                    }
                 }
                 (DeclState::Encoding, _) => {
                     return self
-                        .error("The encoding declaration is required in the text declaration.");
+                        .scanner
+                        .fail("The encoding declaration is required in the text declaration.");
                 }
                 (DeclState::Standalone, _) => {
-                    return self.error("The standalone name in XML declaration may be misspelled.");
+                    return self
+                        .scanner
+                        .fail("The standalone name in XML declaration may be misspelled.");
                 }
                 (DeclState::Done, _) => {
-                    return self.error("No more pseudo attributes are allowed.");
+                    return self.scanner.fail("No more pseudo attributes are allowed.");
                 }
             }
-            saw_space = self.skip_spaces()?;
+            saw_space = self.scanner.skip_spaces()?;
         }
-        self.detecting_version = false;
         if !seen_any {
-            return self.error("The version is required in the XML declaration.");
+            return self
+                .scanner
+                .fail("The version is required in the XML declaration.");
         }
-        if !self.skip_char('?')? || !self.skip_char('>')? {
-            return self.error("The XML declaration must end with \"?>\".");
+        if !self.scanner.skip_char(b'?')? || !self.scanner.skip_char(b'>')? {
+            return self
+                .scanner
+                .fail("The XML declaration must end with \"?>\".");
         }
-        match encoding {
-            Some(name) => self.set_encoding(&name),
-            None => Ok(()),
-        }
+        Ok(encoding)
     }
 
-    /// Scan `name = "value"` in the XML declaration.
-    pub(super) fn pseudo_attribute(&mut self) -> Result<(String, String)> {
-        let mut name = "";
-        if self.detecting_version && self.skip_string("version")? {
-            name = "version";
-        }
+    /// `scanPseudoAttribute`: scan `name = "value"` in the XML declaration.
+    fn pseudo_attribute(&mut self) -> Scan<(&'static str, String)> {
+        let first = self.scanner.peek_char()?;
+        let mut name = None;
         for known in ["version", "encoding", "standalone"] {
-            if name.is_empty() && self.peek()? == known.chars().next() && self.skip_string(known)? {
-                name = known;
+            if first == u16::from(known.as_bytes()[0]) && self.scanner.skip_string(known)? {
+                name = Some(known);
             }
         }
-        if name.is_empty() {
-            return self.error("A pseudo attribute name is expected.");
-        }
-        let name = name.to_string();
-        self.skip_spaces()?;
-        if !self.skip_char('=')? {
-            return self.error(format!(
+        let Some(name) = name else {
+            return self.scanner.fail("A pseudo attribute name is expected.");
+        };
+        self.scanner.skip_spaces()?;
+        if !self.scanner.skip_char(b'=')? {
+            return self.scanner.fail(format!(
                 "The ' = ' character must follow \"{name}\" in the XML declaration."
             ));
         }
-        self.skip_spaces()?;
-        let quote = self.peek_inside()?;
-        if quote != '\'' && quote != '"' {
-            if self.detecting_version {
-                // Xerces scans the start of the declaration again, in the
-                // canonical form `<?xml version=`
-                self.column = 15;
-            }
-            return self.error(format!(
+        self.scanner.skip_spaces()?;
+        let quote = self.scanner.peek_char()?;
+        if quote != unit('\'') && quote != unit('"') {
+            return self.scanner.fail(format!(
                 "The value following \"{name}\" in the XML declaration must be a quoted string."
             ));
         }
-        self.bump()?;
-        let mut value = String::new();
-        loop {
-            if self.detecting_version {
-                let length = value.chars().count();
-                self.xml11 = length == DETECTED_VERSION_LENGTH && value == "1.1";
-                self.detecting_version = length <= DETECTED_VERSION_LENGTH;
-            }
-            let c = self.peek_inside()?;
-            if c == quote {
-                self.bump()?;
-                if self.detecting_version {
-                    self.decoder_error()?;
+        self.scanner.scan_char()?;
+        let mut c = self.scanner.scan_literal(quote)?;
+        let mut value = self.scanner.content().to_vec();
+        while c != Some(quote) {
+            match c {
+                Some(c) if [unit('&'), unit('%'), unit('<'), unit(']')].contains(&c) => {
+                    value.push(self.scanner.scan_char()?);
                 }
-                return Ok((name, value));
+                Some(c) if chars::is_high_surrogate(c) => self.surrogates(&mut value)?,
+                Some(c) if self.is_invalid_literal(c) => {
+                    return self.scanner.fail(format!(
+                        "An invalid XML character (Unicode: 0x{c:x}) was found in the XML declaration."
+                    ));
+                }
+                _ => {}
             }
-            if !self.is_literal(c) {
-                return self.invalid_character(c, "the XML declaration");
-            }
-            value.extend(self.bump()?);
+            c = self.scanner.scan_literal(quote)?;
+            value.extend_from_slice(self.scanner.content());
         }
+        self.scanner
+            .skip_char(if quote == unit('"') { b'"' } else { b'\'' })?;
+        Ok((name, text(&value)))
     }
 
-    /// Switch to the encoding named in the XML declaration for the rest of
-    /// the document.
-    pub(super) fn set_encoding(&mut self, name: &str) -> Result<()> {
+    /// `setEncoding`: switch to the reader of the encoding named in the XML
+    /// declaration, unless it is the name of the encoding in use.
+    fn set_encoding(&mut self, name: &str) -> Scan<()> {
+        if self.scanner.encoding == name {
+            return Ok(());
+        }
+        let upper = name.to_ascii_uppercase();
+        if self.scanner.encoding.starts_with("UTF-16") {
+            // Xerces keeps the byte order that it detected
+            let big_endian = self.scanner.encoding == "UTF-16BE";
+            let wide = match upper.as_str() {
+                "UTF-16" => return Ok(()),
+                "ISO-10646-UCS-4" => Some(true),
+                "ISO-10646-UCS-2" => Some(false),
+                _ => None,
+            };
+            if let Some(wide) = wide {
+                // the name of the encoding in use stays
+                let encoding = self.scanner.encoding.clone();
+                let reader = CharReader::Ucs(UcsReader::new(wide, big_endian));
+                self.scanner.set_reader(reader, &encoding);
+                return Ok(());
+            }
+        }
+        let reader = self.create_reader(name, &upper)?;
+        self.scanner.set_reader(reader, name);
+        Ok(())
+    }
+
+    /// `XMLEntityScanner.createReader` for a declared encoding.
+    fn create_reader(&mut self, name: &str, upper: &str) -> Scan<CharReader> {
+        if matches!(upper, "ISO-10646-UCS-2" | "ISO-10646-UCS-4") {
+            return self.scanner.fail(format!(
+                "Given byte order for encoding \"{name}\" is not supported."
+            ));
+        }
         let valid_name = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
             && name
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
         if !valid_name {
-            return self.error(format!("Invalid encoding name \"{name}\"."));
+            return self
+                .scanner
+                .fail(format!("Invalid encoding name \"{name}\"."));
         }
-        let upper = name.to_ascii_uppercase();
-        let is_ucs = matches!(upper.as_str(), "ISO-10646-UCS-2" | "ISO-10646-UCS-4");
-        let encoding = match self.encoding {
-            // Xerces keeps its reader for the name it detected
-            Encoding::Utf16 { big_endian } => match upper.as_str() {
-                "UTF-16" => return Ok(()),
-                "UTF-16BE" if big_endian && name == upper => return Ok(()),
-                "UTF-16LE" if !big_endian && name == upper => return Ok(()),
-                "ISO-10646-UCS-2" => Some(Encoding::Ucs2 { big_endian }),
-                "ISO-10646-UCS-4" => Some(Encoding::Ucs4 { big_endian }),
-                _ => Encoding::from_name(name),
-            },
-            Encoding::Ucs4 { .. } if name == "ISO-10646-UCS-4" => return Ok(()),
-            _ if is_ucs => {
-                return self.error(format!(
-                    "Given byte order for encoding \"{name}\" is not supported."
-                ));
-            }
-            _ => Encoding::from_name(name),
-        };
-        let Some(encoding) = encoding else {
-            // the Java runtime reports the name that Xerces asks it for
-            let name = MISSING
-                .iter()
-                .find(|(mapped, _)| *mapped == upper)
-                .map_or(name, |(_, java)| java);
-            return Err(ReadError::UnsupportedEncoding(name.to_string()));
-        };
-        let consumed = &self.input.chars[..self.pos];
-        self.offset += match self.encoding {
-            Encoding::Utf16 { .. } => 2 * consumed.iter().map(|c| c.len_utf16()).sum::<usize>(),
-            Encoding::Ucs4 { .. } => 4 * consumed.iter().map(|c| c.len_utf16()).sum::<usize>(),
-            Encoding::SingleByte(_) => consumed.len(),
-            _ => consumed.iter().map(|c| c.len_utf8()).sum::<usize>(),
-        };
-        let mut rest = &self.bytes[self.offset..];
-        let mut encoding = encoding;
-        if matches!(encoding, Encoding::Utf16Lossy { .. }) && !upper.ends_with('E') {
-            // The Java runtime looks for a byte order mark
-            if let (Encoding::Utf16 { big_endian }, 2) = Encoding::detect(rest) {
-                encoding = Encoding::Utf16Lossy { big_endian };
-                rest = &rest[2..];
+        // The scanner of XML 1.1 does not allow the names of Java
+        // (`fAllowJavaEncodings`); that of XML 1.0 does.
+        if self.scanner.xml11 && XERCES_NAMES.binary_search(&upper).is_err() {
+            return self
+                .scanner
+                .fail(format!("Invalid encoding name \"{name}\"."));
+        }
+        match Encoding::from_name(name) {
+            Some(encoding) => Ok(encoding.reader(name)),
+            None => {
+                // the Java runtime reports the name that Xerces asks it for
+                let name = MISSING
+                    .iter()
+                    .find(|(mapped, _)| *mapped == upper)
+                    .map_or(name, |(_, java)| java);
+                Err(ReadError::UnsupportedEncoding(name.to_string()).into())
             }
         }
-        self.pos = 0;
-        self.encoding = encoding;
-        self.input = encoding.decode(rest, 0);
-        Ok(())
     }
 }
