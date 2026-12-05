@@ -9,15 +9,17 @@
 3. The result is checked against the files in `conformance/`
    (scripts/ratchet.py):
    - every test of `manifest.txt` must report; one that does not has failed;
-   - the passing tests must be exactly those of `baseline.txt`: a regression
-     and an unrecorded pass both fail;
-   - with `--base REF`, the baseline must contain the baseline at that commit.
-4. The pass matrix is printed and written next to the results
-   (`target/conformance/summary.txt`). It is derived, so it is not checked in.
+   - the failing tests must be exactly those of `known-failures.txt`: a
+     regression fails, and so does a pass that is still listed;
+   - with `--base REF`, every test that the commit REF requires to pass (its
+     tests without its known failures) must still exist and pass.
+4. The tests that a tool doing nothing passes are measured (scripts/vacuous.py)
+   and counted apart in the pass matrix, which is printed and written next to
+   the results (`target/conformance/summary.txt`). Neither is checked in.
 
 Usage:
   scripts/conformance.py [--tool TOOL ...] [--base REF]
-  scripts/conformance.py --update-baseline
+  scripts/conformance.py --update-known-failures
   scripts/conformance.py --update-manifest     (needs the reference tools)
 """
 
@@ -40,15 +42,17 @@ def parse_args():
                         help="directory holding the tools under test (default: target/release)")
     parser.add_argument("--tool", action="append", default=[],
                         help="run only the tests of this tool, e.g. fpp-check (repeatable)")
-    parser.add_argument("--update-baseline", action="store_true",
-                        help="record the tests that pass now; refuses to drop a test")
+    parser.add_argument("--update-known-failures", action="store_true",
+                        help="remove the tests that pass now from the known failures, and "
+                             "add failing tests that the base (--base, default origin/main) "
+                             "does not require to pass")
     parser.add_argument("--update-manifest", action="store_true",
                         help="rewrite the manifest from a run of the reference tools "
                              "(target/reference/bin), which must pass every test")
-    parser.add_argument("--no-baseline", action="store_true",
-                        help="only report; do not compare with the baseline (coverage runs)")
+    parser.add_argument("--no-check", action="store_true",
+                        help="only report; do not compare with the known failures (coverage runs)")
     parser.add_argument("--base", metavar="REF",
-                        help="also fail if a test of the baseline at this git commit is missing")
+                        help="also fail if a test that this git commit requires to pass does not")
     parser.add_argument("--jobs", type=int, default=None,
                         help="number of suites to run in parallel (default: one per CPU)")
     parser.add_argument("--results", type=Path, default=ROOT / "target" / "conformance" / "results.txt",
@@ -92,35 +96,41 @@ def run_supplemental(args):
             for test in selected(results, args.tool)}
 
 
-def check(results, args):
-    """Compare a run with the checked-in files; return the list of problems."""
-    stale = ratchet.uninformative(ratchet.read_vacuous(), vacuous.STUBS)
-    passing = {test for test, passed in results.items() if passed} - stale
-    baseline = selected(ratchet.read_ids(ratchet.BASELINE), args.tool)
+def check(results, stale, args):
+    """Compare a run with the checked-in files; return the list of problems.
+    `stale` are the tests that no tool can fail: they are not evidence, so
+    they may be listed or not."""
+    failing = {test for test, passed in results.items() if not passed}
+    known = selected(ratchet.read_ids(ratchet.KNOWN_FAILURES), args.tool)
     problems = []
 
     def report(title, tests):
         if tests:
             problems.append(f"{len(tests)} {title}:\n  " + "\n  ".join(sorted(tests)))
 
-    report("REGRESSIONS against the baseline", baseline - passing)
-    report("tests pass that are not in the baseline (run --update-baseline and commit)",
-           passing - baseline)
+    report("REGRESSIONS: tests fail that are not known failures", failing - known)
+    report("known failures pass or do not exist (run --update-known-failures and commit)",
+           known - failing - stale)
     if args.base:
-        report(f"tests of the baseline at {args.base} were removed",
-               selected(ratchet.baseline_at(args.base), args.tool) - baseline - stale)
+        required = ratchet.must_pass_at(args.base)
+        if required is None:
+            print(f"{args.base} has no list of known failures: nothing to compare with.")
+        else:
+            report(f"tests that pass at {args.base} were deleted or made known failures",
+                   selected(required, args.tool) - (results.keys() - failing) - stale)
     return problems
 
 
-def update_baseline(results):
-    stale = ratchet.uninformative(ratchet.read_vacuous(), vacuous.STUBS)
-    passing = {test for test, passed in results.items() if passed} - stale
-    dropped = sorted(ratchet.read_ids(ratchet.BASELINE) - passing - stale)
-    if dropped:
-        sys.exit("error: these tests of the baseline no longer pass; fix them instead of "
-                 "dropping them:\n  " + "\n  ".join(dropped))
-    ratchet.write_ids(ratchet.BASELINE, ratchet.BASELINE_HEADER, passing)
-    print(f"Baseline updated: {ratchet.BASELINE}")
+def update_known_failures(results, base):
+    """Rewrite the list: the tests that fail now. Refuses to list a test that
+    the commit `base` requires to pass."""
+    failing = {test for test, passed in results.items() if not passed}
+    regressions = sorted(failing & (ratchet.must_pass_at(base) or set()))
+    if regressions:
+        sys.exit(f"error: these tests pass at {base} and fail now; fix them instead of "
+                 "listing them:\n  " + "\n  ".join(regressions))
+    ratchet.write_ids(ratchet.KNOWN_FAILURES, ratchet.KNOWN_FAILURES_HEADER, failing)
+    print(f"Known failures updated: {len(failing)} tests in {ratchet.KNOWN_FAILURES}")
 
 
 def main():
@@ -128,11 +138,12 @@ def main():
     if args.update_manifest:
         update_manifest(args.jobs)
         return
-    if args.update_baseline and args.tool:
-        sys.exit("error: --update-baseline needs a full run (no --tool)")
+    if args.update_known_failures and args.tool:
+        sys.exit("error: --update-known-failures needs a full run (no --tool)")
 
+    # The stubs first: the scratch copy then holds the output of the real tools.
+    known_vacuous = vacuous.measure(args.tool, args.jobs)
     results = run_reference(args)
-    known_vacuous = ratchet.read_vacuous()
     summary = ratchet.matrix("reference tests", results, known_vacuous)
     extra = run_supplemental(args)
     summary += "\n" + ratchet.matrix("supplemental tests", extra, known_vacuous)
@@ -144,15 +155,20 @@ def main():
         f"{'PASSED' if passed else 'FAILED'} {test}\n" for test, passed in sorted(results.items())))
     summary_file = args.results.with_name(args.results.name.replace("results", "summary"))
     summary_file.write_text(summary)
-    print(f"Status of every test: {args.results}; the matrix above: {summary_file}")
+    vacuous_file = args.results.with_name(args.results.name.replace("results", "vacuous"))
+    vacuous_file.write_text("".join(
+        f"{test} {' '.join(sorted(stubs))}\n" for test, stubs in sorted(known_vacuous.items())))
+    print(f"Status of every test: {args.results}; the matrix above: {summary_file}; "
+          f"the vacuous tests: {vacuous_file}")
 
-    if args.update_baseline:
-        update_baseline(results)
-    elif not args.no_baseline:
-        problems = check(results, args)
+    stale = ratchet.uninformative(known_vacuous, vacuous.STUBS)
+    if args.update_known_failures:
+        update_known_failures(results, args.base or "origin/main")
+    elif not args.no_check:
+        problems = check(results, stale, args)
         if problems:
             sys.exit("\n" + "\n\n".join(problems))
-        print("\nThe passing tests are exactly the baseline.")
+        print("\nThe failing tests are exactly the known failures.")
 
 
 if __name__ == "__main__":

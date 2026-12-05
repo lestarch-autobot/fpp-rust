@@ -453,8 +453,8 @@ dictionary generators. Location specifiers:
 | Corpus differential | `scripts/differential-corpus.py <dir>` (analysis tools on every `.fpp` below a directory) | the Scala tools, live | by hand |
 | Syntax differential | `scripts/differential-syntax.py <tool> [options] -- <dir>` (one tool on every `.fpp` below a directory), `scripts/fuzz-syntax.py` (mutated inputs) | the Scala tools, live | by hand |
 
-`conformance/baseline.txt` lists every reference and supplemental test that
-passes; CI fails when one of them stops passing. `scripts/coverage.sh` reports
+`conformance/known-failures.txt` lists the reference and supplemental tests
+that do not pass; CI fails when any other test fails. `scripts/coverage.sh` reports
 coverage per crate over all of the above, which is how units find behavior
 that needs a supplemental test. Each unit owns `tests/supplemental/<tool>/` of
 its tools.
@@ -466,7 +466,7 @@ of another unit. Shared files (marked) change only in small dedicated PRs.
 
 | Unit | Scope | Files |
 | --- | --- | --- |
-| 0 Foundation (shared) | Workspace, CLI frame, codegen infrastructure, harness, CI | `fpp/src/{lib,scopt,tool,reference_emitter,version}.rs`, `fpp/src/tools/{mod,multi}.rs`, `fpp/src/bin/`, `fpp_codegen/`, `scripts/`, `conformance/` (the baseline is edited by every unit, by script), `tests/supplemental/fpp/`, `.github/workflows/ci.yml`, `*.md` |
+| 0 Foundation (shared) | Workspace, CLI frame, codegen infrastructure, harness, CI | `fpp/src/{lib,scopt,tool,reference_emitter,version}.rs`, `fpp/src/tools/{mod,multi}.rs`, `fpp/src/bin/`, `fpp_codegen/`, `scripts/`, `conformance/` (the known failures are edited by script), `tests/supplemental/fpp/`, `.github/workflows/ci.yml`, `*.md` |
 | A Syntax | Lexer/parser/AST conformance, `fpp-syntax`, `fpp-to-fpp`, lex/parse performance | `fpp_lexer/`, `fpp_parser/`, `fpp_ast/`, `fpp_fpp_writer/src/{ast_writer,fpp_writer}*`, `fpp/src/tools/{syntax,to_fpp}.rs` |
 | B Analysis | `fpp-check`, `fpp-depend`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-filenames` | `fpp_analysis/`, `fpp_fpp_writer/src/locate_defs_writer*`, `fpp_cpp_writer/src/computed_names*`, `fpp/src/tools/{check,depend,locate_defs,locate_uses,filenames}.rs` |
 | C1 C++: constants, types, ports | `fpp-to-cpp` driver and shared C++ infrastructure | `fpp_cpp_writer/src/{lib.rs,cpp_doc,cpp_writer,cpp_writer_state,compute_cpp_files,utils,type_cpp_writer,value_cpp_writer,format_cpp_writer,constant,alias,array,enumeration,structure,port}*` (all but the last six shared with C2/C3, see "The C++ writer layer"), `fpp/src/tools/to_cpp.rs` |
