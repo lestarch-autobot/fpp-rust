@@ -1,12 +1,14 @@
 # Status
 
-The numbers are in [conformance/summary.txt](conformance/summary.txt): tests
-passed per tool for the reference suites of nasa/fpp `55fe3cc` (run as written
-against `target/release`) and for the supplemental tests. The file is generated
-by `python3 scripts/conformance.py --update-baseline` and CI fails when it does
-not match the run, so it is never out of date. "real" counts the passes that
-need a working tool; "vacuous" counts the passes that a tool doing nothing
-achieves as well (`conformance/vacuous.txt`).
+The numbers are the pass matrix that `python3 scripts/conformance.py` prints
+(and writes to `target/conformance/summary.txt`; the Conformance jobs of CI
+show it in their summary): tests passed per tool for the reference suites of
+nasa/fpp `55fe3cc` (run as written against `target/release`) and for the
+supplemental tests. The matrix is derived from the run and from the checked-in
+ratchet (`conformance/baseline.txt`: the tests that must pass, enforced by CI),
+so it is not checked in. "real" counts the passes that need a working tool;
+"vacuous" counts the passes that a tool doing nothing achieves as well
+(`conformance/vacuous.txt`).
 
 ## State per tool
 

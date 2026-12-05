@@ -1,0 +1,2 @@
+conformance/baseline.txt merge=union
+conformance/vacuous.txt merge=union

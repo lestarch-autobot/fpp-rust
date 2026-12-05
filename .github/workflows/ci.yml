@@ -132,7 +132,7 @@ jobs:
           {
             echo '### Conformance: tests passed per tool'
             echo '```'
-            cat conformance/summary.txt
+            cat target/conformance/summary.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the list of vacuous tests against tools that do nothing
