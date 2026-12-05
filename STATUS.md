@@ -241,19 +241,7 @@ Notes on the numbers:
 ## F Prime builds (unit E)
 
 Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
-[docs/an enumeration of
-700,000 constants (54 MB) takes 3.2 s and 0.9 GB of memory; the reference on
-the JVM takes 6.5 s and 1.7 GB, and fpp-rust before the reader read in blocks
-and the syntax tree shared one location took 10.8 s and 1.8 GB (same
-machine, best of 3). The document is still held as a tree, then as FPP
-syntax, then as lines: about 1.3 kB per constant. The largest file of the
-reference suite takes 7 ms, against 0.4 s for the reference.MARKS.md](docs/an enumeration of
-700,000 constants (54 MB) takes 3.2 s and 0.9 GB of memory; the reference on
-the JVM takes 6.5 s and 1.7 GB, and fpp-rust before the reader read in blocks
-and the syntax tree shared one location took 10.8 s and 1.8 GB (same
-machine, best of 3). The document is still held as a tree, then as FPP
-syntax, then as lines: about 1.3 kB per constant. The largest file of the
-reference suite takes 7 ms, against 0.4 s for the reference.MARKS.md).
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 - **Byte-identical in full builds.** nasa/fprime `devel` at `6d76adb952`,
   built with fpp-rust and with the reference jar of nasa/fpp `55fe3cc`:
@@ -595,9 +583,10 @@ All 25 reference tests pass. The 928 distinct XML files of nasa/fprime at the
 tags NASA-v1.00, NASA-v1.3, NASA-v1.5.3, v2.1.0, v3.0.0 and v3.4.3 translate
 byte-identically (`scripts/differential-corpus.py --xml <dir>`).
 
-Of the 6032 supplemental tests of the tool (expected output from the Scala
+Of the 6204 supplemental tests of the tool (expected output from the Scala
 tool; the 1327 `rev_*`, the 2102 `rv2_*` and the 1949 `rv3_*` tests are the
-inputs of the three external adversarial reviews), 419 do not pass:
+inputs of the three external adversarial reviews, the 172 `x11_*` tests
+exercise the scanner of XML 1.1), 419 do not pass:
 
 - The reference crashes with a JVM stack trace (418 tests, listed in
   `conformance/jvm-stack-traces.txt`). By decision of the program the frames
