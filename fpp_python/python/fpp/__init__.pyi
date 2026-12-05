@@ -306,6 +306,10 @@ class AstVisitor:
         `node` may be an `AstNode`, a `TransUnit`, a `Model` or a `SyntaxTree` — so
         `visit(model)` walks the whole model. Returns whatever the dispatched method
         returned.
+
+        Raises `RecursionError` when the visits are nested deeper than
+        `sys.getrecursionlimit()`, as a visitor written in Python would: a long
+        expression (`1 + 1 + ... + 1`) is a deep tree.
         """
     def generic_visit(self, node: ast.AstNode) -> typing.Any:
         r"""

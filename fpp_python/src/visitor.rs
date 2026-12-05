@@ -40,10 +40,11 @@
 use crate::ast::AstNode;
 use crate::model::{Model, SyntaxTree, TransUnit};
 use fpp_core::Node;
-use pyo3::exceptions::{PyAttributeError, PyTypeError};
+use pyo3::exceptions::{PyAttributeError, PyRecursionError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
+use std::cell::Cell;
 
 /// What [`AstVisitor::visit`] accepts: a single AST node, one translation unit,
 /// or a whole parsed model.
@@ -159,6 +160,39 @@ impl AstVisitor {
     }
 }
 
+thread_local! {
+    /// How many calls of `AstVisitor.visit` are running on this thread.
+    static VISIT_DEPTH: Cell<usize> = const { Cell::new(0) };
+}
+
+/// One running call of `AstVisitor.visit`. The calls pass through native
+/// frames that the interpreter does not count, so they are counted here: an
+/// unbounded nesting overflows the stack of the interpreter.
+struct Nested;
+
+impl Nested {
+    fn enter(py: Python<'_>) -> PyResult<Nested> {
+        let limit: usize = py
+            .import("sys")?
+            .call_method0("getrecursionlimit")?
+            .extract()?;
+        let depth = VISIT_DEPTH.get();
+        if depth >= limit {
+            return Err(PyRecursionError::new_err(
+                "maximum recursion depth exceeded while visiting an FPP syntax tree",
+            ));
+        }
+        VISIT_DEPTH.set(depth + 1);
+        Ok(Nested)
+    }
+}
+
+impl Drop for Nested {
+    fn drop(&mut self) {
+        VISIT_DEPTH.set(VISIT_DEPTH.get() - 1);
+    }
+}
+
 #[gen_stub_pymethods]
 #[pymethods]
 impl AstVisitor {
@@ -179,8 +213,13 @@ impl AstVisitor {
     /// `node` may be an `AstNode`, a `TransUnit`, a `Model` or a `SyntaxTree` — so
     /// `visit(model)` walks the whole model. Returns whatever the dispatched method
     /// returned.
+    ///
+    /// Raises `RecursionError` when the visits are nested deeper than
+    /// `sys.getrecursionlimit()`, as a visitor written in Python would: a long
+    /// expression (`1 + 1 + ... + 1`) is a deep tree.
     fn visit(slf: PyRef<'_, Self>, node: Visitable) -> PyResult<Py<PyAny>> {
         let py = slf.py();
+        let _nested = Nested::enter(py)?;
         let target = node.0.into_bound(py);
         let method = format!("visit_{}", target.get_type().name()?);
         let this = Self::into_bound(slf);
