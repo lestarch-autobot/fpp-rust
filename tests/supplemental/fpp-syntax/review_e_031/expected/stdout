@@ -1,0 +1,343 @@
+def module
+  ident Ete
+  @ Unicode "quoted" \ annotation — 日本語 😀
+  def enum
+    ident Couleur
+    type name U8
+    def enum constant
+      ident Rouge
+      literal int 1
+    def enum constant
+      ident Vert
+      literal int 2
+    def enum constant
+      ident Bleu
+      literal int 7
+    default ident Vert
+  def struct
+    ident Pt
+    struct type member
+      ident x
+      type name F32
+    struct type member
+      ident y
+      type name F32
+      format {.3f}
+    struct type member
+      ident tag
+      type name string
+        size literal int 8
+    struct type member
+      ident c
+      type name qual ident Couleur
+    struct type member
+      ident a
+      array size literal int 3
+      type name U16
+  def array
+    ident Pts
+    size literal int 4
+    type name qual ident Pt
+  def alias type
+    ident Alias
+    type name qual ident Pts
+  def constant
+    ident N
+    expr binop
+      literal int 0xFF
+      binop +
+      expr binop
+        literal int 1
+        binop *
+        expr paren
+          expr binop
+            literal int 2
+            binop -
+            expr unop
+              unop -
+              literal int 3
+  def constant
+    ident S
+    literal string tabthere "q" \ é
+  def port
+    ident P
+    formal param
+      kind value
+      ident a
+      type name qual ident Alias
+    formal param
+      kind ref
+      ident s
+      type name string
+        size ident N
+def module
+  ident Ete
+  def component
+    kind active
+    ident Cmp
+    spec port instance general
+      kind async input
+      ident pIn
+      array size literal int 2
+      port type qual ident P
+      priority literal int 3
+      queue full drop
+    spec port instance general
+      kind sync input
+      ident pSync
+      port type qual ident P
+    spec port instance general
+      kind guarded input
+      ident pG
+      port type qual ident P
+    spec port instance general
+      kind output
+      ident pOut
+      array size expr binop
+                   ident N
+                   binop /
+                   literal int 128
+      port type qual ident P
+    spec port instance special
+      kind command recv
+      ident cmdIn
+    spec port instance special
+      kind command reg
+      ident cmdRegOut
+    spec port instance special
+      kind command resp
+      ident cmdResponseOut
+    spec port instance special
+      kind event
+      ident logOut
+    spec port instance special
+      kind text event
+      ident logTextOut
+    spec port instance special
+      kind time get
+      ident timeGetOut
+    spec port instance special
+      kind telemetry
+      ident tlmOut
+    spec port instance special
+      kind param get
+      ident prmGetOut
+    spec port instance special
+      kind param set
+      ident prmSetOut
+    spec command
+      kind async
+      name ident Opcode
+      formal param
+        kind value
+        ident Opcode
+        type name U32
+      formal param
+        kind value
+        ident EventId
+        type name qual ident Couleur
+      opcode literal int 0x10
+      priority literal int 2
+      queue full block
+    spec command
+      kind sync
+      name ident C2
+    spec event
+      ident Opcode
+      formal param
+        kind value
+        ident Opcode
+        type name U32
+      formal param
+        kind value
+        ident s
+        type name string
+          size literal int 5
+      severity activity high
+      id literal int 7
+      format Opcode {x} {}
+      throttle literal int 3
+    spec event
+      ident EventId
+      formal param
+        kind value
+        ident c
+        type name qual ident Couleur
+      severity warning low
+      format c={}
+    spec tlm channel
+      ident ChannelId
+      type name F32
+      id literal int 0x20
+      update on change
+      format {.2f}
+      low limit
+        red
+        expr unop
+          unop -
+          literal float 1.0
+      low limit
+        yellow
+        literal int 0
+      high limit
+        red
+        literal int 3
+    spec tlm channel
+      ident T2
+      type name qual ident Alias
+    spec param
+      ident ParamId
+      type name qual ident Pts
+      default expr array
+                expr struct
+                  struct member
+                    ident x
+                    literal int 1
+                  struct member
+                    ident y
+                    literal int 2
+                  struct member
+                    ident tag
+                    literal string a
+                  struct member
+                    ident c
+                    expr dot
+                      ident Couleur
+                      ident Rouge
+                  struct member
+                    ident a
+                    literal int 0
+                expr struct
+                  struct member
+                    ident x
+                    literal int 1
+                  struct member
+                    ident y
+                    literal int 2
+                  struct member
+                    ident tag
+                    literal string a
+                  struct member
+                    ident c
+                    expr dot
+                      ident Couleur
+                      ident Rouge
+                  struct member
+                    ident a
+                    literal int 0
+                expr struct
+                  struct member
+                    ident x
+                    literal int 1
+                  struct member
+                    ident y
+                    literal int 2
+                  struct member
+                    ident tag
+                    literal string a
+                  struct member
+                    ident c
+                    expr dot
+                      ident Couleur
+                      ident Rouge
+                  struct member
+                    ident a
+                    literal int 0
+                expr struct
+                  struct member
+                    ident x
+                    literal int 1
+                  struct member
+                    ident y
+                    literal int 2
+                  struct member
+                    ident tag
+                    literal string a
+                  struct member
+                    ident c
+                    expr dot
+                      ident Couleur
+                      ident Rouge
+                  struct member
+                    ident a
+                    literal int 0
+      id literal int 0x30
+      set opcode literal int 0x80
+      save opcode literal int 0x81
+    spec internal port
+      ident ip
+      formal param
+        kind value
+        ident a
+        type name U8
+      priority literal int 1
+      queue full assert
+    def state machine
+      ident SM
+    spec state machine instance
+      ident sm
+      state machine qual ident SM
+      priority literal int 4
+      queue full hook
+  def state machine
+    ident SM
+    def action
+      ident a
+    def guard
+      ident g
+    def signal
+      ident s
+      type name qual ident Pt
+    spec initial
+      target qual ident S1
+    def state
+      ident S1
+      spec state transition
+        signal ident s
+        guard ident g
+        action ident a
+        target qual ident S2
+    def state
+      ident S2
+      spec state transition
+        signal ident s
+        target qual ident S1
+def module
+  ident Ete
+  def component instance
+    ident c1
+    component qual ident Cmp
+    base id literal int 0x1000
+    queue size literal int 10
+    stack size literal int 4096
+    priority literal int 30
+    cpu literal int 1
+    spec init
+      phase expr dot
+              expr dot
+                expr dot
+                  ident Fpp
+                  ident ToCpp
+                ident Phases
+              ident configObjects
+      code // config "quoted" n é
+  def component instance
+    ident c2
+    component qual ident Cmp
+    base id literal int 0x2000
+    queue size literal int 10
+  def deployment topology
+    ident Top
+    spec interface instance
+      qual ident c1
+    spec interface instance
+      qual ident c2
+    spec connection graph direct
+      ident A
+      connection
+        from port qual ident c1.pOut
+        index literal int 0
+        to port qual ident c2.pIn
+      connection
+        from port qual ident c2.pOut
+        to port qual ident c1.pSync

@@ -1,0 +1,1 @@
+locs.fpp -d d.txt -m m.txt -f f.txt -g g.txt -i i.txt -u u.txt -a top.fpp

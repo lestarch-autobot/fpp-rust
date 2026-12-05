@@ -1,0 +1,1 @@
+-d dict -p 'v1.0-"q"\é😀' -f '' -l a@1,b@,@c,d,e@f@g fw/fw.fpp types.fpp comp.fpp top.fpp

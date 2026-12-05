@@ -9,7 +9,9 @@ tools at the pinned nasa/fpp commit. Between that release and the pinned
 commit, one commit changes generated code: nasa/fpp 46fd4cdc4 names the
 enumerations Opcode, EventId, ChannelId and ParamId of a component base class.
 Every difference must be that change: a line `enum {` that became
-`enum <name> {`. Prints the differing files and fails on any other difference.
+`enum <name> {`, where <name> is the one that the enumerators after the line
+call for (`OPCODE_...` in `enum Opcode`). Prints the differing files and
+fails on any other difference, and when there is no file to compare.
 """
 
 import difflib
@@ -20,6 +22,8 @@ from pathlib import Path
 
 ANONYMOUS = re.compile(r"\s*enum \{")
 NAMED = re.compile(r"\s*enum (Opcode|EventId|ChannelId|ParamId) \{")
+ENUMERATOR = re.compile(r"\s*([A-Z]+)_\w+\s*=")
+PREFIXES = {"OPCODE": "Opcode", "EVENTID": "EventId", "CHANNELID": "ChannelId", "PARAMID": "ParamId"}
 
 
 def files(root):
@@ -48,7 +52,21 @@ def named_enums(release, actual):
             if before.replace("enum {", f"enum {match[1]} {{") != after:
                 return None
             names.append(match[1])
+        if names[i1 - i2:] != [enumerators(new, j) for j in range(j1, j2)]:
+            return None
     return names
+
+
+def enumerators(lines, start):
+    """The name of the enumeration that the enumerators after line `start`
+    belong to (`Opcode` for `OPCODE_...`), or None."""
+    for line in lines[start + 1:]:
+        match = ENUMERATOR.match(line)
+        if match:
+            return PREFIXES.get(match[1])
+        if "}" in line:
+            break
+    return None
 
 
 def compare(release, actual):
@@ -72,6 +90,9 @@ def compare(release, actual):
         else:
             lines += len(names)
             print(f"  {path}: {', '.join(names)}")
+    if not ours & theirs:
+        print("  no file to compare")
+        ok = False
     print(f"{release.name}: {differing} of {len(ours & theirs)} files differ, "
           f"{lines} lines, {'all' if ok else 'NOT all'} named enumerations")
     return ok
@@ -82,6 +103,8 @@ def main():
         sys.exit(__doc__)
     release, actual = Path(sys.argv[1]), Path(sys.argv[2])
     builds = sys.argv[3:] or sorted(p.name for p in release.iterdir() if p.is_dir())
+    if not builds:
+        sys.exit(f"error: no build in {release}")
     results = [compare(release / build, actual / build) for build in builds]
     sys.exit(0 if all(results) else 1)
 

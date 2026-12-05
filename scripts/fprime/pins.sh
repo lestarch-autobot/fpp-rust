@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # Pins of the F Prime integration scripts. Source, do not execute.
 
 # The nasa/fprime `devel` commit that the builds run on.

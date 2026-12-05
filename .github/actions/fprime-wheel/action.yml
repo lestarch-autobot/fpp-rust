@@ -17,7 +17,13 @@ runs:
     # The tools report the version of the package: F Prime checks it.
     - name: Version that the tools report
       shell: bash
-      run: echo "FPP_VERSION=$(scripts/fprime/wheel-version.sh)" >> "$GITHUB_ENV"
+      run: |
+        echo "FPP_VERSION=$(scripts/fprime/wheel-version.sh)" >> "$GITHUB_ENV"
+        # Time stamp of the files in the wheel: two builds of one commit
+        # are the same file.
+        echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+        cmp LICENSE fpp/LICENSE.txt
+        cmp NOTICE fpp/NOTICE.txt
     - name: Build the wheel
       uses: PyO3/maturin-action@v1
       with:
@@ -27,17 +33,22 @@ runs:
         working-directory: fpp
         # The glibc baseline of the nasa/fpp wheels.
         manylinux: "2_28"
-        docker-options: -e FPP_VERSION=${{ env.FPP_VERSION }}
+        docker-options: -e FPP_VERSION=${{ env.FPP_VERSION }} -e SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
     - name: The wheel holds the executables of the nasa/fpp package
       shell: bash
       run: |
         python3 -m zipfile -l fpp/dist/*.whl
         for tool in fpp fpp-check fpp-depend fpp-filenames fpp-from-xml \
             fpp-locate-defs fpp-locate-uses fpp-syntax fpp-to-cpp fpp-to-dict \
-            fpp-to-fpp fpp-to-layout
+            fpp-to-fpp fpp-to-json fpp-to-layout
         do
           python3 -m zipfile -l fpp/dist/*.whl | grep "\.data/scripts/$tool " > /dev/null \
             || { echo "error: no $tool in the wheel"; exit 1; }
+        done
+        for file in fprime_fpp/__main__.py licenses/LICENSE.txt licenses/NOTICE.txt
+        do
+          python3 -m zipfile -l fpp/dist/*.whl | grep "$file " > /dev/null \
+            || { echo "error: no $file in the wheel"; exit 1; }
         done
     - name: Install the wheel; the tools run and report the version
       shell: bash
@@ -51,6 +62,24 @@ runs:
           test "$(venv-wheel/bin/$tool --help | head -n 1)" = "$tool $FPP_VERSION"
         done
         echo 'module M { constant a = 1 }' | venv-wheel/bin/fpp-check
+        echo 'module M { constant a = 1 }' | venv-wheel/bin/python -m fprime_fpp check
+        # The removed tool, as the launcher of the nasa/fpp package reports it.
+        status=0; venv-wheel/bin/fpp-to-json 2> message || status=$?
+        test "$status" = 215
+        grep 'fpp-to-json is no longer supported' message
+    # The Linux wheels are built for glibc 2.28: run them on it (AlmaLinux 8,
+    # the manylinux_2_28 image of the architecture of the runner).
+    - name: The wheel runs on glibc 2.28
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        ls fpp/dist/*manylinux_2_28*.whl
+        docker run --rm -v "$PWD/fpp/dist:/dist:ro" "quay.io/pypa/manylinux_2_28_$(uname -m)" sh -ec '
+          ldd --version | head -n 1
+          python3.12 -m venv /venv
+          /venv/bin/pip install -q /dist/*.whl
+          /venv/bin/fpp-to-cpp --help | head -n 1
+          echo "module M { constant a = 1 }" | /venv/bin/fpp-check'
     - uses: actions/upload-artifact@v4
       with:
         name: fprime-fpp-${{ inputs.name }}

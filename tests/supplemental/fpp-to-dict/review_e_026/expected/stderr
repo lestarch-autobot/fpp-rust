@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/top.fpp:2.3
+  instance c1: Cmp base id 0x1000 queue size 10 stack size 4096 priority 30 cpu 1 {
+  ^
+error: redefinition of symbol c1
+previous definition is here:
+[ local path prefix ]/top.fpp:2.3
+  instance c1: Cmp base id 0x1000 queue size 10 stack size 4096 priority 30 cpu 1 {
+  ^

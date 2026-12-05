@@ -1,0 +1,1109 @@
+{
+  "metadata" : {
+    "deploymentName" : "Ete.Top",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "annotation" : "The type of a data product priority"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "PlatformSizeType",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "annotation" : "The unsigned type of larger sizes internal to the software,\ne.g., memory buffer sizes, file sizes. Must be unsigned.\nSupplied by platform, overridable by project."
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Ete.Couleur",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Rouge",
+          "value" : 1
+        },
+        {
+          "name" : "Vert",
+          "value" : 2
+        },
+        {
+          "name" : "Bleu",
+          "value" : 7
+        }
+      ],
+      "default" : "Ete.Couleur.Vert",
+      "annotation" : "Unicode \"quoted\" \\ annotation — 日本語 😀"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "FwIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "annotation" : "The type of a telemetry channel identifier"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "FwIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "annotation" : "The type of a data product identifier"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "annotation" : "The id type."
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "Ete.Pt",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "F32",
+            "kind" : "float",
+            "size" : 32
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "F32",
+            "kind" : "float",
+            "size" : 32
+          },
+          "index" : 1,
+          "format" : "{.3f}"
+        },
+        "tag" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 8
+          },
+          "index" : 2
+        },
+        "a" : {
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "index" : 4,
+          "size" : 3
+        },
+        "c" : {
+          "type" : {
+            "name" : "Ete.Couleur",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 3
+        }
+      },
+      "default" : {
+        "x" : 0.0,
+        "y" : 0.0,
+        "tag" : "",
+        "a" : [
+          0,
+          0,
+          0
+        ],
+        "c" : "Ete.Couleur.Vert"
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type of a telemetry packet identifier"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "FwIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "annotation" : "The type of a command opcode"
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "Fw.TimeIntervalValue",
+      "members" : {
+        "seconds" : {
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "index" : 0,
+          "annotation" : "seconds portion of TimeInterval"
+        },
+        "useconds" : {
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "index" : 1,
+          "annotation" : "microseconds portion of TimeInterval"
+        }
+      },
+      "default" : {
+        "seconds" : 0,
+        "useconds" : 0
+      },
+      "annotation" : "Data structure for Time Interval"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a size value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The width of packet descriptors when they are serialized by the framework"
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "Fw.TimeValue",
+      "members" : {
+        "timeBase" : {
+          "type" : {
+            "name" : "TimeBase",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 0,
+          "annotation" : "basis of time (defined by system)"
+        },
+        "timeContext" : {
+          "type" : {
+            "name" : "FwTimeContextStoreType",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 1,
+          "annotation" : "user settable value. Could be reboot count, node, etc"
+        },
+        "seconds" : {
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "index" : 2,
+          "annotation" : "seconds portion of Time"
+        },
+        "useconds" : {
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "index" : 3,
+          "annotation" : "microseconds portion of Time"
+        }
+      },
+      "default" : {
+        "timeBase" : "TimeBase.TB_NONE",
+        "timeContext" : 0,
+        "seconds" : 0,
+        "useconds" : 0
+      },
+      "annotation" : "Data structure for Time"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "Ete.Pts",
+      "size" : 4,
+      "elementType" : {
+        "name" : "Ete.Pt",
+        "kind" : "qualifiedIdentifier"
+      },
+      "default" : [
+        {
+          "x" : 0.0,
+          "y" : 0.0,
+          "tag" : "",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Vert"
+        },
+        {
+          "x" : 0.0,
+          "y" : 0.0,
+          "tag" : "",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Vert"
+        },
+        {
+          "x" : 0.0,
+          "y" : 0.0,
+          "tag" : "",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Vert"
+        },
+        {
+          "x" : 0.0,
+          "y" : 0.0,
+          "tag" : "",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Vert"
+        }
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.TimeComparison",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "LT",
+          "value" : -1
+        },
+        {
+          "name" : "EQ",
+          "value" : 0
+        },
+        {
+          "name" : "GT",
+          "value" : 1
+        },
+        {
+          "name" : "INCOMPARABLE",
+          "value" : 2
+        }
+      ],
+      "default" : "Fw.TimeComparison.LT"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "PlatformSizeType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "annotation" : "The unsigned type of larger sizes internal to the software,\ne.g., memory buffer sizes, file sizes. Must be unsigned."
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "TimeBase",
+      "representationType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "TB_NONE",
+          "value" : 0,
+          "annotation" : "No time base has been established (Required)"
+        },
+        {
+          "name" : "TB_PROC_TIME",
+          "value" : 1,
+          "annotation" : "Indicates time is processor cycle time. Not tied to external time"
+        },
+        {
+          "name" : "TB_WORKSTATION_TIME",
+          "value" : 2,
+          "annotation" : "Time as reported on workstation where software is running. For testing. (Required)"
+        },
+        {
+          "name" : "TB_SC_TIME",
+          "value" : 3,
+          "annotation" : "Time as reported by the spacecraft clock."
+        },
+        {
+          "name" : "TB_DONT_CARE",
+          "value" : 65535,
+          "annotation" : "Don't care value for sequences. If FwTimeBaseStoreType is changed, value should be changed (Required)"
+        }
+      ],
+      "default" : "TimeBase.TB_NONE",
+      "annotation" : "Define enumeration for Time base types"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "ComCfg.Apid",
+      "representationType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "FW_PACKET_COMMAND",
+          "value" : 0,
+          "annotation" : "Command packet type - incoming"
+        },
+        {
+          "name" : "FW_PACKET_TELEM",
+          "value" : 1,
+          "annotation" : "Telemetry packet type - outgoing"
+        },
+        {
+          "name" : "FW_PACKET_LOG",
+          "value" : 2,
+          "annotation" : "Log type - outgoing"
+        },
+        {
+          "name" : "FW_PACKET_FILE",
+          "value" : 3,
+          "annotation" : "File type - incoming and outgoing"
+        },
+        {
+          "name" : "FW_PACKET_PACKETIZED_TLM",
+          "value" : 4,
+          "annotation" : "Packetized telemetry packet type"
+        },
+        {
+          "name" : "FW_PACKET_DP",
+          "value" : 5,
+          "annotation" : "Data Product packet type"
+        },
+        {
+          "name" : "FW_PACKET_IDLE",
+          "value" : 6,
+          "annotation" : "F Prime idle"
+        },
+        {
+          "name" : "FW_PACKET_HAND",
+          "value" : 254,
+          "annotation" : "F Prime handshake"
+        },
+        {
+          "name" : "FW_PACKET_UNKNOWN",
+          "value" : 255,
+          "annotation" : "F Prime unknown packet"
+        },
+        {
+          "name" : "SPP_IDLE_PACKET",
+          "value" : 2047,
+          "annotation" : "Per Space Packet Standard, all 1s (11bits) is reserved for Idle Packets"
+        },
+        {
+          "name" : "INVALID_UNINITIALIZED",
+          "value" : 2048,
+          "annotation" : "Anything equal or higher value is invalid and should not be used"
+        }
+      ],
+      "default" : "ComCfg.Apid.INVALID_UNINITIALIZED",
+      "annotation" : "APIDs are 11 bits in the Space Packet protocol, so we use U16. Max value 7FF"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "Ete.Alias",
+      "type" : {
+        "name" : "Ete.Pts",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "Ete.Pts",
+        "kind" : "qualifiedIdentifier"
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "FwIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "annotation" : "The type of an event identifier"
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The size in bytes of the user-configurable data in the container\npacket header"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 80,
+      "annotation" : "Configuration for Fw::String\nNote: FPrimeBasicTypes.hpp needs to be updated to sync enum"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0,
+      "annotation" : "Value encoded during serialization for boolean false"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "ComCfg.SpacecraftId",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 68,
+      "annotation" : "Spacecraft ID (10 bits) for CCSDS Data Link layer"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "ComCfg.TmFrameFixedSize",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 1024,
+      "annotation" : "Fixed size of CCSDS TM frames"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255,
+      "annotation" : "Value encoded during serialization for boolean true"
+    }
+  ],
+  "commands" : [
+    {
+      "name" : "Ete.c1.Opcode",
+      "commandKind" : "async",
+      "opcode" : 4112,
+      "formalParams" : [
+        {
+          "name" : "Opcode",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        },
+        {
+          "name" : "EventId",
+          "type" : {
+            "name" : "Ete.Couleur",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "priority" : 2,
+      "queueFullBehavior" : "block"
+    },
+    {
+      "name" : "Ete.c1.C2",
+      "commandKind" : "sync",
+      "opcode" : 4113,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "Ete.c1.PARAMID_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4224,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "Ete.Pts",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "Ete.c1.PARAMID_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4225,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "Ete.c2.Opcode",
+      "commandKind" : "async",
+      "opcode" : 8208,
+      "formalParams" : [
+        {
+          "name" : "Opcode",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        },
+        {
+          "name" : "EventId",
+          "type" : {
+            "name" : "Ete.Couleur",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "priority" : 2,
+      "queueFullBehavior" : "block"
+    },
+    {
+      "name" : "Ete.c2.C2",
+      "commandKind" : "sync",
+      "opcode" : 8209,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "Ete.c2.PARAMID_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8320,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "Ete.Pts",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "Ete.c2.PARAMID_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8321,
+      "formalParams" : [
+      ]
+    }
+  ],
+  "parameters" : [
+    {
+      "name" : "Ete.c1.ParamId",
+      "type" : {
+        "name" : "Ete.Pts",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4144,
+      "default" : [
+        {
+          "x" : 1.0,
+          "y" : 2.0,
+          "tag" : "a",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Rouge"
+        },
+        {
+          "x" : 1.0,
+          "y" : 2.0,
+          "tag" : "a",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Rouge"
+        },
+        {
+          "x" : 1.0,
+          "y" : 2.0,
+          "tag" : "a",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Rouge"
+        },
+        {
+          "x" : 1.0,
+          "y" : 2.0,
+          "tag" : "a",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Rouge"
+        }
+      ]
+    },
+    {
+      "name" : "Ete.c2.ParamId",
+      "type" : {
+        "name" : "Ete.Pts",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8240,
+      "default" : [
+        {
+          "x" : 1.0,
+          "y" : 2.0,
+          "tag" : "a",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Rouge"
+        },
+        {
+          "x" : 1.0,
+          "y" : 2.0,
+          "tag" : "a",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Rouge"
+        },
+        {
+          "x" : 1.0,
+          "y" : 2.0,
+          "tag" : "a",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Rouge"
+        },
+        {
+          "x" : 1.0,
+          "y" : 2.0,
+          "tag" : "a",
+          "a" : [
+            0,
+            0,
+            0
+          ],
+          "c" : "Ete.Couleur.Rouge"
+        }
+      ]
+    }
+  ],
+  "events" : [
+    {
+      "name" : "Ete.c1.Opcode",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "Opcode",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        },
+        {
+          "name" : "s",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 5
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 4103,
+      "format" : "Opcode {x} {}",
+      "throttle" : {
+        "count" : 3,
+        "every" : null
+      }
+    },
+    {
+      "name" : "Ete.c1.EventId",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "c",
+          "type" : {
+            "name" : "Ete.Couleur",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 4104,
+      "format" : "c={}"
+    },
+    {
+      "name" : "Ete.c2.Opcode",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "Opcode",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        },
+        {
+          "name" : "s",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 5
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 8199,
+      "format" : "Opcode {x} {}",
+      "throttle" : {
+        "count" : 3,
+        "every" : null
+      }
+    },
+    {
+      "name" : "Ete.c2.EventId",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "c",
+          "type" : {
+            "name" : "Ete.Couleur",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 8200,
+      "format" : "c={}"
+    }
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "Ete.c1.ChannelId",
+      "type" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "id" : 4128,
+      "telemetryUpdate" : "on change",
+      "format" : "{.2f}",
+      "limits" : {
+        "high" : {
+          "red" : 3
+        },
+        "low" : {
+          "red" : -1.0,
+          "yellow" : 0
+        }
+      }
+    },
+    {
+      "name" : "Ete.c1.T2",
+      "type" : {
+        "name" : "Ete.Alias",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4129,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "Ete.c2.ChannelId",
+      "type" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "id" : 8224,
+      "telemetryUpdate" : "on change",
+      "format" : "{.2f}",
+      "limits" : {
+        "high" : {
+          "red" : 3
+        },
+        "low" : {
+          "red" : -1.0,
+          "yellow" : 0
+        }
+      }
+    },
+    {
+      "name" : "Ete.c2.T2",
+      "type" : {
+        "name" : "Ete.Alias",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8225,
+      "telemetryUpdate" : "always"
+    }
+  ],
+  "records" : [
+  ],
+  "containers" : [
+  ],
+  "telemetryPacketSets" : [
+  ]
+}
