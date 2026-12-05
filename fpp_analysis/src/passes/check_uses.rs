@@ -72,8 +72,17 @@ impl<'ast> CheckUses<'ast> {
         e: &Expr,
         id: &Ident,
     ) -> ControlFlow<()> {
-        // Visit the left side of the dot recursively
-        e.visit(a, self)?;
+        // Visit the left side of the dot recursively. It is a qualified
+        // identifier as `node` is, so it is a constant use too. Going there
+        // through the analyzer would build the name of each qualifier of
+        // `a.b.c...` again: time quadratic in the length of the chain.
+        match &e.kind {
+            ExprKind::Ident { value, is_absolute } => {
+                self.visit_expr_ident(a, e, value, *is_absolute)
+            }
+            ExprKind::Dot { e: qualifier, id } => self.visit_expr_dot(a, e, qualifier, id)?,
+            _ => e.visit(a, self)?,
+        }
 
         // Find the symbol referred to by the left side (if-any)
         let symbol = match a.use_def_map.get(&e.id()) {
