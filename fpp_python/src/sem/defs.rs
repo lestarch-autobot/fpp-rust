@@ -84,6 +84,7 @@ fpp_python_macros::fpp_sem_bindings! {
             nested_scope_at(symbol: ref union(Symbol)) -> entity(NestedScope),
             template_expansion_params(node: node) -> opt(list(union(Symbol))),
             tlm_channel_entry_scala_hash(entry: ref entity(TlmChannelEntry)) -> usize,
+            type_scala_hash(ty: ref union(Type)) -> usize,
         }
     }
 
