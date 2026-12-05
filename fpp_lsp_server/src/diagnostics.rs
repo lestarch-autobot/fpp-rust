@@ -4,7 +4,7 @@ use lsp_types::{Diagnostic, DiagnosticRelatedInformation, DiagnosticSeverity, Lo
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
     str::FromStr,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError},
 };
 
 #[derive(Clone, Debug)]
@@ -49,18 +49,24 @@ impl LspDiagnosticsEmitter {
     }
 
     pub fn clear(&mut self) {
-        self.0.lock().unwrap().clear();
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     /// Returns all diagnostics for a specific URI
     pub fn get(&self, uri: &str) -> Vec<Diagnostic> {
-        self.0.lock().unwrap().get(uri)
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(uri)
     }
 
     /// Snapshot of every URI's diagnostics. Used to push diagnostics to the client
     /// after analysis so it never has to pull (and never sees a stale window).
     pub fn all(&self) -> FxHashMap<String, Vec<Diagnostic>> {
-        let state = self.0.lock().unwrap();
+        let state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         state
             .diagnostics
             .iter()
@@ -75,19 +81,19 @@ impl LspDiagnosticsEmitter {
 
     /// Start tracking all diagnostics
     pub fn start_garbage_collection(&self) {
-        let mut state = self.0.lock().unwrap();
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         assert!(state.garbage_collection_set.is_none());
         state.garbage_collection_set = Some(FxHashSet::default());
     }
 
     pub fn finish_garbage_collection(&self) -> FxHashSet<usize> {
-        let mut state = self.0.lock().unwrap();
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let gc = state.garbage_collection_set.take();
         gc.expect("diagnostic garbage collection was not set")
     }
 
     pub fn cleanup_garbage_collection(&self, set: &FxHashSet<usize>) {
-        let mut state = self.0.lock().unwrap();
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         state.diagnostics.retain(|_, diagnostics| {
             diagnostics.retain(|diagnostic| !set.contains(&diagnostic.id));
             !diagnostics.is_empty()
@@ -104,7 +110,12 @@ fn span_data_to_location(
 ) -> Option<Location> {
     let file = span.file.upgrade()?;
     let end = span.start + span.length;
-    let range = crate::lsp::utils::range(&file.lines, encoding, span.start.into(), end.into());
+    let range = crate::lsp::utils::range(
+        &crate::lsp::utils::file_lines(&file),
+        encoding,
+        span.start.into(),
+        end.into(),
+    );
     Some(Location::new(Uri::from_str(&file.uri).ok()?, range))
 }
 
@@ -175,7 +186,7 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                 .collect(),
         );
 
-        let mut state = self.0.lock().unwrap();
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let id = state.next_id;
 
         let lsp_diagnostic = LspDiagnostic {

@@ -85,7 +85,7 @@ impl FileContent {
 
 impl File {
     pub(crate) fn new(content: FileContent) -> File {
-        let lines = Arc::new(LineIndex::new(content.text()));
+        let lines = Arc::new(crate::lsp::utils::client_lines(content.text()));
         File { content, lines }
     }
 
