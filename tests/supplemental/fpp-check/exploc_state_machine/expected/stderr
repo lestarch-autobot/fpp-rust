@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/model.fpp:8.24
+  constant y = S.State.B
+                       ^
+  expanded at [ local path prefix ]/model.fpp:10.1
+error: symbol B is not defined
+note: looking for a constant here

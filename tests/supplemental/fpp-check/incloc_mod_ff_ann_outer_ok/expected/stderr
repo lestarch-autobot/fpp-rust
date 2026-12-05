@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:7.1
+constant after = 1
+^
+error: module member expected

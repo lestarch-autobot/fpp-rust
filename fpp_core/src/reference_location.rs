@@ -1,9 +1,9 @@
 //! Locations in the format of the reference FPP implementation
 //! (`Location.toString` in Scala), which the compiler tools print in errors.
 
+use crate::Span;
 use crate::context::SpanData;
 use crate::interface::with;
-use crate::{DiagnosticDataChainKind, Span};
 
 impl Span {
     /// See [`SpanData::reference_location`]
@@ -55,18 +55,21 @@ impl SpanData {
         format!("{}:{line}.{column}", self.uri())
     }
 
+    /// Append the chain of include and template expansion locations: each
+    /// including location followed by the locations that include and expand
+    /// it, then the same for each expanding location. Each position is the
+    /// one the reference lexer counts (see [`position`]), like the position
+    /// of the span itself.
     fn push_includes_expands(&self, out: &mut String) {
-        for link in &self.snippet().includes_expands {
-            let how = match link.kind {
-                DiagnosticDataChainKind::Included => "included",
-                DiagnosticDataChainKind::Expanded => "expanded",
-            };
-            out.push_str(&format!(
-                "\n  {how} at {}:{}.{}",
-                link.loc.uri,
-                link.loc.line + 1,
-                link.loc.column + 1
-            ));
+        let links = [
+            ("included", &self.include_span),
+            ("expanded", &self.expand_span),
+        ];
+        for (how, link) in links {
+            if let Some(link) = link {
+                out.push_str(&format!("\n  {how} at {}", link.reference_position()));
+                link.push_includes_expands(out);
+            }
         }
     }
 }

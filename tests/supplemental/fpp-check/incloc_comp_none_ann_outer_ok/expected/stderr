@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:6.1
+}
+^
+error: component member expected

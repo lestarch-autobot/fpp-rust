@@ -100,6 +100,15 @@ impl<T: PartialEq> Collection<T> {
     /// stays hashed however few elements remain.
     pub fn filter(&mut self, keep: impl Fn(&T) -> bool) {
         self.elements.retain(|(_, element)| keep(element));
+        self.index_by_hash();
+    }
+
+    /// Rebuild the index of the elements by hash after their places changed
+    fn index_by_hash(&mut self) {
+        self.by_hash.clear();
+        for (i, (hash, _)) in self.elements.iter().enumerate() {
+            self.by_hash.entry(*hash).or_default().push(i);
+        }
     }
 
     /// Add the elements of the set `other`: `++`, `concat` or `union`
@@ -175,11 +184,8 @@ impl<T: PartialEq> Collection<T> {
                 }
             }
         }
-        self.by_hash.clear();
-        for (i, (hash, _)) in merged.iter().enumerate() {
-            self.by_hash.entry(*hash).or_default().push(i);
-        }
         self.elements = merged;
+        self.index_by_hash();
     }
 
     /// For each element, the depth of the tree node that holds it: the
@@ -265,4 +271,62 @@ pub fn string_map_values<'a, K: AsRef<str> + 'a, V: 'a>(
         crate::hash::string_hash(key.as_ref())
     });
     entries.into_iter().map(|(_, value)| value).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The index by hash names exactly the places of the elements
+    fn assert_indexed(collection: &Collection<u32>) {
+        let mut expected: HashMap<i32, Vec<usize>> = HashMap::default();
+        for (i, (hash, _)) in collection.elements.iter().enumerate() {
+            expected.entry(*hash).or_default().push(i);
+        }
+        let mut actual = collection.by_hash.clone();
+        actual.retain(|_, places| !places.is_empty());
+        assert_eq!(actual, expected);
+    }
+
+    /// A collection of `size` elements from `first`, with few distinct hashes
+    fn collection(first: u32, size: u32) -> Collection<u32> {
+        let mut collection = Collection::new();
+        for element in first..first + size {
+            collection.insert(element, (element % 7) as i32);
+        }
+        collection
+    }
+
+    /// Every method that changes the elements keeps the index by hash, so
+    /// that a later `insert` finds the elements that are there: in every
+    /// order of two methods, on small and on hashed collections.
+    #[test]
+    fn every_mutation_keeps_the_index() {
+        type Mutation = fn(&mut Collection<u32>, u32);
+        let mutations: [Mutation; 5] = [
+            |c, _| c.insert(1000, 3),
+            |c, _| c.filter(|element| element % 3 != 0),
+            |c, _| c.filter(|_| false),
+            |c, size| c.concat_set(collection(2, size)),
+            |c, size| c.concat_map(collection(500, size)),
+        ];
+        for size in [0, 3, 4, 5, 40] {
+            for first in mutations {
+                for second in mutations {
+                    let mut c = collection(0, size);
+                    first(&mut c, size);
+                    assert_indexed(&c);
+                    second(&mut c, size);
+                    assert_indexed(&c);
+                    // An element that is there is not added again
+                    let before = c.elements.clone();
+                    for (hash, element) in before.clone() {
+                        c.insert(element, hash);
+                    }
+                    assert_eq!(c.elements, before);
+                    assert_indexed(&c);
+                }
+            }
+        }
+    }
 }
