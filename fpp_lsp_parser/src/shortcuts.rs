@@ -50,12 +50,12 @@ impl LexedStr<'_> {
     /// Return the token index of the next other token.
     ///
     /// This mirrors the Scala lexer's `eatNewlines`, which stops at an
-    /// annotation and at a line continuation.
+    /// annotation, at a line continuation and at a form feed.
     fn eat_newlines(&self, i: usize) -> usize {
         for ii in i..self.len() {
             match self.kind(ii) {
-                // A line continuation is lexed as whitespace
-                WHITESPACE if self.text(ii).starts_with('\\') => return ii,
+                // A line continuation and a form feed are lexed as whitespace
+                WHITESPACE if self.text(ii).starts_with(['\\', '\x0c']) => return ii,
                 EOL | COMMENT | WHITESPACE => (),
                 _ => return ii,
             }

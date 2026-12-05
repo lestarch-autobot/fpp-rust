@@ -1,1 +1,1 @@
--i -a implements-newline-error.fpp
+-e -a implements-newline-error.fpp

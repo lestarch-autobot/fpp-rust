@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/template-error-locate-name.fpp:2.17
+locate template at "c.fpp"
+                ^
+error: identifier expected

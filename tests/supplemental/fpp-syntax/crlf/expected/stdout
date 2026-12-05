@@ -1,0 +1,17 @@
+@ A module
+def module
+  ident M
+  def constant
+    ident a
+    expr binop
+      literal int 1
+      binop +
+      literal int 2
+  @< Post
+  def constant
+    ident s
+    literal string line 1
+                     line 2
+  def constant
+    ident t
+    literal string x"y

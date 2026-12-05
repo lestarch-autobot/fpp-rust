@@ -1,1 +1,1 @@
--i -a line-continuation.fpp
+-e -a line-continuation.fpp

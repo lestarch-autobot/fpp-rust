@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/transition-eof.fpp:3.3
+  initial
+  ^
+error: state machine member expected

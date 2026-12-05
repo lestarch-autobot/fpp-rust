@@ -1,0 +1,58 @@
+def module
+  ident M
+  def state machine
+    ident S
+    def enum
+      ident State
+      type name U8
+      @ The uninitialized state
+      def enum constant
+        ident __FPRIME_UNINITIALIZED
+      def enum constant
+        ident Idle
+      def enum constant
+        ident Run
+    def abs type
+      ident T
+    def alias type
+      ident Alias
+      type name U32
+    def array
+      ident Arr
+      size literal int 3
+      type name U32
+    def constant
+      ident c
+      literal int 1
+    def enum
+      ident E
+      def enum constant
+        ident A
+      def enum constant
+        ident B
+    def struct
+      ident St
+      struct type member
+        ident x
+        type name U32
+    def signal
+      ident sig
+      type name qual ident E
+    def action
+      ident act
+      type name qual ident Arr
+    def guard
+      ident g
+    spec initial
+      target qual ident Idle
+    def state
+      ident Idle
+      spec state transition
+        signal ident sig
+        target qual ident Run
+    def state
+      ident Run
+      spec state entry
+        action ident act
+      spec state exit
+        action ident act

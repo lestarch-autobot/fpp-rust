@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/escaped-include-path.fpp:3.11
+  include "con\stant\.fppi"
+          ^
+error: cannot open file [ local path prefix ]/constant.fppi

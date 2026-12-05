@@ -1,0 +1,34 @@
+def module
+  ident M
+  def constant
+    ident a
+    expr binop
+      literal int 1
+      binop <<
+      literal int 4
+  def constant
+    ident b
+    expr binop
+      literal int 256
+      binop >>
+      literal int 2
+  def constant
+    ident c
+    expr binop
+      expr binop
+        literal int 1
+        binop +
+        literal int 2
+      binop <<
+      expr binop
+        literal int 3
+        binop -
+        literal int 1
+  def constant
+    ident s
+    expr sizeof
+      type name U32
+  def constant
+    ident t
+    expr sizeof
+      type name F64

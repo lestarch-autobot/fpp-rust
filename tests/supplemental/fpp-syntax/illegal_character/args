@@ -1,1 +1,1 @@
--i -a illegal-character.fpp
+-e -a illegal-character.fpp

@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/literals.fpp:2.1
+12345
+^
+error: unexpected token

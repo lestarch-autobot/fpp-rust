@@ -1,2 +1,11 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/cycle-3.fpp:1.9
+include "cycle-1.fpp"
+        ^
+  included at [ local path prefix ]/cycle-2.fpp:1.9
+  included at [ local path prefix ]/cycle-1.fpp:1.9
+error: include cycle:
+  [ local path prefix ]/cycle-1.fpp includes
+  [ local path prefix ]/cycle-2.fpp includes
+  [ local path prefix ]/cycle-3.fpp includes
+  [ local path prefix ]/cycle-1.fpp

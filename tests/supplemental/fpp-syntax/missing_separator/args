@@ -1,1 +1,1 @@
--i -a missing-separator.fpp
+-e -a missing-separator.fpp

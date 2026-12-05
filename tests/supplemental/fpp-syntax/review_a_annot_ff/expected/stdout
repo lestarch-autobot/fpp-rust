@@ -1,0 +1,5 @@
+@ a  b
+def constant
+  ident a
+  literal int 1
+@< 

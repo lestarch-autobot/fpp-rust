@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/locate-dictionary-eof.fpp:1.8
+locate dictionary
+       ^
+error: dictionary specifier or location kind expected

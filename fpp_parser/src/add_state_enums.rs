@@ -73,13 +73,13 @@ fn def_state_machine(node: &mut DefStateMachine) {
         node_span.including_span(),
     );
 
-    match get_state_enum(node, loc) {
-        Ok(state_enum) => node
-            .members
-            .as_mut()
-            .unwrap()
-            .insert(0, StateMachineMember::DefEnum(state_enum)),
-        Err(err) => Diagnostic::from(err).emit(),
+    match (get_state_enum(node, loc), &mut node.members) {
+        (Ok(state_enum), Some(members)) => {
+            members.insert(0, StateMachineMember::DefEnum(state_enum))
+        }
+        (Err(err), _) => Diagnostic::from(err).emit(),
+        // An external state machine: the check above returned
+        (Ok(_), None) => {}
     }
 }
 

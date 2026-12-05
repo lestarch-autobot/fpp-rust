@@ -1,0 +1,3 @@
+fpp-syntax
+[ local path prefix ]/lexer_ctrl_eof_mid.fpp: end of input
+error: expression expected

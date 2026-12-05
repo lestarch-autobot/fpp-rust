@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/lexer_ctrl_ff7.fpp:7.0
+
+^
+error: identifier expected

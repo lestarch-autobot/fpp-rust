@@ -1,0 +1,33 @@
+def state machine
+  ident S
+  def enum
+    ident State
+    type name U8
+    @ The uninitialized state
+    def enum constant
+      ident __FPRIME_UNINITIALIZED
+    def enum constant
+      ident S1
+  dictionary def alias type
+    ident T
+    type name U32
+  dictionary def constant
+    ident c
+    literal int 1
+  dictionary def array
+    ident A
+    size literal int 3
+    type name U32
+  dictionary def enum
+    ident E
+    def enum constant
+      ident X
+  dictionary def struct
+    ident St
+    struct type member
+      ident x
+      type name U32
+  spec initial
+    target qual ident S1
+  def state
+    ident S1

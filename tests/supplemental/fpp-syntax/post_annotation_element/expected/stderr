@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/post-annotation-element.fpp:1.17
+constant a = [1 @< x
+                ^
+error: ] expected

@@ -20,6 +20,11 @@ A test is a directory `tests/supplemental/<tool>/<test>/` with
     written                  permissions and path of every file and directory
                              the tool created or wrote to (absent if none)
 
+A test whose expected output is the complaint about an unknown option does
+not test what its input says. Such a test must be listed in
+`tests/supplemental/option-errors.txt`, which says that the option error is
+the point of the test; otherwise the run fails.
+
 The tool runs in a scratch copy of the test directory, at the same path for the
 reference tools and ours. In the output, the path of the copy is replaced by
 `[ local path prefix ]`, as in the reference suites, and the path of this
@@ -58,6 +63,9 @@ AUTHOR = rb"// \\author [user name]"
 FPRIME = ROOT / "reference" / "fpp" / "compiler" / "tools" / "fpp-to-cpp" / "test" / "fprime"
 RESERVED = {"args", "stdin", "expected"}
 TIMEOUT_SECONDS = 300
+# The tests that are about an unknown option, and how the reference reports one
+OPTION_ERRORS_FILE = TESTS / "option-errors.txt"
+UNKNOWN_OPTION = b"Error: Unknown option"
 # The list of what the tool wrote, in expected/
 WRITTEN = "written"
 # Modification time given to the inputs of a test before the tool runs
@@ -169,6 +177,32 @@ def same_tree(left, right):
     )
 
 
+def option_error_tests():
+    """The tests whose expected standard error reports an unknown option."""
+    return {
+        test for test in find_tests()
+        if (TESTS / test / "expected" / "stderr").is_file()
+        and (TESTS / test / "expected" / "stderr").read_bytes().startswith(UNKNOWN_OPTION)
+    }
+
+
+def check_option_errors():
+    """Exit unless the tests that expect an unknown-option error are the listed ones."""
+    listed = {
+        line.strip() for line in OPTION_ERRORS_FILE.read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    }
+    actual = option_error_tests()
+    for test in sorted(actual - listed):
+        print(f"error: {test} expects an unknown-option error: fix its args, "
+              f"or list it in {OPTION_ERRORS_FILE.relative_to(ROOT)}")
+    for test in sorted(listed - actual):
+        print(f"error: {test} is in {OPTION_ERRORS_FILE.relative_to(ROOT)} "
+              "but does not expect an unknown-option error")
+    if actual != listed:
+        sys.exit(1)
+
+
 def run_all(bin_dir, selected=()):
     """Run the tests against the tools in `bin_dir`; return {test: passed}."""
     results = {}
@@ -219,6 +253,7 @@ def main():
     if args.update:
         update(args.tests)
         return
+    check_option_errors()
     results = run_all(args.bin_dir.resolve(), args.tests)
     for test, passed in results.items():
         print(f"{'PASSED' if passed else 'FAILED'} {test}")

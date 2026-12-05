@@ -1,2 +1,6 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/template-forms.fpp:20.8
+expand A.B.T(constant 1)
+       ^
+error: symbol A is not defined
+note: looking for a template here

@@ -27,9 +27,9 @@ runs:
 
 | Workload | Reference native (ms) | fpp-rust (ms) | Speed-up |
 | --- | ---: | ---: | ---: |
-| per file: one process per model file, as a build runs the tool | 1650.8 | 345.9 | 4.8x |
-| all files: one process for all model files | 391.0 | 36.9 | 10.6x |
-| x20: one process, every model file twenty times | 10163.0 | 749.3 | 13.6x |
+| per file: one process per model file, as a build runs the tool | 1774.1 | 407.4 | 4.4x |
+| all files: one process for all model files | 398.5 | 35.3 | 11.3x |
+| x20: one process, every model file twenty times | 9569.1 | 738.1 | 13.0x |
 
 The first row is dominated by process start-up (about 1 ms per process for
 fpp-rust, about 5 ms for the native image); the last row is the lexer and
@@ -40,8 +40,20 @@ Giving the nodes the identifiers of the reference (unit S; needed for the
 order of its hash collections) costs about 4% of the last row: 733 ms before
 and 765 ms after on 300 files twenty times, best of 7 runs.
 
-Numbers vary between machines and runs by some 10%; the ratios are stable.
-The other platforms (macOS, aarch64 Linux) have not been measured.
+Numbers vary between runs on this machine by some 10% to 25% (the x20 row of
+fpp-rust was measured between 749 ms and 960 ms), so read the ratios as
+"4x to 5x per file, about 10x and more in one process".
+
+Limits of these numbers:
+
+- The other platforms (macOS, aarch64 Linux) have not been measured.
+- CI does not guard them: no job fails when the tools get slower.
+- The speed-up is not uniform (measured by the external review of unit A,
+  not by the script). On a file that is mostly annotations the two
+  tools take about the same time, since process start-up dominates.
+- `fpp-syntax -a` is slower than linear on a single chain of binary
+  operators with thousands of terms (the tree is as deep as the chain is
+  long); the fprime models have no such expression.
 
 ## What makes the difference
 
