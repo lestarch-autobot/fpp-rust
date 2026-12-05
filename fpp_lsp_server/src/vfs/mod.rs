@@ -7,7 +7,7 @@ use lsp_types::{
 };
 use rustc_hash::FxHashMap;
 use std::str::FromStr;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::lsp::capabilities::PositionEncoding;
 
@@ -30,7 +30,12 @@ impl Vfs {
     }
 
     pub(crate) fn get_lines(&self, path: &str) -> anyhow::Result<Arc<LineIndex>> {
-        match self.files.read().unwrap().get(path) {
+        match self
+            .files
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(path)
+        {
             None => Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 format!("file not in vfs: {}", path),
@@ -41,7 +46,12 @@ impl Vfs {
     }
 
     pub(crate) fn read_sync(&self, path: &str) -> anyhow::Result<String> {
-        match self.files.read().unwrap().get(path) {
+        match self
+            .files
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(path)
+        {
             None => Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 format!("file not in vfs: {}", path),
@@ -52,7 +62,12 @@ impl Vfs {
     }
 
     pub(crate) fn read(&self, path: &str) -> anyhow::Result<String> {
-        match self.files.read().unwrap().get(path) {
+        match self
+            .files
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(path)
+        {
             None => {}
             Some(file) => return Ok(file.content.text().to_string()),
         }
@@ -61,13 +76,16 @@ impl Vfs {
         let fs_path = path_uri.path().to_string();
         match std::fs::read_to_string(&fs_path) {
             Ok(text) => {
-                self.files.write().unwrap().insert(
-                    path.to_string(),
-                    File::new(FileContent::Fs(FsFile {
-                        path: path.to_string(),
-                        text: text.clone(),
-                    })),
-                );
+                self.files
+                    .write()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(
+                        path.to_string(),
+                        File::new(FileContent::Fs(FsFile {
+                            path: path.to_string(),
+                            text: text.clone(),
+                        })),
+                    );
                 Ok(text)
             }
             Err(e) => Err(e.into()),
@@ -75,7 +93,12 @@ impl Vfs {
     }
 
     pub(crate) fn update_fs(&self, path: &str) -> anyhow::Result<bool> {
-        match self.files.read().unwrap().get(path) {
+        match self
+            .files
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(path)
+        {
             None => {}
             Some(file) => {
                 if let FileContent::Lsp(_) = file.content {
@@ -88,13 +111,16 @@ impl Vfs {
         let fs_path = path_uri.path().to_string();
         match std::fs::read_to_string(&fs_path) {
             Ok(text) => {
-                self.files.write().unwrap().insert(
-                    path.to_string(),
-                    File::new(FileContent::Fs(FsFile {
-                        path: path.to_string(),
-                        text,
-                    })),
-                );
+                self.files
+                    .write()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(
+                        path.to_string(),
+                        File::new(FileContent::Fs(FsFile {
+                            path: path.to_string(),
+                            text,
+                        })),
+                    );
                 Ok(true)
             }
             Err(e) => Err(e.into()),
@@ -103,7 +129,7 @@ impl Vfs {
 
     /// Drop the text of `path` that was read from disk, if any.
     pub(crate) fn forget_fs(&self, path: &str) {
-        let mut files = self.files.write().unwrap();
+        let mut files = self.files.write().unwrap_or_else(PoisonError::into_inner);
         if matches!(files.get(path), Some(file) if matches!(file.content, FileContent::Fs(_))) {
             files.remove(path);
         }
@@ -111,14 +137,14 @@ impl Vfs {
 
     /// True if `path` is open in the editor.
     pub(crate) fn is_open(&self, path: &str) -> bool {
-        matches!(self.files.read().unwrap().get(path), Some(file) if matches!(file.content, FileContent::Lsp(_)))
+        matches!(self.files.read().unwrap_or_else(PoisonError::into_inner).get(path), Some(file) if matches!(file.content, FileContent::Lsp(_)))
     }
 
     pub fn clear(&self) {
         let _ = self
             .files
             .write()
-            .unwrap()
+            .unwrap_or_else(PoisonError::into_inner)
             .extract_if(|_, f| match &f.content {
                 FileContent::Fs(_) => true,
                 FileContent::Lsp(_) => false,
@@ -127,7 +153,7 @@ impl Vfs {
 
     pub fn did_open(&mut self, open: DidOpenTextDocumentParams) {
         let key = open.text_document.uri.as_str().to_string();
-        let mut files = self.files.write().unwrap();
+        let mut files = self.files.write().unwrap_or_else(PoisonError::into_inner);
         let new_file = match files.remove(&key) {
             None => File::open_new(open),
             Some(old) => old.open_over(open),
@@ -138,7 +164,7 @@ impl Vfs {
 
     pub fn did_change(&mut self, change: DidChangeTextDocumentParams, encoding: PositionEncoding) {
         let key = change.text_document.uri.as_str().to_string();
-        let mut files = self.files.write().unwrap();
+        let mut files = self.files.write().unwrap_or_else(PoisonError::into_inner);
 
         let new_file = match files.remove(&key) {
             None => {
@@ -160,7 +186,7 @@ impl Vfs {
         let key = close.text_document.uri.as_str().to_string();
 
         let file = {
-            let mut files = self.files.write().unwrap();
+            let mut files = self.files.write().unwrap_or_else(PoisonError::into_inner);
             files.remove(&key)
         };
 
@@ -178,13 +204,16 @@ impl Vfs {
                         "received a close event to a file not being traced by the LSP, dropping event"
                     );
 
-                    self.files.write().unwrap().insert(
-                        key,
-                        File {
-                            content: FileContent::Fs(fs_file),
-                            lines: file.lines,
-                        },
-                    );
+                    self.files
+                        .write()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .insert(
+                            key,
+                            File {
+                                content: FileContent::Fs(fs_file),
+                                lines: file.lines,
+                            },
+                        );
                 }
                 FileContent::Lsp(_) => {
                     tracing::info!(

@@ -45,7 +45,11 @@ impl<'ast> Visitor<'ast> for FindPositionVisitor<'ast> {
             .context
             .span_get(&self.context.node_get_span(&node.id()));
 
-        let src_file: SourceFile = span.file.upgrade().unwrap().as_ref().into();
+        // A file that has left the compiler context holds no position
+        let Some(file) = span.file.upgrade() else {
+            return ControlFlow::Continue(());
+        };
+        let src_file: SourceFile = file.as_ref().into();
 
         if src_file == self.source_file {
             // Check if this node spans the range we are looking for
@@ -159,7 +163,12 @@ pub fn node_to_location(state: &GlobalState, node: fpp_core::Node) -> Location {
 
     Location {
         uri: Uri::from_str(&file.uri).unwrap(),
-        range: crate::lsp::utils::range(&file.lines, encoding, span.start.into(), end.into()),
+        range: crate::lsp::utils::range(
+            &crate::lsp::utils::file_lines(&file),
+            encoding,
+            span.start.into(),
+            end.into(),
+        ),
     }
 }
 
@@ -568,7 +577,11 @@ impl<'ast> Visitor<'ast> for GetScopeVisitor<'ast> {
             .context
             .span_get(&self.context.node_get_span(&node.id()));
 
-        let src_file: SourceFile = span.file.upgrade().unwrap().as_ref().into();
+        // A file that has left the compiler context holds no position
+        let Some(file) = span.file.upgrade() else {
+            return ControlFlow::Continue(());
+        };
+        let src_file: SourceFile = file.as_ref().into();
 
         match node {
             // Build up scopes for nodes that can have scopes
