@@ -131,5 +131,5 @@ fn write_dictionary(
     let json = DictionaryJsonEncoder::new(a, dictionary, &metadata).dictionary_as_json();
     let path = Path::new(dir).join(&file.name);
     std::fs::write(&path, format!("{}\n", json.print()))
-        .map_err(|_| DictionaryError::CannotOpenFile(path))
+        .map_err(|_| DictionaryError::CannotOpenFile(fpp_core::normalize_path(&path)))
 }

@@ -492,6 +492,9 @@ dependencies = [
  "fpp_ast",
  "fpp_codegen",
  "fpp_core",
+ "fpp_errors",
+ "fpp_fs",
+ "fpp_parser",
  "fpp_scala",
  "num-bigint",
 ]

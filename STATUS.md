@@ -37,8 +37,8 @@ unknown options, option groups, `--`, standard input, missing files), two
 - `fpp-to-cpp` (57 component cases of unit C2): duplicate files in `-t`, `-u`
   and `-u -t`, `-u -a -n` with used and unused special ports, and the 52
   `component_adv_*` cases of the external review (see below).
-- `fpp-to-dict` (69 tests) and `fpp-to-layout` (19
-  tests): number and string formatting, every kind of dictionary entry and its
+- `fpp-to-dict` and `fpp-to-layout`: number and string formatting, every kind
+  of dictionary entry and its
   options, metadata options, standard input, imports, nested modules, output
   directories that do not exist, stale layout files, and inputs without a
   topology. The `review_*` and `invariant_*` tests are the inputs of the external
@@ -47,9 +47,17 @@ unknown options, option groups, `--`, standard input, missing files), two
   shortest decimals, obstructed output paths, missing framework definitions,
   option combinations, and models that come closest to breaking the invariants
   of the generators. All pass, the hash collisions (`review_hash_collision_*`)
-  included. CI also runs every
+  included. The `rereview_*` tests are the
+  inputs of its re-review: default opcodes past 32 bits, output paths that
+  need normalizing, a layout directory that is a symbolic link, string sizes
+  that are not integers, and every kind of value. All of them pass.
+  CI also runs every
   `fpp-to-dict` and `fpp-to-layout` supplemental test live through both
-  implementations (`scripts/differential-supplemental.sh`).
+  implementations (`scripts/differential-supplemental.sh`),
+  and both tools on models from
+  the seeded generators of `tests/generators/unit-d`
+  (`scripts/differential-generated.sh`: random dictionaries, hash collisions,
+  ordering sweeps and random topologies).
 
 For `fpp-syntax` (86 tests) and `fpp-to-fpp` (5 tests) they cover
 every lexer error and token class, syntax errors at each kind of position
@@ -146,11 +154,23 @@ Notes on the numbers:
     which the reference orders by the order in which it finds the uses and
     `fpp-to-dict` by the order of the definitions; no input with such a
     collision is known (the hash covers the node identifiers).
-  - If a regular file has the name of a layout directory, the reference dies
-    with an uncaught `java.nio.file.FileAlreadyExistsException` and its stack
-    trace; `fpp-to-layout` prints `error: cannot open file <path>`. Both exit
-    with status 1. A graph file that cannot be written is skipped silently
-    by both.
+  - Where the reference dies with an uncaught Java exception and its stack
+    trace because a layout directory cannot be created, `fpp-to-layout`
+    prints `error: cannot open file <path>`. Both exit with status 1 and
+    write nothing. A stack trace names JVM internals and line numbers of the
+    Scala sources, so it is not reproduced. The cases: a regular file has the
+    name of a layout directory (`java.nio.file.FileAlreadyExistsException`);
+    the output directory of `-d` is a regular file (the same exception); the
+    output directory is not writable (`java.nio.file.AccessDeniedException`).
+  - A graph file that cannot be written is skipped silently by both. A layout
+    directory that is a symbolic link to a directory is replaced by a real
+    directory after the files of its target are deleted, as in the reference
+    (`rereview_symlink`).
+- A broken invariant of the analysis in a generator is a Rust panic, which
+  the tool layer reports as the reference reports its `InternalError`: the
+  tool name, `internal error: <cause>`, and status 1 (`fpp/src/lib.rs`). The
+  panic sites of `fpp_dict_writer` and `fpp_layout_writer` are at the places
+  where the reference throws `InternalError`; no input reaches them.
 
 ## F Prime builds (unit E)
 

@@ -71,7 +71,9 @@ fn connection_graph_file_name(base_name: &str) -> String {
 
 /// Delete the files of an existing layout directory and the directory itself,
 /// as far as possible: like the reference, failures are ignored, and a
-/// directory that still has subdirectories stays.
+/// directory that still has subdirectories stays. If the directory is a
+/// symbolic link, the files of its target are deleted and then the link, not
+/// the target, as `java.io.File.delete` does.
 fn delete_layout_directory(directory: &Path) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
@@ -81,7 +83,11 @@ fn delete_layout_directory(directory: &Path) {
             let _ = std::fs::remove_file(entry.path());
         }
     }
-    let _ = std::fs::remove_dir(directory);
+    let _ = if directory.is_symlink() {
+        std::fs::remove_file(directory)
+    } else {
+        std::fs::remove_dir(directory)
+    };
 }
 
 /// The layout lines of the connections of one graph.
