@@ -37,7 +37,7 @@ environment of the project:
 
 ```sh
 pip install -r fprime/requirements.txt       # as usual
-pip install --force-reinstall --no-deps fprime_fpp-4.0.0a2+rust-*.whl
+pip install --force-reinstall --no-deps fprime_fpp-4.0.0a2-*.whl
 fprime-util generate && fprime-util build
 ```
 

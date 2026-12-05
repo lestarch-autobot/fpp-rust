@@ -1,8 +1,9 @@
 name: fprime-fpp wheel
 description: >-
   Build the fprime-fpp wheel of fpp-rust for one target into fpp/dist, check
-  that it holds the executables of the nasa/fpp package, and upload it as the
-  artifact fprime-fpp-<name>.
+  that it holds the executables of the nasa/fpp package, install it and run
+  the tools (the target must be the platform of the runner), and upload it as
+  the artifact fprime-fpp-<name>.
 inputs:
   name:
     description: Platform name, for the artifact
@@ -35,9 +36,21 @@ runs:
             fpp-locate-defs fpp-locate-uses fpp-syntax fpp-to-cpp fpp-to-dict \
             fpp-to-fpp fpp-to-layout
         do
-          python3 -m zipfile -l fpp/dist/*.whl | grep -q "\.data/scripts/$tool " \
+          python3 -m zipfile -l fpp/dist/*.whl | grep "\.data/scripts/$tool " > /dev/null \
             || { echo "error: no $tool in the wheel"; exit 1; }
         done
+    - name: Install the wheel; the tools run and report the version
+      shell: bash
+      run: |
+        python3 -m venv venv-wheel
+        venv-wheel/bin/pip install fpp/dist/*.whl
+        summary=$(venv-wheel/bin/pip show fprime-fpp | grep '^Summary:')
+        case "$summary" in *'Rust implementation'*) ;; *) echo "error: $summary"; exit 1 ;; esac
+        for tool in fpp-check fpp-depend fpp-locate-defs fpp-to-cpp fpp-to-dict
+        do
+          test "$(venv-wheel/bin/$tool --help | head -n 1)" = "$tool $FPP_VERSION"
+        done
+        echo 'module M { constant a = 1 }' | venv-wheel/bin/fpp-check
     - uses: actions/upload-artifact@v4
       with:
         name: fprime-fpp-${{ inputs.name }}

@@ -162,8 +162,9 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   framework, Ref, and the unit-test builds of the framework, of Ref and of
   FppTestProject. All builds succeed; 25861 generated files compared
   (4742 `*Ac.*`), 0 differences. The F Prime workflow repeats the framework
-  and Ref comparison on every pull request (required check).
-- **Drop-in package.** The wheel `fprime-fpp 4.0.0a2+rust` (Linux x86-64 and
+  and Ref comparison on every pull request on Linux x86-64, Linux aarch64
+  and macOS arm64 (required checks).
+- **Drop-in package.** The wheel `fprime-fpp 4.0.0a2` (Linux x86-64 and
   aarch64, macOS arm64 and x86-64, built in CI, not published) satisfies the
   pin of F Prime and its tools version check without options.
 - **Deviation: the pinned reference is newer than the FPP that F Prime
@@ -200,9 +201,8 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   parameter names are those enumeration names (the F Prime case).
 - **Not provided:** `fpp-to-json` (removed from nasa/fpp before the pinned
   commit; not run by F Prime).
-- **Not verified:** generated-file comparison on aarch64 and macOS (the
-  builds run there, the comparison does not); the macOS x86-64 wheel is built
-  but not run; Windows (see docs/FPRIME.md).
+- **Not verified:** an F Prime build on macOS x86-64 (the wheel is built,
+  installed and run there); Windows (see docs/FPRIME.md).
 
 ## Behavior of the reference that looks wrong and is matched
 

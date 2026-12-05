@@ -44,30 +44,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Compared with the reference tools on one platform; the generated
-          # files do not depend on the platform of the tools.
-          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu, compare: true }
-          - { name: linux-aarch64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, compare: false }
-          - { name: macos-arm64, runner: macos-latest, target: aarch64-apple-darwin, compare: false }
+          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { name: macos-arm64, runner: macos-latest, target: aarch64-apple-darwin }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build and inspect the wheel
+      - name: Build, inspect, install and run the wheel
         uses: ./.github/actions/fprime-wheel
         with:
           name: ${{ matrix.name }}
           target: ${{ matrix.target }}
-      - name: Install the wheel; the tools run and report the version
-        run: |
-          python3 -m venv venv-wheel
-          venv-wheel/bin/pip install fpp/dist/*.whl
-          for tool in fpp-check fpp-depend fpp-locate-defs fpp-to-cpp fpp-to-dict
-          do
-            test "$(venv-wheel/bin/$tool --help | head -n 1)" = "$tool $(scripts/fprime/wheel-version.sh)"
-          done
-          echo 'module M { constant a = 1 }' | venv-wheel/bin/fpp-check
       - name: Check out nasa/fprime at the pinned commit
         run: scripts/fprime/checkout.sh "$FPRIME"
       # As an F Prime user does it: the requirements of F Prime (which
@@ -86,16 +75,15 @@ jobs:
           . venv/bin/activate
           scripts/fprime/build.sh "$FPRIME" out/rust $BUILDS
 
-      # The files of the reference tools are cached: they change only with
-      # the pins, the scripts and the builds.
+      # The reference tools run on every platform (the jar on a JVM, the
+      # release as installed by pip). Their files are cached per platform:
+      # they change only with the pins, the scripts and the builds.
       - name: Key of the reference files
-        if: matrix.compare
         id: key
         run: |
           . scripts/reference.sh
-          echo "key=fprime-reference-${{ runner.os }}-${FPP_REFERENCE_COMMIT:?}-${{ hashFiles('scripts/fprime/**') }}-${BUILDS// /+}" >> "$GITHUB_OUTPUT"
+          echo "key=fprime-reference-${{ matrix.name }}-${FPP_REFERENCE_COMMIT:?}-${{ hashFiles('scripts/fprime/**') }}-${BUILDS// /+}" >> "$GITHUB_OUTPUT"
       - name: Reference files from the cache
-        if: matrix.compare
         id: cache
         uses: actions/cache@v4
         with:
@@ -104,12 +92,12 @@ jobs:
             out/release
           key: ${{ steps.key.outputs.key }}
       - uses: actions/setup-java@v4
-        if: matrix.compare && steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: 25
       - name: Build F Prime with the reference tools
-        if: matrix.compare && steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           scripts/fetch-reference.sh
           . venv/bin/activate
@@ -120,17 +108,15 @@ jobs:
       # The release of the nasa/fpp tools that F Prime pins: older than the
       # pinned commit, see docs/FPRIME.md.
       - name: Build F Prime with the fprime-fpp release
-        if: matrix.compare && steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           . venv/bin/activate
           . scripts/fprime/pins.sh
           pip install -q --force-reinstall --no-deps "fprime-fpp==$FPRIME_FPP_VERSION"
           scripts/fprime/build.sh "$FPRIME" out/release $BUILDS
       - name: Compare the generated files, byte for byte
-        if: matrix.compare
         run: scripts/fprime/compare.sh out/ref out/rust $BUILDS
       - name: Differences from the fprime-fpp release are the named enumerations
-        if: matrix.compare
         run: scripts/fprime/compare-release.py out/release out/rust $BUILDS
       - name: Upload the build logs on failure
         if: failure()
@@ -139,16 +125,17 @@ jobs:
           name: fprime-build-${{ matrix.name }}
           path: out/*.log
 
-  # Cross-compiled on the arm64 runner: built and inspected, not run.
+  # No F Prime build on this platform: the wheel is built, installed and run
+  # on an Intel runner.
   wheel-macos-x86_64:
     name: Wheel (macos-x86_64)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build and inspect the wheel
+      - name: Build, inspect, install and run the wheel
         uses: ./.github/actions/fprime-wheel
         with:
           name: macos-x86_64
