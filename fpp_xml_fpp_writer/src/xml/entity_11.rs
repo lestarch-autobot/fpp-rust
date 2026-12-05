@@ -264,11 +264,11 @@ impl Scanner<'_> {
         if self.position == self.count {
             self.load(0, true)?;
         }
-        let length = expected.len();
-        for (i, byte) in expected.bytes().enumerate() {
+        let length = expected.encode_utf16().count();
+        for (i, unit) in expected.encode_utf16().enumerate() {
             let c = self.at(self.position);
             self.position += 1;
-            if c != u16::from(byte) {
+            if c != unit {
                 self.position -= i + 1;
                 return Ok(false);
             }

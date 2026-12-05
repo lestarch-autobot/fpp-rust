@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: org.xml.sax.SAXParseException; systemId: file:[ local path prefix ]/a.xml; lineNumber: 2; columnNumber: 8161; Character reference "&#0" is an invalid XML character.
