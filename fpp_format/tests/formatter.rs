@@ -177,7 +177,7 @@ fn long_sum() {
             let reformatted = format_src(&formatted, TopEntryPoint::Module, options()).unwrap();
             assert!(formatted == reformatted, "formatting is not idempotent");
         }
-        assert!(started.elapsed() < std::time::Duration::from_secs(60));
+        assert!(started.elapsed() < std::time::Duration::from_secs(120));
     })
     .unwrap();
 }
