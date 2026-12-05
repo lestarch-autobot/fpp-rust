@@ -36,17 +36,39 @@ INSTANCES = "TestDeploymentsProject/Ref/Top/instances.fpp"
 
 PING_RECEIVER = "TestDeploymentsProject/Ref/PingReceiver/PingReceiver.fpp"
 
+TELEMETRY = "TestDeploymentsProject/Ref/SignalGen/Telemetry.fppi"
+COMMANDS = "TestDeploymentsProject/Ref/SignalGen/Commands.fppi"
+EVENTS = "TestDeploymentsProject/Ref/SignalGen/Events.fppi"
+
+# What the server must offer (the `...Provider` capabilities).
+PROVIDERS = [
+    "codeAction", "completion", "definition", "documentFormatting", "documentLink",
+    "documentRangeFormatting", "hover", "references", "semanticTokens",
+]
+
 # Errors to inject: (name, file, text to replace, replacement, text that the
-# range of the diagnostic covers).
+# range of the diagnostic covers, errors that follow from it). fpp-check stops
+# at the first error; the server goes on, and must report exactly the errors
+# listed here, as (file, message), after the error of fpp-check.
+NOT_DISPLAYABLE = (SIGNAL_GEN, "type of record is not displayable")
 MUTATIONS = [
     ("undefined type", SIGNAL_GEN, "$type: Ref.SignalType", "$type: Ref.NoSuchType",
-     "NoSuchType"),
-    ("syntax error", SIGNAL_GEN, "array SignalSet = [4] F32", "array SignalSet = [4 F32", "F32"),
+     "NoSuchType", [NOT_DISPLAYABLE]),
+    ("syntax error", SIGNAL_GEN, "array SignalSet = [4] F32", "array SignalSet = [4 F32", "F32",
+     # A file that does not parse defines nothing
+     [(INSTANCES, "symbol SignalGen is not defined")] * 5),
     # The reference reports the whole definition
     ("duplicate definition", SIGNAL_GEN, "enum SignalType {", "enum SignalInfo {",
-     "enum SignalInfo {\n    TRIANGLE\n    SQUARE\n    SINE\n    NOISE\n  }"),
+     "enum SignalInfo {\n    TRIANGLE\n    SQUARE\n    SINE\n    NOISE\n  }",
+     [(file, "symbol SignalType is not defined") for file in (SIGNAL_GEN, TELEMETRY, COMMANDS, EVENTS)]
+     + [NOT_DISPLAYABLE]),
     ("undefined component", INSTANCES, "instance SG1: Ref.SignalGen",
-     "instance SG1: Ref.NoSuchComponent", "NoSuchComponent"),
+     "instance SG1: Ref.NoSuchComponent", "NoSuchComponent", []),
+    # Columns count UTF-16 code units: the rocket is two of them, four bytes
+    # and one character.
+    ("undefined type after a character outside the BMP", SIGNAL_GEN,
+     '$time: F32 format "{f}"', '$time: F32 format "\U0001F680{f}", extra: Ref.NoSuchMember',
+     "NoSuchMember", [NOT_DISPLAYABLE]),
 ]
 
 
@@ -58,6 +80,8 @@ class Client:
             [str(server), "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
         self.next_id = 0
+        # The diagnostics last published for each document
+        self.diagnostics = {}
         self.responses = queue.Queue()
         self.notifications = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
@@ -110,8 +134,24 @@ class Client:
                 message = self.notifications.get(timeout=TIMEOUT)
             except queue.Empty:
                 raise Failure(f"no matching {method} notification") from None
+            self._note(message)
             if message["method"] == method and accept(message["params"]):
                 return message["params"]
+
+    def _note(self, message):
+        if message["method"] == "textDocument/publishDiagnostics":
+            self.diagnostics[message["params"]["uri"]] = message["params"]["diagnostics"]
+
+    def settled_diagnostics(self, document):
+        """Every diagnostic in force once the server has answered a request.
+
+        The server answers a request after the analysis of the edits before
+        it, and publishes the diagnostics of an analysis before it answers.
+        """
+        self.request("textDocument/hover", {**document, "position": {"line": 0, "character": 0}})
+        while not self.notifications.empty():
+            self._note(self.notifications.get())
+        return [(uri, d) for uri, found in sorted(self.diagnostics.items()) for d in found]
 
     def kill(self):
         """End a server that is still running, e.g. after a failed check."""
@@ -145,15 +185,16 @@ def fpp_check(bin_dir, workspace, files):
 
 
 def covered(text, range_):
-    """The text of a document that an LSP range covers."""
-    lines = text.split("\n")
+    """The text of a document that an LSP range covers (UTF-16 columns)."""
+    lines = [line.encode("utf-16-le") for line in text.split("\n")]
     start, end = range_["start"], range_["end"]
+    first, last = 2 * start["character"], 2 * end["character"]
     if start["line"] == end["line"]:
-        return lines[start["line"]][start["character"]:end["character"]]
-    middle = lines[start["line"] + 1:end["line"]]
-    return "\n".join(
-        [lines[start["line"]][start["character"]:], *middle, lines[end["line"]][:end["character"]]]
-    )
+        parts = [lines[start["line"]][first:last]]
+    else:
+        middle = lines[start["line"] + 1:end["line"]]
+        parts = [lines[start["line"]][first:], *middle, lines[end["line"]][:last]]
+    return "\n".join(part.decode("utf-16-le") for part in parts)
 
 
 def position_of(text, needle, offset=0):
@@ -194,8 +235,10 @@ def checks(args, workspace, clients):
         "workspaceFolders": [{"uri": workspace.as_uri(), "name": "fprime"}],
         "capabilities": {"window": {"workDoneProgress": True}},
     })["capabilities"]
-    for provider in ("hover", "definition", "references", "completion", "documentFormatting"):
-        check(capabilities.get(provider + "Provider"), f"server offers {provider}")
+    missing = [provider for provider in PROVIDERS if not capabilities.get(provider + "Provider")]
+    check(not missing, f"server offers {', '.join(PROVIDERS)}", missing)
+    check(capabilities.get("positionEncoding") == "utf-16", "positions are UTF-16",
+          capabilities.get("positionEncoding"))
     client.notify("initialized", {})
     client.wait_for("$/progress", lambda p: p["value"]["kind"] == "end")
     print("ok   project indexed from locs.fpp")
@@ -208,7 +251,7 @@ def checks(args, workspace, clients):
     # Diagnostics: the server pushes them after each analysis. An injected
     # error must be reported as fpp-check reports it; undoing it must clear it.
     version = 1
-    for name, file, old, new, culprit in MUTATIONS:
+    for name, file, old, new, culprit, consequences in MUTATIONS:
         if old not in text[file]:
             raise Failure(f"{file} no longer contains {old!r}: update MUTATIONS")
         mutated = text[file].replace(old, new, 1)
@@ -226,13 +269,21 @@ def checks(args, workspace, clients):
             "textDocument/publishDiagnostics",
             lambda p: p["uri"] == expected[0] and p["diagnostics"],
         )
+        diagnostics = client.settled_diagnostics(document(file))
         reported = [
-            (published["uri"], d["range"]["start"]["line"] + 1,
-             d["range"]["start"]["character"] + 1, d["message"])
-            for d in published["diagnostics"]
+            (at, d["range"]["start"]["line"] + 1, d["range"]["start"]["character"] + 1,
+             d["message"])
+            for at, d in diagnostics
         ]
         check(expected in reported, f"server reports the error of fpp-check: {name}",
               f"fpp-check {expected}, server {reported}")
+        others = sorted(set(reported) - {expected})
+        check(len(reported) == len(set(reported))
+              and [(at, message) for at, _, _, message in others]
+              == sorted((uri(at), message) for at, message in consequences),
+              f"and only the {len(consequences)} errors that follow from it", reported)
+        check(all(d.get("severity") == 1 and d.get("source") == "fpp" for _, d in diagnostics),
+              "every diagnostic is an error of fpp", diagnostics)
         ranges = [covered(mutated, d["range"]) for d in published["diagnostics"]
                   if d["message"] == expected[3]]
         check(ranges == [culprit], f"the diagnostic covers {culprit!r}", ranges)
@@ -246,7 +297,8 @@ def checks(args, workspace, clients):
             "textDocument/publishDiagnostics",
             lambda p: p["uri"] == published["uri"] and not p["diagnostics"],
         )
-        print(f"ok   diagnostics cleared after undoing: {name}")
+        check(not client.settled_diagnostics(document(file)),
+              f"diagnostics cleared after undoing: {name}", client.diagnostics)
 
     # A file that is not open changes on disk (a checkout, a generator): the
     # editor reports it, and the open files that use it are analyzed again.
@@ -277,7 +329,16 @@ def checks(args, workspace, clients):
     definition = position_of(text[SIGNAL_GEN], "queued component SignalGen", len("queued component "))
 
     hover = client.request("textDocument/hover", use)
-    check(hover and "SignalGen" in json.dumps(hover), "hover describes the component", hover)
+    name = {"start": use["position"], "end": {
+        "line": use["position"]["line"], "character": use["position"]["character"] + len("SignalGen"),
+    }}
+    check(hover == {
+        "contents": {
+            "kind": "markdown",
+            "value": "A component for generating periodic signals\n\n(Component) Ref.SignalGen",
+        },
+        "range": name,
+    }, "hover describes the component", hover)
 
     target = client.request("textDocument/definition", use)
     targets = target if isinstance(target, list) else [target]
@@ -289,14 +350,28 @@ def checks(args, workspace, clients):
         **document(SIGNAL_GEN), "position": definition,
         "context": {"includeDeclaration": False},
     })
-    uses = [r for r in references or [] if r["uri"] == uri(INSTANCES)]
-    check(len(uses) == text[INSTANCES].count(": Ref.SignalGen "),
-          "references finds every instance of the component", references)
+    found = sorted((r["uri"], r["range"]["start"]["line"], r["range"]["start"]["character"],
+                    covered(text[INSTANCES], r["range"])) for r in references or [])
+    uses = sorted(
+        (uri(INSTANCES), number, line.index(": Ref.SignalGen ") + len(": Ref."), "SignalGen")
+        for number, line in enumerate(text[INSTANCES].split("\n")) if ": Ref.SignalGen " in line
+    )
+    check(uses and found == uses, "references finds exactly the instances of the component",
+          references)
 
-    completion = client.request("textDocument/completion", at(SIGNAL_GEN, "Svc.Sched", len("Svc.")))
+    # After `Ref.`, where a component is expected: the components of module
+    # Ref and the modules inside it, which the index of the model (locs.fpp)
+    # lists.
+    completion = client.request("textDocument/completion", use)
     items = completion["items"] if isinstance(completion, dict) else completion or []
-    check("Sched" in [item["label"] for item in items], "completion offers Svc.Sched",
-          [item["label"] for item in items][:20])
+    locs = (workspace / "locs.fpp").read_text()
+    members = sorted(set(
+        re.findall(r"^locate component \.Ref\.(\w+) at ", locs, re.MULTILINE)
+        + re.findall(r"^locate \w+(?: \w+)? \.Ref\.(\w+)\.", locs, re.MULTILINE)
+    ))
+    check(sorted(item["label"] for item in items) == members,
+          f"completion offers exactly the {len(members)} components and modules of module Ref",
+          (sorted(item["label"] for item in items), members))
 
     edits = client.request("textDocument/formatting", {
         **document(SIGNAL_GEN), "options": {"tabSize": 2, "insertSpaces": True},
