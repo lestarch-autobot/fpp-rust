@@ -40,6 +40,10 @@ TELEMETRY = "TestDeploymentsProject/Ref/SignalGen/Telemetry.fppi"
 COMMANDS = "TestDeploymentsProject/Ref/SignalGen/Commands.fppi"
 EVENTS = "TestDeploymentsProject/Ref/SignalGen/Events.fppi"
 
+PACKETS = "TestDeploymentsProject/Ref/Top/RefPackets.fppi"
+# A telemetry channel of a packet in PACKETS, as written there
+CHANNEL_IN_PACKET = "    SG1.Info\n"
+
 # What the server must offer (the `...Provider` capabilities).
 PROVIDERS = [
     "codeAction", "completion", "definition", "documentFormatting", "documentLink",
@@ -382,6 +386,73 @@ def checks(args, workspace, clients):
     ).stdout
     check(edits and len(edits) == 1 and edits[0]["newText"] == formatted,
           "formatting agrees with fpp-format")
+
+    whole = {"start": {"line": 0, "character": 0},
+             "end": {"line": text[SIGNAL_GEN].count("\n"), "character": 0}}
+    edits = client.request("textDocument/rangeFormatting", {
+        **document(SIGNAL_GEN), "range": whole, "options": {"tabSize": 2, "insertSpaces": True},
+    })
+    check(edits and len(edits) == 1 and edits[0]["newText"] == formatted,
+          "range formatting of the whole file agrees with fpp-format", edits)
+
+    # Each `include` is a link to the file it names
+    lines = text[SIGNAL_GEN].split("\n")
+    includes = sorted(
+        (number, match.group(1))
+        for number, line in enumerate(lines)
+        for match in [re.search(r'^\s*include "([^"]+)"', line)] if match
+    )
+    links = client.request("textDocument/documentLink", document(SIGNAL_GEN)) or []
+    found = sorted((link["range"]["start"]["line"], covered(text[SIGNAL_GEN], link["range"]).strip('"'))
+                   for link in links)
+    check(includes and found == includes,
+          f"document links are exactly the {len(includes)} include specifiers", (found, includes))
+    targets = sorted(client.request("documentLink/resolve", link).get("target") for link in links)
+    expected = sorted((workspace / SIGNAL_GEN).with_name(name).as_uri() for _, name in includes)
+    check(targets == expected, "each link resolves to the included file", targets)
+
+    # Semantic tokens: five numbers per token, positions relative to the
+    # token before
+    legend = capabilities["semanticTokensProvider"]["legend"]["tokenTypes"]
+    data = client.request("textDocument/semanticTokens/full", document(SIGNAL_GEN))["data"]
+    tokens, line, column = {}, 0, 0
+    for index in range(0, len(data), 5):
+        delta_line, delta_column, length, kind, _ = data[index:index + 5]
+        line, column = line + delta_line, (column if delta_line == 0 else 0) + delta_column
+        tokens.setdefault(line, []).append((lines[line][column:column + length], legend[kind]))
+    number = next(n for n, line in enumerate(lines) if "queued component SignalGen" in line)
+    # Keywords are left to the grammar of the editor
+    check(tokens.get(number) == [("SignalGen", "component")],
+          "semantic tokens classify the definition of the component", tokens.get(number))
+    number = next(n for n, line in enumerate(lines) if "struct SignalInfo" in line)
+    check([tokens.get(n) for n in range(number, number + 3)] == [
+        [("SignalInfo", "structType")],
+        [("$type", "structMember"), ("Ref", "module"), ("SignalType", "enumType")],
+        [("history", "structMember"), ("Ref", "module"), ("SignalSet", "arrayType")],
+    ], "semantic tokens classify a struct, its members and their types",
+        [tokens.get(n) for n in range(number, number + 3)])
+    untyped = [(n, token) for n, line in tokens.items() for token in line if not token[0].strip()]
+    check(not untyped, "every semantic token covers text", untyped[:5])
+
+    # Code action: a telemetry channel that no packet holds is an error, and
+    # the quick fix omits it from the packet set
+    packets = (workspace / PACKETS).read_text()
+    if CHANNEL_IN_PACKET not in packets:
+        raise Failure(f"{PACKETS} no longer contains {CHANNEL_IN_PACKET!r}")
+    uncovered = packets.replace(CHANNEL_IN_PACKET, "", 1)
+    client.notify("textDocument/didOpen", {"textDocument": {
+        "uri": uri(PACKETS), "languageId": "fpp", "version": 1, "text": uncovered,
+    }})
+    omit = position_of(uncovered, "} omit {", 3)
+    actions = client.request("textDocument/codeAction", {
+        **document(PACKETS), "range": {"start": omit, "end": omit}, "context": {"diagnostics": []},
+    }) or []
+    summary = [(action.get("title"), action.get("kind"),
+                [(file, edit["newText"].strip(), edit["range"]["start"]["line"] > omit["line"])
+                 for file, edits in action["edit"]["changes"].items() for edit in edits])
+               for action in actions]
+    check(summary == [("Omit 1 telemetry channel", "quickfix", [(uri(PACKETS), "Ref.SG1.Info", True)])],
+          "the code action omits the uncovered telemetry channel", actions)
 
     check(client.stop() == 0, "server exits cleanly")
 
