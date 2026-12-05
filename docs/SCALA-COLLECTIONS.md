@@ -36,7 +36,7 @@ collection does not reach the output.
 | `CheckComponentInstanceDefs.scala:47` | `componentInstanceMap.values` (grow-only) | `check_component_instance_defs.rs` | `collection_order` |
 | `CheckInterfaceDefs.scala:27` | `importMap` (grow-only) | `interface.rs` | `collection_order` |
 | `CheckFrameworkConstantValues.scala:10` | `constantMap` (grow-only) | `check_framework_constant_values.rs` | `collection_order` |
-| `CheckTemplateInterfaceArgs.scala:11`, `:13` | `templateExpansionMap`, `params.values` (grow-only) | `check_template_interface_args.rs` | `collection_order`, `params_in_map_order` |
+| `CheckTemplateInterfaceArgs.scala:11`, `:13-14` | `templateExpansionMap`, `params.values` (grow-only) | `check_template_interface_args.rs` | `collection_order`, `params_in_map_order` |
 | `TemplateExpandAnalyzer.scala:40`, `CheckUses.scala:238` | `params.values` (grow-only) | `template_expansion.rs` | `param_indices_in_map_order` |
 | `EnterTemplateExpansionSymbols.scala:191-193` | scope maps (grow-only) | `enter_template_expansion_symbols.rs` | `collection_order`, `string_map_values` |
 | `BasicUseAnalyzer.scala:293-303` | `getImpliedUses`: `Set[ImpliedUse]` (grow-only) | `int_values.rs`, implied uses | `collection_order` |
@@ -70,7 +70,7 @@ collection does not reach the output.
 | `EnterTemplateExpansionSymbols.scala:176-179` | module symbols of a scope collected to a set and folded into `localScopeMap` | `enter_template_expansion_symbols.rs` | the result is only looked up (`CheckUses.scala:21`, `:27`) |
 | `Component.scala:79` | `map.keys.max` | `component.rs` | a maximum |
 | `DictionaryEntries.scala:46` | specifier map of a component folded into an entry map (grow-only) | `dictionary` entries | the entry maps are sorted by identifier where written; `collection_order` among equal names (`TlmPacketSetCppWriter.scala:37`) |
-| `DictionaryUsedSymbols.scala:14`, `:68-69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (STATUS.md) |
+| `DictionaryUsedSymbols.scala:13-20`, `:53-60`, `:68-69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (STATUS.md) |
 | `PatternResolver.scala:71`, `ResolvePartiallyNumbered.scala:85` | targets of a pattern and the connections made from them (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md); the connections go to `TreeSet`s |
 | `Lexer.scala:139` | `keywords.keys` to a set | `fpp_lexer` | lookup |
 | `Type.scala:668` | members summed | `serialized_size.rs` | a sum |
@@ -100,7 +100,7 @@ collection does not reach the output.
 | `ComponentCppWriterUtils.scala:53-296` | port, command, event, channel, parameter, record, container and state machine maps | `fpp_cpp_writer` component utilities | sorted |
 | `TopComponents.scala:17-76`, `TopHelperFns.scala:153`, `TopologyCppWriterUtils.scala:21`, `TopComponentCppWriter.scala:41` | instance, connection and port maps | `fpp_cpp_writer/src/topology` | sorted |
 | `TopComponentIncludes.scala:15`, `TopTlmPacketIncludes.scala:15`, `CppWriterState.scala:191-212`, `AliasCppWriter.scala:59` | include paths from maps and from `usedSymbolSet` | `fpp_cpp_writer` includes | sorted by the writer of each file |
-| `ComputeCppFiles.scala:142-143`, `:150` | `templateMap` (five patterns) folded over a file name | `compute_cpp_files.rs` `is_template`, `convert_template_to_actual` | order-independent: each pattern is anchored at the end of the name, three replace a match by itself and the other two cannot produce a match of another |
+| `ComputeCppFiles.scala:142-144`, `:150` | `templateMap` (five patterns) folded over a file name | `compute_cpp_files.rs` `is_template`, `convert_template_to_actual` | order-independent: each pattern is anchored at the end of the name, three replace a match by itself and the other two cannot produce a match of another |
 | `TopHelperFns.scala:58` | `fnNames: Set[String]` | `fpp_cpp_writer/src/topology` | lookup |
 | `StateMachineCppWriterUtils.scala:36`, `ComponentInternalStateMachines.scala:630` | leaf states, signal types | `fpp_cpp_writer` state machines | sorted |
 | `DictionaryJsonEncoder.scala:41-66`, `:654-656`, `:666-667` | `usedSymbolSet` and the sets selected from it (`filter`, `collect`: derived from more than four framework definitions) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order` |
