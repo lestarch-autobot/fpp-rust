@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/d20.fpp:25.5
+    packet N0 id 186 group 0 { c.T0 }
+    ^
+error: duplicate packet name N0
+previous occurrence is here:
+[ local path prefix ]/d20.fpp:27.5
+    packet N0 id 197 group 0 { c.T2 }
+    ^

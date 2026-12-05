@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/portnum_1.fpp:29.3
+  Aa4x.o[1] -> Aa6x.i
+  ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/portnum_1.fpp:5.2
+ match o with i }
+ ^

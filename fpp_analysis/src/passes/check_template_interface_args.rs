@@ -28,7 +28,7 @@ impl CheckTemplateInterfaceArgs {
         // identifiers to expansions, and the arguments of each in that of the
         // map of its parameters (CheckTemplateInterfaceArgs.scala, `check`)
         let expansions = collection_order(a.template_expansion_map.iter().collect(), |entry| {
-            entry.0.reference_id().map_or(0, |id| id as i32)
+            fpp_ast::scala_hash::reference_id(*entry.0)
         });
         for (_, t) in expansions {
             let params = t.params_in_map_order();

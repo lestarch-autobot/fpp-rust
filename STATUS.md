@@ -46,8 +46,8 @@ unknown options, option groups, `--`, standard input, missing files), two
   definitions in several definition orders, a double halfway between two
   shortest decimals, obstructed output paths, missing framework definitions,
   option combinations, and models that come closest to breaking the invariants
-  of the generators. Three of them fail; they are listed under the notes below
-  (`review_hash_collision_*`). CI also runs every
+  of the generators. All pass, the hash collisions (`review_hash_collision_*`)
+  included. CI also runs every
   `fpp-to-dict` and `fpp-to-layout` supplemental test live through both
   implementations (`scripts/differential-supplemental.sh`).
 
@@ -137,21 +137,15 @@ Notes on the numbers:
   derives from the hash set of used symbols). The port of that order is
   derived from the Scala 3.x / Circe versions of the pinned reference; moving
   the pin to other library versions needs a re-check.
-- Known deviations of `fpp-to-dict` and `fpp-to-layout`. The first two come
-  from Scala hash sets whose hashes include AST node identifiers, which count
-  every node the Scala parser allocates; inserting an unrelated definition
-  such as `type Q` before the model changes the output of the reference.
-  - Two definitions whose JSON values have the same 32-bit hash (for example
-    constants of equal value named `Aa` and `BB`, whose names have the same
-    `String.hashCode`) are printed by the reference in the iteration order of
-    the set of symbols; `fpp-to-dict` prints them in definition order
-    (`review_hash_collision_*`).
-  - When several framework types that a dictionary needs are missing, the
-    reference reports one chosen by the iteration order of a set of implied
-    uses; `fpp-to-dict` reports the first in the order of
-    `ImpliedUse.getTopologyTypes`. Both fail with exit status 1 at the same
-    location; the symbol named may differ. With one missing definition, or
-    with missing constants, the output is identical (`review_missing_*`).
+- Known deviations of `fpp-to-dict` and `fpp-to-layout`.
+  - The order of a Scala hash set is reproduced (unit S): definitions whose
+    JSON values have the same 32-bit hash (constants of equal value named
+    `Aa` and `BB`, `review_hash_collision_*`) and the framework type named
+    first when several are missing (`review_missing_*`) are identical. The
+    one case left is two used *symbols* whose structural hashes are equal,
+    which the reference orders by the order in which it finds the uses and
+    `fpp-to-dict` by the order of the definitions; no input with such a
+    collision is known (the hash covers the node identifiers).
   - If a regular file has the name of a layout directory, the reference dies
     with an uncaught `java.nio.file.FileAlreadyExistsException` and its stack
     trace; `fpp-to-layout` prints `error: cannot open file <path>`. Both exit

@@ -159,6 +159,10 @@ that prints the same).
   at the first one. See "Errors and locations" in ARCHITECTURE.md.
 - **Unimplemented means an error.** Return `ToolError::NotImplemented`; never
   succeed without doing the work.
+- **Scala collections.** Where the reference iterates over a `Set` or `Map`
+  and the order reaches the output, order the elements with `fpp_scala` and
+  cite the Scala site; add the site to
+  [docs/SCALA-COLLECTIONS.md](docs/SCALA-COLLECTIONS.md), which lists them all.
 - Small focused modules, doc comments on public items, no dead code, no
   `unsafe`, tests next to the code (`#[cfg(test)]`).
 - Stay inside the files of your unit (ownership map in ARCHITECTURE.md). A

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/b6.fpp:12.30
+  event connections instance s
+                             ^
+error: instance s has no event input port

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/d14.fpp:16.3
+  event N4 severity activity high id 158 format "x"
+  ^
+error: duplicate event name N4
+previous occurrence is here:
+[ local path prefix ]/d14.fpp:19.3
+  event N4 severity activity high id 167 format "x"
+  ^

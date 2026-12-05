@@ -100,8 +100,10 @@ impl Arc {
 
 /// A map from nodes to their sets of arcs
 ///
-/// The nodes and the arcs of each node iterate in the order they were added,
-/// which orders the diagnostics of the passes that walk the graph.
+/// The nodes and the arcs of each node are kept in the order they were
+/// added. The reference keeps a Scala `Map[Node, Set[Arc]]`: iterate with
+/// [`TransitionGraph::nodes`] and [`TransitionGraph::arcs`] wherever the
+/// order reaches a diagnostic.
 pub type ArcMap = IndexMap<Node, IndexSet<Arc>>;
 
 /// An FPP transition graph
@@ -123,12 +125,65 @@ impl Node {
     }
 }
 
+impl Arc {
+    /// The hash code of the arc in the reference
+    pub fn scala_hash(&self) -> i32 {
+        use fpp_ast::scala_hash::{annotated_node, node};
+        use fpp_scala::hash::product_hash;
+        match self {
+            Arc::Initial {
+                start_state,
+                a_node,
+                end_node,
+            } => product_hash(
+                "Initial",
+                &[
+                    start_state.scala_hash(),
+                    annotated_node(&**a_node),
+                    end_node.scala_hash(),
+                ],
+            ),
+            Arc::State {
+                start_state,
+                a_node,
+                end_node,
+            } => product_hash(
+                "State",
+                &[
+                    start_state.scala_hash(),
+                    annotated_node(&**a_node),
+                    end_node.scala_hash(),
+                ],
+            ),
+            Arc::Choice {
+                start_choice,
+                a_node,
+                end_node,
+            } => product_hash(
+                "Choice",
+                &[
+                    start_choice.scala_hash(),
+                    node(&**a_node),
+                    end_node.scala_hash(),
+                ],
+            ),
+        }
+    }
+}
+
 impl TransitionGraph {
     /// The nodes of the graph in the order in which the reference iterates
     /// the keys of its arc map, a Scala `Map`
     pub fn nodes(&self) -> Vec<Node> {
         let nodes = self.arc_map.keys().cloned().collect();
         fpp_scala::collections::collection_order(nodes, Node::scala_hash)
+    }
+
+    /// The arcs of `node` in the order in which the reference iterates
+    /// them, a Scala `Set[Arc]`
+    pub fn arcs(&self, node: &Node) -> Vec<Arc> {
+        let arcs = self.arc_map.get(node).into_iter().flatten().cloned();
+        fpp_scala::collections::collection_order(arcs.collect(), Arc::scala_hash)
     }
 }
 
@@ -165,9 +220,10 @@ impl TransitionGraph {
         if let Some(node) = &self.initial_node {
             tg.arc_map.insert(node.clone(), IndexSet::new());
         }
-        for arcs in self.arc_map.values() {
-            for a in arcs {
-                tg = tg.add_reverse_arc(a.clone());
+        // The reference folds over `arcMap.values`, then over each set
+        for node in self.nodes() {
+            for a in self.arcs(&node) {
+                tg = tg.add_reverse_arc(a);
             }
         }
         tg

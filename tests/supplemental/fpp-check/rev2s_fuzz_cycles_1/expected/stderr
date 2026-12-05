@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/cycles_1.fpp:8.2
+ choice BB3 { if g enter n2 else enter BBBB0 }
+ ^
+error: encountered a choice cycle:
+  choice transition at [ local path prefix ]/cycles_1.fpp:5.22 to choice BB3
+  choice transition at [ local path prefix ]/cycles_1.fpp:8.20 to choice n2
+  choice transition at [ local path prefix ]/cycles_1.fpp:7.19 to choice n1
+  choice transition at [ local path prefix ]/cycles_1.fpp:6.19 to choice BB3

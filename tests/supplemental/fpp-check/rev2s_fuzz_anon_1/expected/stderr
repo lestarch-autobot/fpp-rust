@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/anon_1.fpp:4.16
+constant c = a + 1
+               ^
+error: cannot compute common type of { n1: [2] Integer, BBBB0: bool, n2: string, BB3: Integer } and Integer

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a6.fpp:32.3
+  instance c3
+  ^
+error: duplicate instance c3
+previous occurrence is here:
+[ local path prefix ]/a6.fpp:31.3
+  instance c3
+  ^

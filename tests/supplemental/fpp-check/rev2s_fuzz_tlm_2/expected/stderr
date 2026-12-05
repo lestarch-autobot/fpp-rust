@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/tlm_2.fpp:28.2
+ telemetry packets P { packet A id 0 group 0 { } } omit { } }
+ ^
+error: invalid telemetry packet set P
+only a deployment topology may specify a telemetry packet set

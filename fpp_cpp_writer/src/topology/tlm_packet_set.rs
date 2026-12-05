@@ -282,10 +282,9 @@ impl Context<'_, '_> {
         // channel entries and sorts its elements by name, so entries with
         // equal names keep the iteration order of that set
         // (TlmPacketSetCppWriter.scala, `writeOmittedEntryArray`)
-        let entries: Vec<&TlmChannelEntry> = self
-            .tps
-            .omitted_id_set
-            .iter()
+        let ids: Vec<_> = self.tps.omitted_id_set.iter().collect();
+        let entries: Vec<&TlmChannelEntry> = collection_order(ids, |id| big_int_hash(id))
+            .into_iter()
             .map(|id| self.channel_entry(id))
             .collect();
         let mut entries = collection_order(entries, |entry| {

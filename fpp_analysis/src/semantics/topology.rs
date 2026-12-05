@@ -23,7 +23,8 @@ pub struct Topology {
     pub direct_component_instances: IndexMap<Symbol, Span>,
     /// The directly imported template arguments
     pub direct_template_args: IndexMap<Symbol, Span>,
-    /// The transitively imported topologies
+    /// The transitively imported topologies, in the iteration order of the
+    /// Scala `Set` of the reference
     pub transitive_import_set: IndexSet<Symbol>,
     /// The instances of this topology
     pub instance_map: BTreeMap<InterfaceInstance, Span>,
@@ -112,13 +113,26 @@ impl Topology {
     /// template parameter, so each bound parameter is followed to the
     /// definition it represents.
     pub fn get_imported_topology_symbols(&self, a: &Analysis) -> Vec<Symbol> {
-        let mut out: Vec<Symbol> = self.direct_topologies.keys().cloned().collect();
+        let mut out: Vec<Symbol> = Self::in_map_order(&self.direct_topologies)
+            .into_iter()
+            .map(|(symbol, _)| symbol)
+            .collect();
         out.extend(
-            self.direct_template_args
-                .keys()
-                .filter_map(|symbol| a.get_represented_topology_symbol(symbol).cloned()),
+            Self::in_map_order(&self.direct_template_args)
+                .into_iter()
+                .filter_map(|(symbol, _)| a.get_represented_topology_symbol(&symbol).cloned()),
         );
         out
+    }
+
+    /// The entries of `direct_topologies`, `direct_component_instances` or
+    /// `direct_template_args` in the order in which the reference iterates
+    /// over them, Scala `Map`s from symbols to locations (Topology.scala)
+    pub fn in_map_order(map: &IndexMap<Symbol, Span>) -> Vec<(Symbol, Span)> {
+        let entries = map.iter().map(|(symbol, loc)| (symbol.clone(), *loc));
+        fpp_scala::collections::collection_order(entries.collect(), |(symbol, _)| {
+            symbol.scala_hash()
+        })
     }
 
     /// Add a port to the topology

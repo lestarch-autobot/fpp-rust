@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/unreach_2.fpp:19.14
+ state BB5 { state In5
+             ^
+error: state In5 is unreachable

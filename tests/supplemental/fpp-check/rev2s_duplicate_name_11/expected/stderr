@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/d11.fpp:20.3
+  product record N7: U32 id 49
+  ^
+error: duplicate record name N7
+previous occurrence is here:
+[ local path prefix ]/d11.fpp:22.3
+  product record N7: U32 id 132
+  ^

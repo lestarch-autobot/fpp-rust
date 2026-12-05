@@ -8,8 +8,8 @@ pub trait IdMap<T> {
     fn get(&self, id: &BigInt) -> Option<&T>;
     fn insert(&mut self, id: BigInt, element: T);
     /// The values of the map in the order [`crate::Analysis::check_dictionary_names`]
-    /// visits them: insertion order for an insertion-ordered map, id order
-    /// otherwise
+    /// visits them: the order of the Scala map of the reference for an
+    /// insertion-ordered map, id order otherwise
     fn values_in_order(&self) -> Vec<&T>;
 }
 
@@ -39,7 +39,9 @@ impl<T> IdMap<T> for indexmap::IndexMap<BigInt, T, FxBuildHasher> {
     }
 
     fn values_in_order(&self) -> Vec<&T> {
-        self.values().collect()
+        // The reference iterates over a `Map[BigInt, T]`
+        // (Analysis.scala, checkDictionaryNames)
+        crate::semantics::scala_hash::big_int_map_values(self)
     }
 }
 

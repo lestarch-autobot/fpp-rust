@@ -274,7 +274,7 @@ impl Analysis {
     /// the identifier of its node and its value
     fn limits_hash(&self, limits: &Limits) -> i32 {
         map_hash(limits.iter().map(|(kind, (node, value))| {
-            let id = node.reference_id().map_or(0, |id| id as i32);
+            let id = fpp_ast::scala_hash::reference_id(*node);
             (kind.scala_hash(), tuple_hash(&[id, self.value_hash(value)]))
         }))
     }
@@ -496,7 +496,7 @@ impl Analysis {
 /// The hash of the list of the identifiers of the nodes that import a port
 /// instance
 fn import_node_ids_hash(nodes: &[fpp_core::Node]) -> i32 {
-    list(nodes, |node| node.reference_id().map_or(0, |id| id as i32))
+    list(nodes, |node| fpp_ast::scala_hash::reference_id(*node))
 }
 
 /// The hash of the `Symbol.Port` of a port definition

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/d5.fpp:21.3
+  product container N7 id 136
+  ^
+error: duplicate container name N7
+previous occurrence is here:
+[ local path prefix ]/d5.fpp:22.3
+  product container N7 id 8
+  ^

@@ -6,7 +6,8 @@
         < fpp_scala/tests/collection_order.cases > fpp_scala/tests/collection_order.expected
 
 Each case is a sequence of operations on a Scala immutable set or map (see
-CollectionOrder.java). The sizes cover the specialized small collections, the
+CollectionOrder.java). Adding a key that a map holds is `updated` with a new
+value. The sizes cover the specialized small collections, the
 first hashed sizes, a full root node and deep trees; the hash codes cover
 random ones, ones that share prefixes at every level, and equal ones.
 """
@@ -53,12 +54,7 @@ for kind in ("set", "map"):
                 print(" ".join([kind] + ops))
 
 
-def operand(keys):
-    """The operand of `++` or `--`: a second collection, hashed on demand"""
-    return ("!" if random.random() < 0.3 else "") + ",".join("%d:%d" % key for key in keys)
-
-
-# Operations on whole collections: `++`, `--`, `filter` and `map`
+# Sets and maps that also shrink: `--`, `filter`, `map` and `collect`
 for kind in ("set", "map"):
     for style in ("random", "small", "colliding", "prefix"):
         for size in SIZES:
@@ -66,27 +62,39 @@ for kind in ("set", "map"):
                 live, ops, next_id = [], [], 0
                 while next_id < size or not ops:
                     action = random.random()
-                    if action < 0.4:
+                    if action < 0.5:
                         live.append((next_id, hash_code(style)))
                         ops.append("+%d:%d" % live[-1])
                         next_id += 1
-                    elif action < 0.6:
-                        count = random.choice([0, 1, 2, 4, 5, 9])
-                        fresh = [(next_id + i, hash_code(style)) for i in range(count)]
-                        next_id += count
-                        other = fresh + random.sample(live, min(len(live), random.randint(0, 3)))
-                        random.shuffle(other)
-                        ops.append("++" + operand(other))
-                        live += fresh
-                    elif action < 0.75:
+                    elif action < 0.65:
                         gone = random.sample(live, min(len(live), random.choice([0, 1, 2, 5])))
                         absent = [(10000 + i, hash_code(style)) for i in range(random.randint(0, 5))]
-                        ops.append("--" + operand(gone + absent))
+                        ops.append("--" + ",".join("%d:%d" % key for key in gone + absent))
                         live = [key for key in live if key not in gone]
                     elif action < 0.9:
                         divisor = random.choice([2, 3, 5])
-                        ops.append("filter%d" % divisor)
+                        ops.append(random.choice(["filter", "collect"]) + str(divisor))
                         live = [key for key in live if key[0] % divisor]
                     else:
                         ops.append("map")
                 print(" ".join([kind] + ops))
+
+# Unions of sets: `++` with a second set, small or hashed by its size
+for style in ("random", "small", "colliding", "prefix"):
+    for size in SIZES:
+        for _ in range(8):
+            live, ops, next_id = [], [], 0
+            while next_id < size or not ops:
+                if random.random() < 0.6:
+                    live.append((next_id, hash_code(style)))
+                    ops.append("+%d:%d" % live[-1])
+                    next_id += 1
+                else:
+                    count = random.choice([0, 1, 2, 4, 5, 9])
+                    fresh = [(next_id + i, hash_code(style)) for i in range(count)]
+                    next_id += count
+                    other = fresh + random.sample(live, min(len(live), random.randint(0, 3)))
+                    random.shuffle(other)
+                    ops.append("++" + ",".join("%d:%d" % key for key in other))
+                    live += fresh
+            print(" ".join(["union"] + ops))

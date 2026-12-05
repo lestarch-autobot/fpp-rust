@@ -21,9 +21,12 @@ const MAX_SMALL_COLLECTION: usize = 4;
 /// immutable `Set` (or the keys of an immutable `Map`) iterates over them:
 /// up to four elements in insertion order, more in hash order.
 ///
-/// This holds for a collection that only grew, one element at a time. For
-/// one that also shrank or was merged with another (`-`, `--`, `filter`,
-/// `++`), replay the operations on a [`Collection`].
+/// This holds for a collection that only grew, one element at a time
+/// (`+`, `updated`, a builder). A collection that derives from one of more
+/// than four elements by `-`, `--`, `filter`, `map` or `collect` stays
+/// hashed: order it with [`hash_set_order`]. For a set merged with another
+/// (`++`, `union`), use a [`Collection`]. docs/SCALA-COLLECTIONS.md lists
+/// the history of the collection of each site.
 pub fn collection_order<T>(elements: Vec<T>, hash: impl Fn(&T) -> i32) -> Vec<T> {
     if elements.len() <= MAX_SMALL_COLLECTION {
         return elements;
@@ -45,17 +48,17 @@ pub fn hash_set_order<T>(elements: Vec<T>, hash: impl Fn(&T) -> i32) -> Vec<T> {
     ordered
 }
 
-/// The keys of a Scala immutable `Set` or `Map` that is built step by
-/// step, for the sites where the reference adds to and removes from a
-/// collection and the kind of the collection depends on that history.
-/// Merging two hashed collections also decides the order among elements
-/// with equal hashes.
+/// A Scala immutable `Set` that is built by adding elements and by merging
+/// with other sets (`++`, `union`). Merging two hashed sets merges their
+/// trees, which decides the order among elements with equal hashes: the
+/// order of the result is not that of a set that received the same elements
+/// one by one.
 ///
-/// The collection starts as a specialized small one. Adding a fifth element
-/// makes it a hashed one, and it stays so when elements are removed.
+/// The set starts as a specialized small one; a fifth element makes it a
+/// hashed one.
 #[derive(Debug, Clone)]
 pub struct Collection<T> {
-    /// Whether this is a `HashSet` or `HashMap`
+    /// Whether this is a `HashSet`
     hashed: bool,
     /// The elements and their hashes, in insertion order
     elements: Vec<(i32, T)>,
@@ -71,12 +74,12 @@ impl<T> Default for Collection<T> {
 }
 
 impl<T: PartialEq> Collection<T> {
-    /// The empty `Set` or `Map`
+    /// The empty `Set`
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Add `element` with the hash code `hash`: `+`, `incl` or `updated`.
+    /// Add `element` with the hash code `hash`: `+` or `incl`.
     /// An element that is present keeps its place.
     pub fn insert(&mut self, element: T, hash: i32) {
         if self.elements.iter().any(|(_, e)| *e == element) {
@@ -86,29 +89,9 @@ impl<T: PartialEq> Collection<T> {
         self.hashed |= self.elements.len() > MAX_SMALL_COLLECTION;
     }
 
-    /// Remove `element`: `-`, `excl` or `removed`
-    pub fn remove(&mut self, element: &T) {
-        self.elements.retain(|(_, e)| e != element);
-    }
-
-    /// Add the elements of the set `other`: `++` or `concat` (`Set.scala`,
-    /// `HashSet.scala`)
+    /// Add the elements of the set `other`: `++`, `concat` or `union`
+    /// (`Set.scala`, `HashSet.scala`)
     pub fn concat_set(&mut self, other: Collection<T>) {
-        self.concat(other, false)
-    }
-
-    /// Add the keys of the map `other`: `++` or `concat` (`Map.scala`,
-    /// `HashMap.scala`)
-    pub fn concat_map(&mut self, other: Collection<T>) {
-        if self.elements.is_empty() && !self.hashed {
-            // The empty `Map` returns the other map
-            *self = other;
-        } else {
-            self.concat(other, true)
-        }
-    }
-
-    fn concat(&mut self, other: Collection<T>, map: bool) {
         if !(self.hashed && other.hashed) {
             // The elements are added one by one, in the order of `other`
             for (hash, element) in other.into_ordered_entries() {
@@ -152,8 +135,8 @@ impl<T: PartialEq> Collection<T> {
                 (1, _) => true,
                 (_, 1) => false,
                 // Collision nodes: `HashCollisionSetNode.concat` keeps the
-                // left content first, `HashCollisionMapNode.concat` the right
-                _ => map,
+                // left content first
+                _ => false,
             };
             let (first, second) = if right_first {
                 (right, left)
@@ -186,30 +169,6 @@ impl<T: PartialEq> Collection<T> {
                     .unwrap_or(0)
             })
             .collect()
-    }
-
-    /// Remove the elements of `other`: `--` or `removedAll`
-    pub fn remove_all(&mut self, other: Collection<T>) {
-        self.elements
-            .retain(|(_, e)| !other.elements.iter().any(|(_, o)| o == e));
-    }
-
-    /// Keep the elements that `keep` holds for: `filter`. The collection
-    /// stays of its kind.
-    pub fn retain(&mut self, keep: impl Fn(&T) -> bool) {
-        self.elements.retain(|(_, e)| keep(e));
-    }
-
-    /// The collection that `map` and `collect` build from the elements in
-    /// iteration order: of the same kind, in the same order
-    pub fn rebuilt(self) -> Self {
-        self
-    }
-
-    /// Make the collection a hashed one, as `HashSet.from` does
-    pub fn into_hashed(mut self) -> Self {
-        self.hashed = true;
-        self
     }
 
     /// The elements in iteration order

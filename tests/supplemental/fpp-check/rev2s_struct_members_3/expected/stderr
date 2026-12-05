@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/s3.fpp:10.27
+array T0 = [2] U32 format "{} {}"
+                          ^
+error: invalid format string: too many replacement fields

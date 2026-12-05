@@ -109,10 +109,10 @@ fn get_health_code(
     block_gen: fn(&PingMap, i128) -> Vec<Line>,
 ) -> Option<Vec<Line>> {
     let a = &*c.s.a;
-    let ping_out_port = c
-        .component(ci)
-        .port_map()
-        .values()
+    // The reference takes the first match of `portMap.values`, a
+    // `Map[Name, PortInstance]` (TopConfigObjects.scala, getHealthCode)
+    let ping_out_port = fpp_scala::collections::string_map_values(c.component(ci).port_map())
+        .into_iter()
         .find(|pi| a.is_general_port(pi, Direction::Output, "Svc.Ping"))?;
     let pii = PortInstanceIdentifier {
         interface_instance: InterfaceInstance::from_component_instance(ci.clone()),

@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/m1.fpp:10.3
+  choice J { if g do { a } enter S0 else enter S1 }
+  ^
+error: type mismatch at choice
+[ local path prefix ]/m1.fpp:14.14
+  state S0 { on s0 enter J; on t enter S1 }
+             ^
+type of transition is F64
+[ local path prefix ]/m1.fpp:13.14
+  state S1 { on s1 enter J; on t enter S2 }
+             ^
+type of transition is I16

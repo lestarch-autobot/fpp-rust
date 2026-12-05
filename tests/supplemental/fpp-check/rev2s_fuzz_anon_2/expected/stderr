@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/anon_2.fpp:9.27
+array A = [2] U32 default a
+                          ^
+error: cannot convert { n2: [2] Integer, n8: [2] Integer, Aa1: string, AaAa5: [2] Integer, n9: [2] Integer, BB11: bool, n0: [2] Integer, Aa10: string, n4: [2] Integer, n7: bool, BBBB3: [2] Integer, n12: bool, BBBB6: [2] Integer } to array A

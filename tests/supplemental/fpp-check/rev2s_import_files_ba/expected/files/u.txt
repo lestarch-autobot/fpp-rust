@@ -1,0 +1,30 @@
+Topology B:
+  c2.pIn
+  c2.pOut
+  c3.pIn
+  c3.pOut
+
+Topology Z2:
+  c1.pIn
+  c1.pOut
+  c2.pIn
+  c2.pOut
+  c3.pIn
+  c3.pOut
+
+Topology Z1:
+  c1.pIn
+  c1.pOut
+
+Topology A:
+  c1.pIn
+  c1.pOut
+  c2.pIn
+  c2.pOut
+  c3.pIn
+  c3.pOut
+
+Topology D:
+  c3.pIn
+  c3.pOut
+
