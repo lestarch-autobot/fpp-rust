@@ -288,3 +288,29 @@ fn frames_that_hold_no_message() {
     assert_eq!(client.diagnostics(&a), []);
     client.stop();
 }
+
+/// A diagram of something that does not exist is an error of the request, not
+/// of the server (fourth review of unit F, finding 9).
+#[test]
+fn diagram_of_an_unknown_element_is_invalid_parameters() {
+    let model = "topology T { }\nstate machine Bad { state S }\n";
+    let workspace = Workspace::new("unknown_diagram", &[("a.fpp", model)]);
+    let mut client = Client::start(&workspace);
+    client.open(&workspace.uri("a.fpp"), model);
+    for (kind, name) in [
+        ("topology", "Nope"),
+        ("component", "Nope"),
+        ("connectionGroup", "T.Nope"),
+        ("stateMachine", "Nope"),
+        ("stateMachine", "Bad"),
+    ] {
+        let response = client.request("fpp/diagram", json!({"kind": kind, "name": name}));
+        assert_eq!(
+            response["error"]["code"], -32602,
+            "{kind} {name}: {response}"
+        );
+    }
+    let response = client.request("fpp/diagram", json!({"kind": "topology", "name": "T"}));
+    assert!(response["error"].is_null(), "{response}");
+    client.stop();
+}

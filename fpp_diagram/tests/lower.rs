@@ -470,3 +470,23 @@ fn lowers_topology_from_template_expansion() {
         assert_eq!(edge.to_port, "cons.cIn.0");
     });
 }
+
+/// A connection group without connections is an empty diagram, not an unknown
+/// group (fourth review of unit F, finding 8).
+#[test]
+fn empty_connection_group_is_an_empty_diagram() {
+    let model = "passive component C { }
+instance c: C base id 0x100
+topology T { instance c
+ connections Empty { } }
+";
+    with_analysis(model, |a| {
+        let diagram = fpp_diagram::lower(a, DiagramKind::ConnectionGroup, "T.Empty").unwrap();
+        assert_eq!((diagram.nodes.len(), diagram.edges.len()), (0, 0));
+        let err = fpp_diagram::lower(a, DiagramKind::ConnectionGroup, "T.None").unwrap_err();
+        assert!(matches!(
+            err,
+            fpp_diagram::LowerError::UnknownConnectionGroup { .. }
+        ));
+    });
+}

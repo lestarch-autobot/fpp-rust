@@ -145,3 +145,49 @@ fn a_malformed_literal_is_reported() {
         assert!(text.contains("invalid literal number"), "{literal}: {text}");
     }
 }
+
+/// An error elsewhere in the model goes to stderr and fails the run without
+/// withholding the diagram; a state machine that has the error has no diagram
+/// (fourth review of unit F, finding 8).
+#[test]
+fn errors_go_to_stderr_and_stop_only_their_element() {
+    let model = "state machine Good { initial enter S\n state S }\n\
+                 state machine Bad { state S }\n";
+    let out = run(&["--name", "Good"], model);
+    let (stdout, stderr) = (
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    );
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert!(stdout.contains("[*] --> S"), "{stdout}");
+    let error = "state machine must have initial transition";
+    assert!(!stdout.contains(error), "{stdout}");
+    assert!(stderr.contains(error), "{stderr}");
+
+    let out = run(&["--name", "Bad"], model);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("fpp-diagram: StateMachine `Bad` has errors"),
+        "{stderr}"
+    );
+}
+
+/// Mermaid is the default for a state machine only, and is refused for the
+/// other kinds instead of being replaced.
+#[test]
+fn the_format_follows_the_kind() {
+    let model = "topology T { }\n";
+    let out = run(&["--name", "T", "--kind", "topology"], model);
+    assert_eq!(out.status.code(), Some(0), "{}", output_text(&out));
+    assert!(out.stdout.starts_with(b"{"), "{}", output_text(&out));
+
+    let out = run(
+        &["--name", "T", "--kind", "topology", "--format", "mermaid"],
+        model,
+    );
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(output_text(&out).contains("state machines only"));
+}
