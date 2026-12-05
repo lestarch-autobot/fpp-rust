@@ -99,6 +99,16 @@ jobs:
         run: |
           scripts/package-vsix.sh "$PWD/target/fpp-${{ matrix.name }}.vsix"
           unzip -l "target/fpp-${{ matrix.name }}.vsix" | grep -q 'extension/server/fpp_lsp_server$'
+      - name: The packaged VS Code extension, installed, against its own language server
+        working-directory: editors/code
+        env:
+          FPP_VSIX: ${{ github.workspace }}/target/fpp-${{ matrix.name }}.vsix
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a yarn test:e2e
+          else
+            yarn test:e2e
+          fi
       - name: Upload the VS Code extension
         uses: actions/upload-artifact@v4
         with:

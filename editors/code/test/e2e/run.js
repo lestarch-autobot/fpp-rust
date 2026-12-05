@@ -8,7 +8,13 @@
 //   bundled   it is in `server/` of the extension, as in a platform VSIX
 //   path      it is on PATH
 //
-// In `bundled` and `path` nothing is configured, and a decoy with the name of
+// With FPP_VSIX=<file> it runs one more way instead, the one users have:
+//
+//   vsix      the packaged extension, installed with `code --install-extension`
+//             into a scratch extensions directory; this source tree is not
+//             loaded, so the server can only be the one inside the package
+//
+// In `bundled`, `path` and `vsix` nothing is configured, and a decoy with the name of
 // the server but without the fpp-rust marker (like the upstream fpp-tools
 // server) is first on PATH and in the workspace venv. The decoy records being
 // started; the extension must never start it.
@@ -21,7 +27,12 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { runTests } = require("@vscode/test-electron");
+const { spawnSync } = require("child_process");
+const {
+    downloadAndUnzipVSCode,
+    resolveCliArgsFromVSCodeExecutablePath,
+    runTests,
+} = require("@vscode/test-electron");
 
 const extensionRoot = path.resolve(__dirname, "../..");
 const exe = process.platform === "win32" ? "fpp_lsp_server.exe" : "fpp_lsp_server";
@@ -29,6 +40,7 @@ const server = path.resolve(
     process.env.FPP_LSP_SERVER || path.join(extensionRoot, "../../target/release", exe)
 );
 const bundleDir = path.join(extensionRoot, "server");
+const vsix = process.env.FPP_VSIX && path.resolve(process.env.FPP_VSIX);
 
 const files = {
     ".fpp-lsp": "scanWorkspace: true\n",
@@ -60,6 +72,39 @@ function writeDecoy(file, log) {
     );
 }
 
+/**
+ * Install the packaged extension into a scratch extensions directory of
+ * `workspace`. Returns what `runTests` needs to run the suite against it: an
+ * empty extension as the one "under development", so that this source tree is
+ * not loaded.
+ */
+async function installVsix(workspace) {
+    const extensionsDir = path.join(workspace, "extensions");
+    const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(await downloadAndUnzipVSCode());
+    const installed = spawnSync(
+        cli,
+        [...cliArgs, "--extensions-dir", extensionsDir, "--install-extension", vsix],
+        { encoding: "utf8", stdio: "inherit", shell: process.platform === "win32" }
+    );
+    if (installed.status !== 0) {
+        throw new Error(`installing ${vsix} failed`);
+    }
+    const bundled = fs
+        .readdirSync(extensionsDir)
+        .map((name) => path.join(extensionsDir, name, "server", exe))
+        .filter((file) => fs.existsSync(file));
+    if (bundled.length !== 1) {
+        throw new Error(`the installed extension has no language server (${extensionsDir})`);
+    }
+    const stub = path.join(workspace, "stub-extension");
+    fs.mkdirSync(stub);
+    fs.writeFileSync(
+        path.join(stub, "package.json"),
+        JSON.stringify({ name: "fpp-e2e-stub", publisher: "test", version: "0.0.0", engines: { vscode: "*" } })
+    );
+    return { extensionDevelopmentPath: stub, launchArgs: ["--extensions-dir", extensionsDir] };
+}
+
 async function run(mode) {
     console.log(`--- server from: ${mode}`);
     const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "fpp-e2e-"));
@@ -87,11 +132,15 @@ async function run(mode) {
         fs.writeFileSync(file, text);
     }
     try {
+        const extension =
+            mode === "vsix"
+                ? await installVsix(workspace)
+                : { extensionDevelopmentPath: extensionRoot, launchArgs: ["--disable-extensions"] };
         await runTests({
-            extensionDevelopmentPath: extensionRoot,
+            extensionDevelopmentPath: extension.extensionDevelopmentPath,
             extensionTestsPath: path.join(__dirname, "suite.js"),
             extensionTestsEnv: { PATH: searchPath },
-            launchArgs: [workspace, "--disable-extensions", "--disable-workspace-trust"],
+            launchArgs: [workspace, ...extension.launchArgs, "--disable-workspace-trust"],
         });
         if (fs.existsSync(decoyLog)) {
             throw new Error("the extension started a server that is not the fpp-rust build");
@@ -105,6 +154,10 @@ async function run(mode) {
 }
 
 async function main() {
+    if (vsix) {
+        await run("vsix");
+        return;
+    }
     if (!fs.existsSync(server)) {
         throw new Error(`language server not found: ${server}`);
     }
