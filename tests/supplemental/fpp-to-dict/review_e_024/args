@@ -1,0 +1,1 @@
+--directory dict --projectVersion x --frameworkVersion y --libraryVersions lib@1 --imports fw/fw.fpp,types.fpp,comp.fpp top.fpp

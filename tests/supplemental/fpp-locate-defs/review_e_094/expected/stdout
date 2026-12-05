@@ -1,0 +1,4 @@
+locate component .Ete.Cmp at "errors/array_struct_convert.fpp"
+locate state machine .Ete.Cmp.SM at "errors/array_struct_convert.fpp"
+locate state machine .Ete.SM at "errors/array_struct_convert.fpp"
+locate type .Ete.SM.State at "errors/array_struct_convert.fpp"

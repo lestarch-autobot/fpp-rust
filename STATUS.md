@@ -221,8 +221,25 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   The supplemental test `fpp-to-cpp/fprime_enum_name_shadow` records the
   generated code for a component whose command, event, telemetry and
   parameter names are those enumeration names (the F Prime case).
-- **Not provided:** `fpp-to-json` (removed from nasa/fpp before the pinned
-  commit; not run by F Prime).
+  So the wheel is a drop-in replacement for the nasa/fpp native build of
+  `55fe3cc`, not for the 4.0.0a2 release whose number it carries: a stock
+  F Prime `devel` needs the patch. The patch renames the argument `Opcode`
+  of seven events of `Svc/CmdDispatcher` to `opCode`, which is visible in
+  the dictionary (the argument names that a ground system shows).
+- **Package shape** (docs/FPRIME.md, "What the package is"): the wheel has
+  the executables of the nasa/fpp package (`fpp-to-json` included: it prints
+  the migration message of the nasa/fpp launcher and exits with 215), a
+  module `fprime_fpp` for `python -m fprime_fpp`, and `LICENSE.txt` and
+  `NOTICE.txt`. Different: no `console_scripts` entry points and no
+  `fprime_fpp.__main__.main` that dispatches on `sys.argv[0]`; twelve
+  executables of about 8 MB instead of one image; no source distribution.
+- **F Prime CI jobs in the workflow:** framework and Ref builds with the
+  generated-file comparison on three platforms; framework, Ref and FppTest
+  unit tests on Linux x86-64. Run by hand only (Linux x86-64): FppTest with
+  direct port calls, the Ref integration tests with the GDS. Not run: the
+  cross-compilation and embedded-platform jobs, the RHEL 8 build (the wheel
+  is installed and run on glibc 2.28, AlmaLinux 8, without an F Prime
+  build), the fprime-community reference projects.
 - **Not verified:** an F Prime build on macOS x86-64 (the wheel is built,
   installed and run there); Windows (see docs/FPRIME.md).
 

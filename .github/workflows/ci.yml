@@ -12,7 +12,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A push to main is its own group: a merge does not cancel the run of
+  # the merge before it. A push to a pull request cancels its older run.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 # bash runs with `-eo pipefail`: a failing command in a pipe fails the step.
@@ -174,6 +176,10 @@ jobs:
         run: scripts/fetch-reference.sh
       - name: Compare the command-line interface of every tool
         run: scripts/differential-cli.sh
+      - name: The differential script itself (paths with spaces, refused paths)
+        run: scripts/test-differential.sh
+      - name: shellcheck (warnings and errors)
+        run: shellcheck -S warning scripts/*.sh scripts/fprime/*.sh
       - name: Check the manifest (the reference tools pass every reference test)
         run: |
           python3 scripts/conformance.py --update-manifest

@@ -1,0 +1,1 @@
+-d 'out sp/é' 'sp ace/dé/a b.fpp' sub/n2.fpp -p '$PWD/sp ace'

@@ -4,6 +4,15 @@ fpp-rust replaces the nasa/fpp tools in an F Prime environment: it installs
 as the same pip package (`fprime-fpp`), with the same executables, and the
 F Prime build finds and accepts it without any option.
 
+**One limitation first.** The wheel carries the version number that F Prime
+pins (4.0.0a2) but generates the code of the newer nasa/fpp commit that
+fpp-rust implements (`55fe3cc`). With it, F Prime `devel` at the pinned commit
+does not compile `Svc/CmdDispatcher` until a seven-line model patch is
+applied; the nasa/fpp tools built from `55fe3cc` fail in the same way. It is
+a drop-in replacement for the nasa/fpp native build of that commit, not for
+the 4.0.0a2 release. See
+[The FPP version of the wheel is newer than its number](#the-fpp-version-of-the-wheel-is-newer-than-its-number).
+
 ## Install
 
 The wheels are built by the [F Prime workflow](../.github/workflows/fprime.yml)
@@ -30,7 +39,11 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 
 | | nasa/fpp `fprime-fpp` 4.0.0a2 | fpp-rust `fprime-fpp` 4.0.0a2 |
 | --- | --- | --- |
-| Executables | `fpp`, `fpp-check`, `fpp-depend`, `fpp-filenames`, `fpp-from-xml`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-syntax`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-fpp`, `fpp-to-layout`, `fpp-to-json` | the same without `fpp-to-json` |
+| Executables | `fpp`, `fpp-check`, `fpp-depend`, `fpp-filenames`, `fpp-from-xml`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-syntax`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-fpp`, `fpp-to-layout`, `fpp-to-json` | the same |
+| Python module | `fprime_fpp`: the launcher, `python -m fprime_fpp` | `fprime_fpp`: `python -m fprime_fpp <subcommand> ...` runs `fpp <subcommand> ...` |
+| License files | `LICENSE.txt`, `NOTICE.txt` in the package metadata | the same names, the license and notice of this repository |
+| Entry points | `console_scripts` metadata, one per executable | none: the executables are files of the wheel |
+| Installed size | about 60 MB: one native image and the launchers | about 95 MB: twelve executables of about 8 MB, each linked on its own |
 | How they start | Python launchers that start one native image (`fpp check ...`), or `fpp.jar` on a JVM where there is no native image | the executables themselves; no Python, no JVM |
 | Version | `fpp-check --help` prints `fpp-check v4.0.0a2` | the same |
 | Platforms | Linux x86-64 and aarch64 (manylinux 2.28), macOS | the same |
@@ -51,10 +64,25 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
   build` reports the version of the pinned nasa/fpp commit instead
   (`v4.0.0a2-9-g55fe3cc69`, as the reference tools built from that commit do),
   which F Prime rejects unless the check is skipped.
-- **`fpp-to-json`** is not provided: nasa/fpp removed the tool before the
-  pinned commit (the `fprime-fpp` 4.0.0a2 package still has the launcher, which
-  only prints that the tool is unsupported in a native build). F Prime does
-  not run it.
+- **`fpp-to-json`**: nasa/fpp removed the tool; its package keeps the name
+  for a launcher that prints `[ERROR] fpp-to-json is no longer supported.
+  Please migrate to fprime-fpp-python` and exits with status 215. The
+  executable of this wheel does the same. F Prime does not run it.
+- **Not the same:** code that imports `fprime_fpp.__main__.main` and sets
+  `sys.argv[0]` to pick the tool, or that reads the `console_scripts` entry
+  points of the package, does not work with this wheel. Nothing that the requirements of F Prime
+  install imports `fprime_fpp` (searched the Python files of an environment
+  made from `requirements.txt`, and F Prime itself).
+- **Reinstalling.** Both packages are `fprime-fpp` 4.0.0a2, so pip sees no
+  difference: `pip install -r requirements.txt` keeps whichever is installed,
+  and `pip install --force-reinstall fprime-fpp==4.0.0a2` (or a new
+  environment) brings back the nasa/fpp tools from PyPI without a word. Check
+  with `pip show fprime-fpp` after changing an environment. The wheel is not
+  on PyPI; there is no source distribution (the crate depends on the other
+  crates of this workspace by path), so pip can only install the built wheels.
+- **Same commit, same wheel.** `scripts/fprime/wheel.sh` and the workflow set
+  `SOURCE_DATE_EPOCH` to the time of the commit; two builds of one commit on
+  one machine give the same file (compared by checksum, maturin 1.16).
 
 ## The FPP version of the wheel is newer than its number
 
@@ -103,9 +131,17 @@ scripts/fprime/compare.sh out/ref out/rust
 `build.sh` runs `fprime-util generate` and `fprime-util build --all` (with
 `--ut` for the unit-test builds) and collects every file of the build cache
 that is not compiler, CMake, ninja or cargo state: all `*Ac.*` files,
-dictionaries, layouts, the `fpp-cache` dependency files, `locs.fpp`, import
-and source lists, configuration headers. `compare.sh` is `diff -r`: nothing
-is normalized. Both tool sets build at the same absolute path, one after the
+dictionaries, the `fpp-cache` dependency files, `locs.fpp`, import and
+source lists, configuration headers. (No layouts: the F Prime build does not
+run `fpp-to-layout`; the supplemental tests compare it with the reference.)
+Files that are executable, or in `bin` or `lib`, are taken for compiler
+output and left out. The build runs the FPP tools through recording scripts,
+and each run is collected as well: directory, arguments, standard output,
+standard error and exit status. `compare.sh` is `diff -r` plus a comparison
+of the file permissions: nothing is normalized. It fails when a build holds
+less than a build generates (fewer than 500 `*Ac.*` files or 100 runs of
+`fpp-to-cpp`, no `locs.fpp`, no dictionary of a deployment), so two empty
+directories do not compare equal. Both tool sets build at the same absolute path, one after the
 other, so the paths inside the files are equal.
 
 ### Generated files against the reference at the pinned commit
@@ -158,6 +194,12 @@ Run with the wheel installed by pip in a fresh environment, version check on
 | FppTest, direct port calls | the same with `-DFPRIME_ENABLE_DIRECT_PORT_CALLS=ON` | pass: 2 of 2 tests |
 | Ref integration tests | `fprime-gds -n -g none --dictionary RefTopologyDictionary.json`, the `Ref` executable, `pytest Ref --deployment-config Ref/test/int/int_config.json` | pass: 19 of 19 tests |
 
+The workflow runs the first five rows on every pull request (the builds on
+three platforms, the unit tests on Linux x86-64 in the job `F Prime unit
+tests`). The direct-port and integration rows were run by hand on Linux
+x86-64 and are not in the workflow: the integration tests need the GDS and a
+running deployment, and the direct-port build repeats the FppTest build.
+
 The integration tests load the dictionary that `fpp-to-dict` wrote into the
 F Prime GDS, send commands and check events, telemetry, parameters, sequences
 and data products against it. They ran without valgrind (the F Prime CI runs
@@ -176,6 +218,11 @@ version check of the build objects.
   Ref with it, and compares every generated file with the files of the
   reference jar (on a JVM) and of the `fprime-fpp` release on the same
   platform.
+- glibc: the Linux wheels are built in the manylinux 2.28 container and the
+  workflow installs and runs them in an AlmaLinux 8 container (glibc 2.28,
+  the base of RHEL and UBI 8). No F Prime build runs there. A wheel built
+  locally with `scripts/fprime/wheel.sh` is tagged for the glibc of the
+  machine instead (`manylinux_2_34` on Ubuntu 22.04).
 - macOS x86-64: the wheel is built, installed and run (version, `fpp-check`
   of a model) on an Intel runner; no F Prime build there.
 - Windows: not a target. F Prime does not build there natively, and no

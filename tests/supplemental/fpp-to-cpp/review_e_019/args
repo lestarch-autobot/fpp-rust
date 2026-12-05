@@ -1,0 +1,1 @@
+-s 16 -g GUARD -d out fw/fw.fpp types.fpp -p $PWD

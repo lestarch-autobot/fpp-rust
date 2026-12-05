@@ -1,0 +1,2 @@
+locate constant .I.inc at "..[ local path prefix ]/inc.fpp"
+locate constant .N2 at "..[ local path prefix ]/sub/n2.fpp"

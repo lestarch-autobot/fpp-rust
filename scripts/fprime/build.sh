@@ -19,9 +19,15 @@
 #   FPRIME_KEEP_CACHE=1   keep the build caches (default: removed after the
 #                         generated files are collected, so that the next
 #                         tool set builds at the same absolute path)
+#   FPRIME_CHECK=1        after a unit-test build, run its tests
+#                         (`fprime-util check --all`)
 #
 # The generated files of build <b> are copied to <output-dir>/<b>; the log is
-# <output-dir>/<b>.log. Compare two output directories with compare.sh.
+# <output-dir>/<b>.log. Every run of an FPP tool by the build is recorded in
+# <output-dir>/<b>/fpp-invocations/<tool>/<checksum of directory and
+# arguments>: its directory and arguments, standard output, standard error
+# and exit status (not the runs with --help, which print the version).
+# Compare two output directories with compare.sh.
 # ----------------------------------------------------------------------
 set -euo pipefail
 
@@ -32,10 +38,41 @@ shift 2
 builds=${*:-framework ref framework-ut ref-ut fpptest-ut}
 jobs=${FPRIME_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN)}
 
+tools="fpp fpp-check fpp-depend fpp-filenames fpp-from-xml fpp-locate-defs
+  fpp-locate-uses fpp-syntax fpp-to-cpp fpp-to-dict fpp-to-fpp fpp-to-layout"
+
+# Put a directory first on PATH that holds, for each FPP tool on PATH, a
+# script that runs the tool and records the run below $FPP_RECORD.
+record_tools()
+{
+  local shims=$out/.shims tool real
+  rm -rf "$shims"
+  mkdir -p "$shims"
+  for tool in $tools
+  do
+    real=$(command -v "$tool") || continue
+    cat > "$shims/$tool" <<EOF
+#!/bin/bash
+case " \$* " in *" --help "*|*" -h "*) exec "$real" "\$@" ;; esac
+run=\$FPP_RECORD/$tool/\$(printf '%s\n' "\$PWD" "\$@" | cksum | cut -d ' ' -f 1)
+mkdir -p "\$run"
+printf '%s\n' "\$PWD" "\$@" > "\$run/arguments"
+"$real" "\$@" > "\$run/stdout" 2> "\$run/stderr"
+status=\$?
+echo \$status > "\$run/status"
+cat "\$run/stdout"
+cat "\$run/stderr" >&2
+exit \$status
+EOF
+    chmod +x "$shims/$tool"
+  done
+  PATH=$shims:$PATH
+}
+
 # Files of a build cache that are not products of the FPP tools or of the
-# CMake code that runs them: compiler and linker output, the state of CMake,
-# of the generator and of cargo (the Rust crate of Svc/WasmSequencer), and
-# test results.
+# CMake code that runs them: compiler and linker output (every executable
+# file, and everything in bin and lib), the state of CMake, of the generator
+# and of cargo (the Rust crate of Svc/WasmSequencer), and test results.
 collect()
 {
   local cache=$1 dest=$2
@@ -63,8 +100,9 @@ run_build()
   esac
   cache=$dir/build-fprime-automatic-native
   case "$name" in *-ut) ut=--ut; cache=$cache-ut ;; esac
-  rm -rf "$cache"
-  echo "== $name: generate and build with $(command -v fpp-to-cpp)"
+  rm -rf "$cache" "$out/.record"
+  export FPP_RECORD=$out/.record
+  echo "== $name: generate and build with $real_tool"
   if ! (
     cd "$dir"
     # shellcheck disable=SC2086
@@ -78,10 +116,24 @@ run_build()
     exit 1
   fi
   collect "$cache" "$out/$name"
+  mv "$out/.record" "$out/$name/fpp-invocations"
   echo "== $name: $(find "$out/$name" -type f | wc -l) generated files collected"
+  if test -n "$ut" && test -n "${FPRIME_CHECK:-}"
+  then
+    echo "== $name: unit tests"
+    if ! (cd "$dir" && fprime-util check --all -j "$jobs") > "$out/$name.check.log" 2>&1
+    then
+      tail -n 60 "$out/$name.check.log" >&2
+      echo "error: unit tests of $name failed; see $out/$name.check.log" >&2
+      exit 1
+    fi
+    grep 'tests passed' "$out/$name.check.log"
+  fi
   test -n "${FPRIME_KEEP_CACHE:-}" || rm -rf "$cache"
 }
 
+real_tool=$(command -v fpp-to-cpp)
+record_tools
 for build in $builds
 do
   run_build "$build"

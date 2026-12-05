@@ -1,0 +1,235 @@
+def module
+  ident Ete
+  def component
+    kind active
+    ident Cmp
+    spec port instance general
+      kind async input
+      ident pIn
+      array size literal int 2
+      port type qual ident P
+      priority literal int 3
+      queue full drop
+    spec port instance general
+      kind sync input
+      ident pSync
+      port type qual ident P
+    spec port instance general
+      kind guarded input
+      ident pG
+      port type qual ident P
+    spec port instance general
+      kind output
+      ident pOut
+      array size expr binop
+                   ident N
+                   binop /
+                   literal int 128
+      port type qual ident P
+    spec port instance special
+      kind command recv
+      ident cmdIn
+    spec port instance special
+      kind command reg
+      ident cmdRegOut
+    spec port instance special
+      kind command resp
+      ident cmdResponseOut
+    spec port instance special
+      kind event
+      ident logOut
+    spec port instance special
+      kind text event
+      ident logTextOut
+    spec port instance special
+      kind time get
+      ident timeGetOut
+    spec port instance special
+      kind telemetry
+      ident tlmOut
+    spec port instance special
+      kind param get
+      ident prmGetOut
+    spec port instance special
+      kind param set
+      ident prmSetOut
+    spec command
+      kind async
+      name ident Opcode
+      formal param
+        kind value
+        ident Opcode
+        type name U32
+      formal param
+        kind value
+        ident EventId
+        type name qual ident Couleur
+      opcode literal int 0x10
+      priority literal int 2
+      queue full block
+    spec command
+      kind sync
+      name ident C2
+    spec event
+      ident Opcode
+      formal param
+        kind value
+        ident Opcode
+        type name U32
+      formal param
+        kind value
+        ident s
+        type name string
+          size literal int 5
+      severity activity high
+      id literal int 7
+      format Opcode {x} {}
+      throttle literal int 3
+    spec event
+      ident EventId
+      formal param
+        kind value
+        ident c
+        type name qual ident Couleur
+      severity warning low
+      format c={}
+    spec tlm channel
+      ident ChannelId
+      type name F32
+      id literal int 0x20
+      update on change
+      format {.2f}
+      low limit
+        red
+        expr unop
+          unop -
+          literal float 1.0
+      low limit
+        yellow
+        literal int 0
+      high limit
+        red
+        literal int 3
+    spec tlm channel
+      ident T2
+      type name qual ident Alias
+    spec param
+      ident ParamId
+      type name qual ident Pts
+      default expr array
+                expr struct
+                  struct member
+                    ident x
+                    literal int 1
+                  struct member
+                    ident y
+                    literal int 2
+                  struct member
+                    ident tag
+                    literal string a
+                  struct member
+                    ident c
+                    expr dot
+                      ident Couleur
+                      ident Rouge
+                  struct member
+                    ident a
+                    expr array
+                      literal int 1
+                      literal int 2
+                      literal int 3
+                expr struct
+                  struct member
+                    ident x
+                    literal int 1
+                  struct member
+                    ident y
+                    literal int 2
+                  struct member
+                    ident tag
+                    literal string a
+                  struct member
+                    ident c
+                    expr dot
+                      ident Couleur
+                      ident Rouge
+                  struct member
+                    ident a
+                    literal int 0
+                expr struct
+                  struct member
+                    ident x
+                    literal int 1
+                  struct member
+                    ident y
+                    literal int 2
+                  struct member
+                    ident tag
+                    literal string a
+                  struct member
+                    ident c
+                    expr dot
+                      ident Couleur
+                      ident Rouge
+                  struct member
+                    ident a
+                    literal int 0
+                expr struct
+                  struct member
+                    ident x
+                    literal int 1
+                  struct member
+                    ident y
+                    literal int 2
+                  struct member
+                    ident tag
+                    literal string a
+                  struct member
+                    ident c
+                    expr dot
+                      ident Couleur
+                      ident Rouge
+                  struct member
+                    ident a
+                    literal int 0
+      id literal int 0x30
+      set opcode literal int 0x80
+      save opcode literal int 0x81
+    spec internal port
+      ident ip
+      formal param
+        kind value
+        ident a
+        type name U8
+      priority literal int 1
+      queue full assert
+    def state machine
+      ident SM
+    spec state machine instance
+      ident sm
+      state machine qual ident SM
+      priority literal int 4
+      queue full hook
+  def state machine
+    ident SM
+    def action
+      ident a
+    def guard
+      ident g
+    def signal
+      ident s
+      type name qual ident Pt
+    spec initial
+      target qual ident S1
+    def state
+      ident S1
+      spec state transition
+        signal ident s
+        guard ident g
+        action ident a
+        target qual ident S2
+    def state
+      ident S2
+      spec state transition
+        signal ident s
+        target qual ident S1

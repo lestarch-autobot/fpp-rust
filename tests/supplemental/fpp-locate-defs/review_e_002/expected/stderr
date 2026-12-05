@@ -1,0 +1,9 @@
+fpp-locate-defs
+[ local path prefix ]/linkdir/n2.fpp:1.1
+constant N2 = 3
+^
+error: redefinition of symbol N2
+previous definition is here:
+[ local path prefix ]/link.fpp:1.1
+constant N2 = 3
+^

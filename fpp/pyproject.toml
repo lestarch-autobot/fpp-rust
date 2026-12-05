@@ -20,7 +20,10 @@ name = "fprime-fpp"
 version = "4.0.0a2"
 description = "FPP (F Prime Prime) compiler tools: the native Rust implementation, a drop-in replacement for the nasa/fpp tools"
 requires-python = ">=3.9"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+# Copies of LICENSE and NOTICE of the repository (scripts/fprime/wheel.sh
+# checks that they are the same): maturin packages files of this directory.
+license-files = ["LICENSE.txt", "NOTICE.txt"]
 authors = [{ name = "The fpp-rust contributors" }]
 keywords = ["fprime", "fpp", "modeling", "flight", "software"]
 classifiers = [
@@ -35,6 +38,9 @@ Repository = "https://github.com/lestarch-autobot/fpp-rust"
 Documentation = "https://nasa.github.io/fpp/fpp-users-guide.html"
 
 [tool.maturin]
-# This crate ships standalone executables rather than a Python module.
+# The tools are standalone executables. The module `fprime_fpp` is there
+# because the nasa/fpp package has it: `python -m fprime_fpp` runs `fpp`.
 bindings = "bin"
+python-source = "python"
+module-name = "fprime_fpp"
 manifest-path = "Cargo.toml"

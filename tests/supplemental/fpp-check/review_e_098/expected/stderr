@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/big.fpp:2.31
+module M1 { constant c1 = 1 + c0 * 0
+                              ^
+error: symbol c0 is not defined
+note: looking for a constant here

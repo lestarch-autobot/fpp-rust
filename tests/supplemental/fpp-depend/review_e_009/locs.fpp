@@ -1,0 +1,5 @@
+locate constant N2 at "sub/n2.fpp"
+locate constant Missing at "sub/missing.fpp"
+locate type Ete.Pt at "types.fpp"
+locate component Ete.Cmp at "comp.fpp"
+locate instance Ete.c1 at "top.fpp"

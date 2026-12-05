@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/fw/fw.fpp:5.5
+    enum Phases {
+    ^
+error: redefinition of symbol Phases
+previous definition is here:
+[ local path prefix ]/fw/fw.fpp:5.5
+    enum Phases {
+    ^

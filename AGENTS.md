@@ -132,6 +132,7 @@ scripts/fetch-reference.sh       # pre-built fpp.jar -> target/reference/bin
 scripts/differential.sh fpp-check model.fpp
 scripts/differential.sh fpp-to-cpp -d out model.fpp
 scripts/differential-cli.sh      # usage text and option errors of every tool
+scripts/test-differential.sh     # differential.sh itself: paths with spaces, paths it refuses
 scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and fpp-to-layout, live
 scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded generated models
 scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory

@@ -32,7 +32,12 @@ reads all of its files in one process, the located definitions included:
   fpp-to-layout     generate the layouts of the Ref topology
   start-up          `fpp-syntax` of one empty file: the cost of a process
 
-Each number is the best wall-clock time of N runs. A tool set that fails a
+Each number is the median wall-clock time of N runs (default 20), with the
+fastest and the slowest run in parentheses; a speed-up is a ratio of medians.
+The runs of the tool sets alternate (one run of each set, N times), so that a
+change of the load of the machine reaches all of them. With --cold, the page
+cache of the operating system is dropped before every run (Linux; needs
+`sudo` without a password). A tool set that fails a
 workload reports `failed`; a note on standard error says when the tool sets
 do not write the same files (tool sets of different FPP versions).
 
@@ -48,6 +53,7 @@ version that F Prime pins).
 """
 
 import argparse
+import platform
 import os
 import shutil
 import subprocess
@@ -55,6 +61,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fprime_model import copy_model  # noqa: E402
@@ -110,28 +117,43 @@ def written(directory):
     }
 
 
-def time_workload(tool_set, tool, arguments, model, out, runs):
-    """The best time in seconds and the output, or None if the tool fails."""
-    best = None
+def drop_page_cache():
+    """Make the next process read its executable and its input from disk."""
+    subprocess.run(["sudo", "-n", "sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches"],
+                   check=True)
+
+
+def time_workload(tool_sets, tool, arguments, model, out, runs, cold):
+    """Per tool set, the times in seconds of `runs` runs (None if the tool
+    fails) and the output. The runs of the tool sets alternate."""
+    times = [[] for _ in tool_sets]
+    outputs = [None for _ in tool_sets]
     for _ in range(runs):
-        shutil.rmtree(out, ignore_errors=True)
-        out.mkdir()
-        start = time.perf_counter()
-        result = subprocess.run(
-            tool_set.command(tool, arguments), cwd=model, capture_output=True, check=False
-        )
-        elapsed = time.perf_counter() - start
-        if result.returncode != 0:
-            sys.stderr.write(
-                f"{tool_set.name}: {tool} failed:\n{result.stderr.decode()[:2000]}\n"
+        for index, tool_set in enumerate(tool_sets):
+            if times[index] is None:
+                continue
+            shutil.rmtree(out, ignore_errors=True)
+            out.mkdir()
+            if cold:
+                drop_page_cache()
+            start = time.perf_counter()
+            result = subprocess.run(
+                tool_set.command(tool, arguments), cwd=model, capture_output=True, check=False
             )
-            return None, None
-        best = elapsed if best is None else min(best, elapsed)
-    return best, (result.stdout, written(out))
+            elapsed = time.perf_counter() - start
+            if result.returncode != 0:
+                sys.stderr.write(
+                    f"{tool_set.name}: {tool} failed:\n{result.stderr.decode()[:2000]}\n"
+                )
+                times[index] = None
+                continue
+            times[index].append(elapsed)
+            outputs[index] = (result.stdout, written(out))
+    return times, outputs
 
 
-def time_tools(tool_sets, fprime, runs):
-    """Rows of (workload, [seconds or None per tool set])."""
+def time_tools(tool_sets, fprime, runs, cold):
+    """Rows of (workload, [times in seconds or None per tool set])."""
     rows = []
     with tempfile.TemporaryDirectory(prefix="fpp-bench-") as scratch:
         scratch = Path(scratch)
@@ -144,13 +166,9 @@ def time_tools(tool_sets, fprime, runs):
               file=sys.stderr)
         files = ["locs.fpp", *files]
         for name, tool, arguments in workloads(files, scratch):
-            times, outputs = [], []
-            for tool_set in tool_sets:
-                seconds, output = time_workload(
-                    tool_set, tool, arguments, model, scratch / "out", runs
-                )
-                times.append(seconds)
-                outputs.append(output)
+            times, outputs = time_workload(
+                tool_sets, tool, arguments, model, scratch / "out", runs, cold
+            )
             produced = [output for output in outputs if output is not None]
             if any(output != produced[0] for output in produced):
                 print(f"note: {name}: the tool sets do not produce the same output",
@@ -173,7 +191,7 @@ def _launchers(tool_set, scratch):
 
 
 def time_end_to_end(tool_sets, fprime):
-    """Rows of (step, [seconds or None per tool set]) for the Ref deployment."""
+    """Rows of (step, [[seconds] or None per tool set]) for the Ref deployment."""
     project = fprime / "TestDeploymentsProject"
     cache = project / "build-fprime-automatic-native"
     steps = [
@@ -196,7 +214,7 @@ def time_end_to_end(tool_sets, fprime):
             result = subprocess.run(
                 command, cwd=project, env=environment, capture_output=True, check=False
             )
-            times.append(time.perf_counter() - start)
+            times.append([time.perf_counter() - start])
             if result.returncode != 0:
                 sys.stderr.write(
                     f"{tool_set.name}: {name} failed:\n{result.stdout.decode()[-2000:]}\n"
@@ -208,6 +226,15 @@ def time_end_to_end(tool_sets, fprime):
     return rows
 
 
+def spread(times, scale):
+    """`median (fastest-slowest)` of the times, or the one time."""
+    if times is None:
+        return "failed"
+    if len(times) == 1:
+        return f"{times[0] * scale:.1f}"
+    return f"{median(times) * scale:.1f} ({min(times) * scale:.1f}-{max(times) * scale:.1f})"
+
+
 def print_table(title, unit, scale, rows, tool_sets, markdown):
     """Print `rows` with the speed-up of the first tool set over the others."""
     names = [tool_set.name for tool_set in tool_sets]
@@ -215,10 +242,10 @@ def print_table(title, unit, scale, rows, tool_sets, markdown):
               *(f"{names[0]} vs {name}" for name in names[1:])]
     table = []
     for name, times in rows:
-        cells = [name, *("failed" if t is None else f"{t * scale:.1f}" for t in times)]
+        cells = [name, *(spread(t, scale) for t in times)]
         for other in times[1:]:
             known = times[0] is not None and other is not None
-            cells.append(f"{other / times[0]:.1f}x" if known else "-")
+            cells.append(f"{median(other) / median(times[0]):.1f}x" if known else "-")
         table.append(cells)
     if markdown:
         print("| " + " | ".join(header) + " |")
@@ -232,9 +259,22 @@ def print_table(title, unit, scale, rows, tool_sets, markdown):
     print()
 
 
+def machine():
+    """The processor and the operating system of this machine."""
+    model = platform.processor() or platform.machine()
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.exists():
+        names = [line.split(":", 1)[1].strip() for line in cpuinfo.read_text().splitlines()
+                 if line.startswith("model name")]
+        model = names[0] if names else model
+    return f"{model}, {os.cpu_count()} CPUs, {platform.system()} {platform.release()}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--runs", type=int, default=5, help="runs per tool workload")
+    parser.add_argument("--runs", type=int, default=20, help="runs per tool workload")
+    parser.add_argument("--cold", action="store_true",
+                        help="drop the page cache before every run")
     parser.add_argument("--tools", action="append", required=True, metavar="NAME=SPEC")
     parser.add_argument("--end-to-end", action="store_true",
                         help="also time fprime-util generate and build of Ref")
@@ -243,7 +283,9 @@ def main():
     arguments = parser.parse_args()
     tool_sets = [ToolSet(spec) for spec in arguments.tools]
     fprime = arguments.fprime.resolve()
-    rows = time_tools(tool_sets, fprime, arguments.runs)
+    print(f"machine: {machine()}; {arguments.runs} runs, "
+          f"{'cold' if arguments.cold else 'warm'} page cache", file=sys.stderr)
+    rows = time_tools(tool_sets, fprime, arguments.runs, arguments.cold)
     print_table("Tool", "ms", 1e3, rows, tool_sets, arguments.markdown)
     if arguments.end_to_end:
         rows = time_end_to_end(tool_sets, fprime)
