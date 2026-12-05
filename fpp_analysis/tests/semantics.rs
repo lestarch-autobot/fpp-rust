@@ -775,3 +775,33 @@ fn dependent_constant_chain_is_linear() {
     // Linear time is well under a second; quadratic time is minutes.
     assert!(start.elapsed() < std::time::Duration::from_secs(30));
 }
+
+/// A member selection `a.x.x...` is a qualified identifier that resolves at
+/// `a` only, so each of its prefixes is looked up as a use. That must not
+/// build the name of each prefix again (third review of unit F, finding 3:
+/// 40,000 terms took 37 s).
+#[test]
+fn member_selection_chain_is_linear() {
+    const LENGTH: usize = 40_000;
+    let src = format!(
+        "constant a = {{ x = 1 }}\nconstant b = a{}\n",
+        ".x".repeat(LENGTH)
+    );
+    let start = std::time::Instant::now();
+    // The analysis nests as deep as the chain is long, like the tools do
+    let analyzed = fpp_core::stack::with_large_stack(|| {
+        let mut ctx = fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(vec![]));
+        fpp_core::run(&mut ctx, || {
+            let source = SourceFile::new("chain.fpp", src);
+            let mut ast = fpp_parser::parse(source, |p| p.trans_unit(), None);
+            let mut a = Analysis::new();
+            CheckSemantics::tu_list(&mut a, fpp_fs::FsReader {}, std::slice::from_mut(&mut ast))
+                .is_break()
+        })
+    });
+    // `a.x` is the integer 1, which has no member
+    assert!(matches!(analyzed, Ok(true)));
+    // Linear time is well under a second; quadratic time is minutes without
+    // optimization.
+    assert!(start.elapsed() < std::time::Duration::from_secs(30));
+}
