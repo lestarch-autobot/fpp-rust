@@ -2,7 +2,6 @@ use crate::Analysis;
 use crate::analyzers::analyzer::Analyzer;
 use crate::analyzers::type_expression_analyzer::TypeExpressionAnalyzer;
 use crate::errors::SemanticError;
-use crate::passes::CheckExprTypes;
 use crate::semantics::StringSize;
 use crate::semantics::{
     AliasType, AnonArrayType, AnonStructType, ArrayType, ArrayValue, Format, StructType,
@@ -83,13 +82,20 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
     ) -> ControlFlow<Self::Break> {
         self.visit_if_needed(a, node, |a| {
             let def = a.interned_def(node);
-            // `CheckExprTypes` does not check that the size of a string type
-            // is numeric when the type name is that of an alias. The
-            // reference dies with an internal error at this point.
+            // The size of a string type is not type checked when the type
+            // name is that of an alias. The reference converts its value
+            // with `Analysis.convertValueToType` at this point.
             if let TypeNameKind::String(Some(size)) = &node.type_name.kind
-                && let Err(err) = CheckExprTypes::string_size_not_numeric(a, size)
+                && let Some(v) = a.value_map.get(&size.node_id)
+                && v.convert(&Arc::new(Type::Integer)).is_none()
             {
-                err.emit();
+                SemanticError::InvalidType {
+                    loc: size.span(),
+                    msg: format!("cannot convert {} to a numeric type", v.get_type()),
+                    notes: vec![],
+                }
+                .reference_internal_error(format_args!("cannot convert value {v} to type Integer"))
+                .emit();
                 return ControlFlow::Break(());
             }
             // Visit the referenced type

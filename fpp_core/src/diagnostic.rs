@@ -37,6 +37,14 @@ pub enum DiagnosticMessageKind {
     /// The error that caused this one. The reference format prints it as an
     /// error of its own.
     Cause,
+    /// The reference implementation has no error for this input: it ends
+    /// with an uncaught exception, whose class and message are the message
+    /// of this child (`internal error: ...` or `java.util...: ...`). The
+    /// reference format prints `Exception in thread "main" <message>` in
+    /// place of the whole diagnostic, without the stack trace that follows
+    /// it in the reference. Editors leave the child out and show the
+    /// diagnostic.
+    ReferenceException,
 }
 
 #[derive(Clone, Debug)]
@@ -115,6 +123,18 @@ impl Diagnostic {
         reference_line,
         DiagnosticMessageKind::ReferenceLine
     );
+
+    /// Record that the reference ends with the uncaught exception
+    /// `exception` (class and message) where this diagnostic is reported.
+    /// See [`DiagnosticMessageKind::ReferenceException`].
+    pub fn reference_exception<T: Into<String>>(mut self, exception: T) -> Diagnostic {
+        self.children.push(DiagnosticMessage {
+            kind: DiagnosticMessageKind::ReferenceException,
+            message: exception.into(),
+            span: None,
+        });
+        self
+    }
 
     /// Mark the diagnostic as an error of the model as a whole. The span
     /// still says where an editor shows the diagnostic; the reference format

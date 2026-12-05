@@ -13,7 +13,7 @@ use fpp_ast::{
 };
 use fpp_core::{Span, Spanned};
 use rustc_hash::FxHashSet as HashSet;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::ops::{ControlFlow, Deref};
 use std::sync::Arc;
 
@@ -27,11 +27,6 @@ pub struct CheckExprTypes<'ast> {
     /// far. One whose value fails to type check gets no type, so the type map
     /// does not record that it was visited.
     visited: RefCell<HashSet<fpp_core::Node>>,
-    /// The alias type definitions, whose type names are visited after
-    /// everything else (see [`CheckExprTypes::check_alias_type_names`])
-    aliases: RefCell<Vec<Arc<DefAliasType>>>,
-    /// Whether the type name being visited is that of an alias type
-    in_alias: Cell<bool>,
 }
 
 impl<'ast> Default for CheckExprTypes<'ast> {
@@ -45,34 +40,7 @@ impl<'ast> CheckExprTypes<'ast> {
         Self {
             super_: UseAnalyzer::new(),
             visited: RefCell::default(),
-            aliases: RefCell::default(),
-            in_alias: Cell::new(false),
         }
-    }
-
-    /// Compute the types of the size expressions of the alias type
-    /// definitions, after every other check of this pass.
-    ///
-    /// The reference does not visit the type name of an alias here: the
-    /// definition has its type since `CheckTypeUses`. It then dies with an
-    /// internal error on a size expression that is not well typed, in
-    /// `EvalConstantExprs`, or on a size that is not numeric, in
-    /// `FinalizeTypeDefs`. So an ill-typed size expression is reported after
-    /// the other errors of this pass, and a size that is not numeric is left
-    /// to [`CheckExprTypes::string_size_not_numeric`] in `FinalizeTypeDefs`.
-    pub fn check_alias_type_names(&self, a: &mut Analysis) -> ControlFlow<()> {
-        self.in_alias.set(true);
-        for node in self.aliases.take() {
-            self.super_visit(a, Node::DefAliasType(&node))?;
-        }
-        self.in_alias.set(false);
-        ControlFlow::Continue(())
-    }
-
-    /// The error of a string size whose type is not numeric. This pass
-    /// reports it for every type name but that of an alias.
-    pub(crate) fn string_size_not_numeric(a: &Analysis, size: &Expr) -> SemanticResult {
-        Self::convert_node_to_numeric(a, size)
     }
 }
 
@@ -189,8 +157,10 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         a: &mut Self::State,
         node: &'ast DefAliasType,
     ) -> ControlFlow<Self::Break> {
-        // CheckTypeUses has given the definition its type
-        self.aliases.borrow_mut().push(a.interned_def(node));
+        // `CheckTypeUses` has given the definition its type. As in the
+        // reference, the type name is not visited: the size expression of
+        // `string size e` has no type, `EvalConstantExprs` evaluates it as
+        // it is, and `FinalizeTypeDefs` converts the value to an integer.
         if !a.type_map.contains_key(&node.node_id)
             && let Some(t) = a.type_map.get(&node.type_name.node_id).cloned()
         {
@@ -421,9 +391,7 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         node: &'ast TypeName,
     ) -> ControlFlow<Self::Break> {
         self.super_visit(a, Node::TypeName(node))?;
-        if let TypeNameKind::String(size) = &node.kind
-            && !self.in_alias.get()
-        {
+        if let TypeNameKind::String(size) = &node.kind {
             Self::emit_error(Self::convert_node_to_numeric_opt(a, size));
         }
 

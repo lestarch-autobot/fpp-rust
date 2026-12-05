@@ -409,6 +409,14 @@ error: cannot convert [2] Integer to array B
   not generate output from such an analysis: `fpp::tool::check` fails when the
   pass broke off *or* an error diagnostic was emitted
   (`reference_emitter::error_reported`).
+- Where the reference has no error and ends with an uncaught exception, the
+  diagnostic is the located error an editor shows, plus a child of kind
+  `DiagnosticMessageKind::ReferenceException` that holds the exception class
+  and message (`SemanticError::reference_exception`,
+  `Diagnostic::reference_exception`). The reference format prints
+  `Exception in thread "main" <exception>` in place of the diagnostic, without
+  the JVM stack trace; the language server, the snippet renderer and the
+  Python bindings leave the child out. STATUS.md lists the inputs.
 - Locations are rendered by `fpp_core::SpanData::reference_location`
   (`Location.toString`): lines end at `\n` only (a `\r` stays in the source
   line), columns count UTF-16 code units as on the JVM, and an error at the

@@ -2,7 +2,7 @@
 
 use crate::analysis::Analysis;
 use crate::errors::{SemanticError, SemanticResult};
-use crate::semantics::{MathError, MathResult, Type, Value};
+use crate::semantics::{MathResult, Type, Value};
 use fpp_core::{Span, Spanned};
 use num_bigint::BigInt;
 use num_traits::Signed;
@@ -45,21 +45,21 @@ impl Analysis {
     pub(crate) fn add(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
         let v1 = &self.value_map[&id1];
         let v2 = &self.value_map[&id2];
-        Analysis::arithmetic_result(v1.add(v2), "addition failed")
+        Analysis::arithmetic_result(v1.add(v2), "addition failed", id1)
     }
 
     /// Subtract one node from another
     pub(crate) fn sub(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
         let v1 = &self.value_map[&id1];
         let v2 = &self.value_map[&id2];
-        Analysis::arithmetic_result(v1.sub(v2), "subtraction failed")
+        Analysis::arithmetic_result(v1.sub(v2), "subtraction failed", id1)
     }
 
     /// Multiply two nodes
     pub(crate) fn mul(&self, id1: fpp_core::Node, id2: fpp_core::Node) -> SemanticResult<Value> {
         let v1 = &self.value_map[&id1];
         let v2 = &self.value_map[&id2];
-        Analysis::arithmetic_result(v1.mul(v2), "multiplication failed")
+        Analysis::arithmetic_result(v1.mul(v2), "multiplication failed", id1)
     }
 
     /// Divide one node by another
@@ -70,7 +70,7 @@ impl Analysis {
             let loc = id2.span();
             Err(SemanticError::DivisionByZero { loc })
         } else {
-            Analysis::arithmetic_result(v1.div(v2), "division failed")
+            Analysis::arithmetic_result(v1.div(v2), "division failed", id1)
         }
     }
 
@@ -105,7 +105,11 @@ impl Analysis {
         };
 
         let Some(shift_amount) = v2.as_shift_int() else {
-            return Err(not_an_integer(id2, v2));
+            return Err(
+                not_an_integer(id2, v2).reference_internal_error(format_args!(
+                    "{op_name}: shift amount is not an integer"
+                )),
+            );
         };
 
         if shift_amount.is_negative() || *shift_amount > BigInt::from(255) {
@@ -114,8 +118,8 @@ impl Analysis {
         } else {
             match op(v1, v2) {
                 Ok(v) => Ok(v),
-                Err(MathError::InvalidInputs) => Err(not_an_integer(id1, v1)),
-                Err(_) => panic!("internal error: {op_name} failed"),
+                Err(_) => Err(not_an_integer(id1, v1)
+                    .reference_internal_error(format_args!("{op_name} failed"))),
             }
         }
     }
@@ -123,15 +127,26 @@ impl Analysis {
     /// Negate a value
     pub(crate) fn neg(&self, id: fpp_core::Node) -> SemanticResult<Value> {
         let v = &self.value_map[&id];
-        Analysis::arithmetic_result(v.negate(), "negation failed")
+        Analysis::arithmetic_result(v.negate(), "negation failed", id)
     }
 
-    /// The value computed by an arithmetic operation. The operands of
-    /// an operation that type checks are numbers, or strings for addition.
-    fn arithmetic_result(result: MathResult, failure: &str) -> SemanticResult<Value> {
-        match result {
-            Ok(v) => Ok(v),
-            Err(_) => panic!("internal error: {failure}"),
-        }
+    /// The value computed by an arithmetic operation on the operand `id`.
+    /// The operands of an operation that type checks are numbers, or strings
+    /// for addition. The size expression of an alias of a string type is
+    /// evaluated without a type check, as in the reference, which ends with
+    /// the internal error `failure` when the operation has no result.
+    fn arithmetic_result(
+        result: MathResult,
+        failure: &str,
+        id: fpp_core::Node,
+    ) -> SemanticResult<Value> {
+        result.map_err(|_| {
+            SemanticError::InvalidType {
+                loc: id.span(),
+                msg: failure.to_string(),
+                notes: vec![],
+            }
+            .reference_internal_error(failure)
+        })
     }
 }

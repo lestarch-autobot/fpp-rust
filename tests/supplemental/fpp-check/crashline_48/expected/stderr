@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.14
+constant d = q
+             ^
+error: symbol q is not defined
+note: looking for a constant here

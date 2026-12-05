@@ -15,6 +15,17 @@ supplemental/fpp-check/advb_num_dot5
 supplemental/fpp-check/advb_num_idx3
 supplemental/fpp-check/advb_num_idx7
 supplemental/fpp-check/component_adv2_x01_alias_array_promotion
+supplemental/fpp-check/crashline_01
+supplemental/fpp-check/crashline_02
+supplemental/fpp-check/crashline_03
+supplemental/fpp-check/crashline_04
+supplemental/fpp-check/crashline_05
+supplemental/fpp-check/crashline_06
+supplemental/fpp-check/crashline_35
+supplemental/fpp-check/crashline_41
+supplemental/fpp-check/crashline_42
+supplemental/fpp-check/crashline_43
+supplemental/fpp-check/crashline_47
 supplemental/fpp-check/strsize_a_arr
 supplemental/fpp-check/strsize_a_constbool
 supplemental/fpp-check/strsize_alias_neg_after

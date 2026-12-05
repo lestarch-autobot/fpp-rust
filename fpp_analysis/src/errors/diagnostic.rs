@@ -64,6 +64,9 @@ impl From<SemanticError> for Diagnostic {
             SemanticError::AnnotatedError { error, notes } => notes
                 .into_iter()
                 .fold(Diagnostic::from(*error), |out, note| out.note(note)),
+            SemanticError::ReferenceException { error, exception } => {
+                Diagnostic::from(*error).reference_exception(exception)
+            }
             SemanticError::EmptyArray { loc } => {
                 Diagnostic::new(loc, Level::Error, "array expression may not be empty")
             }

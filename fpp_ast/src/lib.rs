@@ -2,6 +2,7 @@ pub mod component;
 pub mod node;
 pub mod replicate;
 pub mod scala_hash;
+pub mod scala_string;
 mod serde_annotate;
 pub mod state_machine;
 pub mod template;
