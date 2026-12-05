@@ -98,6 +98,7 @@ fpp-syntax/adv_ei_ok_fpp
 fpp-syntax/adv_i_ok_fpp
 fpp-syntax/adv_ie_ok_fpp
 fpp-syntax/adv_long_include_ok_fpp
+fpp-syntax/review_e2_069
 fpp-syntax/review_e_032
 fpp-syntax/unknown_option
 fpp-to-cpp/adv2_at_ut
@@ -139,6 +140,7 @@ fpp-to-cpp/c1r_opt_54
 fpp-to-cpp/c1r_opt_55
 fpp-to-cpp/c1r_opt_59
 fpp-to-cpp/c1r_opt_60
+fpp-to-cpp/review_e2_047
 fpp-to-cpp/review_e_019
 fpp-to-cpp/unknown_option
 fpp-to-dict/adv2_dlp

@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/linkcomp.fpp:11.13
+    include "ports.fppi"
+            ^
+error: cannot open file [ local path prefix ]/ports.fppi

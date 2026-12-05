@@ -1,0 +1,1 @@
+locs.fpp -d out/direct.txt -m out/missing.txt -f out/framework.txt -g out/generated.txt -i out/include.txt -u out/unittest.txt -a Dep/Top/top.fpp

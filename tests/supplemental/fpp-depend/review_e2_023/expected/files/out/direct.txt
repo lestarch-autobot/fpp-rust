@@ -1,0 +1,2 @@
+[ local path prefix ]/Fw/Types/types.fpp
+[ local path prefix ]/My Lib/Comp One/ports.fppi

@@ -1,0 +1,1 @@
+-d out -i Fw/Types/types.fpp -p '$PWD,$PWD/My Lib' 'My Lib/Comp One/comp.fpp'

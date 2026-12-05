@@ -1,0 +1,1 @@
+﻿constant bom = 1

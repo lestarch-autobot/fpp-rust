@@ -1,0 +1,22 @@
+Topology Dep.T:
+  Dep.c1.cmdIn
+  Dep.c1.cmdRegOut
+  Dep.c1.cmdResponseOut
+  Dep.c1.eventOut
+  Dep.c1.g
+  Dep.c1.prmGetOut
+  Dep.c1.prmSetOut
+  Dep.c1.textEventOut
+  Dep.c1.timeGetOut
+  Dep.c1.tlmOut
+  Dep.c2.cmdIn
+  Dep.c2.cmdRegOut
+  Dep.c2.cmdResponseOut
+  Dep.c2.eventOut
+  Dep.c2.g
+  Dep.c2.prmGetOut
+  Dep.c2.prmSetOut
+  Dep.c2.textEventOut
+  Dep.c2.timeGetOut
+  Dep.c2.tlmOut
+
