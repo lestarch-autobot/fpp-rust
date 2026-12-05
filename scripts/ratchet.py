@@ -7,7 +7,10 @@ supplemental tests start with `supplemental/`.
   baseline.txt  the tests that pass and must keep passing
   vacuous.txt   the tests that a tool doing nothing passes, with the stubs
                 that pass them (see scripts/vacuous.py)
-  summary.txt   the pass matrix of the baseline, for readers and STATUS.md
+
+The lists are sorted, one test per line, and merged as a union
+(`.gitattributes`), so that pull requests that add tests do not conflict. The
+pass matrix is derived from them by a run and is not checked in.
 """
 
 import subprocess
@@ -19,7 +22,6 @@ DIRECTORY = ROOT / "conformance"
 MANIFEST = DIRECTORY / "manifest.txt"
 BASELINE = DIRECTORY / "baseline.txt"
 VACUOUS = DIRECTORY / "vacuous.txt"
-SUMMARY = DIRECTORY / "summary.txt"
 SUPPLEMENTAL = "supplemental/"
 
 MANIFEST_HEADER = [

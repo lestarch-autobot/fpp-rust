@@ -46,12 +46,21 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | `manifest.txt` | every test of the reference suites | a test that reports no result (its suite died) has failed; regenerated from a run of the reference tools, which must pass all of them |
 | `baseline.txt` | the tests that pass | a regression fails, a pass that is not recorded fails, and a PR may not remove a test that the base branch lists |
 | `vacuous.txt` | tests that a tool doing nothing passes (`scripts/vacuous.py`) | counted apart from the real passes; a test that no tool can fail is not in the baseline |
-| `summary.txt` | the pass matrix | must match the run; quote it instead of copying numbers |
 
 - When your change makes more tests pass, run `--update-baseline` and commit
-  `conformance/baseline.txt` and `conformance/summary.txt`. The command
-  refuses to drop a test; a test that is not in the baseline is a known
-  failure.
+  `conformance/baseline.txt`. The command refuses to drop a test; a test that
+  is not in the baseline is a known failure.
+- The pass matrix (tests passed per tool, real and vacuous apart) is derived:
+  every run prints it and writes it to `target/conformance/summary.txt`, and
+  the Conformance jobs of CI show it in their summary. It is not checked in,
+  so do not copy its numbers into documents; name the commit when you quote
+  them.
+- Pull requests that add tests do not conflict: the lists hold one test per
+  line, sorted, and `.gitattributes` merges them as a union (both sides' lines
+  are kept). After a rebase or merge that touched `baseline.txt`, run
+  `--update-baseline` again; it rewrites the file sorted and without
+  duplicates. CI runs on the merge with `main`, so the ratchet is checked
+  against the union.
 - The status of every test is in `target/conformance/results.txt`; the diff of
   a failing test is next to the test in the scratch copy, e.g.
   `target/conformance/fpp/compiler/tools/fpp-check/test/array/default_error.diff.txt`.

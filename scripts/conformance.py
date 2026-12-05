@@ -11,8 +11,9 @@
    - every test of `manifest.txt` must report; one that does not has failed;
    - the passing tests must be exactly those of `baseline.txt`: a regression
      and an unrecorded pass both fail;
-   - with `--base REF`, the baseline must contain the baseline at that commit;
-   - `summary.txt` must be the matrix printed here.
+   - with `--base REF`, the baseline must contain the baseline at that commit.
+4. The pass matrix is printed and written next to the results
+   (`target/conformance/summary.txt`). It is derived, so it is not checked in.
 
 Usage:
   scripts/conformance.py [--tool TOOL ...] [--base REF]
@@ -91,7 +92,7 @@ def run_supplemental(args):
             for test in selected(results, args.tool)}
 
 
-def check(results, summary, args):
+def check(results, args):
     """Compare a run with the checked-in files; return the list of problems."""
     stale = ratchet.uninformative(ratchet.read_vacuous(), vacuous.STUBS)
     passing = {test for test, passed in results.items() if passed} - stale
@@ -108,12 +109,10 @@ def check(results, summary, args):
     if args.base:
         report(f"tests of the baseline at {args.base} were removed",
                selected(ratchet.baseline_at(args.base), args.tool) - baseline - stale)
-    if not args.tool and (not ratchet.SUMMARY.exists() or ratchet.SUMMARY.read_text() != summary):
-        problems.append(f"{ratchet.SUMMARY} is out of date (run --update-baseline and commit)")
     return problems
 
 
-def update_baseline(results, summary):
+def update_baseline(results):
     stale = ratchet.uninformative(ratchet.read_vacuous(), vacuous.STUBS)
     passing = {test for test, passed in results.items() if passed} - stale
     dropped = sorted(ratchet.read_ids(ratchet.BASELINE) - passing - stale)
@@ -121,8 +120,7 @@ def update_baseline(results, summary):
         sys.exit("error: these tests of the baseline no longer pass; fix them instead of "
                  "dropping them:\n  " + "\n  ".join(dropped))
     ratchet.write_ids(ratchet.BASELINE, ratchet.BASELINE_HEADER, passing)
-    ratchet.SUMMARY.write_text(summary)
-    print(f"Baseline updated: {ratchet.BASELINE}, {ratchet.SUMMARY}")
+    print(f"Baseline updated: {ratchet.BASELINE}")
 
 
 def main():
@@ -144,12 +142,14 @@ def main():
     args.results.parent.mkdir(parents=True, exist_ok=True)
     args.results.write_text("".join(
         f"{'PASSED' if passed else 'FAILED'} {test}\n" for test, passed in sorted(results.items())))
-    print(f"Status of every test: {args.results}")
+    summary_file = args.results.with_name(args.results.name.replace("results", "summary"))
+    summary_file.write_text(summary)
+    print(f"Status of every test: {args.results}; the matrix above: {summary_file}")
 
     if args.update_baseline:
-        update_baseline(results, summary)
+        update_baseline(results)
     elif not args.no_baseline:
-        problems = check(results, summary, args)
+        problems = check(results, args)
         if problems:
             sys.exit("\n" + "\n\n".join(problems))
         print("\nThe passing tests are exactly the baseline.")
