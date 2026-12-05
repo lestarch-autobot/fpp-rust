@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:18.3
+  param Xz: U32 id 5 set opcode 10 save opcode 11
+  ^
+error: duplicate command name XZ_PRM_SET
+previous occurrence is here:
+[ local path prefix ]/m.fpp:24.3
+  async command XZ_PRM_SET opcode 1005
+  ^

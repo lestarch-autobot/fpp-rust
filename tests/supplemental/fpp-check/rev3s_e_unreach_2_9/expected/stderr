@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:16.3
+  state Srr { on s enter SoO }
+  ^
+error: state Srr is unreachable

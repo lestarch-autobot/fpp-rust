@@ -31,7 +31,9 @@ impl Record {
     /// Creates a record from a record specifier
     pub fn from_spec_record(a: &Analysis, node: &SpecRecord) -> SemanticResult<Record> {
         let record_type = a
-            .get_finalized_type(node.record_type.node_id)
+            .type_map
+            .get(&node.record_type.node_id)
+            .cloned()
             .expect("FinalizeTypeDefs finalized the type of the node");
         a.check_displayable_type(
             node.record_type.node_id,

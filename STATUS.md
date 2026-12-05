@@ -434,7 +434,13 @@ Open:
   the component definition, and every `AstNode.id` in them. The identifiers
   count every node the parser combinators allocate, including those of
   abandoned parses (the last element of a sequence is parsed three times),
-  across all files in command-line order. Appending an unrelated constant
+  across all files in command-line order. The hash also covers the type of
+  the channel, and the reference finalizes an array or struct type again in
+  each translation unit that defines or uses it (`FinalizeTypeDefs.scala`
+  forgets the visited symbols per file), each time from the result of the
+  time before: the hash of a channel whose type is defined in another file
+  depends on how the model is split into files and on their order
+  (`rev3s_omitted_*`, `rev3s_refinalized_types_*`). Appending an unrelated constant
   to an imported file therefore changes the reference order
   (`fpp-to-cpp/topology_omitted_order` and `topology_omitted_order_shifted`
   differ by one constant). fpp-rust reproduces this order (unit S: the node

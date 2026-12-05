@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:34.5
+    cm.pOut -> c6.pIn
+    ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/m.fpp:6.3
+  match pIn with pOut
+  ^

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/m.fpp:2.7
+  m0: Ukilo
+      ^
+error: symbol Ukilo is not defined
+note: looking for a type here

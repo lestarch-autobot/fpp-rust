@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/m.fpp:29.3
+  choice Jmm { if g enter Jff else enter Init }
+  ^
+error: encountered a choice cycle:
+  choice transition at [ local path prefix ]/m.fpp:29.21 to choice Jff
+  choice transition at [ local path prefix ]/m.fpp:26.37 to choice Jmm

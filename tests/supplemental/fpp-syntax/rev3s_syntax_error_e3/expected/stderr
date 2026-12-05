@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/e3.fpp:1.39
+active component C { async command K( opcode 1 }
+                                      ^
+error: ) expected

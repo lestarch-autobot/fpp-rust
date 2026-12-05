@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:198.32
+  command connections instance target
+                               ^
+error: ambiguous pattern: instance target has command reg input ports r0, r2, r1

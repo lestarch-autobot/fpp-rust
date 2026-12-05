@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/m.fpp:43.3
+  choice Jkilo { if g enter Init else enter Init }
+  ^
+error: type mismatch at choice
+[ local path prefix ]/m.fpp:39.5
+    on s1 enter Jkilo
+    ^
+type of transition is bool
+[ local path prefix ]/m.fpp:38.5
+    on s0 enter Jkilo
+    ^
+type of transition is U32

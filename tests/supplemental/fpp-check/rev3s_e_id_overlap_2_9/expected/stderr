@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 2 for instance iBB lies inside the ID range [1, 51] for instance iz
+iBB is defined here
+[ local path prefix ]/m.fpp:19.1
+instance iBB: C base id 2 queue size 10 stack size 100 priority 1
+^
+iz is defined here
+[ local path prefix ]/m.fpp:20.1
+instance iz: C base id 1 queue size 10 stack size 100 priority 1
+^

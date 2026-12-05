@@ -287,9 +287,12 @@ impl Context<'_, '_> {
             .into_iter()
             .map(|id| self.channel_entry(id))
             .collect();
-        let mut entries = collection_order(entries, |entry| {
-            self.s.a.tlm_channel_entry_scala_hash(entry)
-        });
+        let hashes = self.s.a.tlm_channel_entry_scala_hashes(&entries);
+        let entries = entries.into_iter().zip(hashes).collect();
+        let mut entries: Vec<&TlmChannelEntry> = collection_order(entries, |(_, hash)| *hash)
+            .into_iter()
+            .map(|(entry, _)| entry)
+            .collect();
         sort_by_channel_name(&mut entries);
         add_blank_prefix(Line::add_prefix_line(
             line("// The omitted channel entries"),

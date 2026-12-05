@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:71.3
+  param xT1: U32 id 98 set opcode 196 save opcode 197
+  ^
+error: duplicate command name XT1_PRM_SET
+previous occurrence is here:
+[ local path prefix ]/m.fpp:70.3
+  param Xt1: U32 id 101 set opcode 202 save opcode 203
+  ^

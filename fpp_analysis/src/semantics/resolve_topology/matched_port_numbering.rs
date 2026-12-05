@@ -8,6 +8,7 @@ use crate::semantics::{
     PortMatching, Topology,
 };
 use fpp_core::Span;
+use fpp_scala::collections::collection_order;
 use indexmap::IndexMap;
 use rustc_hash::FxHashMap as HashMap;
 use std::collections::BTreeSet;
@@ -213,7 +214,7 @@ pub fn apply(a: &Analysis, t: &mut Topology) -> SemanticResult {
     for (ci, _) in t.component_instance_map() {
         let matchings = ci.component(a).port_matching_list.clone();
         for pm in &matchings {
-            handle_port_matching(t, &ci, pm)?;
+            handle_port_matching(a, t, &ci, pm)?;
         }
     }
     Ok(())
@@ -221,17 +222,24 @@ pub fn apply(a: &Analysis, t: &mut Topology) -> SemanticResult {
 
 // Check for missing connections
 fn check_for_missing_connections(
+    a: &Analysis,
     matching_loc: Span,
     icm1: &InstanceConnectionMap,
     icm2: &InstanceConnectionMap,
 ) -> SemanticResult {
     // Ensure that icm2 contains everything in icm1
+    // (MatchedPortNumbering.scala, `icm1.toList`: a map of component
+    // instances, in insertion order up to four and in hash order beyond)
     fn helper(
+        a: &Analysis,
         matching_loc: Span,
         icm1: &InstanceConnectionMap,
         icm2: &InstanceConnectionMap,
     ) -> SemanticResult {
-        for (ci, c) in icm1 {
+        let instances = collection_order(icm1.iter().collect(), |(ci, _)| {
+            a.component_instance_scala_hash(ci)
+        });
+        for (ci, c) in instances {
             if !icm2.contains_key(ci) {
                 return Err(SemanticError::MissingConnection {
                     loc: c.get_loc(),
@@ -243,14 +251,15 @@ fn check_for_missing_connections(
     }
     // Ensure that the two sets of keys match
     if icm1.len() >= icm2.len() {
-        helper(matching_loc, icm1, icm2)
+        helper(a, matching_loc, icm1, icm2)
     } else {
-        helper(matching_loc, icm2, icm1)
+        helper(a, matching_loc, icm2, icm1)
     }
 }
 
 // Handle one port matching
 fn handle_port_matching(
+    a: &Analysis,
     t: &mut Topology,
     ci: &ComponentInstance,
     port_matching: &PortMatching,
@@ -265,7 +274,7 @@ fn handle_port_matching(
     let pcm2 = compute_port_connection_map(t, ci, &pi2, loc)?;
     let icm1 = compute_instance_connection_map(t, ci, &pi1, loc)?;
     let icm2 = compute_instance_connection_map(t, ci, &pi2, loc)?;
-    check_for_missing_connections(loc, &icm1, &icm2)?;
+    check_for_missing_connections(a, loc, &icm1, &icm2)?;
 
     let mut state = State::initial(pi1, icm1, pcm1, pi2, icm2, pcm2);
     State::assign_numbers(t, &mut state, loc)

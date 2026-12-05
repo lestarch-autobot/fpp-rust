@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:113.5
+    iBBAa.outmm -> ipp.inoO
+    ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/m.fpp:25.3
+  match outmm with inoO
+  ^

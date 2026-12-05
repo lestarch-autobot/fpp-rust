@@ -146,7 +146,10 @@ rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 `FPP_REF_JAVA`, then `JAVA_HOME`, then `PATH`.
 
 To move the pin: update the submodule, `scripts/reference.sh`, rebuild and
-publish the jar as a new release, and re-measure the baseline. Then check the
+publish the jar as a new release, and re-measure the baseline. Then run
+`scripts/audit-scala-collections.py` (JDK >= 25): it lists the lines of the
+reference that iterate over a hashed collection and have no row in
+`docs/SCALA-COLLECTIONS.md`. Then check the
 port of the Scala hashes, which mirrors the case classes of the reference
 field by field (`fpp_ast/src/scala_hash.rs`,
 `fpp_analysis/src/semantics/scala_hash.rs`): run

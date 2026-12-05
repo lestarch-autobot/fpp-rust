@@ -28,8 +28,9 @@ fn main() {
         }
         let mut lines = vec![];
         for dictionary in analysis.dictionary_map.values() {
-            for (id, entry) in &dictionary.tlm_channel_entry_map {
-                let hash = analysis.tlm_channel_entry_scala_hash(entry);
+            let entries: Vec<_> = dictionary.tlm_channel_entry_map.values().collect();
+            let hashes = analysis.tlm_channel_entry_scala_hashes(&entries);
+            for (id, hash) in dictionary.tlm_channel_entry_map.keys().zip(hashes) {
                 lines.push(format!("ENTRY {id} #{hash}"));
             }
         }

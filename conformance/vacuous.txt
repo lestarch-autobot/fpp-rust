@@ -233,6 +233,12 @@ supplemental/fpp-check/advb_sm_t6 silent
 supplemental/fpp-check/advb_sys_6 silent
 supplemental/fpp-check/rev2s_ambiguous_pattern_2 silent
 supplemental/fpp-check/rev2s_pattern_seven_targets silent
+supplemental/fpp-check/rev3s_e_pattern_missing_2_9 silent
+supplemental/fpp-check/rev3s_e_pattern_missing_3_34 silent
+supplemental/fpp-check/rev3s_e_pattern_ok_2_9 silent
+supplemental/fpp-check/rev3s_e_pattern_ok_3_34 silent
+supplemental/fpp-check/rev3s_e_top_import_2_9 silent
+supplemental/fpp-check/rev3s_e_top_import_3_34 silent
 supplemental/fpp-check/revs_pattern_implicit silent
 supplemental/fpp-check/revs_pattern_targets_valid silent
 supplemental/fpp-check/stdin_ok silent

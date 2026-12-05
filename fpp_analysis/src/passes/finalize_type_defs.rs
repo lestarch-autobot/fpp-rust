@@ -19,10 +19,13 @@ use std::sync::Arc;
 /// Finalize type definitions. Update the types of uses (type names) that
 /// refer to the definitions.
 ///
-/// The visited symbol set holds the definitions finalized so far, including
-/// the ones that `EvalConstantExprs` finalized on demand, and it is kept for
-/// the whole model, so each definition is finalized, and its errors are
-/// reported, once.
+/// The visited symbol set holds the definitions finalized in the current
+/// translation unit. As in the reference, a definition is finalized again
+/// in each translation unit that defines or uses it, and each time its
+/// default value takes the type of the time before: the Scala hash of a
+/// type, and so the order of the hash collections that hold it
+/// (`fpp_scala`), depends on how often it was finalized. The errors of a
+/// definition are reported the first time only.
 pub struct FinalizeTypeDefs<'ast> {
     super_: TypeExpressionAnalyzer<'ast, Self>,
 }
@@ -53,6 +56,18 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
     /// operand of a `sizeof`) is not a use that this pass finalizes.
     fn visit_expr(&self, _: &mut Self::State, _: &'ast Expr) -> ControlFlow<Self::Break> {
         ControlFlow::Continue(())
+    }
+
+    /// The reference empties the visited symbol set for each translation
+    /// unit (FinalizeTypeDefs.scala, `transUnit`): a definition is finalized
+    /// again in each file that defines or uses it
+    fn visit_trans_unit(
+        &self,
+        a: &mut Self::State,
+        node: &'ast fpp_ast::TransUnit,
+    ) -> ControlFlow<Self::Break> {
+        a.visited_symbol_set.clear();
+        fpp_ast::Walkable::walk(node, a, self)
     }
 
     fn visit_type_name(&self, a: &mut Self::State, node: &'ast TypeName) -> ControlFlow<()> {
@@ -107,11 +122,19 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
                 size: Some(size as usize),
                 elt_type: elt_type.clone(),
             };
+            // The reference copies the type with the new element type: a
+            // type finalized before keeps its default value, whose type is
+            // the type as it was then
+            let previous = match def_ty.as_deref() {
+                Some(Type::Array(previous)) => Some(previous.clone()),
+                _ => None,
+            };
+            let finalized_before = previous.as_ref().is_some_and(|t| t.default.is_some());
             let mut array_type = ArrayType {
                 node: def,
                 anon_array,
-                default: None,
-                format: None,
+                default: previous.as_ref().and_then(|t| t.default.clone()),
+                format: previous.as_ref().and_then(|t| t.format.clone()),
             };
             // Compute the default value
             let array_type_arc = Arc::new(array_type.clone());
@@ -133,11 +156,14 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
                     }
                 }
             };
-            // Compute the format
-            let format = node
-                .format
-                .as_ref()
-                .and_then(|format| Self::format(format, &elt_type));
+            // Compute the format, once: its errors are reported once
+            let format = match finalized_before {
+                true => array_type.format.take(),
+                false => node
+                    .format
+                    .as_ref()
+                    .and_then(|format| Self::format(format, &elt_type)),
+            };
             // Update the default value and format in A
             array_type.default = default;
             array_type.format = format;
@@ -191,12 +217,25 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
                 members.push((member.name.data.clone(), member_type));
             }
             // Update the anonymous struct type of S
+            // As for an array, a type finalized before keeps its default
+            // value, sizes and formats
+            let previous = match def_ty.as_deref() {
+                Some(Type::Struct(previous)) => Some(previous.clone()),
+                _ => None,
+            };
+            let finalized_before = previous.as_ref().is_some_and(|t| t.default.is_some());
             let mut struct_type = StructType {
                 node: def,
                 anon_struct: AnonStructType { members },
-                default: None,
-                sizes: Default::default(),
-                formats: Default::default(),
+                default: previous.as_ref().and_then(|t| t.default.clone()),
+                sizes: previous
+                    .as_ref()
+                    .map(|t| t.sizes.clone())
+                    .unwrap_or_default(),
+                formats: previous
+                    .as_ref()
+                    .map(|t| t.formats.clone())
+                    .unwrap_or_default(),
             };
             // Compute the default value
             let struct_type_arc = Arc::new(struct_type.clone());
@@ -234,11 +273,13 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
                     }
                 }
             }
-            // Compute the formats
-            for (member, (_, member_type)) in node
-                .members
-                .iter()
-                .zip(struct_type.anon_struct.members.iter())
+            // Compute the formats, once: their errors are reported once
+            let members = match finalized_before {
+                true => &[][..],
+                false => &node.members[..],
+            };
+            for (member, (_, member_type)) in
+                members.iter().zip(struct_type.anon_struct.members.iter())
             {
                 if let Some(format) = member
                     .format
@@ -292,6 +333,34 @@ impl<'ast> FinalizeTypeDefs<'ast> {
         ControlFlow::Continue(())
     }
 
+    /// Computes the finalized type of a definition that a type refers to.
+    ///
+    /// The reference finalizes the definition and keeps the type only
+    /// (FinalizeTypeDefs.scala, `TypeVisitor`: `for (a <- defArrayAnnotatedNode(a, t.node))
+    /// yield a.typeMap(t.node._2.id)` drops the updated analysis). So the
+    /// definition keeps the type it had, and is not marked as visited: it is
+    /// finalized again at its next use, and at the definition itself.
+    fn finalized_def<N: AstNode>(
+        &self,
+        a: &mut Analysis,
+        def: &N,
+        visit: impl FnOnce(&mut Analysis) -> ControlFlow<()>,
+    ) -> ControlFlow<(), Option<Arc<Type>>> {
+        let id = def.id();
+        let symbol = match a.get_symbol(def) {
+            Some(symbol) if !a.visited_symbol_set.contains(&symbol) => symbol,
+            _ => return ControlFlow::Continue(a.type_map.get(&id).cloned()),
+        };
+        let before = a.type_map.get(&id).cloned();
+        visit(a)?;
+        a.visited_symbol_set.remove(&symbol);
+        let finalized = match before {
+            Some(before) => a.type_map.insert(id, before),
+            None => a.type_map.remove(&id),
+        };
+        ControlFlow::Continue(finalized)
+    }
+
     /// Finalizes the type named by a type name, and records and returns it
     pub(crate) fn type_name_node(
         &self,
@@ -314,53 +383,48 @@ impl<'ast> FinalizeTypeDefs<'ast> {
         a: &mut Analysis,
         node: &'ast TypeName,
     ) -> ControlFlow<(), Arc<Type>> {
-        let finalized = match &node.kind {
-            TypeNameKind::QualIdent(q) => match a.use_def_map.get(&q.id()).cloned() {
-                Some(Symbol::AliasType(def)) => {
-                    self.visit_def_alias_type(a, def.deref())?;
-                    a.type_map.get(&def.node_id).cloned()
-                }
-                Some(Symbol::ArrayType(def)) => {
-                    self.visit_def_array(a, def.deref())?;
-                    a.type_map.get(&def.node_id).cloned()
-                }
-                Some(Symbol::EnumType(def)) => {
-                    self.visit_def_enum(a, def.deref())?;
-                    a.type_map.get(&def.node_id).cloned()
-                }
-                Some(Symbol::StructType(def)) => {
-                    self.visit_def_struct(a, def.deref())?;
-                    a.type_map.get(&def.node_id).cloned()
-                }
-                // A type parameter names the type its argument names
-                Some(Symbol::TemplateTypeArg { value, .. }) => {
-                    Some(self.finalized_type(a, value.deref())?)
-                }
-                _ => None,
-            },
-            TypeNameKind::String(Some(size)) => match a.get_big_int_value(size.node_id) {
-                Some(size_v) => match size_v.to_i128() {
-                    Some(size_v) if Type::is_valid_string_size(size_v) => {
-                        let value = Arc::new(a.value_map[&size.node_id].clone());
-                        let size = StringSize {
-                            size: size_v,
-                            value,
-                        };
-                        Some(Arc::new(Type::String(Some(size))))
+        let finalized =
+            match &node.kind {
+                TypeNameKind::QualIdent(q) => match a.use_def_map.get(&q.id()).cloned() {
+                    Some(Symbol::AliasType(def)) => self.finalized_def(a, def.deref(), |a| {
+                        self.visit_def_alias_type(a, def.deref())
+                    })?,
+                    Some(Symbol::ArrayType(def)) => self
+                        .finalized_def(a, def.deref(), |a| self.visit_def_array(a, def.deref()))?,
+                    Some(Symbol::EnumType(def)) => {
+                        self.finalized_def(a, def.deref(), |a| self.visit_def_enum(a, def.deref()))?
                     }
-                    _ => {
-                        SemanticError::InvalidStringSize {
-                            loc: size.span(),
-                            size: size_v,
-                        }
-                        .emit();
-                        return ControlFlow::Break(());
+                    Some(Symbol::StructType(def)) => self
+                        .finalized_def(a, def.deref(), |a| self.visit_def_struct(a, def.deref()))?,
+                    // A type parameter names the type its argument names
+                    Some(Symbol::TemplateTypeArg { value, .. }) => {
+                        Some(self.finalized_type(a, value.deref())?)
                     }
+                    _ => None,
                 },
-                None => None,
-            },
-            _ => None,
-        };
+                TypeNameKind::String(Some(size)) => match a.get_big_int_value(size.node_id) {
+                    Some(size_v) => match size_v.to_i128() {
+                        Some(size_v) if Type::is_valid_string_size(size_v) => {
+                            let value = Arc::new(a.value_map[&size.node_id].clone());
+                            let size = StringSize {
+                                size: size_v,
+                                value,
+                            };
+                            Some(Arc::new(Type::String(Some(size))))
+                        }
+                        _ => {
+                            SemanticError::InvalidStringSize {
+                                loc: size.span(),
+                                size: size_v,
+                            }
+                            .emit();
+                            return ControlFlow::Break(());
+                        }
+                    },
+                    None => None,
+                },
+                _ => None,
+            };
 
         // `CheckTypeUses` normally gives every type name it reaches an entry.
         // Fall back to the shared unknown type rather than assuming that: a

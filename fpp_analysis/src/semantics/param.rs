@@ -40,7 +40,9 @@ impl Param {
         default_opcode: BigInt,
     ) -> SemanticResult<(Param, BigInt)> {
         let param_type = a
-            .get_finalized_type(node.type_name.node_id)
+            .type_map
+            .get(&node.type_name.node_id)
+            .cloned()
             .expect("FinalizeTypeDefs finalized the type of the node");
         let compute_default_value = |default: &Expr| -> SemanticResult<Option<Value>> {
             if let Some(default_type) = a.type_map.get(&default.node_id) {

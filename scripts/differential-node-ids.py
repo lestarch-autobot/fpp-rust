@@ -15,8 +15,15 @@ the same from fpp-rust:
   ast-hashes  AstHashes.java  the Scala hash code of every syntax node and of
                               its data (fpp_ast/src/scala_hash.rs)
 
-An input that both implementations reject is compared up to the error and
-counted as rejected; one that only one of them rejects differs. The inputs
+The files that the inputs include are parsed too, as the tools do. An input
+that both implementations reject is counted as rejected, and one that only
+one of them rejects differs. The identifiers of a rejected input are not
+compared: a tool stops at the error and nothing it prints depends on them,
+and the two parsers do not abandon a failed parse at the same point (the
+oracles print what they have at the error, for inspection). Its syntax-tree
+hashes are compared when it parses and does not check. For node-ids, fpp-rust must have allocated
+as many identifiers as the reference, and every node it prints must be one
+that the reference prints. The inputs
 that differ are printed; the exit status is 1 if there are any, or if there
 is no input. With `--allow-locations`, an input whose identifiers
 agree and whose locations differ is reported but is not a failure (STATUS.md:
@@ -84,21 +91,30 @@ def compare(files):
     for example, oracle in COMPARISONS.items():
         accepted, reference = run([java_tool("java"), "-cp", classpath, oracle, *names], cwd)
         rust_accepted, rust = run([str(EXAMPLES / example), *names], cwd)
-        # A rejected input is compared too: the nodes up to the error
         same = "same" if accepted else "rejected"
         if accepted != rust_accepted:
             results[example] = "differs"
+        elif example == "node-ids" and not accepted:
+            results[example] = "rejected"
         elif example == "ast-hashes":
             # The oracle names the class of the data after the two hashes
             reference = [" ".join(line.split(" ")[:3]) for line in reference]
             results[example] = same if reference == rust else "differs"
         else:
             # The reference prints every identifier it allocated; fpp-rust
-            # prints those of the nodes it kept
-            reference = set(reference)
-            extra = [line for line in rust if line not in reference]
+            # prints those of the nodes that it did not number again, then
+            # how many it allocated. So each line of fpp-rust must be one of
+            # the reference, and the counts must be equal: fpp-rust neither
+            # allocates an identifier that the reference does not nor misses
+            # one. The identifiers of the nodes of the tree are compared for
+            # equality by ast-hashes.
+            count = [line for line in rust if line.startswith("count ")]
+            rust = [line for line in rust if not line.startswith("count ")]
             identifiers = {line.split(" ", 1)[0] for line in reference}
-            if not extra:
+            extra = set(rust) - set(reference)
+            if count != [f"count {len(reference)}"]:
+                results[example] = "differs"
+            elif not extra:
                 results[example] = same
             elif all(line.split(" ", 1)[0] in identifiers for line in extra):
                 results[example] = "locations"

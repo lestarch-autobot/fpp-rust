@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/b.fpp:1.1
+constant Z = 1
+^
+error: redefinition of symbol Z
+previous definition is here:
+[ local path prefix ]/a.fpp:1.1
+dictionary constant Z = 1
+^
