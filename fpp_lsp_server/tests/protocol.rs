@@ -232,9 +232,9 @@ fn connection_ends_without_shutdown() {
     let ends: [(&str, End); 3] = [
         ("end_of_input", |client| client.close_stdin()),
         ("exit_only", |client| client.notify("exit", Value::Null)),
-        // A frame that is not JSON: the stream cannot be trusted afterwards
-        ("bad_frame", |client| {
-            client.send_raw(b"Content-Length: 5\r\n\r\n{\"a\":")
+        // A header that cannot be read: the next frame cannot be found
+        ("bad_header", |client| {
+            client.send_raw(b"Content-Length: x\r\n\r\n")
         }),
     ];
     for (name, end) in ends {
@@ -260,4 +260,31 @@ fn connection_ends_while_starting() {
     client.request_async("initialize", serde_json::json!({"capabilities": {}}));
     client.close_stdin();
     assert!(client.wait_exit().is_some(), "after initialize");
+}
+
+/// A frame that holds no message is answered with a JSON-RPC error, and the
+/// server goes on (third review of unit F, finding 5).
+#[test]
+fn frames_that_hold_no_message() {
+    let workspace = Workspace::new("bad_frames", &[("a.fpp", A)]);
+    let a = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&a, A);
+    // The header of a frame, the length of the content that follows it, and
+    // the error that answers it
+    let frames: [(&[u8], usize, i64); 3] = [
+        (b"Content-Length: 5\r\n\r\n{bad}", 0, -32700),
+        (b"Content-Length: 2\r\n\r\n[]", 0, -32600),
+        // Longer than the server reads: it skips the content
+        (b"Content-Length: 1073741825\r\n\r\n", 1_073_741_825, -32600),
+    ];
+    for (header, content, code) in frames {
+        client.send_raw(header);
+        client.send_raw(&vec![b' '; content]);
+        let rejected = client.rejected();
+        assert_eq!(rejected.len(), 1, "{rejected:?}");
+        assert_eq!(rejected[0]["code"], code, "{rejected:?}");
+    }
+    assert_eq!(client.diagnostics(&a), []);
+    client.stop();
 }
