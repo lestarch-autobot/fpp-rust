@@ -96,15 +96,14 @@ fn very_deep_input_is_one_error() {
 
 /// A long array is not nested and is accepted with and without the tree. A sum of as many
 /// terms nests as deep as it is long, since the operators associate to the
-/// left: the compiler tools accept it, the tree has a limit
-/// (`long_chains_are_one_error`).
+/// left: both accept it (`long_chains_are_accepted`).
 #[test]
 fn long_expressions_are_accepted() {
     fpp_core::stack::with_large_stack(|| {
         let sum = format!("constant a = {}1\n", "1 + ".repeat(100_000));
         let array = format!("constant a = [{}1]\n", "1, ".repeat(100_000));
         assert_eq!(lossless_parser_errors(&array), [] as [&str; 0]);
-        assert_eq!(lossless_parser_errors(&sum), ["expression too long"]);
+        assert_eq!(lossless_parser_errors(&sum), [] as [&str; 0]);
         for text in [sum, array] {
             assert!(compiler_parser_accepts(&text));
         }
@@ -141,31 +140,31 @@ fn chains(length: usize) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// A chain makes a tree as deep as it is long, so its length is limited; the
-/// longest chains accepted and chains longer than those of the review take
-/// seconds together (one of them took from 5 s to more than 2 minutes).
+/// A chain makes a tree as deep as it is long. The tree is built for any
+/// length the compiler tools accept (fourth review of unit F, finding 5:
+/// `inputs/modediff/chain1100.fpp`), in time linear in the length: the chains
+/// of the review take seconds together (one took more than 2 minutes).
 #[test]
-fn long_chains_are_one_error() {
+fn long_chains_are_accepted() {
     let start = std::time::Instant::now();
-    for (chain, text) in chains(1024) {
-        if chain != "minus signs" {
-            assert_eq!(lossless_parser_errors(&text), [""; 0], "{chain}");
+    fpp_core::stack::with_large_stack(|| {
+        for length in [1024, 1100, 20_000, 100_000] {
+            for (chain, text) in chains(length) {
+                let errors = lossless_parser_errors(&text);
+                let expected: &[&str] = match chain {
+                    "minus signs" => &["expression expected"],
+                    _ => &[],
+                };
+                assert_eq!(errors, expected, "{chain} of {length}");
+                assert_eq!(
+                    compiler_parser_accepts(&text),
+                    expected.is_empty(),
+                    "{chain} of {length}"
+                );
+            }
         }
-    }
-    for length in [1025, 20_000, 300_000] {
-        for (chain, text) in chains(length) {
-            let errors = lossless_parser_errors(&text);
-            let expected = match chain {
-                "minus signs" => "expression expected",
-                _ => "expression too long",
-            };
-            assert_eq!(
-                errors.last().map(String::as_str),
-                Some(expected),
-                "{chain} of {length}"
-            );
-        }
-    }
+    })
+    .unwrap();
     let elapsed = start.elapsed();
     assert!(elapsed.as_secs() < 20, "long chains took {elapsed:?}");
 }

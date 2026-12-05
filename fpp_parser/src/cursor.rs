@@ -37,6 +37,25 @@ pub struct Cursor<'a> {
 
     /// Lexing lookahead which still needs to be pulled through the cursor
     lookahead: Option<fpp_lexer::Token>,
+
+    /// Where the text of the last token pulled begins
+    first: usize,
+}
+
+/// A token of the grammar among the text of its file: what the cursor read
+/// to make it. The text between two tokens is skipped by the grammar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GrammarToken {
+    /// The kind of the token
+    pub kind: TokenKind,
+    /// The offset of the token, as the parser reports it
+    pub start: BytePos,
+    /// Where the text of the token begins. It differs from `start` for an
+    /// end of line that is a carriage return and a line feed.
+    pub first: BytePos,
+    /// Where the text of the token ends: after the token itself and the
+    /// newlines, comments and whitespace that it absorbs
+    pub end: BytePos,
 }
 
 impl<'a> Cursor<'a> {
@@ -58,12 +77,31 @@ impl<'a> Cursor<'a> {
             file: source_file,
             include_span,
             lookahead: None,
+            first: 0,
         }
     }
 
     /// The tokens of the file that are left
     pub(crate) fn tokens(&mut self) -> Vec<Token> {
         std::iter::from_fn(|| self.next()).collect()
+    }
+
+    /// The tokens of the file that are left, and what the cursor read for
+    /// each: the lossless syntax tree puts the rest of the text around them
+    pub(crate) fn tokens_in_text(&mut self) -> (Vec<Token>, Vec<GrammarToken>) {
+        let mut in_text = Vec::new();
+        let tokens = std::iter::from_fn(|| {
+            let token = self.next()?;
+            in_text.push(GrammarToken {
+                kind: token.kind,
+                start: token.start,
+                first: self.first as BytePos,
+                end: self.pos as BytePos,
+            });
+            Some(token)
+        })
+        .collect();
+        (tokens, in_text)
     }
 
     /// Emit the lexer errors of the file. Returns whether there are any.
@@ -141,6 +179,7 @@ impl<'a> Cursor<'a> {
     fn next_internal(&mut self) -> Option<Token> {
         loop {
             let prev = self.pos;
+            self.first = prev;
             let tok = match self.lookahead.take() {
                 None => self.tokens.pop_front()?,
                 Some(lookahead) => lookahead,
@@ -165,6 +204,7 @@ impl<'a> Cursor<'a> {
                                 | TokenKind::RightSquare => {
                                     // Fetch the next token to avoid this newline
                                     let lookahead_prev = self.pos;
+                                    self.first = lookahead_prev;
                                     self.pos += lookahead.len;
                                     Some(Token::new(
                                         lookahead.kind,
