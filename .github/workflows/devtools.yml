@@ -11,8 +11,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: devtools-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A push to `main` is never cancelled, so that every commit of `main` has
+  # its own result on the three platforms.
+  group: devtools-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always

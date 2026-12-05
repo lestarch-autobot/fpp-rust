@@ -7,16 +7,17 @@ name: Pip Packages
 #   - fprime-fpp-python  (from fpp_python)      — abi3 PyO3 extension (import `fpp`)
 
 on:
+  # The wheels package the language server, the formatter, the query tool and
+  # the Python bindings, and with them every crate these depend on. On `main`
+  # they are rebuilt when any crate changes, and once a week. On a pull
+  # request they are rebuilt when a packaged tool or the packaging changes;
+  # the workspace build and tests of ci.yml cover the shared crates there.
   push:
     branches: [ main ]
-    # The wheels package the fpp-tools developer tools. The workspace build
-    # and tests of ci.yml cover their code on every change; the wheels are
-    # rebuilt when the packaging itself changes.
     paths:
-      - "fpp_python/**"
-      - "fpp_python_bindgen/**"
-      - "fpp_python_macros/**"
-      - "**/pyproject.toml"
+      - "fpp*/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "scripts/wheel-smoke.py"
       - ".github/workflows/pip.yml"
   pull_request:
@@ -24,16 +25,22 @@ on:
       - "fpp_python/**"
       - "fpp_python_bindgen/**"
       - "fpp_python_macros/**"
+      - "fpp_lsp_server/**"
+      - "fpp_format/**"
+      - "fpp_query/**"
+      - "Cargo.lock"
       - "**/pyproject.toml"
       - "scripts/wheel-smoke.py"
       - ".github/workflows/pip.yml"
+  schedule:
+    - cron: "17 5 * * 1"
   release:
     types: [ published ]
   workflow_dispatch:
 
 concurrency:
-  group: pip-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: pip-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   wheels:
@@ -42,15 +49,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One runner per OS; architectures other than the runner's own are
-        # cross-compiled (Linux in maturin's manylinux cross images, macOS and
-        # Windows with the host toolchain). A `native` wheel runs on its runner.
+        # A `native` wheel is built for the machine of its runner, and is
+        # installed and run there. The other two (macOS x86_64, Windows
+        # aarch64) are cross-compiled with the host toolchain and only built:
+        # see "Wheels" in STATUS.md.
         platform:
           - runner: ubuntu-latest
             target: x86_64
             native: true
-          - runner: ubuntu-latest
+          - runner: ubuntu-24.04-arm
             target: aarch64
+            native: true
           - runner: macos-latest
             target: aarch64
             native: true
