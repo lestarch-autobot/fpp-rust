@@ -13,10 +13,11 @@ build-backend = "maturin"
 
 [project]
 name = "fprime-fpp"
-# The version of the nasa/fpp tools that these tools stand in for, with a
-# local version label: `fprime-fpp==4.0.0a2` accepts it, and `pip list` shows
-# that this is not the nasa/fpp package.
-version = "4.0.0a2+rust"
+# Exactly the version of the nasa/fpp tools that these tools stand in for:
+# fprime-util compares the installed version with the pin of F Prime as text
+# and warns about anything else, a local label such as `+rust` included. The
+# description and the URLs below (`pip show fprime-fpp`) identify this build.
+version = "4.0.0a2"
 description = "FPP (F Prime Prime) compiler tools: the native Rust implementation, a drop-in replacement for the nasa/fpp tools"
 requires-python = ">=3.9"
 license = { text = "Apache-2.0" }

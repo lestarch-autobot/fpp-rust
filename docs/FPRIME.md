@@ -13,7 +13,7 @@ They are not on PyPI. In the virtual environment of an F Prime project:
 
 ```sh
 pip install -r fprime/requirements.txt       # as usual; installs the nasa/fpp tools
-pip install --force-reinstall --no-deps fprime_fpp-4.0.0a2+rust-*.whl
+pip install --force-reinstall --no-deps fprime_fpp-4.0.0a2-*.whl
 fpp-check --help | head -n 1                 # fpp-check v4.0.0a2
 fprime-util generate && fprime-util build    # no -DFPRIME_SKIP_TOOLS_VERSION_CHECK
 ```
@@ -28,7 +28,7 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 
 ## What the package is
 
-| | nasa/fpp `fprime-fpp` 4.0.0a2 | fpp-rust `fprime-fpp` 4.0.0a2+rust |
+| | nasa/fpp `fprime-fpp` 4.0.0a2 | fpp-rust `fprime-fpp` 4.0.0a2 |
 | --- | --- | --- |
 | Executables | `fpp`, `fpp-check`, `fpp-depend`, `fpp-filenames`, `fpp-from-xml`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-syntax`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-fpp`, `fpp-to-layout`, `fpp-to-json` | the same without `fpp-to-json` |
 | How they start | Python launchers that start one native image (`fpp check ...`), or `fpp.jar` on a JVM where there is no native image | the executables themselves; no Python, no JVM |
@@ -36,11 +36,13 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 | Platforms | Linux x86-64 and aarch64 (manylinux 2.28), macOS | the same |
 
 - **Name and version.** F Prime pins `fprime-fpp==4.0.0a2` in
-  `requirements.txt`. The version of the wheel, `4.0.0a2+rust`, satisfies that
-  pin (a local version label is ignored by `==`), so `pip install -r
-  requirements.txt` keeps it and `pip check` passes, while `pip list` shows
-  that it is not the nasa/fpp package. The version lives in
-  `fpp/pyproject.toml`.
+  `requirements.txt`. The wheel has exactly that version, so `pip install -r
+  requirements.txt` keeps it, `pip check` passes and `fprime-util` does not
+  warn (it compares the installed version with the pin as text, so a local
+  label such as `4.0.0a2+rust` draws "unexpected version"). `pip list` cannot
+  tell the two packages apart; `pip show fprime-fpp` can: the summary of this
+  one says "the native Rust implementation" and its home page is this
+  repository. The version lives in `fpp/pyproject.toml`.
 - **Version check.** The F Prime build (`cmake/autocoder/fpp.cmake`) runs
   `fpp-depend`, `fpp-to-cpp`, `fpp-locate-defs` and `fpp-to-dict` with
   `--help`, and requires the version in the first line to end with the version
@@ -163,22 +165,19 @@ the executable under valgrind). Not run: the jobs for other platforms
 (cross-compilation, Raspberry Pi, Zephyr and the like), which run the same
 tools on the same models, and the fprime-community reference projects.
 
-`fprime-util` prints one warning with this wheel, from its comparison of the
-installed packages with `requirements.txt`, which is textual:
-
-```text
-[WARNING] fprime-fpp has unexpected version. Expected: 4.0.0a2 found 4.0.0a2+rust
-```
-
-It is a warning only; the tools version check of the build passes.
+`fprime-util` prints no version warning with this wheel: neither its
+comparison of the installed packages with `requirements.txt` nor the tools
+version check of the build objects.
 
 ## Platforms
 
-- Linux aarch64 and macOS: the workflow builds the wheels, installs them and
-  builds the F Prime framework and Ref with them on every pull request. The
-  generated files are compared on Linux x86-64 only; the tools have no
-  platform-dependent output.
-- macOS x86-64: the wheel is cross-compiled and inspected, not run.
+- Linux x86-64, Linux aarch64 and macOS arm64: on every pull request the
+  workflow builds the wheel, installs it, builds the F Prime framework and
+  Ref with it, and compares every generated file with the files of the
+  reference jar (on a JVM) and of the `fprime-fpp` release on the same
+  platform.
+- macOS x86-64: the wheel is built, installed and run (version, `fpp-check`
+  of a model) on an Intel runner; no F Prime build there.
 - Windows: not a target. F Prime does not build there natively, and no
   `fprime-fpp` wheel is built for it. Nothing of the compiler tools has been
   run on Windows. Known obstacles: a checkout needs
