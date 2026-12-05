@@ -176,7 +176,8 @@ fn long_sum() {
 
     let text = format!("constant a = {}1\n", "1 + ".repeat(300_000));
     let error = format_src(&text, TopEntryPoint::Module, options()).unwrap_err();
-    assert_eq!(error.to_string(), "Parse errors: expression too long, ");
+    let error = error.to_string();
+    assert!(error.ends_with("^\nerror: expression too long"), "{error}");
     assert!(started.elapsed() < std::time::Duration::from_secs(20));
 }
 
