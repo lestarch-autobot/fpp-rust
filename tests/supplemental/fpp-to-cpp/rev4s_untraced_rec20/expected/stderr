@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/rec20.fpp:13.3
+  product record r8: U32 id 4294967296
+  ^
+error: component that specifies records must specify at least one container

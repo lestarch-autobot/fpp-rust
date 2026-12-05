@@ -1,0 +1,6 @@
+[ local path prefix ]/d/T0.fpp
+[ local path prefix ]/d/T3.fpp
+[ local path prefix ]/d/T6.fpp
+[ local path prefix ]/d/c0.fpp
+[ local path prefix ]/d/c3.fpp
+[ local path prefix ]/d/c6.fpp

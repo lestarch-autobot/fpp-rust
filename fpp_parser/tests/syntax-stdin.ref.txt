@@ -4033,7 +4033,7 @@ TransUnit(
                                         },
                                     },
                                     node_id: Span {
-                                        start: <stdin>:315:28,
+                                        start: <stdin>:315:30,
                                         end: <stdin>:315:31,
                                     },
                                 },
@@ -4106,7 +4106,7 @@ TransUnit(
                                         },
                                     },
                                     node_id: Span {
-                                        start: <stdin>:316:37,
+                                        start: <stdin>:316:39,
                                         end: <stdin>:316:40,
                                     },
                                 },

@@ -1,0 +1,18 @@
+fpp-to-cpp
+[ local path prefix ]/sp3.fpp:16.3
+  import I
+  ^
+error: failed to import interface
+fpp-to-cpp
+[ local path prefix ]/sp3.fpp:7.3
+  text event port textEventOut
+  ^
+error: duplicate port instance textEventOut
+port imported from here
+[ local path prefix ]/sp3.fpp:16.3
+  import I
+  ^
+previous instance is here:
+[ local path prefix ]/sp3.fpp:13.3
+  text event port textEventOut
+  ^

@@ -1,0 +1,1 @@
+-d direct.txt -f framework.txt -g generated.txt -i included.txt -m missing.txt -u unittest.txt t3.fpp

@@ -1,0 +1,10 @@
+fpp-to-dict
+[ local path prefix ]/t4_2.fpp:23.17
+  module Sub5 { constant q = 5 }
+                ^
+  expanded at [ local path prefix ]/t4_2.fpp:33.1
+error: redefinition of symbol q
+previous definition is here:
+[ local path prefix ]/t4_2.fpp:32.15
+module Sub5 { constant q = 1 }
+              ^

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/d.fpp:2.16
+constant d = c.E
+               ^
+error: no member E in value of type Integer

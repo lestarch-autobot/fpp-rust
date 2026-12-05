@@ -34,6 +34,31 @@ fn union_order(ops: &[&str]) -> Vec<u32> {
     set.into_ordered()
 }
 
+/// The order of the concatenation of two maps with disjoint keys, each grown
+/// and filtered: [`Collection`]
+fn concat_order(ops: &[&str]) -> Vec<u32> {
+    let side = |ops: &[&str]| {
+        let mut map = Collection::new();
+        for op in ops {
+            match op.strip_prefix("filter") {
+                Some(divisor) => {
+                    let divisor: u32 = divisor.parse().unwrap();
+                    map.filter(|id| id % divisor != 0);
+                }
+                None => {
+                    let (id, hash) = key(&op[1..]);
+                    map.insert(id, hash);
+                }
+            }
+        }
+        map
+    };
+    let mut sides = ops.split(|op| *op == "|");
+    let mut map = side(sides.next().unwrap());
+    map.concat_map(side(sides.next().unwrap()));
+    map.into_ordered()
+}
+
 /// The order of a set or map that grows and shrinks: the elements that
 /// remain, in insertion order, ordered by [`collection_order`] if the
 /// collection never had more than four elements and by [`hash_set_order`]
@@ -82,6 +107,7 @@ fn collections_iterate_like_the_scala_runtime() {
         let ops: Vec<&str> = case.split(' ').collect();
         let order = match ops[0] {
             "union" => union_order(&ops[1..]),
+            "concat" => concat_order(&ops[1..]),
             _ => history_order(&ops[1..]),
         };
         let order: Vec<String> = order.iter().map(u32::to_string).collect();

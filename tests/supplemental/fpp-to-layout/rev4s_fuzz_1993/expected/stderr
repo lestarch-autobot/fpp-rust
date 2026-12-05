@@ -1,0 +1,9 @@
+fpp-to-layout
+[ local path prefix ]/f0.fpp:335.52
+dictionary struct S2 { f0: F32, f1: [1] I8, f3: S2.N.AaE1, f2: I64 }
+                                                   ^
+error: invalid use of symbol S2: not a qualifier
+symbol is defined here:
+[ local path prefix ]/f0.fpp:335.1
+dictionary struct S2 { f0: F32, f1: [1] I8, f3: S2.N.AaE1, f2: I64 }
+^

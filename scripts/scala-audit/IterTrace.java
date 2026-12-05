@@ -40,7 +40,7 @@ public class IterTrace {
     }));
     inst.addTransformer(new ClassFileTransformer() {
       public byte[] transform(ClassLoader l, String name, Class<?> c, ProtectionDomain d, byte[] bytes) {
-        if (name == null || !name.matches("scala/collection/immutable/(HashSet|HashMap|Set\\$Set[2-4]|Map\\$Map[2-4])")) return null;
+        if (name == null || !name.matches("scala/collection/immutable/(HashSet|HashMap|Set\\$Set[1-4]|Map\\$Map[1-4])")) return null;
         try {
           ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(ClassHierarchyResolver.ofResourceParsing(l)));
           String cls = name.substring(name.lastIndexOf('/') + 1);

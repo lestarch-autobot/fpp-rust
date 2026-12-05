@@ -1,8 +1,9 @@
 // Prints the iteration order of Scala immutable sets and maps, to check
 // fpp_scala::collections against the Scala runtime.
 //
-// Reads one case per line from standard input: `set`, `map` or `union` (a
-// set), then the operations `+<id>:<hash>` (add the element `id` whose hash
+// Reads one case per line from standard input: `set`, `map`, `union` (a
+// set) or `concat` (a map, then `|` and the map to concatenate to it), then
+// the operations `+<id>:<hash>` (add the element `id` whose hash
 // code is `hash`; for a map, `updated` with a new value), `-<id>:<hash>`
 // (remove it), `hashed` (rebuild the collection as a `HashSet` or
 // `HashMap`), `++<id>:<hash>,...` and `--<id>:<hash>,...` (add or remove all
@@ -71,6 +72,24 @@ public class CollectionOrder {
     };
   }
 
+  /** The map that the operations from `first` to the end or to `|` build */
+  @SuppressWarnings("unchecked")
+  static Map<Key, Integer> mapOf(String[] ops, int first) {
+    Map<Key, Integer> map = (Map<Key, Integer>) (Object) Map$.MODULE$.empty();
+    for (int i = first; i < ops.length && !ops[i].equals("|"); i++) {
+      String op = ops[i];
+      if (op.equals("hashed")) map = (Map<Key, Integer>) HashMap.from(map);
+      else if (op.startsWith("++")) map = (Map<Key, Integer>) map.concat(mapOf(op));
+      else if (op.startsWith("--")) map = (Map<Key, Integer>) map.removedAll(setOf(op));
+      else if (op.startsWith("filter")) map = (Map<Key, Integer>) map.filter(entry -> kept(op, entry._1()));
+      else if (op.startsWith("collect")) map = (Map<Key, Integer>) map.<Key, Integer>collect(collector((scala.Tuple2<Key, Integer> entry) -> kept(op, entry._1())));
+      else if (op.equals("map")) map = (Map<Key, Integer>) map.map(entry -> entry);
+      else if (ops[i].charAt(0) == '+') map = (Map<Key, Integer>) map.updated(key(ops[i]), i);
+      else map = (Map<Key, Integer>) map.removed(key(ops[i]));
+    }
+    return map;
+  }
+
   @SuppressWarnings("unchecked")
   public static void main(String[] args) throws Exception {
     BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
@@ -78,7 +97,7 @@ public class CollectionOrder {
     for (String line = in.readLine(); line != null; line = in.readLine()) {
       String[] ops = line.trim().split(" ");
       Iterator<Key> it;
-      if (!ops[0].equals("map")) {
+      if (!ops[0].equals("map") && !ops[0].equals("concat")) {
         Set<Key> set = (Set<Key>) (Object) Set$.MODULE$.empty();
         for (int i = 1; i < ops.length; i++) {
           String op = ops[i];
@@ -93,18 +112,9 @@ public class CollectionOrder {
         }
         it = set.iterator();
       } else {
-        Map<Key, Integer> map = (Map<Key, Integer>) (Object) Map$.MODULE$.empty();
-        for (int i = 1; i < ops.length; i++) {
-          String op = ops[i];
-          if (op.equals("hashed")) map = (Map<Key, Integer>) HashMap.from(map);
-          else if (op.startsWith("++")) map = (Map<Key, Integer>) map.concat(mapOf(op));
-          else if (op.startsWith("--")) map = (Map<Key, Integer>) map.removedAll(setOf(op));
-          else if (op.startsWith("filter")) map = (Map<Key, Integer>) map.filter(entry -> kept(op, entry._1()));
-          else if (op.startsWith("collect")) map = (Map<Key, Integer>) map.<Key, Integer>collect(collector((scala.Tuple2<Key, Integer> entry) -> kept(op, entry._1())));
-          else if (op.equals("map")) map = (Map<Key, Integer>) map.map(entry -> entry);
-          else if (ops[i].charAt(0) == '+') map = (Map<Key, Integer>) map.updated(key(ops[i]), i);
-          else map = (Map<Key, Integer>) map.removed(key(ops[i]));
-        }
+        Map<Key, Integer> map = mapOf(ops, 1);
+        for (int i = 1; i < ops.length; i++)
+          if (ops[i].equals("|")) map = (Map<Key, Integer>) map.concat(mapOf(ops, i + 1));
         it = map.keysIterator();
       }
       while (it.hasNext()) out.append(it.next().id()).append(it.hasNext() ? " " : "");
