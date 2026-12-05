@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/e4.fpp:1.26
+topology T { instance a  connections X { a.b[1] -> c.d[2 } }
+                         ^
+error: } expected

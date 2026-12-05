@@ -1,0 +1,15 @@
+def module
+  ident M
+  def module
+    ident N
+    def constant
+      ident x
+      literal int 1
+def array
+  ident A
+  size literal int 3
+  type name U32
+  default expr array
+            literal int 1
+            literal int 2
+            literal int 3

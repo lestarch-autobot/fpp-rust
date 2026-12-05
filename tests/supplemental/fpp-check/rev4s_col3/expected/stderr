@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:2.14
+enum E { X = c }
+             ^
+error: cannot convert [2] { e: Integer, f: Integer, b: Integer, g: Integer, d: Integer, a: Integer, BB: Integer, Aa: Integer, c: Integer, h: Integer } to a numeric type

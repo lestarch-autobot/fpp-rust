@@ -135,7 +135,9 @@ scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and f
 scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded generated models
 scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory
 scripts/differential-cpp-corpus.py reference/fpp/compiler/tools   # fpp-to-cpp on every .fpp file
-scripts/differential-node-ids.py --allow-locations reference/fpp   # node identifiers and Scala hashes of the syntax tree
+scripts/differential-node-ids.py reference/fpp   # node identifiers and Scala hashes of the syntax tree
+scripts/differential-semantic-oracles.py tests/supplemental/fpp-to-dict   # symbols, implied uses, used symbols and their Scala hashes
+scripts/audit-scala-collections.py --static      # calls of the reference that iterate over a Set or Map, against docs/SCALA-COLLECTIONS.md
 ```
 
 `fetch-reference.sh` downloads the jar built from the pinned commit (a release

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:1.69
+struct S { a: U32, b: U32, c: U32, d: U32, e: U32, f: U32 } default { a = 1, b = 2, c = 3, d = 4, e = 5, g = 1, h = 1, i = 1, j = 1 }
+                                                                    ^
+error: cannot convert { e: Integer, j: Integer, a: Integer, i: Integer, b: Integer, g: Integer, d: Integer, c: Integer, h: Integer } to struct S

@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/con20.fpp:13.3
+  product container c8 id 4294967296
+  ^
+error: component that specifies containers must specify at least one record

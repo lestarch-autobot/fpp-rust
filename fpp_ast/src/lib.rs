@@ -214,8 +214,9 @@ impl QualIdent {
     ///
     /// Every level of a qualified identifier is a node of its own, so this is
     /// also the constructor of a qualified identifier node from a node list. The
-    /// node of each level spans the identifiers of that level: `A.B` in `A.B.C`
-    /// covers `A.B` only, and the outermost level covers the whole list. A leading
+    /// outermost level covers the whole list. The node of a qualifier starts at
+    /// its last part, as in the reference, which reports a use of the qualifier
+    /// there: the node of `A.B` in `A.B.C` is located at `B`. A leading
     /// `.` that makes the identifier absolute is not part of any of these spans
     /// (see [`QualIdent::from_node_list_at`]).
     ///
@@ -264,7 +265,10 @@ impl QualIdent {
         name: Ident,
         is_absolute: bool,
     ) -> QualIdent {
-        let qualifier = QualIdent::from_node_list(qualifier, is_absolute);
+        // The node of a qualifier is located at its last part, where the
+        // reference reports a use of it (Ast.scala, `QualIdent.fromNodeList`)
+        let last = qualifier.last().expect("a qualifier has a part").span();
+        let qualifier = QualIdent::from_node_list_at(last, qualifier, is_absolute);
         QualIdent::Qualified(Qualified {
             node_id: fpp_core::Node::new(span_through(start, name.span())),
             qualifier: Box::new(qualifier),

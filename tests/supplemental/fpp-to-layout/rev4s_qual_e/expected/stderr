@@ -1,0 +1,9 @@
+fpp-to-layout
+[ local path prefix ]/e.fpp:2.12
+type T = S.N.E
+           ^
+error: invalid use of symbol S: not a qualifier
+symbol is defined here:
+[ local path prefix ]/e.fpp:1.1
+struct S { x: U32 }
+^

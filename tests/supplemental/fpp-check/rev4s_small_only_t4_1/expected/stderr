@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/t4_1.fpp:16.3
+  type Ty4 = U32
+  ^
+  expanded at [ local path prefix ]/t4_1.fpp:28.1
+error: redefinition of symbol Ty4
+previous definition is here:
+[ local path prefix ]/t4_1.fpp:27.1
+type Ty4 = U8
+^

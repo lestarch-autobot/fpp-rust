@@ -240,6 +240,8 @@ supplemental/fpp-check/rev3s_e_pattern_ok_2_9 silent
 supplemental/fpp-check/rev3s_e_pattern_ok_3_34 silent
 supplemental/fpp-check/rev3s_e_top_import_2_9 silent
 supplemental/fpp-check/rev3s_e_top_import_3_34 silent
+supplemental/fpp-check/rev4s_small_only_t3 silent
+supplemental/fpp-check/rev4s_small_only_t3b silent
 supplemental/fpp-check/revs_pattern_implicit silent
 supplemental/fpp-check/revs_pattern_targets_valid silent
 supplemental/fpp-check/stdin_ok silent
@@ -305,9 +307,14 @@ supplemental/fpp-to-dict/adv2_l_colon_b_ok_fpp silent
 supplemental/fpp-to-dict/adv2_l_empty_ok_fpp silent
 supplemental/fpp-to-dict/adv2_l_eq_a_colon_b_ok_fpp silent
 supplemental/fpp-to-dict/no_topology silent
+supplemental/fpp-to-dict/rev4s_small_only_t2 silent
+supplemental/fpp-to-dict/rev4s_small_only_t6 silent
 supplemental/fpp-to-dict/review_stdin_empty silent
 supplemental/fpp-to-dict/revs_pattern_targets_valid silent
 supplemental/fpp-to-layout/no_topology silent
+supplemental/fpp-to-layout/rev4s_fuzz_963 silent
+supplemental/fpp-to-layout/rev4s_small_only_t1 silent
+supplemental/fpp-to-layout/rev4s_small_only_t6 silent
 supplemental/fpp/adv_check silent
 supplemental/fpp/adv_check_dash silent
 supplemental/fpp/adv_check_dash_ok_fpp silent

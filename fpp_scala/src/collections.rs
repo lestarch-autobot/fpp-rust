@@ -48,8 +48,9 @@ pub fn hash_set_order<T>(elements: Vec<T>, hash: impl Fn(&T) -> i32) -> Vec<T> {
     ordered
 }
 
-/// A Scala immutable `Set` that is built by adding elements and by merging
-/// with other sets (`++`, `union`). Merging two hashed sets merges their
+/// A Scala immutable `Set`, or the keys of a `Map`, built by adding elements,
+/// by filtering and by merging with other sets (`++`, `union`) or maps with
+/// other keys (`++`). Merging two hashed sets merges their
 /// trees, which decides the order among elements with equal hashes: the
 /// order of the result is not that of a set that received the same elements
 /// one by one.
@@ -89,9 +90,28 @@ impl<T: PartialEq> Collection<T> {
         self.hashed |= self.elements.len() > MAX_SMALL_COLLECTION;
     }
 
+    /// Keep the elements that `keep` accepts: `filter`. A hashed collection
+    /// stays hashed however few elements remain.
+    pub fn filter(&mut self, keep: impl Fn(&T) -> bool) {
+        self.elements.retain(|(_, element)| keep(element));
+    }
+
     /// Add the elements of the set `other`: `++`, `concat` or `union`
     /// (`Set.scala`, `HashSet.scala`)
     pub fn concat_set(&mut self, other: Collection<T>) {
+        self.concat(other, false);
+    }
+
+    /// Add the keys of the map `other`, none of which is a key of this map:
+    /// `++` or `concat` (`Map.scala`, `HashMap.scala`)
+    pub fn concat_map(&mut self, other: Collection<T>) {
+        self.concat(other, true);
+    }
+
+    /// Add the elements of `other`. Where both collections hold several
+    /// elements with one hash, those of `other` come first if
+    /// `right_collisions_first`.
+    fn concat(&mut self, other: Collection<T>, right_collisions_first: bool) {
         if !(self.hashed && other.hashed) {
             // The elements are added one by one, in the order of `other`
             for (hash, element) in other.into_ordered_entries() {
@@ -135,8 +155,8 @@ impl<T: PartialEq> Collection<T> {
                 (1, _) => true,
                 (_, 1) => false,
                 // Collision nodes: `HashCollisionSetNode.concat` keeps the
-                // left content first
-                _ => false,
+                // left content first, `HashCollisionMapNode.concat` the right
+                _ => right_collisions_first,
             };
             let (first, second) = if right_first {
                 (right, left)

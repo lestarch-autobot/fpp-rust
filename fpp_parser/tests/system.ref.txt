@@ -186,7 +186,7 @@ TransUnit(
                                 },
                             },
                             node_id: Span {
-                                start: [ local path prefix ]/system.fpp:12:14,
+                                start: [ local path prefix ]/system.fpp:12:17,
                                 end: [ local path prefix ]/system.fpp:12:19,
                             },
                         },
