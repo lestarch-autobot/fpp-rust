@@ -7,7 +7,8 @@
 use crate::json::Json;
 use crate::number::JsonNumber;
 use fpp_scala::hash::{
-    big_integer_hash, boolean_hash, indexed_seq_hash, map_hash, product_hash, string_hash,
+    big_integer_hash, boolean_hash, indexed_seq_hash, indexed_seq_hash_of, map_hash, product_hash,
+    string_hash,
 };
 
 /// `Json.hashCode`.
@@ -20,6 +21,10 @@ pub fn json_hash(json: &Json) -> i32 {
         Json::Array(elements) => {
             let hashes: Vec<i32> = elements.iter().map(json_hash).collect();
             product_hash("JArray", &[indexed_seq_hash(&hashes)])
+        }
+        Json::Repeat(element, count) => {
+            let hashes = std::iter::repeat_n(json_hash(element), *count);
+            product_hash("JArray", &[indexed_seq_hash_of(hashes)])
         }
         Json::Object(fields) => {
             let entries = fields

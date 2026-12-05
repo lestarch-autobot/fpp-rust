@@ -1,0 +1,882 @@
+{
+  "metadata" : {
+    "deploymentName" : "T",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c80",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0080b",
+      "annotation" : "ann 80 [\u0080]\npost [\u0080]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cd7ff",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a퟿b",
+      "annotation" : "ann d7ff [퟿]\npost [퟿]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c10ffff",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a􏿿b",
+      "annotation" : "ann 10ffff [􏿿]\npost [􏿿]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c6",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0006b",
+      "annotation" : "ann 6 [\u0006]\npost [\u0006]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c16",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0016b",
+      "annotation" : "ann 16 [\u0016]\npost [\u0016]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c10000",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a𐀀b",
+      "annotation" : "ann 10000 [𐀀]\npost [𐀀]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c2",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0002b",
+      "annotation" : "ann 2 [\u0002]\npost [\u0002]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c1",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0001b",
+      "annotation" : "ann 1 [\u0001]\npost [\u0001]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c1e",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u001eb",
+      "annotation" : "ann 1e [\u001e]\npost [\u001e]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cfeff",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a﻿b",
+      "annotation" : "ann feff [﻿]\npost [﻿]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c12",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0012b",
+      "annotation" : "ann 12 [\u0012]\npost [\u0012]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "ce000",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "ab",
+      "annotation" : "ann e000 []\npost []"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cf",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u000fb",
+      "annotation" : "ann f [\u000f]\npost [\u000f]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cffff",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a￿b",
+      "annotation" : "ann ffff [￿]\npost [￿]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c1f",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u001fb",
+      "annotation" : "ann 1f [\u001f]\npost [\u001f]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c17",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0017b",
+      "annotation" : "ann 17 [\u0017]\npost [\u0017]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c5",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0005b",
+      "annotation" : "ann 5 [\u0005]\npost [\u0005]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c15",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0015b",
+      "annotation" : "ann 15 [\u0015]\npost [\u0015]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c1b",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u001bb",
+      "annotation" : "ann 1b [\u001b]\npost [\u001b]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c85",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0085b",
+      "annotation" : "ann 85 [\u0085]\npost [\u0085]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c1c",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u001cb",
+      "annotation" : "ann 1c [\u001c]\npost [\u001c]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cfffd",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a�b",
+      "annotation" : "ann fffd [�]\npost [�]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cc",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\fb",
+      "annotation" : "ann c [\f]\npost [\f]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c4",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0004b",
+      "annotation" : "ann 4 [\u0004]\npost [\u0004]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c7f",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u007fb",
+      "annotation" : "ann 7f [\u007f]\npost [\u007f]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c200b",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a​b",
+      "annotation" : "ann 200b [​]\npost [​]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c3",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0003b",
+      "annotation" : "ann 3 [\u0003]\npost [\u0003]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "ml",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "line1 \" \\ q\n\tline2\n  line3\n"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c13",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0013b",
+      "annotation" : "ann 13 [\u0013]\npost [\u0013]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c1d",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u001db",
+      "annotation" : "ann 1d [\u001d]\npost [\u001d]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c11",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0011b",
+      "annotation" : "ann 11 [\u0011]\npost [\u0011]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "ca0",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a b",
+      "annotation" : "ann a0 [ ]\npost [ ]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c1f600",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a😀b",
+      "annotation" : "ann 1f600 [😀]\npost [😀]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c8",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\bb",
+      "annotation" : "ann 8 [\b]\npost [\b]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "ce",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u000eb",
+      "annotation" : "ann e [\u000e]\npost [\u000e]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cb",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u000bb",
+      "annotation" : "ann b [\u000b]\npost [\u000b]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c19",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0019b",
+      "annotation" : "ann 19 [\u0019]\npost [\u0019]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c2028",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a b",
+      "annotation" : "ann 2028 [ ]\npost [ ]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c9",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\tb",
+      "annotation" : "ann 9 [\t]\npost [\t]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c14",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0014b",
+      "annotation" : "ann 14 [\u0014]\npost [\u0014]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c10",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0010b",
+      "annotation" : "ann 10 [\u0010]\npost [\u0010]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cad",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a­b",
+      "annotation" : "ann ad [­]\npost [­]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c18",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0018b",
+      "annotation" : "ann 18 [\u0018]\npost [\u0018]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c202e",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a‮b",
+      "annotation" : "ann 202e [‮]\npost [‮]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c9f",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u009fb",
+      "annotation" : "ann 9f [\u009f]\npost [\u009f]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c7",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a\u0007b",
+      "annotation" : "ann 7 [\u0007]\npost [\u0007]"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "c2029",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "a b",
+      "annotation" : "ann 2029 [ ]\npost [ ]"
+    }
+  ],
+  "commands" : [
+  ],
+  "parameters" : [
+  ],
+  "events" : [
+    {
+      "name" : "c.E",
+      "severity" : "FATAL",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 256,
+      "format" : "[\u0001\u007f ] {}"
+    }
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "c.t",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 256,
+      "telemetryUpdate" : "always",
+      "format" : "\u001f{}\u009f"
+    }
+  ],
+  "records" : [
+    {
+      "name" : "c.r",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "array" : false,
+      "id" : 256
+    }
+  ],
+  "containers" : [
+    {
+      "name" : "c.k",
+      "id" : 256
+    }
+  ],
+  "telemetryPacketSets" : [
+  ]
+}

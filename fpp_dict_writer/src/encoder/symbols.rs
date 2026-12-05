@@ -7,6 +7,7 @@ use fpp_analysis::semantics::{Symbol, SymbolInterface, Type, Value};
 use fpp_ast::{AstNode, DefAliasType, DefArray, DefConstant, DefEnum, DefStruct, IntegerKind};
 use fpp_scala::collections::hash_set_order;
 use num_bigint::Sign;
+use std::collections::HashMap;
 
 impl DictionaryJsonEncoder<'_> {
     /// The array, enum, struct and alias type definitions of the dictionary.
@@ -54,9 +55,14 @@ impl DictionaryJsonEncoder<'_> {
         // hash set of its symbols alone, which is not their order in the
         // set of all used symbols
         let selected = hash_set_order(selected, |(symbol, _)| symbol.scala_hash());
+        // The distinct values, in the order of their first occurrence; the
+        // hash narrows the search for an equal value to a few candidates
         let mut elements: Vec<Json> = Vec::new();
+        let mut indices_by_hash: HashMap<i32, Vec<usize>> = HashMap::new();
         for (_, json) in selected {
-            if !elements.contains(&json) {
+            let indices = indices_by_hash.entry(json_hash(&json)).or_default();
+            if !indices.iter().any(|index| elements[*index] == json) {
+                indices.push(elements.len());
                 elements.push(json);
             }
         }

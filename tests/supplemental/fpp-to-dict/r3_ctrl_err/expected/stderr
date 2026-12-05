@@ -1,0 +1,10 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.27
+dictionary constant c1a = "ab" @< post []
+                          ^
+error: invalid token: missing string double quote closure
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.31
+dictionary constant c1a = "ab" @< post []
+                              ^
+error: invalid token: missing string double quote closure

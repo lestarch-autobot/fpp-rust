@@ -566,3 +566,11 @@ supplemental/fpp-to-cpp/c1r_pn_31
 supplemental/fpp-to-cpp/c1r_pn_34
 supplemental/fpp-to-cpp/c1r_x_subscript_float
 supplemental/fpp-to-cpp/component_adv2_x01_alias_array_promotion
+supplemental/fpp-to-dict/r3_pan_strsize
+supplemental/fpp-to-layout/r3_lay_dangling
+supplemental/fpp-to-layout/r3_lay_dir_below_file
+supplemental/fpp-to-layout/r3_lay_dir_dev_null
+supplemental/fpp-to-layout/r3_lay_dir_is_file
+supplemental/fpp-to-layout/r3_lay_layout_is_file
+supplemental/fpp-to-layout/r3_strsize_alias_bool
+supplemental/fpp-to-layout/r3_strsize_alias_string

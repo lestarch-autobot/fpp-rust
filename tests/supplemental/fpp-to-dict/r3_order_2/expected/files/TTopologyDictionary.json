@@ -1,0 +1,956 @@
+{
+  "metadata" : {
+    "deploymentName" : "T",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "T0_0",
+      "size" : 1,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "T1_1",
+      "members" : {
+        "m1" : {
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 0
+        },
+        "a" : {
+          "type" : {
+            "name" : "bool",
+            "kind" : "bool",
+            "size" : 8
+          },
+          "index" : 1
+        }
+      },
+      "default" : {
+        "m1" : [
+          0
+        ],
+        "a" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "q2_x",
+      "type" : {
+        "name" : "I64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : true
+      },
+      "value" : -500
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "q1_Y",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 1.1E-14
+    }
+  ],
+  "commands" : [
+    {
+      "name" : "M.c0.K1",
+      "commandKind" : "async",
+      "opcode" : 65539,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c0.K2",
+      "commandKind" : "sync",
+      "opcode" : 65542,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P1_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65546,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P1_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65547,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c0.P2_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65548,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P2_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65549,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.K1",
+      "commandKind" : "async",
+      "opcode" : 131075,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c1.K2",
+      "commandKind" : "sync",
+      "opcode" : 131078,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P1_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131082,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P1_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131083,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.P2_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131084,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P2_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131085,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.K1",
+      "commandKind" : "async",
+      "opcode" : 196611,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c2.K2",
+      "commandKind" : "sync",
+      "opcode" : 196614,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P1_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196618,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P1_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196619,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.P2_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196620,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P2_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196621,
+      "formalParams" : [
+      ]
+    }
+  ],
+  "parameters" : [
+    {
+      "name" : "M.c0.p1",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 65539,
+      "default" : 1
+    },
+    {
+      "name" : "M.c0.p2",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 65542,
+      "default" : 0
+    },
+    {
+      "name" : "M.c1.p1",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 131075,
+      "default" : 1
+    },
+    {
+      "name" : "M.c1.p2",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 131078,
+      "default" : 0
+    },
+    {
+      "name" : "M.c2.p1",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 196611,
+      "default" : 1
+    },
+    {
+      "name" : "M.c2.p2",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 196614,
+      "default" : 0
+    }
+  ],
+  "events" : [
+    {
+      "name" : "M.c0.E1",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65539,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c0.E2",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65542,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 1,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c1.E1",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131075,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c1.E2",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131078,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 1,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c2.E1",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196611,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c2.E2",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196614,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 1,
+        "every" : null
+      }
+    }
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "M.c0.t1",
+      "type" : {
+        "name" : "T1_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65539,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c0.t2",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65542,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c1.t1",
+      "type" : {
+        "name" : "T1_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131075,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c1.t2",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131078,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c2.t1",
+      "type" : {
+        "name" : "T1_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196611,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c2.t2",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196614,
+      "telemetryUpdate" : "always"
+    }
+  ],
+  "records" : [
+    {
+      "name" : "M.c0.r1",
+      "type" : {
+        "name" : "T1_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 65539
+    },
+    {
+      "name" : "M.c0.r2",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 65542
+    },
+    {
+      "name" : "M.c1.r1",
+      "type" : {
+        "name" : "T1_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 131075
+    },
+    {
+      "name" : "M.c1.r2",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 131078
+    },
+    {
+      "name" : "M.c2.r1",
+      "type" : {
+        "name" : "T1_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 196611
+    },
+    {
+      "name" : "M.c2.r2",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 196614
+    }
+  ],
+  "containers" : [
+    {
+      "name" : "M.c0.k1",
+      "id" : 65539,
+      "defaultPriority" : 1
+    },
+    {
+      "name" : "M.c0.k2",
+      "id" : 65542
+    },
+    {
+      "name" : "M.c1.k1",
+      "id" : 131075,
+      "defaultPriority" : 1
+    },
+    {
+      "name" : "M.c1.k2",
+      "id" : 131078
+    },
+    {
+      "name" : "M.c2.k1",
+      "id" : 196611,
+      "defaultPriority" : 1
+    },
+    {
+      "name" : "M.c2.k2",
+      "id" : 196614
+    }
+  ],
+  "telemetryPacketSets" : [
+    {
+      "name" : "PS",
+      "members" : [
+        {
+          "name" : "P2",
+          "id" : 4,
+          "group" : 0,
+          "members" : [
+            "M.c2.t1",
+            "M.c0.t1",
+            "M.c1.t2"
+          ]
+        },
+        {
+          "name" : "P1",
+          "id" : 2,
+          "group" : 1,
+          "members" : [
+            "M.c2.t2",
+            "M.c0.t2",
+            "M.c1.t1"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    }
+  ]
+}

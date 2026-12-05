@@ -5,16 +5,27 @@
 # implementations (scripts/differential.sh), comparing standard output,
 # standard error, the exit status and the generated files.
 #
-# usage: scripts/differential-generated.sh [<seeds>]   (default: 20)
+# usage: scripts/differential-generated.sh [<seeds> [<first seed>]]
+#        (default: 20 seeds from seed 1)
 #
 # The generators are deterministic: seed N gives the same model on every
 # machine, so a difference is reproduced by the command line printed
-# with it. More seeds widen the search; CI runs the default.
+# with it. CI runs the default on every pull request, a fixed regression
+# corpus; the scheduled workflow differential-generated.yml explores a
+# new range of seeds on every run and prints it.
+#
+# The size of a model does not grow with its seed: the random generators
+# take a size, and the ordering sweep takes its number of definitions
+# from the seed modulo $max_sweep (the reference tools need minutes for
+# a sweep of a few thousand definitions).
 # ----------------------------------------------------------------------
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 generators=$root/tests/generators/unit-d
 seeds=${1:-20}
+first=${2:-1}
+last=$((first + seeds - 1))
+max_sweep=400
 
 identical=0
 different=0
@@ -39,8 +50,14 @@ compare() {
   rm -rf "$work" "$work.log"
 }
 
-seed=1
-while test "$seed" -le "$seeds"
+# sweep_size <n>: a number of definitions from 1 to $max_sweep
+sweep_size() {
+  echo $(((($1 - 1) % max_sweep) + 1))
+}
+
+echo "seeds $first to $last (to reproduce: $0 $seeds $first)"
+seed=$first
+while test "$seed" -le "$last"
 do
   for size in 3 12
   do
@@ -49,8 +66,8 @@ do
     compare fpp-to-layout "" -- layout_random "$seed" "$size"
   done
   compare fpp-to-dict "" -- dict_collisions "$seed"
-  compare fpp-to-dict "" -- dict_sweep "$seed"
-  compare fpp-to-dict "" -- dict_sweep "$((seed * 17))"
+  compare fpp-to-dict "" -- dict_sweep "$(sweep_size "$seed")"
+  compare fpp-to-dict "" -- dict_sweep "$(sweep_size "$((seed * 17))")"
   seed=$((seed + 1))
 done
 

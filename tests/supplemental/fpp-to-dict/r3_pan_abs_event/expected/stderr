@@ -1,0 +1,15 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:5.14
+  event E(a: A1) severity fatal format "{}"
+             ^
+error: type of event is not displayable
+
+[ local path prefix ]/model.fpp:2.11
+type A1 = A
+          ^
+because this type is not displayable
+
+[ local path prefix ]/model.fpp:1.1
+type A
+^
+Type is defined here
