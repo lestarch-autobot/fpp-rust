@@ -1,5 +1,7 @@
 """Smoke tests for the native binding entry point and the `Analysis` root."""
 
+import pytest
+
 import fpp as f
 from fpp import Analysis
 
@@ -21,6 +23,14 @@ def test_analyze_reports_errors():
     assert m.has_errors and len(m.diagnostics) >= 1
     d = m.diagnostics[0]
     assert d.level is f.DiagnosticLevel.Error and d.location is not None
+
+
+@pytest.mark.parametrize("literal", ["0x", "0X", "0xg"])
+def test_analyze_reports_a_malformed_literal(literal):
+    """A literal the lexer rejects is a diagnostic, not a compiler panic."""
+    m = f.analyze(source=f"module M {{\n constant a = {literal}\n}}\n")
+    assert m.has_errors
+    assert "invalid literal number" in m.diagnostics[0].message
 
 
 def test_node_identity_is_memoized():

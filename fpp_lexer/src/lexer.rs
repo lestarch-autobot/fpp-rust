@@ -188,7 +188,10 @@ impl<'a> Lexer<'a> {
                 };
 
                 if base != 10 && digit2int(self.first(), base).is_none() {
+                    // A prefix without digits is not a number: no later
+                    // stage sees it
                     self.error("invalid literal number");
+                    return Unknown;
                 }
 
                 self.fetch_number(base)

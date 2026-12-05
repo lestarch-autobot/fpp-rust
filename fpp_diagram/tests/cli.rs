@@ -132,3 +132,16 @@ fn a_failed_template_resolution_stops_the_analysis() {
         "the semantic check ran anyway: {text}"
     );
 }
+
+/// A literal that the lexer rejects is an error of the input, not a crash
+/// (blocker of the third review).
+#[test]
+fn a_malformed_literal_is_reported() {
+    for literal in ["0x", "0X", "0xg"] {
+        let model = format!("module M {{\n constant a = {literal}\n}}\n");
+        let out = run(&["--name", "T", "--kind", "topology"], &model);
+        let text = output_text(&out);
+        assert_eq!(out.status.code(), Some(1), "{literal}: {text}");
+        assert!(text.contains("invalid literal number"), "{literal}: {text}");
+    }
+}

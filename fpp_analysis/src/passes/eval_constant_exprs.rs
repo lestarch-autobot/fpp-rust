@@ -409,10 +409,12 @@ impl<'ast> EvalConstantExprs<'ast> {
         node: &'ast Expr,
         value: &str,
     ) -> ControlFlow<()> {
+        // The lexer reports a malformed literal: it has no value
+        let Ok(value) = value.parse() else {
+            return ControlFlow::Break(());
+        };
         let v = Value::Float(FloatValue {
-            value: value
-                .parse()
-                .expect("the lexer accepts only well-formed float literals"),
+            value,
             kind: fpp_ast::FloatKind::F64,
         });
         a.assign_value(node.node_id, v);
@@ -429,8 +431,10 @@ impl<'ast> EvalConstantExprs<'ast> {
             Some(hex) => (hex, 16),
             None => (value, 10),
         };
-        let int_value = BigInt::parse_bytes(digits.as_bytes(), radix)
-            .expect("the lexer accepts only well-formed integer literals");
+        // The lexer reports a malformed literal: it has no value
+        let Some(int_value) = BigInt::parse_bytes(digits.as_bytes(), radix) else {
+            return ControlFlow::Break(());
+        };
         a.assign_value(node.node_id, Value::Integer(IntegerValue(int_value)));
         ControlFlow::Continue(())
     }
