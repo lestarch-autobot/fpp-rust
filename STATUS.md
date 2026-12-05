@@ -674,13 +674,25 @@ a few kilobytes.
   still carry the upstream names. `vscode.yml` neither packages nor publishes
   here: the only VSIX is that of `scripts/package-vsix.sh`, with the server
   inside, built, tested and uploaded per platform by `Developer tools`.
-- Wheels: those for Linux x86-64, Linux aarch64, macOS arm64 and Windows x64
-  are built on a runner of that machine, installed and run
-  (`scripts/wheel-smoke.py`). Those for macOS x86-64 and Windows aarch64 are
-  cross-compiled and never run: no runner in use here has that machine.
-  `pip.yml` runs on `main` for a change to any crate and weekly, and on a pull
-  request that touches a packaged tool; a pull request that only changes a
-  shared crate does not build the wheels.
+- Wheels: those for Linux x86-64, Linux aarch64, macOS arm64, macOS x86-64
+  (under Rosetta on the arm64 runner) and Windows x64 are built, installed
+  and run (`scripts/wheel-smoke.py`): the installed server reports the error
+  of a model as `fpp-check` words it, formats it and draws its component;
+  the formatter formats it; the query tool lists its generated file; the
+  bindings analyze it. No Windows aarch64 wheel is built: it was never run,
+  and Windows is not a platform of this project. `pip.yml` runs on `main`
+  and on a pull request for a change to any crate, and weekly. A release
+  attaches the distributions to the GitHub release; nothing goes to PyPI.
+- Pushes to `main` are not cancelled in the workflows of the developer
+  tools (`devtools.yml`, `pip.yml`, `python.yml`, `vscode.yml`,
+  `editors.yml`, `intellij.yml`). `python.yml` runs pytest on Linux x86-64
+  (Python 3.10 to 3.14), Linux aarch64 and macOS.
+- Branch protection of `main` (GitHub API, 2026-12-05): administrators
+  included, no force push, no deletion, branches need not be up to date,
+  and these required checks: Rustfmt; Clippy; Build & Test, Conformance and
+  End to end, each on linux-x86_64, linux-aarch64 and macos; F Prime on
+  linux-x86_64, linux-aarch64 and macos-arm64; Coverage (per crate);
+  Differential (reference jar vs fpp-rust).
 
 ### Supplemental tests from the adversarial review of unit C1
 

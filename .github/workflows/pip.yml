@@ -8,10 +8,9 @@ name: Pip Packages
 
 on:
   # The wheels package the language server, the formatter, the query tool and
-  # the Python bindings, and with them every crate these depend on. On `main`
-  # they are rebuilt when any crate changes, and once a week. On a pull
-  # request they are rebuilt when a packaged tool or the packaging changes;
-  # the workspace build and tests of ci.yml cover the shared crates there.
+  # the Python bindings, and with them every crate these depend on: they are
+  # rebuilt, installed and run when any crate or the packaging changes, and
+  # once a week.
   push:
     branches: [ main ]
     paths:
@@ -22,14 +21,9 @@ on:
       - ".github/workflows/pip.yml"
   pull_request:
     paths:
-      - "fpp_python/**"
-      - "fpp_python_bindgen/**"
-      - "fpp_python_macros/**"
-      - "fpp_lsp_server/**"
-      - "fpp_format/**"
-      - "fpp_query/**"
+      - "fpp*/**"
+      - "Cargo.toml"
       - "Cargo.lock"
-      - "**/pyproject.toml"
       - "scripts/wheel-smoke.py"
       - ".github/workflows/pip.yml"
   schedule:
@@ -49,27 +43,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A `native` wheel is built for the machine of its runner, and is
-        # installed and run there. The other two (macOS x86_64, Windows
-        # aarch64) are cross-compiled with the host toolchain and only built:
-        # see "Wheels" in STATUS.md.
+        # Each wheel is installed and run on its runner. The macOS runner is
+        # an arm64 machine; it runs the x86_64 wheel with an x86_64 Python
+        # under Rosetta.
         platform:
           - runner: ubuntu-latest
             target: x86_64
-            native: true
+            python: x64
           - runner: ubuntu-24.04-arm
             target: aarch64
-            native: true
+            python: arm64
           - runner: macos-latest
             target: aarch64
-            native: true
+            python: arm64
           - runner: macos-latest
             target: x86_64
+            python: x64
           - runner: windows-latest
             target: x64
-            native: true
-          - runner: windows-latest
-            target: aarch64
+            python: x64
         package:
           - name: fprime-fpp-lsp
             dir: fpp_lsp_server
@@ -123,16 +115,15 @@ jobs:
           working-directory: ${{ matrix.package.dir }}
           manylinux: auto
 
-      # A wheel for the machine of the runner is installed and run, so that a
-      # wheel that builds but does not install or start fails the job.
+      # The wheel is installed and run, so that a wheel that builds but does
+      # not install, start or work fails the job.
       - name: Python for the installed wheel
-        if: ${{ matrix.platform.native }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          architecture: ${{ matrix.platform.python }}
 
       - name: Install the wheel and run it
-        if: ${{ matrix.platform.native }}
         run: python scripts/wheel-smoke.py ${{ matrix.package.name }} ${{ matrix.package.dir }}/dist
 
       - name: Upload wheels
@@ -189,34 +180,21 @@ jobs:
           name: sdist-${{ matrix.package.name }}
           path: ${{ matrix.package.dir }}/dist/*
 
-  # Publish every package on a GitHub release
+  # Attach every package to a GitHub release of this repository. Nothing is
+  # published to PyPI: the names there belong to fpp-tools.
   publish:
-    name: Publish ${{ matrix.package.name }}
-    # Publishing under the fpp-tools names is for the upstream repository only.
-    if: github.repository == 'fprime-community/fpp-tools' && github.event_name == 'release'
+    name: Attach the distributions to the release
+    if: github.event_name == 'release'
     needs: [ wheels, sdist ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
-    strategy:
-      fail-fast: false
-      matrix:
-        package:
-          - name: fprime-fpp-lsp
-          - name: fprime-fpp-format
-          - name: fprime-fpp-query
-          - name: fprime-fpp-python
     steps:
       - name: Download distributions
         uses: actions/download-artifact@v4
         with:
-          pattern: "*${{ matrix.package.name }}*"
           path: dist
           merge-multiple: true
-
-      - name: List distributions
-        run: ls -l dist
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -235,18 +213,3 @@ jobs:
           # repository from a local .git dir; point it at the repo explicitly.
           GH_REPO: ${{ github.repository }}
         run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
-
-      - name: Publish distributions to TestPyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          packages-dir: dist
-
-      - name: Clean up attestations
-        run: rm -f dist/*.attestation
-
-      - name: Publish distributions to PyPI
-        if: github.event.release.prerelease == false
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist
