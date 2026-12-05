@@ -122,6 +122,16 @@ fn decode(
     }
 }
 
+/// What `new String(bytes, charset)` makes of `input`.
+#[cfg(test)]
+pub(super) fn decode_all(decoder: &mut dyn Decoder, input: &[u8]) -> Vec<u16> {
+    let mut out = vec![0; 2 * input.len() + 2];
+    let (consumed, produced, result) = decode(decoder, input, &mut out, true);
+    assert!(consumed == input.len() && result == CoderResult::Underflow);
+    out.truncate(produced);
+    out
+}
+
 /// `sun.nio.cs.StreamDecoder`, the implementation of `InputStreamReader`.
 pub(super) struct StreamDecoder {
     decoder: Box<dyn Decoder>,

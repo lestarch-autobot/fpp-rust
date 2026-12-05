@@ -4,6 +4,7 @@
 
 use super::charsets::{CHARSETS, Charset};
 use super::java_io::{BufferedReader, Decoder, Step, StreamDecoder};
+use super::multibyte;
 use super::readers::CharReader;
 
 /// A character encoding of a document.
@@ -25,6 +26,9 @@ pub enum Encoding {
     /// A single-byte character set of the Java runtime that extends
     /// US-ASCII, given by the characters of the bytes 0x80 to 0xFF
     SingleByte(&'static Charset),
+    /// A multi-byte character set of the Java runtime whose decoder keeps no
+    /// state between characters, by its place in the tables of `multibyte`
+    MultiByte(usize),
     /// US-ASCII, read by Xerces: a byte above 0x7F is an error
     Ascii,
     /// US-ASCII, read by the Java runtime: a byte above 0x7F is U+FFFD
@@ -75,7 +79,8 @@ impl Encoding {
             name => CHARSETS
                 .iter()
                 .find(|charset| charset.names.contains(&name))
-                .map(Encoding::SingleByte),
+                .map(Encoding::SingleByte)
+                .or_else(|| multibyte::find(name).map(Encoding::MultiByte)),
         }
     }
 
@@ -114,6 +119,7 @@ impl Encoding {
             Encoding::Cesu8 => java(Box::new(Cesu8Decoder)),
             Encoding::Latin1 => java(Box::new(Latin1Decoder)),
             Encoding::SingleByte(charset) => java(Box::new(SingleByteDecoder::new(charset))),
+            Encoding::MultiByte(place) => java(Box::new(multibyte::Charset::at(place).decoder())),
         }
     }
 }

@@ -326,7 +326,9 @@ build `fpp_ast` nodes with empty spans and print them with
   generated from it by `tools/Charsets.java`, which
   `scripts/check-charsets.sh` regenerates and compares in CI; a crate such
   as `encoding_rs` follows the WHATWG tables, which differ from those of
-  Java), `xml/chars.rs` the character classes of
+  Java), `xml/multibyte.rs` its multi-byte charsets (`multibyte.bin`: a
+  trie over the bytes of a character for each state of a decoder, generated
+  by `tools/Multibyte.java` and checked in the same way), `xml/chars.rs` the character classes of
   XML 1.0 and 1.1, and `xml/node.rs` the tree of `scala.xml` with `text`,
   the namespace scope and `toString`.
 - `java.rs` holds the pieces of the Java runtime the reference relies on:
