@@ -313,11 +313,15 @@ build `fpp_ast` nodes with empty spans and print them with
   (prolog, elements, attribute values, references, content, the limits of
   the JDK on depth, attributes and entity references; a DOCTYPE is
   rejected), `xml/declaration.rs` the XML declaration and the change of
-  encoding, `xml/scanner.rs` the entity scanner (characters and their
-  positions, line ends, names, and what the 8192-character buffer of Xerces
-  does to the position of an error), `xml/decode.rs` its readers (UTF-8,
-  UTF-16, UCS-4, US-ASCII and where each reports a malformed byte or an
-  unpaired surrogate) and those of the Java runtime, `xml/charsets.rs` the
+  encoding, `xml/entity.rs` and `xml/entity_11.rs` the entity scanners of XML
+  1.0 and 1.1 (`XMLEntityScanner`, `XML11EntityScanner`: the buffer of 8,192
+  characters and its loads, line ends, names, literals and content, on
+  which the positions of errors depend), `xml/stream.rs` the input stream
+  below them (`RewindableInputStream`), `xml/readers.rs` the readers of
+  Xerces (UTF-8, UTF-16, UCS-4, US-ASCII and where each reports a malformed
+  byte), `xml/java_io.rs` those of the Java runtime (`StreamDecoder`,
+  `BufferedReader`), `xml/decode.rs` the choice of one by the name of the
+  encoding, `xml/charsets.rs` the
   single-byte charsets of the Java runtime, EBCDIC included (a table
   generated from it by `tools/Charsets.java`, which
   `scripts/check-charsets.sh` regenerates and compares in CI; a crate such

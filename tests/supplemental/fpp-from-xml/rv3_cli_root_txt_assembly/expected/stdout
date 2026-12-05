@@ -1,0 +1,10 @@
+module A {
+
+  topology X {
+
+    connections XML {
+    }
+
+  }
+
+}

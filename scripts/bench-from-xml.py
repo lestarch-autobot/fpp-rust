@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Time and memory of `fpp-from-xml` on a large document, against the
+reference on the JVM.
+
+usage: scripts/bench-from-xml.py [--items N] [--runs N]
+
+Writes an XML enumeration of N constants (default 700,000, about 50 MB) to
+target/bench, translates it with both tools, checks that the outputs are
+identical, and prints the best wall-clock time and the peak resident memory
+of each. Needs the reference tools (scripts/fetch-reference.sh), a release
+build, and GNU time.
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RUST = Path(os.environ.get("FPP_RUST_BIN", ROOT / "target" / "release")) / "fpp-from-xml"
+SCALA = Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target" / "reference" / "bin")) / "fpp-from-xml"
+SCRATCH = ROOT / "target" / "bench"
+
+
+def write_enum(path, items):
+    with path.open("w") as out:
+        out.write('<?xml version="1.0" encoding="UTF-8"?>\n<enum name="Big" namespace="Bench">\n')
+        for index in range(items):
+            out.write(f'  <item name="CONSTANT_{index}" value="{index}" comment="The constant {index}"/>\n')
+        out.write("</enum>\n")
+
+
+def measure(tool, document, output, runs):
+    """(best seconds, peak megabytes) of `runs` translations."""
+    env = {key: value for key, value in os.environ.items() if key != "JDK_JAVA_OPTIONS"}
+    best = []
+    for _ in range(runs):
+        with output.open("wb") as out:
+            done = subprocess.run(["/usr/bin/time", "-f", "%e %M", str(tool), document.name],
+                                  cwd=document.parent, stdout=out, stderr=subprocess.PIPE,
+                                  env=env, check=False, text=True)
+        if done.returncode != 0:
+            sys.exit(f"error: {tool} failed:\n{done.stderr[-2000:]}")
+        seconds, kilobytes = done.stderr.split()[-2:]
+        best.append((float(seconds), int(kilobytes) / 1024))
+    return min(best)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--items", type=int, default=700_000)
+    parser.add_argument("--runs", type=int, default=3)
+    args = parser.parse_args()
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    document = SCRATCH / "BigEnumAi.xml"
+    write_enum(document, args.items)
+    megabytes = document.stat().st_size / 1e6
+    print(f"{args.items} constants, {megabytes:.1f} MB, best of {args.runs} runs")
+    results = {}
+    for name, tool in (("fpp-rust", RUST), ("reference (JVM)", SCALA)):
+        output = SCRATCH / f"{name.split()[0]}.fpp"
+        seconds, peak = measure(tool, document, output, args.runs)
+        results[name] = output
+        print(f"{name:<16}{seconds:>7.2f} s{peak:>8.0f} MB")
+    rust, scala = (path.read_bytes() for path in results.values())
+    if rust != scala:
+        sys.exit("error: the outputs differ")
+    print("outputs identical")
+
+
+if __name__ == "__main__":
+    main()

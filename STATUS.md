@@ -241,7 +241,19 @@ Notes on the numbers:
 ## F Prime builds (unit E)
 
 Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+[docs/an enumeration of
+700,000 constants (54 MB) takes 3.2 s and 0.9 GB of memory; the reference on
+the JVM takes 6.5 s and 1.7 GB, and fpp-rust before the reader read in blocks
+and the syntax tree shared one location took 10.8 s and 1.8 GB (same
+machine, best of 3). The document is still held as a tree, then as FPP
+syntax, then as lines: about 1.3 kB per constant. The largest file of the
+reference suite takes 7 ms, against 0.4 s for the reference.MARKS.md](docs/an enumeration of
+700,000 constants (54 MB) takes 3.2 s and 0.9 GB of memory; the reference on
+the JVM takes 6.5 s and 1.7 GB, and fpp-rust before the reader read in blocks
+and the syntax tree shared one location took 10.8 s and 1.8 GB (same
+machine, best of 3). The document is still held as a tree, then as FPP
+syntax, then as lines: about 1.3 kB per constant. The largest file of the
+reference suite takes 7 ms, against 0.4 s for the reference.MARKS.md).
 
 - **Byte-identical in full builds.** nasa/fprime `devel` at `6d76adb952`,
   built with fpp-rust and with the reference jar of nasa/fpp `55fe3cc`:
@@ -583,16 +595,23 @@ All 25 reference tests pass. The 928 distinct XML files of nasa/fprime at the
 tags NASA-v1.00, NASA-v1.3, NASA-v1.5.3, v2.1.0, v3.0.0 and v3.4.3 translate
 byte-identically (`scripts/differential-corpus.py --xml <dir>`).
 
-Of the 3938 supplemental tests of the tool (expected output from the Scala
-tool; the 1327 `rev_*` and the 2102 `rv2_*` tests are the inputs of the two
-external adversarial reviews), 546 are known failures:
+Of the 5894 supplemental tests of the tool (expected output from the Scala
+tool; the 1327 `rev_*`, the 2102 `rv2_*` and the 1949 `rv3_*` tests are the
+inputs of the three external adversarial reviews), 562 do not pass:
 
-- The reference crashes with a JVM stack trace; fpp-rust reports the message
-  of the exception as an error of the file and exits with the same status 1;
-  the 40 to 78 lines of the stack trace (frames of the Scala classes and of
-  the JVM) are not reproduced (418 tests: the 13 named here, and 405 `rv2_*`
+- The reference crashes with a JVM stack trace (418 tests, listed in
+  `conformance/jvm-stack-traces.txt`). By decision of the program the frames
+  are not reproduced. The rule, which the harness checks for each of them
+  (`matches_jvm_trace` in `scripts/supplemental.py`; a listed test that stops
+  meeting it is a regression, and they are counted apart from the failures):
+  the exit status (1), the standard output and the files written are
+  identical, and the message of the exception is reported. The standard
+  error differs from its first line on: the reference prints
+  `Exception in thread "main" <message>` and 40 to 78 lines of frames of
+  the Scala classes and of the JVM; fpp-rust prints `fpp-from-xml`,
+  `file: <path>` and `error: <message>`. The 13 named here, and 405 `rv2_*`
   tests, most of them generated documents with an empty channel name in a
-  packet):
+  packet:
   - an empty qualified name (`""`, `"::"`, `"."`) as a type, a port type, an
     instance or a channel name: `internal error: node list should not be
     empty` (`struct_type_colons`, `pkt_channel_name_{0,1,3}`,
@@ -619,8 +638,12 @@ external adversarial reviews), 546 are known failures:
   `rev_ok_eucjp_real`, and tests named `rev_enc_*`, `rv2_tgt_bom_*`,
   `rv2_tgt_sb_x-ISCII91_*`, `rv2_tgt_sb_x-JIS0208_*`). Their tables in the
   JDK are megabytes; no F Prime XML file uses one.
-- `rev_utf8_f5_long`, `rev_utf8_over_max_long`: the position of a malformed
-  UTF-8 sequence far into a document (see below).
+- `rv3_min_stackoverflow_4500_channels`: on a component with about 4,100
+  or more telemetry channels the reference overflows the JVM stack
+  (`java.lang.StackOverflowError`, status 1, no output); fpp-rust translates
+  the file. The limit depends on the stack size of the JVM.
+- `rv3_dirlist_0` to `_4`: a directory as input, whose listing Java orders
+  with the collator of the locale (see below).
 
 Matched behavior of the reference that looks wrong:
 
@@ -634,27 +657,26 @@ Matched behavior of the reference that looks wrong:
 - `%%d` and other formats with `%%` next to a conversion are not translated
   (a note is written instead).
 
-Malformed UTF-8: the message of the error is that of the reference. Its
-position is that of the scanner of Xerces when it reads the block of bytes
-that holds the sequence. Reproduced: a sequence in the first block (in a
-name, the start of the name: Xerces advances the column after the whole
-name), and the cases of the F Prime corpus. Not reproduced: a sequence in a
-later block, whose bounds move with every name or literal that crosses the
-end of the 8192-character buffer; the line and column then differ (2 `rev_`
-tests, and 50 of 1100 documents of a differential fuzz run). In a comment,
-a processing instruction or a CDATA section, Xerces reads as far ahead as
-the delimiter is long, so the column is past the sequence; this is
-reproduced.
+The reader is a port of the entity scanner of Xerces and of the readers
+below it (`xml/stream.rs`, `readers.rs`, `java_io.rs`, `entity.rs`,
+`entity_11.rs`), with its buffer of 8,192 characters and the same loads,
+because positions and some messages of the reference follow from them:
 
-A carriage return without a line feed counts as two line ends for the column
-of Xerces, so its columns after one are too small, down to negative ones (at
--1 the exception text has no column at all); this is reproduced, with the
-run of line ends that ends the 32 characters that Xerces reads first, where
-it counts again.
+- Malformed UTF-8 is reported when the block of bytes that holds it is
+  decoded, at the position of the scanner at that moment, not at the
+  sequence.
+- A carriage return without a line feed counts as two line ends for the
+  column, so columns after one are too small, down to negative ones (at -1
+  the exception text has no column at all), until the next load.
+- A name that reaches the end of the buffer is checked against the limit on
+  names with the length that the buffer holds.
+- In XML 1.1, tabs in attribute values become spaces only after the first
+  literal of the document that starts with a line end.
 
-A name that fills the 8192-character buffer of Xerces is checked against the
-limit on names there, so the error has that length and the column of the
-start of the name; this is reproduced.
+`scripts/differential-xml-buffers.py` generates documents with such content
+around the buffer bounds and compares the tools (8,000 documents of 8
+seeds: no difference); the 1,450 `rv3_buf_*` tests are a fixed family of the
+same kind.
 
 Of the other limits of the JDK, the one on general entities is reproduced:
 the 100,001st reference to a predefined entity (`&amp;` and the like) in a
@@ -675,13 +697,17 @@ reference on Linux. Of the second review: the 11 inputs above 300 kB, and
 the 8 `tgt_file_*` cases whose arguments are absolute paths, directories or
 a symbolic link loop; all match the reference on Linux.
 
-Large input: the document is held in memory as characters and as a tree
-before it is translated. A 46 MB enumeration of 700,000 constants takes
-7.3 s and 1.8 GB (1.7 s and 0.8 GB of it to read the XML; 3.5 s to build
-the FPP syntax tree and its lines, 0.9 s to write them), about the time of
-the reference on the JVM; the largest file of the reference suite takes
-7 ms, against 0.4 s for the reference. Not optimized: F Prime XML files are
-a few kilobytes.
+Review inputs of the third review not shipped as tests: the 7,022 `sem*`
+and `sv_*` documents (random mutations, 90 MB), on which the reviewer found
+no difference outside the stack traces.
+
+Large input (`scripts/bench-from-xml.py`): an enumeration of
+700,000 constants (54 MB) takes 3.2 s and 0.9 GB of memory; the reference on
+the JVM takes 6.5 s and 1.7 GB, and fpp-rust before the reader read in blocks
+and the syntax tree shared one location took 10.8 s and 1.8 GB (same
+machine, best of 3). The document is still held as a tree, then as FPP
+syntax, then as lines: about 1.3 kB per constant. The largest file of the
+reference suite takes 7 ms, against 0.4 s for the reference.
 
 ### Components (unit C2)
 

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: org.xml.sax.SAXParseException; systemId: file:[ local path prefix ]/a.xml; lineNumber: 8187; columnNumber: -8155; The processing instruction target matching "[xX][mM][lL]" is not allowed.

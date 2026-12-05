@@ -1,0 +1,1 @@
+<!DOCTYPE enum [<!ENTITY e SYSTEM "file:///etc/hostname">]><enum name="E"><item name="A" />&e;</enum>

@@ -93,9 +93,14 @@ def run_reference(args):
 
 
 def run_supplemental(args):
+    """Run the supplemental tests; return {test: passed} and the tests that
+    differ only in the frames of a JVM stack trace."""
     supplemental.check_option_errors()
-    results = supplemental.run_all(args.bin_dir.resolve(), tools=args.tool)
-    return {ratchet.SUPPLEMENTAL + test: passed for test, passed in results.items()}
+    deviations = set()
+    results = supplemental.run_all(args.bin_dir.resolve(), tools=args.tool,
+                                   deviations=deviations)
+    return ({ratchet.SUPPLEMENTAL + test: passed for test, passed in results.items()},
+            {ratchet.SUPPLEMENTAL + test for test in deviations})
 
 
 def became_vacuous(base, required, known_vacuous):
@@ -111,11 +116,12 @@ def became_vacuous(base, required, known_vacuous):
     return vacuous_now - vacuous.measure_supplemental_at(base, vacuous_now) if vacuous_now else set()
 
 
-def check(results, stale, known_vacuous, args):
+def check(results, deviations, stale, known_vacuous, args):
     """Compare a run with the checked-in files; return the list of problems.
-    `stale` are the tests that no tool can fail: they are not evidence, so
-    they may be listed or not. `known_vacuous` are the tests a stub passes."""
-    failing = {test for test, passed in results.items() if not passed}
+    `deviations` are the tests that differ only in the frames of a JVM stack
+    trace. `stale` are the tests that no tool can fail: they are not evidence,
+    so they may be listed or not. `known_vacuous` are the tests a stub passes."""
+    failing = {test for test, passed in results.items() if not passed} - deviations
     known = selected(ratchet.read_ids(ratchet.KNOWN_FAILURES), args.tool)
     problems = []
 
@@ -126,6 +132,13 @@ def check(results, stale, known_vacuous, args):
     report("REGRESSIONS: tests fail that are not known failures", failing - known)
     report("known failures pass or do not exist (run --update-known-failures and commit)",
            known - failing - stale)
+    listed = selected(ratchet.read_ids(ratchet.DEVIATIONS), args.tool)
+    report("REGRESSIONS: tests listed as differing only in the frames of a JVM stack "
+           "trace now differ in more", listed & failing)
+    report("tests differ only in the frames of a JVM stack trace and are not listed "
+           "(run --update-known-failures and commit)", deviations - listed)
+    report("tests listed as JVM stack-trace deviations pass or do not exist (run "
+           "--update-known-failures and commit)", listed - deviations - failing)
     base = args.base or ratchet.default_base()
     required = ratchet.must_pass_at(base) if base else None
     if required is None:
@@ -140,15 +153,21 @@ def check(results, stale, known_vacuous, args):
     return problems
 
 
-def update_known_failures(results, base):
-    """Rewrite the list: the tests that fail now. Refuses to list a test that
-    the commit `base` requires to pass."""
-    failing = {test for test, passed in results.items() if not passed}
+def update_known_failures(results, deviations, base):
+    """Rewrite the lists: the tests that fail now, and those that differ only
+    in the frames of a JVM stack trace. Refuses to list a test that the commit
+    `base` requires to pass, and to list as failing one that was a deviation."""
+    failing = {test for test, passed in results.items() if not passed} - deviations
     regressions = sorted(failing & (ratchet.must_pass_at(base) or set()))
     if regressions:
         sys.exit(f"error: these tests pass at {base} and fail now; fix them instead of "
                  "listing them:\n  " + "\n  ".join(regressions))
+    worse = sorted(ratchet.read_ids(ratchet.DEVIATIONS) & failing)
+    if worse:
+        sys.exit("error: these tests differed only in the frames of a JVM stack trace "
+                 "and now differ in more; fix them:\n  " + "\n  ".join(worse))
     ratchet.write_ids(ratchet.KNOWN_FAILURES, ratchet.KNOWN_FAILURES_HEADER, failing)
+    ratchet.write_ids(ratchet.DEVIATIONS, ratchet.DEVIATIONS_HEADER, deviations)
     print(f"Known failures updated: {len(failing)} tests in {ratchet.KNOWN_FAILURES}")
 
 
@@ -164,14 +183,18 @@ def main():
     known_vacuous = vacuous.measure(args.tool, args.jobs)
     results = run_reference(args)
     summary = ratchet.matrix("reference tests", results, known_vacuous)
-    extra = run_supplemental(args)
+    extra, deviations = run_supplemental(args)
     summary += "\n" + ratchet.matrix("supplemental tests", extra, known_vacuous)
+    failures = sum(not passed for passed in extra.values()) - len(deviations)
+    summary += (f"\nsupplemental tests that do not pass: {len(deviations)} differ only in the "
+                f"frames of a JVM stack trace, {failures} fail\n")
     results.update(extra)
     print(summary)
 
     args.results.parent.mkdir(parents=True, exist_ok=True)
     args.results.write_text("".join(
-        f"{'PASSED' if passed else 'FAILED'} {test}\n" for test, passed in sorted(results.items())))
+        f"{'PASSED' if passed else 'DEVIATION' if test in deviations else 'FAILED'} {test}\n"
+        for test, passed in sorted(results.items())))
     summary_file = args.results.with_name(args.results.name.replace("results", "summary"))
     summary_file.write_text(summary)
     vacuous_file = args.results.with_name(args.results.name.replace("results", "vacuous"))
@@ -182,9 +205,10 @@ def main():
 
     stale = ratchet.uninformative(known_vacuous, vacuous.STUBS)
     if args.update_known_failures:
-        update_known_failures(results, args.base or ratchet.default_base() or "origin/main")
+        update_known_failures(results, deviations,
+                              args.base or ratchet.default_base() or "origin/main")
     elif not args.no_check:
-        problems = check(results, stale, known_vacuous, args)
+        problems = check(results, deviations, stale, known_vacuous, args)
         if problems:
             sys.exit("\n" + "\n\n".join(problems))
         print("\nThe failing tests are exactly the known failures.")
