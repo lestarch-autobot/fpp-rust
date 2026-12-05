@@ -1,4 +1,4 @@
-//! Robustness checks: the lossless parser never panics and always reproduces
+//! Robustness checks: making the lossless syntax tree never panics and always reproduces
 //! its input, whatever token appears in whatever position.
 
 use fpp_lsp_parser::{SyntaxKind, TopEntryPoint, parse};

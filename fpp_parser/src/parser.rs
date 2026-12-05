@@ -23,6 +23,7 @@ mod grammar;
 mod no_success;
 mod sequence;
 
+use crate::SyntaxKind;
 use crate::cursor::Cursor;
 use crate::token::Token;
 use fpp_ast::*;
@@ -58,6 +59,9 @@ pub fn parse<T>(
         last_failure: None,
         recovery: None,
         depth: 0,
+        syntax: None,
+        expected: Vec::new(),
+        claimed: None,
     };
     if has_lexer_errors {
         // The Scala parser stops at lexer errors. Parse what is left for the
@@ -90,10 +94,76 @@ pub struct Parser<'a> {
     recovery: Option<Recovery>,
     /// How many productions that can contain themselves are being parsed
     depth: usize,
+    /// The nodes of the lossless syntax tree, if the parse records them (see
+    /// [`parse_syntax`]). The compiler tools do not.
+    syntax: Option<Vec<SyntaxEvent>>,
+    /// While the lossless syntax tree is recorded: what a production that
+    /// failed at its first token would have parsed, with the offset of that
+    /// token. The developer tools complete a text from it.
+    expected: Vec<(BytePos, SyntaxKind)>,
+    /// The token that [`Parser::claim_next`] claimed
+    claimed: Option<usize>,
+}
+
+/// A step in the lossless syntax tree of a file: where a node begins and
+/// ends among the tokens that the grammar consumes. A node contains the
+/// tokens and nodes between its two events.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyntaxEvent {
+    /// A node of the given kind begins before the token that starts at the
+    /// given offset
+    Open(SyntaxKind, BytePos),
+    /// The innermost open node ends with the token that ends at the given
+    /// offset
+    Close(BytePos),
+    /// The innermost open node ends before the token that starts at the
+    /// given offset, where an error stopped its production
+    Cut(BytePos),
+    /// A node of the given kind contains the given number of events before
+    /// this one. It begins before the token that starts at
+    /// the first offset and ends with the token that ends at the second.
+    Wrap(SyntaxKind, usize, BytePos, BytePos),
+}
+
+/// Parse `source_file` as [`parse`] does, and record the nodes of its
+/// lossless syntax tree: the tree the developer tools read.
+pub fn parse_syntax<T>(
+    source_file: SourceFile,
+    entry: impl FnOnce(&mut Parser) -> T,
+) -> (Vec<SyntaxEvent>, Vec<(BytePos, SyntaxKind)>) {
+    let content = source_file.read().as_ref().to_string();
+    let mut cursor = Cursor::new(source_file, &content, None);
+    let has_lexer_errors = cursor.emit_errors();
+    let tokens = cursor.tokens();
+    let mut parser = Parser {
+        tokens: &tokens,
+        pos: 0,
+        file: source_file,
+        including_loc: None,
+        end: content.len() as BytePos,
+        first_error: None,
+        last_failure: None,
+        recovery: has_lexer_errors.then(Recovery::default),
+        depth: 0,
+        syntax: Some(Vec::new()),
+        expected: Vec::new(),
+        claimed: None,
+    };
+    entry(&mut parser);
+    (parser.syntax.take().unwrap_or_default(), parser.expected)
 }
 
 /// The deepest nesting of expressions and definitions the parser accepts
 const MAX_NESTING: usize = 256;
+
+/// The most operators in one chain of an expression (`a.b.c`, `1 + 2 + 3`)
+/// of a parse that records the lossless syntax tree. The tree of a chain is
+/// as deep as the chain is long, and the work of the developer tools on a
+/// tree grows with the square of its depth: at this length a chain costs
+/// milliseconds, at 300 times this length minutes. The compiler tools have
+/// no such limit; the reference `fpp-check` overflows its stack below 1,000
+/// operators.
+const MAX_CHAIN: usize = 1024;
 
 /// The state of a parse that goes on after errors
 #[derive(Default)]
@@ -151,12 +221,14 @@ impl<T> Commit for ParseResult<T> {
 macro_rules! alt {
     ($parser:expr, $first:expr $(, $rest:expr)* $(,)?) => {{
         let start = $parser.pos;
+        let syntax = $parser.syntax_mark();
         let scope = $parser.enter();
         let result = $first;
         let mut alternatives = $parser.leave_alternative(scope, result);
         $(
             if let Some(failure) = alternatives.failure() {
                 $parser.pos = start;
+                $parser.syntax_reset(syntax);
                 let scope = $parser.enter();
                 let alternative = $rest;
                 alternatives = $parser.or_else(failure, scope, alternative);
@@ -229,6 +301,7 @@ impl<'a> Parser<'a> {
             reported: Some(no_success.at),
         });
         self.pos = 0;
+        self.syntax_reset(0);
         self.recover(p)
     }
 
@@ -253,7 +326,14 @@ impl<'a> Parser<'a> {
     }
 
     /// Report a syntax error
-    fn report(&self, no_success: NoSuccess) {
+    fn report(&mut self, no_success: NoSuccess) {
+        if let (Some(_), Message::Expected(kind)) = (&self.syntax, &no_success.msg) {
+            let at = self
+                .tokens
+                .get(no_success.at)
+                .map_or(self.end, |token| token.start);
+            self.expected.push((at, SyntaxKind::from(*kind)));
+        }
         let span = match self.tokens.get(no_success.at) {
             Some(token) => token.span,
             None => Span::new(self.file, self.end, 0, self.including_loc),
@@ -429,12 +509,14 @@ impl<'a> Parser<'a> {
     /// An optional `p` (`opt` in the Scala parser)
     fn opt<T>(&mut self, p: impl FnOnce(&mut Self) -> ParseResult<T>) -> ParseResult<Option<T>> {
         let start = self.pos;
+        let syntax = self.syntax_mark();
         let scope = self.enter();
         let result = p(self);
         let parsed = self.leave_alternative(scope, result);
         let parsed = match parsed.failure() {
             Some(failure) => {
                 self.pos = start;
+                self.syntax_reset(syntax);
                 Parsed {
                     result: Ok(None),
                     last_failure: Some(failure),
@@ -454,6 +536,7 @@ impl<'a> Parser<'a> {
         let mut last_failure = None;
         loop {
             let start = self.pos;
+            let syntax = self.syntax_mark();
             let scope = self.enter();
             let result = p(self);
             let parsed = self.leave_alternative(scope, result);
@@ -465,6 +548,7 @@ impl<'a> Parser<'a> {
                 Err(no_success) if no_success.error => return Err(no_success),
                 Err(failure) => {
                     self.pos = start;
+                    self.syntax_reset(syntax);
                     last_failure = self.select(last_failure, Some(failure));
                     return self.finish(Parsed {
                         result: Ok(values),
@@ -490,6 +574,17 @@ impl<'a> Parser<'a> {
         result
     }
 
+    /// The error of a chain of `operators` operators, if the parse records
+    /// the lossless syntax tree and the chain is longer than [`MAX_CHAIN`]
+    fn chain(&mut self, operators: usize) -> ParseResult<()> {
+        if self.syntax.is_some() && operators > MAX_CHAIN {
+            let mut too_long = self.fail(Message::Text("expression too long"));
+            too_long.error = true;
+            return Err(too_long).commit(self);
+        }
+        Ok(())
+    }
+
     /// A parenthesized part of a Scala production, so that it can be
     /// committed to as a whole
     fn group<T>(&mut self, p: impl FnOnce(&mut Self) -> ParseResult<T>) -> ParseResult<T> {
@@ -507,6 +602,117 @@ impl<'a> Parser<'a> {
         let value = p(self).commit(self)?;
         self.accept(close).commit(self)?;
         Ok(value)
+    }
+
+    /// How many syntax events have been recorded
+    fn syntax_mark(&self) -> usize {
+        self.syntax.as_ref().map_or(0, Vec::len)
+    }
+
+    /// Forget the syntax events after the first `mark`: the parser has gone
+    /// back to where it was then
+    fn syntax_reset(&mut self, mark: usize) {
+        if let Some(events) = &mut self.syntax {
+            events.truncate(mark);
+        }
+    }
+
+    /// The offset of the next token, the end of the file if there is none
+    fn offset(&self) -> BytePos {
+        self.tokens
+            .get(self.pos)
+            .map_or(self.end, |token| token.start)
+    }
+
+    /// Whether the parse records the lossless syntax tree
+    fn is_recording_syntax(&self) -> bool {
+        self.syntax.is_some()
+    }
+
+    /// Where the token `at` starts
+    fn offset_of(&self, at: usize) -> BytePos {
+        self.tokens.get(at).map_or(self.end, |token| token.start)
+    }
+
+    /// Run the production `p`, whose tokens make a node of the lossless
+    /// syntax tree if it succeeds
+    fn syntax<T>(
+        &mut self,
+        kind: SyntaxKind,
+        p: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        let (mark, start) = (self.syntax_mark(), self.pos);
+        let open = SyntaxEvent::Open(kind, self.offset());
+        if let Some(events) = &mut self.syntax {
+            events.push(open);
+        }
+        let result = p(self);
+        if let (
+            Some(_),
+            Err(no_success),
+            SyntaxKind::QUAL_IDENT | SyntaxKind::TYPE_NAME | SyntaxKind::EXPR,
+        ) = (&self.syntax, &result, kind)
+            && no_success.at == start
+            && self.expected.last() != Some(&(self.offset_of(start), kind))
+        {
+            self.expected.push((self.offset_of(start), kind));
+        }
+        // What was parsed of a production that an error ends is a node too:
+        // the developer tools complete it
+        let close = match &result {
+            Ok(_) => Some(SyntaxEvent::Close(self.syntax_end())),
+            Err(no_success) if no_success.error && self.recovery.is_some() && self.pos > start => {
+                Some(SyntaxEvent::Cut(self.offset()))
+            }
+            Err(_) => None,
+        };
+        match (close, &mut self.syntax) {
+            (Some(close), Some(events)) => events.push(close),
+            _ => self.syntax_reset(mark),
+        }
+        result
+    }
+
+    /// [`Parser::syntax`] for a production that is a scope of its own
+    fn syntax_scope<T>(
+        &mut self,
+        kind: SyntaxKind,
+        p: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        self.syntax(kind, |parser| parser.scope(p))
+    }
+
+    /// Make a node of the lossless syntax tree of what has been parsed from
+    /// the token `start`, where the syntax events were at `mark`
+    fn syntax_wrap(&mut self, kind: SyntaxKind, mark: usize, start: usize) {
+        let first = self.tokens.get(start).map_or(self.end, |token| token.start);
+        let wrap = SyntaxEvent::Wrap(kind, self.syntax_mark() - mark, first, self.syntax_end());
+        if let Some(events) = &mut self.syntax {
+            events.push(wrap);
+        }
+    }
+
+    /// Where the last token consumed ends
+    fn last_end(&self) -> BytePos {
+        match self.pos.checked_sub(1).and_then(|i| self.tokens.get(i)) {
+            Some(token) => token.end,
+            None => 0,
+        }
+    }
+
+    /// Where the nodes of the lossless syntax tree that end here end: after
+    /// the last token consumed, or after the next token if it is claimed
+    fn syntax_end(&self) -> BytePos {
+        match self.tokens.get(self.pos) {
+            Some(token) if self.claimed == Some(self.pos) => token.end,
+            _ => self.last_end(),
+        }
+    }
+
+    /// Make the next token, which no production consumes, part of the nodes
+    /// of the lossless syntax tree that end before it
+    fn claim_next(&mut self) {
+        self.claimed = Some(self.pos);
     }
 
     /// The node of a production that began at the token `start` and ends at

@@ -8,23 +8,19 @@ use crate::SyntaxKind;
 /// a syntax tree.
 ///
 /// In a sense, this is just a sequence of [`SyntaxKind`]-colored parenthesis
-/// interspersed into the original [`crate::Input`]. The output is fundamentally
-/// coordinated with the input and `n_input_tokens` refers to the number of
-/// times [`crate::Input::push`] was called.
+/// interspersed into the tokens of the grammar; `n_input_tokens` counts those.
 #[derive(Default)]
 pub struct Output {
-    /// 32-bit encoding of events. If LSB is zero, then that's an index into the
-    /// error vector. Otherwise, it's one of the thee other variants, with data encoded as
+    /// 32-bit encoding of events, with data encoded as
     ///
     /// ```text
     /// |16 bit kind|8 bit n_input_tokens|4 bit tag|4 bit leftover|
     /// ``````
     event: Vec<u32>,
-    error: Vec<String>,
 }
 
 #[derive(Debug)]
-pub enum Step<'a> {
+pub enum Step {
     Token {
         kind: SyntaxKind,
         n_input_tokens: u8,
@@ -33,12 +29,9 @@ pub enum Step<'a> {
         kind: SyntaxKind,
     },
     Exit,
-    Error {
-        msg: &'a str,
-    },
-    Expected {
-        kind: SyntaxKind,
-    },
+    /// The innermost open node ends before the next token: an error stopped
+    /// its production there
+    Cut,
 }
 
 impl Output {
@@ -47,7 +40,6 @@ impl Output {
     const N_INPUT_TOKEN_MASK: u32 = 0x0000_FF00;
     const KIND_MASK: u32 = 0xFFFF_0000;
 
-    const ERROR_SHIFT: u32 = Self::EVENT_MASK.trailing_ones();
     const TAG_SHIFT: u32 = Self::TAG_MASK.trailing_zeros();
     const N_INPUT_TOKEN_SHIFT: u32 = Self::N_INPUT_TOKEN_MASK.trailing_zeros();
     const KIND_SHIFT: u32 = Self::KIND_MASK.trailing_zeros();
@@ -55,15 +47,10 @@ impl Output {
     const TOKEN_EVENT: u8 = 0;
     const ENTER_EVENT: u8 = 1;
     const EXIT_EVENT: u8 = 2;
-    const EXPECTED_EVENT: u8 = 3;
+    const CUT_EVENT: u8 = 3;
 
-    pub fn iter(&self) -> impl Iterator<Item = Step<'_>> {
+    pub fn iter(&self) -> impl Iterator<Item = Step> {
         self.event.iter().map(|&event| {
-            if event & Self::EVENT_MASK == 0 {
-                return Step::Error {
-                    msg: self.error[(event as usize) >> Self::ERROR_SHIFT].as_str(),
-                };
-            }
             let tag = ((event & Self::TAG_MASK) >> Self::TAG_SHIFT) as u8;
             match tag {
                 Self::TOKEN_EVENT => {
@@ -82,11 +69,7 @@ impl Output {
                     Step::Enter { kind }
                 }
                 Self::EXIT_EVENT => Step::Exit,
-                Self::EXPECTED_EVENT => {
-                    let kind: SyntaxKind =
-                        (((event & Self::KIND_MASK) >> Self::KIND_SHIFT) as u16).into();
-                    Step::Expected { kind }
-                }
+                Self::CUT_EVENT => Step::Cut,
                 _ => unreachable!(),
             }
         })
@@ -111,17 +94,12 @@ impl Output {
         self.event.push(e)
     }
 
-    pub(crate) fn expected(&mut self, kind: SyntaxKind) {
-        let e = ((kind as u16 as u32) << Self::KIND_SHIFT)
-            | ((Self::EXPECTED_EVENT as u32) << Self::TAG_SHIFT)
-            | Self::EVENT_MASK;
+    /// End the innermost open node where an error stopped its production:
+    /// the blanks before the error are in the node, so that the node is
+    /// what surrounds a cursor after its last token
+    pub(crate) fn cut_node(&mut self) {
+        let e = ((Self::CUT_EVENT as u32) << Self::TAG_SHIFT) | Self::EVENT_MASK;
         self.event.push(e);
-    }
-
-    pub(crate) fn error(&mut self, error: String) {
-        let idx = self.error.len();
-        self.error.push(error);
-        let e = (idx as u32) << Self::ERROR_SHIFT;
-        self.event.push(e);
+        self.leave_node();
     }
 }

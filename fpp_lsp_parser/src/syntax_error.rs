@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::{SyntaxKind, TextRange, TextSize};
+use crate::{SyntaxKind, TextRange};
 
 /// Represents the result of unsuccessful tokenization, parsing
 /// or tree validation.
@@ -34,25 +34,12 @@ impl SyntaxError {
         }
     }
 
-    pub fn new_at_offset(message: impl Into<String>, offset: TextSize) -> Self {
-        Self {
-            msg: message.into(),
-            range: TextRange::empty(offset),
-            expected: None,
-        }
-    }
-
     pub fn range(&self) -> TextRange {
         self.range
     }
 
     pub fn expected(&self) -> Option<SyntaxKind> {
         self.expected
-    }
-
-    pub fn with_range(mut self, range: TextRange) -> Self {
-        self.range = range;
-        self
     }
 }
 

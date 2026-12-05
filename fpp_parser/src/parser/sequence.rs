@@ -7,7 +7,7 @@
 
 use super::no_success::Message;
 use super::no_success::NoSuccess;
-use super::{Commit, ParseResult, Parsed, Parser, alt};
+use super::{Commit, ParseResult, Parsed, Parser, SyntaxEvent, alt};
 use fpp_ast::AstNode;
 use fpp_lexer::TokenKind::{self, *};
 use std::ops::Range;
@@ -36,6 +36,9 @@ struct ElementParse<T> {
     last_failure: Option<NoSuccess>,
     /// The reference identifiers of the nodes that the parse created
     node_ids: Range<usize>,
+    /// The nodes of the lossless syntax tree in the element, if the parse
+    /// records them
+    syntax: Vec<SyntaxEvent>,
 }
 
 /// A terminated or unterminated element: its pre-annotations, the index of
@@ -169,10 +172,14 @@ impl<'a> Parser<'a> {
                 let first = fpp_core::reference_id_count();
                 fpp_core::reference_ids_renew(parse.node_ids.clone());
                 parse.node_ids = first..fpp_core::reference_id_count();
+                if let Some(events) = &mut self.syntax {
+                    events.extend_from_slice(&parse.syntax);
+                }
                 &*parse
             }
             None => {
                 let first = fpp_core::reference_id_count();
+                let syntax = self.syntax_mark();
                 let scope = self.enter();
                 let result = elt(self);
                 let parsed = self.leave_alternative(scope, result);
@@ -187,6 +194,10 @@ impl<'a> Parser<'a> {
                     no_success,
                     last_failure: parsed.last_failure,
                     node_ids: first..fpp_core::reference_id_count(),
+                    syntax: match &self.syntax {
+                        Some(events) => events[syntax..].to_vec(),
+                        None => Vec::new(),
+                    },
                 });
                 memo.parses.last().expect("a parse was added")
             }
@@ -266,12 +277,16 @@ impl<'a> Parser<'a> {
         let mut elts = Vec::new();
         loop {
             let start = self.pos;
+            let syntax = self.syntax_mark();
             let pre_annotation = self.recovering_annotations(PreAnnotation);
             let element = match elt(self) {
                 Ok(element) => element,
                 Err(no_success) => {
                     let is_error = no_success.error || !pre_annotation.is_empty();
                     self.pos = start;
+                    if !no_success.error {
+                        self.syntax_reset(syntax);
+                    }
                     if (is_error || !self.at_sequence_end()) && {
                         self.report_recovered_element(no_success, start);
                         self.skip_element(punct)
@@ -311,11 +326,15 @@ impl<'a> Parser<'a> {
         let mut elts = Vec::new();
         loop {
             let start = self.pos;
+            let syntax = self.syntax_mark();
             match elt(self) {
                 Ok(element) => elts.push(element),
                 Err(no_success) => {
                     self.pos = start;
-                    if (no_success.error || !self.at_sequence_end()) && {
+                    if !no_success.error {
+                        self.syntax_reset(syntax);
+                    }
+                    if (no_success.error || !self.at_plain_sequence_end()) && {
                         self.report_recovered_element(no_success, start);
                         self.skip_element(sep)
                     } {
@@ -348,11 +367,19 @@ impl<'a> Parser<'a> {
         matches!(self.peek(), EOF | RightCurly | RightParen | RightSquare)
     }
 
+    /// Whether the next token ends a sequence of elements without
+    /// annotations. Such a sequence may have nothing around it (`implements
+    /// A, B {`): for the lossless syntax tree it ends where the members of
+    /// the definition begin, so that these are nodes of the tree.
+    fn at_plain_sequence_end(&self) -> bool {
+        self.at_sequence_end() || (self.is_recording_syntax() && self.peek() == LeftCurly)
+    }
+
     /// When recovering, after an element that nothing separates from what
     /// follows: report what follows, unless the sequence ends there, and skip
     /// to the next element. Returns whether the sequence goes on.
     fn skip_unexpected(&mut self, sep: TokenKind) -> bool {
-        if self.at_sequence_end() {
+        if self.at_plain_sequence_end() {
             return false;
         }
         let unexpected = self.fail(Message::Text("unexpected token"));

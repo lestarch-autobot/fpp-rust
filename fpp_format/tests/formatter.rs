@@ -160,7 +160,7 @@ fn component_inner() {
     run_test("component-inner", TopEntryPoint::Component);
 }
 
-/// The longest sum the lossless parser accepts is formatted in no time, and a
+/// The longest sum the lossless syntax tree accepts is formatted in no time, and a
 /// longer one is a syntax error (finding 4 of the external review of unit F:
 /// 20,000 terms overflowed the stack; finding 3 of its re-review: 300,000
 /// terms took more than 2 minutes).

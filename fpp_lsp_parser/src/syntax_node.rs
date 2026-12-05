@@ -8,7 +8,7 @@
 
 use rowan::{GreenNodeBuilder, Language};
 
-use crate::{Parse, SyntaxError, SyntaxKind, TextRange, TextSize};
+use crate::SyntaxKind;
 
 pub(crate) use rowan::GreenNode;
 
@@ -22,7 +22,7 @@ impl Language for FppLanguage {
     }
 
     fn kind_to_raw(kind: SyntaxKind) -> rowan::SyntaxKind {
-        kind.into()
+        rowan::SyntaxKind(kind as u16)
     }
 }
 
@@ -35,19 +35,12 @@ pub type PreorderWithTokens = rowan::api::PreorderWithTokens<FppLanguage>;
 
 #[derive(Default)]
 pub struct SyntaxTreeBuilder {
-    errors: Vec<SyntaxError>,
     inner: GreenNodeBuilder<'static>,
 }
 
 impl SyntaxTreeBuilder {
-    pub(crate) fn finish_raw(self) -> (GreenNode, Vec<SyntaxError>) {
-        let green = self.inner.finish();
-        (green, self.errors)
-    }
-
-    pub fn finish(self) -> Parse {
-        let (green, errors) = self.finish_raw();
-        Parse::new(green, errors)
+    pub(crate) fn finish(self) -> GreenNode {
+        self.inner.finish()
     }
 
     pub fn token(&mut self, kind: SyntaxKind, text: &str) {
@@ -62,18 +55,5 @@ impl SyntaxTreeBuilder {
 
     pub fn finish_node(&mut self) {
         self.inner.finish_node();
-    }
-
-    pub fn error(&mut self, error: String, text_pos: TextSize) {
-        self.errors
-            .push(SyntaxError::new_at_offset(error, text_pos));
-    }
-
-    pub fn expected(&mut self, expected: SyntaxKind, range: TextRange) {
-        self.errors.push(SyntaxError::new_with_expected(
-            format!("{} expected", expected.display_name()),
-            range,
-            expected,
-        ));
     }
 }

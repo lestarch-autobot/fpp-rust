@@ -7,6 +7,7 @@
 //! in the Scala production.
 
 use super::{Commit, ParseResult, Parser, alt};
+use crate::SyntaxKind::{self, *};
 use crate::token::Token;
 use fpp_ast::*;
 use fpp_core::{BytePos, Span};
@@ -64,7 +65,7 @@ impl<'a> Parser<'a> {
 
     /// `opt(unmatched) ~ connectionPort ~! (rarrow ~>! connectionPort)`
     fn connection(&mut self) -> ParseResult<Connection> {
-        self.scope(|p| {
+        self.syntax_scope(CONNECTION, |p| {
             /// `node(portInstanceIdentifier) ~! opt(index)`
             fn connection_port(p: &mut P) -> ParseResult<(PortInstanceIdentifier, Option<Expr>)> {
                 let port = p.port_instance_identifier()?;
@@ -74,11 +75,11 @@ impl<'a> Parser<'a> {
 
             let start = p.pos;
             let unmatched = p.opt(|p| p.keyword(Unmatched))?;
-            let (from_port, from_index) = connection_port(p)?;
+            let (from_port, from_index) = p.syntax(CONNECTION_FROM, connection_port)?;
             let (to_port, to_index) = p
                 .group(|p| {
                     p.accept(RightArrow)?;
-                    connection_port(p).commit(p)
+                    p.syntax(CONNECTION_TO, connection_port).commit(p)
                 })
                 .commit(p)?;
             Ok(Connection {
@@ -94,7 +95,7 @@ impl<'a> Parser<'a> {
 
     /// `opt(dictionary) ~ (typeToken ~> ident) ~ (equals ~> node(typeName))`
     fn def_alias_type(&mut self) -> ParseResult<DefAliasType> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_ALIAS_TYPE, |p| {
             let start = p.pos;
             let dictionary = p.opt(|p| p.keyword(Dictionary))?;
             p.keyword(Type)?;
@@ -111,7 +112,7 @@ impl<'a> Parser<'a> {
     }
 
     fn def_abs_type(&mut self) -> ParseResult<DefAbsType> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_ABSTRACT_TYPE, |p| {
             let start = p.pos;
             p.keyword(Type)?;
             let name = p.name()?;
@@ -134,7 +135,7 @@ impl<'a> Parser<'a> {
     }
 
     fn def_action(&mut self) -> ParseResult<DefAction> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_ACTION, |p| {
             let start = p.pos;
             let (name, type_name) = p.name_and_opt_type(Action)?;
             Ok(DefAction {
@@ -150,7 +151,7 @@ impl<'a> Parser<'a> {
     ///   opt(default ~>! exprNode) ~! opt(format ~>! node(literalString))
     /// ```
     fn def_array(&mut self) -> ParseResult<DefArray> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_ARRAY, |p| {
             let start = p.pos;
             let dictionary = p.opt(|p| p.keyword(Dictionary))?;
             p.keyword(Array)?;
@@ -158,8 +159,8 @@ impl<'a> Parser<'a> {
             p.accept(Equals).commit(p)?;
             let size = p.index().commit(p)?;
             let elt_type = p.type_name().commit(p)?;
-            let default = p.opt_after_keyword(Default, P::expr_node).commit(p)?;
-            let format = p.opt_after_keyword(Format, P::literal_string).commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node).commit(p)?;
+            let format = p.opt_clause(FORMAT, Format, P::literal_string).commit(p)?;
             Ok(DefArray {
                 node_id: p.node(start),
                 name,
@@ -177,7 +178,7 @@ impl<'a> Parser<'a> {
     ///   (elseToken ~> node(transitionExpr)) <~! rbrace
     /// ```
     fn def_choice(&mut self) -> ParseResult<DefChoice> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_CHOICE, |p| {
             let start = p.pos;
             p.keyword(Choice)?;
             let name = p.name()?;
@@ -185,14 +186,14 @@ impl<'a> Parser<'a> {
                 .group(|p| {
                     p.accept(LeftCurly)?;
                     p.keyword(If)?;
-                    p.ident()
+                    p.syntax(NAME_REF, P::ident)
                 })
                 .commit(p)?;
-            let if_transition = p.transition_expr().commit(p)?;
+            let if_transition = p.syntax(THEN_CLAUSE, P::transition_expr).commit(p)?;
             let else_transition = p
                 .group(|p| {
                     p.keyword(Else)?;
-                    p.transition_expr()
+                    p.syntax(ELSE_CLAUSE, P::transition_expr)
                 })
                 .commit(p)?;
             p.accept(RightCurly).commit(p)?;
@@ -208,12 +209,17 @@ impl<'a> Parser<'a> {
 
     /// `componentKind ~! (component ~>! ident) ~! (lbrace ~>! componentMembers <~! rbrace)`
     fn def_component(&mut self) -> ParseResult<DefComponent> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_COMPONENT, |p| {
             let start = p.pos;
             let kind = p.component_kind()?;
             let name = p.name_after(Component).commit(p)?;
             let members = p
-                .enclosed(LeftCurly, RightCurly, P::component_members_production)
+                .list(
+                    COMPONENT_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::component_members_production,
+                )
                 .commit(p)?;
             Ok(DefComponent {
                 node_id: p.node(start),
@@ -231,13 +237,19 @@ impl<'a> Parser<'a> {
     ///   opt(priority ~>! exprNode) ~! opt(cpu ~>! exprNode) ~! initSpecSequence
     /// ```
     fn def_component_instance(&mut self) -> ParseResult<DefComponentInstance> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_COMPONENT_INSTANCE, |p| {
             /// `opt(first ~! size ~>! exprNode)`
-            fn opt_size(p: &mut P, first: KeywordKind) -> ParseResult<Option<Expr>> {
+            fn opt_size(
+                p: &mut P,
+                kind: SyntaxKind,
+                first: KeywordKind,
+            ) -> ParseResult<Option<Expr>> {
                 p.opt(|p| {
-                    p.keyword(first)?;
-                    p.keyword(Size).commit(p)?;
-                    p.expr_node().commit(p)
+                    p.syntax(kind, |p| {
+                        p.keyword(first)?;
+                        p.keyword(Size).commit(p)?;
+                        p.expr_node().commit(p)
+                    })
                 })
             }
 
@@ -245,21 +257,25 @@ impl<'a> Parser<'a> {
             let name = p.name_after(Instance)?;
             let component = p.after(Colon, P::qual_ident).commit(p)?;
             let base_id = p
-                .group(|p| {
+                .syntax_scope(BASE_ID, |p| {
                     p.keyword(Base)?;
                     p.keyword(Id).commit(p)?;
                     p.expr_node().commit(p)
                 })
                 .commit(p)?;
-            let impl_type = p.opt_after_keyword(Type, P::literal_string).commit(p)?;
-            let file = p.opt_after_keyword(At, P::literal_string).commit(p)?;
-            let queue_size = opt_size(p, Queue).commit(p)?;
-            let stack_size = opt_size(p, Stack).commit(p)?;
-            let priority = p.opt_after_keyword(Priority, P::expr_node).commit(p)?;
-            let cpu = p.opt_after_keyword(Cpu, P::expr_node).commit(p)?;
+            let impl_type = p
+                .opt_clause(COMPONENT_INSTANCE_TYPE, Type, P::literal_string)
+                .commit(p)?;
+            let file = p
+                .opt_clause(COMPONENT_INSTANCE_FILE, At, P::literal_string)
+                .commit(p)?;
+            let queue_size = opt_size(p, QUEUE_SIZE, Queue).commit(p)?;
+            let stack_size = opt_size(p, STACK_SIZE, Stack).commit(p)?;
+            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
+            let cpu = p.opt_clause(CPU, Cpu, P::expr_node).commit(p)?;
             let init_specs = p
                 .opt(|p| {
-                    p.enclosed(LeftCurly, RightCurly, |p| {
+                    p.list(INIT_SPEC_LIST, LeftCurly, RightCurly, |p| {
                         p.annotated_element_sequence(P::spec_init, Semi)
                     })
                 })
@@ -298,11 +314,16 @@ impl<'a> Parser<'a> {
 
     /// `(interface ~>! ident) ~! (lbrace ~>! interfaceMembers <~! rbrace)`
     fn def_interface(&mut self) -> ParseResult<DefInterface> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_INTERFACE, |p| {
             let start = p.pos;
             let name = p.name_after(Interface)?;
             let members = p
-                .enclosed(LeftCurly, RightCurly, P::interface_members)
+                .list(
+                    INTERFACE_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::interface_members,
+                )
                 .commit(p)?;
             Ok(DefInterface {
                 node_id: p.node(start),
@@ -314,7 +335,7 @@ impl<'a> Parser<'a> {
 
     /// `opt(dictionary) ~ (constant ~>! ident) ~! (equals ~>! exprNode)`
     fn def_constant(&mut self) -> ParseResult<DefConstant> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_CONSTANT, |p| {
             let start = p.pos;
             let dictionary = p.opt(|p| p.keyword(Dictionary))?;
             let name = p.name_after(Constant)?;
@@ -333,17 +354,17 @@ impl<'a> Parser<'a> {
     ///   (lbrace ~>! constants <~! rbrace) ~! opt(default ~>! exprNode)
     /// ```
     fn def_enum(&mut self) -> ParseResult<DefEnum> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_ENUM, |p| {
             let start = p.pos;
             let dictionary = p.opt(|p| p.keyword(Dictionary))?;
             let name = p.name_after(Enum)?;
             let type_name = p.opt_after(Colon, P::type_name).commit(p)?;
             let constants = p
-                .enclosed(LeftCurly, RightCurly, |p| {
+                .list(ENUM_MEMBER_LIST, LeftCurly, RightCurly, |p| {
                     p.annotated_element_sequence(P::def_enum_constant, Comma)
                 })
                 .commit(p)?;
-            let default = p.opt_after_keyword(Default, P::expr_node).commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node).commit(p)?;
             Ok(DefEnum {
                 node_id: p.node(start),
                 name,
@@ -357,7 +378,7 @@ impl<'a> Parser<'a> {
 
     /// `ident ~! opt(equals ~>! exprNode)`
     fn def_enum_constant(&mut self) -> ParseResult<DefEnumConstant> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_ENUM_CONSTANT, |p| {
             let start = p.pos;
             let name = p.name()?;
             let value = p.opt_after(Equals, P::expr_node).commit(p)?;
@@ -370,7 +391,7 @@ impl<'a> Parser<'a> {
     }
 
     fn def_guard(&mut self) -> ParseResult<DefGuard> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_GUARD, |p| {
             let start = p.pos;
             let (name, type_name) = p.name_and_opt_type(Guard)?;
             Ok(DefGuard {
@@ -383,11 +404,16 @@ impl<'a> Parser<'a> {
 
     /// `(module ~>! ident) ~! (lbrace ~>! moduleMembers <~! rbrace)`
     fn def_module(&mut self) -> ParseResult<DefModule> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_MODULE, |p| {
             let start = p.pos;
             let name = p.name_after(Module)?;
             let members = p
-                .enclosed(LeftCurly, RightCurly, P::module_members_production)
+                .list(
+                    MODULE_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::module_members_production,
+                )
                 .commit(p)?;
             Ok(DefModule {
                 node_id: p.node(start),
@@ -399,7 +425,7 @@ impl<'a> Parser<'a> {
 
     /// `(port ~>! ident) ~! formalParamList ~! opt(rarrow ~>! node(typeName))`
     fn def_port(&mut self) -> ParseResult<DefPort> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_PORT, |p| {
             let start = p.pos;
             let name = p.name_after(Port)?;
             let params = p.formal_param_list().commit(p)?;
@@ -414,7 +440,7 @@ impl<'a> Parser<'a> {
     }
 
     fn def_signal(&mut self) -> ParseResult<DefSignal> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_SIGNAL, |p| {
             let start = p.pos;
             let (name, type_name) = p.name_and_opt_type(Signal)?;
             Ok(DefSignal {
@@ -427,12 +453,19 @@ impl<'a> Parser<'a> {
 
     /// `state ~> ident ~! opt(lbrace ~>! stateMembers <~! rbrace)`
     fn def_state(&mut self) -> ParseResult<DefState> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_STATE, |p| {
             let start = p.pos;
             p.keyword(State)?;
             let name = p.name()?;
             let members = p
-                .opt(|p| p.enclosed(LeftCurly, RightCurly, P::state_members_production))
+                .opt(|p| {
+                    p.list(
+                        STATE_MEMBER_LIST,
+                        LeftCurly,
+                        RightCurly,
+                        P::state_members_production,
+                    )
+                })
                 .commit(p)?;
             Ok(DefState {
                 node_id: p.node(start),
@@ -444,13 +477,20 @@ impl<'a> Parser<'a> {
 
     /// `state ~> (machine ~> ident) ~! opt(lbrace ~>! stateMachineMembers <~! rbrace)`
     fn def_state_machine(&mut self) -> ParseResult<DefStateMachine> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_STATE_MACHINE, |p| {
             let start = p.pos;
             p.keyword(State)?;
             p.keyword(Machine)?;
             let name = p.name()?;
             let members = p
-                .opt(|p| p.enclosed(LeftCurly, RightCurly, P::state_machine_members_production))
+                .opt(|p| {
+                    p.list(
+                        STATE_MACHINE_MEMBER_LIST,
+                        LeftCurly,
+                        RightCurly,
+                        P::state_machine_members_production,
+                    )
+                })
                 .commit(p)?;
             Ok(DefStateMachine {
                 node_id: p.node(start),
@@ -465,16 +505,16 @@ impl<'a> Parser<'a> {
     ///   opt(default ~>! exprNode)
     /// ```
     fn def_struct(&mut self) -> ParseResult<DefStruct> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_STRUCT, |p| {
             let start = p.pos;
             let dictionary = p.opt(|p| p.keyword(Dictionary))?;
             let name = p.name_after(Struct)?;
             let members = p
-                .enclosed(LeftCurly, RightCurly, |p| {
+                .list(STRUCT_MEMBER_LIST, LeftCurly, RightCurly, |p| {
                     p.annotated_element_sequence(P::struct_type_member, Comma)
                 })
                 .commit(p)?;
-            let default = p.opt_after_keyword(Default, P::expr_node).commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node).commit(p)?;
             Ok(DefStruct {
                 node_id: p.node(start),
                 name,
@@ -487,17 +527,21 @@ impl<'a> Parser<'a> {
 
     /// `(telemetry ~> packets) ~>! ident ~! (lbrace ~>! tlmPacketSetMembers <~! rbrace) ~! omitted`
     fn spec_tlm_packet_set(&mut self) -> ParseResult<SpecTlmPacketSet> {
-        self.scope(|p| {
+        self.syntax_scope(TLM_PACKET_SET, |p| {
             /// `opt(omit ~>! lbrace ~>! elementSequence(node(tlmChannelIdentifier), comma) <~! rbrace)`
             fn omitted(p: &mut P) -> ParseResult<Vec<TlmChannelIdentifier>> {
                 let omitted = p.opt(|p| {
-                    p.keyword(Omit)?;
-                    p.accept(LeftCurly).commit(p)?;
-                    let omitted = p
-                        .element_sequence(P::tlm_channel_identifier, Comma)
-                        .commit(p)?;
-                    p.accept(RightCurly).commit(p)?;
-                    Ok(omitted)
+                    p.syntax(TLM_PACKET_OMIT, |p| {
+                        p.keyword(Omit)?;
+                        p.syntax(TLM_PACKET_OMIT_MEMBER_LIST, |p| {
+                            p.accept(LeftCurly).commit(p)?;
+                            let omitted = p
+                                .element_sequence(P::tlm_channel_identifier, Comma)
+                                .commit(p)?;
+                            p.accept(RightCurly).commit(p)?;
+                            Ok(omitted)
+                        })
+                    })
                 })?;
                 Ok(omitted.unwrap_or_default())
             }
@@ -507,7 +551,12 @@ impl<'a> Parser<'a> {
             p.keyword(Packets)?;
             let name = p.name().commit(p)?;
             let members = p
-                .enclosed(LeftCurly, RightCurly, P::tlm_packet_set_members_production)
+                .list(
+                    TLM_PACKET_SET_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::tlm_packet_set_members_production,
+                )
                 .commit(p)?;
             let omitted = omitted(p).commit(p)?;
             Ok(SpecTlmPacketSet {
@@ -525,15 +574,22 @@ impl<'a> Parser<'a> {
     ///   (lbrace ~>! topologyMembers <~! rbrace)
     /// ```
     fn def_topology(&mut self) -> ParseResult<DefTopology> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_TOPOLOGY, |p| {
             let start = p.pos;
             let deployment = p.opt(|p| p.keyword(Deployment))?;
             let name = p.name_after(Topology)?;
             let implements = p
-                .opt_after_keyword(Implements, |p| p.element_sequence(P::qual_ident, Comma))
+                .opt_clause(IMPLEMENTS_CLAUSE, Implements, |p| {
+                    p.element_sequence(P::qual_ident, Comma)
+                })
                 .commit(p)?;
             let members = p
-                .enclosed(LeftCurly, RightCurly, P::topology_members_production)
+                .list(
+                    TOPOLOGY_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::topology_members_production,
+                )
                 .commit(p)?;
             Ok(DefTopology {
                 node_id: p.node(start),
@@ -547,7 +603,7 @@ impl<'a> Parser<'a> {
 
     /// `(system ~>! ident) ~! (colon ~>! node(qualIdent))`
     fn def_system(&mut self) -> ParseResult<DefSystem> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_SYSTEM, |p| {
             let start = p.pos;
             let name = p.name_after(System)?;
             let topology = p.after(Colon, P::qual_ident).commit(p)?;
@@ -561,12 +617,17 @@ impl<'a> Parser<'a> {
 
     /// `doToken ~>! lbrace ~>! elementSequence(node(ident), comma) <~! rbrace`
     fn do_expr(&mut self) -> ParseResult<DoExpr> {
-        self.scope(|p| {
+        self.syntax_scope(DO_EXPR, |p| {
             let start = p.pos;
             p.keyword(Do)?;
-            p.accept(LeftCurly).commit(p)?;
-            let actions = p.element_sequence(P::ident, Comma).commit(p)?;
-            p.accept(RightCurly).commit(p)?;
+            let actions = p.syntax(DO_EXPR_MEMBER_LIST, |p| {
+                p.accept(LeftCurly).commit(p)?;
+                let actions = p
+                    .element_sequence(|p| p.syntax(NAME_REF, P::ident), Comma)
+                    .commit(p)?;
+                p.accept(RightCurly).commit(p)?;
+                Ok(actions)
+            })?;
             Ok(DoExpr {
                 node_id: p.plain_node(start),
                 actions,
@@ -576,7 +637,7 @@ impl<'a> Parser<'a> {
 
     /// `shiftOperand ~ rep((lshift | rshift) ~! shiftOperand)`
     pub(super) fn expr_node(&mut self) -> ParseResult<Expr> {
-        self.scope(|p| {
+        self.syntax_scope(EXPR, |p| {
             /// `addSubOperand ~ rep((plus | minus) ~! addSubOperand)`
             fn shift_operand(p: &mut P) -> ParseResult<Expr> {
                 p.left_assoc(add_sub_operand, &[(Plus, Binop::Add), (Minus, Binop::Sub)])
@@ -594,15 +655,17 @@ impl<'a> Parser<'a> {
 
             /// `minus ~>! postFixExpr`
             fn unary_minus(p: &mut P) -> ParseResult<Expr> {
-                let start = p.pos;
-                p.accept(Minus)?;
-                let e = p.post_fix_expr().commit(p)?;
-                Ok(Expr {
-                    node_id: p.node(start),
-                    kind: ExprKind::Unop {
-                        op: Unop::Minus,
-                        e: Box::new(e),
-                    },
+                p.syntax(EXPR_UNARY, |p| {
+                    let start = p.pos;
+                    p.accept(Minus)?;
+                    let e = p.post_fix_expr().commit(p)?;
+                    Ok(Expr {
+                        node_id: p.node(start),
+                        kind: ExprKind::Unop {
+                            op: Unop::Minus,
+                            e: Box::new(e),
+                        },
+                    })
                 })
             }
 
@@ -623,6 +686,7 @@ impl<'a> Parser<'a> {
         operators: &[(TokenKind, Binop)],
     ) -> ParseResult<Expr> {
         self.scope(|p| {
+            let (mark, start) = (p.syntax_mark(), p.pos);
             let mut left = operand(p)?;
             // The Scala parser creates the nodes of the binary expressions
             // after it parsed all the operands
@@ -633,8 +697,10 @@ impl<'a> Parser<'a> {
                     binops.iter().for_each(fpp_core::Node::number);
                     return Ok(left);
                 };
-                p.pos += 1;
+                p.chain(binops.len() + 1)?;
+                p.syntax(BINARY_OP, |p| p.accept(p.peek()))?;
                 let right = operand(p).commit(p)?;
+                p.syntax_wrap(EXPR_BINARY, mark, start);
                 let node_id = p.plain_node(operator);
                 binops.push(node_id);
                 left = Expr {
@@ -653,77 +719,91 @@ impl<'a> Parser<'a> {
         self.scope(|p| {
             /// `lbracket ~>! elementSequence(exprNode, comma) <~! rbracket`
             fn array_expr(p: &mut P) -> ParseResult<ExprKind> {
-                p.enclosed(LeftSquare, RightSquare, |p| {
-                    p.element_sequence(P::expr_node, Comma)
+                p.syntax(EXPR_ARRAY, |p| {
+                    p.list(EXPR_ARRAY_MEMBER_LIST, LeftSquare, RightSquare, |p| {
+                        p.element_sequence(P::expr_node, Comma)
+                    })
                 })
                 .map(ExprKind::Array)
             }
 
             /// `opt(dot) ~ ident`
             fn ident_expr(p: &mut P) -> ParseResult<ExprKind> {
-                let dot = p.opt(|p| p.accept(Dot))?;
-                let value = p.accept(Identifier)?.str().to_string();
-                Ok(ExprKind::Ident {
-                    value,
-                    is_absolute: dot.is_some(),
+                p.syntax(EXPR_IDENT, |p| {
+                    let dot = p.opt(|p| p.accept(Dot))?;
+                    let value = p.accept(Identifier)?.str().to_string();
+                    Ok(ExprKind::Ident {
+                        value,
+                        is_absolute: dot.is_some(),
+                    })
                 })
             }
 
             /// `lparen ~> exprNode <~ rparen`
             fn paren_expr(p: &mut P) -> ParseResult<ExprKind> {
-                p.accept(LeftParen)?;
-                let e = p.expr_node()?;
-                p.accept(RightParen)?;
-                Ok(ExprKind::Paren(Box::new(e)))
+                p.syntax(EXPR, |p| {
+                    p.accept(LeftParen)?;
+                    let e = p.expr_node()?;
+                    p.accept(RightParen)?;
+                    Ok(ExprKind::Paren(Box::new(e)))
+                })
             }
 
             /// `sizeOf ~> lparen ~> node(typeName) <~ rparen`
             fn sizeof_expr(p: &mut P) -> ParseResult<ExprKind> {
-                p.keyword(Sizeof)?;
-                p.accept(LeftParen)?;
-                let type_name = p.type_name()?;
-                p.accept(RightParen)?;
-                Ok(ExprKind::SizeOf(Box::new(type_name)))
+                p.syntax(EXPR_SIZEOF, |p| {
+                    p.keyword(Sizeof)?;
+                    p.accept(LeftParen)?;
+                    let type_name = p.type_name()?;
+                    p.accept(RightParen)?;
+                    Ok(ExprKind::SizeOf(Box::new(type_name)))
+                })
             }
 
             /// `ident ~! (equals ~>! exprNode)`
             fn struct_member(p: &mut P) -> ParseResult<StructExprMember> {
-                let start = p.pos;
-                let name = p.name()?;
-                let value = p.after(Equals, P::expr_node).commit(p)?;
-                Ok(StructExprMember {
-                    node_id: p.node(start),
-                    name,
-                    value,
+                p.syntax(EXPR_STRUCT_MEMBER, |p| {
+                    let start = p.pos;
+                    let name = p.name()?;
+                    let value = p.after(Equals, P::expr_node).commit(p)?;
+                    Ok(StructExprMember {
+                        node_id: p.node(start),
+                        name,
+                        value,
+                    })
                 })
             }
 
             /// `lbrace ~>! elementSequence(node(structMember), comma) <~! rbrace`
             fn struct_expr(p: &mut P) -> ParseResult<ExprKind> {
-                p.enclosed(LeftCurly, RightCurly, |p| {
-                    p.element_sequence(struct_member, Comma)
+                p.syntax(EXPR_STRUCT, |p| {
+                    p.list(EXPR_STRUCT_MEMBER_LIST, LeftCurly, RightCurly, |p| {
+                        p.element_sequence(struct_member, Comma)
+                    })
                 })
                 .map(ExprKind::Struct)
             }
 
             fn literal(p: &mut P, kind: TokenKind) -> ParseResult<String> {
-                Ok(p.accept(kind)?.str().to_string())
+                p.syntax(EXPR_LITERAL, |p| Ok(p.accept(kind)?.str().to_string()))
             }
 
             let start = p.pos;
             let kind = alt!(
                 p,
                 array_expr(p),
-                p.keyword(False).map(|_| ExprKind::LiteralBool(false)),
+                p.syntax(EXPR_LITERAL, |p| p.keyword(False))
+                    .map(|_| ExprKind::LiteralBool(false)),
                 literal(p, LiteralFloat).map(ExprKind::LiteralFloat),
                 ident_expr(p),
                 literal(p, LiteralInt).map(ExprKind::LiteralInt),
                 paren_expr(p),
                 sizeof_expr(p),
-                p.literal_string_token()
+                p.syntax(EXPR_LITERAL, P::literal_string_token)
                     .map(|token| ExprKind::LiteralString(token.str().to_string())),
                 struct_expr(p),
-                p.keyword(True).map(|_| ExprKind::LiteralBool(true)),
+                p.syntax(EXPR_LITERAL, |p| p.keyword(True))
+                    .map(|_| ExprKind::LiteralBool(true)),
                 p.failure("expression expected"),
             )?;
             Ok(Expr {
@@ -744,18 +824,21 @@ impl<'a> Parser<'a> {
             }
 
             fn subscript(p: &mut P) -> ParseResult<Expr> {
-                p.accept(LeftSquare)?;
-                let e = p.expr_node()?;
-                p.accept(RightSquare).commit(p)?;
-                Ok(e)
+                p.syntax(INDEX_OR_SIZE, |p| {
+                    p.accept(LeftSquare)?;
+                    let e = p.expr_node()?;
+                    p.accept(RightSquare).commit(p)?;
+                    Ok(e)
+                })
             }
 
-            let start = p.pos;
+            let (mark, start) = (p.syntax_mark(), p.pos);
             let mut e = p.primary_expr()?;
             // The Scala parser creates the nodes of the postfix expressions
             // after it parsed all the selectors
             let mut postfixes = vec![];
             loop {
+                p.chain(postfixes.len())?;
                 let selector = p.opt(|p| {
                     alt!(
                         p,
@@ -764,12 +847,25 @@ impl<'a> Parser<'a> {
                     )
                 })?;
                 let kind = match selector {
-                    Some(Selector::Member(id)) => ExprKind::Dot { e: Box::new(e), id },
-                    Some(Selector::Subscript(e2)) => ExprKind::ArraySubscript {
-                        e1: Box::new(e),
-                        e2: Box::new(e2),
-                    },
+                    Some(Selector::Member(id)) => {
+                        p.syntax_wrap(EXPR_MEMBER, mark, start);
+                        ExprKind::Dot { e: Box::new(e), id }
+                    }
+                    Some(Selector::Subscript(e2)) => {
+                        p.syntax_wrap(EXPR_SUBSCRIPT, mark, start);
+                        ExprKind::ArraySubscript {
+                            e1: Box::new(e),
+                            e2: Box::new(e2),
+                        }
+                    }
                     None => {
+                        // As for a qualified identifier, a dot that no name
+                        // follows is part of the lossless syntax tree
+                        let dot = p.is_recording_syntax() && p.peek() == Dot;
+                        p.dangling_dot();
+                        if dot || !postfixes.is_empty() {
+                            p.syntax_wrap(EXPR_POSTFIX, mark, start);
+                        }
                         postfixes.iter().for_each(fpp_core::Node::number);
                         return Ok(e);
                     }
@@ -783,7 +879,7 @@ impl<'a> Parser<'a> {
 
     /// `kind ~ ident ~! (colon ~>! node(typeName))`
     fn formal_param(&mut self) -> ParseResult<FormalParam> {
-        self.scope(|p| {
+        self.syntax_scope(FORMAL_PARAM, |p| {
             let start = p.pos;
             let kind = match p.opt(|p| p.keyword(Ref))? {
                 Some(_) => FormalParamKind::Ref,
@@ -803,11 +899,12 @@ impl<'a> Parser<'a> {
     /// `opt(lparen ~>! annotatedElementSequence(node(param), comma) <~! rparen)`
     fn param_list<T: AstNode>(
         &mut self,
+        kind: SyntaxKind,
         param: fn(&mut Self) -> ParseResult<T>,
     ) -> ParseResult<Vec<T>> {
         self.scope(|p| {
             let params = p.opt(|p| {
-                p.enclosed(LeftParen, RightParen, |p| {
+                p.list(kind, LeftParen, RightParen, |p| {
                     p.annotated_element_sequence(param, Comma)
                 })
             })?;
@@ -816,12 +913,14 @@ impl<'a> Parser<'a> {
     }
 
     fn formal_param_list(&mut self) -> ParseResult<FormalParamList> {
-        self.scope(|p| p.param_list(P::formal_param))
+        self.scope(|p| p.param_list(FORMAL_PARAM_LIST, P::formal_param))
     }
 
     /// `lbracket ~>! exprNode <~! rbracket`
     fn index(&mut self) -> ParseResult<Expr> {
-        self.scope(|p| p.enclosed(LeftSquare, RightSquare, P::expr_node))
+        self.syntax_scope(INDEX_OR_SIZE, |p| {
+            p.enclosed(LeftSquare, RightSquare, P::expr_node)
+        })
     }
 
     fn module_member_node(&mut self) -> ParseResult<ModuleMember> {
@@ -872,7 +971,7 @@ impl<'a> Parser<'a> {
     }
 
     fn port_instance_identifier(&mut self) -> ParseResult<PortInstanceIdentifier> {
-        self.scope(|p| {
+        self.syntax_scope(PORT_INSTANCE_IDENTIFIER, |p| {
             let start = p.pos;
             let (interface_instance, port_name) = p.qualified_member()?;
             Ok(PortInstanceIdentifier {
@@ -886,14 +985,25 @@ impl<'a> Parser<'a> {
     /// `opt(dot) ~ qualIdentNodeList`. The node of an absolute identifier
     /// starts at its leading `.`.
     fn qual_ident(&mut self) -> ParseResult<QualIdent> {
-        self.scope(|p| {
+        self.syntax_scope(QUAL_IDENT, |p| {
             let dot = p.opt(|p| p.accept(Dot))?;
             let node_list = p.qual_ident_node_list()?;
+            p.dangling_dot();
             Ok(match dot {
                 Some(dot) => QualIdent::from_node_list_at(dot.span, node_list, true),
                 None => QualIdent::from_node_list(node_list, false),
             })
         })
+    }
+
+    /// For the lossless syntax tree, a dot that no name follows is part of
+    /// the qualified identifier or expression that it ends: the developer
+    /// tools complete the name there. The dot is not consumed, so the error
+    /// that follows is the one of the compiler tools.
+    fn dangling_dot(&mut self) {
+        if self.is_recording_syntax() && self.peek() == Dot {
+            self.claim_next();
+        }
     }
 
     /// `rep1sep(node(ident), dot)`
@@ -920,7 +1030,7 @@ impl<'a> Parser<'a> {
 
     /// `node(queueFull)`
     fn queue_full_node(&mut self) -> ParseResult<QueueFullSpecifier> {
-        self.scope(|p| {
+        self.syntax_scope(QUEUE_FULL, |p| {
             let start = p.pos;
             let kind = p.queue_full()?;
             Ok(QueueFullSpecifier {
@@ -947,14 +1057,14 @@ impl<'a> Parser<'a> {
     ///   opt(priority ~>! exprNode) ~! opt(node(queueFull))
     /// ```
     fn spec_command(&mut self) -> ParseResult<SpecCommand> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_COMMAND, |p| {
             let start = p.pos;
             let kind = alt!(p, p.input_port_kind(), p.failure("command kind expected"),)?;
             p.keyword(Command)?;
             let name = p.name()?;
             let params = p.formal_param_list().commit(p)?;
-            let opcode = p.opt_after_keyword(Opcode, P::expr_node).commit(p)?;
-            let priority = p.opt_after_keyword(Priority, P::expr_node).commit(p)?;
+            let opcode = p.opt_clause(OPCODE, Opcode, P::expr_node).commit(p)?;
+            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
             let queue_full = p.opt(P::queue_full_node).commit(p)?;
             Ok(SpecCommand {
                 node_id: p.node(start),
@@ -970,7 +1080,7 @@ impl<'a> Parser<'a> {
 
     /// `(instance | importToken) ~>! node(qualIdent)`
     fn spec_instance(&mut self) -> ParseResult<SpecInstance> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_INSTANCE, |p| {
             let start = p.pos;
             alt!(p, p.keyword(Instance), p.keyword(Import))?;
             let instance = p.qual_ident().commit(p)?;
@@ -990,7 +1100,7 @@ impl<'a> Parser<'a> {
                 p.keyword(Connections)?;
                 let name = p.name()?;
                 let connections = p
-                    .enclosed(LeftCurly, RightCurly, |p| {
+                    .list(CONNECTION_MEMBER_LIST, LeftCurly, RightCurly, |p| {
                         p.element_sequence(P::connection, Comma)
                     })
                     .commit(p)?;
@@ -1024,7 +1134,7 @@ impl<'a> Parser<'a> {
                 let source = p.qual_ident().commit(p)?;
                 let targets = p
                     .opt(|p| {
-                        p.enclosed(LeftCurly, RightCurly, |p| {
+                        p.list(PATTERN_TARGET_MEMBER_LIST, LeftCurly, RightCurly, |p| {
                             p.element_sequence(P::qual_ident, Comma)
                         })
                     })
@@ -1039,8 +1149,10 @@ impl<'a> Parser<'a> {
 
             alt!(
                 p,
-                direct_graph(p).map(TopologyMember::SpecDirectConnectionGraph),
-                pattern_graph(p).map(TopologyMember::SpecPatternConnectionGraph),
+                p.syntax(SPEC_CONNECTION_GRAPH_DIRECT, direct_graph)
+                    .map(TopologyMember::SpecDirectConnectionGraph),
+                p.syntax(SPEC_CONNECTION_GRAPH_PATTERN, pattern_graph)
+                    .map(TopologyMember::SpecPatternConnectionGraph),
                 p.failure("connection graph expected"),
             )
         })
@@ -1051,15 +1163,15 @@ impl<'a> Parser<'a> {
     ///   opt((default ~ priority) ~>! exprNode)
     /// ```
     fn spec_container(&mut self) -> ParseResult<SpecContainer> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_CONTAINER, |p| {
             let start = p.pos;
             p.keywords(Product, Container)?;
             let name = p.name().commit(p)?;
-            let id = p.opt_after_keyword(Id, P::expr_node).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
             let default_priority = p
                 .opt(|p| {
                     p.keywords(Default, Priority)?;
-                    p.expr_node().commit(p)
+                    p.syntax(DEFAULT_PRIORITY, P::expr_node).commit(p)
                 })
                 .commit(p)?;
             Ok(SpecContainer {
@@ -1076,7 +1188,7 @@ impl<'a> Parser<'a> {
     ///   opt(id ~>! exprNode) ~! (format ~>! node(literalString)) ~! opt(node(throttleClause))
     /// ```
     fn spec_event(&mut self) -> ParseResult<SpecEvent> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_EVENT, |p| {
             fn severity_level(p: &mut P) -> ParseResult<EventSeverity> {
                 use EventSeverity::*;
                 alt!(
@@ -1094,14 +1206,16 @@ impl<'a> Parser<'a> {
 
             /// `(throttle ~>! exprNode) ~! opt(every ~>! exprNode)`
             fn throttle_clause(p: &mut P) -> ParseResult<EventThrottle> {
-                let start = p.pos;
-                p.keyword(Throttle)?;
-                let count = p.expr_node().commit(p)?;
-                let every = p.opt_after_keyword(Every, P::expr_node).commit(p)?;
-                Ok(EventThrottle {
-                    node_id: p.node(start),
-                    count,
-                    every,
+                p.syntax(EVENT_THROTTLE, |p| {
+                    let start = p.pos;
+                    p.keyword(Throttle)?;
+                    let count = p.expr_node().commit(p)?;
+                    let every = p.opt_clause(EVERY, Every, P::expr_node).commit(p)?;
+                    Ok(EventThrottle {
+                        node_id: p.node(start),
+                        count,
+                        every,
+                    })
                 })
             }
 
@@ -1110,14 +1224,14 @@ impl<'a> Parser<'a> {
             let name = p.name()?;
             let params = p.formal_param_list().commit(p)?;
             let severity = p
-                .group(|p| {
+                .syntax_scope(EVENT_SEVERITY, |p| {
                     p.keyword(Severity)?;
                     severity_level(p).commit(p)
                 })
                 .commit(p)?;
-            let id = p.opt_after_keyword(Id, P::expr_node).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
             let format = p
-                .group(|p| {
+                .syntax_scope(FORMAT, |p| {
                     p.keyword(Format)?;
                     p.literal_string().commit(p)
                 })
@@ -1137,7 +1251,7 @@ impl<'a> Parser<'a> {
 
     /// `include ~>! node(literalString)`
     fn spec_include(&mut self) -> ParseResult<SpecInclude> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_INCLUDE, |p| {
             let start = p.pos;
             p.keyword(Include)?;
             let file = p.literal_string().commit(p)?;
@@ -1150,7 +1264,7 @@ impl<'a> Parser<'a> {
 
     /// `(phase ~>! exprNode) ~! literalString`
     fn spec_init(&mut self) -> ParseResult<SpecInit> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_INIT, |p| {
             let start = p.pos;
             p.keyword(Phase)?;
             let phase = p.expr_node().commit(p)?;
@@ -1165,7 +1279,7 @@ impl<'a> Parser<'a> {
 
     /// `initial ~> node(transitionExpr)`
     fn spec_initial_transition(&mut self) -> ParseResult<SpecInitialTransition> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_INITIAL_TRANSITION, |p| {
             let start = p.pos;
             p.keyword(Initial)?;
             let transition = p.transition_expr()?;
@@ -1178,7 +1292,7 @@ impl<'a> Parser<'a> {
 
     /// `entry ~> doExpr`
     fn spec_state_entry(&mut self) -> ParseResult<SpecStateEntry> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_STATE_ENTRY, |p| {
             let start = p.pos;
             p.keyword(Entry)?;
             let actions = p.do_expr()?;
@@ -1191,7 +1305,7 @@ impl<'a> Parser<'a> {
 
     /// `exit ~> doExpr`
     fn spec_state_exit(&mut self) -> ParseResult<SpecStateExit> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_STATE_EXIT, |p| {
             let start = p.pos;
             p.keyword(Exit)?;
             let actions = p.do_expr()?;
@@ -1207,14 +1321,14 @@ impl<'a> Parser<'a> {
     ///   opt(queueFull)
     /// ```
     fn spec_internal_port(&mut self) -> ParseResult<SpecInternalPort> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_PORT_INSTANCE_INTERNAL, |p| {
             let start = p.pos;
             p.keyword(Internal)?;
             p.keyword(Port).commit(p)?;
             let name = p.name().commit(p)?;
             let params = p.formal_param_list().commit(p)?;
-            let priority = p.opt_after_keyword(Priority, P::expr_node).commit(p)?;
-            let queue_full = p.opt(P::queue_full).commit(p)?;
+            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
+            let queue_full = p.opt(|p| p.syntax(QUEUE_FULL, P::queue_full)).commit(p)?;
             Ok(SpecInternalPort {
                 node_id: p.node(start),
                 name,
@@ -1227,7 +1341,7 @@ impl<'a> Parser<'a> {
 
     /// `(locate ~>! isDictAndKind) ~! node(qualIdent) ~! (at ~>! node(literalString))`
     fn spec_loc(&mut self) -> ParseResult<SpecLoc> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_LOC, |p| {
             fn maybe_dict_kind(p: &mut P) -> ParseResult<SpecLocKind> {
                 alt!(
                     p,
@@ -1294,13 +1408,17 @@ impl<'a> Parser<'a> {
     ///   opt(set ~! opcode ~>! exprNode) ~! opt(save ~! opcode ~>! exprNode)
     /// ```
     fn spec_param(&mut self) -> ParseResult<SpecParam> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_PARAM, |p| {
             /// `opt(first ~! opcode ~>! exprNode)`
-            fn opt_opcode(p: &mut P, first: KeywordKind) -> ParseResult<Option<Expr>> {
+            fn opt_opcode(
+                p: &mut P,
+                kind: SyntaxKind,
+                first: KeywordKind,
+            ) -> ParseResult<Option<Expr>> {
                 p.opt(|p| {
                     p.keyword(first)?;
                     p.keyword(Opcode).commit(p)?;
-                    p.expr_node().commit(p)
+                    p.syntax(kind, P::expr_node).commit(p)
                 })
             }
 
@@ -1308,10 +1426,10 @@ impl<'a> Parser<'a> {
             let external = p.opt(|p| p.keyword(External))?;
             let name = p.name_after(Param)?;
             let type_name = p.after(Colon, P::type_name)?;
-            let default = p.opt_after_keyword(Default, P::expr_node).commit(p)?;
-            let id = p.opt_after_keyword(Id, P::expr_node).commit(p)?;
-            let set_opcode = opt_opcode(p, Set).commit(p)?;
-            let save_opcode = opt_opcode(p, Save).commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
+            let set_opcode = opt_opcode(p, SET_OPCODE, Set).commit(p)?;
+            let save_opcode = opt_opcode(p, SAVE_OPCODE, Save).commit(p)?;
             Ok(SpecParam {
                 node_id: p.node(start),
                 name,
@@ -1381,7 +1499,7 @@ impl<'a> Parser<'a> {
                 let name = p.name_after(Port).commit(p)?;
                 let size = p.after(Colon, |p| p.opt(P::index)).commit(p)?;
                 let port = instance_type(p).commit(p)?;
-                let priority = p.opt_after_keyword(Priority, P::expr_node).commit(p)?;
+                let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
                 let queue_full = p.opt(P::queue_full_node).commit(p)?;
                 Ok(SpecGeneralPortInstance {
                     node_id: p.node(start),
@@ -1403,7 +1521,7 @@ impl<'a> Parser<'a> {
                 let input_kind = p.opt(P::input_port_kind)?;
                 let kind = special_kind(p)?;
                 let name = p.name_after(Port)?;
-                let priority = p.opt_after_keyword(Priority, P::expr_node).commit(p)?;
+                let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
                 let queue_full = p.opt(P::queue_full_node).commit(p)?;
                 Ok(SpecSpecialPortInstance {
                     node_id: p.node(start),
@@ -1417,22 +1535,24 @@ impl<'a> Parser<'a> {
 
             alt!(
                 p,
-                general(p).map(SpecPortInstance::General),
-                special(p).map(SpecPortInstance::Special),
+                p.syntax(SPEC_PORT_INSTANCE_GENERAL, general)
+                    .map(SpecPortInstance::General),
+                p.syntax(SPEC_PORT_INSTANCE_SPECIAL, special)
+                    .map(SpecPortInstance::Special),
             )
         })
     }
 
     /// `fppMatch ~>! node(ident) ~! (fppWith ~>! node(ident))`
     fn spec_port_matching(&mut self) -> ParseResult<SpecPortMatching> {
-        self.scope(|p| {
+        self.syntax_scope(MATCH_KW, |p| {
             let start = p.pos;
             p.keyword(Match)?;
-            let port1 = p.ident().commit(p)?;
+            let port1 = p.syntax(NAME_REF, P::ident).commit(p)?;
             let port2 = p
                 .group(|p| {
                     p.keyword(With)?;
-                    p.ident().commit(p)
+                    p.syntax(NAME_REF, P::ident).commit(p)
                 })
                 .commit(p)?;
             Ok(SpecPortMatching {
@@ -1448,13 +1568,13 @@ impl<'a> Parser<'a> {
     ///   opt(id ~>! exprNode)
     /// ```
     fn spec_record(&mut self) -> ParseResult<SpecRecord> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_RECORD, |p| {
             let start = p.pos;
             p.keywords(Product, Record)?;
             let name = p.name().commit(p)?;
             let record_type = p.after(Colon, P::type_name).commit(p)?;
             let array = p.opt(|p| p.keyword(Array)).commit(p)?;
-            let id = p.opt_after_keyword(Id, P::expr_node).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
             Ok(SpecRecord {
                 node_id: p.node(start),
                 name,
@@ -1470,13 +1590,13 @@ impl<'a> Parser<'a> {
     ///   opt(priority ~>! exprNode) ~! opt(queueFull)
     /// ```
     fn spec_state_machine_instance(&mut self) -> ParseResult<SpecStateMachineInstance> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_STATE_MACHINE_INSTANCE, |p| {
             let start = p.pos;
             p.keywords(State, Machine)?;
             let name = p.name_after(Instance)?;
             let state_machine = p.after(Colon, P::qual_ident).commit(p)?;
-            let priority = p.opt_after_keyword(Priority, P::expr_node).commit(p)?;
-            let queue_full = p.opt(P::queue_full).commit(p)?;
+            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
+            let queue_full = p.opt(|p| p.syntax(QUEUE_FULL, P::queue_full)).commit(p)?;
             Ok(SpecStateMachineInstance {
                 node_id: p.node(start),
                 name,
@@ -1493,7 +1613,7 @@ impl<'a> Parser<'a> {
     ///   limitSequence(low) ~! limitSequence(high)
     /// ```
     fn spec_tlm_channel(&mut self) -> ParseResult<SpecTlmChannel> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_TELEMETRY, |p| {
             fn update_setting(p: &mut P) -> ParseResult<TlmChannelUpdate> {
                 alt!(
                     p,
@@ -1528,14 +1648,21 @@ impl<'a> Parser<'a> {
                 })
             }
 
+            /// A limit: a node of the lossless syntax tree
+            fn limit_node(p: &mut P) -> ParseResult<TlmChannelLimit> {
+                p.syntax(LIMIT, limit)
+            }
+
             /// `opt(first ~! lbrace ~>! elementSequence(limit, comma) <~! rbrace)`
             fn limit_sequence(p: &mut P, first: KeywordKind) -> ParseResult<Vec<TlmChannelLimit>> {
                 let limits = p.opt(|p| {
                     p.keyword(first)?;
-                    p.accept(LeftCurly).commit(p)?;
-                    let limits = p.element_sequence(limit, Comma).commit(p)?;
-                    p.accept(RightCurly).commit(p)?;
-                    Ok(limits)
+                    p.syntax(LIMIT_SEQUENCE, |p| {
+                        p.accept(LeftCurly).commit(p)?;
+                        let limits = p.element_sequence(limit_node, Comma).commit(p)?;
+                        p.accept(RightCurly).commit(p)?;
+                        Ok(limits)
+                    })
                 })?;
                 Ok(limits.unwrap_or_default())
             }
@@ -1544,9 +1671,9 @@ impl<'a> Parser<'a> {
             p.keyword(Telemetry)?;
             let name = p.name()?;
             let type_name = p.after(Colon, P::type_name).commit(p)?;
-            let id = p.opt_after_keyword(Id, P::expr_node).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
             let update = p.opt_after_keyword(Update, update_setting).commit(p)?;
-            let format = p.opt_after_keyword(Format, P::literal_string).commit(p)?;
+            let format = p.opt_clause(FORMAT, Format, P::literal_string).commit(p)?;
             let low = limit_sequence(p, Low).commit(p)?;
             let high = limit_sequence(p, High).commit(p)?;
             Ok(SpecTlmChannel {
@@ -1567,18 +1694,23 @@ impl<'a> Parser<'a> {
     ///   (lbrace ~>! tlmPacketMembers <~! rbrace)
     /// ```
     fn spec_tlm_packet(&mut self) -> ParseResult<SpecTlmPacket> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_TLM_PACKET, |p| {
             let start = p.pos;
             let name = p.name_after(Packet)?;
-            let id = p.opt_after_keyword(Id, P::expr_node).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
             let group = p
-                .group(|p| {
+                .syntax_scope(GROUP, |p| {
                     p.keyword(Group)?;
                     p.expr_node().commit(p)
                 })
                 .commit(p)?;
             let members = p
-                .enclosed(LeftCurly, RightCurly, P::tlm_packet_members_production)
+                .list(
+                    TLM_PACKET_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::tlm_packet_members_production,
+                )
                 .commit(p)?;
             Ok(SpecTlmPacket {
                 node_id: p.node(start),
@@ -1592,7 +1724,7 @@ impl<'a> Parser<'a> {
 
     /// `port ~>! ident ~! (equals ~>! node(portInstanceIdentifier))`
     fn spec_top_port(&mut self) -> ParseResult<SpecTopPort> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_TOP_PORT, |p| {
             let start = p.pos;
             let name = p.name_after(Port)?;
             let underlying_port = p.after(Equals, P::port_instance_identifier).commit(p)?;
@@ -1606,7 +1738,7 @@ impl<'a> Parser<'a> {
 
     /// `importToken ~>! node(qualIdent)`
     fn spec_import(&mut self) -> ParseResult<SpecInterfaceImport> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_INTERFACE_IMPORT, |p| {
             let start = p.pos;
             p.keyword(Import)?;
             let interface = p.qual_ident().commit(p)?;
@@ -1619,14 +1751,14 @@ impl<'a> Parser<'a> {
 
     /// `(on ~> node(ident)) ~! opt(ifToken ~> node(ident)) ~ transitionOrDo`
     fn spec_state_transition(&mut self) -> ParseResult<SpecStateTransition> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_STATE_TRANSITION, |p| {
             let start = p.pos;
             p.keyword(On)?;
             let signal = p.ident()?;
             let guard = p
                 .opt(|p| {
                     p.keyword(If)?;
-                    p.ident()
+                    p.syntax(NAME_REF, P::ident)
                 })
                 .commit(p)?;
             // The `~` after a `~!` commits too
@@ -1695,12 +1827,12 @@ impl<'a> Parser<'a> {
     ///   opt(format ~>! node(literalString))
     /// ```
     fn struct_type_member(&mut self) -> ParseResult<StructTypeMember> {
-        self.scope(|p| {
+        self.syntax_scope(STRUCT_MEMBER, |p| {
             let start = p.pos;
             let name = p.name()?;
             let size = p.after(Colon, |p| p.opt(P::index)).commit(p)?;
             let type_name = p.type_name().commit(p)?;
-            let format = p.opt_after_keyword(Format, P::literal_string).commit(p)?;
+            let format = p.opt_clause(FORMAT, Format, P::literal_string).commit(p)?;
             Ok(StructTypeMember {
                 node_id: p.node(start),
                 name,
@@ -1712,7 +1844,7 @@ impl<'a> Parser<'a> {
     }
 
     fn tlm_channel_identifier(&mut self) -> ParseResult<TlmChannelIdentifier> {
-        self.scope(|p| {
+        self.syntax_scope(TLM_CHANNEL_IDENTIFIER, |p| {
             let start = p.pos;
             let (component_instance, channel_name) = p.qualified_member()?;
             Ok(TlmChannelIdentifier {
@@ -1777,7 +1909,7 @@ impl<'a> Parser<'a> {
 
     /// `opt(doExpr) ~ (enter ~> node(qualIdent))`
     fn transition_expr(&mut self) -> ParseResult<TransitionExpr> {
-        self.scope(|p| {
+        self.syntax_scope(TRANSITION_EXPR, |p| {
             let start = p.pos;
             let actions = p.opt(P::do_expr)?;
             p.keyword(Enter)?;
@@ -1802,7 +1934,7 @@ impl<'a> Parser<'a> {
     }
 
     fn type_name(&mut self) -> ParseResult<TypeName> {
-        self.scope(|p| {
+        self.syntax_scope(TYPE_NAME, |p| {
             /// `string ~> opt(size ~>! exprNode)`
             fn string(p: &mut P) -> ParseResult<TypeNameKind> {
                 p.keyword(String_)?;
@@ -1852,7 +1984,7 @@ impl<'a> Parser<'a> {
     }
 
     fn template_param(&mut self) -> ParseResult<TemplateParam> {
-        self.scope(|p| {
+        self.syntax_scope(TEMPLATE_PARAM, |p| {
             /// `(constant ~>! ident) ~! (colon ~>! node(typeName))`
             fn param_constant(p: &mut P) -> ParseResult<TemplateParamConstant> {
                 let start = p.pos;
@@ -1902,13 +2034,20 @@ impl<'a> Parser<'a> {
     ///   (lbrace ~>! moduleMembers <~! rbrace)
     /// ```
     fn def_module_template(&mut self) -> ParseResult<DefModuleTemplate> {
-        self.scope(|p| {
+        self.syntax_scope(DEF_MODULE_TEMPLATE, |p| {
             let start = p.pos;
             p.keywords(Module, Template)?;
             let name = p.name().commit(p)?;
-            let params = p.param_list(P::template_param).commit(p)?;
+            let params = p
+                .param_list(TEMPLATE_PARAM_LIST, P::template_param)
+                .commit(p)?;
             let members = p
-                .enclosed(LeftCurly, RightCurly, P::module_members_production)
+                .list(
+                    MODULE_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::module_members_production,
+                )
                 .commit(p)?;
             Ok(DefModuleTemplate {
                 node_id: p.node(start),
@@ -1920,7 +2059,7 @@ impl<'a> Parser<'a> {
     }
 
     fn template_arg(&mut self) -> ParseResult<TemplateArg> {
-        self.scope(|p| {
+        self.syntax_scope(TEMPLATE_ARG, |p| {
             let start = p.pos;
             let kind = alt!(
                 p,
@@ -1943,7 +2082,7 @@ impl<'a> Parser<'a> {
     fn template_arg_list(&mut self) -> ParseResult<TemplateArgList> {
         self.scope(|p| {
             let args = p.opt(|p| {
-                p.enclosed(LeftParen, RightParen, |p| {
+                p.list(TEMPLATE_ARG_LIST, LeftParen, RightParen, |p| {
                     p.element_sequence(P::template_arg, Comma)
                 })
             })?;
@@ -1956,13 +2095,20 @@ impl<'a> Parser<'a> {
     ///   opt(lbrace ~>! moduleMembers <~! rbrace)
     /// ```
     fn spec_template_expand(&mut self) -> ParseResult<SpecTemplateExpand> {
-        self.scope(|p| {
+        self.syntax_scope(SPEC_TEMPLATE_EXPAND, |p| {
             let start = p.pos;
             p.keyword(Expand)?;
             let template = p.qual_ident().commit(p)?;
             let args = p.template_arg_list().commit(p)?;
             let members = p
-                .opt(|p| p.enclosed(LeftCurly, RightCurly, P::module_members_production))
+                .opt(|p| {
+                    p.list(
+                        MODULE_MEMBER_LIST,
+                        LeftCurly,
+                        RightCurly,
+                        P::module_members_production,
+                    )
+                })
                 .commit(p)?;
             Ok(SpecTemplateExpand {
                 node_id: p.node(start),
@@ -2018,6 +2164,27 @@ impl<'a> Parser<'a> {
         self.opt_after(Keyword(first), p)
     }
 
+    /// `opt(first ~>! p)`, for a keyword: a node of the lossless syntax tree
+    fn opt_clause<T>(
+        &mut self,
+        kind: SyntaxKind,
+        first: KeywordKind,
+        p: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<Option<T>> {
+        self.opt(|parser| parser.syntax(kind, |parser| parser.after(Keyword(first), p)))
+    }
+
+    /// [`Parser::enclosed`]: a node of the lossless syntax tree
+    fn list<T>(
+        &mut self,
+        kind: SyntaxKind,
+        open: TokenKind,
+        close: TokenKind,
+        p: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        self.syntax(kind, |parser| parser.enclosed(open, close, p))
+    }
+
     /// `first ~>! ident`: the name of a definition after its keyword
     fn name_after(&mut self, first: KeywordKind) -> ParseResult<Name> {
         self.scope(|p| p.after_keyword(first, P::name))
@@ -2045,7 +2212,7 @@ impl<'a> Parser<'a> {
 
     /// `ident`, as the name of a definition
     fn name(&mut self) -> ParseResult<Name> {
-        self.scope(|p| {
+        self.syntax_scope(NAME, |p| {
             let start = p.pos;
             let data = p.accept(Identifier)?.str().to_string();
             Ok(Name {

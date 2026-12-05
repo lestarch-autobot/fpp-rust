@@ -32,34 +32,46 @@ of these crates to change its behavior for one consumer.
                   (editors/)                          fpp (the tools)
 ```
 
-`fpp_lsp_parser` is the one exception inherited from fpp-tools: a second
-parser, on top of the shared `fpp_lexer`. It exists because the formatter and
-the editor features need what the compiler parser by design does not keep or
-do: a lossless tree (every comment, blank and line continuation in place), and
-a tree for the rest of a file after a syntax error, where the compiler parser
-reports the first error as the reference does and stops. Everything semantic
-in the language server (diagnostics, hover, definitions, references,
-completion candidates) comes from `fpp_parser` and `fpp_analysis`; the lossless
-tree is used for formatting, semantic tokens, document links and the syntactic
-context of the cursor.
+There is one parser, `fpp_parser`. The formatter and the editor features need
+what the compiler tools do not: a lossless tree (every comment, blank and line
+continuation in place), and a tree for the rest of a file after a syntax
+error. The parser provides both from the one grammar
+(`fpp_parser/src/parser/grammar.rs`):
 
-Two parsers of one language can drift apart, so their agreement is tested, not
-assumed (`fpp_lsp_parser/tests`):
+- `fpp_parser::parse_syntax` runs the same grammar functions with two
+  switches on: recording (each grammar function that makes a node of the
+  lossless tree is wrapped in `Parser::syntax`, which notes where the node
+  opens and closes) and recovery (after an error the parser reports it, skips
+  to the next element and goes on). The kinds of node are
+  `fpp_parser::SyntaxKind`.
+- `fpp_parser::parse`, which the compiler tools call, has both switches off:
+  no event is recorded, the first error ends the parse as in the reference,
+  and the AST, its node numbering and the error text are what they were
+  before the switches existed. The conformance suites and
+  `scripts/differential-node-ids.py` hold that.
+- `fpp_lsp_parser` holds no grammar. It turns the recorded events and the
+  tokens of `fpp_lexer` (with the comments and blanks the parser never sees)
+  into a Rowan tree (`src/shared.rs`) and offers the typed view of that tree
+  to `fpp_format` and `fpp_lsp_server`.
 
-- `corpus_parity.rs`: on every `.fpp` file of the reference checkout and of
-  F Prime, and on ten random edits of each (about 14,000 texts, two thirds of
-  them invalid), both parsers agree on whether the text has a syntax error
-  and, if it has none, build the same expression trees: the same kind of node
-  over the same source range, which fixes precedence and associativity.
-- `tree_parity.rs`: the same comparison on every kind of expression and pair
-  of operators, without a checkout.
-- `nesting.rs`: both give up at the same nesting depth.
-  The lossless parser alone limits a chain of operators (`a.b.c...`,
-  `1 + 2 + 3...`) to 1024: the work on its tree grows with the square of the
-  depth. STATUS.md, "Deep nesting", has the measurements.
+Everything semantic in the language server (diagnostics, hover, definitions,
+references, completion candidates) comes from the AST and `fpp_analysis`; the
+lossless tree is used for formatting, semantic tokens, document links and the
+syntactic context of the cursor.
 
-After a syntax error the trees are not compared: recovery exists only in the
-lossless parser, and no compiler output depends on it.
+Tests of the lossless tree (`fpp_lsp_parser/tests`):
+
+- `corpus.rs`: on every `.fpp` file of the reference checkout, the
+  supplemental tests and F Prime, and on ten random edits of each (about
+  40,000 texts, two thirds of them invalid), the text of the tree is the
+  text parsed, the tree has an error exactly when the compiler tools report
+  a syntax error, and its first error is that error, message and place.
+- `integration.rs`: the trees of the reference syntax tests, as text.
+- `nesting.rs`: nesting deeper than the limit of the parser is an error, not
+  a stack overflow. With recording on, a chain of operators (`a.b.c...`,
+  `1 + 2 + 3...`) is limited to 1024, because the depth of the tree is the
+  length of the chain; the compiler tools have no such limit. STATUS.md,
+  "Deep nesting", has the measurements.
 
 ## The pipeline
 
@@ -92,7 +104,7 @@ a run (`fpp_core::run`).
 | `fpp_analysis` | Analysis data structure, analyzers, check passes, semantic model, dependencies | fpp-tools |
 | `fpp_errors` | Rich (snippet) diagnostic rendering for the developer tools | fpp-tools |
 | `fpp_fs`, `fpp_util`, `fpp_macros` | File reading for includes, helpers, derive macros | fpp-tools |
-| `fpp_lsp_parser`, `fpp_format`, `fpp_query`, `fpp_diagram`, `fpp_lsp_server`, `fpp_python*`, `editors/` | Developer tools: lossless parser, formatter, query, diagrams, language server, Python bindings, editor plugins | fpp-tools |
+| `fpp_lsp_parser`, `fpp_format`, `fpp_query`, `fpp_diagram`, `fpp_lsp_server`, `fpp_python*`, `editors/` | Developer tools: lossless syntax tree, formatter, query, diagrams, language server, Python bindings, editor plugins | fpp-tools |
 | `fpp_scala` | Scala compatibility: the hash codes of the Scala runtime (MurmurHash3 products, strings, lists, options, big integers, doubles) and the iteration order of its immutable sets and maps (`Set1`..`Set4`, CHAMP tries). `fpp_ast::scala_hash` and `fpp_analysis::semantics::scala_hash` hash the syntax tree and the semantic objects with it; a site that iterates such a collection in the reference cites the Scala site, and [docs/SCALA-COLLECTIONS.md](docs/SCALA-COLLECTIONS.md) lists every such site of the reference with its handling. | new |
 | `fpp_codegen` | Shared code-generation infrastructure: `Line`, indentation, line utilities | new |
 | `fpp_fpp_writer` | AST dump (`ast_writer`), FPP source writer (`fpp_writer`), location-specifier writer | new |

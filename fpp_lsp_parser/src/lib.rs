@@ -1,34 +1,24 @@
-mod event;
-mod grammar;
-mod input;
 mod lexed_str;
 mod output;
-mod parser;
-mod ptr;
+mod shared;
 mod shortcuts;
-mod syntax;
 mod syntax_error;
 mod syntax_node;
-mod token_set;
-mod token_text;
 mod visitor;
 
-pub use input::*;
+pub use fpp_parser::SyntaxKind;
 pub use lexed_str::*;
 pub use output::*;
 pub use shortcuts::*;
 use std::sync::Arc;
-pub use syntax::*;
 pub use visitor::*;
 
 pub use crate::{
-    ptr::{AstPtr, SyntaxNodePtr},
     syntax_error::SyntaxError,
     syntax_node::{
         FppLanguage, PreorderWithTokens, SyntaxElement, SyntaxElementChildren, SyntaxNode,
         SyntaxNodeChildren, SyntaxToken, SyntaxTreeBuilder,
     },
-    token_text::TokenText,
 };
 
 /// Parse the whole of the input as a given syntactic construct.
@@ -75,22 +65,6 @@ impl TopEntryPoint {
             _ => None,
         }
     }
-
-    pub fn parse(&self, input: &Input) -> Output {
-        let entry_point: fn(&'_ mut parser::Parser<'_>) = match self {
-            TopEntryPoint::Module => grammar::entry::module_entry,
-            TopEntryPoint::Component => grammar::entry::component_entry,
-            TopEntryPoint::Topology => grammar::entry::topology_entry,
-            TopEntryPoint::TlmPacket => grammar::entry::tlm_packet_entry,
-            TopEntryPoint::TlmPacketSet => grammar::entry::tlm_packet_set_entry,
-            TopEntryPoint::StateMachine => grammar::entry::state_machine_entry,
-            TopEntryPoint::State => grammar::entry::state_entry,
-        };
-        let mut p = parser::Parser::new(input);
-        entry_point(&mut p);
-        let events = p.finish();
-        event::process(events)
-    }
 }
 
 pub use rowan::{
@@ -98,48 +72,15 @@ pub use rowan::{
     api::Preorder,
 };
 
-pub(crate) fn parse_text(text: &str, entry: TopEntryPoint) -> (GreenNode, Vec<SyntaxError>) {
-    let lexed = LexedStr::new(text);
-    let parser_input = lexed.to_input();
-    let parser_output = entry.parse(&parser_input);
-    let (node, errors, _eof) = build_tree(lexed, parser_output);
-    (node, errors)
-}
-
-pub(crate) fn build_tree(
-    lexed: LexedStr<'_>,
-    parser_output: Output,
-) -> (GreenNode, Vec<SyntaxError>, bool) {
+/// The tree of `lexed` with the nodes of `parser_output`
+pub(crate) fn build_tree(lexed: LexedStr<'_>, parser_output: Output) -> GreenNode {
     let mut builder = SyntaxTreeBuilder::default();
-
-    let is_eof = lexed.intersperse_trivia(&parser_output, &mut |step| match step {
+    lexed.intersperse_trivia(&parser_output, &mut |step| match step {
         StrStep::Token { kind, text } => builder.token(kind, text),
         StrStep::Enter { kind } => builder.start_node(kind),
         StrStep::Exit => builder.finish_node(),
-        StrStep::Error { msg, pos } => builder.error(msg.to_owned(), pos.try_into().unwrap()),
-        StrStep::Expected { kind, start, end } => builder.expected(
-            kind,
-            TextRange::new(start.try_into().unwrap(), end.try_into().unwrap()),
-        ),
     });
-
-    // The lexer errors come first: the Scala parser reports them before it
-    // parses anything.
-    let (node, parse_errors) = builder.finish_raw();
-    let mut errors: Vec<SyntaxError> = lexed
-        .errors()
-        .map(|(i, err)| {
-            let text_range = lexed.text_range(i);
-            let text_range = TextRange::new(
-                text_range.start.try_into().unwrap(),
-                text_range.end.try_into().unwrap(),
-            );
-            SyntaxError::new(err, text_range)
-        })
-        .collect();
-    errors.extend(parse_errors);
-
-    (node, errors, is_eof)
+    builder.finish()
 }
 
 /// `Parse` is the result of the parsing: a syntax tree and a collection of
@@ -151,15 +92,6 @@ pub(crate) fn build_tree(
 pub struct Parse {
     green: GreenNode,
     errors: Option<Arc<[SyntaxError]>>,
-}
-
-impl Clone for Parse {
-    fn clone(&self) -> Parse {
-        Parse {
-            green: self.green.clone(),
-            errors: self.errors.clone(),
-        }
-    }
 }
 
 impl Parse {
@@ -188,24 +120,6 @@ impl Parse {
 }
 
 impl Parse {
-    /// Converts this parse result into a parse result for an untyped syntax tree.
-    pub fn to_syntax(self) -> Parse {
-        Parse {
-            green: self.green,
-            errors: self.errors,
-        }
-    }
-
-    /// Converts from `Parse<T>` to [`Result<T, Vec<SyntaxError>>`].
-    pub fn ok(self) -> Result<SyntaxNode, Vec<SyntaxError>> {
-        match self.errors() {
-            errors if !errors.is_empty() => Err(errors),
-            _ => Ok(self.syntax_node()),
-        }
-    }
-}
-
-impl Parse {
     /// The tree, one node or token per line, followed by the errors.
     pub fn debug_dump(&self) -> String {
         let mut dump = Vec::new();
@@ -224,7 +138,9 @@ impl Parse {
     }
 }
 
+/// Parse `text` with the parser of the compiler tools, [`fpp_parser`], and
+/// make the lossless syntax tree of what it parsed.
 pub fn parse(text: &str, entry: TopEntryPoint) -> Parse {
-    let (green, errors) = parse_text(text, entry);
+    let (green, errors) = shared::parse_text(text, entry);
     Parse::new(green, errors)
 }
