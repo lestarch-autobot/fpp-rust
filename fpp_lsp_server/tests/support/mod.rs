@@ -109,6 +109,12 @@ impl Client {
 
     /// Start the server on `workspace` and wait until it has indexed it.
     pub fn start(workspace: &Workspace) -> Client {
+        Client::start_with(workspace, json!({}))
+    }
+
+    /// Start the server on `workspace` for a client with `capabilities`, and
+    /// wait until it has indexed the workspace.
+    pub fn start_with(workspace: &Workspace, capabilities: Value) -> Client {
         let mut client = Client::spawn();
         let root = workspace.root_uri();
         let result = client.request(
@@ -117,7 +123,7 @@ impl Client {
                 "processId": null,
                 "rootUri": root,
                 "workspaceFolders": [{"uri": root, "name": "test"}],
-                "capabilities": {},
+                "capabilities": capabilities,
             }),
         );
         assert!(

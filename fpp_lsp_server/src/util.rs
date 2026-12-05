@@ -117,8 +117,9 @@ pub fn nodes_at_offset<'a>(
 }
 
 /// The byte offset of `position` in `document`, or `None` if the document is
-/// not open or the position is outside of it (a client may send a position of
-/// a text it has since replaced).
+/// not open or the line is outside of it (a client may send a position of a
+/// text it has since replaced). The column is in the encoding negotiated with
+/// the client; a column past the end of the line is the end of the line.
 pub fn position_to_offset(
     state: &GlobalState,
     document: &Uri,
@@ -147,43 +148,18 @@ pub(crate) fn symbol_at_position<'a>(
 }
 
 fn node_to_range(state: &GlobalState, node: fpp_core::Node) -> Range {
-    let span = state.context.span_get(&state.context.node_get_span(&node));
-    let file = span.file.upgrade().unwrap();
-
-    let start = file.position(span.start);
-    let end = file.position(span.start + span.length);
-
-    Range {
-        start: Position {
-            line: start.line(),
-            character: start.column(),
-        },
-        end: Position {
-            line: end.line(),
-            character: end.column(),
-        },
-    }
+    node_to_location(state, node).range
 }
 
 pub fn node_to_location(state: &GlobalState, node: fpp_core::Node) -> Location {
     let span = state.context.span_get(&state.context.node_get_span(&node));
     let file = span.file.upgrade().unwrap();
-
-    let start = file.position(span.start);
-    let end = file.position(span.start + span.length);
+    let encoding = state.capabilities.negotiated_encoding();
+    let end = span.start + span.length;
 
     Location {
         uri: Uri::from_str(&file.uri).unwrap(),
-        range: Range {
-            start: Position {
-                line: start.line(),
-                character: start.column(),
-            },
-            end: Position {
-                line: end.line(),
-                character: end.column(),
-            },
-        },
+        range: crate::lsp::utils::range(&file.lines, encoding, span.start.into(), end.into()),
     }
 }
 

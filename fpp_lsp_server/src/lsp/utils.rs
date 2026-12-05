@@ -37,6 +37,42 @@ pub(crate) fn offset(
     Ok(line_range.start() + col)
 }
 
+/// The column of `line_col` as the client counts it: in bytes, or in the code
+/// units of the negotiated wide encoding (UTF-16 unless the client asks for
+/// another one).
+pub(crate) fn column(line_index: &LineIndex, enc: PositionEncoding, line_col: LineCol) -> u32 {
+    match enc {
+        PositionEncoding::Utf8 => line_col.col,
+        PositionEncoding::Wide(enc) => line_index
+            .to_wide(enc, line_col)
+            .map_or(line_col.col, |wide| wide.col),
+    }
+}
+
+/// The position of the byte `offset`, in the encoding of the client.
+pub(crate) fn position(
+    line_index: &LineIndex,
+    enc: PositionEncoding,
+    offset: TextSize,
+) -> lsp_types::Position {
+    let line_col = line_index.line_col(offset);
+    lsp_types::Position::new(line_col.line, column(line_index, enc, line_col))
+}
+
+/// The range of the bytes from `start` to `end`, in the encoding of the client.
+/// Every range the server sends goes through here.
+pub(crate) fn range(
+    line_index: &LineIndex,
+    enc: PositionEncoding,
+    start: TextSize,
+    end: TextSize,
+) -> lsp_types::Range {
+    lsp_types::Range::new(
+        position(line_index, enc, start),
+        position(line_index, enc, end),
+    )
+}
+
 /// The byte range of `range` in `text`, for an edit. Unlike a request, an edit
 /// cannot be refused: the client has already applied it, and dropping it would
 /// leave the server with another text than the editor. So every range maps to

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::global_state::GlobalState;
+use crate::lsp::{capabilities::PositionEncoding, utils};
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::Symbol;
 use fpp_analysis::semantics::state_machine::StateMachineSymbol;
@@ -120,16 +121,18 @@ impl SemanticTokenKind {
 pub(crate) struct SemanticTokensState {
     analysis: Arc<Analysis>,
     lines: LineIndex,
+    encoding: PositionEncoding,
     raw: Vec<(TextRange, SemanticTokenKind)>,
 }
 
 static TOKEN_RESULT_COUNTER: AtomicU32 = AtomicU32::new(1);
 
 impl SemanticTokensState {
-    fn new(analysis: Arc<Analysis>, text: &str) -> SemanticTokensState {
+    fn new(analysis: Arc<Analysis>, encoding: PositionEncoding, text: &str) -> SemanticTokensState {
         SemanticTokensState {
             analysis,
             lines: LineIndex::new(text),
+            encoding,
             raw: Default::default(),
         }
     }
@@ -161,15 +164,10 @@ impl SemanticTokensState {
         let mut last = LineCol { line: 0, col: 0 };
 
         let filter_range = filter_range.and_then(|filter_range| {
+            let offset = |position| utils::offset(&self.lines, self.encoding, position).ok();
             Some(TextRange::new(
-                self.lines.offset(LineCol {
-                    line: filter_range.start.line,
-                    col: filter_range.start.character,
-                })?,
-                self.lines.offset(LineCol {
-                    line: filter_range.end.line,
-                    col: filter_range.end.character,
-                })?,
+                offset(filter_range.start)?,
+                offset(filter_range.end)?,
             ))
         });
 
@@ -188,18 +186,20 @@ impl SemanticTokensState {
             };
 
             let (token_type, token_modifiers_bitset) = kind.type_and_modifier();
+            // Columns as the client counts them
+            let column = |line_col| utils::column(&self.lines, self.encoding, line_col);
 
             // LSP semantic tokens cannot span multiple lines (the client
             // advertises multilineTokenSupport: false). A range that crosses a
             // line boundary is emitted as one token per line it covers.
             for line in start.line..=end.line {
-                let start_col = if line == start.line { start.col } else { 0 };
+                let start_col = if line == start.line { column(start) } else { 0 };
                 let end_col = if line == end.line {
-                    end.col
+                    column(end)
                 } else {
                     // The column at the end of this line, excluding the newline.
                     match self.lines.line(line) {
-                        Some(line_range) => self.lines.line_col(line_range.end()).col,
+                        Some(line_range) => column(self.lines.line_col(line_range.end())),
                         None => start_col,
                     }
                 };
@@ -569,7 +569,11 @@ pub(crate) fn compute(
     text: &str,
     parse: &fpp_lsp_parser::Parse,
 ) -> SemanticTokensState {
-    let mut state = SemanticTokensState::new(global_state.analysis.clone(), text);
+    let mut state = SemanticTokensState::new(
+        global_state.analysis.clone(),
+        global_state.capabilities.negotiated_encoding(),
+        text,
+    );
     parse.visit(&mut state, &SemanticTokenVisitor {});
 
     if let Some(source_file) = source_file {

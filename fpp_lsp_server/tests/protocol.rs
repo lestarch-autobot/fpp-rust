@@ -25,6 +25,24 @@ fn answered(client: &mut Client, method: &str, params: Value) -> Value {
     response
 }
 
+/// Every request of a text document that takes a position or a range.
+const METHODS: [&str; 14] = [
+    "hover",
+    "definition",
+    "references",
+    "completion",
+    "rename",
+    "prepareRename",
+    "documentHighlight",
+    "semanticTokens/full",
+    "formatting",
+    "foldingRange",
+    "documentSymbol",
+    "codeAction",
+    "signatureHelp",
+    "inlayHint",
+];
+
 #[test]
 fn stale_and_out_of_range_positions() {
     let workspace = Workspace::new("stale_positions", &[("a.fpp", A)]);
@@ -46,24 +64,29 @@ fn stale_and_out_of_range_positions() {
         "newName": "b",
         "options": {"tabSize": 4, "insertSpaces": true},
     });
-    for method in [
-        "hover",
-        "definition",
-        "references",
-        "completion",
-        "rename",
-        "prepareRename",
-        "documentHighlight",
-        "semanticTokens/full",
-        "formatting",
-        "foldingRange",
-        "documentSymbol",
-        "codeAction",
-        "signatureHelp",
-        "inlayHint",
-    ] {
+    for method in METHODS {
         answered(&mut client, &format!("textDocument/{method}"), far.clone());
     }
+    // A column past the end of a line, and the line after the last one (the
+    // reviewer's `completion_past_end.fpp`, which has no final newline)
+    let past_end = workspace.uri("past_end.fpp");
+    client.open(&past_end, "module M {\n  constant a = 1\n}");
+    client.sync();
+    for (line, character) in [(2, 2), (2, u32::MAX), (0, u32::MAX), (3, 0), (3, u32::MAX)] {
+        let mut params = far.clone();
+        params["textDocument"]["uri"] = json!(past_end);
+        params["position"] = json!({"line": line, "character": character});
+        params["range"] = json!({"start": params["position"], "end": params["position"]});
+        for method in METHODS {
+            answered(
+                &mut client,
+                &format!("textDocument/{method}"),
+                params.clone(),
+            );
+        }
+    }
+    let completion = client.request("textDocument/completion", position(&past_end, 2, 2));
+    assert!(completion.get("error").is_none(), "{completion}");
     // A column past the end of the line is the end of the line
     let hover = client.request("textDocument/hover", position(&uri, 0, 99999));
     assert!(hover.get("error").is_none(), "{hover}");
