@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.1
+constant FW_FIXED_LENGTH_STRING_SIZE = "x"
+^
+error: the F Prime framework constant FW_FIXED_LENGTH_STRING_SIZE must have an integer type

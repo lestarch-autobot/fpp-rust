@@ -7,9 +7,10 @@
 
 use crate::number::JsonNumber;
 use num_bigint::BigInt;
+use std::io::{self, Write};
 
 /// A JSON value.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub enum Json {
     /// `null`.
     Null,
@@ -21,8 +22,32 @@ pub enum Json {
     String(String),
     /// An array.
     Array(Vec<Json>),
+    /// An array of `count` copies of one element. It is the same value as
+    /// the [`Json::Array`] of these copies (equal to it, with the same hash
+    /// and the same text), in constant space: the size of a member array of
+    /// a struct is not bounded by the memory of the machine.
+    Repeat(Box<Json>, usize),
     /// An object: its fields in insertion order, without duplicate keys.
     Object(Vec<(String, Json)>),
+}
+
+impl PartialEq for Json {
+    fn eq(&self, other: &Json) -> bool {
+        match (self, other) {
+            (Json::Null, Json::Null) => true,
+            (Json::Bool(a), Json::Bool(b)) => a == b,
+            (Json::Number(a), Json::Number(b)) => a == b,
+            (Json::String(a), Json::String(b)) => a == b,
+            (Json::Object(a), Json::Object(b)) => a == b,
+            (Json::Array(a), Json::Array(b)) => a == b,
+            (Json::Repeat(a, n), Json::Repeat(b, m)) => n == m && (*n == 0 || a == b),
+            (Json::Array(elements), Json::Repeat(element, count))
+            | (Json::Repeat(element, count), Json::Array(elements)) => {
+                elements.len() == *count && elements.iter().all(|e| e == &**element)
+            }
+            _ => false,
+        }
+    }
 }
 
 impl Json {
@@ -87,52 +112,66 @@ impl Json {
     }
 
     /// Print the value indented by two spaces, as `Printer.spaces2` does.
+    #[cfg(test)]
     pub fn print(&self) -> String {
-        let mut out = String::new();
-        self.print_at(0, &mut out);
-        out
+        let mut out = Vec::new();
+        self.write(&mut out)
+            .expect("writing to memory does not fail");
+        String::from_utf8(out).expect("the printer writes UTF-8")
     }
 
-    fn print_at(&self, depth: usize, out: &mut String) {
+    /// Write the value to `out` in the format of [`Self::print`], without
+    /// building the text in memory.
+    pub fn write(&self, out: &mut impl Write) -> io::Result<()> {
+        self.write_at(0, out)
+    }
+
+    fn write_at(&self, depth: usize, out: &mut impl Write) -> io::Result<()> {
         match self {
-            Json::Null => out.push_str("null"),
-            Json::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
-            Json::Number(number) => out.push_str(&number.to_string()),
-            Json::String(value) => print_string(value, out),
-            Json::Array(elements) if elements.is_empty() => {
-                out.push('[');
-                new_line(depth, out);
-                out.push(']');
-            }
-            Json::Array(elements) => {
-                out.push('[');
-                for (i, element) in elements.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
-                    new_line(depth + 1, out);
-                    element.print_at(depth + 1, out);
-                }
-                new_line(depth, out);
-                out.push(']');
+            Json::Null => out.write_all(b"null"),
+            Json::Bool(value) => write!(out, "{value}"),
+            Json::Number(number) => write!(out, "{number}"),
+            Json::String(value) => write_string(value, out),
+            Json::Array(elements) => write_array(elements.iter(), depth, out),
+            Json::Repeat(element, count) => {
+                write_array(std::iter::repeat_n(&**element, *count), depth, out)
             }
             Json::Object(fields) => {
-                out.push('{');
-                new_line(depth + 1, out);
+                out.write_all(b"{")?;
+                new_line(depth + 1, out)?;
                 for (i, (key, value)) in fields.iter().enumerate() {
                     if i > 0 {
-                        out.push(',');
-                        new_line(depth + 1, out);
+                        out.write_all(b",")?;
+                        new_line(depth + 1, out)?;
                     }
-                    print_string(key, out);
-                    out.push_str(" : ");
-                    value.print_at(depth + 1, out);
+                    write_string(key, out)?;
+                    out.write_all(b" : ")?;
+                    value.write_at(depth + 1, out)?;
                 }
-                new_line(depth, out);
-                out.push('}');
+                new_line(depth, out)?;
+                out.write_all(b"}")
             }
         }
     }
+}
+
+/// Write an array of the given elements; an empty array has a line break
+/// between its brackets.
+fn write_array<'a>(
+    elements: impl Iterator<Item = &'a Json>,
+    depth: usize,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    out.write_all(b"[")?;
+    for (i, element) in elements.enumerate() {
+        if i > 0 {
+            out.write_all(b",")?;
+        }
+        new_line(depth + 1, out)?;
+        element.write_at(depth + 1, out)?;
+    }
+    new_line(depth, out)?;
+    out.write_all(b"]")
 }
 
 /// Add a field to an object as `JsonObject.add` does: a new key goes to the
@@ -144,31 +183,29 @@ fn add(object: &mut Vec<(String, Json)>, key: String, value: Json) {
     }
 }
 
-fn new_line(depth: usize, out: &mut String) {
-    out.push('\n');
-    for _ in 0..depth {
-        out.push_str("  ");
-    }
+fn new_line(depth: usize, out: &mut impl Write) -> io::Result<()> {
+    out.write_all(b"\n")?;
+    (0..depth).try_for_each(|_| out.write_all(b"  "))
 }
 
-/// Print a string literal. Control characters without a short escape are
+/// Write a string literal. Control characters without a short escape are
 /// written as `\uXXXX`; everything else is written as is.
-fn print_string(value: &str, out: &mut String) {
-    out.push('"');
+fn write_string(value: &str, out: &mut impl Write) -> io::Result<()> {
+    out.write_all(b"\"")?;
     for c in value.chars() {
         match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c.is_control() => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
+            '"' => out.write_all(b"\\\"")?,
+            '\\' => out.write_all(b"\\\\")?,
+            '\u{8}' => out.write_all(b"\\b")?,
+            '\u{c}' => out.write_all(b"\\f")?,
+            '\n' => out.write_all(b"\\n")?,
+            '\r' => out.write_all(b"\\r")?,
+            '\t' => out.write_all(b"\\t")?,
+            c if c.is_control() => write!(out, "\\u{:04x}", c as u32)?,
+            c => write!(out, "{c}")?,
         }
     }
-    out.push('"');
+    out.write_all(b"\"")
 }
 
 #[cfg(test)]
@@ -192,6 +229,24 @@ mod tests {
     }
 
     /// Strings with the output of the Circe printer, computed by a JVM.
+    #[test]
+    fn a_repetition_is_the_array_of_its_copies() {
+        let copies = |count| Json::Array(vec![Json::int(7); count]);
+        let repeat = |count| Json::Repeat(Box::new(Json::int(7)), count);
+        for count in [0, 1, 2, 3, 5] {
+            assert_eq!(repeat(count), copies(count));
+            assert_eq!(copies(count), repeat(count));
+            assert_eq!(repeat(count).print(), copies(count).print());
+            assert_eq!(
+                crate::json_hash::json_hash(&repeat(count)),
+                crate::json_hash::json_hash(&copies(count))
+            );
+        }
+        assert_ne!(repeat(2), copies(3));
+        assert_ne!(repeat(2), Json::Array(vec![Json::int(7), Json::int(8)]));
+        assert_eq!(repeat(0), Json::Repeat(Box::new(Json::Null), 0));
+    }
+
     #[test]
     fn strings_print_like_circe() {
         let cases = [

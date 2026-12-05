@@ -1,0 +1,15 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:5.22
+  product record r2: S array
+                     ^
+error: type of record is not displayable
+
+[ local path prefix ]/model.fpp:2.15
+struct S { m: A }
+              ^
+because this type is not displayable
+
+[ local path prefix ]/model.fpp:1.1
+type A
+^
+Type is defined here

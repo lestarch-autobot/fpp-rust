@@ -3,17 +3,28 @@
 //! Ports `codegen/LayoutWriter/LayoutWriter.scala` and
 //! `LayoutWriterState.scala` of the Scala implementation.
 
+use crate::java_files::{self, JavaException};
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::{Connection, Topology};
 use fpp_ast::{DefTopology, ModuleMember, TransUnit};
 use fpp_codegen::{Line, line, write_lines};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-/// A layout file whose directory could not be created.
+/// The uncaught Java exception that ends the reference where a layout
+/// directory cannot be listed or created.
 #[derive(Debug, PartialEq, Eq)]
 pub struct LayoutError {
-    /// The file that could not be written.
-    pub path: PathBuf,
+    /// The class and the message of the exception, e.g.
+    /// `java.nio.file.FileAlreadyExistsException: ./TLayout`.
+    pub exception: String,
+}
+
+impl From<JavaException> for LayoutError {
+    fn from(exception: JavaException) -> Self {
+        LayoutError {
+            exception: exception.0,
+        }
+    }
 }
 
 /// Write the layout directory of every topology defined in `tul` under the
@@ -47,14 +58,17 @@ fn write_topology(a: &Analysis, dir: &str, node: &DefTopology) -> Result<(), Lay
         .get_symbol(node)
         .expect("a topology definition has a symbol");
     let name = a.get_qualified_name(&symbol).replace('.', "_");
-    let directory = Path::new(dir).join(topology_directory_name(&name));
-    delete_layout_directory(&directory);
+    let directory_name = topology_directory_name(&name);
+    // The reference names the directory to delete by concatenation and the
+    // directory to write by `Paths.get`, which differ for the directory ""
+    delete_layout_directory(Path::new(&format!("{dir}/{directory_name}")))?;
     let topology = &a.topology_map[&symbol];
     for (graph_name, connections) in &topology.connection_map {
         let connections: Vec<Connection> = connections.iter().cloned().collect();
         let sorted = topology.sort_connections(&connections);
         let lines = connection_layout_lines(topology, &sorted);
-        write_lines_to_file(&directory, &connection_graph_file_name(graph_name), &lines)?;
+        let file_name = connection_graph_file_name(graph_name);
+        write_lines_to_file(dir, &directory_name, &file_name, &lines)?;
     }
     Ok(())
 }
@@ -70,14 +84,16 @@ fn connection_graph_file_name(base_name: &str) -> String {
 }
 
 /// Delete the files of an existing layout directory and the directory itself,
-/// as far as possible: like the reference, failures are ignored, and a
-/// directory that still has subdirectories stays. If the directory is a
-/// symbolic link, the files of its target are deleted and then the link, not
-/// the target, as `java.io.File.delete` does.
-fn delete_layout_directory(directory: &Path) {
-    let Ok(entries) = std::fs::read_dir(directory) else {
-        return;
-    };
+/// as far as possible: like the reference, failures to delete are ignored,
+/// and a directory that still has subdirectories stays. If the directory is
+/// a symbolic link, the files of its target are deleted and then the link,
+/// not the target, as `java.io.File.delete` does. A directory that exists
+/// and cannot be listed ends the reference with an exception.
+fn delete_layout_directory(directory: &Path) -> Result<(), LayoutError> {
+    if !directory.is_dir() {
+        return Ok(());
+    }
+    let entries = std::fs::read_dir(directory).map_err(|_| java_files::list_files_is_null())?;
     for entry in entries.flatten() {
         if entry.path().is_file() {
             let _ = std::fs::remove_file(entry.path());
@@ -88,6 +104,7 @@ fn delete_layout_directory(directory: &Path) {
     } else {
         std::fs::remove_dir(directory)
     };
+    Ok(())
 }
 
 /// The layout lines of the connections of one graph.
@@ -107,22 +124,25 @@ fn connection_layout_lines(topology: &Topology, connections: &[Connection]) -> V
     lines
 }
 
-/// Write `lines` to the file `file_name` in `directory`, creating the
-/// directory first.
+/// Write `lines` to the file `file_name` in the directory `directory_name`
+/// of the output directory `dir`, creating the directory first.
 ///
 /// Like the reference, a file that cannot be opened or written (for example
 /// because a directory has its name) is skipped silently, and the remaining
 /// files are still written. Only a directory that cannot be created is an
-/// error; the reference dies there with an uncaught Java exception.
+/// error. The file is opened through the path as given, the directory is
+/// created through its normalized path (see
+/// [`java_files::create_directories`]): the two differ if a `..` of `dir`
+/// follows a name that does not exist, and then no file is written.
 fn write_lines_to_file(
-    directory: &Path,
+    dir: &str,
+    directory_name: &str,
     file_name: &str,
     lines: &[Line],
 ) -> Result<(), LayoutError> {
-    std::fs::create_dir_all(directory).map_err(|_| LayoutError {
-        path: directory.join(file_name),
-    })?;
-    if let Ok(file) = std::fs::File::create(directory.join(file_name)) {
+    java_files::create_directories(&java_files::path_of(&[dir, directory_name]))?;
+    let path = java_files::path_of(&[dir, directory_name, file_name]);
+    if let Ok(file) = std::fs::File::create(path) {
         let _ = write_lines(&mut std::io::BufWriter::new(file), lines);
     }
     Ok(())
@@ -131,6 +151,7 @@ fn write_lines_to_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     /// A fresh scratch directory for one test.
     fn scratch(test: &str) -> PathBuf {
@@ -148,28 +169,68 @@ mod tests {
 
     #[test]
     fn writes_lines_and_creates_the_directory() {
-        let dir = scratch("write").join("a").join("TLayout");
-        write_lines_to_file(&dir, "G.txt", &[line("x"), line("")]).expect("written");
-        assert_eq!(std::fs::read_to_string(dir.join("G.txt")).unwrap(), "x\n\n");
+        let dir = scratch("write").join("a");
+        let dir_name = dir.to_str().unwrap();
+        write_lines_to_file(dir_name, "TLayout", "G.txt", &[line("x"), line("")]).expect("written");
+        let file = dir.join("TLayout").join("G.txt");
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "x\n\n");
     }
 
     #[test]
     fn skips_a_file_that_cannot_be_opened() {
         let dir = scratch("skip");
-        std::fs::create_dir(dir.join("G.txt")).unwrap();
-        assert_eq!(write_lines_to_file(&dir, "G.txt", &[line("x")]), Ok(()));
-        assert!(dir.join("G.txt").is_dir());
+        std::fs::create_dir_all(dir.join("TLayout").join("G.txt")).unwrap();
+        let dir_name = dir.to_str().unwrap();
+        assert_eq!(
+            write_lines_to_file(dir_name, "TLayout", "G.txt", &[line("x")]),
+            Ok(())
+        );
+        assert!(dir.join("TLayout").join("G.txt").is_dir());
+    }
+
+    #[test]
+    fn writes_no_file_through_a_missing_directory_before_dot_dot() {
+        let dir = scratch("dotdot");
+        let dir_name = format!("{}/missing/../q", dir.display());
+        assert_eq!(
+            write_lines_to_file(&dir_name, "TLayout", "G.txt", &[line("x")]),
+            Ok(())
+        );
+        assert!(dir.join("q").join("TLayout").is_dir());
+        assert!(!dir.join("q").join("TLayout").join("G.txt").exists());
+        assert!(!dir.join("missing").exists());
     }
 
     #[test]
     fn reports_a_directory_that_cannot_be_created() {
-        let dir = scratch("blocked").join("TLayout");
-        std::fs::write(&dir, "a file").unwrap();
-        let path = dir.join("G.txt");
+        let dir = scratch("blocked");
+        std::fs::write(dir.join("TLayout"), "a file").unwrap();
+        let dir_name = dir.to_str().unwrap();
+        let exception = format!("java.nio.file.FileAlreadyExistsException: {dir_name}/TLayout");
         assert_eq!(
-            write_lines_to_file(&dir, "G.txt", &[]),
-            Err(LayoutError { path })
+            write_lines_to_file(dir_name, "TLayout", "G.txt", &[]),
+            Err(LayoutError { exception })
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_a_directory_that_cannot_be_listed() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("unreadable").join("TLayout");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o333)).unwrap();
+        // The superuser may read anything: nothing to test then
+        if std::fs::read_dir(&dir).is_err() {
+            let error = delete_layout_directory(&dir).unwrap_err();
+            assert!(
+                error
+                    .exception
+                    .starts_with("java.lang.NullPointerException: ")
+            );
+            assert!(dir.is_dir());
+        }
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
     #[test]
@@ -180,9 +241,9 @@ mod tests {
         std::fs::create_dir_all(nested.join("sub")).unwrap();
         std::fs::write(plain.join("old.txt"), "").unwrap();
         std::fs::write(nested.join("old.txt"), "").unwrap();
-        delete_layout_directory(&plain);
-        delete_layout_directory(&nested);
-        delete_layout_directory(&dir.join("missing"));
+        for directory in [&plain, &nested, &dir.join("missing")] {
+            assert_eq!(delete_layout_directory(directory), Ok(()));
+        }
         assert!(!plain.exists());
         assert!(nested.join("sub").is_dir());
         assert!(!nested.join("old.txt").exists());

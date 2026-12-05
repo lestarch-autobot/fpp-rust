@@ -2,6 +2,8 @@
 //! text on top of the framework definitions of `test_prelude.fpp` and look at
 //! the dictionaries written for it.
 
+use crate::encoder::DictionaryJsonEncoder;
+use crate::json::Json;
 use crate::{DictionaryError, DictionaryMetadata, write_dictionaries};
 use fpp_analysis::{Analysis, CheckSemantics};
 use fpp_core::SourceFile;
@@ -49,8 +51,40 @@ fn scratch() -> PathBuf {
     dir
 }
 
+/// The metadata that the tests give a dictionary.
+fn metadata() -> DictionaryMetadata {
+    DictionaryMetadata {
+        deployment_name: String::new(),
+        project_version: "p1".to_string(),
+        framework_version: "f1".to_string(),
+        library_versions: vec!["l1".to_string(), "l2".to_string()],
+        dictionary_spec_version: "1.0.0".to_string(),
+    }
+}
+
 /// Analyze the valid model `source` and write its dictionaries into `dir`.
 fn write(source: &str, dir: &Path) -> Result<(), DictionaryError> {
+    with_analysis(source, |analysis, model| {
+        write_dictionaries(analysis, &dir.to_string_lossy(), &metadata(), model)
+    })
+}
+
+/// The encoding of the dictionary of topology `T` of the valid model `source`.
+fn encoded(source: &str) -> Json {
+    with_analysis(source, |analysis, _| {
+        let dictionary = analysis
+            .dictionary_map
+            .iter()
+            .find(|(topology, _)| analysis.get_qualified_name(topology) == "T")
+            .expect("the model has a topology T")
+            .1;
+        DictionaryJsonEncoder::new(analysis, dictionary, &metadata()).dictionary_as_json()
+    })
+}
+
+/// Analyze the valid model `source` and apply `f` to the analysis and to the
+/// translation units of the model (without the framework definitions).
+fn with_analysis<T>(source: &str, f: impl FnOnce(&Analysis, &[fpp_ast::TransUnit]) -> T) -> T {
     let mut diagnostics = vec![];
     let mut context =
         fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
@@ -65,14 +99,7 @@ fn write(source: &str, dir: &Path) -> Result<(), DictionaryError> {
         analysis.dictionary_generation = true;
         let flow = CheckSemantics::tu_list(&mut analysis, fpp_fs::FsReader {}, &mut tul);
         assert!(flow.is_continue(), "the model is valid");
-        let metadata = DictionaryMetadata {
-            deployment_name: String::new(),
-            project_version: "p1".to_string(),
-            framework_version: "f1".to_string(),
-            library_versions: vec!["l1".to_string(), "l2".to_string()],
-            dictionary_spec_version: "1.0.0".to_string(),
-        };
-        write_dictionaries(&analysis, &dir.to_string_lossy(), &metadata, &tul[1..])
+        f(&analysis, &tul[1..])
     });
     drop(context);
     assert_eq!(
@@ -198,4 +225,88 @@ fn a_file_that_cannot_be_opened_is_reported_with_a_normalized_path() {
         _ => panic!("the file cannot be opened"),
     }
     std::fs::remove_dir_all(dir).expect("the directory of the test can be removed");
+}
+
+/// A model with an enum, a struct with a member array, an alias, channels
+/// with limits, an event and a telemetry packet set.
+fn symbols_and_entries() -> String {
+    let component = deployment(
+        "telemetry t: F32 low { red -1, orange 0 } high { yellow 5.5 }
+         telemetry u: T
+         event ev(a: E) severity warning low format \"{}\" throttle 3",
+    );
+    let packets = "instance c
+         telemetry packets P { packet One id 1 group 2 { c.t } } omit { c.u }";
+    format!(
+        "enum E : U8 {{ A = 1, B = 2 }} default B
+         struct S {{ x: [3] U8, e: E }} default {{ x = 7 }}
+         type T = S
+         {}",
+        component.replace("instance c }", &format!("{packets} }}"))
+    )
+}
+
+#[test]
+fn type_definitions_are_encoded_by_kind() {
+    let json = dictionary(&symbols_and_entries());
+    for expected in [
+        r#"{"kind":"alias","qualifiedName":"T","type":{"name":"S","kind":"qualifiedIdentifier"},"underlyingType":{"name":"S","kind":"qualifiedIdentifier"}}"#,
+        r#""enumeratedConstants":[{"name":"A","value":1},{"name":"B","value":2}],"default":"E.B""#,
+        r#""representationType":{"name":"U8","kind":"integer","size":8,"signed":false}"#,
+        r#""x":{"type":{"name":"U8","kind":"integer","size":8,"signed":false},"index":0,"size":3}"#,
+        r#""e":{"type":{"name":"E","kind":"qualifiedIdentifier"},"index":1}"#,
+        // The value of a member array is repeated for each element
+        r#""default":{"x":[7,7,7],"e":"E.B"}"#,
+    ] {
+        assert!(json.contains(expected), "{expected} in {json}");
+    }
+}
+
+#[test]
+fn entries_have_identifiers_limits_and_throttles() {
+    let json = dictionary(&symbols_and_entries());
+    for expected in [
+        r#""id":256,"telemetryUpdate":"always","limits":{"high":{"yellow":5.5},"low":{"red":-1,"orange":0}}"#,
+        r#"{"name":"c.u","type":{"name":"T","kind":"qualifiedIdentifier"},"id":257,"telemetryUpdate":"always"}"#,
+        r#"{"name":"c.ev","severity":"WARNING_LO","formalParams":[{"name":"a","type":{"name":"E","kind":"qualifiedIdentifier"},"ref":false}],"id":256,"format":"{}","throttle":{"count":3,"every":null}}"#,
+    ] {
+        assert!(json.contains(expected), "{expected} in {json}");
+    }
+}
+
+#[test]
+fn packet_sets_list_members_and_omitted_channels() {
+    let json = dictionary(&symbols_and_entries());
+    let expected = r#""telemetryPacketSets":[{"name":"P","members":[{"name":"One","id":1,"group":2,"members":["c.t"]}],"omitted":["c.u"]}]"#;
+    assert!(json.contains(expected), "{json}");
+}
+
+#[test]
+fn equal_type_definitions_appear_once() {
+    // Both channels use the same types: each definition is listed once
+    let json = dictionary(&format!(
+        "struct S {{ x: U8 }}
+         {}",
+        deployment("telemetry t: S\n telemetry u: S")
+    ));
+    assert_eq!(json.matches(r#""qualifiedName":"S""#).count(), 1, "{json}");
+}
+
+#[test]
+fn a_huge_member_array_is_not_held_in_memory() {
+    // The encoding is a repetition, built in constant space; only hashing
+    // and writing it take time in proportion to the size
+    let source = format!(
+        "struct S {{ x: [20000000] U8 }} default {{ x = 1 }}
+         {}",
+        deployment("telemetry t: S")
+    );
+    let json = encoded(&source);
+    let text = format!("{json:?}");
+    assert!(
+        text.contains("Repeat(Number("),
+        "{}",
+        &text[..text.len().min(2000)]
+    );
+    assert!(text.contains("20000000)"));
 }

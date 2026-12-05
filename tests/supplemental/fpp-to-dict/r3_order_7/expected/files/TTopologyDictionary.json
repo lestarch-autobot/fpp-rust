@@ -1,0 +1,2548 @@
+{
+  "metadata" : {
+    "deploymentName" : "T",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "T6_3",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "C0",
+          "value" : 0
+        },
+        {
+          "name" : "C1",
+          "value" : 4
+        },
+        {
+          "name" : "C2",
+          "value" : 8
+        },
+        {
+          "name" : "C3",
+          "value" : 12
+        }
+      ],
+      "default" : "T6_3.C0"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T5_6",
+      "type" : {
+        "name" : "T3_5",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "T3_5",
+        "kind" : "qualifiedIdentifier"
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "T3_5",
+      "members" : {
+        "m5" : {
+          "type" : {
+            "name" : "T1_4",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 0
+        },
+        "a" : {
+          "type" : {
+            "name" : "bool",
+            "kind" : "bool",
+            "size" : 8
+          },
+          "index" : 1
+        }
+      },
+      "default" : {
+        "m5" : [
+          "T6_3.C0",
+          "T6_3.C0"
+        ],
+        "a" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "q3_x",
+      "members" : {
+        "a" : {
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "index" : 0,
+          "size" : 1
+        },
+        "b" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 5
+          },
+          "index" : 1
+        },
+        "c" : {
+          "type" : {
+            "name" : "F32",
+            "kind" : "float",
+            "size" : 32
+          },
+          "index" : 2,
+          "format" : "{.4f}"
+        }
+      },
+      "default" : {
+        "a" : [
+          0
+        ],
+        "b" : "",
+        "c" : 0.0
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "T1_4",
+      "size" : 2,
+      "elementType" : {
+        "name" : "T6_3",
+        "kind" : "qualifiedIdentifier"
+      },
+      "default" : [
+        "T6_3.C0",
+        "T6_3.C0"
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T4_2",
+      "type" : {
+        "name" : "T2_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "T2_1",
+        "kind" : "qualifiedIdentifier"
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "T0_0",
+      "size" : 1,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0
+      ]
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "q4_Y",
+      "representationType" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 3
+        },
+        {
+          "name" : "B",
+          "value" : 4
+        }
+      ],
+      "default" : "q4_Y.B"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "T2_1",
+      "members" : {
+        "m1" : {
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 0
+        },
+        "a" : {
+          "type" : {
+            "name" : "bool",
+            "kind" : "bool",
+            "size" : 8
+          },
+          "index" : 1
+        }
+      },
+      "default" : {
+        "m1" : [
+          0
+        ],
+        "a" : false
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "q1_x",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 6.6E-9
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "q5_x",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "s2"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "q6_Y",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 1.1E-14
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "q2_Y",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 95
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "q7_x",
+      "type" : {
+        "name" : "I64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : true
+      },
+      "value" : -500
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    }
+  ],
+  "commands" : [
+    {
+      "name" : "M.c0.K1",
+      "commandKind" : "sync",
+      "opcode" : 65539,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T5_6",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.K2",
+      "commandKind" : "async",
+      "opcode" : 65542,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T3_5",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c0.K3",
+      "commandKind" : "sync",
+      "opcode" : 65545,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_4",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.K4",
+      "commandKind" : "async",
+      "opcode" : 65548,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T6_3",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c0.K5",
+      "commandKind" : "sync",
+      "opcode" : 65551,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T4_2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.K6",
+      "commandKind" : "async",
+      "opcode" : 65554,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T2_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c0.K7",
+      "commandKind" : "sync",
+      "opcode" : 65557,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P1_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65566,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P1_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65567,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c0.P2_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65568,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P2_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65569,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c0.P3_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65570,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P3_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65571,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c0.P4_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65572,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P4_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65573,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c0.P5_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65574,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P5_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65575,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c0.P6_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65576,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P6_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65577,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c0.P7_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 65578,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c0.P7_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 65579,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.K1",
+      "commandKind" : "sync",
+      "opcode" : 131075,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T5_6",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.K2",
+      "commandKind" : "async",
+      "opcode" : 131078,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T3_5",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c1.K3",
+      "commandKind" : "sync",
+      "opcode" : 131081,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_4",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.K4",
+      "commandKind" : "async",
+      "opcode" : 131084,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T6_3",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c1.K5",
+      "commandKind" : "sync",
+      "opcode" : 131087,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T4_2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.K6",
+      "commandKind" : "async",
+      "opcode" : 131090,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T2_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c1.K7",
+      "commandKind" : "sync",
+      "opcode" : 131093,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P1_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131102,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P1_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131103,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.P2_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131104,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P2_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131105,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.P3_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131106,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P3_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131107,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.P4_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131108,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P4_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131109,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.P5_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131110,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P5_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131111,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.P6_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131112,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P6_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131113,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c1.P7_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 131114,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c1.P7_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 131115,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.K1",
+      "commandKind" : "sync",
+      "opcode" : 196611,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T5_6",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.K2",
+      "commandKind" : "async",
+      "opcode" : 196614,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T3_5",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c2.K3",
+      "commandKind" : "sync",
+      "opcode" : 196617,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_4",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.K4",
+      "commandKind" : "async",
+      "opcode" : 196620,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T6_3",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c2.K5",
+      "commandKind" : "sync",
+      "opcode" : 196623,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T4_2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.K6",
+      "commandKind" : "async",
+      "opcode" : 196626,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T2_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "M.c2.K7",
+      "commandKind" : "sync",
+      "opcode" : 196629,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P1_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196638,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P1_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196639,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.P2_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196640,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P2_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196641,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.P3_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196642,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P3_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196643,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.P4_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196644,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P4_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196645,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.P5_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196646,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P5_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196647,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.P6_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196648,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P6_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196649,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "M.c2.P7_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 196650,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "M.c2.P7_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 196651,
+      "formalParams" : [
+      ]
+    }
+  ],
+  "parameters" : [
+    {
+      "name" : "M.c0.p1",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 65539,
+      "default" : 6
+    },
+    {
+      "name" : "M.c0.p2",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 65542,
+      "default" : 5
+    },
+    {
+      "name" : "M.c0.p3",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 65545,
+      "default" : 4
+    },
+    {
+      "name" : "M.c0.p4",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "id" : 65548,
+      "default" : 3
+    },
+    {
+      "name" : "M.c0.p5",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 65551,
+      "default" : 2
+    },
+    {
+      "name" : "M.c0.p6",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 65554,
+      "default" : 1
+    },
+    {
+      "name" : "M.c0.p7",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 65557,
+      "default" : 0
+    },
+    {
+      "name" : "M.c1.p1",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 131075,
+      "default" : 6
+    },
+    {
+      "name" : "M.c1.p2",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 131078,
+      "default" : 5
+    },
+    {
+      "name" : "M.c1.p3",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 131081,
+      "default" : 4
+    },
+    {
+      "name" : "M.c1.p4",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "id" : 131084,
+      "default" : 3
+    },
+    {
+      "name" : "M.c1.p5",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 131087,
+      "default" : 2
+    },
+    {
+      "name" : "M.c1.p6",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 131090,
+      "default" : 1
+    },
+    {
+      "name" : "M.c1.p7",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 131093,
+      "default" : 0
+    },
+    {
+      "name" : "M.c2.p1",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 196611,
+      "default" : 6
+    },
+    {
+      "name" : "M.c2.p2",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 196614,
+      "default" : 5
+    },
+    {
+      "name" : "M.c2.p3",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 196617,
+      "default" : 4
+    },
+    {
+      "name" : "M.c2.p4",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "id" : 196620,
+      "default" : 3
+    },
+    {
+      "name" : "M.c2.p5",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 196623,
+      "default" : 2
+    },
+    {
+      "name" : "M.c2.p6",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "id" : 196626,
+      "default" : 1
+    },
+    {
+      "name" : "M.c2.p7",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 196629,
+      "default" : 0
+    }
+  ],
+  "events" : [
+    {
+      "name" : "M.c0.E1",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T5_6",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65539,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 7,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c0.E2",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T3_5",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65542,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c0.E3",
+      "severity" : "COMMAND",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_4",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65545,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c0.E4",
+      "severity" : "DIAGNOSTIC",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T6_3",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65548,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 4,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c0.E5",
+      "severity" : "FATAL",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T4_2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65551,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c0.E6",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T2_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65554,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c0.E7",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 65557,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 1,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c1.E1",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T5_6",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131075,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 7,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c1.E2",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T3_5",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131078,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c1.E3",
+      "severity" : "COMMAND",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_4",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131081,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c1.E4",
+      "severity" : "DIAGNOSTIC",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T6_3",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131084,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 4,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c1.E5",
+      "severity" : "FATAL",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T4_2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131087,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c1.E6",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T2_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131090,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c1.E7",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 131093,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 1,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c2.E1",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T5_6",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196611,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 7,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c2.E2",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T3_5",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196614,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c2.E3",
+      "severity" : "COMMAND",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T1_4",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196617,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c2.E4",
+      "severity" : "DIAGNOSTIC",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T6_3",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196620,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 4,
+        "every" : null
+      }
+    },
+    {
+      "name" : "M.c2.E5",
+      "severity" : "FATAL",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T4_2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196623,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c2.E6",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T2_1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196626,
+      "format" : "{}"
+    },
+    {
+      "name" : "M.c2.E7",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "T0_0",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 196629,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 1,
+        "every" : null
+      }
+    }
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "M.c0.t1",
+      "type" : {
+        "name" : "T5_6",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65539,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c0.t2",
+      "type" : {
+        "name" : "T3_5",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65542,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c0.t3",
+      "type" : {
+        "name" : "T1_4",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65545,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c0.t4",
+      "type" : {
+        "name" : "T6_3",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65548,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c0.t5",
+      "type" : {
+        "name" : "T4_2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65551,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c0.t6",
+      "type" : {
+        "name" : "T2_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65554,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c0.t7",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 65557,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c1.t1",
+      "type" : {
+        "name" : "T5_6",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131075,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c1.t2",
+      "type" : {
+        "name" : "T3_5",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131078,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c1.t3",
+      "type" : {
+        "name" : "T1_4",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131081,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c1.t4",
+      "type" : {
+        "name" : "T6_3",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131084,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c1.t5",
+      "type" : {
+        "name" : "T4_2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131087,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c1.t6",
+      "type" : {
+        "name" : "T2_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131090,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c1.t7",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 131093,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c2.t1",
+      "type" : {
+        "name" : "T5_6",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196611,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c2.t2",
+      "type" : {
+        "name" : "T3_5",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196614,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c2.t3",
+      "type" : {
+        "name" : "T1_4",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196617,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c2.t4",
+      "type" : {
+        "name" : "T6_3",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196620,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c2.t5",
+      "type" : {
+        "name" : "T4_2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196623,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "M.c2.t6",
+      "type" : {
+        "name" : "T2_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196626,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "M.c2.t7",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 196629,
+      "telemetryUpdate" : "always"
+    }
+  ],
+  "records" : [
+    {
+      "name" : "M.c0.r1",
+      "type" : {
+        "name" : "T5_6",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 65539
+    },
+    {
+      "name" : "M.c0.r2",
+      "type" : {
+        "name" : "T3_5",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 65542
+    },
+    {
+      "name" : "M.c0.r3",
+      "type" : {
+        "name" : "T1_4",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 65545
+    },
+    {
+      "name" : "M.c0.r4",
+      "type" : {
+        "name" : "T6_3",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 65548
+    },
+    {
+      "name" : "M.c0.r5",
+      "type" : {
+        "name" : "T4_2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 65551
+    },
+    {
+      "name" : "M.c0.r6",
+      "type" : {
+        "name" : "T2_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 65554
+    },
+    {
+      "name" : "M.c0.r7",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 65557
+    },
+    {
+      "name" : "M.c1.r1",
+      "type" : {
+        "name" : "T5_6",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 131075
+    },
+    {
+      "name" : "M.c1.r2",
+      "type" : {
+        "name" : "T3_5",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 131078
+    },
+    {
+      "name" : "M.c1.r3",
+      "type" : {
+        "name" : "T1_4",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 131081
+    },
+    {
+      "name" : "M.c1.r4",
+      "type" : {
+        "name" : "T6_3",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 131084
+    },
+    {
+      "name" : "M.c1.r5",
+      "type" : {
+        "name" : "T4_2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 131087
+    },
+    {
+      "name" : "M.c1.r6",
+      "type" : {
+        "name" : "T2_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 131090
+    },
+    {
+      "name" : "M.c1.r7",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 131093
+    },
+    {
+      "name" : "M.c2.r1",
+      "type" : {
+        "name" : "T5_6",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 196611
+    },
+    {
+      "name" : "M.c2.r2",
+      "type" : {
+        "name" : "T3_5",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 196614
+    },
+    {
+      "name" : "M.c2.r3",
+      "type" : {
+        "name" : "T1_4",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 196617
+    },
+    {
+      "name" : "M.c2.r4",
+      "type" : {
+        "name" : "T6_3",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 196620
+    },
+    {
+      "name" : "M.c2.r5",
+      "type" : {
+        "name" : "T4_2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 196623
+    },
+    {
+      "name" : "M.c2.r6",
+      "type" : {
+        "name" : "T2_1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 196626
+    },
+    {
+      "name" : "M.c2.r7",
+      "type" : {
+        "name" : "T0_0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 196629
+    }
+  ],
+  "containers" : [
+    {
+      "name" : "M.c0.k1",
+      "id" : 65539
+    },
+    {
+      "name" : "M.c0.k2",
+      "id" : 65542,
+      "defaultPriority" : 5
+    },
+    {
+      "name" : "M.c0.k3",
+      "id" : 65545
+    },
+    {
+      "name" : "M.c0.k4",
+      "id" : 65548,
+      "defaultPriority" : 3
+    },
+    {
+      "name" : "M.c0.k5",
+      "id" : 65551
+    },
+    {
+      "name" : "M.c0.k6",
+      "id" : 65554,
+      "defaultPriority" : 1
+    },
+    {
+      "name" : "M.c0.k7",
+      "id" : 65557
+    },
+    {
+      "name" : "M.c1.k1",
+      "id" : 131075
+    },
+    {
+      "name" : "M.c1.k2",
+      "id" : 131078,
+      "defaultPriority" : 5
+    },
+    {
+      "name" : "M.c1.k3",
+      "id" : 131081
+    },
+    {
+      "name" : "M.c1.k4",
+      "id" : 131084,
+      "defaultPriority" : 3
+    },
+    {
+      "name" : "M.c1.k5",
+      "id" : 131087
+    },
+    {
+      "name" : "M.c1.k6",
+      "id" : 131090,
+      "defaultPriority" : 1
+    },
+    {
+      "name" : "M.c1.k7",
+      "id" : 131093
+    },
+    {
+      "name" : "M.c2.k1",
+      "id" : 196611
+    },
+    {
+      "name" : "M.c2.k2",
+      "id" : 196614,
+      "defaultPriority" : 5
+    },
+    {
+      "name" : "M.c2.k3",
+      "id" : 196617
+    },
+    {
+      "name" : "M.c2.k4",
+      "id" : 196620,
+      "defaultPriority" : 3
+    },
+    {
+      "name" : "M.c2.k5",
+      "id" : 196623
+    },
+    {
+      "name" : "M.c2.k6",
+      "id" : 196626,
+      "defaultPriority" : 1
+    },
+    {
+      "name" : "M.c2.k7",
+      "id" : 196629
+    }
+  ],
+  "telemetryPacketSets" : [
+    {
+      "name" : "PS",
+      "members" : [
+        {
+          "name" : "P5",
+          "id" : 10,
+          "group" : 2,
+          "members" : [
+            "M.c2.t5",
+            "M.c0.t3",
+            "M.c1.t4"
+          ]
+        },
+        {
+          "name" : "P7",
+          "id" : 14,
+          "group" : 0,
+          "members" : [
+            "M.c2.t3",
+            "M.c0.t1",
+            "M.c1.t2"
+          ]
+        },
+        {
+          "name" : "P3",
+          "id" : 6,
+          "group" : 0,
+          "members" : [
+            "M.c2.t7",
+            "M.c0.t5",
+            "M.c1.t6"
+          ]
+        },
+        {
+          "name" : "P1",
+          "id" : 2,
+          "group" : 2,
+          "members" : [
+            "M.c2.t2",
+            "M.c0.t7",
+            "M.c1.t1"
+          ]
+        },
+        {
+          "name" : "P6",
+          "id" : 12,
+          "group" : 1,
+          "members" : [
+            "M.c2.t4",
+            "M.c0.t2",
+            "M.c1.t3"
+          ]
+        },
+        {
+          "name" : "P4",
+          "id" : 8,
+          "group" : 3,
+          "members" : [
+            "M.c2.t6",
+            "M.c0.t4",
+            "M.c1.t5"
+          ]
+        },
+        {
+          "name" : "P2",
+          "id" : 4,
+          "group" : 1,
+          "members" : [
+            "M.c2.t1",
+            "M.c0.t6",
+            "M.c1.t7"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    }
+  ]
+}

@@ -1,0 +1,713 @@
+{
+  "metadata" : {
+    "deploymentName" : "T",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T3",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3.0
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3.0
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T1",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : "E.A"
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : "E.A"
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T5",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 2.0
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 2.0
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "E",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 5
+        },
+        {
+          "name" : "B",
+          "value" : 7
+        }
+      ],
+      "default" : "E.A"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "S",
+      "members" : {
+        "a" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : "E.B"
+          },
+          "index" : 0
+        },
+        "b" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 2.5
+          },
+          "index" : 1,
+          "size" : 2
+        },
+        "c" : {
+          "type" : {
+            "name" : "T2",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 2
+        },
+        "d" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 2147483647
+          },
+          "index" : 3
+        }
+      },
+      "default" : {
+        "a" : "é",
+        "b" : [
+          "",
+          ""
+        ],
+        "c" : "",
+        "d" : ""
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T7",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 1.0
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 1.0
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T6",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 100.0
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 100.0
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T2",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 2.5
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 2.5
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "Arr",
+      "size" : 3,
+      "elementType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3.0
+      },
+      "default" : [
+        "\\ \" x",
+        "\\ \" x",
+        "\\ \" x"
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "T4",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 17
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 17
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "H",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 16
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "G",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 3.0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "F",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 2.5
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    }
+  ],
+  "commands" : [
+    {
+      "name" : "c.K",
+      "commandKind" : "sync",
+      "opcode" : 256,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 2.5
+          },
+          "ref" : false
+        },
+        {
+          "name" : "b",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 4.294967296E9
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "c.P_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 257,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 2.5
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "c.P_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 258,
+      "formalParams" : [
+      ]
+    }
+  ],
+  "parameters" : [
+    {
+      "name" : "c.p",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 2.5
+      },
+      "id" : 256,
+      "default" : "ab"
+    }
+  ],
+  "events" : [
+    {
+      "name" : "c.Ev",
+      "severity" : "FATAL",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 3.0
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 256,
+      "format" : "{}"
+    }
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "c.t1",
+      "type" : {
+        "name" : "T1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 256,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t2",
+      "type" : {
+        "name" : "T2",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 257,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t3",
+      "type" : {
+        "name" : "T3",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 258,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t4",
+      "type" : {
+        "name" : "T4",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 259,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t5",
+      "type" : {
+        "name" : "T5",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 260,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t6",
+      "type" : {
+        "name" : "T6",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 261,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t7",
+      "type" : {
+        "name" : "T7",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 262,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t8",
+      "type" : {
+        "name" : "S",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 263,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t9",
+      "type" : {
+        "name" : "Arr",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 264,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t10",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : "E.A"
+      },
+      "id" : 265,
+      "telemetryUpdate" : "always"
+    }
+  ],
+  "records" : [
+    {
+      "name" : "c.r",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3.0
+      },
+      "array" : false,
+      "id" : 256
+    }
+  ],
+  "containers" : [
+    {
+      "name" : "c.k",
+      "id" : 256
+    }
+  ],
+  "telemetryPacketSets" : [
+  ]
+}
