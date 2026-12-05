@@ -256,8 +256,12 @@ impl<'ast> UseAnalysisPass<'ast> for CheckUses<'ast> {
         &self,
         a: &mut Analysis,
         node: &Expr,
-        _: QualifiedName,
+        use_name: QualifiedName,
     ) -> ControlFlow<Self::Break> {
+        // The name is not needed, and a use that does not resolve visits its
+        // qualifier, which is a use with a name one identifier shorter: keeping
+        // the names of `a.b.c...` alive takes memory quadratic in its length.
+        drop(use_name);
         match &node.kind {
             ExprKind::Ident { value, is_absolute } => {
                 self.visit_expr_ident(a, node, value, *is_absolute);

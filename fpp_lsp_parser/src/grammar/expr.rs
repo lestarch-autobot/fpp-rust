@@ -15,9 +15,10 @@ fn shift_expr(p: &mut Parser) {
         Some(lhs) => lhs,
     };
 
+    let mut operators = 0;
     loop {
         match p.current() {
-            SHIFT_LEFT | SHIFT_RIGHT => {
+            SHIFT_LEFT | SHIFT_RIGHT if !p.chain_too_long(&mut operators) => {
                 let m = lhs.precede(p);
                 let op = p.start();
                 p.bump_any();
@@ -36,9 +37,10 @@ fn shift_expr(p: &mut Parser) {
 fn expr_shift_operand(p: &mut Parser) -> Option<CompletedMarker> {
     let mut lhs = expr_add_sub_operand(p)?;
 
+    let mut operators = 0;
     loop {
         match p.current() {
-            PLUS | MINUS => {
+            PLUS | MINUS if !p.chain_too_long(&mut operators) => {
                 let m = lhs.precede(p);
                 let op = p.start();
                 p.bump_any();
@@ -54,9 +56,10 @@ fn expr_shift_operand(p: &mut Parser) -> Option<CompletedMarker> {
 fn expr_add_sub_operand(p: &mut Parser) -> Option<CompletedMarker> {
     let mut lhs = expr_mul_div_operand(p)?;
 
+    let mut operators = 0;
     loop {
         match p.current() {
-            STAR | SLASH => {
+            STAR | SLASH if !p.chain_too_long(&mut operators) => {
                 let m = lhs.precede(p);
                 let op = p.start();
                 p.bump_any();
@@ -92,9 +95,10 @@ fn expr_postfix(p: &mut Parser) -> Option<CompletedMarker> {
         Some(lhs) => lhs,
     };
 
+    let mut operators = 0;
     loop {
         match p.current() {
-            DOT => {
+            DOT if !p.chain_too_long(&mut operators) => {
                 found = true;
 
                 let m = lhs.precede(p);
@@ -102,7 +106,7 @@ fn expr_postfix(p: &mut Parser) -> Option<CompletedMarker> {
                 p.expect(IDENT);
                 lhs = m.complete(p, EXPR_MEMBER);
             }
-            LEFT_SQUARE => {
+            LEFT_SQUARE if !p.chain_too_long(&mut operators) => {
                 found = true;
 
                 let m = lhs.precede(p);

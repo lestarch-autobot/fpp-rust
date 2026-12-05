@@ -21,7 +21,8 @@ pub(crate) struct Parser<'t> {
     steps: Cell<u32>,
     /// The number of enclosing productions that can contain themselves
     depth: usize,
-    /// Whether the input was cut off at [`MAX_NESTING`]; the productions that
+    /// Whether the input was cut off at [`MAX_NESTING`] or [`MAX_CHAIN`]; the
+    /// productions that
     /// were open then find nothing of what they expect, which is not reported
     too_deep: bool,
 }
@@ -30,6 +31,14 @@ pub(crate) struct Parser<'t> {
 /// `fpp_parser`, so that both parsers accept the same language and neither
 /// overflows the stack.
 const MAX_NESTING: usize = 256;
+
+/// The most operators in one chain of an expression (`a.b.c`, `1 + 2 + 3`).
+/// The tree of a chain is as deep as the chain is long, and the work on a
+/// syntax tree grows with the square of its depth: at this length a chain
+/// costs milliseconds, at 300 times this length minutes. `fpp_parser` has no
+/// such limit; the reference `fpp-check` overflows its stack below 1,000
+/// operators.
+const MAX_CHAIN: usize = 1024;
 
 const PARSER_STEP_LIMIT: usize = if cfg!(debug_assertions) {
     150_000
@@ -109,18 +118,35 @@ impl<'t> Parser<'t> {
     /// one error node, and it is the last error reported.
     pub(crate) fn nested(&mut self, production: impl FnOnce(&mut Self)) {
         if self.depth == MAX_NESTING {
-            let m = self.start();
-            self.error("nesting too deep");
-            self.too_deep = true;
-            while !self.at(EOF) {
-                self.bump_any();
-            }
-            m.complete(self, ERROR);
+            self.cut_off("nesting too deep");
             return;
         }
         self.depth += 1;
         production(self);
         self.depth -= 1;
+    }
+
+    /// Count one more operator of a chain such as `a.b.c` or `1 + 2 + 3`,
+    /// which makes a tree as deep as the chain is long. Returns whether the
+    /// chain is longer than [`MAX_CHAIN`]: the rest of the input then is one
+    /// error node, and that is the last error reported.
+    pub(crate) fn chain_too_long(&mut self, operators: &mut usize) -> bool {
+        *operators += 1;
+        if *operators > MAX_CHAIN {
+            self.cut_off("expression too long");
+        }
+        *operators > MAX_CHAIN
+    }
+
+    /// Give up on the rest of the input with the error `message`.
+    fn cut_off(&mut self, message: &str) {
+        let m = self.start();
+        self.error(message);
+        self.too_deep = true;
+        while !self.at(EOF) {
+            self.bump_any();
+        }
+        m.complete(self, ERROR);
     }
 
     /// Starts a new node in the syntax tree. All nodes and tokens

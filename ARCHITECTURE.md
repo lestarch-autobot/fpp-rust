@@ -54,6 +54,9 @@ assumed (`fpp_lsp_parser/tests`):
 - `tree_parity.rs`: the same comparison on every kind of expression and pair
   of operators, without a checkout.
 - `nesting.rs`: both give up at the same nesting depth.
+  The lossless parser alone limits a chain of operators (`a.b.c...`,
+  `1 + 2 + 3...`) to 1024: the work on its tree grows with the square of the
+  depth. STATUS.md, "Deep nesting", has the measurements.
 
 After a syntax error the trees are not compared: recovery exists only in the
 lossless parser, and no compiler output depends on it.

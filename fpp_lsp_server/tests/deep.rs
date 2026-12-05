@@ -48,3 +48,25 @@ fn deep_modules() {
     let text = format!("{}{}", "module M {\n".repeat(2_000), "}\n".repeat(2_000));
     assert_eq!(messages("deep_modules", &text), ["nesting too deep"]);
 }
+
+/// The long chains of the re-review of unit F (finding 3,
+/// `inputs/long/*.fpp`): the server answers each of them like `fpp-check`
+/// does, in time. The member chain took 11 GB of memory, since the names of
+/// all its prefixes were alive at once. The sum is shorter than the one of the
+/// review: the analysis nests as deep as a sum is long, and a build without
+/// optimization has the stack for about 100,000 terms.
+#[test]
+fn long_chains() {
+    let start = std::time::Instant::now();
+    let members = format!("constant a = x{}\n", ".y".repeat(20_000));
+    assert_eq!(
+        messages("long_members", &members),
+        ["symbol x is not defined"]
+    );
+    let minus_signs = format!("constant a = {}1\n", "-".repeat(200_000));
+    assert_eq!(messages("long_minus_signs", &minus_signs).len(), 1);
+    let terms = format!("constant a = 1{}\n", " + 1".repeat(50_000));
+    assert_eq!(messages("long_terms", &terms), [""; 0]);
+    let elapsed = start.elapsed();
+    assert!(elapsed.as_secs() < 240, "long chains took {elapsed:?}");
+}

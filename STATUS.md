@@ -639,8 +639,24 @@ reference crashes. The tools prefer a 1 GiB stack and fall back to smaller ones
 when the address space is limited (`ulimit -v`). A chain of binary operators
 is not nesting: its tree is as deep as the chain is long, and the recursive
 passes over it need the large stack (with the 64 MiB fallback stack,
-`fpp-check` aborts on a chain of 3000 `+`). The separate parser of the LSP
-server (`fpp_lsp_parser`) has no such bound yet.
+`fpp-check` aborts on a chain of 3000 `+`).
+
+Long chains (`a.b.c...`, `1 + 2 + 3...`), measured with the inputs of the
+re-review of unit F:
+
+- `fpp_lsp_parser`, and with it `fpp-format` and the syntax features of the
+  language server, accepts at most 1024 operators in one chain (`MAX_CHAIN`)
+  and reports `expression too long` beyond it. The work on a lossless tree
+  grows with the square of its depth: 300,000 terms took more than 2 minutes
+  and 20,000 members overflowed the stack of `fpp-format`; both now are an
+  error in under 0.1 s. This is the one input on which the two parsers
+  disagree: `fpp_parser` has no such limit, and the reference `fpp-check`
+  overflows its stack below 1000 operators.
+- `fpp-check` on a chain of 20,000 members used 11 GB, because the names of all
+  prefixes were alive at once; it now uses 39 MB. It still takes 8 s, since a
+  use that does not resolve is looked up once per prefix, as in the reference.
+- A sum of 300,000 terms passes `fpp-check` in 2 s with the 1 GiB stack. A
+  build without optimization overflows that stack at about 100,000 terms.
 
 The 129 `adv2_*` tests are the command lines of the second review that were
 not shipped yet (45 of its 178 were), again with expected output from the Scala
