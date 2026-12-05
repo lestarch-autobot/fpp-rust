@@ -1,2 +1,9 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/escaped-strings.fpp:3.1
+constant s2 = "\\\""
+^
+error: redefinition of symbol s2
+previous definition is here:
+[ local path prefix ]/escaped-strings.fpp:2.1
+constant s2 = "\\"
+^

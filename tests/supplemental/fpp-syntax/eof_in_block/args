@@ -1,1 +1,1 @@
--i -a eof-in-block.fpp
+-e -a eof-in-block.fpp

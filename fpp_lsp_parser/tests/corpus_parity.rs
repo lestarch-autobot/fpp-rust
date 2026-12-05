@@ -4,7 +4,8 @@
 //! unit by both `fpp_lsp_parser` and `fpp_parser`; the two must agree on
 //! whether the file has a syntax error and, if it has none, on its expression
 //! trees (`parity/mod.rs`). The same holds for ten random edits of each file. The corpus is the reference checkout
-//! (`reference/fpp`, a submodule) plus the directories listed in
+//! (`reference/fpp`, a submodule), the supplemental tests
+//! (`tests/supplemental`) plus the directories listed in
 //! `FPP_PARITY_CORPUS` (separated like `PATH`), e.g. a checkout of F Prime.
 //!
 //! Ignored by default because the submodule may be absent:
@@ -99,7 +100,11 @@ fn mutate(text: &str, random: &mut Random) -> String {
 /// The files of the corpus as text. Files that are not UTF-8 never reach
 /// either parser.
 fn corpus() -> Vec<(PathBuf, String)> {
-    let mut roots = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../reference/fpp")];
+    let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut roots = vec![
+        workspace.join("reference/fpp"),
+        workspace.join("tests/supplemental"),
+    ];
     if let Some(extra) = env::var_os("FPP_PARITY_CORPUS") {
         roots.extend(env::split_paths(&extra));
     }

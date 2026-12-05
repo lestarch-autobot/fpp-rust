@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/annotations.fpp:4.1
+@< Post-annotation, line 1
+^
+error: module member expected

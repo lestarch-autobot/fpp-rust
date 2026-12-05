@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/interface-member-error.fpp:1.15
+interface I { constant a = 1 }
+              ^
+error: } expected

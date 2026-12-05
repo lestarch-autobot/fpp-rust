@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/dollar.fpp:2.1
+$
+^
+error: invalid token: invalid usage of '$', expected identifier

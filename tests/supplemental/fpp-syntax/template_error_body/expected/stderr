@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/template-error-body.fpp:3.0
+
+^
+error: { expected

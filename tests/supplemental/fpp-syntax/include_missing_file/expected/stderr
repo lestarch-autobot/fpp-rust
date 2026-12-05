@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/include-missing-file.fpp:1.9
+include "this-file-should-not-exist.fppi"
+        ^
+error: cannot open file [ local path prefix ]/this-file-should-not-exist.fppi

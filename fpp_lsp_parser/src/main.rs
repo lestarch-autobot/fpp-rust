@@ -39,10 +39,13 @@ fn run() -> Result<(), String> {
         }
     }
 
-    let mut src = String::new();
+    let mut bytes = Vec::new();
     io::stdin()
-        .read_to_string(&mut src)
+        .read_to_end(&mut bytes)
         .map_err(|e| format!("failed to read stdin: {e}"))?;
+    // The parser is error tolerant: bytes that are not UTF-8 become U+FFFD,
+    // which it reports as a syntax error at that place in the tree.
+    let src = String::from_utf8_lossy(&bytes);
 
     let out = parse(&src, entry);
     // Written as it is formatted: the dump of a deep tree is far larger than

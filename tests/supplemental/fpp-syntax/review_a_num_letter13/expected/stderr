@@ -1,0 +1,10 @@
+fpp-syntax
+[ local path prefix ]/review_a_num_letter13.fpp:1.14
+constant a = 1.5゛
+             ^
+error: invalid token: Invalid literal number
+fpp-syntax
+[ local path prefix ]/review_a_num_letter13.fpp:1.17
+constant a = 1.5゛
+                ^
+error: invalid token: unicode value 12443, hex 0x309b

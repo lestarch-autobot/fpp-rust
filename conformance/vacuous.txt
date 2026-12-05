@@ -268,7 +268,10 @@ supplemental/fpp-syntax/adv_ok_fpp silent
 supplemental/fpp-syntax/adv_ok_fpp_2 silent
 supplemental/fpp-syntax/adv_ok_fpp_e silent
 supplemental/fpp-syntax/adv_ok_fpp_ok_fpp silent
+supplemental/fpp-syntax/empty silent
+supplemental/fpp-syntax/lexer_ok_comment silent
 supplemental/fpp-syntax/long_operator_chain silent
+supplemental/fpp-syntax/review_a_su_in_comment silent
 supplemental/fpp-syntax/revs_depend_many silent
 supplemental/fpp-to-cpp/adv_g_x silent
 supplemental/fpp-to-cpp/adv_p_empty silent

@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/reserved-words.fpp:1.1
+F32
+^
+error: unexpected token

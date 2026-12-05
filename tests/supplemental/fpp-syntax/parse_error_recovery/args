@@ -1,1 +1,1 @@
--i -a parse-error-recovery.fpp
+-e -a parse-error-recovery.fpp

@@ -85,6 +85,7 @@ def run_reference(args):
 
 
 def run_supplemental(args):
+    supplemental.check_option_errors()
     results = supplemental.run_all(args.bin_dir.resolve())
     return {ratchet.SUPPLEMENTAL + test: results[test]
             for test in selected(results, args.tool)}

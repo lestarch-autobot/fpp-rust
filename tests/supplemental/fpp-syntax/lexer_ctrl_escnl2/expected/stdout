@@ -1,0 +1,8 @@
+def constant
+  ident a
+  literal string abc
+                 def
+def constant
+  ident b
+  literal string 
+                 q

@@ -1,0 +1,75 @@
+def constant
+  ident a
+  expr binop
+    literal int 2
+    binop <<
+    literal int 3
+def constant
+  ident b
+  expr binop
+    literal int 8
+    binop >>
+    literal int 1
+def constant
+  ident c
+  expr binop
+    expr binop
+      literal int 1
+      binop <<
+      literal int 2
+    binop <<
+    literal int 3
+def constant
+  ident d
+  expr binop
+    expr binop
+      literal int 1
+      binop +
+      literal int 2
+    binop <<
+    literal int 3
+def constant
+  ident e
+  expr binop
+    literal int 1
+    binop <<
+    expr binop
+      literal int 2
+      binop +
+      literal int 3
+def constant
+  ident f
+  expr binop
+    expr binop
+      literal int 1
+      binop *
+      literal int 2
+    binop <<
+    literal int 3
+def constant
+  ident g
+  expr binop
+    expr paren
+      expr binop
+        literal int 1
+        binop <<
+        literal int 2
+    binop +
+    literal int 3
+def constant
+  ident h
+  expr binop
+    expr unop
+      unop -
+      literal int 1
+    binop <<
+    literal int 2
+def constant
+  ident i
+  expr binop
+    expr binop
+      literal int 1
+      binop <<
+      literal int 2
+    binop >>
+    literal int 3

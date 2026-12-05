@@ -153,10 +153,25 @@ pub fn lossless_parser_accepts(text: &str) -> bool {
     parse(text, TopEntryPoint::Module).errors().is_empty()
 }
 
+/// Whether `fpp_lsp_parser` rejects `text` only because an operator chain is
+/// longer than its bound (`MAX_CHAIN` of `parser.rs`). `fpp_parser` and the
+/// reference have no such bound, so on such a text the parsers differ by
+/// design (`tests/supplemental/fpp-syntax/long_operator_chain`).
+fn over_lossless_chain_bound(text: &str) -> bool {
+    let errors = parse(text, TopEntryPoint::Module).errors();
+    !errors.is_empty()
+        && errors
+            .iter()
+            .all(|error| error.to_string() == "expression too long")
+}
+
 /// How the parsers disagree on `text`, if they do: on whether it has a syntax
 /// error or, when it has none, on its expression trees.
 pub fn disagreement(text: &str) -> Option<String> {
     let compiler = compiler_parser_accepts(text);
+    if compiler && over_lossless_chain_bound(text) {
+        return None;
+    }
     if compiler != lossless_parser_accepts(text) {
         let (compiler, lossless) = if compiler {
             ("accepts", "rejects")

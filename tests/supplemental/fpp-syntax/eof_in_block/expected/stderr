@@ -1,2 +1,5 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/eof-in-block.fpp:2.3
+  constant a = 1 +
+  ^
+error: } expected

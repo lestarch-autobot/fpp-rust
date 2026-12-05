@@ -1,0 +1,10 @@
+fpp-syntax
+[ local path prefix ]/review_a_su_in_str.fpp:1.14
+constant a = "xy"
+             ^
+error: invalid token: missing string double quote closure
+fpp-syntax
+[ local path prefix ]/review_a_su_in_str.fpp:1.18
+constant a = "xy"
+                 ^
+error: invalid token: missing string double quote closure

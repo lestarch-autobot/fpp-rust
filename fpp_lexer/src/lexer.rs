@@ -1,4 +1,4 @@
-use crate::chars::{CR, LF, digit2int, is_identifier_part};
+use crate::chars::{CR, FF, LF, SU, digit2int, is_identifier_part};
 use crate::token::TokenKind::*;
 use crate::token::{KeywordKind, Token, TokenKind};
 use std::str::Chars;
@@ -149,6 +149,17 @@ impl<'a> Lexer<'a> {
             // Skip whitespace
             ' ' => {
                 self.eat_while(|c| c == ' ');
+                Whitespace
+            }
+
+            // A form feed is whitespace that does not join a run of newlines,
+            // so it is a token of its own
+            FF => Whitespace,
+
+            // The reference implementation reads this character as the end of
+            // the input: the rest of the text is not part of the model
+            SU => {
+                self.eat_while(|_| true);
                 Whitespace
             }
 
@@ -343,7 +354,7 @@ impl<'a> Lexer<'a> {
 
     /// Read the rest of a line comment
     fn eat_line_comment(&mut self) {
-        self.eat_while(|c| c != LF);
+        self.eat_while(|c| c != LF && c != SU);
     }
 
     /// Read the rest of an identifier
@@ -353,9 +364,14 @@ impl<'a> Lexer<'a> {
         Identifier
     }
 
-    /// Read the rest of an annotation, up to the end of the line
+    /// Read the rest of an annotation, up to the end of the line. An
+    /// end-of-input character ends the annotation as a newline does and
+    /// belongs to it.
     fn fetch_annotation_rest(&mut self) {
-        self.eat_while(|c| c != LF);
+        self.eat_while(|c| c != LF && c != SU);
+        if self.first() == SU {
+            self.bump();
+        }
     }
 
     /// Compute the initial space indent
@@ -406,10 +422,14 @@ impl<'a> Lexer<'a> {
     /// Read the rest of a single-line string literal
     fn fetch_string_lit_single(&mut self) -> TokenKind {
         loop {
-            // A single-line string may contain neither a newline nor an escaped
-            // newline
-            if self.first() == LF || self.is_at_end() {
+            // A single-line string ends at a newline or an end-of-input
+            // character, unless a backslash escapes it
+            if matches!(self.first(), LF | SU) || self.is_at_end() {
                 self.error("missing string double quote closure");
+                // The end-of-input character belongs to the literal it ends
+                if self.first() == SU {
+                    self.bump();
+                }
                 return LiteralString;
             }
 
@@ -417,13 +437,8 @@ impl<'a> Lexer<'a> {
                 // Search for the closing quote
                 Some('"') => return LiteralString,
 
+                // Skip over the escaped character, which may be a newline
                 Some('\\') => {
-                    if self.first() == LF || self.is_at_end() {
-                        self.error("missing string double quote closure");
-                        return LiteralString;
-                    }
-
-                    // Skip over escaped character
                     self.bump();
                 }
 

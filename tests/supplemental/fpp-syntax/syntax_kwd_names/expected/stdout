@@ -1,0 +1,25 @@
+def array
+  ident array
+  size literal int 3
+  type name U32
+def enum
+  ident enum
+  def enum constant
+    ident command
+  def enum constant
+    ident event
+  def enum constant
+    ident telemetry
+def port
+  ident port
+  formal param
+    kind value
+    ident time
+    type name U32
+def struct
+  ident struct
+  struct type member
+    ident x
+    type name U32
+def abs type
+  ident type

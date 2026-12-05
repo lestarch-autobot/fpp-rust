@@ -1,2 +1,6 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/stray-brace.fppi:2.1
+}
+^
+  included at [ local path prefix ]/include-stray-brace.fpp:2.11
+error: unexpected token

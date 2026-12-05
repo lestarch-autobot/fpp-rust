@@ -1,2 +1,3 @@
-Error: Unknown option -i
-Try --help for more information.
+fpp-syntax
+[ local path prefix ]/type-name-eof.fpp: end of input
+error: type name expected

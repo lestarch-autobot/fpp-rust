@@ -1,0 +1,29 @@
+def module
+  ident M
+  def module
+    ident M1
+    def module
+      ident M2
+      def deployment topology
+        ident T
+    def deployment topology
+      ident T
+  def deployment topology
+    ident T
+  def system
+    ident S1
+    qual ident T
+  def system
+    ident S2
+    qual ident M1.T
+  def system
+    ident S3
+    qual ident M1.M2.T
+  spec loc
+    kind system
+    symbol qual ident a.b
+    file c.fpp
+  spec loc
+    kind state machine
+    symbol qual ident a.b
+    file c.fpp

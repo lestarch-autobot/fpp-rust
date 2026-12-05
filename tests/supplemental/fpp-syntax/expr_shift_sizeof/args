@@ -1,1 +1,1 @@
--i -a expr-shift-sizeof.fpp
+-e -a expr-shift-sizeof.fpp

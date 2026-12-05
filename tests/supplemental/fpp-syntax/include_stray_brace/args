@@ -1,1 +1,1 @@
--i -a include-stray-brace.fpp
+-e -a include-stray-brace.fpp
