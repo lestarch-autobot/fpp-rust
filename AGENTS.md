@@ -140,6 +140,11 @@ scripts/differential-cpp-corpus.py reference/fpp/compiler/tools   # fpp-to-cpp o
 scripts/differential-node-ids.py --allow-locations reference/fpp   # node identifiers and Scala hashes of the syntax tree
 ```
 
+CI runs the last one with `--known conformance/differential-cpp-known.txt`
+(the cases that differ must be exactly those listed), and runs it with
+`--per-directory` on nasa/fprime at the commit in
+`conformance/fprime-commit.txt`, where no case may differ.
+
 `fetch-reference.sh` downloads the jar built from the pinned commit (a release
 asset of this repository, checksum-verified). To rebuild it from source instead
 (JDK >= 23 and sbt), run `scripts/build-reference.sh`; if Maven Central

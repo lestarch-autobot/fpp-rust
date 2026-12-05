@@ -4,7 +4,7 @@
 //! connections of the topology.
 
 use super::top_component::TopComponentWriter;
-use super::utils::{Context, qualifier};
+use super::utils::{Context, component_instance, qualifier};
 use crate::cpp_doc::{LinesOutput, Member};
 use crate::utils::{
     add_member_comment, lines_member, wrap_in_namespace_lines, wrap_members_in_if_directive,
@@ -81,14 +81,11 @@ fn get_component_map<'s>(c: &Context<'s, '_>) -> ComponentMap<'s> {
     }
     for connection in c.t.connection_map.values().flatten() {
         let port = &connection.from.port;
-        let ci = port
-            .interface_instance
-            .get_component_instance_opt()
-            .expect("topology connections are flattened");
+        let ci = component_instance(port);
         let port_number = c.t.from_port_number_map[connection];
         let (_, port_name_map) = map
             .get_mut(&c.get_component_name(ci))
-            .expect("the component of a connected instance is in the map");
+            .expect("checked by check_analysis");
         port_name_map
             .entry(port.port_instance.get_unqualified_name().to_string())
             .or_default()

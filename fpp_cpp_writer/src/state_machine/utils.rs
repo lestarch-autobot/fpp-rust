@@ -1,6 +1,7 @@
 //! Utilities for writing C++ state machines
 //! (`StateMachineCppWriter/StateMachineCppWriterUtils.scala`).
 
+use crate::annotation_cpp_writer;
 use crate::compute_cpp_files::file_names;
 use crate::cpp_doc::{ClassMember, Function, Param, SvQualifier, Type};
 use crate::cpp_writer_state::{CppWriterState, ident_from_qualified_name};
@@ -13,7 +14,6 @@ use fpp_analysis::semantics::state_machine::{
 use fpp_analysis::semantics::{Symbol, Type as FppType};
 use fpp_ast::{DefStateMachine, TypeName};
 use fpp_codegen::{Line, line, lines};
-use fpp_core::Annotated;
 use std::sync::Arc;
 
 /// The name of the enumerated constant of the initial transition.
@@ -102,12 +102,7 @@ impl<'s, 'a> Context<'s, 'a> {
             .state_machine
             .signals
             .iter()
-            .map(|sym| {
-                let StateMachineSymbol::Signal(def) = sym else {
-                    unreachable!("signals are signal symbols")
-                };
-                (write_pre_comment(&**def), self.write_sm_symbol_name(sym))
-            })
+            .map(|sym| (pre_comment(sym), self.write_sm_symbol_name(sym)))
             .collect();
         pairs.sort_by(|a, b| a.1.cmp(&b.1));
         pairs
@@ -163,11 +158,9 @@ impl<'s, 'a> Context<'s, 'a> {
         value_arg_opt: Option<&str>,
         sym: &StateMachineSymbol,
     ) -> Vec<Line> {
-        let StateMachineSymbol::Action(def) = sym else {
-            unreachable!("actions are action symbols")
-        };
         let function_name = self.get_action_function_name(sym);
-        let args = write_args_with_value_opt(signal_arg, value_arg_opt, def.type_name.is_some());
+        let args =
+            write_args_with_value_opt(signal_arg, value_arg_opt, value_type_name(sym).is_some());
         lines(&format!("this->{function_name}({args});"))
     }
 
@@ -200,11 +193,9 @@ impl<'s, 'a> Context<'s, 'a> {
         value_arg_opt: Option<&str>,
         sym: &StateMachineSymbol,
     ) -> String {
-        let StateMachineSymbol::Guard(def) = sym else {
-            unreachable!("guards are guard symbols")
-        };
         let function_name = self.get_guard_function_name(sym);
-        let args = write_args_with_value_opt(signal_arg, value_arg_opt, def.type_name.is_some());
+        let args =
+            write_args_with_value_opt(signal_arg, value_arg_opt, value_type_name(sym).is_some());
         format!("this->{function_name}({args})")
     }
 
@@ -214,11 +205,8 @@ impl<'s, 'a> Context<'s, 'a> {
         signal: &StateMachineSymbol,
         gt: &GuardedTransition,
     ) -> Vec<Line> {
-        let StateMachineSymbol::Signal(def) = signal else {
-            unreachable!("signals are signal symbols")
-        };
         let signal_arg = self.write_signal_name(signal);
-        let value_arg_opt = def.type_name.as_ref().map(|_| VALUE_PARAM_NAME);
+        let value_arg_opt = value_type_name(signal).map(|_| VALUE_PARAM_NAME);
         let transition_lines = self.write_transition(&signal_arg, value_arg_opt, &gt.transition);
         match &gt.guard_opt {
             Some(guard) => {
@@ -287,25 +275,37 @@ fn write_args_with_value_opt(
     }
 }
 
-/// The annotation of a definition as doxygen comment lines
-/// (`AnnotationCppWriter.writePreComment`).
-pub fn write_pre_comment(node: &impl Annotated) -> Vec<Line> {
-    annotation_lines(node)
-        .map(|s| line(format!("//! {s}")))
-        .collect()
+/// The type of the value that a signal, an action or a guard carries, if
+/// it carries one. A state or a choice carries none.
+pub fn value_type_name(sym: &StateMachineSymbol) -> Option<&TypeName> {
+    match sym {
+        StateMachineSymbol::Action(def) => def.type_name.as_ref(),
+        StateMachineSymbol::Guard(def) => def.type_name.as_ref(),
+        StateMachineSymbol::Signal(def) => def.type_name.as_ref(),
+        StateMachineSymbol::Choice(_) | StateMachineSymbol::State(_) => None,
+    }
 }
 
-/// The annotation of a definition as a newline-separated string, if there
-/// is one (`AnnotationCppWriter.asStringOpt`).
-pub fn annotation_as_string_opt(node: &impl Annotated) -> Option<String> {
-    let ll: Vec<String> = annotation_lines(node).collect();
-    (!ll.is_empty()).then(|| ll.join("\n"))
+/// The annotation of the definition of a symbol as a string, if there is one.
+pub fn annotation(sym: &StateMachineSymbol) -> Option<String> {
+    match sym {
+        StateMachineSymbol::Action(def) => annotation_cpp_writer::as_string_opt(&**def),
+        StateMachineSymbol::Guard(def) => annotation_cpp_writer::as_string_opt(&**def),
+        StateMachineSymbol::Choice(def) => annotation_cpp_writer::as_string_opt(&**def),
+        StateMachineSymbol::Signal(def) => annotation_cpp_writer::as_string_opt(&**def),
+        StateMachineSymbol::State(def) => annotation_cpp_writer::as_string_opt(&**def),
+    }
 }
 
-fn annotation_lines(node: &impl Annotated) -> impl Iterator<Item = String> {
-    node.pre_annotation()
-        .into_iter()
-        .chain(node.post_annotation())
+/// The annotation of the definition of a symbol as a doxygen comment.
+pub fn pre_comment(sym: &StateMachineSymbol) -> Vec<Line> {
+    match sym {
+        StateMachineSymbol::Action(def) => annotation_cpp_writer::write_pre_comment(&**def),
+        StateMachineSymbol::Guard(def) => annotation_cpp_writer::write_pre_comment(&**def),
+        StateMachineSymbol::Choice(def) => annotation_cpp_writer::write_pre_comment(&**def),
+        StateMachineSymbol::Signal(def) => annotation_cpp_writer::write_pre_comment(&**def),
+        StateMachineSymbol::State(def) => annotation_cpp_writer::write_pre_comment(&**def),
+    }
 }
 
 /// A member function of the generated class.
@@ -328,4 +328,143 @@ pub fn function_class_member(
         is_const,
         cpp_file_name_base: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{find_symbol, with_analysis};
+
+    const MODEL: &str = r#"
+type T = U32
+struct S { x: U32 }
+module M {
+  state machine Sm {
+    @ Signal b
+    signal b: S
+    signal a @< Signal a
+    signal c: T
+    action act
+    guard g
+    initial enter Z
+    state Z {
+      initial enter Y
+      state Y { on a if g do { act } enter C }
+      state X
+    }
+    choice C { if g enter A else enter Z.X }
+    state A
+  }
+}
+"#;
+
+    /// Runs `f` with the context of the state machine `Sm` of the model.
+    fn with_context(f: impl FnOnce(&Context)) {
+        with_analysis(MODEL, |a| {
+            let symbol = find_symbol(a, "Sm", |s| matches!(s, Symbol::StateMachine(_)));
+            let Symbol::StateMachine(def) = &symbol else {
+                unreachable!("find_symbol selected a state machine")
+            };
+            let s = CppWriterState::new(a);
+            f(&Context::new(&s, def));
+        });
+    }
+
+    fn signal(c: &Context, name: &str) -> StateMachineSymbol {
+        let signals = &c.state_machine.signals;
+        signals
+            .iter()
+            .find(|signal| c.write_sm_symbol_name(signal) == name)
+            .expect("the machine has the signal")
+            .clone()
+    }
+
+    #[test]
+    fn names_derive_from_the_qualified_name() {
+        with_context(|c| {
+            assert_eq!(c.name, "Sm");
+            assert_eq!(c.class_name, "SmStateMachineBase");
+            assert_eq!(c.file_name, "SmStateMachineAc");
+            assert_eq!(c.signal_param().name, SIGNAL_PARAM_NAME);
+            assert_eq!(c.signal_param().t.hpp_type, "Signal");
+        });
+    }
+
+    #[test]
+    fn leaf_states_are_sorted_by_cpp_name() {
+        with_context(|c| {
+            let names: Vec<String> = c
+                .leaf_state_symbols
+                .iter()
+                .map(|state| c.write_state_name(state))
+                .collect();
+            assert_eq!(names, ["State::A", "State::Z_X", "State::Z_Y"]);
+            let enter = c.get_enter_function_name(&c.leaf_state_symbols[1]);
+            assert_eq!(enter, "enter_Z_X");
+        });
+    }
+
+    #[test]
+    fn signals_are_sorted_by_name_and_keep_their_annotations() {
+        with_context(|c| {
+            let signals = c.commented_signal_names();
+            let names: Vec<&str> = signals.iter().map(|(_, name)| name.as_str()).collect();
+            assert_eq!(names, ["a", "b", "c"]);
+            let comments: Vec<String> = signals
+                .iter()
+                .map(|(comment, _)| comment.iter().map(Line::to_string).collect())
+                .collect();
+            assert_eq!(comments, ["//! Signal a", "//! Signal b", ""]);
+            assert_eq!(c.write_signal_name(&signal(c, "b")), "Signal::b");
+            assert_eq!(
+                c.get_send_signal_function_name(&signal(c, "b")),
+                "sendSignal_b"
+            );
+        });
+    }
+
+    #[test]
+    fn a_value_is_passed_by_value_only_if_its_type_is_primitive() {
+        with_context(|c| {
+            let type_of = |name: &str| {
+                let StateMachineSymbol::Signal(def) = signal(c, name) else {
+                    unreachable!("signal returns a signal")
+                };
+                let params = c.get_value_params_with_type_name_opt(def.type_name.as_ref());
+                params
+                    .into_iter()
+                    .map(|p| format!("{} {}", p.t.hpp_type, p.name))
+                    .collect::<Vec<_>>()
+            };
+            assert!(type_of("a").is_empty());
+            assert_eq!(type_of("b"), ["const S& value"]);
+            // An alias of a primitive type is not primitive
+            assert_eq!(type_of("c"), ["const T& value"]);
+        });
+    }
+
+    #[test]
+    fn the_value_argument_is_passed_only_to_a_typed_function() {
+        assert_eq!(write_args_with_value_opt("s", Some("v"), true), "s, v");
+        assert_eq!(write_args_with_value_opt("s", Some("v"), false), "s");
+        assert_eq!(write_args_with_value_opt("s", None, true), "s");
+    }
+
+    #[test]
+    fn an_annotation_is_the_pre_annotation_then_the_post_annotation() {
+        with_context(|c| {
+            let StateMachineSymbol::Signal(b) = signal(c, "b") else {
+                unreachable!("signal returns a signal")
+            };
+            let StateMachineSymbol::Signal(c_signal) = signal(c, "c") else {
+                unreachable!("signal returns a signal")
+            };
+            assert_eq!(
+                annotation_cpp_writer::as_string_opt(&*b).as_deref(),
+                Some("Signal b")
+            );
+            assert_eq!(annotation_cpp_writer::as_string_opt(&*c_signal), None);
+            assert!(annotation_cpp_writer::write_pre_comment(&*c_signal).is_empty());
+        });
+    }
 }

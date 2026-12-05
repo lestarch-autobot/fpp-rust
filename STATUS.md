@@ -116,12 +116,15 @@ Differential runs of `fpp-to-cpp` against the reference
 
 | Corpus | Files | Identical | Different |
 | --- | --- | --- | --- |
-| `reference/fpp/compiler/tools` | 1124 | 1122 | 2 |
+| `reference/fpp/compiler/tools` | 1124 | 1124 | 0 |
 | nasa/fprime `devel` (83221ba82a): `Fw Svc Drv Os Utils CFDP default Fpp cmake/platform/unix`, with `--imports` | 215 | 215 | 0 |
+| nasa/fprime `devel` (6d76adb952), `--per-directory`: the files of each directory together, importing all others | 191 runs | 191 | 0 |
 
-The 2 differences are the syntax-error tests of `fpp-syntax`
-(`parse-error.fpp`, `include-parse-error.fpp`): the text of the syntax error
-differs (unit A, see "Gaps"). No file that the reference translates differs.
+CI runs the first and the last row on every PR: the reference tree against
+`conformance/differential-cpp-known.txt`, F Prime at the commit in
+`conformance/fprime-commit.txt`.
+
+No case differs, including the models that the reference rejects.
 
 "Command line only" means: options, usage text, version and option errors match
 the reference (checked by `scripts/differential-cli.sh` in CI), and running the
@@ -466,6 +469,11 @@ Open:
   (`topology_omitted_four_repeated`), distinct names
   (`topology_omitted_unique_names`), and `Ref` (93 omitted channels, no
   equal names).
+- The inputs of the external review of unit C3 are the supplemental tests
+  `fpp-to-cpp/review_sm_*` and `review_top_*` (31 tests); all of them pass.
+- The line coverage of `fpp_cpp_writer/src/state_machine` and
+  `fpp_cpp_writer/src/topology` has a floor of its own in
+  `conformance/coverage-floor.txt`.
 - Wider differential of `fpp-to-cpp` (units C1, C2 and C3 merged locally):
   every `.fpp` file of the reference test tree on its own (1124 runs, 365
   successful, 1945 files) and nasa/fprime `devel` at 83221ba per directory

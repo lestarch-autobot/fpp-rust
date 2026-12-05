@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/sm.fpp:1.1
+state machine Empty { }
+^
+error: state machine must have initial transition

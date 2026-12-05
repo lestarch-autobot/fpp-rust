@@ -481,3 +481,101 @@ fn get_hpp_includes_member() -> Member {
         LinesOutput::Hpp,
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{find_symbol, with_analysis};
+
+    const MODEL: &str = r#"
+module Fw {
+  port Time
+  port Tlm
+}
+passive component C {
+  time get port timeGetOut
+  telemetry port tlmOut
+  telemetry B: U32
+  telemetry A: U32
+  telemetry D: U32
+  telemetry C: U32
+}
+instance x: C base id 0x200
+instance w: C base id 0x100
+deployment topology T {
+  instance x
+  instance w
+  telemetry packets P {
+    packet One group 1 { w.A }
+  } omit { x.A, x.B, x.C, x.D, w.B, w.C, w.D }
+}
+"#;
+
+    /// Runs `f` with the dictionary of the topology `T` of the model.
+    fn with_dictionary(f: impl FnOnce(&Dictionary)) {
+        with_analysis(MODEL, |a| {
+            let symbol = find_symbol(a, "T", |s| matches!(s, Symbol::Topology(_)));
+            f(&a.dictionary_map[&symbol]);
+        });
+    }
+
+    fn ids<const N: usize>(ids: [u32; N]) -> Vec<TlmChannelId> {
+        ids.into_iter().map(TlmChannelId::from).collect()
+    }
+
+    fn idents(entries: &[&TlmChannelEntry]) -> Vec<String> {
+        entries.iter().map(|entry| channel_ident(entry)).collect()
+    }
+
+    #[test]
+    fn up_to_four_identifiers_keep_their_insertion_order() {
+        with_dictionary(|d| {
+            let entries = entries_in_scala_order(d, ids([0x202, 0x100, 0x201, 0x103]));
+            assert_eq!(idents(&entries), ["x_D", "w_B", "x_A", "w_C"]);
+        });
+    }
+
+    #[test]
+    fn more_than_four_identifiers_are_in_hash_order() {
+        with_dictionary(|d| {
+            let ids: Vec<TlmChannelId> = d.tlm_channel_entry_map.keys().cloned().collect();
+            let reversed: Vec<TlmChannelId> = ids.iter().rev().cloned().collect();
+            let entries = entries_in_scala_order(d, ids);
+            assert_eq!(entries.len(), 8);
+            // The order of a hash set does not depend on the insertion order
+            assert_eq!(
+                idents(&entries),
+                idents(&entries_in_scala_order(d, reversed))
+            );
+        });
+    }
+
+    #[test]
+    fn sorting_by_channel_name_is_stable() {
+        with_dictionary(|d| {
+            let mut entries = entries_in_scala_order(d, ids([0x202, 0x101, 0x201, 0x102, 0x200]));
+            let before = idents(&entries);
+            sort_by_channel_name(&mut entries);
+            let after = idents(&entries);
+            let names: Vec<&str> = after.iter().map(|ident| &ident[2..]).collect();
+            assert!(names.is_sorted(), "{names:?}");
+            // Channels with the same name keep their relative order
+            for name in ["A", "D"] {
+                let same_name = |idents: &[String]| -> Vec<String> {
+                    let with_name = idents.iter().filter(|ident| ident.ends_with(name));
+                    with_name.cloned().collect()
+                };
+                assert_eq!(same_name(&before), same_name(&after));
+            }
+        });
+    }
+
+    #[test]
+    fn a_channel_entry_names_its_identifier_and_size() {
+        with_dictionary(|d| {
+            let lines = write_channel_entry(&d.tlm_channel_entry_map[&TlmChannelId::from(0x100)]);
+            let text: Vec<String> = lines.iter().map(Line::to_string).collect();
+            assert_eq!(text, ["{ ChannelIds::w_B, ChannelSizes::w_B },"]);
+        });
+    }
+}

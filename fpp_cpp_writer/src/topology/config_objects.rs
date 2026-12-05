@@ -1,7 +1,7 @@
 //! Writes C++ for component configuration objects
 //! (`TopologyCppWriter/TopConfigObjects.scala`).
 
-use super::utils::{Context, get_code_lines_for_phase};
+use super::utils::{Context, component_instance, get_code_lines_for_phase};
 use crate::cpp_writer::phases;
 use crate::cpp_writer_state::ident_from_qualified_name;
 use crate::utils::{add_banner_comment, wrap_in_namespace, wrap_in_scope};
@@ -123,13 +123,8 @@ fn get_health_code(
     for connection in c.t.get_connections_from(&pii) {
         let n =
             c.t.get_port_number(&pii.port_instance, &connection)
-                .expect("a connection has port numbers");
-        let to_instance = connection
-            .to
-            .port
-            .interface_instance
-            .get_component_instance_opt()
-            .expect("topology connections are flattened");
+                .expect("checked by check_analysis");
+        let to_instance = component_instance(&connection.to.port);
         map.insert(n, to_instance.clone());
         max_num = max_num.max(n);
     }

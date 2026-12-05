@@ -1,8 +1,9 @@
-//! Support for the unit tests of the generators: run the autocode writer on
-//! a model given as text and return the files it writes.
+//! Support for the unit tests of the generators: analyze a model given as
+//! text, or run the autocode writer on it and return the files it writes.
 
 use crate::cpp_writer;
 use crate::cpp_writer_state::CppWriterState;
+use fpp_analysis::semantics::{Symbol, SymbolInterface};
 use fpp_analysis::{Analysis, CheckSemantics};
 use fpp_core::SourceFile;
 use std::collections::BTreeMap;
@@ -84,4 +85,30 @@ pub(crate) fn assert_has_lines(file: &str, expected: &str) {
         "these lines:\n{}\nare not in:\n{file}",
         expected.join("\n")
     );
+}
+
+/// Analyzes `src` and hands the analysis to `f`. Panics if the model has an
+/// error.
+pub(crate) fn with_analysis(src: &str, f: impl FnOnce(&mut Analysis)) {
+    let mut diagnostics = vec![];
+    let mut ctx = fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
+    fpp_core::run(&mut ctx, || {
+        let source = SourceFile::new("test.fpp", src.to_string());
+        let mut ast = fpp_parser::parse(source, |p| p.trans_unit(), None);
+        let mut a = Analysis::new();
+        let _ =
+            CheckSemantics::tu_list(&mut a, fpp_fs::FsReader {}, std::slice::from_mut(&mut ast));
+        f(&mut a);
+    });
+    let output = String::from_utf8(diagnostics).expect("diagnostics are UTF-8");
+    assert_eq!(output, "", "the model has no error");
+}
+
+/// The symbol with the given unqualified name for which `select` holds.
+pub(crate) fn find_symbol(a: &Analysis, name: &str, select: impl Fn(&Symbol) -> bool) -> Symbol {
+    a.symbol_map
+        .values()
+        .find(|symbol| select(symbol) && symbol.name().data == name)
+        .unwrap_or_else(|| panic!("the model defines {name}"))
+        .clone()
 }

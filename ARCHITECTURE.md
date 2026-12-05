@@ -217,8 +217,9 @@ file:
 | `state_machine` | `StateMachineCppWriter` | The class `<Name>StateMachineBase` of an external state machine: state and signal enumerations, `initBase`, one `sendSignal_*` function per signal, pure virtual actions and guards. |
 | `state_machine::entry_fns` | `StateMachineEntryFns` | The `enter_*` functions of states and choices. |
 | `state_machine::utils` | `StateMachineCppWriterUtils` | Names, parameter types, calls of actions and guards, transitions. |
-| `topology` | `TopologyCppWriter` | The files `<Name>TopologyAc.{hpp,cpp}`; one submodule per Scala file: `constants` (`TopConstants`), `config_objects` (`TopConfigObjects`), `component_instances` (`TopComponentInstances`), `helper_fns` (`TopHelperFns`), `setup_teardown_fns` (`TopSetupTeardownFns`), `components` and `top_component` (`TopComponents`: the direct port calls under `FW_DIRECT_PORT_CALLS`), `utils` (`TopologyCppWriterUtils`). |
-| `topology::tlm_packet_set` | `TlmPacketSetCppWriter` | The files `<Name>TlmPacketsAc.{hpp,cpp}` of a telemetry packet set. |
+| `topology` | `TopologyCppWriter` | The files `<Name>TopologyAc.{hpp,cpp}`; one submodule per Scala file: `constants` (`TopConstants`), `config_objects` (`TopConfigObjects`), `component_instances` (`TopComponentInstances`), `helper_fns` (`TopHelperFns`), `setup_teardown_fns` (`TopSetupTeardownFns`), `components` (`TopComponents`: the direct port calls under `FW_DIRECT_PORT_CALLS`), `utils` (`TopologyCppWriterUtils`). The module itself is `TopologyCppWriter.scala` with `TopComponentIncludes.scala` and `TopTlmPacketIncludes.scala`, which are a few lines each. |
+| `topology::top_component` | `ComponentCppWriter/TopComponentCppWriter` | The direct port call functions of one component. It sits with its only caller, `topology::components`, and takes the port helpers from `component::utils` (`ComponentCppWriterUtils`). |
+| `topology::tlm_packet_set` | `TlmPacketSetCppWriter` (a top-level writer in Scala) | The files `<Name>TlmPacketsAc.{hpp,cpp}` of a telemetry packet set. It sits under `topology` because the topology writer is its only caller. |
 
 Where the reference iterates over a Scala hash set or hash map, the generator
 reproduces the order with `fpp_scala` (the hash functions
