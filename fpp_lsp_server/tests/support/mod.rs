@@ -75,6 +75,8 @@ pub struct Client {
     diagnostics: HashMap<String, Vec<Diagnostic>>,
     /// The texts of the `window/showMessage` notifications
     shown: Vec<String>,
+    /// The errors that answer no request (their `id` is null)
+    rejected: Vec<Value>,
 }
 
 impl Client {
@@ -104,6 +106,7 @@ impl Client {
             next_id: 0,
             diagnostics: HashMap::new(),
             shown: vec![],
+            rejected: vec![],
         }
     }
 
@@ -175,6 +178,9 @@ impl Client {
             if message.get("method").is_none() {
                 if message["id"] == json!(id) {
                     return message;
+                }
+                if message["id"].is_null() {
+                    self.rejected.push(message["error"].clone());
                 }
             } else if let Some(request) = message.get("id") {
                 // A request of the server (progress token, configuration)
@@ -249,6 +255,13 @@ impl Client {
     pub fn messages_shown(&mut self) -> Vec<String> {
         self.sync();
         self.shown.clone()
+    }
+
+    /// The errors received so far that answer no request: what the server
+    /// says to a frame that it cannot read as a message.
+    pub fn rejected(&mut self) -> Vec<Value> {
+        self.sync();
+        std::mem::take(&mut self.rejected)
     }
 
     pub fn open(&mut self, uri: &str, text: &str) {

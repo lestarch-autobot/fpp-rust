@@ -7,6 +7,7 @@ mod handlers;
 mod lsp_ext;
 mod notification;
 mod request;
+mod transport;
 mod uri;
 mod util;
 
@@ -18,7 +19,6 @@ use tracing::level_filters::LevelFilter;
 pub use vfs::*;
 
 use crate::{global_state::GlobalState, util::from_json};
-use lsp_server::Connection;
 use std::error::Error;
 
 use clap::Parser;
@@ -89,17 +89,13 @@ fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
     setup_stderr_logging(arg.log_level.unwrap_or(LevelFilter::OFF))?;
 
     // transport
-    let (connection, io_threads) = {
-        if arg.stdio {
-            Ok(Connection::stdio())
-        } else if let Some(socket) = arg.socket {
-            Connection::connect(("localhost", socket))
-        } else if let Some(pipe) = arg.pipe {
-            Connection::connect(pipe)
-        } else {
-            Ok(Connection::stdio())
-        }
-    }?;
+    let (connection, io_threads) = if let Some(socket) = arg.socket {
+        transport::connect(("localhost", socket))?
+    } else if let Some(pipe) = arg.pipe {
+        transport::connect(pipe)?
+    } else {
+        transport::stdio()
+    };
 
     let (initialize_id, initialize_params) = match connection.initialize_start() {
         Ok(it) => it,

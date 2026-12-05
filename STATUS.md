@@ -644,9 +644,11 @@ a few kilobytes.
     merging. The handlers of the language server are split by request family
     (`fpp_lsp_server/src/handlers/`).
   - The language server has no rename request.
-- A frame that is not JSON ends the language server with status 1 and the
-  parse error on standard error (test `connection_ends_without_shutdown`):
-  the editor shows the error and restarts the server.
+- A frame that is not JSON, is no JSON-RPC message, or is longer than 1 GiB
+  is answered with a JSON-RPC error (`-32700`, `-32600`) and the language
+  server goes on (test `frames_that_hold_no_message`). A header that cannot
+  be read ends it with status 1, since the next frame cannot be found
+  (test `connection_ends_without_shutdown`).
 - These tools have no Scala counterpart, so they have no supplemental tests;
   their expected results come from `fpp-check` and `fpp-format`.
 - The fpp-tools workflows (`python.yml`, `pip.yml`, the editor workflows,
