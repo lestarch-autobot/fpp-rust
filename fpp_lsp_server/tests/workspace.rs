@@ -168,3 +168,32 @@ fn redefinition_is_in_the_later_file() {
         client.stop();
     }
 }
+
+/// A hexadecimal literal passes through `0x` while it is typed: the server
+/// reports what `fpp-check` reports and goes on (blocker of the third review).
+#[test]
+fn half_typed_hexadecimal_literal() {
+    let workspace = Workspace::new("half_typed_hex", &[("a.fpp", A)]);
+    let a = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&a, A);
+    for (version, literal) in ["0x", "0X", "0xg"].into_iter().enumerate() {
+        let text = format!("module M {{\n constant a = {literal}\n}}\n");
+        client.change(&a, version as u64 + 2, &text);
+        let diagnostics = client.diagnostics_when(&a, |d| !d.is_empty());
+        assert_eq!(
+            diagnostics[0],
+            (
+                1,
+                14,
+                1,
+                16,
+                "invalid token: invalid literal number".to_string()
+            ),
+            "{literal}"
+        );
+    }
+    client.change(&a, 5, "module M {\n constant a = 0x1F\n}\n");
+    assert_eq!(client.diagnostics_when(&a, |d| d.is_empty()), []);
+    client.stop();
+}

@@ -59,7 +59,11 @@ impl<'a> fpp_lsp_parser::Visitor for DocumentLinksVisitor<'a> {
                                 // otherwise fall back to the off-nominal remainder.
                                 inner.strip_suffix("\"\"\"").unwrap_or(inner)
                             } else {
-                                &file_include_text[1..file_include_text.len() - 1]
+                                // A string that is being typed has no closing quote
+                                let inner = file_include_text
+                                    .strip_prefix('"')
+                                    .unwrap_or(file_include_text);
+                                inner.strip_suffix('"').unwrap_or(inner)
                             }
                         };
 

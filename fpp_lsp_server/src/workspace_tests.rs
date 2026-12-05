@@ -686,6 +686,41 @@ module M {
     );
 }
 
+/// While the path of an `include` is typed, its string has no closing quote:
+/// the link is to what has been typed (found by `scripts/lsp-fuzz.py`).
+#[test]
+fn document_link_of_an_unterminated_include() {
+    let dir = fixture_dir("ws_unterminated_include");
+    for (text, path) in [
+        ("include \"", ""),
+        ("include \"Defs", "Defs"),
+        ("include \"\"\"Defs", "Defs"),
+    ] {
+        let (state, uri) = state_with_open_document(&dir, text);
+        let links = crate::handlers::handle_document_link_request(
+            &state,
+            lsp_types::DocumentLinkParams {
+                text_document: lsp_types::TextDocumentIdentifier {
+                    uri: Uri::from_str(&uri).unwrap(),
+                },
+                work_done_progress_params: Default::default(),
+                partial_result_params: Default::default(),
+            },
+        )
+        .expect("document links should not error")
+        .unwrap_or_default();
+        let paths: Vec<&str> = links
+            .iter()
+            .map(|link| {
+                link.data.as_ref().unwrap()["relative_path"]
+                    .as_str()
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(paths, [path], "{text}");
+    }
+}
+
 /// The test creates a directory symbolic link, which needs the Unix API
 #[test]
 #[cfg(unix)]
