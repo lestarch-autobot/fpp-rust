@@ -1,0 +1,1 @@
+constant $component = $component.$component

@@ -1,0 +1,1 @@
+constant diagnostic = 1

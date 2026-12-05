@@ -1,0 +1,1 @@
+constant initial = 1

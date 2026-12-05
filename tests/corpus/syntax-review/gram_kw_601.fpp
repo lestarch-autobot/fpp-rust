@@ -1,0 +1,1 @@
+constant input = 1

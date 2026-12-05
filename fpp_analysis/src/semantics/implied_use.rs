@@ -47,17 +47,14 @@ impl ImpliedUse {
     /// definition under the id of each level it resolves, so the entry under
     /// the id of the implied use is always the symbol of the full name.
     pub fn as_qual_ident_node(&self) -> fpp_ast::QualIdent {
-        let node_list = self
-            .name
-            .to_ident_list()
-            .into_iter()
-            .map(|data| fpp_ast::Ident {
-                // The reference gives these nodes the id of the implied use
-                node_id: fpp_core::Node::new_unnumbered(self.id.span()),
-                data,
-            })
-            .collect();
-        let mut qual_ident = fpp_ast::QualIdent::from_node_list(node_list, true);
+        // The reference gives the identifiers the id of the implied use
+        let ident = |data| fpp_ast::Ident {
+            node_id: fpp_core::Node::new_unnumbered(self.id.span()),
+            data,
+        };
+        let mut names = self.name.to_ident_list().into_iter().map(ident);
+        let first = names.next().expect("a name has a base identifier");
+        let mut qual_ident = fpp_ast::QualIdent::from_node_list(first, names.collect(), true);
         match &mut qual_ident {
             fpp_ast::QualIdent::Unqualified(unqualified) => unqualified.node_id = self.id,
             fpp_ast::QualIdent::Qualified(qualified) => qualified.node_id = self.id,

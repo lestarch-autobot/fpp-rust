@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/a.fpp:1.15
+array A = [3] string size
+              ^
+error: type name expected

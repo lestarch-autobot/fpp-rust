@@ -47,16 +47,19 @@ Two parsers of one language can drift apart, so their agreement is tested, not
 assumed (`fpp_lsp_parser/tests`):
 
 - `corpus_parity.rs`: on every `.fpp` file of the reference checkout and of
-  F Prime, and on ten random edits of each (about 14,000 texts, two thirds of
+  F Prime, and on ten random edits of each (about 55,000 texts, three quarters of
   them invalid), both parsers agree on whether the text has a syntax error
   and, if it has none, build the same expression trees: the same kind of node
   over the same source range, which fixes precedence and associativity.
 - `tree_parity.rs`: the same comparison on every kind of expression and pair
   of operators, without a checkout.
-- `nesting.rs`: both give up at the same nesting depth.
-  The lossless parser alone limits a chain of operators (`a.b.c...`,
-  `1 + 2 + 3...`) to 1024: the work on its tree grows with the square of the
-  depth. STATUS.md, "Deep nesting", has the measurements.
+- `nesting.rs`: both give up at the same nesting depth, and both accept
+  chains of operators of any length. STATUS.md, "Deep nesting", has the
+  limits and the measurements.
+
+CI runs all three on every pull request (`corpus_parity.rs` in the job
+"Differential"), on the supplemental tests and the inputs of the reviews
+(`tests/corpus`) as well. No text is exempt from the comparison.
 
 After a syntax error the trees are not compared: recovery exists only in the
 lossless parser, and no compiler output depends on it.
@@ -334,7 +337,7 @@ Lexer errors are collected while scanning; the reference prints all of them
 for a file, so the tool layer renders every lexer error and only the first
 error of any other kind.
 
-Nesting is limited (`MAX_NESTING`) and the tools run on a thread with a large
+Nesting is limited (`MAX_EXPRESSION_NESTING`, `MAX_DEFINITION_NESTING`) and the tools run on a thread with a large
 stack (`fpp::main`, with smaller stacks as a fallback), so that no input makes a tool abort.
 
 ## Errors and locations

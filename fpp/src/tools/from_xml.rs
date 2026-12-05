@@ -31,7 +31,8 @@ fn run(matches: &Matches) -> ToolResult {
         file: error.file,
         message: error.message,
     })?;
-    write_stdout(&lines)
+    write_stdout(&lines);
+    Ok(())
 }
 
 /// Reads the XML file `file`. An error has the text of the Java exception

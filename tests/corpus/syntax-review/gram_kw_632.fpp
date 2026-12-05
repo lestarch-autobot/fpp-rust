@@ -1,0 +1,1 @@
+constant $internal = $internal.$internal

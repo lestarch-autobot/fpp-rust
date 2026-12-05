@@ -1,4 +1,5 @@
 use super::*;
+use crate::parser::MAX_DEFINITION_NESTING;
 
 /// Parse a whole file as a sequence of members of kind `member`.
 fn entry(
@@ -14,7 +15,7 @@ fn entry(
 }
 
 pub(crate) fn module_entry(p: &mut Parser) {
-    p.nested(|p| {
+    p.nested(MAX_DEFINITION_NESTING, |p| {
         entry(
             p,
             module::module_member,
@@ -76,7 +77,7 @@ pub(crate) fn state_machine_entry(p: &mut Parser) {
 }
 
 pub(crate) fn state_entry(p: &mut Parser) {
-    p.nested(|p| {
+    p.nested(MAX_DEFINITION_NESTING, |p| {
         entry(
             p,
             state_machine::state_member,

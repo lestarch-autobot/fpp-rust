@@ -1,0 +1,1 @@
+constant $severity = $severity.$severity

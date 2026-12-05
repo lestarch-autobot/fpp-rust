@@ -1,0 +1,1 @@
+constant $fatal = $fatal.$fatal

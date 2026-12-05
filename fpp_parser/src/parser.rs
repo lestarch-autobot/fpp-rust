@@ -92,8 +92,17 @@ pub struct Parser<'a> {
     depth: usize,
 }
 
-/// The deepest nesting of expressions and definitions the parser accepts
-const MAX_NESTING: usize = 256;
+/// The deepest nesting of expressions the parser accepts. The reference
+/// recurses on its stack and has no limit of its own: its native image
+/// overflows at about 4,900 nested parentheses, 3,800 arrays or 3,100 structs.
+/// This limit is above all of those, and the parse fits the smallest stack of
+/// [`fpp_core::stack::with_large_stack`].
+const MAX_EXPRESSION_NESTING: usize = 8192;
+
+/// The deepest nesting of modules and of states the parser accepts. The
+/// reference takes time exponential in this depth (a minute at 13 levels), so
+/// that no input it accepts comes near this limit.
+const MAX_DEFINITION_NESTING: usize = 256;
 
 /// The state of a parse that goes on after errors
 #[derive(Default)]
@@ -476,10 +485,14 @@ impl<'a> Parser<'a> {
     }
 
     /// Run a production that can contain itself, one level deeper. Input
-    /// nested deeper than [`MAX_NESTING`] is an error, where the Scala parser
+    /// nested deeper than `limit` is an error, where the Scala parser
     /// overflows its stack.
-    fn nested<T>(&mut self, p: impl FnOnce(&mut Self) -> ParseResult<T>) -> ParseResult<T> {
-        if self.depth == MAX_NESTING {
+    fn nested<T>(
+        &mut self,
+        limit: usize,
+        p: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        if self.depth >= limit {
             let mut too_deep = self.fail(Message::Text("nesting too deep"));
             too_deep.error = true;
             return Err(too_deep);

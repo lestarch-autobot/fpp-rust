@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/a.fpp:1.14
+constant a = sizeof(bool
+             ^
+error: expression expected

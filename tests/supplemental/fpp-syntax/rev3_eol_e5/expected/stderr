@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/e5.fpp:3.1
+}
+^
+error: expression expected

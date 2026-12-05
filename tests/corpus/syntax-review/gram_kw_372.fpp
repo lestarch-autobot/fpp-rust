@@ -1,0 +1,1 @@
+constant $entry = $entry.$entry

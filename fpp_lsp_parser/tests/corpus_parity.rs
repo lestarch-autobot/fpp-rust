@@ -5,7 +5,7 @@
 //! whether the file has a syntax error and, if it has none, on its expression
 //! trees (`parity/mod.rs`). The same holds for ten random edits of each file. The corpus is the reference checkout
 //! (`reference/fpp`, a submodule), the supplemental tests
-//! (`tests/supplemental`) plus the directories listed in
+//! (`tests/supplemental`), the inputs of the reviews (`tests/corpus`) plus the directories listed in
 //! `FPP_PARITY_CORPUS` (separated like `PATH`), e.g. a checkout of F Prime.
 //!
 //! Ignored by default because the submodule may be absent:
@@ -104,6 +104,7 @@ fn corpus() -> Vec<(PathBuf, String)> {
     let mut roots = vec![
         workspace.join("reference/fpp"),
         workspace.join("tests/supplemental"),
+        workspace.join("tests/corpus"),
     ];
     if let Some(extra) = env::var_os("FPP_PARITY_CORPUS") {
         roots.extend(env::split_paths(&extra));
@@ -133,9 +134,21 @@ fn report(inputs: usize, disagreements: &[String]) {
     );
 }
 
+/// Runs `test` on the stack that the tools parse on: the corpus has input
+/// nested thousands of levels deep.
+fn on_large_stack(test: impl FnOnce() + Send) {
+    if let Err(panic) = fpp_core::stack::with_large_stack(test) {
+        std::panic::resume_unwind(panic);
+    }
+}
+
 #[test]
 #[ignore = "needs the reference submodule"]
 fn both_parsers_agree_on_the_corpus() {
+    on_large_stack(agree_on_the_corpus);
+}
+
+fn agree_on_the_corpus() {
     let corpus = corpus();
     let (mut accepted, mut disagreements) = (0, vec![]);
     for (file, text) in &corpus {
@@ -156,6 +169,10 @@ fn both_parsers_agree_on_the_corpus() {
 #[test]
 #[ignore = "needs the reference submodule"]
 fn both_parsers_agree_on_mutations_of_the_corpus() {
+    on_large_stack(agree_on_mutations_of_the_corpus);
+}
+
+fn agree_on_mutations_of_the_corpus() {
     const MUTATIONS_PER_FILE: usize = 10;
     let (mut inputs, mut accepted, mut disagreements) = (0, 0, vec![]);
     for (index, (file, text)) in corpus().iter().enumerate() {

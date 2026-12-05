@@ -21,24 +21,17 @@ pub(crate) struct Parser<'t> {
     steps: Cell<u32>,
     /// The number of enclosing productions that can contain themselves
     depth: usize,
-    /// Whether the input was cut off at [`MAX_NESTING`] or [`MAX_CHAIN`]; the
+    /// Whether the input was cut off at the nesting limit; the
     /// productions that
     /// were open then find nothing of what they expect, which is not reported
     too_deep: bool,
 }
 
-/// The deepest nesting of expressions, modules and states: the limit of
-/// `fpp_parser`, so that both parsers accept the same language and neither
+/// The deepest nesting of expressions and of modules and states: the limits
+/// of `fpp_parser`, so that both parsers accept the same language and neither
 /// overflows the stack.
-const MAX_NESTING: usize = 256;
-
-/// The most operators in one chain of an expression (`a.b.c`, `1 + 2 + 3`).
-/// The tree of a chain is as deep as the chain is long, and the work on a
-/// syntax tree grows with the square of its depth: at this length a chain
-/// costs milliseconds, at 300 times this length minutes. `fpp_parser` has no
-/// such limit; the reference `fpp-check` overflows its stack below 1,000
-/// operators.
-const MAX_CHAIN: usize = 1024;
+pub(crate) const MAX_EXPRESSION_NESTING: usize = 8192;
+pub(crate) const MAX_DEFINITION_NESTING: usize = 256;
 
 const PARSER_STEP_LIMIT: usize = if cfg!(debug_assertions) {
     150_000
@@ -114,28 +107,16 @@ impl<'t> Parser<'t> {
     }
 
     /// Run a production that can contain itself, one level deeper. Input
-    /// nested deeper than [`MAX_NESTING`] is an error: the rest of it becomes
-    /// one error node, and it is the last error reported.
-    pub(crate) fn nested(&mut self, production: impl FnOnce(&mut Self)) {
-        if self.depth == MAX_NESTING {
+    /// nested deeper than `limit` is an error: the rest of it becomes one
+    /// error node, and it is the last error reported.
+    pub(crate) fn nested(&mut self, limit: usize, production: impl FnOnce(&mut Self)) {
+        if self.depth >= limit {
             self.cut_off("nesting too deep");
             return;
         }
         self.depth += 1;
         production(self);
         self.depth -= 1;
-    }
-
-    /// Count one more operator of a chain such as `a.b.c` or `1 + 2 + 3`,
-    /// which makes a tree as deep as the chain is long. Returns whether the
-    /// chain is longer than [`MAX_CHAIN`]: the rest of the input then is one
-    /// error node, and that is the last error reported.
-    pub(crate) fn chain_too_long(&mut self, operators: &mut usize) -> bool {
-        *operators += 1;
-        if *operators > MAX_CHAIN {
-            self.cut_off("expression too long");
-        }
-        *operators > MAX_CHAIN
     }
 
     /// Give up on the rest of the input with the error `message`.
