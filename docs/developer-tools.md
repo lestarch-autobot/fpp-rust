@@ -4,7 +4,10 @@ The language server, the diagram generator, the formatter, the query tool and
 the Python bindings are built from this workspace, on the same lexer, parser,
 AST and analysis crates as the compiler tools (`fpp-check`, `fpp-to-cpp`, ...).
 A model that `fpp-check` accepts shows no diagnostics in the editor, and an
-error is reported with the same message at the same place.
+error is reported with the same message at the same place. The server analyzes
+the files of a project in the order of their paths, so where the order of the
+files matters (which of two definitions of one name is the redefinition), its
+answer is that of `fpp-check` given the sorted list of files.
 
 ## Build and install
 

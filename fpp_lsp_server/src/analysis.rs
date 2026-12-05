@@ -513,8 +513,14 @@ impl GlobalState {
                     // walk them by source position. An expansion copy carries the
                     // span of the template body it came from, so leaving it out of
                     // the cache keeps position lookups unambiguous.
+                    // In the order of their paths, as `fpp-check` analyzes a
+                    // sorted list of files: of two definitions of one name, the
+                    // one in the later file is the redefinition, wherever the
+                    // project is checked out.
+                    let mut units: Vec<_> = self.cache.values().collect();
+                    units.sort_by_cached_key(|unit| unit.file.uri());
                     let mut asts: Vec<fpp_ast::TransUnit> =
-                        self.cache.values().map(|v| v.ast.clone()).collect();
+                        units.into_iter().map(|unit| unit.ast.clone()).collect();
                     // The cached units already have their includes resolved and
                     // their state enums added, so the analysis starts from the
                     // steps that follow those in ExpandSyntaxAndEnterSymbols.
