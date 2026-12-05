@@ -17,8 +17,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: editors-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A push to `main` is never cancelled: every commit of `main` has a result
+  group: editors-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Lint + behavioral (Tier 1) tests for the Neovim plugin. busted runs under

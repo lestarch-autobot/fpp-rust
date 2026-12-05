@@ -7,20 +7,29 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: python-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A push to `main` is never cancelled: every commit of `main` has a result
+  group: python-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   pytest:
-    name: "Pytest (Python ${{ matrix.python-version }})"
-    runs-on: ubuntu-latest
+    name: "Pytest (Python ${{ matrix.python-version }}, ${{ matrix.runner }})"
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
+        # Every supported Python on Linux x86_64, and one on the other two
+        # platforms
+        runner: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - runner: ubuntu-24.04-arm
+            python-version: "3.12"
+          - runner: macos-latest
+            python-version: "3.12"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
