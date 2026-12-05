@@ -22,6 +22,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import fpp_text_model
 from fprime_model import REPO, Failure, check, copy_model
 
 # The Ref topology and the subtopologies it instantiates (a locs file does not
@@ -58,6 +59,36 @@ def endpoint(port_id):
     return ".".join(port_id.split(".")[-3:])
 
 
+def declared_ports(name, components, interfaces):
+    """The ports of component `name` as the model text declares them: its
+    own and, through `import`, those of interfaces. An interface is named
+    relative to any module around the use."""
+    names, pending, modules = set(), [components[name]], name.split(".")[:-1]
+    while pending:
+        own, imports = fpp_text_model.ports(pending.pop())
+        names |= own
+        for imported in imports:
+            candidates = [".".join([*modules[:depth], imported]) for depth in range(len(modules), -1, -1)]
+            found = [candidate for candidate in candidates if candidate in interfaces]
+            if not found:
+                raise Failure(f"component {name} imports {imported}, which the model does not define")
+            pending.append(interfaces[found[0]])
+    return names
+
+
+def state_machine_edges(model):
+    """The transitions of a state-machine diagram, as
+    `fpp_text_model.transitions`: (source, target), named without qualifier."""
+    edges, pending = [], [model]
+    while pending:
+        element = pending.pop()
+        if element["type"] == "edge:transition":
+            source, target = (element[end].split(".")[-1] for end in ("sourceId", "targetId"))
+            edges.append(("initial" if source == "__initial__" else source, target))
+        pending.extend(element.get("children", []))
+    return sorted(edges)
+
+
 def layout_connections(directory):
     """The connections `fpp-to-layout` wrote: (graph, source, target), counted.
 
@@ -76,7 +107,7 @@ def layout_connections(directory):
 
 
 def diagram_connections(model):
-    """The edges of a topology diagram, as `layout_connections`, and its ports."""
+    """The edges of a diagram, as `layout_connections`, and its ports."""
     connections, ports = collections.Counter(), set()
     pending = [model]
     while pending:
@@ -110,6 +141,14 @@ def run(args, workspace):
         r'^locate (component|state machine) \.(\S+) at "(.*)"$',
         (workspace / "locs.fpp").read_text(), re.MULTILINE,
     )
+    # What the text of the model declares
+    components, interfaces, machines = {}, {}, {}
+    for file in files:
+        file_tokens = fpp_text_model.tokens(workspace / file)
+        components.update(fpp_text_model.definitions(file_tokens, ["component"]))
+        interfaces.update(fpp_text_model.definitions(file_tokens, ["interface"]))
+        machines.update(fpp_text_model.definitions(file_tokens, ["state", "machine"]))
+
     counts = collections.Counter()
     for kind, name, file in located:
         text = diagram(kind, name, file, "--format", "sprotty")
@@ -118,10 +157,26 @@ def run(args, workspace):
         types = element_types(model)
         if kind == "component":
             shown = name in ids(model) and types["node:component"] == 1
+            drawn = {port_id.split(".")[-2] for port_id in diagram_connections(model)[1]}
+            declared = declared_ports(name, components, interfaces)
+            if drawn != declared:
+                raise Failure(f"component {name}: the diagram has ports {sorted(drawn)}, "
+                              f"the model {sorted(declared)}")
+            counts["port"] += len(drawn)
         elif kind == "topology":
             shown = types["node:component"] > 0
         else:
             shown = types["node:initial"] > 0 and types["edge:transition"] > 0
+            declared, nodes = fpp_text_model.transitions(machines[name])
+            drawn = state_machine_edges(model)
+            if drawn != declared:
+                raise Failure(f"state machine {name}: the diagram has transitions {drawn}, "
+                              f"the model {declared}")
+            if types["node:state"] + types["node:choice"] != len(nodes):
+                raise Failure(f"state machine {name}: the diagram has "
+                              f"{types['node:state'] + types['node:choice']} states and choices, "
+                              f"the model {sorted(nodes)}")
+            counts["transition"] += len(drawn)
             for mode in ("uml", "flattened"):
                 text = diagram(kind, name, file, "--format", "mermaid", "--mode", mode)
                 (out / f"{name}.{mode}.mmd").write_text(text)
@@ -131,6 +186,10 @@ def run(args, workspace):
         counts[kind] += 1
     for kind in KINDS:
         check(counts[kind] > 0, f"{counts[kind]} {kind} diagrams")
+    check(counts["port"] > 0, f"the component diagrams show exactly the {counts['port']} ports "
+          "that the text of the model declares")
+    check(counts["transition"] > 0, f"the state machine diagrams show exactly the "
+          f"{counts['transition']} transitions that the text of the model declares")
 
     layout = subprocess.run(
         [str(bin_dir / "fpp-to-layout"), "-d", "layout", *files],
