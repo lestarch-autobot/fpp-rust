@@ -296,8 +296,7 @@ mod tests {
         }
         assert!(find("UTF-8").is_none());
         assert!(find("ISO-2022-JP").is_some());
-        // the decoders that the tables cannot describe
+        // a decoder that the tables cannot describe (`iso2022cn.rs`)
         assert!(find("ISO-2022-CN").is_none());
-        assert!(find("X-ISCII91").is_none());
     }
 }

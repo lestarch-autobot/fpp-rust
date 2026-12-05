@@ -67,6 +67,9 @@ pub(super) trait Decoder {
     /// Decode the first character of `input`. Empty input is an underflow.
     fn step(&mut self, input: &[u8]) -> Step;
 
+    /// Undo the last step: there was no room for what it returned.
+    fn revert(&mut self) {}
+
     /// Forget the state (`implReset`).
     fn reset(&mut self) {}
 }
@@ -104,6 +107,7 @@ fn decode(
                 count,
             } => {
                 if out.len() - produced < count {
+                    decoder.revert();
                     return (consumed, produced, CoderResult::Overflow);
                 }
                 out[produced..produced + count].copy_from_slice(&units[..count]);
@@ -112,6 +116,7 @@ fn decode(
             }
             Step::Replace(length) => {
                 if out.len() == produced {
+                    decoder.revert();
                     return (consumed, produced, CoderResult::Overflow);
                 }
                 out[produced] = REPLACEMENT;

@@ -3,6 +3,7 @@
 //! Ports `codegen/XmlFppWriter/` of the Scala implementation.
 
 mod array_xml_fpp_writer;
+pub mod collator;
 mod component_xml_fpp_writer;
 mod enum_xml_fpp_writer;
 mod formal_params_xml_fpp_writer;

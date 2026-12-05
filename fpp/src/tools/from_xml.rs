@@ -79,12 +79,16 @@ fn os_error_text(error: &std::io::Error) -> String {
 }
 
 /// What the Java runtime reads from the URL of a directory: the names of its
-/// entries in order, one per line.
+/// entries, one per line, in the order of the collator of the locale (here
+/// the root locale and English); names that it does not tell apart are in
+/// byte order (in the reference: the order in which the system lists them).
 fn directory_listing(path: &str) -> std::io::Result<Vec<u8>> {
     let mut names = std::fs::read_dir(path)?
         .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
         .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
+    let collator = fpp_xml_fpp_writer::collator::Collator::new();
+    names.sort_by(|first, second| collator.compare(first, second));
     Ok(names
         .iter()
         .flat_map(|name| format!("{name}\n").into_bytes())
