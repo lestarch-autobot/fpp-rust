@@ -4,7 +4,6 @@ use super::{BOOL_SIZE, DictionaryJsonEncoder};
 use crate::json::Json;
 use fpp_analysis::semantics::{Symbol, Type};
 use fpp_ast::{FloatKind, IntegerKind};
-use num_bigint::BigInt;
 
 impl DictionaryJsonEncoder<'_> {
     /// The encoding of a type: a primitive type by its properties, a defined
@@ -50,10 +49,10 @@ impl DictionaryJsonEncoder<'_> {
                 ("kind", Json::string("string")),
                 (
                     "size",
-                    Json::int(size.as_ref().map_or_else(
-                        || self.fw_default_string_size(),
-                        |size| BigInt::from(size.size),
-                    )),
+                    size.as_ref().map_or_else(
+                        || Json::int(self.fw_default_string_size()),
+                        |size| self.value_as_json(&size.value),
+                    ),
                 ),
             ]),
             Type::Array(array) => self.qualified_identifier(Symbol::ArrayType(array.node.clone())),

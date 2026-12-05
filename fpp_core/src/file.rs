@@ -18,7 +18,7 @@ pub enum File {
 impl Display for File {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
-            File::Path(p) => f.write_str(&normalize(p).to_string_lossy()),
+            File::Path(p) => f.write_str(&normalize_path(p).to_string_lossy()),
             File::StdIn => f.write_str("stdin"),
         }
     }
@@ -42,7 +42,7 @@ impl File {
                 Err(_) => path,
             }
         };
-        normalize(&absolute)
+        normalize_path(&absolute)
     }
 
     /// Construct a file from a string representing a file path
@@ -82,7 +82,7 @@ fn file_uri_path(uri: &str) -> PathBuf {
 /// as `java.nio.file.Path.normalize` does: a `..` cancels the name before it, a
 /// `..` at the root is the root, and a `..` that has no name before it in a
 /// relative path stays
-pub(crate) fn normalize(path: &Path) -> PathBuf {
+pub fn normalize_path(path: &Path) -> PathBuf {
     use std::path::Component;
     let mut out = PathBuf::new();
     for component in path.components() {
@@ -220,7 +220,7 @@ impl SourceFile {
     ///
     /// The result is normalized lexically, without reading the file system.
     pub fn get_relative_path(&self, path: &str) -> PathBuf {
-        normalize(&self.get_dir_path().join(path))
+        normalize_path(&self.get_dir_path().join(path))
     }
 
     pub fn is_empty(&self) -> bool {

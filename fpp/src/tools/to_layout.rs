@@ -31,6 +31,8 @@ fn run(matches: &Matches) -> ToolResult {
     ))?;
     let dir = matches.value("directory").unwrap_or(".");
     let input_tul = &tul[..files.len().max(1)];
-    fpp_layout_writer::write_layouts(&analysis, dir, input_tul)
-        .map_err(|error| ToolError::Message(format!("cannot open file {}", error.path.display())))
+    fpp_layout_writer::write_layouts(&analysis, dir, input_tul).map_err(|error| {
+        let path = fpp_core::normalize_path(&error.path);
+        ToolError::Message(format!("cannot open file {}", path.display()))
+    })
 }

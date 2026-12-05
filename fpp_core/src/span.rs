@@ -286,12 +286,12 @@ mod tests {
 
     #[test]
     fn normalize_keeps_a_leading_parent_of_a_relative_path() {
-        use crate::file::normalize;
-        assert_eq!(normalize("../../a".as_ref()), PathBuf::from("../../a"));
-        assert_eq!(normalize("a/../..".as_ref()), PathBuf::from(".."));
-        assert_eq!(normalize("a/./b/..".as_ref()), PathBuf::from("a"));
-        assert_eq!(normalize("a/..".as_ref()), PathBuf::from(""));
-        assert_eq!(normalize("/../a".as_ref()), PathBuf::from("/a"));
+        use crate::file::normalize_path;
+        assert_eq!(normalize_path("../../a".as_ref()), PathBuf::from("../../a"));
+        assert_eq!(normalize_path("a/../..".as_ref()), PathBuf::from(".."));
+        assert_eq!(normalize_path("a/./b/..".as_ref()), PathBuf::from("a"));
+        assert_eq!(normalize_path("a/..".as_ref()), PathBuf::from(""));
+        assert_eq!(normalize_path("/../a".as_ref()), PathBuf::from("/a"));
     }
 
     #[test]

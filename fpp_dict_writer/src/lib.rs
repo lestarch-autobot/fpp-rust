@@ -25,5 +25,8 @@ mod json_hash;
 mod number;
 mod writer;
 
+#[cfg(test)]
+mod tests;
+
 pub use encoder::DictionaryMetadata;
 pub use writer::{DictionaryError, write_dictionaries};
