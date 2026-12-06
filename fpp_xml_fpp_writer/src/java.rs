@@ -36,12 +36,9 @@ pub fn strip_quotes(text: &str) -> String {
         .find(|terminator| text.ends_with(terminator))
         .unwrap_or("");
     let body = &text[..text.len() - terminator.len()];
-    if let Some(body) = body.strip_suffix('"') {
-        // The pattern matches before the terminator, then again at the end
-        let terminator = terminator.strip_suffix('"').unwrap_or(terminator);
-        return format!("{body}{terminator}");
-    }
-    text.strip_suffix('"').unwrap_or(text).to_string()
+    // The pattern matches before the terminator, which stays
+    let body = body.strip_suffix('"').unwrap_or(body);
+    format!("{body}{terminator}")
 }
 
 /// The line terminators before which `$` matches at the end of a text.
@@ -196,6 +193,9 @@ mod tests {
         assert_eq!(strip_quotes("\""), "");
         assert_eq!(strip_quotes("\"a\"b\""), "a\"b");
         assert_eq!(strip_quotes("\"a\"\n"), "a\n");
+        assert_eq!(strip_quotes("a\"\r\n"), "a\r\n");
+        assert_eq!(strip_quotes("a\n"), "a\n");
+        assert_eq!(strip_quotes("a\"\n\n"), "a\"\n\n");
     }
 
     #[test]

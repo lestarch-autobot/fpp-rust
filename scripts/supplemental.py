@@ -65,7 +65,7 @@ AUTHOR = rb"// \\author [user name]"
 JDK_FRAME = re.compile(rb"^(\tat java\.base/[^(\n]*)\([^)\n]*\)$", re.MULTILINE)
 JDK_FRAME_LOCATION = rb"\1([ location ])"
 FPRIME = ROOT / "reference" / "fpp" / "compiler" / "tools" / "fpp-to-cpp" / "test" / "fprime"
-RESERVED = {"args", "stdin", "expected"}
+RESERVED = {"args", "stdin", "dirs", "expected"}
 TIMEOUT_SECONDS = 300
 # The tests that are about an unknown option, and how the reference reports one
 OPTION_ERRORS_FILE = TESTS / "option-errors.txt"
@@ -107,6 +107,10 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
             shutil.rmtree(directory)
     result.mkdir(parents=True)
     shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected"))
+    if (source / "dirs").exists():
+        # Empty directories, which git does not track
+        for directory in (source / "dirs").read_text().split():
+            (work / directory).mkdir(parents=True, exist_ok=True)
     args = shlex.split((source / "args").read_text()) if (source / "args").exists() else []
     args = [arg.replace("$PWD", str(work)).replace("$F", str(FPRIME)) for arg in args]
     stdin = (source / "stdin").read_bytes() if (source / "stdin").exists() else b""
@@ -183,6 +187,40 @@ def same_tree(left, right):
     )
 
 
+JVM_TRACE = b'Exception in thread "main" '
+JVM_FRAME = b"\n\tat "
+
+
+def is_jvm_trace(expected):
+    """Whether the reference ended with an uncaught JVM exception: its
+    standard error is the exception and a stack trace."""
+    stderr = expected / "stderr"
+    return stderr.is_file() and stderr.read_bytes().startswith(JVM_TRACE) \
+        and JVM_FRAME in stderr.read_bytes()
+
+
+def matches_jvm_trace(expected, actual):
+    """The rule for a test whose expected output is a JVM stack trace (see
+    "Known deviations" in STATUS.md): the frames of the JVM are not
+    reproduced. Everything else must be: the status, the standard output, the
+    files written, and the message of the exception (the first line of the
+    expected standard error after `Exception in thread "main" `), which our
+    tool reports as the last line of its standard error, after `error: `."""
+    if not is_jvm_trace(expected):
+        return False
+    message = (expected / "stderr").read_bytes().split(b"\n")[0][len(JVM_TRACE):]
+    stderr = (actual / "stderr").read_bytes()
+    if not stderr.endswith(b"error: " + message + b"\n"):
+        return False
+    scratch = SCRATCH / "trace"
+    for side, source in (("expected", expected), ("actual", actual)):
+        # Everything but the standard error; git keeps no empty files/
+        if (scratch / side).exists():
+            shutil.rmtree(scratch / side)
+        shutil.copytree(source, scratch / side, ignore=shutil.ignore_patterns("stderr"))
+    return same_tree(scratch / "expected", scratch / "actual")
+
+
 def option_error_tests():
     """The tests whose expected standard error reports an unknown option."""
     return {
@@ -209,9 +247,11 @@ def check_option_errors():
         sys.exit(1)
 
 
-def run_all(bin_dir, selected=(), tests_dir=TESTS, scratch="actual", tools=()):
+def run_all(bin_dir, selected=(), tests_dir=TESTS, scratch="actual", tools=(), deviations=None):
     """Run the tests of `tests_dir` (those of `selected` and of the tools
     `tools`, if given) against the tools in `bin_dir`; return {test: passed}.
+    A test passes if the output is byte-identical. The tests that do not pass
+    but meet the rule for a JVM stack trace are added to the set `deviations`.
     The output of the tools is left in SCRATCH/`scratch`."""
     results = {}
     for test in find_tests(selected, tests_dir):
@@ -220,6 +260,9 @@ def run_all(bin_dir, selected=(), tests_dir=TESTS, scratch="actual", tools=()):
         expected = tests_dir / test / "expected"
         actual = run_tool(bin_dir, test, scratch, tests_dir)
         results[test] = bool(actual) and expected.is_dir() and same_tree(expected, actual)
+        if deviations is not None and actual and not results[test] \
+                and matches_jvm_trace(expected, actual):
+            deviations.add(test)
     return results
 
 
@@ -264,10 +307,13 @@ def main():
         update(args.tests)
         return
     check_option_errors()
-    results = run_all(args.bin_dir.resolve(), args.tests)
+    deviations = set()
+    results = run_all(args.bin_dir.resolve(), args.tests, deviations)
     for test, passed in results.items():
-        print(f"{'PASSED' if passed else 'FAILED'} {test}")
-    print(f"{sum(results.values())} of {len(results)} supplemental tests passed")
+        status = "PASSED" if passed else "DEVIATION" if test in deviations else "FAILED"
+        print(f"{status} {test}")
+    print(f"{sum(results.values())} of {len(results)} supplemental tests passed; "
+          f"{len(deviations)} more differ only in the frames of a JVM stack trace")
     print(f"Actual output of each test: {SCRATCH / 'actual'}")
     sys.exit(0 if all(results.values()) else 1)
 

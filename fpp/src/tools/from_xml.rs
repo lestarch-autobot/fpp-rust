@@ -1,10 +1,10 @@
 //! `fpp-from-xml`: convert older F Prime XML files to FPP files.
 
 use super::HELP;
-use super::syntax::write_stdout;
 use crate::scopt::{Matches, Parser};
 use crate::tool::{Tool, ToolError, ToolResult};
 use fpp_xml_fpp_writer::{xml, xml_fpp_writer};
+use std::io::{BufWriter, Write};
 
 /// The `fpp-from-xml` tool.
 pub const TOOL: Tool = Tool {
@@ -32,6 +32,15 @@ fn run(matches: &Matches) -> ToolResult {
         message: error.message,
     })?;
     write_stdout(&lines)
+}
+
+/// Write `lines` to standard output, in blocks: a translation may have
+/// hundreds of thousands of lines.
+fn write_stdout(lines: &[fpp_codegen::Line]) -> ToolResult {
+    let mut out = BufWriter::new(std::io::stdout().lock());
+    fpp_codegen::write_lines(&mut out, lines)
+        .and_then(|()| out.flush())
+        .map_err(|error| ToolError::Message(format!("cannot write standard output: {error}")))
 }
 
 /// Reads the XML file `file`. An error has the text of the Java exception
@@ -70,12 +79,16 @@ fn os_error_text(error: &std::io::Error) -> String {
 }
 
 /// What the Java runtime reads from the URL of a directory: the names of its
-/// entries in order, one per line.
+/// entries, one per line, in the order of the collator of the locale (here
+/// the root locale and English); names that it does not tell apart are in
+/// byte order (in the reference: the order in which the system lists them).
 fn directory_listing(path: &str) -> std::io::Result<Vec<u8>> {
     let mut names = std::fs::read_dir(path)?
         .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
         .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
+    let collator = fpp_xml_fpp_writer::collator::Collator::new();
+    names.sort_by(|first, second| collator.compare(first, second));
     Ok(names
         .iter()
         .flat_map(|name| format!("{name}\n").into_bytes())

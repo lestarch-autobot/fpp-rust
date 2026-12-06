@@ -1,0 +1,1 @@
+<!DOCTYPE enum [<!NOTATION n SYSTEM "x"><!ENTITY u SYSTEM "y" NDATA n>]><enum name="E"><item name="A" comment="&u;"/></enum>

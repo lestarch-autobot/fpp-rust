@@ -1,0 +1,1 @@
+<enum name="A"><item name="A" value="0"/></enum>

@@ -1,6 +1,11 @@
-//! Decoding of the bytes of an XML document, as the readers of Xerces do.
+//! The character encodings of a document: which reader Xerces makes for a
+//! name, and the decoders of the Java runtime for the encodings that Xerces
+//! leaves to it.
 
 use super::charsets::{CHARSETS, Charset};
+use super::java_io::{BufferedReader, Decoder, Step, StreamDecoder};
+use super::readers::CharReader;
+use super::{iscii91, iso2022cn, multibyte};
 
 /// A character encoding of a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -9,15 +14,8 @@ pub enum Encoding {
     Utf8,
     /// UTF-8, read by the Java runtime: a malformed sequence is U+FFFD
     Utf8Lossy,
-    /// UTF-16 that Xerces detected, read by Xerces: half a code unit at the
-    /// end is an error
-    Utf16 { big_endian: bool },
     /// UTF-16, read by the Java runtime: a malformed sequence is U+FFFD
     Utf16Lossy { big_endian: bool },
-    /// UCS-2, read by Xerces: a partial code unit at the end is padded
-    Ucs2 { big_endian: bool },
-    /// UCS-4, read by Xerces, which keeps the low 16 bits of each character
-    Ucs4 { big_endian: bool },
     /// UTF-32, read by the Java runtime, in the byte order of its byte order
     /// mark if `marked` allows one of either order, else in the given order
     Utf32Lossy { big_endian: bool, marked: bool },
@@ -28,61 +26,20 @@ pub enum Encoding {
     /// A single-byte character set of the Java runtime that extends
     /// US-ASCII, given by the characters of the bytes 0x80 to 0xFF
     SingleByte(&'static Charset),
+    /// A multi-byte character set of the Java runtime whose decoder keeps no
+    /// state between characters, by its place in the tables of `multibyte`
+    MultiByte(usize),
+    /// x-ISCII91 of the Java runtime
+    Iscii91,
+    /// ISO-2022-CN of the Java runtime
+    Iso2022Cn,
     /// US-ASCII, read by Xerces: a byte above 0x7F is an error
     Ascii,
     /// US-ASCII, read by the Java runtime: a byte above 0x7F is U+FFFD
     AsciiLossy,
 }
 
-/// The characters decoded from a document, up to the first malformed byte
-/// sequence.
-#[derive(Debug, Default)]
-pub struct Decoded {
-    /// The characters before the first malformed sequence
-    pub chars: Vec<char>,
-    /// The message of Xerces for the malformed sequence that ends `chars`
-    pub error: Option<String>,
-    /// The unpaired surrogates of a UTF-16 document: the index in `chars` of
-    /// the [`UNPAIRED_SURROGATE`] that stands for each, and its code unit
-    pub surrogates: Vec<(usize, u16)>,
-}
-
-/// The character that stands for an unpaired surrogate in [`Decoded::chars`].
-/// Like a surrogate, it is not a character of XML.
-pub const UNPAIRED_SURROGATE: char = '\u{FFFF}';
-
-impl Decoded {
-    /// The code that Xerces reports for the character `c` at `index`: the
-    /// code unit of an unpaired surrogate, else the code point.
-    pub fn code(&self, index: usize, c: char) -> u32 {
-        match self.surrogates.binary_search_by_key(&index, |&(at, _)| at) {
-            Ok(found) => u32::from(self.surrogates[found].1),
-            Err(_) => u32::from(c),
-        }
-    }
-}
-
 impl Encoding {
-    /// Detect the encoding from the first bytes of a document, as
-    /// `XMLEntityManager.getEncodingName` does. Returns the encoding and the
-    /// length of the byte order mark.
-    pub fn detect(bytes: &[u8]) -> (Encoding, usize) {
-        match bytes {
-            [0xFE, 0xFF, ..] => (Encoding::Utf16 { big_endian: true }, 2),
-            [0xFF, 0xFE, ..] => (Encoding::Utf16 { big_endian: false }, 2),
-            [0xEF, 0xBB, 0xBF, ..] => (Encoding::Utf8, 3),
-            [0x00, 0x00, 0x00, 0x3C, ..] => (Encoding::Ucs4 { big_endian: true }, 0),
-            [0x3C, 0x00, 0x00, 0x00, ..] => (Encoding::Ucs4 { big_endian: false }, 0),
-            [0x00, 0x3C, 0x00, 0x3F, ..] => (Encoding::Utf16 { big_endian: true }, 0),
-            [0x3C, 0x00, 0x3F, 0x00, ..] => (Encoding::Utf16 { big_endian: false }, 0),
-            // `<?xm` in EBCDIC, which Xerces reads as IBM037
-            [0x4C, 0x6F, 0xA7, 0x94, ..] => {
-                (Encoding::from_name("CP037").unwrap_or(Encoding::Utf8), 0)
-            }
-            _ => (Encoding::Utf8, 0),
-        }
-    }
-
     /// The encoding named in an encoding declaration, if it is supported.
     pub fn from_name(name: &str) -> Option<Encoding> {
         match name.to_ascii_uppercase().as_str() {
@@ -126,446 +83,300 @@ impl Encoding {
             name => CHARSETS
                 .iter()
                 .find(|charset| charset.names.contains(&name))
-                .map(Encoding::SingleByte),
+                .map(Encoding::SingleByte)
+                .or_else(|| multibyte::find(name).map(Encoding::MultiByte))
+                .or_else(|| iscii91::DATA.has_name(name).then_some(Encoding::Iscii91))
+                .or_else(|| {
+                    iso2022cn::DATA
+                        .has_name(name)
+                        .then_some(Encoding::Iso2022Cn)
+                }),
         }
     }
 
-    /// Decode `bytes`. `first_chunk` is the number of characters that Xerces
-    /// reads first: it reads the rest in chunks of [`CHUNK`] characters.
-    pub fn decode(self, bytes: &[u8], first_chunk: usize) -> Decoded {
+    /// The reader that the entity manager of Xerces makes for an encoding
+    /// that it detects and leaves to the Java runtime.
+    pub fn buffered_reader(self) -> CharReader {
+        match self.reader("") {
+            CharReader::Java(decoder) => CharReader::BufferedJava(BufferedReader::new(decoder)),
+            reader => reader,
+        }
+    }
+
+    /// The reader that Xerces makes for the encoding. `name` is the name in
+    /// the encoding declaration, which decides whether the decoder of the
+    /// Java runtime for UTF-16 looks for a byte order mark.
+    pub fn reader(self, name: &str) -> CharReader {
+        let java = |decoder: Box<dyn Decoder>| CharReader::Java(StreamDecoder::new(decoder));
         match self {
-            Encoding::Utf8 => decode_utf8(bytes, first_chunk),
-            Encoding::Utf8Lossy => Decoded {
-                chars: decode_utf8_lossy(bytes),
-                ..Decoded::default()
-            },
-            Encoding::AsciiLossy => Decoded {
-                chars: bytes
-                    .iter()
-                    .map(|&byte| {
-                        if byte < 0x80 {
-                            char::from(byte)
-                        } else {
-                            '\u{FFFD}'
-                        }
-                    })
-                    .collect(),
-                ..Decoded::default()
-            },
-            Encoding::Utf16 { big_endian } => decode_utf16(bytes, big_endian, first_chunk),
-            Encoding::Utf16Lossy { big_endian } => decode_utf16_lossy(bytes, big_endian),
-            Encoding::Ucs2 { big_endian } => decode_ucs(bytes, big_endian, 2),
-            Encoding::Ucs4 { big_endian } => decode_ucs(bytes, big_endian, 4),
-            Encoding::Utf32Lossy { big_endian, marked } => {
-                decode_utf32_lossy(bytes, big_endian, marked)
+            Encoding::Utf8 => CharReader::utf8(),
+            Encoding::Ascii => CharReader::ascii(),
+            Encoding::Utf8Lossy => java(Box::new(Utf8Decoder)),
+            Encoding::AsciiLossy => java(Box::new(AsciiDecoder)),
+            Encoding::Utf16Lossy { big_endian } => {
+                let marked = !name.to_ascii_uppercase().ends_with('E');
+                java(Box::new(Utf16Decoder {
+                    big_endian,
+                    marked,
+                    started: false,
+                }))
             }
-            Encoding::Cesu8 => decode_cesu8(bytes),
-            Encoding::Latin1 => Decoded {
-                chars: bytes.iter().map(|&byte| char::from(byte)).collect(),
-                ..Decoded::default()
-            },
-            Encoding::SingleByte(charset) => {
-                let table: Vec<char> = match charset.low {
-                    Some(low) => low.chars().chain(charset.high.chars()).collect(),
-                    None => (0..0x80)
-                        .map(char::from)
-                        .chain(charset.high.chars())
-                        .collect(),
-                };
-                Decoded {
-                    chars: bytes.iter().map(|&byte| table[usize::from(byte)]).collect(),
-                    ..Decoded::default()
-                }
-            }
-            Encoding::Ascii => decode_ascii(bytes, first_chunk),
+            Encoding::Utf32Lossy { big_endian, marked } => java(Box::new(Utf32Decoder {
+                big_endian,
+                marked,
+                started: false,
+            })),
+            Encoding::Cesu8 => java(Box::new(Cesu8Decoder)),
+            Encoding::Latin1 => java(Box::new(Latin1Decoder)),
+            Encoding::SingleByte(charset) => java(Box::new(SingleByteDecoder::new(charset))),
+            Encoding::Iso2022Cn => java(Box::new(iso2022cn::Iso2022CnDecoder::new())),
+            Encoding::Iscii91 => java(Box::new(iscii91::Iscii91Decoder::new())),
+            Encoding::MultiByte(place) => java(Box::new(multibyte::Charset::at(place).decoder())),
         }
     }
 }
 
-fn invalid_byte(position: u8, count: u8) -> Malformed {
-    Malformed::Byte(format!(
-        "Invalid byte {position} of {count}-byte UTF-8 sequence."
-    ))
-}
+/// The decoder of the Java runtime for US-ASCII.
+struct AsciiDecoder;
 
-fn expected_byte(position: u8, count: u8) -> Malformed {
-    Malformed::Byte(format!(
-        "Expected byte {position} of {count}-byte UTF-8 sequence."
-    ))
-}
-
-/// Decode one UTF-8 sequence at the start of `bytes`, which is not empty, with
-/// the checks and the messages of `UTF8Reader`.
-/// A malformed UTF-8 sequence.
-enum Malformed {
-    /// A byte that the sequence may not have, or a missing one: the message
-    Byte(String),
-    /// The bits of a code point above U+10FFFF
-    HighSurrogate(u32),
-}
-
-impl Malformed {
-    fn message(self) -> String {
-        match self {
-            Malformed::Byte(message) => message,
-            Malformed::HighSurrogate(high) => format!(
-                "High surrogate bits in UTF-8 sequence must not exceed 0x10 but found 0x{high:x}."
-            ),
+impl Decoder for AsciiDecoder {
+    fn step(&mut self, input: &[u8]) -> Step {
+        match input.first() {
+            None => Step::Underflow,
+            Some(&byte) if byte < 0x80 => Step::unit(1, u16::from(byte)),
+            Some(_) => Step::Replace(1),
         }
     }
 }
 
-fn utf8_sequence(bytes: &[u8]) -> Result<(u32, usize), Malformed> {
-    let b0 = u32::from(bytes[0]);
-    let continuation = |index: usize, count: u8| -> Result<u32, Malformed> {
-        let position = u8::try_from(index + 1).unwrap_or(u8::MAX);
-        match bytes.get(index) {
-            None => Err(expected_byte(position, count)),
-            Some(&byte) if byte & 0xC0 != 0x80 => Err(invalid_byte(position, count)),
-            Some(&byte) => Ok(u32::from(byte)),
-        }
-    };
-    if b0 < 0x80 {
-        Ok((b0, 1))
-    } else if b0 & 0xE0 == 0xC0 && b0 & 0x1E != 0 {
-        let b1 = continuation(1, 2)?;
-        Ok((((b0 & 0x1F) << 6) | (b1 & 0x3F), 2))
-    } else if b0 & 0xF0 == 0xE0 {
-        let b1 = continuation(1, 3)?;
-        if (b0 == 0xED && b1 >= 0xA0) || (b0 & 0x0F == 0 && b1 & 0x20 == 0) {
-            return Err(invalid_byte(2, 3));
-        }
-        let b2 = continuation(2, 3)?;
-        Ok((((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F), 3))
-    } else if b0 & 0xF8 == 0xF0 {
-        let b1 = continuation(1, 4)?;
-        if b1 & 0x30 == 0 && b0 & 0x07 == 0 {
-            return Err(invalid_byte(2, 4));
-        }
-        let b2 = continuation(2, 4)?;
-        let b3 = continuation(3, 4)?;
-        let high = ((b0 << 2) & 0x1C) | ((b1 >> 4) & 0x03);
-        if high > 0x10 {
-            return Err(Malformed::HighSurrogate(high));
-        }
-        let code = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F);
-        Ok((code, 4))
-    } else {
-        Err(invalid_byte(1, 1))
-    }
-}
+/// The decoder of the Java runtime for ISO-8859-1.
+struct Latin1Decoder;
 
-/// The number of characters that Xerces reads at a time.
-pub const CHUNK: usize = 8192;
-
-/// Drop the characters of the chunk that an error interrupts: a reader of
-/// Xerces that fails in the middle of a chunk delivers none of it.
-fn drop_chunk<T>(chars: &mut Vec<T>, first_chunk: usize) {
-    let length = chars.len();
-    let start = if length < first_chunk {
-        0
-    } else {
-        first_chunk + (length - first_chunk) / CHUNK * CHUNK
-    };
-    chars.truncate(start);
-}
-
-/// Decode as the UTF-8 decoder of the Java runtime does, which replaces each
-/// malformed sequence with U+FFFD. It differs from the standard library in
-/// one case: the encoding of a surrogate (`ED A0..BF`, with or without its
-/// third byte) is one malformed sequence.
-fn decode_utf8_lossy(bytes: &[u8]) -> Vec<char> {
-    let mut chars = Vec::new();
-    let mut rest = bytes;
-    while let Some(start) = rest
-        .windows(2)
-        .position(|pair| pair[0] == 0xED && (0xA0..=0xBF).contains(&pair[1]))
-    {
-        chars.extend(String::from_utf8_lossy(&rest[..start]).chars());
-        chars.push('\u{FFFD}');
-        let third = rest.get(start + 2).is_some_and(|b| b & 0xC0 == 0x80);
-        rest = &rest[start + 2 + usize::from(third)..];
-    }
-    chars.extend(String::from_utf8_lossy(rest).chars());
-    chars
-}
-
-fn decode_utf8(bytes: &[u8], first_chunk: usize) -> Decoded {
-    let mut decoded = Decoded::default();
-    let mut index = 0;
-    while index < bytes.len() {
-        match utf8_sequence(&bytes[index..]) {
-            Ok((code, length)) => {
-                // Not reached for a surrogate: the checks above exclude them
-                decoded
-                    .chars
-                    .push(char::from_u32(code).unwrap_or('\u{FFFD}'));
-                index += length;
-            }
-            Err(malformed) => {
-                if matches!(malformed, Malformed::HighSurrogate(_)) {
-                    drop_chunk(&mut decoded.chars, first_chunk);
-                }
-                decoded.error = Some(malformed.message());
-                break;
-            }
-        }
-    }
-    decoded
-}
-
-impl Decoded {
-    /// Append the characters of UTF-16 code units. An unpaired surrogate
-    /// becomes [`UNPAIRED_SURROGATE`] and is recorded.
-    fn push_units(&mut self, units: impl IntoIterator<Item = u16>) {
-        for unit in char::decode_utf16(units) {
-            let c = unit.unwrap_or_else(|error| {
-                let surrogate = (self.chars.len(), error.unpaired_surrogate());
-                self.surrogates.push(surrogate);
-                UNPAIRED_SURROGATE
-            });
-            self.chars.push(c);
+impl Decoder for Latin1Decoder {
+    fn step(&mut self, input: &[u8]) -> Step {
+        match input.first() {
+            None => Step::Underflow,
+            Some(&byte) => Step::unit(1, u16::from(byte)),
         }
     }
 }
 
-/// The code unit of a pair of bytes.
-fn code_unit(pair: [u8; 2], big_endian: bool) -> u16 {
-    if big_endian {
-        u16::from_be_bytes(pair)
-    } else {
-        u16::from_le_bytes(pair)
-    }
+/// The decoder of a single-byte character set of the Java runtime.
+struct SingleByteDecoder {
+    /// The code unit of each byte
+    table: Vec<u16>,
 }
 
-/// Decode as `UTF16Reader` does. `first_chunk` counts code units.
-fn decode_utf16(bytes: &[u8], big_endian: bool, first_chunk: usize) -> Decoded {
-    let (pairs, rest) = bytes.as_chunks::<2>();
-    let mut units: Vec<u16> = pairs
-        .iter()
-        .map(|&pair| code_unit(pair, big_endian))
-        .collect();
-    let mut decoded = Decoded::default();
-    if !rest.is_empty() {
-        drop_chunk(&mut units, first_chunk);
-        // The reader shares this message with the reader of UTF-8
-        decoded.error = Some(expected_byte(2, 2).message());
-    }
-    decoded.push_units(units);
-    decoded
-}
-
-/// Decode as the UTF-16 decoders of the Java runtime do: an unpaired low
-/// surrogate, a high surrogate together with the code unit after it, and
-/// what is left at the end of the document are U+FFFD.
-fn decode_utf16_lossy(bytes: &[u8], big_endian: bool) -> Decoded {
-    let (pairs, rest) = bytes.as_chunks::<2>();
-    let mut chars = Vec::with_capacity(pairs.len());
-    let mut units = pairs.iter().map(|&pair| code_unit(pair, big_endian));
-    let mut truncated = !rest.is_empty();
-    while let Some(unit) = units.next() {
-        let c = match unit {
-            0xD800..0xDC00 => match units.next() {
-                Some(low @ 0xDC00..0xE000) => {
-                    let code =
-                        0x10000 + ((u32::from(unit) - 0xD800) << 10) + u32::from(low) - 0xDC00;
-                    char::from_u32(code).unwrap_or('\u{FFFD}')
-                }
-                Some(_) => '\u{FFFD}',
-                None => {
-                    // One malformed sequence with the rest of the document
-                    truncated = false;
-                    '\u{FFFD}'
-                }
-            },
-            unit => char::from_u32(u32::from(unit)).unwrap_or('\u{FFFD}'),
+impl SingleByteDecoder {
+    fn new(charset: &Charset) -> SingleByteDecoder {
+        let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+        let mut table = match charset.low {
+            Some(low) => units(low),
+            None => (0..0x80).collect(),
         };
-        chars.push(c);
-    }
-    if truncated {
-        chars.push('\u{FFFD}');
-    }
-    Decoded {
-        chars,
-        ..Decoded::default()
+        table.extend(units(charset.high));
+        SingleByteDecoder { table }
     }
 }
 
-/// Decode as `UCSReader` does, in code units of `width` bytes: it pads the
-/// last code unit with zero bytes and keeps the low 16 bits of each.
-fn decode_ucs(bytes: &[u8], big_endian: bool, width: usize) -> Decoded {
-    let units = bytes.chunks(width).map(|chunk| {
-        let mut unit = [0; 4];
-        unit[..chunk.len()].copy_from_slice(chunk);
-        let unit = match (width, big_endian) {
-            (2, true) => u32::from(u16::from_be_bytes([unit[0], unit[1]])),
-            (2, false) => u32::from(u16::from_le_bytes([unit[0], unit[1]])),
-            (_, true) => u32::from_be_bytes(unit),
-            (_, false) => u32::from_le_bytes(unit),
+impl Decoder for SingleByteDecoder {
+    fn step(&mut self, input: &[u8]) -> Step {
+        match input.first() {
+            None => Step::Underflow,
+            Some(&byte) => Step::unit(1, self.table[usize::from(byte)]),
+        }
+    }
+}
+
+fn is_continuation(byte: u8) -> bool {
+    byte & 0xC0 == 0x80
+}
+
+/// The decoder of the Java runtime for UTF-8 (`sun.nio.cs.UTF_8`). The
+/// length of a malformed sequence is what its `malformedN` computes.
+struct Utf8Decoder;
+
+impl Decoder for Utf8Decoder {
+    fn step(&mut self, input: &[u8]) -> Step {
+        let Some(&b0) = input.first() else {
+            return Step::Underflow;
         };
-        (unit & 0xFFFF) as u16
-    });
-    let mut decoded = Decoded::default();
-    decoded.push_units(units);
-    decoded
+        let (b0, rest) = (u32::from(b0), &input[1..]);
+        let malformed_2 = |b1: u8| (b0 == 0xE0 && b1 & 0xE0 == 0x80) || !is_continuation(b1);
+        let malformed_4_2 = |b1: u8| {
+            (b0 == 0xF0 && !(0x90..=0xBF).contains(&b1))
+                || (b0 == 0xF4 && b1 & 0xF0 != 0x80)
+                || !is_continuation(b1)
+        };
+        match b0 {
+            0..0x80 => Step::unit(1, b0 as u16),
+            0xC2..0xE0 => match rest {
+                [] => Step::Underflow,
+                [b1, ..] if !is_continuation(*b1) => Step::Replace(1),
+                [b1, ..] => Step::code_point(2, ((b0 & 0x1F) << 6) | (u32::from(*b1) & 0x3F)),
+            },
+            0xE0..0xF0 => match rest {
+                [b1, ..] if rest.len() < 2 && malformed_2(*b1) => Step::Replace(1),
+                [] | [_] => Step::Underflow,
+                [b1, _, ..] if malformed_2(*b1) => Step::Replace(1),
+                [_, b2, ..] if !is_continuation(*b2) => Step::Replace(2),
+                [b1, b2, ..] => {
+                    let code = ((b0 & 0x0F) << 12)
+                        | ((u32::from(*b1) & 0x3F) << 6)
+                        | (u32::from(*b2) & 0x3F);
+                    // the encoding of a surrogate is malformed as a whole
+                    Step::code_point(3, code)
+                }
+            },
+            0xF0..0xF8 => match rest {
+                [b1, ..] if rest.len() < 3 && malformed_4_2(*b1) => Step::Replace(1),
+                [_, b2] if !is_continuation(*b2) => Step::Replace(2),
+                [] | [_] | [_, _] => Step::Underflow,
+                [b1, ..] if b0 > 0xF4 || malformed_4_2(*b1) => Step::Replace(1),
+                [_, b2, ..] if !is_continuation(*b2) => Step::Replace(2),
+                [_, _, b3, ..] if !is_continuation(*b3) => Step::Replace(3),
+                [b1, b2, b3, ..] => {
+                    let code = ((b0 & 0x07) << 18)
+                        | ((u32::from(*b1) & 0x3F) << 12)
+                        | ((u32::from(*b2) & 0x3F) << 6)
+                        | (u32::from(*b3) & 0x3F);
+                    Step::code_point(4, code)
+                }
+            },
+            _ => Step::Replace(1),
+        }
+    }
 }
 
-/// Decode as the UTF-32 decoders of the Java runtime do: they skip a byte
-/// order mark, pass on a surrogate, and make U+FFFD of a code above
-/// U+10FFFF and of what is left at the end of the document.
-fn decode_utf32_lossy(bytes: &[u8], big_endian: bool, marked: bool) -> Decoded {
-    let (mut big_endian, mut bytes) = (big_endian, bytes);
-    let code = |quad: [u8; 4], big_endian: bool| {
-        if big_endian {
-            u32::from_be_bytes(quad)
+/// The decoder of the Java runtime for CESU-8: sequences of up to three
+/// bytes, each a UTF-16 code unit.
+struct Cesu8Decoder;
+
+impl Decoder for Cesu8Decoder {
+    fn step(&mut self, input: &[u8]) -> Step {
+        let Some(&b0) = input.first() else {
+            return Step::Underflow;
+        };
+        let (b0, rest) = (u16::from(b0), &input[1..]);
+        let malformed_2 = |b1: u8| (b0 == 0xE0 && b1 & 0xE0 == 0x80) || !is_continuation(b1);
+        match b0 {
+            0..0x80 => Step::unit(1, b0),
+            0xC2..0xE0 => match rest {
+                [] => Step::Underflow,
+                [b1, ..] if !is_continuation(*b1) => Step::Replace(1),
+                [b1, ..] => Step::unit(2, ((b0 & 0x1F) << 6) | (u16::from(*b1) & 0x3F)),
+            },
+            0xE0..0xF0 => match rest {
+                [b1, ..] if rest.len() < 2 && malformed_2(*b1) => Step::Replace(1),
+                [] | [_] => Step::Underflow,
+                [b1, _, ..] if malformed_2(*b1) => Step::Replace(1),
+                [_, b2, ..] if !is_continuation(*b2) => Step::Replace(2),
+                [b1, b2, ..] => Step::unit(
+                    3,
+                    ((b0 & 0x0F) << 12) | ((u16::from(*b1) & 0x3F) << 6) | (u16::from(*b2) & 0x3F),
+                ),
+            },
+            _ => Step::Replace(1),
+        }
+    }
+}
+
+/// The decoders of the Java runtime for UTF-16: an unpaired low surrogate,
+/// and a high surrogate together with the code unit after it, are malformed.
+struct Utf16Decoder {
+    big_endian: bool,
+    /// Whether a byte order mark at the start sets the byte order
+    marked: bool,
+    started: bool,
+}
+
+impl Utf16Decoder {
+    fn unit(&self, pair: [u8; 2]) -> u16 {
+        if self.big_endian {
+            u16::from_be_bytes(pair)
         } else {
-            u32::from_le_bytes(quad)
-        }
-    };
-    if let Some(&first) = bytes.first_chunk::<4>() {
-        if code(first, big_endian) == 0xFEFF {
-            bytes = &bytes[4..];
-        } else if marked && code(first, !big_endian) == 0xFEFF {
-            big_endian = !big_endian;
-            bytes = &bytes[4..];
+            u16::from_le_bytes(pair)
         }
     }
-    let (quads, rest) = bytes.as_chunks::<4>();
-    let mut units = Vec::with_capacity(quads.len());
-    for &quad in quads {
-        match code(quad, big_endian) {
-            code @ 0..0x10000 => units.push(code as u16),
-            code => match char::from_u32(code) {
-                Some(c) => units.extend_from_slice(c.encode_utf16(&mut [0; 2])),
-                None => units.push(0xFFFD),
-            },
-        }
-    }
-    if !rest.is_empty() {
-        units.push(0xFFFD);
-    }
-    let mut decoded = Decoded::default();
-    decoded.push_units(units);
-    decoded
 }
 
-/// Decode as the CESU-8 decoder of the Java runtime does: sequences of up
-/// to three bytes, each a UTF-16 code unit; anything else is U+FFFD.
-fn decode_cesu8(bytes: &[u8]) -> Decoded {
-    let mut units = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        let b0 = u16::from(bytes[index]);
-        let continuation = |offset: usize| {
-            bytes
-                .get(index + offset)
-                .filter(|&&byte| byte & 0xC0 == 0x80)
-                .map(|&byte| u16::from(byte & 0x3F))
+impl Decoder for Utf16Decoder {
+    fn step(&mut self, input: &[u8]) -> Step {
+        let Some(&first) = input.first_chunk::<2>() else {
+            return Step::Underflow;
         };
-        let (unit, length) = match b0 {
-            0..0x80 => (b0, 1),
-            0xC2..0xE0 => match continuation(1) {
-                Some(b1) => (((b0 & 0x1F) << 6) | b1, 2),
-                None => (0xFFFD, 1),
-            },
-            0xE0..0xF0 => match (continuation(1), continuation(2)) {
-                (Some(b1), _) if b0 == 0xE0 && b1 < 0x20 => (0xFFFD, 1),
-                (Some(b1), Some(b2)) => (((b0 & 0x0F) << 12) | (b1 << 6) | b2, 3),
-                (Some(_), None) => (0xFFFD, 2),
-                (None, _) => (0xFFFD, 1),
-            },
-            _ => (0xFFFD, 1),
-        };
-        units.push(unit);
-        index += length;
-    }
-    let mut decoded = Decoded::default();
-    decoded.push_units(units);
-    decoded
-}
-
-fn decode_ascii(bytes: &[u8], first_chunk: usize) -> Decoded {
-    let mut decoded = Decoded::default();
-    for &byte in bytes {
-        if byte >= 0x80 {
-            drop_chunk(&mut decoded.chars, first_chunk);
-            decoded.error = Some(format!(
-                "Byte \"{byte}\" is not a member of the (7-bit) ASCII character set."
-            ));
-            break;
+        if !std::mem::replace(&mut self.started, true) && self.marked {
+            match first {
+                [0xFE, 0xFF] => {
+                    self.big_endian = true;
+                    return Step::Skip(2);
+                }
+                [0xFF, 0xFE] => {
+                    self.big_endian = false;
+                    return Step::Skip(2);
+                }
+                _ => {}
+            }
         }
-        decoded.chars.push(char::from(byte));
+        match self.unit(first) {
+            unit @ 0xD800..0xDC00 => match input[2..].first_chunk::<2>() {
+                None => Step::Underflow,
+                Some(&second) => match self.unit(second) {
+                    low @ 0xDC00..0xE000 => Step::Output {
+                        consumed: 4,
+                        units: [unit, low],
+                        count: 2,
+                    },
+                    _ => Step::Replace(4),
+                },
+            },
+            0xDC00..0xE000 => Step::Replace(2),
+            unit => Step::unit(2, unit),
+        }
     }
-    decoded
+
+    fn reset(&mut self) {
+        self.started = false;
+    }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// The decoders of the Java runtime for UTF-32: they skip a byte order
+/// mark, pass on a surrogate, and a code above U+10FFFF is malformed.
+struct Utf32Decoder {
+    big_endian: bool,
+    /// Whether a byte order mark of the other byte order changes the order
+    marked: bool,
+    started: bool,
+}
 
-    fn text(encoding: Encoding, bytes: &[u8]) -> String {
-        encoding.decode(bytes, 0).chars.iter().collect()
+impl Decoder for Utf32Decoder {
+    fn step(&mut self, input: &[u8]) -> Step {
+        let Some(&quad) = input.first_chunk::<4>() else {
+            return Step::Underflow;
+        };
+        let code = |big_endian: bool| {
+            if big_endian {
+                u32::from_be_bytes(quad)
+            } else {
+                u32::from_le_bytes(quad)
+            }
+        };
+        if !std::mem::replace(&mut self.started, true) {
+            if code(self.big_endian) == 0xFEFF {
+                return Step::Skip(4);
+            }
+            if self.marked && code(!self.big_endian) == 0xFEFF {
+                self.big_endian = !self.big_endian;
+                return Step::Skip(4);
+            }
+        }
+        match code(self.big_endian) {
+            code @ 0..0x10000 => Step::unit(4, code as u16),
+            code => Step::code_point(4, code),
+        }
     }
 
-    #[test]
-    fn names_of_the_java_runtime() {
-        let named = |name: &str| Encoding::from_name(name);
-        assert_eq!(named("utf-8"), Some(Encoding::Utf8));
-        assert_eq!(named("UTF8"), Some(Encoding::Utf8Lossy));
-        assert_eq!(
-            named("UnicodeLittle"),
-            Some(Encoding::Utf16Lossy { big_endian: false })
-        );
-        assert_eq!(named("latin1"), Some(Encoding::Latin1));
-        assert!(matches!(
-            named("windows-1250"),
-            Some(Encoding::SingleByte(_))
-        ));
-        assert_eq!(named("default"), None);
-        // Xerces reads the names of its map strictly, the others as Java does
-        assert_eq!(named("ascii"), Some(Encoding::Ascii));
-        assert_eq!(named("cp367"), Some(Encoding::Ascii));
-        assert_eq!(named("ASCII7"), Some(Encoding::AsciiLossy));
-        let ebcdic = named("IBM037").map(|encoding| text(encoding, b"\x4C\x81\x61\x6E"));
-        assert_eq!(ebcdic.as_deref(), Some("<a/>"));
-        assert_eq!(named("Shift_JIS"), None);
-    }
-
-    #[test]
-    fn detection() {
-        let utf16 = |big_endian| Encoding::Utf16 { big_endian };
-        assert_eq!(Encoding::detect(b"\xEF\xBB\xBF<a/>"), (Encoding::Utf8, 3));
-        assert_eq!(Encoding::detect(b"\xFF\xFE<\0a\0"), (utf16(false), 2));
-        assert_eq!(Encoding::detect(b"\xFE\xFF\0<\0a"), (utf16(true), 2));
-        assert_eq!(Encoding::detect(b"<\0?\0x\0"), (utf16(false), 0));
-        assert_eq!(Encoding::detect(b"<a/>"), (Encoding::Utf8, 0));
-    }
-
-    #[test]
-    fn lossy_decoders_replace_malformed_input() {
-        assert_eq!(text(Encoding::Utf8Lossy, b"a\xFFb"), "a\u{FFFD}b");
-        // the encoding of a surrogate is one malformed sequence
-        assert_eq!(text(Encoding::Utf8Lossy, b"\xED\xA0\x80a"), "\u{FFFD}a");
-        assert_eq!(text(Encoding::Utf8Lossy, b"\xED\xA0a"), "\u{FFFD}a");
-        assert_eq!(text(Encoding::Utf8Lossy, b"\xE2\x82a"), "\u{FFFD}a");
-        assert_eq!(text(Encoding::AsciiLossy, b"a\x80"), "a\u{FFFD}");
-        assert_eq!(text(Encoding::Latin1, b"a\xE9"), "a\u{E9}");
-        let little = Encoding::Utf16Lossy { big_endian: false };
-        assert_eq!(text(little, b"a\0\x3D\xD8\0\xDE"), "a\u{1F600}");
-    }
-
-    #[test]
-    fn strict_decoders_stop_at_malformed_input() {
-        let decoded = Encoding::Utf8.decode(b"ab\xC3", 0);
-        assert_eq!(decoded.chars, ['a', 'b']);
-        assert_eq!(
-            decoded.error.as_deref(),
-            Some("Expected byte 2 of 2-byte UTF-8 sequence.")
-        );
-        let decoded = Encoding::Utf16 { big_endian: false }.decode(b"a\0b", 0);
-        assert_eq!(
-            decoded.error.as_deref(),
-            Some("Expected byte 2 of 2-byte UTF-8 sequence.")
-        );
+    fn reset(&mut self) {
+        self.started = false;
     }
 }

@@ -6,8 +6,9 @@
 //! the line and column of each error follow the scanner of Xerces
 //! (`XMLDocumentFragmentScannerImpl`, `XMLDocumentScannerImpl`, `XMLScanner`).
 
+use super::chars;
+use super::entity::{Scan, Scanner, Stop, grouped, text};
 use super::node::{Attribute, Elem, Namespace, Node, split_name};
-use super::scanner::{CONTENT, NOT_BALANCED, Reader, grouped, is_space, is_valid, is_valid_11};
 
 /// Why a document could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,9 +22,9 @@ pub enum ReadError {
         /// The message of Xerces
         message: String,
     },
-    /// A `SAXParseException` without a location: the document ends inside
-    /// the start of an XML declaration
-    PrematureEnd,
+    /// A `SAXParseException` without a location: an error while Xerces
+    /// looks for the version of the document, before it has a locator
+    Unlocated(String),
     /// The `SAXException` of Xerces for a document type declaration inside
     /// an element
     DoctypeInContent,
@@ -53,8 +54,8 @@ impl ReadError {
                     "org.xml.sax.SAXParseException; systemId: {system_id}; lineNumber: {line};{column} {message}"
                 )
             }
-            ReadError::PrematureEnd => {
-                "org.xml.sax.SAXParseException; Premature end of file.".to_string()
+            ReadError::Unlocated(message) => {
+                format!("org.xml.sax.SAXParseException; {message}")
             }
             ReadError::DoctypeInContent => {
                 "org.xml.sax.SAXException: Scanner State 24 not Recognized ".to_string()
@@ -71,6 +72,8 @@ impl ReadError {
 }
 
 pub(super) type Result<T> = std::result::Result<T, ReadError>;
+
+pub(super) const PREMATURE_EOF: &str = "Premature end of file.";
 
 const COMMENT_START: &str = "Comment must start with \"<!--\".";
 const DOCTYPE_DISALLOWED: &str = "DOCTYPE is disallowed when the feature \
@@ -92,201 +95,430 @@ const MAX_ATTRIBUTES: usize = 200;
 /// character)
 const MAX_ENTITY_REFERENCES: usize = 100_000;
 
-/// Checks an element at its end tag, where `scala.xml` constructs it.
-fn finish(elem: &Elem) -> Result<()> {
-    match elem.prefix.as_deref() {
-        Some("") => Err(ReadError::EmptyPrefix),
-        _ => Ok(()),
-    }
-}
-
 /// Read the document in `bytes` and return its root element.
 pub fn read(bytes: &[u8]) -> Result<Elem> {
-    Reader::new(bytes).document()
+    let mut document = match Scanner::new(bytes) {
+        Ok(scanner) => Document::new(scanner),
+        Err(Stop::Error(error)) => return Err(error),
+        Err(Stop::Eof) => return Err(ReadError::Unlocated(PREMATURE_EOF.to_string())),
+    };
+    document.determine_version()?;
+    // `XMLDeclDriver`, `PrologDriver` and `ContentDriver` report the end of
+    // the document as an error where the scanner is
+    let scanned = (|| {
+        document.xml_declaration()?;
+        document.prolog()?;
+        document.content()
+    })();
+    match scanned {
+        Ok(()) => {}
+        Err(Stop::Error(error)) => return Err(error),
+        Err(Stop::Eof) => return Err(document.scanner.error(PREMATURE_EOF)),
+    }
+    // `TrailingMiscDriver`: the end of the document ends the scan
+    match document.trailing_misc() {
+        Err(Stop::Error(error)) => return Err(error),
+        Err(Stop::Eof) if document.scanner.markup_depth != 0 => {
+            return Err(document.scanner.error(PREMATURE_EOF));
+        }
+        Ok(()) | Err(Stop::Eof) => {}
+    }
+    document
+        .root
+        .ok_or_else(|| document.scanner.error(PREMATURE_EOF))
 }
 
-impl Reader<'_> {
-    fn document(&mut self) -> Result<Elem> {
-        self.xml_declaration()?;
-        let root = self.prolog()?;
-        self.trailing_misc()?;
-        Ok(root)
-    }
+/// The state of the scanner of content (`SCANNER_STATE_*`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State {
+    Content,
+    StartOfMarkup,
+    StartElementTag,
+    CharacterData,
+    EndElementTag,
+    Comment,
+    ProcessingInstruction,
+    CData,
+    Reference,
+    RootElement,
+}
 
-    /// Scan the comments and processing instructions before the root element,
-    /// then the root element.
-    fn prolog(&mut self) -> Result<Elem> {
-        loop {
-            self.top_level = true;
-            self.skip_spaces()?;
-            match self.peek()? {
-                None => return self.error("Premature end of file."),
-                Some('<') => {}
-                Some('&') => {
-                    self.bump()?;
-                    return self.error("Reference is not allowed in prolog.");
-                }
-                Some(_) => return self.error("Content is not allowed in prolog."),
-            }
-            self.top_level = false;
-            self.bump()?;
-            match self.peek_inside()? {
-                '?' => {
-                    self.bump()?;
-                    self.processing_instruction()?;
-                }
-                '!' => {
-                    self.bump()?;
-                    if self.skip_char('-')? {
-                        self.comment_start()?;
-                        self.comment()?;
-                    } else if self.skip_string("DOCTYPE")? {
-                        return self.error(DOCTYPE_DISALLOWED);
-                    } else {
-                        return self.error("The markup in the document preceding the root element must be well-formed.");
-                    }
-                }
-                c if self.is_name_start(c) => return self.element(),
-                _ => {
-                    return self.error("The markup in the document preceding the root element must be well-formed.");
-                }
-            }
+/// The document scanner (`XMLDocumentScannerImpl` and its base classes) and
+/// the tree that `scala.xml` builds from its events.
+pub(super) struct Document<'a> {
+    pub(super) scanner: Scanner<'a>,
+    /// The open elements with their names as written, innermost last
+    open: Vec<(String, Elem)>,
+    /// The character data since the last node (the buffer of `scala.xml`)
+    text: String,
+    root: Option<Elem>,
+    /// The references to predefined entities read so far
+    entity_references: usize,
+}
+
+const fn unit(c: char) -> u16 {
+    c as u16
+}
+
+impl<'a> Document<'a> {
+    fn new(scanner: Scanner<'a>) -> Document<'a> {
+        Document {
+            scanner,
+            open: Vec::new(),
+            text: String::new(),
+            root: None,
+            entity_references: 0,
         }
     }
 
-    /// Scan the second `-` of the start of a comment, after `<!-`.
-    fn comment_start(&mut self) -> Result<()> {
-        if !self.skip_char('-')? {
-            return self.error(COMMENT_START);
+    // The events of the document, as the handler of `scala.xml` takes them
+
+    /// Make a text node of the character data collected so far.
+    fn flush_text(&mut self) {
+        if self.text.is_empty() {
+            return;
+        }
+        let text = std::mem::take(&mut self.text);
+        if let Some((_, elem)) = self.open.last_mut() {
+            elem.children.push(Node::Text(text));
+        }
+    }
+
+    fn push_node(&mut self, node: Node) {
+        self.flush_text();
+        if let Some((_, elem)) = self.open.last_mut() {
+            elem.children.push(node);
+        }
+    }
+
+    fn start_element(&mut self, name: String, mut elem: Elem) {
+        self.flush_text();
+        if let Some((_, parent)) = self.open.last() {
+            elem.scope = parent.namespaces.clone();
+            elem.scope.extend(parent.scope.iter().cloned());
+        }
+        elem.normalize_attributes();
+        self.open.push((name, elem));
+    }
+
+    /// The end of the innermost element, where `scala.xml` constructs it.
+    fn end_element(&mut self) -> Scan<()> {
+        self.flush_text();
+        let Some((_, elem)) = self.open.pop() else {
+            return Ok(());
+        };
+        if elem.prefix.as_deref() == Some("") {
+            return Err(ReadError::EmptyPrefix.into());
+        }
+        match self.open.last_mut() {
+            Some((_, parent)) => parent.children.push(Node::Elem(elem)),
+            None => self.root = Some(elem),
         }
         Ok(())
     }
 
-    /// Scan the comments and processing instructions after the root element.
-    fn trailing_misc(&mut self) -> Result<()> {
+    // The scanner
+
+    fn is_name_start(&self, c: u16) -> bool {
+        chars::is_name_start_unit(c, self.scanner.xml11)
+            || (self.scanner.xml11 && chars::is_name_high_surrogate_11(c))
+    }
+
+    /// `isInvalidLiteral`: whether `c` may not appear literally.
+    pub(super) fn is_invalid_literal(&self, c: u16) -> bool {
+        if self.scanner.xml11 {
+            !chars::is_valid_literal_11(c)
+        } else {
+            !chars::is_valid(c)
+        }
+    }
+
+    /// `PrologDriver`: scan the comments and processing instructions before
+    /// the root element, up to the name of the root element.
+    fn prolog(&mut self) -> Scan<()> {
+        const MARKUP: &str =
+            "The markup in the document preceding the root element must be well-formed.";
+        loop {
+            self.scanner.skip_spaces()?;
+            if !self.scanner.skip_char(b'<')? {
+                if self.scanner.skip_char(b'&')? {
+                    return self.scanner.fail("Reference is not allowed in prolog.");
+                }
+                return self.scanner.fail("Content is not allowed in prolog.");
+            }
+            self.scanner.markup_depth += 1;
+            let c = self.scanner.peek_char()?;
+            if self.is_name_start(c) {
+                return Ok(());
+            } else if self.scanner.skip_char(b'!')? {
+                if self.scanner.skip_char(b'-')? {
+                    if !self.scanner.skip_char(b'-')? {
+                        return self.scanner.fail(COMMENT_START);
+                    }
+                    self.comment()?;
+                } else if self.scanner.skip_string("DOCTYPE")? {
+                    return self.scanner.fail(DOCTYPE_DISALLOWED);
+                } else {
+                    return self.scanner.fail(MARKUP);
+                }
+            } else if self.scanner.skip_char(b'?')? {
+                self.processing_instruction()?;
+            } else {
+                return self.scanner.fail(MARKUP);
+            }
+        }
+    }
+
+    /// `TrailingMiscDriver`: scan the comments and processing instructions
+    /// after the root element.
+    fn trailing_misc(&mut self) -> Scan<()> {
         const MARKUP: &str =
             "The markup in the document following the root element must be well-formed.";
         loop {
-            self.top_level = true;
-            self.skip_spaces()?;
-            match self.peek()? {
-                None => return Ok(()),
-                Some('<') => {}
-                Some(_) => return self.error("Content is not allowed in trailing section."),
+            self.scanner.skip_spaces()?;
+            if !self.scanner.skip_char(b'<')? {
+                self.scanner.peek_char()?;
+                return self
+                    .scanner
+                    .fail("Content is not allowed in trailing section.");
             }
-            self.top_level = false;
-            self.bump()?;
-            match self.peek_inside()? {
-                '?' => {
-                    self.bump()?;
-                    self.processing_instruction()?;
+            self.scanner.markup_depth += 1;
+            if self.scanner.skip_char(b'?')? {
+                self.processing_instruction()?;
+            } else if self.scanner.skip_char(b'!')? {
+                if !self.scanner.skip_string("--")? {
+                    return self.scanner.fail(COMMENT_START);
                 }
-                '!' => {
-                    self.bump()?;
-                    if !self.skip_string("--")? {
-                        return self.error(COMMENT_START);
-                    }
-                    self.comment()?;
-                }
-                '/' => {
-                    self.bump()?;
-                    return self.error(MARKUP);
-                }
-                _ => return self.error(MARKUP),
-            }
-        }
-    }
-
-    /// Scan an element, after its `<`. Elements nest without recursion, so
-    /// that the depth of a document is not bounded by the stack.
-    fn element(&mut self) -> Result<Elem> {
-        let mut open: Vec<(String, Elem)> = Vec::new();
-        loop {
-            // Start tag
-            let name = self.name()?.unwrap_or_default();
-            let depth = open.len() + 1;
-            if depth > MAX_ELEMENT_DEPTH {
-                return self.error(format!("JAXP00010006: The element \"{name}\" has a depth of \"{depth}\" that exceeds the limit \"{MAX_ELEMENT_DEPTH}\" set by \"jdk.xml.maxElementDepth\"."));
-            }
-            let (prefix, label) = split_name(&name);
-            let mut elem = Elem {
-                prefix,
-                label,
-                ..Elem::default()
-            };
-            let is_empty = self.start_tag(&name, &mut elem)?;
-            if let Some((_, parent)) = open.last() {
-                elem.scope = parent.namespaces.clone();
-                elem.scope.extend(parent.scope.iter().cloned());
-            }
-            elem.normalize_attributes();
-            if is_empty {
-                finish(&elem)?;
-                match open.last_mut() {
-                    Some((_, parent)) => parent.children.push(Node::Elem(elem)),
-                    None => return Ok(elem),
-                }
+                self.comment()?;
             } else {
-                open.push((name, elem));
-            }
-            // Content, up to the next start tag
-            loop {
-                let Some((name, elem)) = open.last_mut() else {
-                    return self.error(NOT_BALANCED);
-                };
-                let name = name.clone();
-                match self.content(&name, &mut elem.children)? {
-                    Content::StartTag => break,
-                    Content::EndTag => {
-                        let Some((_, elem)) = open.pop() else {
-                            return self.error(NOT_BALANCED);
-                        };
-                        finish(&elem)?;
-                        match open.last_mut() {
-                            Some((_, parent)) => parent.children.push(Node::Elem(elem)),
-                            None => return Ok(elem),
-                        }
-                    }
-                }
+                self.scanner.skip_char(b'/')?;
+                return self.scanner.fail(MARKUP);
             }
         }
     }
 
-    /// Scan the attributes and the end of a start tag. Returns whether the
-    /// element is empty (`/>`).
-    fn start_tag(&mut self, name: &str, elem: &mut Elem) -> Result<bool> {
-        let unterminated = || {
-            format!(
-                "Element type \"{name}\" must be followed by either attribute specifications, \">\" or \"/>\"."
-            )
+    /// `FragmentContentDriver.next`, from the name of the root element to
+    /// its end. Elements nest without recursion, so that the depth of a
+    /// document is not bounded by the stack.
+    fn content(&mut self) -> Scan<()> {
+        let mut state = State::RootElement;
+        let mut empty = false;
+        loop {
+            if state == State::Content {
+                state = match self.scanner.peek_char()? {
+                    c if c == unit('<') => {
+                        self.scanner.scan_char()?;
+                        State::StartOfMarkup
+                    }
+                    c if c == unit('&') => {
+                        self.scanner.scan_char()?;
+                        State::Reference
+                    }
+                    _ => State::CharacterData,
+                };
+            }
+            if state == State::StartOfMarkup {
+                state = self.start_of_markup()?;
+            }
+            state = match state {
+                State::RootElement | State::StartElementTag => {
+                    empty = self.start_element_tag()?;
+                    if empty && self.open.len() == 1 {
+                        // the root element: `scanRootElementHook`
+                        return self.end_element();
+                    }
+                    if empty {
+                        State::EndElementTag
+                    } else {
+                        State::Content
+                    }
+                }
+                State::EndElementTag => {
+                    if std::mem::take(&mut empty) {
+                        self.end_element()?;
+                    } else if self.end_element_tag()? == 0 {
+                        return Ok(());
+                    }
+                    State::Content
+                }
+                State::CharacterData => self.character_data()?,
+                State::Comment => {
+                    let comment = self.comment()?;
+                    self.push_node(Node::Comment(comment));
+                    State::Content
+                }
+                State::ProcessingInstruction => {
+                    let (target, data) = self.processing_instruction()?;
+                    self.push_node(Node::ProcInstr { target, data });
+                    State::Content
+                }
+                State::CData => {
+                    let section = self.cdata()?;
+                    // scala.xml drops an empty section, which still
+                    // separates the text around it
+                    self.flush_text();
+                    if !section.is_empty() {
+                        self.push_node(Node::PcData(section));
+                    }
+                    State::Content
+                }
+                State::Reference => {
+                    self.scanner.markup_depth += 1;
+                    let mut buffer = Vec::new();
+                    if self.scanner.skip_char(b'#')? {
+                        self.character_reference(&mut buffer)?;
+                    } else {
+                        let c = self.entity_reference(false)?;
+                        buffer.push(unit(c));
+                    }
+                    self.scanner.markup_depth -= 1;
+                    self.text.push_str(&text(&buffer));
+                    State::Content
+                }
+                State::Content | State::StartOfMarkup => state,
+            };
+        }
+    }
+
+    /// `startOfMarkup`: decide what the markup after a `<` is.
+    fn start_of_markup(&mut self) -> Scan<State> {
+        const MARKUP: &str =
+            "The content of elements must consist of well-formed character data or markup.";
+        self.scanner.markup_depth += 1;
+        let c = self.scanner.peek_char()?;
+        if self.is_name_start(c) {
+            return Ok(State::StartElementTag);
+        }
+        match u8::try_from(c) {
+            Ok(b'?') => {
+                self.scanner.skip_char(b'?')?;
+                Ok(State::ProcessingInstruction)
+            }
+            Ok(b'!') => {
+                self.scanner.skip_char(b'!')?;
+                if self.scanner.skip_char(b'-')? {
+                    if !self.scanner.skip_char(b'-')? {
+                        return self.scanner.fail(COMMENT_START);
+                    }
+                    Ok(State::Comment)
+                } else if self.scanner.skip_string("[CDATA[")? {
+                    Ok(State::CData)
+                } else if self.scanner.skip_string("DOCTYPE")? {
+                    Err(ReadError::DoctypeInContent.into())
+                } else {
+                    self.scanner.fail(MARKUP)
+                }
+            }
+            Ok(b'/') => {
+                self.scanner.skip_char(b'/')?;
+                Ok(State::EndElementTag)
+            }
+            _ => self.scanner.fail(MARKUP),
+        }
+    }
+
+    /// The state `SCANNER_STATE_CHARACTER_DATA`: scan character data and
+    /// decide what follows it.
+    fn character_data(&mut self) -> Scan<State> {
+        let c = self.scanner.scan_content()?;
+        self.text.push_str(&text(self.scanner.content()));
+        if self.scanner.skip_char(b'<')? {
+            if self.scanner.skip_char(b'/')? {
+                self.scanner.markup_depth += 1;
+                return Ok(State::EndElementTag);
+            }
+            // the names of XML 1.0, whatever the version of the document
+            if chars::is_name_start_unit(self.scanner.peek_char()?, false) {
+                self.scanner.markup_depth += 1;
+                return Ok(State::StartElementTag);
+            }
+            return Ok(State::StartOfMarkup);
+        }
+        let c = self.brackets(c)?;
+        match c {
+            Some(c) if c == unit('<') => {
+                self.scanner.scan_char()?;
+                Ok(State::StartOfMarkup)
+            }
+            Some(c) if c == unit('&') => {
+                self.scanner.scan_char()?;
+                Ok(State::Reference)
+            }
+            Some(c) if self.is_invalid_literal(c) => {
+                if chars::is_high_surrogate(c) {
+                    let mut pair = Vec::new();
+                    self.surrogates(&mut pair)?;
+                    self.text.push_str(&text(&pair));
+                    return Ok(State::Content);
+                }
+                self.scanner.fail(format!(
+                    "An invalid XML character (Unicode: 0x{c:x}) was found in the element content of the document."
+                ))
+            }
+            _ => {
+                // `scanContent` of the document scanner
+                let c = self.scanner.scan_content()?;
+                self.text.push_str(&text(self.scanner.content()));
+                self.brackets(c)?;
+                Ok(State::Content)
+            }
+        }
+    }
+
+    /// After character data that a `]` ends: scan the run of `]`, which
+    /// may not end with `>`. Returns `c`, or `None` after such a run.
+    fn brackets(&mut self, c: Option<u16>) -> Scan<Option<u16>> {
+        if c != Some(unit(']')) {
+            return Ok(c);
+        }
+        self.scanner.scan_char()?;
+        self.text.push(']');
+        if self.scanner.skip_char(b']')? {
+            self.text.push(']');
+            while self.scanner.skip_char(b']')? {
+                self.text.push(']');
+            }
+            if self.scanner.skip_char(b'>')? {
+                return self.scanner.fail("The character sequence \"]]>\" must not appear in content unless used to mark the end of a CDATA section.");
+            }
+        }
+        Ok(None)
+    }
+
+    /// `scanSurrogates`: scan a surrogate pair, at its high surrogate.
+    pub(super) fn surrogates(&mut self, buffer: &mut Vec<u16>) -> Scan<()> {
+        let high = self.scanner.scan_char()?;
+        let low = self.scanner.peek_char()?;
+        if !chars::is_low_surrogate(low) {
+            return self.scanner.fail(format!(
+                "An invalid XML character (Unicode: 0x{high:x}) was found in the element content of the document."
+            ));
+        }
+        self.scanner.scan_char()?;
+        buffer.extend([high, low]);
+        Ok(())
+    }
+
+    /// `scanStartElement`: scan a start tag, at its name. Returns whether
+    /// the element is empty (`/>`).
+    fn start_element_tag(&mut self) -> Scan<bool> {
+        let name = self.scanner.scan_name()?.unwrap_or_default();
+        let depth = self.open.len() + 1;
+        if depth > MAX_ELEMENT_DEPTH {
+            return self.scanner.fail(format!("JAXP00010006: The element \"{name}\" has a depth of \"{depth}\" that exceeds the limit \"{MAX_ELEMENT_DEPTH}\" set by \"jdk.xml.maxElementDepth\"."));
+        }
+        let (prefix, label) = split_name(&name);
+        let mut elem = Elem {
+            prefix,
+            label,
+            ..Elem::default()
         };
         let mut names: Vec<String> = Vec::new();
-        loop {
-            let saw_space = self.skip_spaces()?;
-            match self.peek_inside()? {
-                '>' => {
-                    self.bump()?;
-                    return Ok(false);
-                }
-                '/' => {
-                    self.bump()?;
-                    if !self.skip_char('>')? {
-                        return self.error(unterminated());
-                    }
-                    return Ok(true);
-                }
-                c if !self.is_name_start(c) || !saw_space => return self.error(unterminated()),
-                _ => {}
-            }
-            let attribute = self.name()?.unwrap_or_default();
-            self.skip_spaces()?;
-            if !self.skip_char('=')? {
-                return self.error(format!("Attribute name \"{attribute}\" associated with an element type \"{name}\" must be followed by the ' = ' character."));
-            }
-            self.skip_spaces()?;
-            let value = self.attribute_value(name, &attribute)?;
+        let mut empty = false;
+        while !self.seek_close_of_start_tag(&name, &mut empty)? {
+            let (attribute, value) = self.attribute(&name)?;
             if names.contains(&attribute) {
-                return self.error(format!(
+                return self.scanner.fail(format!(
                     "Attribute \"{attribute}\" was already specified for element \"{name}\"."
                 ));
             }
@@ -306,75 +538,139 @@ impl Reader<'_> {
             }
             names.push(attribute);
             if names.len() > MAX_ATTRIBUTES {
-                return self.error(format!("JAXP00010002:  Element \"{name}\" has more than \"{MAX_ATTRIBUTES}\" attributes, \"{MAX_ATTRIBUTES}\" is the limit set by \"jdk.xml.elementAttributeLimit\"."));
+                return self.scanner.fail(format!("JAXP00010002:  Element \"{name}\" has more than \"{MAX_ATTRIBUTES}\" attributes, \"{MAX_ATTRIBUTES}\" is the limit set by \"jdk.xml.elementAttributeLimit\"."));
+            }
+        }
+        self.start_element(name, elem);
+        if empty {
+            self.scanner.markup_depth -= 1;
+        }
+        Ok(empty)
+    }
+
+    /// `seekCloseOfStartTag`: returns whether the start tag ends here.
+    fn seek_close_of_start_tag(&mut self, name: &str, empty: &mut bool) -> Scan<bool> {
+        let unterminated = || {
+            format!(
+                "Element type \"{name}\" must be followed by either attribute specifications, \">\" or \"/>\"."
+            )
+        };
+        let saw_space = self.scanner.skip_spaces()?;
+        let c = self.scanner.peek_char()?;
+        if c == unit('>') {
+            self.scanner.scan_char()?;
+            return Ok(true);
+        }
+        if c == unit('/') {
+            self.scanner.scan_char()?;
+            if !self.scanner.skip_char(b'>')? {
+                return self.scanner.fail(unterminated());
+            }
+            *empty = true;
+            return Ok(true);
+        }
+        if !self.is_name_start(c) || !saw_space {
+            return self.scanner.fail(unterminated());
+        }
+        Ok(false)
+    }
+
+    /// `scanAttribute`: scan `name = "value"` in the start tag of `elem`.
+    fn attribute(&mut self, elem: &str) -> Scan<(String, String)> {
+        let attribute = self.scanner.scan_name()?.unwrap_or_default();
+        self.scanner.skip_spaces()?;
+        if !self.scanner.skip_char(b'=')? {
+            return self.scanner.fail(format!("Attribute name \"{attribute}\" associated with an element type \"{elem}\" must be followed by the ' = ' character."));
+        }
+        self.scanner.skip_spaces()?;
+        let value = self.attribute_value(elem, &attribute)?;
+        Ok((attribute, value))
+    }
+
+    /// `normalizeWhitespace`, called if the entity scanner has recorded the
+    /// place of a tab or line end: make spaces of them in the literal just
+    /// scanned. The scanner of XML 1.0 records the places anew for every
+    /// literal. The one of XML 1.1 records only the line ends that start a
+    /// literal and never forgets them, and its `normalizeWhitespace` looks
+    /// at the literal instead: tabs stay until the first such line end of
+    /// the document, and become spaces after it.
+    fn normalize_white_space(&mut self) {
+        let (start, length) = self.scanner.content;
+        let end = start + length;
+        if self.scanner.xml11 {
+            if !self.scanner.white_space.is_empty() {
+                for c in &mut self.scanner.ch[start..end] {
+                    if chars::is_space(*c) {
+                        *c = unit(' ');
+                    }
+                }
+            }
+            return;
+        }
+        for index in 0..self.scanner.white_space.len() {
+            let place = self.scanner.white_space[index];
+            if place < end {
+                self.scanner.ch[place] = unit(' ');
             }
         }
     }
 
-    /// Scan a quoted attribute value and normalize its white space.
-    fn attribute_value(&mut self, elem: &str, attribute: &str) -> Result<String> {
-        let quote = self.peek_inside()?;
-        if quote != '\'' && quote != '"' {
-            return self.error(format!("Open quote is expected for attribute \"{attribute}\" associated with an  element type  \"{elem}\"."));
+    /// `scanAttributeValue`: scan a quoted attribute value.
+    fn attribute_value(&mut self, elem: &str, attribute: &str) -> Scan<String> {
+        let quote = self.scanner.peek_char()?;
+        if quote != unit('\'') && quote != unit('"') {
+            return self.scanner.fail(format!("Open quote is expected for attribute \"{attribute}\" associated with an  element type  \"{elem}\"."));
         }
-        self.bump()?;
-        let mut value = String::new();
-        let mut run_start = true;
-        loop {
-            let at_run_start = std::mem::replace(&mut run_start, false);
-            match self.peek_inside()? {
-                c if c == quote => {
-                    self.bump()?;
-                    return Ok(value);
-                }
-                '<' => {
-                    return self.error(format!("The value of attribute \"{attribute}\" associated with an element type \"{elem}\" must not contain the '<' character."));
-                }
-                '&' => {
-                    self.bump()?;
-                    value.push(self.reference(true)?);
-                    run_start = true;
-                }
-                c if is_space(c) || self.is_line_end(c) => {
-                    let lone_return =
-                        c == '\r' && self.input.chars.get(self.pos + 1) != Some(&'\n');
-                    self.lone_character_error(at_run_start)?;
-                    run_start = self.is_line_end(c);
-                    let start = self.pos;
-                    self.bump_data()?;
-                    if run_start {
-                        self.count_line_end(start, lone_return);
+        self.scanner.scan_char()?;
+        let mut c = self.scanner.scan_literal(quote)?;
+        self.normalize_white_space();
+        let mut value = self.scanner.content().to_vec();
+        while c != Some(quote) {
+            match c {
+                Some(c) if c == unit('&') => {
+                    self.scanner.skip_char(b'&')?;
+                    if self.scanner.skip_char(b'#')? {
+                        self.character_reference(&mut value)?;
+                    } else {
+                        value.push(unit(self.entity_reference(true)?));
                     }
-                    value.push(' ');
                 }
-                c if !self.is_literal(c) => {
-                    return self.invalid_character(
-                        c,
-                        &format!(
-                            "the value of attribute \"{attribute}\" and element is \"{elem}\""
-                        ),
-                    );
+                Some(c) if c == unit('<') => {
+                    return self.scanner.fail(format!("The value of attribute \"{attribute}\" associated with an element type \"{elem}\" must not contain the '<' character."));
                 }
-                c => {
-                    self.lone_character_error(at_run_start)?;
-                    self.bump()?;
+                Some(c) if c == unit('%') || c == unit(']') => {
+                    self.scanner.scan_char()?;
                     value.push(c);
                 }
+                Some(c) if chars::is_high_surrogate(c) => self.surrogates(&mut value)?,
+                Some(c) if self.is_invalid_literal(c) => {
+                    return self.scanner.fail(format!(
+                        "An invalid XML character (Unicode: 0x{c:x}) was found in the value of attribute \"{attribute}\" and element is \"{elem}\"."
+                    ));
+                }
+                _ => {}
             }
+            c = self.scanner.scan_literal(quote)?;
+            self.normalize_white_space();
+            value.extend_from_slice(self.scanner.content());
         }
+        if self.scanner.scan_char()? != quote {
+            return self.scanner.fail(format!("Close quote is expected for attribute \"{attribute}\" associated with an element type \"{elem}\"."));
+        }
+        Ok(text(&value))
     }
 
-    /// Scan a reference, after its `&`, and return the character it names.
-    fn reference(&mut self, in_attribute: bool) -> Result<char> {
-        if self.skip_char('#')? {
-            return self.character_reference();
-        }
-        let Some(name) = self.name()? else {
+    /// Scan a reference to an entity, after its `&`, and return the
+    /// character it names (`scanEntityReference`, and the same in
+    /// `scanAttributeValue`).
+    fn entity_reference(&mut self, in_attribute: bool) -> Scan<char> {
+        let Some(name) = self.scanner.scan_name()? else {
             return self
-                .error("The entity name must immediately follow the '&' in the entity reference.");
+                .scanner
+                .fail("The entity name must immediately follow the '&' in the entity reference.");
         };
-        if !self.skip_char(';')? {
-            return self.error(format!(
+        if !self.scanner.skip_char(b';')? {
+            return self.scanner.fail(format!(
                 "The reference to entity \"{name}\" must end with the ';' delimiter."
             ));
         }
@@ -385,7 +681,7 @@ impl Reader<'_> {
             "quot" => '"',
             "apos" => '\'',
             _ => {
-                return self.error(format!(
+                return self.scanner.fail(format!(
                     "The entity \"{name}\" was referenced, but not declared."
                 ));
             }
@@ -396,7 +692,7 @@ impl Reader<'_> {
         let counted = self.entity_references + 1 + usize::from(twice);
         self.entity_references = counted.min(MAX_ENTITY_REFERENCES + 1);
         if self.entity_references > MAX_ENTITY_REFERENCES {
-            return self.error(format!(
+            return self.scanner.fail(format!(
                 "JAXP00010003: The length of entity \"[xml]\" is \"{}\" that exceeds the \"{}\" limit set by \"jdk.xml.maxGeneralEntitySizeLimit\".",
                 grouped(self.entity_references),
                 grouped(MAX_ENTITY_REFERENCES)
@@ -405,197 +701,147 @@ impl Reader<'_> {
         Ok(c)
     }
 
-    /// Scan a character reference, after its `&#`.
-    fn character_reference(&mut self) -> Result<char> {
-        let hex = self.skip_char('x')?;
+    /// `scanCharReferenceValue`: scan a character reference, after its
+    /// `&#`, and append its character to `buffer`.
+    fn character_reference(&mut self, buffer: &mut Vec<u16>) -> Scan<()> {
+        let hex = self.scanner.skip_char(b'x')?;
         let radix = if hex { 16 } else { 10 };
         let mut digits = String::new();
-        while let Some(c) = self.peek()?.filter(|c| c.is_digit(radix)) {
-            digits.push(c);
-            self.bump()?;
+        loop {
+            let c = self.scanner.peek_char()?;
+            match char::from_u32(u32::from(c)).filter(|c| c.is_ascii() && c.is_digit(radix)) {
+                Some(digit) => {
+                    self.scanner.scan_char()?;
+                    digits.push(digit);
+                }
+                None => break,
+            }
         }
         if digits.is_empty() {
-            return self.error(if hex {
+            return self.scanner.fail(if hex {
                 "A hexadecimal representation must immediately follow the \"&#x\" in a character reference."
             } else {
                 "A decimal representation must immediately follow the \"&#\" in a character reference."
             });
         }
-        if !self.skip_char(';')? {
-            return self.error("The character reference must end with the ';' delimiter.");
+        if !self.scanner.skip_char(b';')? {
+            return self
+                .scanner
+                .fail("The character reference must end with the ';' delimiter.");
         }
-        let c = u32::from_str_radix(&digits, radix)
-            .ok()
-            .and_then(char::from_u32)
-            .filter(|&c| {
-                if self.xml11 {
-                    is_valid_11(c)
-                } else {
-                    is_valid(c)
-                }
-            });
-        match c {
-            Some(c) => Ok(c),
-            None => {
-                let x = if hex { "x" } else { "" };
-                self.error(format!(
-                    "Character reference \"&#{x}{digits}\" is an invalid XML character."
-                ))
-            }
-        }
-    }
-
-    /// Scan the content of the element `name` up to its end tag or the start
-    /// of a child element, appending the nodes to `children`.
-    fn content(&mut self, name: &str, children: &mut Vec<Node>) -> Result<Content> {
-        const MARKUP: &str =
-            "The content of elements must consist of well-formed character data or markup.";
-        let mut text = String::new();
-        let flush = |text: &mut String, children: &mut Vec<Node>| {
-            if !text.is_empty() {
-                children.push(Node::Text(std::mem::take(text)));
-            }
+        let valid = |code: u32| match u16::try_from(code) {
+            Ok(c) if self.scanner.xml11 => chars::is_valid_11(c),
+            Ok(c) => chars::is_valid(c),
+            Err(_) => code <= 0x10FFFF,
         };
-        let mut run_start = true;
-        loop {
-            let at_run_start = std::mem::replace(&mut run_start, true);
-            match self.peek_inside()? {
-                '<' => {
-                    self.bump()?;
-                    match self.peek_inside()? {
-                        '/' => {
-                            self.bump()?;
-                            flush(&mut text, children);
-                            self.end_tag(name)?;
-                            return Ok(Content::EndTag);
-                        }
-                        '?' => {
-                            self.bump()?;
-                            flush(&mut text, children);
-                            children.push(self.processing_instruction()?);
-                        }
-                        '!' => {
-                            self.bump()?;
-                            if self.skip_char('-')? {
-                                flush(&mut text, children);
-                                self.comment_start()?;
-                                children.push(self.comment()?);
-                            } else if self.skip_string("[CDATA[")? {
-                                // scala.xml drops an empty section, which still
-                                // separates the text around it
-                                flush(&mut text, children);
-                                let section = self.cdata()?;
-                                if section != Node::PcData(String::new()) {
-                                    children.push(section);
-                                }
-                            } else if self.skip_string("DOCTYPE")? {
-                                return Err(ReadError::DoctypeInContent);
-                            } else {
-                                return self.error(MARKUP);
-                            }
-                        }
-                        c if self.is_name_start(c) => {
-                            flush(&mut text, children);
-                            return Ok(Content::StartTag);
-                        }
-                        _ => return self.error(MARKUP),
-                    }
-                }
-                '&' => {
-                    self.bump()?;
-                    text.push(self.reference(false)?);
-                }
-                ']' if self.looking_at("]]>") => {
-                    self.skip_string("]]>")?;
-                    return self.error("The character sequence \"]]>\" must not appear in content unless used to mark the end of a CDATA section.");
-                }
-                c if !self.is_literal(c) => {
-                    return self.invalid_character(c, CONTENT);
-                }
-                '\r' if self.input.chars.get(self.pos + 1) != Some(&'\n') => {
-                    self.lone_character_error(at_run_start)?;
-                    let start = self.pos;
-                    text.extend(self.bump_data()?);
-                    self.count_line_end(start, true);
-                }
-                c => {
-                    self.lone_character_error(at_run_start)?;
-                    run_start = c == ']' || self.is_line_end(c);
-                    let start = self.pos;
-                    text.extend(self.bump_data()?);
-                    if self.is_line_end(c) {
-                        self.count_line_end(start, false);
-                    }
-                }
-            }
-        }
+        // Java parses the digits as an `int`
+        let c = i32::from_str_radix(&digits, radix)
+            .ok()
+            .and_then(|code| u32::try_from(code).ok())
+            .filter(|&code| valid(code))
+            .and_then(char::from_u32);
+        let Some(c) = c else {
+            let x = if hex { "x" } else { "" };
+            return self.scanner.fail(format!(
+                "Character reference \"&#{x}{digits}\" is an invalid XML character."
+            ));
+        };
+        buffer.extend_from_slice(c.encode_utf16(&mut [0; 2]));
+        Ok(())
     }
 
-    /// Scan the end tag of the element `name`, after its `</`.
-    fn end_tag(&mut self, name: &str) -> Result<()> {
-        if !self.skip_string(name)? {
-            return self.error(format!("The element type \"{name}\" must be terminated by the matching end-tag \"</{name}>\"."));
+    /// `scanEndElement`: scan the end tag of the innermost element, after
+    /// its `</`. Returns the markup depth after it.
+    fn end_element_tag(&mut self) -> Scan<i32> {
+        let name = self
+            .open
+            .last()
+            .map(|(name, _)| name.clone())
+            .unwrap_or_default();
+        if !self.scanner.skip_string(&name)? {
+            return self.scanner.fail(format!("The element type \"{name}\" must be terminated by the matching end-tag \"</{name}>\"."));
         }
-        self.skip_spaces()?;
-        if !self.skip_char('>')? {
-            return self.error(format!(
+        self.scanner.skip_spaces()?;
+        if !self.scanner.skip_char(b'>')? {
+            return self.scanner.fail(format!(
                 "The end-tag for element type \"{name}\" must end with a '>' delimiter."
             ));
+        }
+        self.scanner.markup_depth -= 2;
+        self.end_element()?;
+        Ok(self.scanner.markup_depth)
+    }
+
+    /// Scan text up to `delimiter` (`scanData` and the loop around it):
+    /// `place` names the construct in the message for an invalid character.
+    fn delimited(&mut self, delimiter: &str, place: &str, buffer: &mut Vec<u16>) -> Scan<()> {
+        let delimiter: Vec<u16> = delimiter.encode_utf16().collect();
+        while self.scanner.scan_data(&delimiter, buffer)? {
+            let c = self.scanner.peek_char()?;
+            if chars::is_high_surrogate(c) {
+                self.surrogates(buffer)?;
+            } else if self.is_invalid_literal(c) {
+                return self.scanner.fail(format!(
+                    "An invalid XML character (Unicode: 0x{c:x}) was found in the {place}."
+                ));
+            }
         }
         Ok(())
     }
 
-    /// Scan a comment, after its `<!--`.
-    fn comment(&mut self) -> Result<Node> {
-        let text = self.until("--", "comment")?;
-        if !self.skip_char('>')? {
-            return self.error("The string \"--\" is not permitted within comments.");
-        }
-        Ok(Node::Comment(text))
-    }
-
-    /// Scan a CDATA section, after its `<![CDATA[`.
-    fn cdata(&mut self) -> Result<Node> {
-        Ok(Node::PcData(self.until("]]>", "CDATA section")?))
-    }
-
-    /// Scan a processing instruction, after its `<?`.
-    fn processing_instruction(&mut self) -> Result<Node> {
-        let Some(target) = self.name()? else {
+    /// `scanComment`: scan a comment, after its `<!--`.
+    fn comment(&mut self) -> Scan<String> {
+        let mut buffer = Vec::new();
+        self.delimited("--", "comment", &mut buffer)?;
+        if !self.scanner.skip_char(b'>')? {
             return self
-                .error("The processing instruction must begin with the name of the target.");
+                .scanner
+                .fail("The string \"--\" is not permitted within comments.");
+        }
+        self.scanner.markup_depth -= 1;
+        Ok(text(&buffer))
+    }
+
+    /// `scanCDATASection`: scan a CDATA section, after its `<![CDATA[`.
+    fn cdata(&mut self) -> Scan<String> {
+        let mut buffer = Vec::new();
+        self.delimited("]]>", "CDATA section", &mut buffer)?;
+        self.scanner.markup_depth -= 1;
+        Ok(text(&buffer))
+    }
+
+    /// `scanPI`: scan a processing instruction, after its `<?`. Returns
+    /// the target and the data.
+    fn processing_instruction(&mut self) -> Scan<(String, String)> {
+        let Some(target) = self.scanner.scan_name()? else {
+            return self
+                .scanner
+                .fail("The processing instruction must begin with the name of the target.");
         };
         if target.eq_ignore_ascii_case("xml") {
-            return self.error(
+            return self.scanner.fail(
                 "The processing instruction target matching \"[xX][mM][lL]\" is not allowed.",
             );
         }
-        if !self.skip_spaces()? {
-            if self.skip_string("?>")? {
-                let data = String::new();
-                return Ok(Node::ProcInstr { target, data });
+        let mut buffer = Vec::new();
+        if !self.scanner.skip_spaces()? {
+            if !self.scanner.skip_string("?>")? {
+                return self.scanner.fail(
+                    "White space is required between the processing instruction target and data.",
+                );
             }
-            return self.error(
-                "White space is required between the processing instruction target and data.",
-            );
+        } else {
+            self.delimited("?>", "processing instruction", &mut buffer)?;
         }
-        let data = self.until("?>", "processing instruction")?;
-        Ok(Node::ProcInstr { target, data })
+        self.scanner.markup_depth -= 1;
+        Ok((target, text(&buffer)))
     }
-}
-
-/// What ended a run of element content.
-enum Content {
-    /// The `<` of a child element, which is consumed
-    StartTag,
-    /// The end tag of the element, which is consumed
-    EndTag,
 }
 
 /// The expected values are the ones that the reference prints.
 #[cfg(test)]
 mod tests {
-    use super::super::scanner::MAX_NAME_LENGTH;
+    use super::super::entity::MAX_NAME_LENGTH;
     use super::*;
 
     /// The location and message of the error for `bytes`.
