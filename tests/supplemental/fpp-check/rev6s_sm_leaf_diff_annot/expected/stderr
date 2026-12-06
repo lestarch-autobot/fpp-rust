@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/diff_annot.fpp:1.1
+state machine M {
+^
+error: redefinition of symbol A_B
+previous definition is here:
+[ local path prefix ]/diff_annot.fpp:1.1
+state machine M {
+^

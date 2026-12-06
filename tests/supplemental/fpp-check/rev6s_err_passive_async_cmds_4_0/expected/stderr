@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/passive_async_cmds_4_0.fpp:46.3
+  async command CBB opcode 0x8
+  ^
+error: passive component may not have async input

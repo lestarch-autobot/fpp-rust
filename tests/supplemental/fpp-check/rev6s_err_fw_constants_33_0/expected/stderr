@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/fw_constants_33_0.fpp:12.35
+constant FW_COM_BUFFER_MAX_SIZE = -1
+                                  ^
+error: invalid integer value -1
+framework definition FW_COM_BUFFER_MAX_SIZE must be a positive integer constant

@@ -8,7 +8,7 @@ For every `.fpp` file found (with `--xml`: for fpp-from-xml and every `.xml`
 file), each tool runs once with the reference (Scala)
 implementation and once with fpp-rust, in the directory of the file, and
 standard output, standard error, the exit status and the files written are
-compared byte for byte. The command lines that differ are printed, and what
+compared byte for byte (the stack frames of a JVM exception apart). The command lines that differ are printed, and what
 both implementations produced is kept below target/differential-corpus; the
 exit status is 1 if there are any.
 
@@ -21,6 +21,7 @@ import concurrent.futures
 import hashlib
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -49,8 +50,10 @@ COMMANDS = {
     "fpp-filenames": [[], ["-u"], ["-u", "-a"], ["-t"], ["-t", "-u"]],
     "fpp-locate-defs": [[], ["-d", "/"]],
     "fpp-locate-uses": [[]],
+    "fpp-to-cpp": [["-d", "@OUT@"]],
 }
 XML_COMMANDS = {"fpp-from-xml": [[]]}
+FRAME = re.compile(rb"\tat |\t\.\.\. \d+ more|Caused by: ")
 
 
 def run(binary, args, file, out):
@@ -69,7 +72,14 @@ def run(binary, args, file, out):
     except subprocess.TimeoutExpired:
         status, stdout, stderr = "timeout", b"", b""
     files = {p.name: p.read_bytes() for p in sorted(pathlib.Path(out).iterdir())}
-    return status, stdout, stderr.replace(out.encode(), b"@OUT@"), files
+    return status, stdout, without_frames(stderr.replace(out.encode(), b"@OUT@")), files
+
+
+def without_frames(stderr):
+    """Drop the stack frames of a JVM exception: fpp-rust reproduces the
+    exit status and the line with the exception message, not the frames."""
+    lines = stderr.splitlines(keepends=True)
+    return b"".join(line for line in lines if not FRAME.match(line))
 
 
 def compare(job):

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/passive_sm_6_0.fpp:34.3
+  state machine instance m_N8B: M
+  ^
+error: passive component may not have a state machine instance

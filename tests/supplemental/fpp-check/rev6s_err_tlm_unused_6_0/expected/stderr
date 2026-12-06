@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/tlm_unused_6_0.fpp:58.3
+  telemetry packets P {
+  ^
+error: invalid telemetry packet set P
+only a deployment topology may specify a telemetry packet set

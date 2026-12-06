@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/fw_constants_5_0.fpp:3.38
+constant FW_OBJ_SIMPLE_REG_ENTRIES = -1
+                                     ^
+error: invalid integer value -1
+framework definition FW_OBJ_SIMPLE_REG_ENTRIES must be a positive integer constant

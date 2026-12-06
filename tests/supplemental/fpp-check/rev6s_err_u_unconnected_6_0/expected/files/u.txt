@@ -1,0 +1,40 @@
+Topology T0:
+  a3.pAaAaAa
+  a3.pAaAaBB
+  a3.pAaBBAa
+  a3.pAaBBBB
+  a3.pBBAaAa
+  a3.pBBAaBB
+
+Topology T1:
+  a4.pAaAaAa
+  a4.pAaAaBB
+  a4.pAaBBAa
+  a4.pAaBBBB
+  a4.pBBAaAa
+  a4.pBBAaBB
+
+Topology T3:
+  a2.pAaAaAa
+  a2.pAaAaBB
+  a2.pAaBBAa
+  a2.pAaBBBB
+  a2.pBBAaAa
+  a2.pBBAaBB
+
+Topology T4:
+  a0.pAaAaAa
+  a0.pAaAaBB
+  a0.pAaBBAa
+  a0.pAaBBBB
+  a0.pBBAaAa
+  a0.pBBAaBB
+
+Topology T2:
+  a1.pAaAaAa
+  a1.pAaAaBB
+  a1.pAaBBAa
+  a1.pAaBBBB
+  a1.pBBAaAa
+  a1.pBBAaBB
+

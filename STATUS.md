@@ -442,9 +442,13 @@ Open:
     targets of a pattern that are in error, which one is reported.
 
   On the JVM the choice is stable in one directory and changes with the
-  Java version, the JVM options and the working directory. The external
-  review of unit S observed the native binary of `fprime-fpp` 3.4.0 change
-  it from run to run (not re-measured here). There is no order to match: fpp-rust reports a member of the set the
+  Java version, the JVM options and the working directory. The sixth
+  external review of unit S measured both on
+  `time connections instance clock { c0, ..., c16 }` (seventeen targets
+  without a time get port): the JVM named `c2` in one directory and `c0` or
+  `c13` in others, the native image of the reference seven different
+  instances in eight runs, fpp-rust `c0` every time. On a valid model of the
+  same shape all three agree. There is no order to match: fpp-rust reports a member of the set the
   reference chooses from (`fpp/tests/identity_hash_order.rs`), and equals
   the reference up to four elements and on every valid model. The class is
   an error chosen by iterating a set of values that hold a `Location`; it
@@ -452,7 +456,14 @@ Open:
   `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-layout`), not in one tool: with the
   pattern `time connections instance clock { c0, ..., c16 }` over instances
   without a time get port, the reference names one instance and fpp-rust
-  another (inputs `adv3/pt_*` of the fifth review of unit S).
+  another (inputs `adv3/pt_*` of the fifth review of unit S). Tested by
+  candidate set, not byte for byte (`fpp/tests/identity_hash_order.rs`):
+  the status, the quoted line, the marker and the message must be those of
+  the reference for one of the candidates. Covered that way: the two
+  directed models, `pt_time17` and `pattern_missing_{9,17,33}` of the sixth
+  review. Still waived without a test: the same choice in `fpp-to-cpp`,
+  `fpp-to-dict` and `fpp-to-layout` (same analysis, other tool name), and
+  `fpp-to-layout` on the 32 random models of the fourth review.
 - **A signal type can appear twice in `SignalTypeUnion`** (matched; a bug of
   the reference, whose output does not compile). The reference collects the
   signal types of the state machines of a component in a `Set[Type]`
