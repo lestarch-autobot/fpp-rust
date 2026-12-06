@@ -179,6 +179,7 @@ jobs:
           - errors
           - dict-layout
           - cpp
+          - jvm
           - supplemental 0 4
           - supplemental 1 4
           - supplemental 2 4

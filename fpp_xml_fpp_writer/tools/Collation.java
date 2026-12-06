@@ -46,7 +46,7 @@ public class Collation {
         if (!collator.getRules().equals(((RuleBasedCollator) Collator.getInstance(Locale.ENGLISH)).getRules())
             || collator.getStrength() != Collator.TERTIARY
             || collator.getDecomposition() != Collator.NO_DECOMPOSITION) {
-            throw new IllegalStateException("another collator than the port expects");
+            throw new IllegalStateException("another collator than collator.rs expects");
         }
         List<int[]> named = new ArrayList<>();
         int[][] ofUnit = new int[0x10000][];
@@ -122,7 +122,7 @@ public class Collation {
         System.out.flush();
     }
 
-    /** The elements of a code point by the rule of the port. */
+    /** The elements of a code point by the rule above. */
     static int[] expected(int point, int[][] ofUnit, boolean[] isNamed) {
         int low = point & 0xFFFF;
         if (point < 0x10000 || (point >> 16) % 4 == 0 && isNamed[low]) return ofUnit[low];

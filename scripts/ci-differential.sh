@@ -18,7 +18,14 @@ cli)
     shellcheck -S warning scripts/*.sh scripts/fprime/*.sh
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
+    ;;
+jvm)
+    # What is written from the observed behaviour of the Java runtime
+    # (docs/PROVENANCE.md): the tables of observed answers are what the
+    # runtime answers, and the code does what the runtime does
     scripts/check-charsets.sh
+    scripts/check-jdk-probes.sh
+    scripts/charset-provenance.py
     ;;
 node-ids)
     # The node identifiers and hashes that decide the order of the Scala hash
@@ -86,7 +93,7 @@ supplemental)
     test -z "$(git status --porcelain tests/supplemental)"
     ;;
 *)
-    echo "usage: $0 cli|node-ids|oracles|audit|errors|dict-layout|cpp|supplemental <shard> <shards>" >&2
+    echo "usage: $0 cli|node-ids|oracles|audit|errors|dict-layout|cpp|jvm|supplemental <shard> <shards>" >&2
     exit 2
     ;;
 esac

@@ -6,7 +6,7 @@
 //! The ports keep what the originals do at the end of a block of bytes,
 //! because that decides where a malformed sequence is reported.
 
-use super::java_io::{BufferedReader, StreamDecoder};
+use super::jvm_reader::{BufferedReader, StreamDecoder};
 use super::stream::RewindableInputStream;
 
 /// The size of the byte buffer of a reader (`XMLEntityManager.DEFAULT_BUFFER_SIZE`).
