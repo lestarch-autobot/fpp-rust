@@ -86,9 +86,10 @@ dependencies, base directories of the locate tools, the `-u` report, the
 orders of hashed collections, arbitrary-precision integers, and the order
 in which the input files are read and parsed (`advb3_o_order*`: the tools
 stop at the first file that cannot be read or parsed, before opening the
-next). The ones that fail are `fpp-check` inputs on which the reference ends
-with a JVM exception (see "Analysis" below) and
-`fpp-check/component_adv2_x01_alias_array_promotion` (not a unit B input).
+next). Inputs on which the reference ends with a JVM exception are listed in
+`conformance/jvm-stack-traces.txt`: status, standard output, files and the
+first line of standard error are those of the reference (see
+"Analysis" below and [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md)).
 
 Differential runs of the unit B tools against the reference, byte for byte on
 standard output, standard error, exit status and files written
@@ -189,9 +190,10 @@ Notes on the numbers:
       (`java.nio.file.AccessDeniedException`, or
       `java.nio.file.NoSuchFileException` below `/proc`).
 
-    The supplemental tests named above compare the whole standard error and
-    so are known failures (`conformance/known-failures.txt`); status, first line and
-    files are compared by unit tests of `fpp_layout_writer` and were compared
+    The supplemental tests named above are listed in
+    `conformance/jvm-stack-traces.txt`: the harness compares the first
+    line of standard error where the reference ends with an exception. Status, first line and
+    files are also compared by unit tests of `fpp_layout_writer` and were compared
     with the reference by hand, also for the cases that need permission bits
     (which Git cannot store). The text of the message of an operating system
     error is the one of Linux.
@@ -224,9 +226,8 @@ Notes on the numbers:
     ends at the same point with status 1 and the tools print that first
     line; every error that the reference reports before it dies there is
     reported first (`fpp-check/strsize_alias_*`). The stack trace is not
-    reproduced, so `r3_strsize_alias_*`, `r3_pan_strsize` and four
-    `fpp-check/strsize_*` tests stay known failures (see "Inputs on which
-    the reference ends with a JVM exception" under "Analysis").
+    reproduced; the tests are compared on status and first line (see "Inputs on
+    which the reference ends with a JVM exception" under "Analysis").
 - `scripts/differential-generated.sh` compares `fpp-to-dict` and
   `fpp-to-layout` with the reference on seeded generated models: seeds 1 to
   20 on every pull request (linux-x86_64), and a new range of 40 seeds on
@@ -495,8 +496,17 @@ Open:
   tools exit with the status of the reference (1) and print its first line of
   standard error, `Exception in thread "main" <exception class or internal
   error>: <message>`, in place of an error. The lines of the JVM stack trace
-  that follow in the reference are not reproduced (program decision), so the
-  supplemental tests of these inputs stay in `conformance/known-failures.txt`.
+  that follow in the reference are not reproduced (program decision): for a
+  test whose expected standard error starts with `Exception in thread "main"`,
+  `scripts/supplemental.py` compares the first line only, and standard
+  output, status and files in full, for every tool. These tests are listed in
+  `conformance/jvm-stack-traces.txt`, which CI enforces exactly, and are not
+  in `conformance/known-failures.txt`. Every site of the reference that
+  can throw is listed in [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md),
+  with the alias string size classes (member selection, subscript, symbols
+  that are not constants), the `MatchError` of a special port whose implied
+  `Fw.*` name is not a port, and the resource exhaustion cases (JVM heap and
+  stack), which are not matched.
   The diagnostic keeps its location and message for the language server and
   the Python bindings, and carries the exception line as a child of kind
   `DiagnosticMessageKind::ReferenceException`, which only the reference
@@ -767,16 +777,14 @@ reference suite takes 7 ms, against 0.4 s for the reference.
   templates of four generated models, and `x01` for `fpp-to-cpp` and
   `fpp-check`. Not shipped: the other 256 generated models, which the
   reviewer's generator (not shipped either) reproduces. 38 pass.
-- Known failures, a deliberate difference (`component_adv2_x01_alias_array_promotion`
-  for `fpp-to-cpp` and `fpp-check`): the default value `{ a = 1 }` of a
-  parameter whose struct type has a member of an alias of an array type. The
-  reference accepts the same value for a constant, then ends with
-  `internal error: cannot convert value { a = 1 } to type struct St`, a JVM
-  stack trace and status 1 when it computes the parameter default
-  (`Analysis.convertValueToType` does not see through the alias). The Rust
-  analysis promotes the scalar to the array as the specification says and
-  generates code. Reproducing an internal error and its stack trace is not a
-  goal, so the tests are known failures.
+- `component_adv2_x01_alias_array_promotion` (`fpp-to-cpp` and `fpp-check`):
+  the default value `{ a = 1 }` of a parameter whose struct type has a member
+  of an alias of an array type. The reference accepts the same value for a
+  constant, then ends with `internal error: cannot convert value { a = 1 } to
+  type struct St` and status 1 when it computes the parameter default
+  (`Analysis.convertValueToType` does not see through the alias). The
+  behavior is deterministic, so the shared analysis matches it: same status,
+  same first line. Both tests are in `conformance/jvm-stack-traces.txt`.
 - The component tests take the F Prime models from the reference checkout
   (`$F` in `args`) instead of carrying copies.
 
@@ -861,14 +869,13 @@ reference suite takes 7 ms, against 0.4 s for the reference.
 The 148 `fpp-to-cpp/c1_*` tests (and `fpp-check/c1_float_arith`) are the
 inputs of the first review and the 315 `fpp-to-cpp/c1r_*` tests those of the
 second one (244 models and 71 option combinations), with expected output
-generated by the Scala tools. All pass except four, which are known failures
-(in `conformance/known-failures.txt`):
+generated by the Scala tools. All pass; four pass on status and first line:
 
 - `c1r_pn_30`, `c1r_pn_31`, `c1r_pn_34`, `c1r_x_subscript_float`: an array
   index that is not an integer (`a[1.5]`, `a[E.B]`). The reference ends with a
   JVM exception (`internal error: type of index should be an integer type` and
   a stack trace); fpp-rust prints the same first line. Exit status 1 and no
-  generated file on both sides; only the stack trace differs.
+  generated file on both sides; the stack trace is not reproduced.
 
 The size of a string type is written as the value of its size expression, as
 in the reference: `string size E.A` gives `BUFFER_SIZE(E::A)` and
@@ -877,8 +884,7 @@ in the reference: `string size E.A` gives `BUFFER_SIZE(E::A)` and
 ### Supplemental tests from the adversarial review of the foundation
 
 The 287 `adv_*` tests under `tests/supplemental` are the reviewer's inputs,
-with expected output generated by the Scala tools. Those that fail are known
-failures (in `conformance/known-failures.txt`):
+with expected output generated by the Scala tools. Notes:
 
 - `fpp-check/adv_unterminated_ml_fpp`: the reference crashes with a
   `NegativeArraySizeException` and a JVM stack trace on an unterminated

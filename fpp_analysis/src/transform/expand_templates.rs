@@ -30,21 +30,21 @@ pub struct ExpandTemplates;
 
 impl ExpandTemplates {
     /// Transform a list in sequence
-    pub fn transform_list(a: &Analysis, tul: &mut [TransUnit]) -> SemanticResult {
+    pub fn transform_list(a: &mut Analysis, tul: &mut [TransUnit]) -> SemanticResult {
         for tu in tul {
             Self::trans_unit(a, tu)?;
         }
         Ok(())
     }
 
-    pub fn trans_unit(a: &Analysis, tu: &mut TransUnit) -> SemanticResult {
+    pub fn trans_unit(a: &mut Analysis, tu: &mut TransUnit) -> SemanticResult {
         for member in &mut tu.0 {
             Self::match_module_member(a, member)?;
         }
         Ok(())
     }
 
-    fn match_module_member(a: &Analysis, member: &mut ModuleMember) -> SemanticResult {
+    fn match_module_member(a: &mut Analysis, member: &mut ModuleMember) -> SemanticResult {
         match member {
             ModuleMember::DefModule(def) => {
                 for member in &mut def.members {
@@ -57,7 +57,7 @@ impl ExpandTemplates {
         }
     }
 
-    fn spec_template_expand(a: &Analysis, spec: &mut SpecTemplateExpand) -> SemanticResult {
+    fn spec_template_expand(a: &mut Analysis, spec: &mut SpecTemplateExpand) -> SemanticResult {
         match spec.members {
             // Members are already there; nothing to do
             Some(_) => Ok(()),
@@ -67,13 +67,15 @@ impl ExpandTemplates {
     }
 
     /// Expand a template
-    fn expand_template(a: &Analysis, spec: &mut SpecTemplateExpand) -> SemanticResult {
+    fn expand_template(a: &mut Analysis, spec: &mut SpecTemplateExpand) -> SemanticResult {
         // Look up the template def. CheckTemplateUses reports a template name
         // that does not resolve, and the analysis goes on past that error, so a
         // specifier whose name did not resolve is left unexpanded.
         let Some(Symbol::Template(def)) = a.get_template_symbol(spec.template.id())? else {
             return Ok(());
         };
+        let def = def.clone();
+        a.generated_expansions.insert(spec.node_id);
 
         // Clone the template body, giving every cloned node its own identity and
         // recording the expansion node so that cloned nodes point back at the

@@ -194,6 +194,26 @@ impl Analysis {
         }
     }
 
+    /// Convert a value to a type (`Analysis.convertValueToType`). The types
+    /// are checked to convert before the reference calls this, so it throws
+    /// where the value does not convert: a number or a string does not
+    /// promote to an alias of an array or struct type (see
+    /// `Value::promote_to_aggregate`).
+    pub fn convert_value_to_type(
+        loc: Span,
+        v: &crate::semantics::Value,
+        ty: &Arc<Type>,
+    ) -> SemanticResult<crate::semantics::Value> {
+        v.convert(ty).ok_or_else(|| {
+            SemanticError::TypeMismatch {
+                loc,
+                msg: format!("cannot convert value {v} to type {ty}"),
+                reason: None,
+            }
+            .reference_internal_error(format_args!("cannot convert value {v} to type {ty}"))
+        })
+    }
+
     /// Gets the number of ref params in a formal param list
     pub fn get_num_ref_params(params: &[FormalParam]) -> usize {
         params

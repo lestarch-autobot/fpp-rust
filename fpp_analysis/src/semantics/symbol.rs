@@ -28,6 +28,56 @@ pub struct DefModuleStub {
     pub name: fpp_ast::Name,
 }
 
+/// The module definitions of the translation units that a pass visits, to
+/// print a module symbol as the reference does ([`Symbol::scala_string`])
+#[derive(Default)]
+pub struct ModuleDefs<'ast> {
+    trans_units: Vec<&'ast fpp_ast::TransUnit>,
+    /// The template expansion specifiers with generated members
+    /// (`Analysis::generated_expansions`)
+    generated_expansions: Vec<Node>,
+}
+
+impl<'ast> ModuleDefs<'ast> {
+    /// The module definitions of the translation units that a pass visits
+    pub fn new(
+        trans_units: impl Iterator<Item = &'ast fpp_ast::TransUnit>,
+        generated_expansions: impl IntoIterator<Item = Node>,
+    ) -> Self {
+        Self {
+            trans_units: trans_units.collect(),
+            generated_expansions: generated_expansions.into_iter().collect(),
+        }
+    }
+
+    /// The text of the annotated node of the module definition `stub`
+    fn scala_string(&self, stub: &DefModuleStub) -> String {
+        fn find(members: &[fpp_ast::ModuleMember], node: Node) -> Option<&fpp_ast::DefModule> {
+            members.iter().find_map(|member| match member {
+                fpp_ast::ModuleMember::DefModule(def) if def.node_id == node => Some(def),
+                fpp_ast::ModuleMember::DefModule(def) => find(&def.members, node),
+                _ => None,
+            })
+        }
+        match self
+            .trans_units
+            .iter()
+            .find_map(|trans_unit| find(&trans_unit.0, stub.node_id))
+        {
+            Some(def) => fpp_ast::scala_string::without_generated_expansions(
+                self.generated_expansions.iter().copied(),
+                || fpp_ast::scala_string::annotated_node(def),
+            ),
+            // A module that no translation unit of the pass defines: the
+            // name is all that is known of it
+            None => format!(
+                "(List(),AstNode(DefModule({},List()),?),List())",
+                stub.name.data
+            ),
+        }
+    }
+}
+
 /// The stub of a module definition
 impl From<&fpp_ast::DefModule> for DefModuleStub {
     fn from(value: &fpp_ast::DefModule) -> Self {
@@ -118,6 +168,72 @@ impl Symbol {
                 &[param_def.scala_hash(), node(&**value)],
             ),
         }
+    }
+
+    /// The name of the case class of the symbol in the reference
+    /// (`Symbol.scala`)
+    pub fn scala_class(&self) -> &'static str {
+        match self {
+            Symbol::AbsType(_) => "AbsType",
+            Symbol::AliasType(_) => "AliasType",
+            Symbol::ArrayType(_) => "Array",
+            Symbol::Component(_) => "Component",
+            Symbol::ComponentInstance(_) => "ComponentInstance",
+            Symbol::Constant(_) => "Constant",
+            Symbol::EnumType(_) => "Enum",
+            Symbol::EnumConstant(_) => "EnumConstant",
+            Symbol::Interface(_) => "Interface",
+            Symbol::Module(_) => "Module",
+            Symbol::Port(_) => "Port",
+            Symbol::StateMachine(_) => "StateMachine",
+            Symbol::StructType(_) => "Struct",
+            Symbol::System(_) => "System",
+            Symbol::Template(_) => "Template",
+            Symbol::Topology(_) => "Topology",
+            Symbol::TemplateConstantArg { .. } => "TemplateConstantArg",
+            Symbol::TemplateTypeArg { .. } => "TemplateTypeArg",
+            Symbol::TemplateInterfaceArg { .. } => "TemplateInterfaceArg",
+        }
+    }
+
+    /// The `toString` of the symbol in the reference: the case class of its
+    /// kind, which prints the syntax tree of the definition. The reference
+    /// prints it where it ends with an uncaught exception that names a
+    /// symbol.
+    ///
+    /// A module symbol holds no members here (see [`DefModuleStub`]):
+    /// `modules` gives the text of a module definition.
+    pub fn scala_string(&self, modules: &ModuleDefs<'_>) -> String {
+        use fpp_ast::scala_string::{ScalaString, annotated_node, node};
+        let class = self.scala_class();
+        let definition = match self {
+            Symbol::AbsType(d) => annotated_node(&**d),
+            Symbol::AliasType(d) => annotated_node(&**d),
+            Symbol::ArrayType(d) => annotated_node(&**d),
+            Symbol::Component(d) => annotated_node(&**d),
+            Symbol::ComponentInstance(d) => annotated_node(&**d),
+            Symbol::Constant(d) => annotated_node(&**d),
+            Symbol::EnumType(d) => annotated_node(&**d),
+            Symbol::EnumConstant(d) => annotated_node(&**d),
+            Symbol::Interface(d) => annotated_node(&**d),
+            Symbol::Module(d) => modules.scala_string(d),
+            Symbol::Port(d) => annotated_node(&**d),
+            Symbol::StateMachine(d) => annotated_node(&**d),
+            Symbol::StructType(d) => annotated_node(&**d),
+            Symbol::System(d) => annotated_node(&**d),
+            Symbol::Template(d) => annotated_node(&**d),
+            Symbol::Topology(d) => annotated_node(&**d),
+            Symbol::TemplateConstantArg { param_def, value } => {
+                format!("{},{}", param_def.scala_string(), node(&**value))
+            }
+            Symbol::TemplateTypeArg { param_def, value } => {
+                format!("{},{}", param_def.scala_string(), node(&**value))
+            }
+            Symbol::TemplateInterfaceArg { param_def, value } => {
+                format!("{},{}", param_def.scala_string(), node(&**value))
+            }
+        };
+        format!("{class}({definition})")
     }
 
     /// Gets the unqualified name of the symbol

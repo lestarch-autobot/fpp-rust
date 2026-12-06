@@ -457,7 +457,7 @@ fn check_expand_unique(path: &str, src: String) -> usize {
             "the template uses should resolve"
         );
         assert!(
-            ExpandTemplates::transform_list(&a, tul).is_ok(),
+            ExpandTemplates::transform_list(&mut a, tul).is_ok(),
             "the expansion should succeed"
         );
 

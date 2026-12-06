@@ -205,12 +205,13 @@ def matches_jvm_trace(expected, actual):
     reproduced. Everything else must be: the status, the standard output, the
     files written, and the message of the exception (the first line of the
     expected standard error after `Exception in thread "main" `), which our
-    tool reports as the last line of its standard error, after `error: `."""
+    tool reports as the last line of its standard error, after `error: `, or
+    as its whole standard error, as the line the JVM printed."""
     if not is_jvm_trace(expected):
         return False
     message = (expected / "stderr").read_bytes().split(b"\n")[0][len(JVM_TRACE):]
     stderr = (actual / "stderr").read_bytes()
-    if not stderr.endswith(b"error: " + message + b"\n"):
+    if stderr != JVM_TRACE + message + b"\n" and not stderr.endswith(b"error: " + message + b"\n"):
         return False
     scratch = SCRATCH / "trace"
     for side, source in (("expected", expected), ("actual", actual)):

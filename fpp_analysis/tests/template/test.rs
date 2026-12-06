@@ -385,8 +385,8 @@ fn alias_param_arith_ok() {
 
 /// An arithmetic expression whose common type is an alias of an integer type may be shifted
 #[test]
-fn alias_param_binop_shift_ok() {
-    run_test("template/alias_param_binop_shift_ok")
+fn alias_param_binop_shift_error() {
+    run_test("template/alias_param_binop_shift_error")
 }
 
 /// A dictionary constant may not have an alias type

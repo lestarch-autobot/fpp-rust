@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:5.22
+ connections X { c.p[4294967296] -> c.p[4294967297] } }
+                     ^
+error: invalid integer value 4294967296
+value out of range

@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/struct/default_alias_promote_error.fpp:3:27
+  |
+3 | struct S { x: T } default { x = 1 }
+  |                           ^^^^^^^^^ cannot convert value { x = 1 } to type struct S
+

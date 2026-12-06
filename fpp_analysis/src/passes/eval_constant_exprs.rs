@@ -6,13 +6,13 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::passes::FinalizeTypeDefs;
 use crate::semantics::{
     AliasType, AnonArrayValue, AnonStructValue, ArrayType, ArrayValue, BooleanValue,
-    EnumConstantValue, EnumType, FloatValue, IntegerValue, PrimitiveIntegerValue, QualifiedName,
-    SerializedSize, SerializedSizeError, StringValue, StructType, StructValue, Symbol,
-    SymbolInterface, Type, TypeVisitor, Value,
+    EnumConstantValue, EnumType, FloatValue, IntegerValue, ModuleDefs, PrimitiveIntegerValue,
+    QualifiedName, SerializedSize, SerializedSizeError, StringSize, StringValue, StructType,
+    StructValue, Symbol, SymbolInterface, Type, TypeVisitor, Value,
 };
 use fpp_ast::{
     Binop, DefConstant, DefEnum, DefEnumConstant, Expr, ExprKind, Ident, Node, StructExprMember,
-    TransUnit, TypeName, Visitable, Visitor,
+    TransUnit, TypeName, TypeNameKind, Visitable, Visitor,
 };
 use fpp_core::{Span, Spanned};
 use num_bigint::BigInt;
@@ -28,6 +28,8 @@ pub struct EvalConstantExprs<'ast> {
     /// string size expression is evaluated without a type (see
     /// `CheckExprTypes::visit_def_alias_type`)
     in_alias: std::cell::Cell<bool>,
+    /// The module definitions, to print a module symbol as the reference does
+    modules: ModuleDefs<'ast>,
 }
 
 impl<'ast> Default for EvalConstantExprs<'ast> {
@@ -41,7 +43,15 @@ impl<'ast> EvalConstantExprs<'ast> {
         Self {
             super_: UseAnalyzer::new(),
             in_alias: std::cell::Cell::new(false),
+            modules: ModuleDefs::default(),
         }
+    }
+
+    /// The pass with the module definitions of the translation units it
+    /// visits
+    pub fn with_modules(mut self, modules: ModuleDefs<'ast>) -> Self {
+        self.modules = modules;
+        self
     }
 }
 
@@ -145,7 +155,12 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
             return ControlFlow::Continue(());
         }
 
-        self.super_visit(a, Node::DefConstant(node))?;
+        // The expression of a constant is checked for its type, also where
+        // the size of an alias of a string type uses the constant
+        let in_alias = self.in_alias.replace(false);
+        let result = self.super_visit(a, Node::DefConstant(node));
+        self.in_alias.set(in_alias);
+        result?;
         if let Some(v) = a.value_map.get(&node.value.node_id).cloned() {
             a.assign_value(node.node_id, v);
         }
@@ -273,7 +288,20 @@ impl<'ast> EvalConstantExprs<'ast> {
                 }
                 sym
             }
-            _ => return ControlFlow::Continue(()),
+            // A use that is not checked for its type (the size of an alias
+            // of a string type) may name any symbol of the value name group.
+            // `EvalConstantExprs.constantUse` of the reference throws.
+            Some(symbol) => {
+                Analysis::invalid_symbol(symbol, node, "not a constant symbol")
+                    .reference_internal_error(format_args!(
+                        "invalid constant use symbol {} (fpp.compiler.analysis.Symbol${})",
+                        symbol.scala_string(&self.modules),
+                        symbol.scala_class()
+                    ))
+                    .emit();
+                return ControlFlow::Break(());
+            }
+            None => return ControlFlow::Continue(()),
         };
 
         if let Some(v) = a.value_map.get(&symbol.node()).cloned() {
@@ -318,13 +346,15 @@ impl<'ast> EvalConstantExprs<'ast> {
         let mut values = Vec::with_capacity(elts.len());
         for elt in elts {
             // An element with no value failed to evaluate
-            match a
-                .value_map
-                .get(&elt.node_id)
-                .and_then(|v| v.convert(&elt_type))
-            {
-                Some(v) => values.push(v),
-                None => return ControlFlow::Continue(()),
+            let Some(v) = a.value_map.get(&elt.node_id) else {
+                return ControlFlow::Continue(());
+            };
+            match Analysis::convert_value_to_type(elt.span(), v, &elt_type) {
+                Ok(v) => values.push(v),
+                Err(err) => {
+                    err.emit();
+                    return ControlFlow::Break(());
+                }
             }
         }
         a.assign_value(node.node_id, Value::AnonArray(AnonArrayValue::new(values)));
@@ -343,7 +373,20 @@ impl<'ast> EvalConstantExprs<'ast> {
         let anon_array = match a.value_map.get(&e1.node_id) {
             Some(Value::AnonArray(anon_array))
             | Some(Value::Array(ArrayValue { anon_array, .. })) => anon_array,
-            _ => return ControlFlow::Continue(()),
+            // An expression that is not checked for its type (the size of
+            // an alias of a string type) may subscript any value. The
+            // reference throws (`exprArraySubscriptNode`).
+            Some(v) => {
+                SemanticError::InvalidType {
+                    loc: e1.span(),
+                    msg: format!("{} is not an array type", v.get_type()),
+                    notes: vec![],
+                }
+                .reference_internal_error("expected array value")
+                .emit();
+                return ControlFlow::Break(());
+            }
+            None => return ControlFlow::Continue(()),
         };
 
         // The type of the index is convertible to Integer (spec, Array
@@ -508,11 +551,39 @@ impl<'ast> EvalConstantExprs<'ast> {
         };
         // Finalize the type so we can compute the size
         FinalizeType(self).finalize_if_needed(a, &t)?;
+        // The type of a string type name does not hold the size; the type
+        // name gives it. The reference adds the value of the size expression
+        // to the size of the length (`Type.SerializedSize.string`) and does
+        // not check that it is a valid string size, which
+        // `FinalizeTypeDefs` checks only for the type names of definitions
+        // and specifiers: `sizeof(string size -1)` is the size of the length
+        // minus one.
+        if let (Type::String(_), TypeNameKind::String(Some(size))) = (t.deref(), &type_name.kind)
+            && let Some(v) = a.value_map.get(&size.node_id)
+        {
+            // In the size of an alias type the expression is not checked
+            // for its type, and `Analysis.getBigIntValue` throws
+            let size_v =
+                match Analysis::convert_value_to_type(size.span(), v, &Arc::new(Type::Integer)) {
+                    Ok(Value::Integer(IntegerValue(size_v))) => size_v,
+                    Ok(_) => return ControlFlow::Continue(()),
+                    Err(err) => {
+                        err.emit();
+                        return ControlFlow::Break(());
+                    }
+                };
+            let empty = Type::String(Some(StringSize {
+                size: 0,
+                value: Arc::new(Value::Integer(IntegerValue(0.into()))),
+            }));
+            if let Ok(length_size) = SerializedSize.ty(a, &empty) {
+                let v = BigInt::from(length_size) + size_v;
+                a.assign_value(node.node_id, Value::Integer(IntegerValue(v)));
+            }
+            return ControlFlow::Continue(());
+        }
         // Get the finalized type
         let t_fin = match t.deref() {
-            // The type of a string type name does not hold the size; the
-            // type name gives it, and it must lie in [0, 2^31) (spec, String
-            // Type Names)
             Type::String(_) => FinalizeTypeDefs::new().finalized_type(a, type_name)?,
             _ => FinalizeType::get_finalized_type(a, &t),
         };
@@ -592,7 +663,26 @@ impl<'ast> EvalConstantExprs<'ast> {
             None => return ControlFlow::Continue(()),
             Some(Value::AnonStruct(anon_struct))
             | Some(Value::Struct(StructValue { anon_struct, .. })) => {
-                anon_struct.members.get(&id.data).cloned()
+                match anon_struct.members.get(&id.data) {
+                    Some(v) => v.clone(),
+                    // A selection that is not checked for its type (in the
+                    // size of an alias of a string type) may name a member
+                    // that the struct value does not have: `members(e.id.data)`
+                    // of the reference throws
+                    None => {
+                        SemanticError::InvalidTypeForMemberSelection {
+                            member_name: id.data.clone(),
+                            loc: id.span(),
+                            type_name: a.value_map[&e.node_id].get_type().to_string(),
+                        }
+                        .reference_exception(format!(
+                            "java.util.NoSuchElementException: key not found: {}",
+                            id.data
+                        ))
+                        .emit();
+                        return ControlFlow::Break(());
+                    }
+                }
             }
             Some(v) => {
                 SemanticError::InvalidTypeForMemberSelection {
@@ -604,9 +694,7 @@ impl<'ast> EvalConstantExprs<'ast> {
                 return ControlFlow::Break(());
             }
         };
-        if let Some(v) = member_value {
-            a.assign_value(node.node_id, v);
-        }
+        a.assign_value(node.node_id, member_value);
         ControlFlow::Continue(())
     }
 
