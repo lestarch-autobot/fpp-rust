@@ -68,10 +68,9 @@ Tests of the lossless tree (`fpp_lsp_parser/tests`):
   a syntax error, and its first error is that error, message and place.
 - `integration.rs`: the trees of the reference syntax tests, as text.
 - `nesting.rs`: nesting deeper than the limit of the parser is an error, not
-  a stack overflow. With recording on, a chain of operators (`a.b.c...`,
-  `1 + 2 + 3...`) is limited to 1024, because the depth of the tree is the
-  length of the chain; the compiler tools have no such limit. STATUS.md,
-  "Deep nesting", has the measurements.
+  a stack overflow. A chain of operators (`a.b.c...`, `1 + 2 + 3...`) of
+  any length is accepted with recording on and off, and its tree is built in
+  linear time. STATUS.md, "Deep nesting", has the measurements.
 
 ## The pipeline
 

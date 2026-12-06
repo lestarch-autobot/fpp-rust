@@ -134,16 +134,27 @@ impl GlobalState {
         self.published_uris = published;
     }
 
-    pub fn parent_file(&self, file: SourceFile) -> SourceFile {
+    /// The translation unit that `file` belongs to: itself, or the file that
+    /// includes it. `None` for a file that the compiler context no longer
+    /// holds (it was deleted or closed since the handle was taken).
+    pub fn parent_file(&self, file: SourceFile) -> Option<SourceFile> {
         let mut parent = file;
         loop {
-            match self.context.file_get(&parent).parent {
-                None => return parent,
-                Some(p) => {
-                    parent = p;
-                }
+            match self.context.file_try_get(&parent)?.parent {
+                None => return Some(parent),
+                Some(p) => parent = p,
             }
         }
+    }
+
+    /// Forget the files that the compiler context no longer holds, so that no
+    /// request reaches them through a stale handle.
+    fn forget_collected_files(&mut self) {
+        let context = &self.context;
+        self.files.retain(|_, files| {
+            files.retain(|file| context.file_try_get(file).is_some());
+            !files.is_empty()
+        });
     }
 
     pub(crate) fn on_task(&mut self, task: Task) {
@@ -412,8 +423,10 @@ impl GlobalState {
                     Some(files) => {
                         // This file is added in one or more ways to the compiler analysis
                         // Select the top level parent that needs to be updated
-                        let update_set: FxHashSet<SourceFile> =
-                            files.iter().map(|file| self.parent_file(*file)).collect();
+                        let update_set: FxHashSet<SourceFile> = files
+                            .iter()
+                            .filter_map(|file| self.parent_file(*file))
+                            .collect();
 
                         for file in update_set {
                             self.task(Task::Reprocess(file))
@@ -435,9 +448,7 @@ impl GlobalState {
                     &mut self.context,
                     CompilerContext::new(self.diagnostics.clone()),
                 );
-                let new_cache = match fpp_core::run(&mut ctx, || {
-                    assert!(source_file.parent().is_none());
-                    assert_eq!(old_cache.file, source_file);
+                let (new_cache, uri) = fpp_core::run(&mut ctx, || {
                     let uri = source_file.uri();
 
                     tracing::info!(source_file = ?source_file, "reprocessing source file");
@@ -445,20 +456,22 @@ impl GlobalState {
                     // Clean up the old file cache in the compiler context
                     old_cache.gc.cleanup();
 
-                    (
-                        self.new_translation_unit_cache(uri.as_str()),
-                        uri.as_str().to_string(),
-                    )
-                }) {
-                    (Ok(tu_cache), _) => tu_cache,
-                    (Err(err), uri) => {
-                        tracing::error!(context = "reprocess file", uri = %uri, err = ?err, "failed to reprocess file");
-                        return;
-                    }
-                };
+                    (self.new_translation_unit_cache(uri.as_str()), uri)
+                });
+                self.context = ctx;
 
-                let _ = mem::replace(&mut self.context, ctx);
-                self.cache.insert(new_cache.file, Arc::new(new_cache));
+                match new_cache {
+                    Ok(tu_cache) => {
+                        self.cache.insert(tu_cache.file, Arc::new(tu_cache));
+                    }
+                    // The file can no longer be read: it was deleted, or it
+                    // was only ever a document of the editor and is closed
+                    // now. It leaves the analysis.
+                    Err(err) => {
+                        tracing::warn!(context = "reprocess file", uri = %uri.as_str(), err = ?err, "dropping a file that cannot be read");
+                        self.forget_collected_files();
+                    }
+                }
 
                 // Don't run the expensive full-workspace analysis eagerly. Mark it
                 // dirty and let the main loop coalesce a burst of edits into a single

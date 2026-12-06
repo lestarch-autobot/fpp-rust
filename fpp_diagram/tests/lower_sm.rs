@@ -732,3 +732,63 @@ state machine M {
     let (a2, b2) = decl_order(B_FIRST);
     assert!(b2 < a2, "B defined first should be declared first");
 }
+
+/// The actions of an initial transition label its edge, for the state machine
+/// and for a state (fourth review of unit F, finding 7).
+#[test]
+fn initial_transition_shows_its_actions() {
+    const INITIAL: &str = "state machine I {
+  action initAct
+  action enterS
+  initial do { initAct } enter S
+  state S {
+    entry do { enterS }
+    initial do { initAct } enter T
+    state T
+  }
+}
+";
+    with_analysis(INITIAL, |a| {
+        let lines = |mode| -> Vec<String> {
+            fpp_diagram::lower_state_machine_to_mermaid(a, "I", mode)
+                .unwrap()
+                .lines()
+                .filter(|line| line.contains("[*]"))
+                .map(|line| line.trim().to_string())
+                .collect()
+        };
+        assert_eq!(
+            lines(TransitionActionMode::Uml),
+            ["[*] --> S_T : / initAct", "[*] --> S : / initAct"]
+        );
+        assert_eq!(
+            lines(TransitionActionMode::Flattened)[1],
+            "[*] --> S : / initAct enterS"
+        );
+
+        let diagram = fpp_diagram::lower_state_machine(a, "I", TransitionActionMode::Uml).unwrap();
+        let details: Vec<(&str, &str)> = diagram
+            .edges
+            .iter()
+            .map(|edge| (edge.from.as_str(), edge.detail.as_str()))
+            .collect();
+        assert_eq!(
+            details,
+            [(SmNode::INITIAL_ID, "/ initAct"), ("S", "/ initAct")]
+        );
+    });
+}
+
+/// A state machine whose analysis stopped has no diagram, rather than one
+/// drawn from part of its transitions.
+#[test]
+fn incomplete_state_machine_is_an_error() {
+    with_analysis(
+        "state machine M { initial enter S\n state S { state T } }",
+        |a| {
+            let err =
+                fpp_diagram::lower_state_machine(a, "M", TransitionActionMode::Uml).unwrap_err();
+            assert!(matches!(err, fpp_diagram::LowerError::Incomplete { .. }));
+        },
+    );
+}

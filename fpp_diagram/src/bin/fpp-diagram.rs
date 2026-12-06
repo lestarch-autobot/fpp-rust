@@ -2,8 +2,9 @@
 //!
 //! Reads an FPP source file (or stdin), runs semantic analysis, and lowers the
 //! named element to a diagram, emitting either Mermaid `stateDiagram-v2` source
-//! (state machines) or sprotty `SModel` JSON to stdout. A nonzero exit code
-//! signals an analysis error.
+//! (state machines) or sprotty `SModel` JSON to stdout. The errors of the
+//! analysis go to stderr. With errors the exit code is 1; the diagram is still
+//! written if the element has one, and may then be incomplete.
 //!
 //! The input is analyzed together with every file a locs file locates, so it may
 //! use definitions from the rest of its project. The locs file is the one given
@@ -11,9 +12,11 @@
 //! build cache of the project's default toolchain (found through the nearest
 //! `settings.ini`).
 
+use std::cell::Cell;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::exit;
+use std::rc::Rc;
 
 use clap::{Parser, ValueEnum};
 use fpp_core::Spanned;
@@ -82,10 +85,10 @@ struct Args {
     #[arg(long, value_enum, default_value_t = ModeArg::Uml)]
     mode: ModeArg,
 
-    /// Output format. Mermaid is valid for state machines only; other kinds
-    /// always emit sprotty JSON.
-    #[arg(long, value_enum, default_value_t = FormatArg::Mermaid)]
-    format: FormatArg,
+    /// Output format: Mermaid for a state machine and sprotty for the other
+    /// kinds, unless given. Mermaid is valid for state machines only.
+    #[arg(long, value_enum)]
+    format: Option<FormatArg>,
 
     /// Prune ports not referenced by any connection (topology diagrams only).
     #[arg(long)]
@@ -114,6 +117,11 @@ fn main() {
 
 fn run() {
     let args = Args::parse();
+    let kind: DiagramKind = args.kind.into();
+    if args.format == Some(FormatArg::Mermaid) && kind != DiagramKind::StateMachine {
+        eprintln!("fpp-diagram: the format mermaid is for state machines only");
+        exit(2);
+    }
 
     let src_text = match &args.file {
         Some(path) => match std::fs::read_to_string(path) {
@@ -142,8 +150,11 @@ fn run() {
         }
     });
 
-    let mut diagnostics = fpp_errors::ConsoleEmitter::color();
-    let mut ctx = fpp_core::CompilerContext::new(&mut diagnostics);
+    let has_errors = Rc::new(Cell::new(false));
+    let mut ctx = fpp_core::CompilerContext::new(StderrEmitter {
+        write: fpp_errors::WriteEmitter::new(std::io::stderr()),
+        has_errors: has_errors.clone(),
+    });
 
     let output = fpp_core::run(&mut ctx, || {
         let src = fpp_core::SourceFile::new(&src_name, src_text);
@@ -159,16 +170,32 @@ fn run() {
         lower(&a, &args)
     });
 
-    if diagnostics.has_errors() {
-        exit(1);
-    }
-
     match output {
-        Ok(text) => println!("{text}"),
+        Ok(text) => {
+            println!("{text}");
+            if has_errors.get() {
+                exit(1);
+            }
+        }
         Err(e) => {
-            eprintln!("{e}");
+            eprintln!("fpp-diagram: {e}");
             exit(1);
         }
+    }
+}
+
+/// Writes the diagnostics to stderr and records whether one is an error.
+struct StderrEmitter {
+    write: fpp_errors::WriteEmitter<std::io::Stderr>,
+    has_errors: Rc<Cell<bool>>,
+}
+
+impl fpp_core::DiagnosticEmitter for StderrEmitter {
+    fn emit(&mut self, diagnostic: fpp_core::DiagnosticData) {
+        if diagnostic.level == fpp_core::Level::Error {
+            self.has_errors.set(true);
+        }
+        self.write.emit(diagnostic);
     }
 }
 
@@ -241,17 +268,12 @@ fn lower(a: &fpp_analysis::Analysis, args: &Args) -> Result<String, fpp_diagram:
     let kind: DiagramKind = args.kind.into();
     let mode: TransitionActionMode = args.mode.into();
 
-    match args.format {
-        FormatArg::Mermaid if kind == DiagramKind::StateMachine => {
-            fpp_diagram::lower_state_machine_to_mermaid(a, &args.name, mode)
-        }
-        FormatArg::Mermaid => {
-            // Mermaid is only implemented for state machines; other kinds fall
-            // back to sprotty JSON.
-            let json =
-                fpp_diagram::lower_to_smodel(a, kind, &args.name, args.hide_unused_ports, mode)?;
-            Ok(json.to_string())
-        }
+    let format = args.format.unwrap_or(match kind {
+        DiagramKind::StateMachine => FormatArg::Mermaid,
+        _ => FormatArg::Sprotty,
+    });
+    match format {
+        FormatArg::Mermaid => fpp_diagram::lower_state_machine_to_mermaid(a, &args.name, mode),
         FormatArg::Sprotty => {
             let json =
                 fpp_diagram::lower_to_smodel(a, kind, &args.name, args.hide_unused_ports, mode)?;

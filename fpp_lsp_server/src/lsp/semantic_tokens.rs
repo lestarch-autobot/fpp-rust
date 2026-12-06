@@ -578,12 +578,13 @@ pub(crate) fn compute(
 
     // A file that has not been analyzed yet has syntactic tokens only
     if let Some(source_file) = source_file
+        && let Some(source_file_data) = global_state.context.file_try_get(&source_file)
         && let Some(cache) = global_state
-            .cache
-            .get(&global_state.parent_file(source_file))
+            .parent_file(source_file)
+            .and_then(|parent| global_state.cache.get(&parent))
     {
         let _ = SemanticUses {
-            source_file: global_state.context.file_get(&source_file),
+            source_file: source_file_data,
             context: global_state,
         }
         .visit_trans_unit(&mut state, &cache.ast);

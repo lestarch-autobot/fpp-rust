@@ -6,7 +6,8 @@
 //! The *real* implementation is in the (language-agnostic) `rowan` crate, this
 //! module just wraps its API.
 
-use rowan::{GreenNodeBuilder, Language};
+use rowan::{GreenToken, Language, NodeOrToken};
+use std::collections::HashMap;
 
 use crate::SyntaxKind;
 
@@ -33,27 +34,50 @@ pub type SyntaxNodeChildren = rowan::SyntaxNodeChildren<FppLanguage>;
 pub type SyntaxElementChildren = rowan::SyntaxElementChildren<FppLanguage>;
 pub type PreorderWithTokens = rowan::api::PreorderWithTokens<FppLanguage>;
 
+/// Builds a green tree bottom up. Unlike `rowan::GreenNodeBuilder` it shares
+/// tokens only: rowan's node cache rehashes a node by walking its whole
+/// subtree, which is quadratic in the length of an operator chain.
 #[derive(Default)]
 pub struct SyntaxTreeBuilder {
-    inner: GreenNodeBuilder<'static>,
+    /// The tokens made so far, by kind and text
+    tokens: HashMap<(SyntaxKind, Box<str>), GreenToken>,
+    /// The kind of each open node and where its children start
+    open: Vec<(SyntaxKind, usize)>,
+    /// The children of the open nodes, in source order
+    children: Vec<NodeOrToken<GreenNode, GreenToken>>,
 }
 
 impl SyntaxTreeBuilder {
-    pub(crate) fn finish(self) -> GreenNode {
-        self.inner.finish()
+    /// The root of the tree: the one node that was started first
+    pub(crate) fn finish(mut self) -> GreenNode {
+        debug_assert!(self.open.is_empty() && self.children.len() == 1);
+        match self.children.pop() {
+            Some(NodeOrToken::Node(root)) => root,
+            _ => GreenNode::new(FppLanguage::kind_to_raw(SyntaxKind::ERROR), []),
+        }
     }
 
     pub fn token(&mut self, kind: SyntaxKind, text: &str) {
-        let kind = FppLanguage::kind_to_raw(kind);
-        self.inner.token(kind, text);
+        let token = match self.tokens.get(&(kind, Box::from(text))) {
+            Some(token) => token.clone(),
+            None => {
+                let token = GreenToken::new(FppLanguage::kind_to_raw(kind), text);
+                self.tokens.insert((kind, text.into()), token.clone());
+                token
+            }
+        };
+        self.children.push(NodeOrToken::Token(token));
     }
 
     pub fn start_node(&mut self, kind: SyntaxKind) {
-        let kind = FppLanguage::kind_to_raw(kind);
-        self.inner.start_node(kind);
+        self.open.push((kind, self.children.len()));
     }
 
     pub fn finish_node(&mut self) {
-        self.inner.finish_node();
+        let Some((kind, first)) = self.open.pop() else {
+            return;
+        };
+        let node = GreenNode::new(FppLanguage::kind_to_raw(kind), self.children.drain(first..));
+        self.children.push(NodeOrToken::Node(node));
     }
 }

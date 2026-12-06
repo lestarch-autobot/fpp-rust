@@ -377,3 +377,64 @@ def test_state_machine_synthetic_nodes_are_reachable():
     # recorded child edges include it.
     seen = _type_names(_trace(_model(STATE_MACHINE_SRC, uri="sm.fpp")))
     assert {"DefStateMachine", "DefState", "DefEnum", "DefEnumConstant"} <= set(seen)
+
+
+# ---- deep trees (fourth review of unit F, finding 2) ----
+
+import subprocess
+import sys
+
+import pytest
+
+LONG_CHAIN = """
+import fpp
+
+terms = 200_000
+sources = {
+    "add": "constant a = 1" + " + 1" * terms + "\\n",
+    "dot": "constant a = a" + ".b" * terms + "\\n",
+}
+for kind, source in sources.items():
+    tree = fpp.parse(source=source)
+    assert not tree.has_errors, kind
+    del tree
+    model = fpp.analyze(source=source)
+    del model
+tree = fpp.parse(source=sources["add"])
+try:
+    fpp.AstVisitor().visit(tree)
+except RecursionError:
+    print("RecursionError")
+"""
+
+
+def test_long_chain_does_not_kill_the_interpreter():
+    """A 200,000-term chain is parsed, analyzed and released; visiting it raises.
+
+    In a child interpreter, because the defect was a segmentation fault.
+    """
+    done = subprocess.run(
+        [sys.executable, "-c", LONG_CHAIN], capture_output=True, text=True
+    )
+    assert (done.returncode, done.stdout) == (0, "RecursionError\n"), done.stderr
+
+
+def test_visit_depth_is_the_recursion_limit():
+    """`visit` nests as deep as Python code may, and counts correctly after an error."""
+
+    class Count(AstVisitor):
+        def __init__(self):
+            self.nodes = 0
+
+        def generic_visit(self, node):
+            self.nodes += 1
+            super().generic_visit(node)
+
+    deep = f.parse(source="constant a = 1" + " + 1" * 5000 + "\n")
+    with pytest.raises(RecursionError):
+        Count().visit(deep)
+    # The failed visit left no depth behind: a tree within the limit is visited
+    shallow = f.parse(source="constant a = 1" + " + 1" * 100 + "\n")
+    count = Count()
+    count.visit(shallow)
+    assert count.nodes == 1 + 100 + 101
