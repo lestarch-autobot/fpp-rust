@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/passive_async_cmds_5_0.fpp:47.3
+  async command CAaAaBB opcode 0x80000000
+  ^
+error: passive component may not have async input

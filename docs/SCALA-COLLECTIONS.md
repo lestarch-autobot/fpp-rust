@@ -218,9 +218,19 @@ has no row, and a row covers exactly the lines it names.
   `docs/SCALA-COLLECTIONS-RUN.txt`. CI runs one job in 40 (`--every 40`)
   so that the script and the agent keep working.
 
-Rows are keyed by line numbers of the pinned reference. When the pin moves,
-both modes list the lines that no longer have a row; the rows are re-keyed
-from that list.
+Rows name line numbers of the pinned reference, for a reader. The identity
+of a site is its enclosing class and method, the static type of the receiver
+and the callee: `scripts/scala-audit/sites.txt` (generated, checked by CI)
+holds both for each call of the static enumeration. When the pin moves,
+`scripts/audit-scala-collections.py --static --rekey` carries the line
+numbers of the rows and of `scripts/scala-audit/sequences.txt` over to the
+new lines of the same calls, and prints the calls whose method or callee
+changed or disappeared: those are the ones to read in the reference. A line
+of a row that the static enumeration does not list (the inside of a range,
+a line found only by the trace) is not moved and shows up as a site without
+a row. Each line of `sequences.txt` gives the static type of the receiver
+with the callee, which the script checks against the byte code, so that a
+classification can be reviewed without opening the reference.
 
 ## Evidence
 

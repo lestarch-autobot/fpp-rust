@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/passive_async_cmds_33_0.fpp:56.3
+  async command C21 opcode 0x200007800
+  ^
+error: passive component may not have async input

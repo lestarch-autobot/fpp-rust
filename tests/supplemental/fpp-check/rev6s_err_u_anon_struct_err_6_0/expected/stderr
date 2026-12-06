@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/anon_struct_err_6_0.fpp:33.16
+constant a = [ { m_1uw8gC = {a=1}, m_D = 1, m_zDaSx = E.X, m_Ndu = [1,2], m_Haq4tEBcSz = [1,2], m_Dx = 1.5 }, { m_D = 1, m_Haq4tEBcSz = 1, m_1uw8gC = true } ]
+               ^
+error: cannot compute common type of { m_zDaSx: enum E, m_1uw8gC: { a: Integer }, m_Dx: F64, m_Ndu: [2] Integer, m_Haq4tEBcSz: [2] Integer, m_D: Integer } and { m_D: Integer, m_Haq4tEBcSz: Integer, m_1uw8gC: bool }

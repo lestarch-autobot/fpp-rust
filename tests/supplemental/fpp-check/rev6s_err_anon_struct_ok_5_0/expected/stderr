@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/anon_struct_ok_5_0.fpp:34.27
+array A = [2] U32 default a
+                          ^
+error: cannot convert [3] { m2: F64, r0: Integer, m0: Integer, mBB: F64, mAa: Integer, q_1T: Integer, m1: Integer } to array A

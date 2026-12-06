@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 4294967298 for instance i2 lies inside the ID range [4294967296, 4294967551] for instance i1
+i2 is defined here
+[ local path prefix ]/id_overlap_4_0.fpp:49.1
+instance i2: C base id 0x100000002
+^
+i1 is defined here
+[ local path prefix ]/id_overlap_4_0.fpp:52.1
+instance i1: C base id 0x100000000
+^

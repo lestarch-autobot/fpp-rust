@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/records_only_4_0.fpp:46.3
+  product record R2: U32 id 0x3
+  ^
+error: component that specifies records must specify at least one container

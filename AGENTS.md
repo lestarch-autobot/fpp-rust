@@ -158,7 +158,9 @@ scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded
 scripts/differential-xml-buffers.py    # fpp-from-xml on generated documents around the buffer bounds of Xerces
 scripts/differential-xml-charsets.py   # fpp-from-xml on generated documents in the multi-byte charsets of Java
 scripts/bench-from-xml.py              # time and memory of fpp-from-xml on a 50 MB document
-scripts/differential-corpus.py reference/fpp   # analysis tools on every .fpp below a directory
+scripts/differential-corpus.py reference/fpp   # analysis tools and fpp-to-cpp on every .fpp below a directory
+scripts/differential-errors.sh         # error paths of fpp-check and fpp-to-cpp on seeded invalid models
+scripts/ci-differential.sh <part>      # one part of the Differential check of CI
 scripts/differential-cpp-corpus.py reference/fpp/compiler/tools   # fpp-to-cpp on every .fpp file
 scripts/differential-node-ids.py reference/fpp   # node identifiers and Scala hashes of the syntax tree
 scripts/differential-semantic-oracles.py tests/supplemental/fpp-to-dict   # symbols, implied uses, used symbols and their Scala hashes
@@ -179,7 +181,10 @@ rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 
 To move the pin: update the submodule, `scripts/reference.sh`, rebuild and
 publish the jar as a new release, and re-measure the known failures. Then run
-`scripts/audit-scala-collections.py` (JDK >= 25): it lists the lines of the
+`scripts/audit-scala-collections.py --static --rekey`, which moves the line
+numbers of `docs/SCALA-COLLECTIONS.md` to the new lines of the same calls
+and prints the calls to read, and `scripts/audit-scala-collections.py`
+(JDK >= 25): it lists the lines of the
 reference that iterate over a hashed collection and have no row in
 `docs/SCALA-COLLECTIONS.md`. Then check the
 port of the Scala hashes, which mirrors the case classes of the reference

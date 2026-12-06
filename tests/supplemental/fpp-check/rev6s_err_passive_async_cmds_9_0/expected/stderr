@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/passive_async_cmds_9_0.fpp:52.3
+  async command CAaBB opcode 0x5ca0a
+  ^
+error: passive component may not have async input

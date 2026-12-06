@@ -318,13 +318,27 @@ impl<'ast> EvalConstantExprs<'ast> {
         let mut values = Vec::with_capacity(elts.len());
         for elt in elts {
             // An element with no value failed to evaluate
-            match a
-                .value_map
-                .get(&elt.node_id)
-                .and_then(|v| v.convert(&elt_type))
-            {
+            let Some(v) = a.value_map.get(&elt.node_id) else {
+                return ControlFlow::Continue(());
+            };
+            match v.convert(&elt_type) {
                 Some(v) => values.push(v),
-                None => return ControlFlow::Continue(()),
+                // The types convert, but the value does not: a member that
+                // one struct element lacks has a type with no default value
+                // before `FinalizeTypeDefs` (an enum). The reference fails
+                // in `Analysis.convertValueToType`.
+                None => {
+                    SemanticError::InvalidType {
+                        loc: elt.span(),
+                        msg: format!("cannot convert value {v} to type {elt_type}"),
+                        notes: vec![],
+                    }
+                    .reference_internal_error(format_args!(
+                        "cannot convert value {v} to type {elt_type}"
+                    ))
+                    .emit();
+                    return ControlFlow::Break(());
+                }
             }
         }
         a.assign_value(node.node_id, Value::AnonArray(AnonArrayValue::new(values)));

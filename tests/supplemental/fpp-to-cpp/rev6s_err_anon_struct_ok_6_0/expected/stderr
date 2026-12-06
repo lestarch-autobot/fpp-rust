@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/anon_struct_ok_6_0.fpp:34.27
+constant b = a[1].mAaBBAa + true
+                          ^
+error: cannot compute common type of F64 and bool

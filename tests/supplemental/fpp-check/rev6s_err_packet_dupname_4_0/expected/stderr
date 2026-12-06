@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/packet_dupname_4_0.fpp:51.3
+  telemetry packets P {
+  ^
+error: invalid telemetry packet set P
+only a deployment topology may specify a telemetry packet set

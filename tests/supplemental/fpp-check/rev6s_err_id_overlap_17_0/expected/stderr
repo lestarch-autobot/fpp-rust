@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 256 for instance i_ebHGv7lVVg lies inside the ID range [256, 257] for instance i_pYUJFF5n
+i_ebHGv7lVVg is defined here
+[ local path prefix ]/id_overlap_17_0.fpp:64.1
+instance i_ebHGv7lVVg: C base id 0x100
+^
+i_pYUJFF5n is defined here
+[ local path prefix ]/id_overlap_17_0.fpp:54.1
+instance i_pYUJFF5n: C base id 0x100
+^

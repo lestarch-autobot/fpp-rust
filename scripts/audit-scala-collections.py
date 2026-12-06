@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit of docs/SCALA-COLLECTIONS.md against the reference tools.
 
-usage: scripts/audit-scala-collections.py --static
+usage: scripts/audit-scala-collections.py --static [--write-index | --rekey]
        scripts/audit-scala-collections.py [--jobs N] [--every N] [--keep DIR]
        scripts/audit-scala-collections.py --trace DIR
 
@@ -19,7 +19,12 @@ type of the Scala library wide enough to hold one (`Iterable`,
 `IterableOnce`, `Iterator`, a view), by the static type of the receiver. A
 call on a wide type whose receiver is a sequence is listed with the reason
 in scripts/scala-audit/sequences.txt, and a line of that file that names no
-such call fails the run. It takes seconds, needs no input, and runs in CI.
+such call, or gives another receiver type than the call has, fails the run.
+The enumeration is checked in as scripts/scala-audit/sites.txt, which names
+each call by its enclosing method and callee as well as its line: after a
+move of the pin, `--static --rekey` carries the line numbers of the rows and
+of the sequence list over to the new lines of the same calls and prints the
+ones whose method or callee changed, which are the ones to read. It takes seconds, needs no input, and runs in CI.
 It is not a proof of completeness: it does not follow a hashed collection
 that was copied into a `List` and iterated later, and it does not list
 `exists`, `forall`, `toSet`, `toMap` and the other operations of ORDER_FREE.
@@ -52,6 +57,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import MappingProxyType
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -105,6 +111,9 @@ STATIC_OWNER = re.compile(
 SEQUENCES = ROOT / "scripts/scala-audit/sequences.txt"
 
 # The classes of the trace that hold five or more elements
+# The index of the static enumeration, by enclosing method and callee
+INDEX = ROOT / "scripts/scala-audit/sites.txt"
+
 HASHED = re.compile(r"^Hash(Set|Map)\.")
 
 
@@ -192,16 +201,107 @@ def run_reference(trace, every, workers):
 
 
 def sequences():
-    """The lines listed as sequences: {(file, line)}; each needs a reason"""
-    listed = set()
+    """The lines listed as sequences: (file, line) -> the static receiver
+    types and callees the list gives; each needs them and a reason"""
+    listed = {}
     for line in SEQUENCES.read_text().splitlines():
         if line and not line.startswith("#"):
-            site, _, reason = line.partition(" ")
+            site, _, rest = line.partition(" ")
+            operations, _, reason = rest.partition(" ")
             if not reason.strip():
-                sys.exit(f"{SEQUENCES}: no reason for {site}")
+                sys.exit(f"{SEQUENCES}: no receiver type or no reason for {site}")
             file, number = site.split(":")
-            listed.add((file, int(number)))
+            listed[file, int(number)] = operations
     return listed
+
+
+def operations_of(calls):
+    """The receiver types and callees of the calls of a line, as the lists print them"""
+    return ",".join(sorted({operation for _, operation in calls}))
+
+
+def index_text(sites):
+    """The index of the static sites: one `File.scala:line method operation`
+    per call. The method and the operation identify a call when the lines of
+    the reference move; the line is where it is at the pinned commit."""
+    lines = sorted(
+        (file, line, method, operation)
+        for (file, line), calls in sites.items()
+        for method, operation in calls
+    )
+    header = (
+        "# The calls of the pinned reference that scripts/audit-scala-collections.py --static\n"
+        "# enumerates: line, enclosing class and method, static receiver type and callee.\n"
+        "# Generated (--static --write-index); CI fails if it is stale. After moving the pin,\n"
+        "# --static --rekey moves the line numbers of docs/SCALA-COLLECTIONS.md and of\n"
+        "# sequences.txt to where the same method and callee now are.\n"
+    )
+    return header + "".join(f"{f}:{n} {m} {o}\n" for f, n, m, o in lines)
+
+
+def stable_keys(entries):
+    """(file, line) -> the stable identities of its calls: method, operation
+    and the rank of the line among the lines of that method and operation"""
+    by_key = {}
+    for file, line, method, operation in entries:
+        by_key.setdefault((file, method, operation), set()).add(line)
+    keys = {}
+    for (file, method, operation), lines in by_key.items():
+        for rank, line in enumerate(sorted(lines)):
+            keys.setdefault((file, line), set()).add((method, operation, rank))
+    return keys
+
+
+def rekey(sites):
+    """Move the line numbers of the document and of the sequence list from
+    the checked-in index (the previous pin) to `sites`; return the number of
+    lines of the old index that have no counterpart, which need a reader."""
+    old_entries = []
+    for line in INDEX.read_text().splitlines():
+        if line and not line.startswith("#"):
+            site, method, operation = line.split()
+            file, number = site.split(":")
+            old_entries.append((file, int(number), method, operation))
+    new_entries = [
+        (file, line, method, operation)
+        for (file, line), calls in sites.items()
+        for method, operation in calls
+    ]
+    new_by_key = {}
+    for site, keys in stable_keys(new_entries).items():
+        for key in keys:
+            new_by_key[site[0], key] = site[1]
+    moved, lost = {}, []
+    for (file, line), keys in sorted(stable_keys(old_entries).items()):
+        targets = {new_by_key.get((file, key)) for key in keys}
+        if len(targets) == 1 and None not in targets:
+            moved[file, line] = targets.pop()
+        else:
+            lost.append(f"{file}:{line}")
+
+    def new_line(file, number):
+        return str(moved.get((file, int(number)), number))
+
+    def row(match):
+        file = match.group(1)
+        first = re.sub(r"\d+", lambda m: new_line(file, m.group()), match.group(2))
+        rest = re.sub(r"\d+", lambda m: new_line(file, m.group()), match.group(3))
+        return f"`{file}:{first}`{rest}"
+
+    site = r"`([A-Za-z-]+\.scala):(\d+(?:-\d+)?)`((?:, `:\d+(?:-\d+)?`)*)"
+    DOCUMENT.write_text(re.sub(site, row, DOCUMENT.read_text()))
+    lines = []
+    for line in SEQUENCES.read_text().splitlines():
+        match = re.match(r"([A-Za-z-]+\.scala):(\d+) ", line)
+        if match:
+            line = f"{match.group(1)}:{new_line(*match.groups())} " + line[match.end():]
+        lines.append(line)
+    SEQUENCES.write_text("\n".join(lines) + "\n")
+    INDEX.write_text(index_text(sites))
+    for site in lost:
+        print(f"{site}: the method or the callee changed; read the reference and move the row by hand")
+    print(f"{len(moved)} lines carried over, {len(lost)} to read")
+    return len(lost)
 
 
 def covered_lines():
@@ -233,7 +333,10 @@ def traced_sites(trace):
 
 
 def static_sites():
-    """The order-dependent calls in the classes of the reference: (file, line) -> {operation}"""
+    """The order-dependent calls in the classes of the reference:
+    (file, line) -> {(method, operation)}, where `method` is the class and
+    the source method that enclose the call (a lambda counts as the method
+    it is in) and `operation` the static type of the receiver and the callee"""
     with tempfile.TemporaryDirectory() as scratch:
         with zipfile.ZipFile(REFERENCE_BIN / "fpp.jar") as jar:
             names = [name for name in jar.namelist() if re.match(r"fpp/.*\.class$", name)]
@@ -252,7 +355,16 @@ def static_sites():
     sites = {}
     for unit in re.split(r"\n(?=Compiled from )", listing):
         source = re.match(r'Compiled from "(.*?)"', unit)
+        owner_class = re.search(r"\b(?:class|interface) ([\w.$]+)", unit)
         for method in re.split(r"\n\n", unit) if source else []:
+            header = re.search(r"([\w$<>]+)\([^\n]*\);\n\s+Code:", method)
+            simple = owner_class.group(1).rsplit(".", 1)[-1].split("$")[0] if owner_class else ""
+            # A call outside a named method is in an initializer
+            enclosing = f"{simple}.<init>"
+            if header:
+                base = header.group(1).split("$$")[0]
+                name = base.rsplit("$", 1)[-1] if base.startswith("fpp$") else base.split("$")[0]
+                enclosing = f"{simple}.{name or 'lambda'}"
             # The table of a method: the first instruction of each line, ascending
             table = sorted((int(pc), int(line)) for line, pc in re.findall(r"line (\d+): (\d+)", method))
             for match in call.finditer(method):
@@ -262,27 +374,37 @@ def static_sites():
                     continue
                 lines = [line for pc, line in table if pc <= int(match.group(1))]
                 if lines:
-                    sites.setdefault((source.group(1), lines[-1]), set()).add(operation)
+                    sites.setdefault((source.group(1), lines[-1]), set()).add((enclosing, operation))
     return sites
 
 
-def report(sites, listed=frozenset()):
+def report(sites, listed=MappingProxyType({})):
     """Print the sites without a row and the stale lines of `listed`, the
     sites accounted for otherwise; return the number of both"""
     covered = covered_lines()
     missing = sorted(site for site in sites if site not in covered and site not in listed)
     for file, line in missing:
-        print(f"{file}:{line} {' '.join(sorted(sites[file, line]))}")
+        calls = sites[file, line]
+        names = sorted(calls) if isinstance(calls, dict) else sorted(f"{m} {o}" for m, o in calls)
+        print(f"{file}:{line} {' '.join(names)}")
     stale = sorted(site for site in listed if site not in sites or site in covered)
     for file, line in stale:
         print(f"{SEQUENCES.name}: {file}:{line} is not a call without a row")
-    print(f"{len(sites)} sites, {len(listed) - len(stale)} sequences, {len(missing)} without a row")
+    for site in sorted(set(listed) & set(sites)):
+        if listed[site] != operations_of(sites[site]):
+            print(f"{SEQUENCES.name}: {site[0]}:{site[1]} is {operations_of(sites[site])}")
+            stale.append(site)
+    print(f"{len(sites)} sites, {len(listed) - len(set(stale))} sequences, {len(missing)} without a row")
     return len(missing) + len(stale)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--static", action="store_true", help="enumerate the calls in the jar")
+    parser.add_argument("--write-index", action="store_true", help="with --static: write the index")
+    parser.add_argument(
+        "--rekey", action="store_true", help="with --static: move the line numbers after a pin move"
+    )
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--every", type=int, default=1, help="run one job in N")
     parser.add_argument("--keep", type=pathlib.Path, help="keep the trace files in this directory")
@@ -293,7 +415,14 @@ def main():
     args = parser.parse_args()
     if args.static:
         sites = static_sites()
-        sys.exit(1 if report(sites, sequences()) or not sites else 0)
+        if args.rekey:
+            sys.exit(1 if rekey(sites) else 0)
+        if args.write_index:
+            INDEX.write_text(index_text(sites))
+        stale_index = INDEX.read_text() != index_text(sites)
+        if stale_index:
+            print(f"{INDEX.relative_to(ROOT)} is stale: --static --rekey after a move of the pin")
+        sys.exit(1 if report(sites, sequences()) or not sites or stale_index else 0)
     with tempfile.TemporaryDirectory() as scratch:
         trace = args.trace or args.keep or pathlib.Path(scratch)
         if not args.trace:
