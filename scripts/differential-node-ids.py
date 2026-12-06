@@ -49,6 +49,8 @@ ORACLE_CLASSES = ROOT / "target/oracle"
 EXAMPLES = ROOT / "target/release/examples"
 # Example of the fpp crate -> oracle class that prints the same
 COMPARISONS = {"node-ids": "NodeIds", "ast-hashes": "AstHashes"}
+ORACLE_ATTEMPTS = 3
+KEPT = ROOT / "target/differential-corpus"
 
 
 def java_tool(name):
@@ -75,10 +77,38 @@ def build():
 
 
 def run(command, cwd):
-    """Whether a command succeeded, and its sorted output lines"""
+    """A command that was run: its status, sorted output lines and standard error"""
     env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
-    done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
-    return done.returncode == 0, sorted(done.stdout.splitlines())
+    return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
+
+
+def run_oracle(command, cwd):
+    """Run an oracle of the reference. It ends with status 0, or with status 1
+    and nothing on standard error when the reference rejects the input.
+    Anything else is the Java runtime failing (killed, out of memory, an
+    exception of the oracle), which says nothing about the input: it is run
+    again, and reported with its standard error if it fails three times."""
+    for _ in range(ORACLE_ATTEMPTS):
+        done = run(command, cwd)
+        if done.returncode == 0 or (done.returncode == 1 and not done.stderr):
+            return done
+        print(
+            f"oracle failed with status {done.returncode}, run again: {' '.join(command)}\n"
+            f"{done.stderr}",
+            file=sys.stderr,
+        )
+    sys.exit(f"the oracle failed {ORACLE_ATTEMPTS} times: {' '.join(command)}")
+
+
+def keep(example, files, reference, rust):
+    """Leave what both sides printed for an input that differs in
+    target/differential-corpus/<example>/<file name>"""
+    directory = KEPT / example / files[0].name
+    directory.mkdir(parents=True, exist_ok=True)
+    for side, done in (("reference", reference), ("rust", rust)):
+        (directory / f"{side}.stdout").write_text(done.stdout)
+        (directory / f"{side}.stderr").write_text(done.stderr)
+        (directory / f"{side}.status").write_text(f"{done.returncode}\n")
 
 
 def compare(files):
@@ -88,8 +118,10 @@ def compare(files):
     cwd, names = files[0].parent, [path.name for path in files]
     results = {}
     for example, oracle in COMPARISONS.items():
-        accepted, reference = run([java_tool("java"), "-cp", classpath, oracle, *names], cwd)
-        rust_accepted, rust = run([str(EXAMPLES / example), *names], cwd)
+        reference_run = run_oracle([java_tool("java"), "-cp", classpath, oracle, *names], cwd)
+        rust_run = run([str(EXAMPLES / example), *names], cwd)
+        accepted, reference = reference_run.returncode == 0, sorted(reference_run.stdout.splitlines())
+        rust_accepted, rust = rust_run.returncode == 0, sorted(rust_run.stdout.splitlines())
         same = "same" if accepted else "rejected"
         if accepted != rust_accepted:
             results[example] = "differs"
@@ -119,6 +151,8 @@ def compare(files):
                 results[example] = "locations"
             else:
                 results[example] = "differs"
+        if results[example] in ("differs", "locations"):
+            keep(example, files, reference_run, rust_run)
     return files, results
 
 
