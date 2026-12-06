@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/fw_constants_4_0.fpp:22.45
+constant FW_STATEMENT_ARG_BUFFER_MAX_SIZE = -1
+                                            ^
+error: invalid integer value -1
+framework definition FW_STATEMENT_ARG_BUFFER_MAX_SIZE must be a positive integer constant

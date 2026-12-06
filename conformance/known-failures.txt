@@ -27,6 +27,12 @@ supplemental/fpp-check/crashline_41
 supplemental/fpp-check/crashline_42
 supplemental/fpp-check/crashline_43
 supplemental/fpp-check/crashline_47
+supplemental/fpp-check/rev6s_anon_b1
+supplemental/fpp-check/rev6s_anon_b2
+supplemental/fpp-check/rev6s_anon_b4
+supplemental/fpp-check/rev6s_anon_t
+supplemental/fpp-check/rev6s_anon_t2
+supplemental/fpp-check/rev6s_anon_t3
 supplemental/fpp-check/strsize_a_arr
 supplemental/fpp-check/strsize_a_constbool
 supplemental/fpp-check/strsize_alias_neg_after
@@ -38,7 +44,15 @@ supplemental/fpp-to-cpp/c1r_pn_31
 supplemental/fpp-to-cpp/c1r_pn_34
 supplemental/fpp-to-cpp/c1r_x_subscript_float
 supplemental/fpp-to-cpp/component_adv2_x01_alias_array_promotion
+supplemental/fpp-to-cpp/rev6s_anon_b1
+supplemental/fpp-to-cpp/rev6s_anon_b2
+supplemental/fpp-to-cpp/rev6s_anon_b4
+supplemental/fpp-to-cpp/rev6s_anon_t
 supplemental/fpp-to-dict/r3_pan_strsize
+supplemental/fpp-to-dict/rev6s_anon_b1
+supplemental/fpp-to-dict/rev6s_anon_b2
+supplemental/fpp-to-dict/rev6s_anon_b4
+supplemental/fpp-to-dict/rev6s_anon_t
 supplemental/fpp-to-layout/r3_lay_dangling
 supplemental/fpp-to-layout/r3_lay_dir_below_file
 supplemental/fpp-to-layout/r3_lay_dir_dev_null
@@ -46,3 +60,7 @@ supplemental/fpp-to-layout/r3_lay_dir_is_file
 supplemental/fpp-to-layout/r3_lay_layout_is_file
 supplemental/fpp-to-layout/r3_strsize_alias_bool
 supplemental/fpp-to-layout/r3_strsize_alias_string
+supplemental/fpp-to-layout/rev6s_anon_b1
+supplemental/fpp-to-layout/rev6s_anon_b2
+supplemental/fpp-to-layout/rev6s_anon_b4
+supplemental/fpp-to-layout/rev6s_anon_t

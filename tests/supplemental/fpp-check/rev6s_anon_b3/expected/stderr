@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/b3.fpp:4.15
+array A = [2] { q0: E } default [ { }, { q0 = E.X } ]
+              ^
+error: type name expected

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/passive_internal_17_0.fpp:33.3
+  internal port pAaAaBBBBAa
+  ^
+error: passive component may not have async input

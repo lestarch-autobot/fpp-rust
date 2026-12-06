@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/tlm_unused_17_0.fpp:70.38
+    packet A id 0 group 0 { c.Ch_Td6 c.Ch_WZj7GrsPOc4 c.Ch_w8GlLR_6bsN c.Ch_lLI6BoaN4AjQ c.Ch_y c.Ch__rCvZz8X5Vo c.Ch_MVN4jfBjU c.Ch_B c.Ch_hZJWKvl c.Ch_t c.Ch_rkhpdn0t_5 c.Ch_qzs c.Ch_cTnfH9HC }
+                                     ^
+error: } expected

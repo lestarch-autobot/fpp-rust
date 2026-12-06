@@ -1,0 +1,10 @@
+fpp-to-cpp
+error: base ID 256 for instance iBBAa lies inside the ID range [256, 272] for instance iAaAa
+iBBAa is defined here
+[ local path prefix ]/id_overlap_6_0.fpp:49.1
+instance iBBAa: C base id 0x100
+^
+iAaAa is defined here
+[ local path prefix ]/id_overlap_6_0.fpp:50.1
+instance iAaAa: C base id 0x100
+^

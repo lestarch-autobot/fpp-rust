@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/f0.fpp:3.16
+array T_ = [1] Tiota
+               ^
+error: symbol Tiota is not defined
+note: looking for a type here

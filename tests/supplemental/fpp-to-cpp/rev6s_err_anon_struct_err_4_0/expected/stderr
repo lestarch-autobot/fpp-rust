@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/anon_struct_err_4_0.fpp:33.16
+constant a = [ { mAa = 1, m0 = "s", mBB = 1.5, m1 = 1.5 }, { m0 = [1,2], m1 = "s", q_SZ0QzjNTl = 1 } ]
+               ^
+error: cannot compute common type of { mAa: Integer, m0: string, mBB: F64, m1: F64 } and { m0: [2] Integer, m1: string, q_SZ0QzjNTl: Integer }

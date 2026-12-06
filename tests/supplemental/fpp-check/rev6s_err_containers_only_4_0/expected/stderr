@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/containers_only_4_0.fpp:46.3
+  product container K0 id 0x7ffffffe
+  ^
+error: component that specifies containers must specify at least one record

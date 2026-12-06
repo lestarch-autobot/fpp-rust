@@ -1,0 +1,22 @@
+fpp-check
+[ local path prefix ]/interface_dup_4_0.fpp:46.3
+  import J
+  ^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/interface_dup_4_0.fpp:41.3
+  sync input port pBBAa: P
+  ^
+error: duplicate port instance pBBAa
+port imported from here
+[ local path prefix ]/interface_dup_4_0.fpp:46.3
+  import J
+  ^
+previous instance is here:
+[ local path prefix ]/interface_dup_4_0.fpp:37.3
+  sync input port pBBAa: P
+  ^
+previous instance imported from here
+[ local path prefix ]/interface_dup_4_0.fpp:45.3
+  import I
+  ^

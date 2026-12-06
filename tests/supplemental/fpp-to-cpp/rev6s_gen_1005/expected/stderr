@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/f0.fpp:142.30
+  event connections instance in_AaAa { in_AaAa58 }
+                             ^
+error: instance in_AaAa has no event input port

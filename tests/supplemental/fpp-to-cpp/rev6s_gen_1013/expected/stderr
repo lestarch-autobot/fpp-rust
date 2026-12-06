@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/f0.fpp:1.20
+instance in_chi58: Compdelta base id 0x11000
+                   ^
+error: symbol Compdelta is not defined
+note: looking for a component here

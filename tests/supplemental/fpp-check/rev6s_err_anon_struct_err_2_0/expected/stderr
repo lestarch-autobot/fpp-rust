@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/anon_struct_err_2_0.fpp:33.16
+constant a = [ { m_8dEXJGzXeCas = {a=1}, m_29MTVmk = {a=1} }, { m_8dEXJGzXeCas = "s", qBBAaAa = {a=1}, qAaAaBB = 1.5, qAaBBBB = {a=1}, qAaBBAa = {a=1}, qAaAaAa = 1 } ]
+               ^
+error: cannot compute common type of { m_8dEXJGzXeCas: { a: Integer }, m_29MTVmk: { a: Integer } } and { m_8dEXJGzXeCas: string, qBBAaAa: { a: Integer }, qAaAaBB: F64, qAaBBBB: { a: Integer }, qAaBBAa: { a: Integer }, qAaAaAa: Integer }
