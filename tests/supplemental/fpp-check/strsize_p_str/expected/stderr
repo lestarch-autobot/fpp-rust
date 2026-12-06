@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.23
+port P(x: string size "x")
+                      ^
+error: cannot convert string to a numeric type

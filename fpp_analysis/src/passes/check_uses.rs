@@ -100,8 +100,30 @@ impl<'ast> CheckUses<'ast> {
                         .map(Some)
                 }
                 // The left side is a value with no scope (an enumerated
-                // constant), so the dot selects a member of the value
-                None => Ok(None),
+                // constant), so the dot selects a member of the value, which
+                // has none. `getScope` of the reference looks up the scope
+                // with `a.symbolScopeMap(symbol)` and ends there.
+                None => {
+                    if let Symbol::EnumConstant(def) = qual {
+                        SemanticError::InvalidTypeForMemberSelection {
+                            member_name: id.data.clone(),
+                            loc: id.span(),
+                            type_name: format!(
+                                "enum {}",
+                                a.get_qualified_name(qual)
+                                    .to_string()
+                                    .rsplit_once('.')
+                                    .map_or("", |q| q.0)
+                            ),
+                        }
+                        .reference_exception(format!(
+                            "java.util.NoSuchElementException: key not found: EnumConstant({})",
+                            fpp_ast::scala_string::annotated_def_enum_constant(def)
+                        ))
+                        .emit();
+                    }
+                    Ok(None)
+                }
             },
 
             // Left-hand side is not a symbol

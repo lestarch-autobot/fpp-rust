@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.41
+state machine M { action a: string size true
+                                        ^
+error: cannot convert bool to a numeric type

@@ -157,9 +157,10 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         a: &mut Self::State,
         node: &'ast DefAliasType,
     ) -> ControlFlow<Self::Break> {
-        // CheckTypeUses has given the definition its type, but the type name
-        // is still visited, so that the size of a string type is checked
-        self.super_visit(a, Node::DefAliasType(node))?;
+        // `CheckTypeUses` has given the definition its type. As in the
+        // reference, the type name is not visited: the size expression of
+        // `string size e` has no type, `EvalConstantExprs` evaluates it as
+        // it is, and `FinalizeTypeDefs` converts the value to an integer.
         if !a.type_map.contains_key(&node.node_id)
             && let Some(t) = a.type_map.get(&node.type_name.node_id).cloned()
         {

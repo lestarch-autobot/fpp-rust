@@ -19,6 +19,7 @@
 //! | `Primary`, `ReferenceLine` | `<message>` (if any) and the location | `<message>` |
 //! | `Cause` | a second error, in the form above | the same, without location |
 //! | `EditorNote` | nothing: the reference does not report it | nothing |
+//! | `ReferenceException` | `Exception in thread "main" <message>`, in place of the whole diagnostic | the same |
 //!
 //! A location inside an included file or a template expansion ends with
 //! `  included at <file>:<line>.<column>` and
@@ -102,6 +103,13 @@ impl DiagnosticEmitter for &mut ReferenceEmitter {
                 self.rendered = Some(render(self.tool, &diagnostic, false));
                 ERROR_REPORTED.set(true);
             }
+            // The lexer of the reference reads the whole file before it
+            // reports an error, so an exception replaces the errors before it
+            (Some(rendered), Some(last), Some(this))
+                if last.uri == this.uri && reference_exception(&diagnostic).is_some() =>
+            {
+                *rendered = render(self.tool, &diagnostic, false);
+            }
             (Some(rendered), Some(last), Some(this)) if last.uri == this.uri => {
                 // The lexer reports an invalid character outside the basic
                 // multilingual plane twice, once for each UTF-16 code unit
@@ -120,9 +128,23 @@ pub fn render_message(tool: &str, message: &str) -> String {
     format!("{tool}\nerror: {message}\n")
 }
 
+/// The uncaught exception that the reference ends with where it has no error
+/// for `diagnostic`
+fn reference_exception(diagnostic: &DiagnosticData) -> Option<&str> {
+    diagnostic
+        .children
+        .iter()
+        .find(|child| child.kind == DiagnosticMessageKind::ReferenceException)
+        .map(|child| child.message.as_str())
+}
+
 /// Render a diagnostic in the reference format. `is_low_surrogate` moves the
 /// location of the diagnostic one column to the right.
 fn render(tool: &str, diagnostic: &DiagnosticData, is_low_surrogate: bool) -> String {
+    // The Java runtime prints this line, then a stack trace (not reproduced)
+    if let Some(exception) = reference_exception(diagnostic) {
+        return format!("Exception in thread \"main\" {exception}\n");
+    }
     let mut out = format!("{tool}\n");
     if !diagnostic.unlocated {
         out.push_str(&diagnostic.span.reference_location(is_low_surrogate));
@@ -136,7 +158,7 @@ fn render(tool: &str, diagnostic: &DiagnosticData, is_low_surrogate: bool) -> St
             .as_ref()
             .map(|span| span.reference_location(false));
         match (child.kind, loc) {
-            (DiagnosticMessageKind::EditorNote, _) => {}
+            (DiagnosticMessageKind::EditorNote | DiagnosticMessageKind::ReferenceException, _) => {}
             (DiagnosticMessageKind::Note, Some(loc)) => {
                 out.push_str(&format!("{message}:\n{loc}\n"));
             }

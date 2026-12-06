@@ -16,6 +16,10 @@ pub enum LexerError {
         msg: String,
         /// Notes that follow the message
         notes: Vec<String>,
+        /// The uncaught Java exception (class and message) that the lexer of
+        /// the reference ends with on this input, if it does not report an
+        /// error
+        reference_exception: Option<String>,
     },
 }
 
@@ -123,7 +127,20 @@ impl<'a> Lexer<'a> {
             len,
             msg: msg.into(),
             notes,
+            reference_exception: None,
         })
+    }
+
+    /// Record that the lexer of the reference does not report the last
+    /// error: it ends with the uncaught Java exception `exception`
+    fn reference_exception(&mut self, exception: String) {
+        if let Some(LexerError::InvalidToken {
+            reference_exception,
+            ..
+        }) = self.errors.last_mut()
+        {
+            *reference_exception = Some(exception);
+        }
     }
 
     /// Finish up construction of identifier
@@ -218,6 +235,15 @@ impl<'a> Lexer<'a> {
                     } else {
                         // The input ends after the backslash
                         self.error("expected line continuation");
+                    }
+                    if self.is_at_end() {
+                        // `CharArrayReader.nextChar` of the reference reads
+                        // past the end of the input
+                        self.reference_exception(format!(
+                            "java.lang.ArrayIndexOutOfBoundsException: \
+                             Index -2147483648 out of bounds for length {}",
+                            self.content.encode_utf16().count()
+                        ));
                     }
                 }
 
@@ -414,6 +440,10 @@ impl<'a> Lexer<'a> {
                     // The literal runs to the end of the input; report it at its
                     // opening quotes
                     self.error_at(self.offset, 3, "unclosed multi-line string literal", vec![]);
+                    // `CharBuffer.append` of the reference grows without bound
+                    self.reference_exception(
+                        "java.lang.NegativeArraySizeException: -2147483648".to_string(),
+                    );
                     return LiteralMultilineString {
                         indent: self.indent,
                     };

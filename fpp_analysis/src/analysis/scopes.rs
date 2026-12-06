@@ -82,10 +82,17 @@ impl Analysis {
     pub(crate) fn check_numeric_type(&self, e: &Expr) -> SemanticResult {
         match self.type_map.get(&e.node_id) {
             Some(t) if !t.is_numeric() && Type::convert(t, &Arc::new(Type::Integer)).is_err() => {
-                Err(SemanticError::InvalidType {
+                let error = SemanticError::InvalidType {
                     loc: e.span(),
                     msg: format!("cannot convert {} to a numeric type", t),
                     notes: vec![],
+                };
+                // The reference reads the value with `Analysis.convertValueToType`
+                Err(match self.value_map.get(&e.node_id) {
+                    Some(v) => error.reference_internal_error(format_args!(
+                        "cannot convert value {v} to type Integer"
+                    )),
+                    None => error,
                 })
             }
             _ => Ok(()),

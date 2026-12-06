@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.53
+active component C { internal port p(x: string size true) }
+                                                    ^
+error: cannot convert bool to a numeric type

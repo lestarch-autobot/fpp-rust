@@ -34,6 +34,7 @@ impl<'a> LexedStr<'a> {
                 len,
                 msg,
                 notes,
+                ..
             } = err;
             let token = res.token_at_error(*pos, *len);
             let mut msg = format!("invalid token: {}", msg);

@@ -24,6 +24,10 @@ use std::sync::Arc;
 /// Compute the values of constants symbols and expressions
 pub struct EvalConstantExprs<'ast> {
     super_: UseAnalyzer<'ast, Self>,
+    /// Set while visiting the type name of an alias type definition, whose
+    /// string size expression is evaluated without a type (see
+    /// `CheckExprTypes::visit_def_alias_type`)
+    in_alias: std::cell::Cell<bool>,
 }
 
 impl<'ast> Default for EvalConstantExprs<'ast> {
@@ -36,6 +40,7 @@ impl<'ast> EvalConstantExprs<'ast> {
     pub fn new() -> EvalConstantExprs<'ast> {
         Self {
             super_: UseAnalyzer::new(),
+            in_alias: std::cell::Cell::new(false),
         }
     }
 }
@@ -118,6 +123,17 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
             self.visit_trans_unit(a, tu)?;
         }
         ControlFlow::Continue(())
+    }
+
+    fn visit_def_alias_type(
+        &self,
+        a: &mut Self::State,
+        node: &'ast fpp_ast::DefAliasType,
+    ) -> ControlFlow<Self::Break> {
+        let in_alias = self.in_alias.replace(true);
+        let result = self.super_visit(a, Node::DefAliasType(node));
+        self.in_alias.set(in_alias);
+        result
     }
 
     fn visit_def_constant(
@@ -210,7 +226,7 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
         }
         // An expression with no type failed to type check, and that error is
         // already reported, so it has no value
-        if !a.type_map.contains_key(&node.node_id) {
+        if !a.type_map.contains_key(&node.node_id) && !self.in_alias.get() {
             return ControlFlow::Continue(());
         }
 
@@ -274,7 +290,23 @@ impl<'ast> EvalConstantExprs<'ast> {
         elts: &'ast [Expr],
     ) -> ControlFlow<()> {
         self.super_visit(a, Node::Expr(node))?;
-        let elt_type = match Type::underlying_type(&a.type_map[&node.node_id]).deref() {
+        // An array expression in the size of an alias of a string type has
+        // no type (see `CheckExprTypes`); `a.typeMap(node.id)` of the
+        // reference has no entry for it
+        let Some(array_type) = a.type_map.get(&node.node_id) else {
+            SemanticError::InvalidType {
+                loc: node.span(),
+                msg: "array expression has no type".to_string(),
+                notes: vec![],
+            }
+            .reference_exception(format!(
+                "java.util.NoSuchElementException: key not found: {}",
+                fpp_ast::scala_hash::reference_id(node.node_id)
+            ))
+            .emit();
+            return ControlFlow::Break(());
+        };
+        let elt_type = match Type::underlying_type(array_type).deref() {
             Type::AnonArray(anon_array) => anon_array.elt_type.clone(),
             // A named array type here means the array expression is
             // the argument bound to a constant template parameter,
@@ -326,6 +358,7 @@ impl<'ast> EvalConstantExprs<'ast> {
                     msg: "type of index should be an integer type".to_string(),
                     notes: vec![],
                 }
+                .reference_internal_error("type of index should be an integer type")
                 .emit();
                 return ControlFlow::Break(());
             }

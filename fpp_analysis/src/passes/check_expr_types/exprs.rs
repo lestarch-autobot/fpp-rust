@@ -318,11 +318,24 @@ impl<'ast> CheckExprTypes<'ast> {
             },
             Type::AnonStruct(anon_struct) => match anon_struct.get_member(&id.data) {
                 Some(t) => Ok(t.clone()),
-                None => Err(SemanticError::InvalidAnonStructMember {
-                    member_name: id.data.clone(),
-                    loc: id.span(),
-                    def_loc: a.use_def_map.get(&e.node_id).map(|s| s.node().span()),
-                }),
+                None => {
+                    let def_loc = a.use_def_map.get(&e.node_id).map(|s| s.node().span());
+                    let error = SemanticError::InvalidAnonStructMember {
+                        member_name: id.data.clone(),
+                        loc: id.span(),
+                        def_loc,
+                    };
+                    // The reference reads the location of the definition
+                    // with `a.useDefMap(e.e.id)`, which has no entry when
+                    // the struct value is not a use of a constant
+                    Err(match def_loc {
+                        Some(_) => error,
+                        None => error.reference_exception(format!(
+                            "java.util.NoSuchElementException: key not found: {}",
+                            fpp_ast::scala_hash::reference_id(e.node_id)
+                        )),
+                    })
+                }
             },
             t => Err(SemanticError::InvalidTypeForMemberSelection {
                 member_name: id.data.clone(),
@@ -334,6 +347,10 @@ impl<'ast> CheckExprTypes<'ast> {
             Ok(t) => {
                 a.assign_type(node.node_id, t);
                 ControlFlow::Continue(())
+            }
+            // `CheckUses` reported a member of an enumerated constant
+            Err(_) if matches!(a.use_def_map.get(&e.node_id), Some(Symbol::EnumConstant(_))) => {
+                ControlFlow::Break(())
             }
             Err(err) => {
                 err.emit();

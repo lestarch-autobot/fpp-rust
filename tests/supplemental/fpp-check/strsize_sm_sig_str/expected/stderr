@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.41
+state machine M { signal s: string size "x"
+                                        ^
+error: cannot convert string to a numeric type
