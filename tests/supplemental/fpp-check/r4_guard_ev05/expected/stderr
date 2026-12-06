@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.62
+ event Ev severity activity high format "x" throttle 3 every { seconds = 1, useconds = 2, x = 3 } }
+                                                             ^
+error: cannot convert { seconds: Integer, useconds: Integer, x: Integer } to { seconds: U32, useconds: U32 }

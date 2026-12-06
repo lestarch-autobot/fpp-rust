@@ -1,0 +1,4 @@
+locate component .C at "a.fpp"
+locate constant .s at "a.fpp"
+locate type .C.T at "a.fpp"
+locate type .FwSizeStoreType at "a.fpp"

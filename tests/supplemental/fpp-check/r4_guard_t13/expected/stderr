@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.27
+array A = [2] U32 default { x = 1 }
+                          ^
+error: cannot convert { x: Integer } to array A

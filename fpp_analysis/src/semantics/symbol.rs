@@ -52,10 +52,7 @@ impl<'ast> ModuleDefs<'ast> {
 
     /// The text of the annotated node of the module definition `stub`
     fn scala_string(&self, stub: &DefModuleStub) -> String {
-        fn find<'a>(
-            members: &'a [fpp_ast::ModuleMember],
-            node: Node,
-        ) -> Option<&'a fpp_ast::DefModule> {
+        fn find(members: &[fpp_ast::ModuleMember], node: Node) -> Option<&fpp_ast::DefModule> {
             members.iter().find_map(|member| match member {
                 fpp_ast::ModuleMember::DefModule(def) if def.node_id == node => Some(def),
                 fpp_ast::ModuleMember::DefModule(def) => find(&def.members, node),

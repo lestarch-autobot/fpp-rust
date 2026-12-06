@@ -48,7 +48,10 @@ impl CheckSemantics {
         CheckFrameworkDefs.visit_trans_units(a, tul())?;
         EvalImpliedEnumConsts::new().visit_trans_units(a, tul())?;
         EvalConstantExprs::new()
-            .with_modules(ModuleDefs::new(tul(), a.generated_expansions.iter().copied()))
+            .with_modules(ModuleDefs::new(
+                tul(),
+                a.generated_expansions.iter().copied(),
+            ))
             .visit_trans_units(a, tul())?;
         FinalizeTypeDefs::new().visit_trans_units(a, tul())?;
         FinalizeConstantExprs::new().visit_trans_units(a, tul())?;

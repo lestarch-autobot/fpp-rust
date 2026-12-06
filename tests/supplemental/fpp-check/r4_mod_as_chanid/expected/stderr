@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.1
+passive component C { telemetry T: U32 }
+^
+error: component with telemetry specifiers must have telemetry port

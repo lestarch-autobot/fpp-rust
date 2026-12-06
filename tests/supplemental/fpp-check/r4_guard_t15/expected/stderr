@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.22
+enum E { A } default "a"
+                     ^
+error: cannot convert string to enum E

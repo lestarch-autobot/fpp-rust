@@ -7,8 +7,8 @@ use crate::passes::FinalizeTypeDefs;
 use crate::semantics::{
     AliasType, AnonArrayValue, AnonStructValue, ArrayType, ArrayValue, BooleanValue,
     EnumConstantValue, EnumType, FloatValue, IntegerValue, ModuleDefs, PrimitiveIntegerValue,
-    QualifiedName, SerializedSize, SerializedSizeError, StringSize, StringValue, StructType, StructValue,
-    Symbol, SymbolInterface, Type, TypeVisitor, Value,
+    QualifiedName, SerializedSize, SerializedSizeError, StringSize, StringValue, StructType,
+    StructValue, Symbol, SymbolInterface, Type, TypeVisitor, Value,
 };
 use fpp_ast::{
     Binop, DefConstant, DefEnum, DefEnumConstant, Expr, ExprKind, Ident, Node, StructExprMember,
@@ -563,18 +563,15 @@ impl<'ast> EvalConstantExprs<'ast> {
         {
             // In the size of an alias type the expression is not checked
             // for its type, and `Analysis.getBigIntValue` throws
-            let size_v = match Analysis::convert_value_to_type(
-                size.span(),
-                v,
-                &Arc::new(Type::Integer),
-            ) {
-                Ok(Value::Integer(IntegerValue(size_v))) => size_v,
-                Ok(_) => return ControlFlow::Continue(()),
-                Err(err) => {
-                    err.emit();
-                    return ControlFlow::Break(());
-                }
-            };
+            let size_v =
+                match Analysis::convert_value_to_type(size.span(), v, &Arc::new(Type::Integer)) {
+                    Ok(Value::Integer(IntegerValue(size_v))) => size_v,
+                    Ok(_) => return ControlFlow::Continue(()),
+                    Err(err) => {
+                        err.emit();
+                        return ControlFlow::Break(());
+                    }
+                };
             let empty = Type::String(Some(StringSize {
                 size: 0,
                 value: Arc::new(Value::Integer(IntegerValue(0.into()))),

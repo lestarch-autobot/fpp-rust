@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.43
+passive component C { sync input port p: [4294967297] P }
+                                          ^
+error: invalid integer value 4294967297
+value out of range

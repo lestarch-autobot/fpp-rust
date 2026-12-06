@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.1
+type FwSizeStoreType = string
+^
+error: encountered a use-def cycle:
+  use FwSizeStoreType at [ local path prefix ]/a.fpp:1.24 refers to definition FwSizeStoreType at [ local path prefix ]/a.fpp:1.1
+note: the symbol FwSizeStoreType has an implied use at the point of the error
+note: use of a string type requires this definition
