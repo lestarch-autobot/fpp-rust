@@ -118,7 +118,7 @@ impl<'ast> CheckUses<'ast> {
                         }
                         .reference_exception(format!(
                             "java.util.NoSuchElementException: key not found: EnumConstant({})",
-                            fpp_ast::scala_string::annotated_def_enum_constant(def)
+                            fpp_ast::scala_string::annotated_node(&**def)
                         ))
                         .emit();
                     }
