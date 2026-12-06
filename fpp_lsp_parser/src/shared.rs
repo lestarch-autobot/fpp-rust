@@ -2,14 +2,15 @@
 //! the parser records where the nodes begin and end among its tokens, and the
 //! tokens and trivia of the text are filled in around them.
 
-use crate::shortcuts::TriviaRegion;
 use crate::{
     GreenNode, LexedStr, Output, SyntaxError, SyntaxKind, TextRange, TextSize, TopEntryPoint,
     build_tree,
 };
 use fpp_core::{CompilerContext, DiagnosticData, DiagnosticEmitter, SourceFile};
-use fpp_parser::SyntaxEvent;
+use fpp_lexer::TokenKind;
+use fpp_parser::{GrammarToken, Syntax, SyntaxEvent};
 use std::cell::RefCell;
+use std::ops::Range;
 use std::rc::Rc;
 
 /// Collects the errors of the parse
@@ -28,35 +29,32 @@ impl DiagnosticEmitter for Errors {
     }
 }
 
-/// A token of the grammar: its kind and where it starts
-struct GrammarToken {
-    kind: SyntaxKind,
-    start: usize,
-}
-
-/// The tokens of the grammar in `lexed`, without the trivia
-fn grammar_tokens(lexed: &LexedStr) -> Vec<GrammarToken> {
-    let mut tokens = Vec::new();
-    let mut i = 0;
-    while i < lexed.len() {
-        let start = lexed.text_start(i);
-        let (kind, raw) = match lexed.as_trivia(i) {
-            TriviaRegion::Keep(kind) => (Some(kind), 1),
-            TriviaRegion::Replace(n, kind) => (Some(kind), n),
-            TriviaRegion::RemoveAfter(n, kind) => (Some(kind), n + 1),
-            TriviaRegion::Remove(n) => (None, n),
+/// The tokens of `lexed` that each token of the grammar is, as the shared
+/// parser read them. The blanks before an end of line belong to it.
+fn text_tokens(lexed: &LexedStr, tokens: &[GrammarToken]) -> Vec<Range<usize>> {
+    let mut ranges: Vec<Range<usize>> = Vec::with_capacity(tokens.len());
+    for token in tokens {
+        let first = match (token.kind, ranges.last()) {
+            (TokenKind::Eol, Some(previous)) => previous.end,
+            (TokenKind::Eol, None) => 0,
+            _ => lexed.token_at(token.first as usize),
         };
-        if let Some(kind) = kind {
-            tokens.push(GrammarToken { kind, start });
-        }
-        i += raw;
+        ranges.push(first..lexed.token_at(token.end as usize));
     }
-    tokens
+    ranges
 }
 
 /// The events of the shared parser for `text`
-fn events(text: &str, entry: TopEntryPoint) -> (Vec<SyntaxEvent>, Vec<SyntaxError>) {
-    let (events, mut errors, expected) = shared_parse(text, entry);
+fn events(
+    text: &str,
+    entry: TopEntryPoint,
+) -> (Vec<GrammarToken>, Vec<SyntaxEvent>, Vec<SyntaxError>) {
+    let (syntax, mut errors) = shared_parse(text, entry);
+    let Syntax {
+        tokens,
+        events,
+        expected,
+    } = syntax;
     // What the parser expected where it reported an error
     let mut seen = std::collections::HashSet::new();
     for (at, kind) in expected {
@@ -77,42 +75,35 @@ fn events(text: &str, entry: TopEntryPoint) -> (Vec<SyntaxEvent>, Vec<SyntaxErro
             errors.push(with_expected);
         }
     }
-    (events, errors)
+    (tokens, events, errors)
 }
 
-/// The events, the errors and the expectations of the shared parser for `text`
-#[allow(clippy::type_complexity)]
-fn shared_parse(
-    text: &str,
-    entry: TopEntryPoint,
-) -> (Vec<SyntaxEvent>, Vec<SyntaxError>, Vec<(u32, SyntaxKind)>) {
+/// What the shared parser recorded for `text`, and its errors
+fn shared_parse(text: &str, entry: TopEntryPoint) -> (Syntax, Vec<SyntaxError>) {
     let errors = Rc::new(RefCell::new(Vec::new()));
-    let (events, expected) =
-        fpp_core::run_apart(&mut CompilerContext::new(Errors(errors.clone())), || {
-            let file = SourceFile::new("", text.to_string());
-            match entry {
-                TopEntryPoint::Module => {
-                    fpp_parser::parse_syntax(file, |p| p.module_members().len())
-                }
-                TopEntryPoint::Component => {
-                    fpp_parser::parse_syntax(file, |p| p.component_members().len())
-                }
-                TopEntryPoint::Topology => {
-                    fpp_parser::parse_syntax(file, |p| p.topology_members().len())
-                }
-                TopEntryPoint::TlmPacket => {
-                    fpp_parser::parse_syntax(file, |p| p.tlm_packet_members().len())
-                }
-                TopEntryPoint::TlmPacketSet => {
-                    fpp_parser::parse_syntax(file, |p| p.tlm_packet_set_members().len())
-                }
-                TopEntryPoint::StateMachine => {
-                    fpp_parser::parse_syntax(file, |p| p.state_machine_members().len())
-                }
-                TopEntryPoint::State => fpp_parser::parse_syntax(file, |p| p.state_members().len()),
+    let syntax = fpp_core::run_apart(&mut CompilerContext::new(Errors(errors.clone())), || {
+        let file = SourceFile::new("", text.to_string());
+        match entry {
+            TopEntryPoint::Module => fpp_parser::parse_syntax(file, |p| p.module_members().len()),
+            TopEntryPoint::Component => {
+                fpp_parser::parse_syntax(file, |p| p.component_members().len())
             }
-        });
-    (events, errors.take(), expected)
+            TopEntryPoint::Topology => {
+                fpp_parser::parse_syntax(file, |p| p.topology_members().len())
+            }
+            TopEntryPoint::TlmPacket => {
+                fpp_parser::parse_syntax(file, |p| p.tlm_packet_members().len())
+            }
+            TopEntryPoint::TlmPacketSet => {
+                fpp_parser::parse_syntax(file, |p| p.tlm_packet_set_members().len())
+            }
+            TopEntryPoint::StateMachine => {
+                fpp_parser::parse_syntax(file, |p| p.state_machine_members().len())
+            }
+            TopEntryPoint::State => fpp_parser::parse_syntax(file, |p| p.state_members().len()),
+        }
+    });
+    (syntax, errors.take())
 }
 
 /// `events` with each node that wraps earlier events as a node that opens
@@ -139,26 +130,25 @@ fn flatten(events: Vec<SyntaxEvent>) -> Vec<SyntaxEvent> {
 /// Parse `text` with the shared parser.
 pub(crate) fn parse_text(text: &str, entry: TopEntryPoint) -> (GreenNode, Vec<SyntaxError>) {
     let lexed = LexedStr::new(text);
-    let (events, errors) = events(text, entry);
+    let (tokens, events, errors) = events(text, entry);
+    let text_tokens = text_tokens(&lexed, &tokens);
     let events = flatten(events);
     let mut events = events.iter().peekable();
     let mut output = Output::default();
     output.enter_node(SyntaxKind::ROOT);
-    for token in grammar_tokens(&lexed) {
+    for token in &tokens {
         // The nodes that begin or have ended before this token
         while let Some(event) = events.peek() {
             match **event {
-                SyntaxEvent::Open(kind, at) if at as usize <= token.start => {
-                    output.enter_node(kind)
-                }
-                SyntaxEvent::Close(at) if at as usize <= token.start => output.leave_node(),
-                SyntaxEvent::Cut(at) if at as usize <= token.start => output.cut_node(),
+                SyntaxEvent::Open(kind, at) if at <= token.start => output.enter_node(kind),
+                SyntaxEvent::Close(at) if at <= token.start => output.leave_node(),
+                SyntaxEvent::Cut(at) if at <= token.start => output.cut_node(),
                 SyntaxEvent::Open(..) | SyntaxEvent::Close(_) | SyntaxEvent::Cut(_) => break,
                 SyntaxEvent::Wrap(..) => unreachable!("the events are flat"),
             }
             events.next();
         }
-        output.token(token.kind, 1);
+        output.token(token.kind.into(), 1);
     }
     for event in events {
         match *event {
@@ -169,5 +159,5 @@ pub(crate) fn parse_text(text: &str, entry: TopEntryPoint) -> (GreenNode, Vec<Sy
         }
     }
     output.leave_node();
-    (build_tree(lexed, output), errors)
+    (build_tree(lexed, output, &text_tokens), errors)
 }

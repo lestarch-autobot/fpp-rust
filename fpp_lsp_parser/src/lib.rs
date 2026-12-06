@@ -73,9 +73,13 @@ pub use rowan::{
 };
 
 /// The tree of `lexed` with the nodes of `parser_output`
-pub(crate) fn build_tree(lexed: LexedStr<'_>, parser_output: Output) -> GreenNode {
+pub(crate) fn build_tree(
+    lexed: LexedStr<'_>,
+    parser_output: Output,
+    tokens: &[std::ops::Range<usize>],
+) -> GreenNode {
     let mut builder = SyntaxTreeBuilder::default();
-    lexed.intersperse_trivia(&parser_output, &mut |step| match step {
+    lexed.intersperse_trivia(&parser_output, tokens, &mut |step| match step {
         StrStep::Token { kind, text } => builder.token(kind, text),
         StrStep::Enter { kind } => builder.start_node(kind),
         StrStep::Exit => builder.finish_node(),
@@ -92,6 +96,26 @@ pub(crate) fn build_tree(lexed: LexedStr<'_>, parser_output: Output) -> GreenNod
 pub struct Parse {
     green: GreenNode,
     errors: Option<Arc<[SyntaxError]>>,
+}
+
+/// Rowan drops a tree by recursion, as deep as the tree: a long chain of
+/// operators would overflow a small stack. Holding every node while the
+/// root goes makes each node free itself only.
+impl Drop for Parse {
+    fn drop(&mut self) {
+        let mut nodes = vec![self.green.clone()];
+        let mut next = 0;
+        while let Some(node) = nodes.get(next).cloned() {
+            nodes.extend(
+                node.children()
+                    .filter_map(|child| child.into_node().map(ToOwned::to_owned)),
+            );
+            next += 1;
+        }
+        self.green = GreenNode::new(rowan::SyntaxKind(0), []);
+        // Parents before children: a node is freed after its parent
+        drop(nodes);
+    }
 }
 
 impl Parse {

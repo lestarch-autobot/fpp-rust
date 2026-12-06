@@ -102,7 +102,10 @@ pub fn nodes_at_offset<'a>(
         files
             .iter()
             .flat_map(|file| {
-                let Some(cache) = state.cache.get(&state.parent_file(*file)) else {
+                let Some(cache) = state
+                    .parent_file(*file)
+                    .and_then(|parent| state.cache.get(&parent))
+                else {
                     return vec![];
                 };
 
@@ -637,7 +640,7 @@ pub fn scope_at_offset<'a>(
     let files = state.files.get(document.as_str())?;
 
     files.first().and_then(|file| {
-        let cache = state.cache.get(&state.parent_file(*file))?;
+        let cache = state.cache.get(&state.parent_file(*file)?)?;
 
         let visitor = GetScopeVisitor {
             source_file: *file,

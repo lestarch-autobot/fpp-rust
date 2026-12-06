@@ -3,6 +3,7 @@
 
 mod support;
 
+use serde_json::{Value, json};
 use support::{Client, Diagnostic, Workspace};
 
 const A: &str = "constant a = 1\n";
@@ -196,4 +197,72 @@ fn half_typed_hexadecimal_literal() {
     client.change(&a, 5, "module M {\n constant a = 0x1F\n}\n");
     assert_eq!(client.diagnostics_when(&a, |d| d.is_empty()), []);
     client.stop();
+}
+
+/// Closes `uri`.
+fn close(client: &mut Client, uri: &str) {
+    client.notify(
+        "textDocument/didClose",
+        json!({"textDocument": {"uri": uri}}),
+    );
+}
+
+/// The hover text at the start of the name in `constant <name> = ...`.
+fn hover(client: &mut Client, uri: &str) -> Value {
+    client.request(
+        "textDocument/hover",
+        json!({"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}}),
+    )
+}
+
+/// A file that is open in the editor disappears from the disk (a branch
+/// switch, a file never saved): closing it, reopening it and editing another
+/// file leave the server running, with or without a watcher event (first
+/// blocker of the fourth review).
+#[test]
+fn deleted_file_is_closed_and_reopened() {
+    type Step = fn(&Workspace, &mut Client, &str, &str);
+    let open_a: Step = |_, client, a, _| client.open(a, A);
+    let open_b: Step = |_, client, _, b| client.open(b, B);
+    let remove_a: Step = |workspace, _, _, _| workspace.remove("a.fpp");
+    let watch_a: Step = |_, client, a, _| client.watched(&[(a, 3)]);
+    let close_a: Step = |_, client, a, _| close(client, a);
+    let edit_a: Step = |_, client, a, _| client.change(a, 9, "constant a = 3\n");
+    let edit_b: Step = |_, client, _, b| client.change(b, 9, "constant b = a + 1\n");
+    let sequences: [&[Step]; 7] = [
+        &[open_a, close_a, open_a],
+        &[open_a, remove_a, close_a, open_a],
+        &[open_b, open_a, remove_a, close_a, edit_b],
+        &[open_b, open_a, remove_a, watch_a, close_a, edit_b],
+        &[open_a, remove_a, watch_a, close_a, open_a],
+        &[open_a, remove_a, edit_a, edit_a],
+        &[
+            open_b, open_a, remove_a, watch_a, edit_a, close_a, edit_b, open_a, edit_a,
+        ],
+    ];
+    for (number, steps) in sequences.iter().enumerate() {
+        // The first sequence is the reviewer's: the file never was on disk
+        let files: &[(&str, &str)] = if number == 0 {
+            &[("b.fpp", B)]
+        } else {
+            &[("a.fpp", A), ("b.fpp", B)]
+        };
+        let workspace = Workspace::new(&format!("deleted_reopened_{number}"), files);
+        let (a, b) = (workspace.uri("a.fpp"), workspace.uri("b.fpp"));
+        let mut client = Client::start(&workspace);
+        for step in *steps {
+            step(&workspace, &mut client, &a, &b);
+            client.sync();
+        }
+        // Still answering, and from the documents that are open
+        client.open(&b, B);
+        let answer = hover(&mut client, &b);
+        assert!(
+            answer["result"]["contents"]["value"]
+                .as_str()
+                .is_some_and(|text| text == "(Constant) b"),
+            "sequence {number}: {answer}"
+        );
+        client.stop();
+    }
 }

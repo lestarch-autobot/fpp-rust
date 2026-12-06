@@ -167,13 +167,32 @@ where
         // `$/cancelRequest` is read only after its request has been answered;
         // answering in full is what LSP asks for in that case.
         Ok(resp) => Some(lsp_server::Response::new_ok(id, &resp)),
-        Err(e) => Some(lsp_server::Response::new_err(
-            id,
-            lsp_server::ErrorCode::InternalError as i32,
-            e.to_string(),
-        )),
+        Err(e) => {
+            let code = match e.downcast_ref::<InvalidParams>() {
+                Some(_) => lsp_server::ErrorCode::InvalidParams,
+                None => lsp_server::ErrorCode::InternalError,
+            };
+            Some(lsp_server::Response::new_err(
+                id,
+                code as i32,
+                e.to_string(),
+            ))
+        }
     }
 }
+
+/// The error of a handler whose request names something that does not exist:
+/// the fault is the client's, so it is answered as invalid parameters.
+#[derive(Debug)]
+pub(crate) struct InvalidParams(pub String);
+
+impl std::fmt::Display for InvalidParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for InvalidParams {}
 
 pub(crate) struct NotificationDispatcher<'a> {
     pub(crate) not: Option<lsp_server::Notification>,

@@ -66,9 +66,15 @@ struct Args {
     generate_config: bool,
 }
 
-fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
-    let arg = Args::parse();
+fn main() {
+    // An error ends the server with one line, like the other tools
+    if let Err(error) = run(Args::parse()) {
+        eprintln!("fpp_lsp_server: {error}");
+        std::process::exit(1);
+    }
+}
 
+fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
     // `--generate-config` is a one-shot command: write a default `.fpp-lsp` into
     // the current directory and exit without starting the language server.
     if arg.generate_config {
@@ -104,6 +110,7 @@ fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
                 // The writer thread ends when the connection is gone
                 drop(connection);
                 io_threads.join()?;
+                return Err("the connection ended during the initialization".into());
             }
             return Err(e.into());
         }
@@ -135,6 +142,7 @@ fn main() -> Result<(), Box<dyn Error + Sync + Send>> {
         if e.channel_is_disconnected() {
             drop(connection);
             io_threads.join()?;
+            return Err("the connection ended during the initialization".into());
         }
         return Err(e.into());
     }
