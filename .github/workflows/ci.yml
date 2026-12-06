@@ -137,6 +137,13 @@ jobs:
             echo '```'
             cat target/conformance/summary.txt
             echo '```'
+            if test -s target/conformance/new-known-failures.txt
+            then
+              echo "### Known failures added by this change: $(wc -l < target/conformance/new-known-failures.txt)"
+              echo '```'
+              cat target/conformance/new-known-failures.txt
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
       - name: "Self-test: the harness must reject tools that do nothing"
         run: |
@@ -186,6 +193,14 @@ jobs:
         run: scripts/test-differential.sh
       - name: shellcheck (warnings and errors)
         run: shellcheck -S warning scripts/*.sh scripts/fprime/*.sh
+      # A workflow file that GitHub cannot parse never runs, and no check
+      # reports it: every workflow must parse and name existing keys, jobs and
+      # contexts. (The shell of the run steps is not linted here: info-level
+      # notes of shellcheck would fail it.)
+      - name: actionlint (every workflow file is valid)
+        run: |
+          bash <(curl -sSf https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -shellcheck= -pyflakes=
       - name: Check the manifest (the reference tools pass every reference test)
         run: |
           python3 scripts/conformance.py --update-manifest

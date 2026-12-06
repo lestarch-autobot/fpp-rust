@@ -6,10 +6,13 @@ F Prime build finds and accepts it without any option.
 
 **One limitation first.** The wheel carries the version number that F Prime
 pins (4.0.0a2) but generates the code of the newer nasa/fpp commit that
-fpp-rust implements (`55fe3cc`). With it, F Prime `devel` at the pinned commit
-does not compile `Svc/CmdDispatcher` until a seven-line model patch is
-applied; the nasa/fpp tools built from `55fe3cc` fail in the same way. It is
-a drop-in replacement for the nasa/fpp native build of that commit, not for
+fpp-rust implements (`55fe3cc`). With it, a build inside the F Prime
+repository (framework, Ref, FppTest: the builds that compile with
+`-Wshadow -Werror`) does not compile `Svc/CmdDispatcher` until a seven-line
+model patch is applied; the nasa/fpp tools built from `55fe3cc` fail in the
+same way. A project of its own that does not turn those flags on builds
+unpatched. The wheel is a drop-in replacement for the nasa/fpp native build
+of that commit, not for
 the 4.0.0a2 release. See
 [The FPP version of the wheel is newer than its number](#the-fpp-version-of-the-wheel-is-newer-than-its-number).
 
@@ -40,13 +43,13 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 | | nasa/fpp `fprime-fpp` 4.0.0a2 | fpp-rust `fprime-fpp` 4.0.0a2 |
 | --- | --- | --- |
 | Executables | `fpp`, `fpp-check`, `fpp-depend`, `fpp-filenames`, `fpp-from-xml`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-syntax`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-fpp`, `fpp-to-layout`, `fpp-to-json` | the same |
-| Python module | `fprime_fpp`: the launcher, `python -m fprime_fpp` | `fprime_fpp`: `python -m fprime_fpp <subcommand> ...` runs `fpp <subcommand> ...` |
+| Python module | `fprime_fpp`: the launcher, `python -m fprime_fpp`; `fprime_fpp.__main__.main()` runs the tool that `sys.argv[0]` names | the same: `python -m fprime_fpp <subcommand> ...` runs `fpp <subcommand> ...`, and `fprime_fpp.__main__.main()` runs the tool that `sys.argv[0]` names. Also `fprime_fpp.IMPLEMENTATION` (`"fpp-rust"`) and `fprime_fpp.FPP_COMMIT` |
 | License files | `LICENSE.txt`, `NOTICE.txt` in the package metadata | the same names, the license and notice of this repository |
-| Entry points | `console_scripts` metadata, one per executable (13) | none: the executables are files of the wheel and there is no `entry_points.txt`, so `importlib.metadata.entry_points()` lists nothing. F Prime does not read entry points; it runs the executables from `PATH` |
-| Installed size | about 60 MB: one native image and the launchers | about 95 MB: twelve executables of about 8 MB, each linked on its own |
-| How they start | Python launchers that start one native image (`fpp check ...`), or `fpp.jar` on a JVM where there is no native image | the executables themselves; no Python, no JVM |
+| Entry points | `console_scripts` metadata, one per executable (13): pip writes a Python script per tool | none, by design (below): the executables are files of the wheel |
+| Installed size | about 60 MB: one native image and the launchers | about 13 MB: the executable `fpp` (8 MB) holds the tools, and each `fpp-<tool>` is a launcher of 0.4 MB that replaces itself with `fpp` |
+| How they start | Python launchers that start one native image (`fpp check ...`), or `fpp.jar` on a JVM where there is no native image | native launchers that start `fpp`; no Python, no JVM |
 | Version | `fpp-check --help` prints `fpp-check v4.0.0a2` | the same |
-| Platforms | Linux x86-64 and aarch64 (manylinux 2.28), macOS | the same |
+| Platforms | wheels for Linux x86-64 and aarch64 (manylinux 2.28) and macOS; a `py3-none-any` wheel with `fpp.jar` for the rest (needs Java) | wheels for the same platforms; a source distribution for the rest (needs cargo) |
 
 - **Name and version.** F Prime pins `fprime-fpp==4.0.0a2` in
   `requirements.txt`. The wheel has exactly that version, so `pip install -r
@@ -72,18 +75,40 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
   for a launcher that prints `[ERROR] fpp-to-json is no longer supported.
   Please migrate to fprime-fpp-python` and exits with status 215. The
   executable of this wheel does the same. F Prime does not run it.
-- **Not the same:** code that imports `fprime_fpp.__main__.main` and sets
-  `sys.argv[0]` to pick the tool, or that reads the `console_scripts` entry
-  points of the package, does not work with this wheel. Nothing that the requirements of F Prime
-  install imports `fprime_fpp` (searched the Python files of an environment
-  made from `requirements.txt`, and F Prime itself).
+- **No `console_scripts`: the one difference that is kept.** With entry
+  points, pip writes a Python script for each tool into the directory of the
+  executables, in place of the executable itself; each run then starts
+  Python first (38 ms against 2 ms for `fpp-check --help` on the benchmark
+  machine, and F Prime runs the tools hundreds of times per build). So
+  `importlib.metadata.entry_points()` lists nothing for this package. F Prime
+  and the packages of its `requirements.txt` do not read the entry points of
+  `fprime-fpp` nor import `fprime_fpp` (searched the Python files of an
+  environment made from `requirements.txt`, and F Prime itself).
+- **One executable.** The launchers need `fpp` in their directory; copied
+  elsewhere alone, a launcher fails with `cannot run .../fpp: ...; reinstall
+  fprime-fpp`. A symbolic link to a launcher works. A plain `cargo build`
+  (no feature `multicall`) gives self-contained executables instead.
+- **Which package is installed.** `python -c "import fprime_fpp;
+  print(fprime_fpp.IMPLEMENTATION, fprime_fpp.FPP_COMMIT)"` prints `fpp-rust`
+  and the nasa/fpp commit; with the nasa/fpp package it fails
+  (`AttributeError`).
 - **Reinstalling.** Both packages are `fprime-fpp` 4.0.0a2, so pip sees no
   difference: `pip install -r requirements.txt` keeps whichever is installed,
   and `pip install --force-reinstall fprime-fpp==4.0.0a2` (or a new
   environment) brings back the nasa/fpp tools from PyPI without a word. Check
-  with `pip show fprime-fpp` after changing an environment. The wheel is not
-  on PyPI; there is no source distribution (the crate depends on the other
-  crates of this workspace by path), so pip can only install the built wheels.
+  with the command above after changing an environment. The package is not
+  on PyPI.
+- **Platforms without a wheel** (musl, glibc before 2.28, other
+  architectures): `pip install fprime_fpp-4.0.0a2.tar.gz`, the source
+  distribution that CI builds, installs and attaches next to the wheels; it
+  compiles the same package and needs cargo (about three minutes). There is
+  no wheel that runs everywhere, as the jar of nasa/fpp does. Windows has
+  neither package (nasa/fpp publishes no Windows wheel; its jar wheel
+  installs there).
+- **Local wheels.** `scripts/fprime/wheel.sh` tags the wheel with the glibc
+  of the machine (`manylinux_2_34` on Ubuntu 22.04 and the like); the wheels
+  of CI are built in the manylinux 2.28 image. Use the CI wheels on other
+  machines.
 - **Same commit, same wheel.** `scripts/fprime/wheel.sh` and the workflow set
   `SOURCE_DATE_EPOCH` to the time of the commit; two builds of one commit on
   one machine give the same file (compared by checksum, maturin 1.16).
@@ -105,24 +130,47 @@ still targets v4.0.0a2:
 
 1. The generated `*ComponentAc.hpp` files differ from those of the v4.0.0a2
    tools in exactly these lines (measured below), and in nothing else.
-2. `Svc/CmdDispatcher` does not compile: its events have a parameter named
-   `Opcode`, which now shadows `enum Opcode`, and F Prime compiles with
-   `-Wshadow -Werror`. This is a property of FPP at `55fe3cc`: the reference
-   Scala tools built from that commit fail in the same way (7 errors in
-   `CommandDispatcherComponentAc.cpp`, same messages). No branch or pull request of nasa/fprime moves to the
-   newer FPP yet (searched on 2026-12-04; `devel` still pins 4.0.0a2 and has
-   the seven parameters). `devel` has moved past the commit pinned here
-   (`scripts/fprime/pins.sh`); at `4edc239` (2026-12-05) it has the same pin
-   and the same parameters, so a user of current `devel` needs the patch too.
-   Only the pinned commit is built and compared here. Until one does, the model needs the one-word
-   change in
-   [`scripts/fprime/patches/cmd-dispatcher-opcode.patch`](../scripts/fprime/patches/cmd-dispatcher-opcode.patch)
-   (`Opcode` to `opCode` in seven event parameters), which F Prime will need
-   as well when it moves to the next FPP release.
+2. `Svc/CmdDispatcher` does not compile where shadowing is an error: its
+   events have a parameter named `Opcode`, which now shadows `enum Opcode`.
+   This is a property of FPP at `55fe3cc`: the reference Scala tools built
+   from that commit fail in the same way (7 errors in
+   `CommandDispatcherComponentAc.cpp`, same messages).
 
-So on an unmodified F Prime `devel` the wheel is a drop-in replacement for
-every module except `Svc/CmdDispatcher`, and a full build needs that patch.
+Which builds that affects:
+
+| Build | Needs the patch |
+| --- | --- |
+| Inside the F Prime repository: framework, Ref, FppTest and their unit tests. F Prime compiles these with `-Wshadow -Werror` (`fprime_add_validation_flags`, `cmake/flags.cmake`) | yes |
+| A project that calls `fprime_add_validation_flags` or sets those flags itself | yes |
+| Any other project that uses F Prime as a library (the usual layout) | no: builds with status 0 and no warning |
+
+The last row is built in CI: the out-of-tree project of
+`scripts/fprime/project.sh` uses an unpatched copy of `Svc/CmdDispatcher`.
+
+The patch is
+[`scripts/fprime/patches/cmd-dispatcher-opcode.patch`](../scripts/fprime/patches/cmd-dispatcher-opcode.patch):
+`Opcode` becomes `opCode` in seven event parameters. F Prime will need the
+same change when it moves to the next FPP release; no branch or pull request
+of nasa/fprime does so yet (searched on 2026-12-04). `devel` has moved past
+the commit pinned in `scripts/fprime/pins.sh`: at `4edc239` (2026-12-05) it
+still pins 4.0.0a2 and has the seven parameters, so the table holds there
+too. Only the pinned commit is built and compared here.
+
 `scripts/fprime/checkout.sh` checks out the pinned commit and applies it.
+
+The nine commits of nasa/fpp from tag `v4.0.0a2` to `55fe3cc`:
+
+| Commit | Subject | Changes generated output |
+| --- | --- | --- |
+| `46fd4cdc4` | Make ParamId, EventId, Opcode, and ChannelId named enums | yes: `enum {` becomes `enum <name> {` in `*ComponentAc.hpp` (the only commit that touches `compiler/lib/src/main`) |
+| `2eb9f61d6` | Update component code generation references for named enums | no (expected output of tests) |
+| `ec6ab3f0a` | Update check-cpp configuration | no (test models) |
+| `0346fc032` | Merge pull request #1187 (named enums) | merge of the three above |
+| `20b6d16bc` | Merge pull request #1127 (purge-json) | no (already in the release) |
+| `421f9e6dc` | Disable FPP tests in CI on the JVM | no (CI) |
+| `e72f4d90c` | Merge pull request #1196 | merge of the above |
+| `ce4d20e99` | Add deployment, implements, system to reserved words | no (specification text only) |
+| `55fe3cc69` | Merge pull request #1197 | merge of the above |
 
 ## Evidence
 
@@ -155,19 +203,42 @@ other, so the paths inside the files are equal.
 
 fpp-rust against `fpp.jar` built from nasa/fpp `55fe3cc`:
 
-| Build | Where | Files compared | of them `*Ac.*` | Differences |
+| Build | Where | Generated sources (`*Ac.*`) | Tool runs | Differences |
 | --- | --- | ---: | ---: | ---: |
-| framework | `fprime` | 4707 | 817 | 0 |
-| ref (the Ref deployment) | `fprime/TestDeploymentsProject` | 4999 | 909 | 0 |
-| framework-ut | `fprime`, `--ut` | 5113 | 819 | 0 |
-| ref-ut | `fprime/TestDeploymentsProject`, `--ut` | 5056 | 911 | 0 |
-| fpptest-ut | `fprime/FppTestProject`, `--ut` | 5986 | 1286 | 0 |
+| framework | `fprime` | 817 | 288 | 0 |
+| ref (the Ref deployment) | `fprime/TestDeploymentsProject` | 909 | 307 | 0 |
+| framework-ut | `fprime`, `--ut` | 819 | 366 | 0 |
+| ref-ut | `fprime/TestDeploymentsProject`, `--ut` | 911 | 311 | 0 |
+| fpptest-ut | `fprime/FppTestProject`, `--ut` | 1286 | 352 | 0 |
+
+The generated sources and the tool runs are the evidence. The comparison
+covers more files (4707 to 7394 per build), but most of them are
+bookkeeping that follows from the rest: four records per tool run
+(arguments, output, error output, status), dependency lists, dictionaries,
+`locs.fpp` and files of `fprime-util`. Do not quote the totals as generated
+files.
 
 All ten builds succeed. `FppTestProject` is a unit-test project: F Prime
 does not build it without `--ut`. The [F Prime workflow](../.github/workflows/fprime.yml)
-repeats the framework and Ref comparison on every pull request, with the
-wheel installed and the version check on, and is required on `main`; started
-by hand it runs all five.
+repeats the comparison on every pull request, with the wheel installed and
+the version check on, and is required on `main`:
+
+| Platform | Builds compared with the reference |
+| --- | --- |
+| Linux x86-64 | all five, and `project` (below) |
+| Linux aarch64, macOS arm64 | framework, ref |
+| macOS x86-64 | none: the wheel is built, installed and run |
+
+The unit-test builds are compared on one platform because they add no model
+and no tool: they run the same tools on the same files plus the test models,
+with `-u` and `-t`. Each takes 10 to 25 minutes per tool set on the hosted
+runners, and the macOS runners are the scarce ones.
+
+`project` is a project outside the F Prime repository
+(`scripts/fprime/project.sh`): F Prime in `lib/fprime`, the Ref deployment,
+no validation flags, **no model patch**, in a directory named `my proj ünï`.
+It builds with fpp-rust and with the reference, and the generated files are
+identical.
 
 ### Generated files against the version that F Prime pins
 
@@ -177,10 +248,10 @@ every differing file with the enumerations that explain it and fails on any
 other difference: a differing line must be `enum {` that became `enum Opcode
 {`, `enum EventId {`, `enum ChannelId {` or `enum ParamId {`.
 
-| Build | Files compared | Files that differ | Lines | Other differences |
+| Build | Generated sources (`*Ac.*`) | of them differ | Lines | Other differences |
 | --- | ---: | ---: | ---: | ---: |
-| framework | 4707 | 57 | 118 | 0 |
-| ref | 4999 | 64 | 139 | 0 |
+| framework | 817 | 57 | 118 | 0 |
+| ref | 909 | 64 | 139 | 0 |
 
 All differing files are `*ComponentAc.hpp`. The reference jar at `55fe3cc`
 against the release gives the same list. The workflow runs this comparison
@@ -203,9 +274,11 @@ Run with the wheel installed by pip in a fresh environment, version check on
 
 The workflow runs the first five rows on every pull request (the builds on
 three platforms, the unit tests on Linux x86-64 in the job `F Prime unit
-tests`). The direct-port and integration rows were run by hand on Linux
-x86-64 and are not in the workflow: the integration tests need the GDS and a
-running deployment, and the direct-port build repeats the FppTest build.
+tests`), and the integration tests once a week and when started by hand (job
+`F Prime Ref integration tests with the GDS`): they wait on a live system,
+which is too slow and too dependent on timing to gate every pull request.
+The direct-port row was run by hand on Linux x86-64: it repeats the FppTest
+build.
 
 The integration tests load the dictionary that `fpp-to-dict` wrote into the
 F Prime GDS, send commands and check events, telemetry, parameters, sequences

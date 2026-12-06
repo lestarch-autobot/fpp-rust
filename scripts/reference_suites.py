@@ -43,13 +43,29 @@ def check_submodule():
         sys.exit(f"error: {SUBMODULE} is modified; the reference tests must run as written:\n{status}")
 
 
-def prepare_scratch(bin_dir):
-    """Copy the reference compiler tree and install the tools under test in it."""
-    check_submodule()
+def export_reference(commit, directory):
+    """Write the `compiler` tree of the nasa/fpp commit `commit` below
+    `directory` (emptied first); return it. None if the reference checkout
+    does not have the commit."""
+    shutil.rmtree(directory, ignore_errors=True)
+    directory.mkdir(parents=True)
+    archive = subprocess.run(["git", "-C", str(SUBMODULE), "archive", commit, "--", "compiler"],
+                             capture_output=True, check=False)
+    if archive.returncode != 0:
+        return None
+    subprocess.run(["tar", "-x", "-C", str(directory)], input=archive.stdout, check=True)
+    return directory / "compiler"
+
+
+def prepare_scratch(bin_dir, reference=None):
+    """Copy the reference compiler tree (the checkout, or the tree `reference`
+    of another commit) and install the tools under test in it."""
+    if reference is None:
+        check_submodule()
     if SCRATCH.exists():
         shutil.rmtree(SCRATCH)
     compiler = SCRATCH / "compiler"
-    shutil.copytree(REFERENCE, compiler, symlinks=True)
+    shutil.copytree(reference or REFERENCE, compiler, symlinks=True)
     (compiler / "bin").mkdir()
     for tool in tool_names():
         binary = (bin_dir / tool).resolve()
@@ -105,13 +121,15 @@ def run_suite(compiler, tool, script):
     return {prefix + name: passed for name, passed in parse_results(output).items()}
 
 
-def run_all(bin_dir, tools=(), jobs=None):
+def run_all(bin_dir, tools=(), jobs=None, reference=None):
     """Run the suites of `tools` (all by default); return {test id: passed}.
+    The suites are those of the reference checkout, or of the compiler tree
+    `reference` of another commit.
 
     Only tests that printed a verdict are in the result: a suite that dies
     part-way reports fewer tests. Compare with the manifest to find them.
     """
-    compiler = prepare_scratch(bin_dir)
+    compiler = prepare_scratch(bin_dir, reference)
     suites = find_suites(compiler, tools)
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs or os.cpu_count()) as pool:

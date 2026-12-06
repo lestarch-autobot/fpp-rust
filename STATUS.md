@@ -246,8 +246,8 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
 - **Byte-identical in full builds.** nasa/fprime `devel` at `6d76adb952`,
   built with fpp-rust and with the reference jar of nasa/fpp `55fe3cc`:
   framework, Ref, and the unit-test builds of the framework, of Ref and of
-  FppTestProject. All builds succeed; 25861 generated files compared
-  (4742 `*Ac.*`), 0 differences. The F Prime workflow repeats the framework
+  FppTestProject. All builds succeed; 4742 generated sources (`*Ac.*`)
+  and 1624 tool runs (arguments, output, status) compared, 0 differences. The F Prime workflow repeats the framework
   and Ref comparison on every pull request on Linux x86-64, Linux aarch64
   and macOS arm64 (required checks).
 - **Drop-in package.** The wheel `fprime-fpp 4.0.0a2` (Linux x86-64 and
@@ -263,20 +263,8 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   event parameter `Opcode` shadows the enumeration). The builds above apply
   `scripts/fprime/patches/cmd-dispatcher-opcode.patch` (a rename in the
   model). The wheel reports `v4.0.0a2` although it implements `55fe3cc`.
-  The nine commits of nasa/fpp from tag `v4.0.0a2` to `55fe3cc`:
-
-  | Commit | Subject | Changes generated output |
-  | --- | --- | --- |
-  | `46fd4cdc4` | Make ParamId, EventId, Opcode, and ChannelId named enums | yes: `enum {` becomes `enum <name> {` in `*ComponentAc.hpp` (the only commit that touches `compiler/lib/src/main`) |
-  | `2eb9f61d6` | Update component code generation references for named enums | no (expected output of tests) |
-  | `ec6ab3f0a` | Update check-cpp configuration | no (test models) |
-  | `0346fc032` | Merge pull request #1187 (named enums) | merge of the three above |
-  | `20b6d16bc` | Merge pull request #1127 (purge-json) | no (already in the release) |
-  | `421f9e6dc` | Disable FPP tests in CI on the JVM | no (CI) |
-  | `e72f4d90c` | Merge pull request #1196 | merge of the above |
-  | `ce4d20e99` | Add deployment, implements, system to reserved words | no (specification text only) |
-  | `55fe3cc69` | Merge pull request #1197 | merge of the above |
-
+  The nine commits from tag `v4.0.0a2` to `55fe3cc` are listed in
+  docs/FPRIME.md; only `46fd4cdc4` changes generated output.
   `scripts/fprime/compare-release.py` checks, file by file, that the
   differences from the release are that one change and nothing else
   (framework: 57 files, 118 lines; Ref: 64 files, 139 lines); CI runs it.
@@ -294,13 +282,18 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   the executables of the nasa/fpp package (`fpp-to-json` included: it prints
   the migration message of the nasa/fpp launcher and exits with 215), a
   module `fprime_fpp` for `python -m fprime_fpp`, and `LICENSE.txt` and
-  `NOTICE.txt`. Different: no `console_scripts` entry points and no
-  `fprime_fpp.__main__.main` that dispatches on `sys.argv[0]`; twelve
-  executables of about 8 MB instead of one image; no source distribution.
+  `NOTICE.txt`, with `fprime_fpp.__main__.main` and one executable that
+  holds the tools (13 MB installed; the nasa/fpp package is 60 MB). A source
+  distribution covers platforms without a wheel. Different on purpose: no
+  `console_scripts` entry points (pip would put a Python script in front of
+  every tool).
 - **F Prime CI jobs in the workflow:** framework and Ref builds with the
   generated-file comparison on three platforms; framework, Ref and FppTest
-  unit tests on Linux x86-64. Run by hand only (Linux x86-64): FppTest with
-  direct port calls, the Ref integration tests with the GDS. Not run: the
+  unit tests on Linux x86-64, compared with the reference there; a
+  project outside the F Prime repository, in a directory with a space in its
+  name and without the model patch (Linux x86-64); weekly, the Ref
+  integration tests with the GDS. Run by hand only (Linux x86-64): FppTest
+  with direct port calls. Not run: the
   cross-compilation and embedded-platform jobs, the RHEL 8 build (the wheel
   is installed and run on glibc 2.28, AlmaLinux 8, without an F Prime
   build), the fprime-community reference projects.
@@ -848,16 +841,27 @@ The reference recurses on its stack. As a jar on a JVM with the default
 stack, expressions, modules and states nested 200 to 250 deep end in a
 `StackOverflowError` with a stack trace; the native image has a larger stack
 and accepts deeper input, so beyond 256 levels fpp-rust rejects input that the
-native image accepts. About 30 nested parentheses take the reference minutes
-in either form. fpp-rust accepts nesting up to 256
+native image accepts. Nested parentheses are fast in the reference (30 of
+them: 0.07 s native image, 2.5 s jar); nested modules are not: 12 nested
+modules take the native image about a minute and the jar about 14 s, 30 more
+than a minute in both, fpp-rust 0.01 to 0.04 s (supplemental tests
+`*/review_e3_modules12`). fpp-rust accepts nesting up to 256
 levels (`MAX_NESTING` in `fpp_parser`) and reports `nesting too deep` with
 status 1 beyond it; it never overflows its stack on user input. Between the
 depth at which the reference overflows and 256, fpp-rust succeeds where the
 reference crashes. The tools prefer a 1 GiB stack and fall back to smaller ones
 when the address space is limited (`ulimit -v`). A chain of binary operators
 is not nesting: its tree is as deep as the chain is long, and the recursive
-passes over it need the large stack (with the 64 MiB fallback stack,
-`fpp-check` aborts on a chain of 3000 `+`).
+passes over it need the large stack.
+
+**fpp-rust aborts when the address space is limited.** Under
+`ulimit -v 100000` (about 100 MB), `fpp-check` on a sum of 3000 terms ends
+with `memory allocation of 48 bytes failed` and status 134 (SIGABRT), not with
+an FPP error: Rust aborts when an allocation fails, and with the 64 MiB
+fallback stack the same chain can also overflow the stack, which aborts as
+well. With `ulimit -v 200000` the input passes. The reference native image
+does not start at all under such limits, so this is not a regression, but it
+is an abort on user input.
 
 Long chains (`a.b.c...`, `1 + 2 + 3...`), measured with the inputs of the
 re-review of unit F:

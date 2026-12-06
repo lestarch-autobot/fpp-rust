@@ -1,0 +1,12 @@
+fpp-depend v4.0.0a2-9-g55fe3cc69
+Usage: fpp-depend [options] [file ...]
+
+  -h, --help               print this message and exit
+  -a, --auto-test-helpers  enable automatic generation of test helper code
+  -d, --direct <file>      write direct dependencies to file
+  -f, --framework <file>   write framework dependencies to file
+  -g, --generated <file>   write names of generated autocode files to file
+  -i, --included <file>    write included dependencies to file
+  -m, --missing <file>     write missing dependencies to file
+  -u, --unit-test <file>   write names of generated unit test files to file
+  file ...                 input files

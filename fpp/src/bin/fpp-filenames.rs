@@ -1,5 +1,5 @@
 //! The `fpp-filenames` executable.
 
 fn main() {
-    fpp::main("fpp-filenames")
+    fpp::tool_main("fpp-filenames")
 }

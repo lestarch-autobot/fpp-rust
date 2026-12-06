@@ -1,0 +1,293 @@
+def alias type
+  ident FwSizeStoreType
+  type name U16
+def alias type
+  ident FwSizeType
+  type name U64
+def alias type
+  ident FwOpcodeType
+  type name U32
+def alias type
+  ident FwEventIdType
+  type name U32
+def alias type
+  ident FwChanIdType
+  type name U32
+def alias type
+  ident FwPrmIdType
+  type name U32
+def alias type
+  ident FwDpIdType
+  type name U32
+def alias type
+  ident FwDpPriorityType
+  type name U32
+def alias type
+  ident FwEnumStoreType
+  type name I32
+def alias type
+  ident FwIndexType
+  type name I16
+def alias type
+  ident FwSignedSizeType
+  type name I64
+def alias type
+  ident FwPacketDescriptorType
+  type name U16
+def alias type
+  ident FwTimeBaseStoreType
+  type name U16
+def alias type
+  ident FwTimeContextStoreType
+  type name U8
+def alias type
+  ident FwTlmPacketizeIdType
+  type name U16
+def alias type
+  ident FwTraceIdType
+  type name U32
+def alias type
+  ident FwAssertArgType
+  type name I32
+def alias type
+  ident FwQueuePriorityType
+  type name I32
+def alias type
+  ident FwTaskPriorityType
+  type name I32
+def alias type
+  ident FwIdType
+  type name U32
+def constant
+  ident FW_FIXED_LENGTH_STRING_SIZE
+  literal int 256
+def module
+  ident Fw
+  def port
+    ident Cmd
+  def port
+    ident CmdReg
+  def port
+    ident CmdResponse
+  def port
+    ident Log
+  def port
+    ident LogText
+  def port
+    ident Time
+  def port
+    ident Tlm
+  def port
+    ident PrmGet
+  def port
+    ident PrmSet
+  def enum
+    ident CmdResponse
+    def enum constant
+      ident OK
+  def enum
+    ident ParamValid
+    def enum constant
+      ident VALID
+  def enum
+    ident DeserialStatus
+    def enum constant
+      ident OK
+  def enum
+    ident Enabled
+    def enum constant
+      ident DISABLED
+    def enum constant
+      ident ENABLED
+def module
+  ident M
+  @ Annotation with unicode: é ü 日本語 😀
+  def enum
+    ident E
+    type name U8
+    def enum constant
+      ident A
+      literal int 1
+    def enum constant
+      ident B
+      literal int 2
+    default ident B
+  def struct
+    ident S
+    struct type member
+      ident x
+      type name U32
+    struct type member
+      ident y
+      array size literal int 3
+      type name F64
+    struct type member
+      ident z
+      type name string
+        size literal int 10
+    struct type member
+      ident e
+      type name qual ident E
+    expr struct
+      struct member
+        ident x
+        literal int 1
+  def array
+    ident A
+    size literal int 3
+    type name qual ident S
+  def abs type
+    ident T
+  def constant
+    ident c
+    expr binop
+      literal int 0x10
+      binop +
+      expr binop
+        literal int 1000
+        binop *
+        literal int 2
+  def constant
+    ident s
+    literal string tabthere "q" é
+  def port
+    ident P
+    formal param
+      kind value
+      ident a
+      type name U32
+    formal param
+      kind ref
+      ident b
+      type name qual ident S
+    formal param
+      kind value
+      ident c
+      type name string
+        size literal int 5
+    return type name qual ident E
+  def component
+    kind passive
+    ident C
+    spec port instance general
+      kind sync input
+      ident pIn
+      array size literal int 2
+      port type qual ident P
+    spec port instance general
+      kind output
+      ident pOut
+      array size literal int 2
+      port type qual ident P
+    spec port instance special
+      kind command recv
+      ident cmdIn
+    spec port instance special
+      kind command reg
+      ident cmdRegOut
+    spec port instance special
+      kind command resp
+      ident cmdResponseOut
+    spec port instance special
+      kind event
+      ident eventOut
+    spec port instance special
+      kind text event
+      ident textEventOut
+    spec port instance special
+      kind time get
+      ident timeGetOut
+    spec port instance special
+      kind telemetry
+      ident tlmOut
+    spec port instance special
+      kind param get
+      ident prmGetOut
+    spec port instance special
+      kind param set
+      ident prmSetOut
+    spec command
+      kind sync
+      name ident CMD
+      formal param
+        kind value
+        ident a
+        type name U32
+      formal param
+        kind value
+        ident s
+        type name string
+          size literal int 20
+      opcode literal int 0x10
+    spec event
+      ident Ev
+      formal param
+        kind value
+        ident a
+        type name U32
+      formal param
+        kind value
+        ident e
+        type name qual ident E
+      severity warning high
+      id literal int 3
+      format a {} e {}
+      throttle literal int 5
+    spec tlm channel
+      ident Ch
+      type name F32
+      id literal int 1
+      update on change
+      format {.3f}
+      low limit
+        red
+        expr unop
+          unop -
+          literal int 1
+      low limit
+        orange
+        literal int 0
+      high limit
+        yellow
+        literal int 10
+    spec param
+      ident Prm
+      type name qual ident S
+      default expr struct
+                struct member
+                  ident x
+                  literal int 2
+      id literal int 0x20
+      set opcode literal int 0x80
+      save opcode literal int 0x81
+    spec port matching
+      ident pOut
+      ident pIn
+  def component instance
+    ident c1
+    component qual ident C
+    base id literal int 0x100
+  def component instance
+    ident c2
+    component qual ident C
+    base id literal int 0x200
+  def topology
+    ident Top
+    spec interface instance
+      qual ident c1
+    spec interface instance
+      qual ident c2
+    spec connection graph direct
+      ident X
+      connection
+        from port qual ident c1.pOut
+        index literal int 0
+        to port qual ident c2.pIn
+      connection
+        from port qual ident c2.pOut
+        to port qual ident c1.pIn
+def module
+  ident M
+  def constant
+    ident a
+    literal int 1

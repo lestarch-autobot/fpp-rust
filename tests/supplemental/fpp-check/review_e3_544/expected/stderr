@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.1
+port P
+^
+error: redefinition of symbol P
+previous definition is here:
+[ local path prefix ]/model.fpp:1.1
+port P
+^

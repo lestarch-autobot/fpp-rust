@@ -84,7 +84,10 @@ do
     echo "$report" | sed 's/^/  /' | head -n "${FPRIME_COMPARE_LINES:-50}"
     status=1
   else
-    echo "$build: identical ($files files, $autocode of them *Ac.*, $runs tool runs)"
+    # The generated sources and the tool runs are the evidence; most of the
+    # other files are dependency lists, the four records of each tool run
+    # and files of fprime-util.
+    echo "$build: identical ($autocode generated sources (*Ac.*), $runs tool runs; $files files compared in all)"
   fi
 done
 exit $status

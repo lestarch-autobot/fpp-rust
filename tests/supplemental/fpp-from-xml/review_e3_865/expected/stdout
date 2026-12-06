@@ -1,0 +1,5 @@
+fpp-from-xml v4.0.0a2-9-g55fe3cc69
+Usage: fpp-from-xml [options] file ...
+
+  -h, --help  print this message and exit
+  file ...    files to translate
