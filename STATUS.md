@@ -86,8 +86,9 @@ dependencies, base directories of the locate tools, the `-u` report, the
 orders of hashed collections, arbitrary-precision integers, and the order
 in which the input files are read and parsed (`advb3_o_order*`: the tools
 stop at the first file that cannot be read or parsed, before opening the
-next). Inputs on which the reference ends with a JVM exception pass when the
-status and the first line of standard error are those of the reference (see
+next). Inputs on which the reference ends with a JVM exception are listed in
+`conformance/jvm-stack-traces.txt`: status, standard output, files and the
+first line of standard error are those of the reference (see
 "Analysis" below and [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md)).
 
 Differential runs of the unit B tools against the reference, byte for byte on
@@ -852,7 +853,7 @@ reference suite takes 7 ms, against 0.4 s for the reference.
   type struct St` and status 1 when it computes the parameter default
   (`Analysis.convertValueToType` does not see through the alias). The
   behavior is deterministic, so the shared analysis matches it: same status,
-  same first line. Both tests pass.
+  same first line. Both tests are in `conformance/jvm-stack-traces.txt`.
 - The component tests take the F Prime models from the reference checkout
   (`$F` in `args`) instead of carrying copies.
 
