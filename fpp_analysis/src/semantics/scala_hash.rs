@@ -53,6 +53,20 @@ pub fn big_int_scala_hash(value: &num_bigint::BigInt) -> i32 {
     }
 }
 
+/// The hash of a key of `Analysis.locationSpecifierMap`: a
+/// `(Ast.SpecLoc.Kind, Name.Qualified)`
+pub(crate) fn location_specifier_key_scala_hash(
+    kind: &fpp_ast::SpecLocKind,
+    name: &crate::semantics::QualifiedName,
+) -> i32 {
+    let qualifier: Vec<i32> = name.qualifier().iter().map(|s| string_hash(s)).collect();
+    let name = product_hash(
+        "Qualified",
+        &[list_hash(&qualifier), string_hash(name.base())],
+    );
+    tuple_hash(&[kind.scala_hash(), name])
+}
+
 /// The values of a Scala `Map[BigInt, V]` in iteration order, given its
 /// entries in insertion order
 pub(crate) fn big_int_map_values<'a, V: 'a>(
@@ -129,6 +143,12 @@ impl Analysis {
                 )
             })
             .collect()
+    }
+
+    /// The hash of the `Type` that `ty` is, where it is not a string type
+    /// that a type name gives a size
+    pub fn type_scala_hash(&self, ty: &Type) -> i32 {
+        self.type_hash(ty, None)
     }
 
     /// The hash of a `ComponentInstance`

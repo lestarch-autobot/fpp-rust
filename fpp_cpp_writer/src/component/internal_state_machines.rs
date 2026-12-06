@@ -703,9 +703,18 @@ fn signal_buffer_lines(c: &ComponentCppWriterUtils) -> Vec<Line> {
     .concat()
 }
 
-/// The size expressions of the signal types by C++ type name, and the
-/// signal string size.
-fn signal_types_and_string_size(c: &ComponentCppWriterUtils) -> (BTreeMap<String, String>, String) {
+/// The size expressions of the signal types with their C++ type names,
+/// sorted by name, and the signal string size.
+///
+/// The reference collects the types in a `Set[Type]`
+/// (ComponentInternalStateMachines.scala:630) and sorts its elements by
+/// name (line 658). Two types of one definition are different elements of
+/// the set if they were read at different points of the finalization of the
+/// type definitions, and then the name appears twice. The types are compared
+/// here by their Scala hash, which holds every field of the Scala value.
+/// Elements with one name give the same line, so their order in the set
+/// does not reach the output.
+fn signal_types_and_string_size(c: &ComponentCppWriterUtils) -> (Vec<(String, String)>, String) {
     fn max(s1: String, s2: String) -> String {
         if s1 == "0" || s1 == s2 {
             s2
@@ -726,16 +735,20 @@ fn signal_types_and_string_size(c: &ComponentCppWriterUtils) -> (BTreeMap<String
             match &*t {
                 Type::String(size) => {
                     string_size = max(string_size, write_string_size(c.s, size));
-                    types.insert("string".to_string(), String::new());
+                    types.insert(("string".to_string(), 0), String::new());
                 }
                 _ => {
                     let name = type_cpp_writer::get_name(c.s, &t);
                     let size = write_static_serialized_size_expr(c.s, &t, &name);
-                    types.insert(name, size);
+                    types.insert((name, c.s.a.type_scala_hash(&t)), size);
                 }
             }
         }
     }
+    let types = types
+        .into_iter()
+        .map(|((name, _), size)| (name, size))
+        .collect();
     (types, string_size)
 }
 
@@ -756,7 +769,7 @@ fn get_serialized_size_constant(has_signal_types: bool) -> Vec<Line> {
     .concat()
 }
 
-fn get_signal_type_union(signal_types: &BTreeMap<String, String>, string_size: &str) -> Vec<Line> {
+fn get_signal_type_union(signal_types: &[(String, String)], string_size: &str) -> Vec<Line> {
     let members = signal_types
         .iter()
         .map(|(cpp_type, size_expr)| {

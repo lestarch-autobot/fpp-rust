@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/b.fpp:153.5
+    a.pout[0] -> i58.pin
+    ^
+error: duplicate connection at output port 0
+previous occurrence is here:
+[ local path prefix ]/b.fpp:114.5
+    a.pout[0] -> i0.pin[1]
+    ^

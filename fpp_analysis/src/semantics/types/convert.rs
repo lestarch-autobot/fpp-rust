@@ -4,6 +4,7 @@ use super::{AliasType, AnonArrayType, AnonStructType, ArrayType, StructMember, S
 use fpp_ast::FloatKind;
 use fpp_core::Diagnostic;
 use fpp_scala::collections::Collection;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 use std::ops::Deref;
 use std::sync::Arc;
@@ -248,11 +249,16 @@ impl Type {
             anon_struct1: &AnonStructType,
             anon_struct2: &AnonStructType,
         ) -> Option<Arc<Type>> {
+            // The type of the first member of each name of t2
+            let mut t2_types: HashMap<&str, &Arc<Type>> = HashMap::new();
+            for (name, ty) in &anon_struct2.members {
+                t2_types.entry(name.as_str()).or_insert(ty);
+            }
             // Resolve a member of t1 against the corresponding member of t2, if
             // it exists
             let resolve_t1_member = |member: &StructMember| {
                 let (name1, ty1) = member;
-                match anon_struct2.get_member(name1) {
+                match t2_types.get(name1.as_str()) {
                     Some(ty2) => Some((name1.clone(), Type::common_type(ty1, ty2)?)),
                     None => Some(member.clone()),
                 }
@@ -275,17 +281,22 @@ impl Type {
             }
             let mut names = map_of(&t1_resolved_members);
             let mut t2_resolved_names = map_of(&anon_struct2.members);
-            t2_resolved_names.filter(|name| !anon_struct1.has_member(name));
+            let t1_names: HashSet<&str> = t1_resolved_members
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect();
+            t2_resolved_names.filter(|name| !t1_names.contains(name));
             names.concat_map(t2_resolved_names);
-            let member = |name: &str| {
-                let members = t1_resolved_members.iter().chain(&anon_struct2.members);
-                members.clone().find(|(member, _)| member == name).cloned()
-            };
+            // The first member of each name, those of t1 first
+            let mut members: HashMap<&str, &StructMember> = HashMap::new();
+            for member in t1_resolved_members.iter().chain(&anon_struct2.members) {
+                members.entry(member.0.as_str()).or_insert(member);
+            }
             Some(Arc::new(Type::AnonStruct(AnonStructType {
                 members: names
                     .into_ordered()
                     .into_iter()
-                    .filter_map(member)
+                    .filter_map(|name| members.get(name).map(|member| (*member).clone()))
                     .collect(),
             })))
         }

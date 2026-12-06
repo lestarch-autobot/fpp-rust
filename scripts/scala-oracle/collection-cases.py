@@ -116,3 +116,16 @@ for style in ("random", "small", "colliding", "prefix"):
             for _ in range(3):
                 sides = map_side(style, left, 0) + ["|"] + map_side(style, right, 1000)
                 print(" ".join(["concat"] + sides))
+
+
+# An empty left side: `Map.empty ++ right` is `right` itself, with its
+# history (a map that was hashed and shrank stays hashed), which shows
+# in a further concatenation
+for style in ("random", "small", "colliding", "prefix"):
+    for right in (5, 6, 7, 9):
+        for _ in range(8):
+            ops = ["+%d:%d" % (2000 + i, hash_code(style)) for i in range(right)]
+            ops.append("filter" + str(random.choice([2, 3, 5])))
+            left = random.choice([[], ["+0:%d" % hash_code(style), "filter1"]])
+            more = ["+%d:%d" % (3000 + i, hash_code(style)) for i in range(random.randint(1, 2))]
+            print(" ".join(["concat"] + left + ["|"] + ops + ["|"] + more))

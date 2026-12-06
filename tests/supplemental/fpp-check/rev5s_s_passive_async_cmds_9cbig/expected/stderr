@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:36.2
+ async command ppi35 opcode 2147483648
+ ^
+error: duplicate opcode value (2147483648 dec, 80000000 hex)
+previous occurrence is here:
+[ local path prefix ]/a.fpp:35.2
+ async command peta59 opcode 2147483648
+ ^

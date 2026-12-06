@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:38.2
+ sync command pdelta33 opcode 7
+ ^
+error: duplicate opcode value (7 dec, 7 hex)
+previous occurrence is here:
+[ local path prefix ]/a.fpp:32.2
+ sync command palpha33 opcode 7
+ ^

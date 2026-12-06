@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.16
+constant d = c + 1
+               ^
+error: cannot convert [4] { m57: Integer, m28: Integer, m23: Integer, m25: Integer, m47: Integer, m30: Integer, m15: Integer, m59: Integer, m51: Integer, m40: Integer, m49: Integer, m58: Integer, m20: Integer, m34: Integer, m1: Integer, m12: Integer } to a numeric or string type

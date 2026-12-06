@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:20.2
+ async input port ptau10: P
+ ^
+error: passive component may not have async input

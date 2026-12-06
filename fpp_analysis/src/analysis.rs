@@ -42,7 +42,7 @@ pub struct Analysis {
     /// specifiers: it does after the first deployment
     pub include_dictionary_deps: bool,
     /// A map from pairs (spec loc kind, qualified name) to spec locs.
-    pub location_specifier_map: HashMap<(fpp_ast::SpecLocKind, QualifiedName), Arc<SpecLoc>>,
+    pub location_specifier_map: IndexMap<(fpp_ast::SpecLocKind, QualifiedName), Arc<SpecLoc>>,
     /// A list of unqualified names representing the enclosing scope names,
     /// with the innermost name at the head of the list. For example, inside
     /// module B where B is inside A and A is at the top level, the module name

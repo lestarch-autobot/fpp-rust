@@ -1,0 +1,18 @@
+fpp-check
+[ local path prefix ]/a.fpp:32.2
+ import I
+ ^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/a.fpp:19.2
+ sync input port ptau1: P
+ ^
+error: duplicate port instance ptau1
+port imported from here
+[ local path prefix ]/a.fpp:32.2
+ import I
+ ^
+previous instance is here:
+[ local path prefix ]/a.fpp:30.2
+ sync input port ptau1: P
+ ^

@@ -1,0 +1,96 @@
+# Calls that scripts/audit-scala-collections.py --static lists because the static type of
+# the receiver is wide enough to hold a Scala Set or Map (Iterable, IterableOnce, Iterator,
+# a mutable or Java map), and whose receiver is a sequence. One per line: the line of the
+# pinned reference, then the reason. A site that iterates a set or a map has a row in
+# docs/SCALA-COLLECTIONS.md instead.
+AddDependencies.scala:122 a view of the `List` of candidate names
+AnnotationCppWriter.scala:11 `++` of `List`s of lines
+AnnotationCppWriter.scala:15 `++` of `List`s of lines
+AnnotationCppWriter.scala:19 `++` of `List`s of lines
+ArrayCppWriter.scala:97 `++` of `List`s of lines
+ArrayCppWriter.scala:155 `++` of `List`s of lines
+ArrayCppWriter.scala:429 `++` of `List`s of lines
+ArrayCppWriter.scala:547 `++` of `List`s of lines
+ArrayXmlFppWriter.scala:32 an XML `NodeSeq`
+AstStateTransformer.scala:16 `flatten` of a `List` of lists
+AstWriter.scala:72 `++` of `List`s of lines
+AstWriter.scala:73 `++` of `List`s of lines
+AstWriter.scala:87 `++` of `List`s of lines
+AstWriter.scala:266 `++` of `List`s of lines
+AstWriter.scala:293 `++` of `List`s of lines
+AstWriter.scala:321 `++` of `List`s of lines
+AstWriter.scala:439 `++` of `List`s of lines
+AstWriter.scala:440 `++` of `List`s of lines
+AstWriter.scala:441 `++` of `List`s of lines
+AstWriter.scala:454 `++` of `List`s of lines
+AstWriter.scala:548 `++` of `List`s of lines
+AstWriter.scala:679 `++` of `List`s of lines
+AstWriter.scala:680 `++` of `List`s of lines
+AstWriter.scala:835 `++` of `List`s of lines
+Component.scala:87 a `Vector` of the six identifier maps; the maximum of each is taken
+ComponentCppWriter.scala:79 `flatten` of a `List` of lists
+ComponentCppWriter.scala:248 `flatten` of a `List` of lists
+ComponentCppWriter.scala:259 `flatten` of a `List` of lists
+ComponentCppWriter.scala:263 `flatten` of a `List` of lists
+ComponentCppWriter.scala:281 `flatten` of a `List` of lists
+ComponentCppWriter.scala:623 `flatten` of a `List` of lists
+ComponentCppWriter.scala:882 `flatten` of a `List` of lists
+ComponentCppWriter.scala:971 `flatten` of a `List` of lists
+ComponentCppWriter.scala:1006 `flatten` of a `List` of lists
+ComponentCppWriterUtils.scala:390 `flatten` of a `List` of lists
+ComponentCppWriterUtils.scala:447 `flatten` of a `List` of lists
+ComponentDataProducts.scala:610 `++` of `List`s of lines
+ComponentExternalStateMachines.scala:22 a sorted `List` of names
+ComponentInputPorts.scala:214 `++` of `List`s of lines
+ComponentInternalPort.scala:18 `flatten` of a `List` of lists
+ComponentInternalStateMachines.scala:216 `++` of `List`s of lines
+ComponentInternalStateMachines.scala:234 `++` of `List`s of lines
+ComponentInternalStateMachines.scala:751 `flatten` of a `List` of lists
+ComponentTelemetry.scala:38 `flatten` of a `List` of lists
+ComponentTesterBaseWriter.scala:1740 `++` of `List`s of lines
+ComponentTesterBaseWriter.scala:1796 `++` of `List`s of lines
+CppDocCppWriter.scala:79 `flatten` of a `List` of lists
+CppDocCppWriter.scala:95 `flatten` of a `List` of lists
+CppDocCppWriter.scala:171 `++` of `List`s of lines
+CppDocCppWriter.scala:172 `++` of `List`s of lines
+CppDocHppWriter.scala:82 `++` of `List`s of lines
+CppDocHppWriter.scala:117 `flatten` of a `List` of lists
+CppDocWriter.scala:42 `++` of `List`s of lines
+CppWriterUtils.scala:311 a `List` of argument strings
+DictionaryJsonEncoder.scala:267 a `List` of annotation lines
+DictionaryJsonEncoder.scala:649 a `List` of annotation lines
+EnumCppWriter.scala:83 `flatten` of a `List` of lists
+EnumCppWriter.scala:108 `flatten` of a `List` of lists
+EnumCppWriter.scala:136 `++` of `List`s of lines
+EnumCppWriter.scala:173 `flatten` of a `List` of lists
+EnumCppWriter.scala:223 `flatten` of a `List` of lists
+EnumCppWriter.scala:323 `++` of `List`s of lines
+FppWriter.scala:175 `++` of `List`s of lines
+FppWriter.scala:186 `++` of `List`s of lines
+FppWriter.scala:187 `++` of `List`s of lines
+FppWriter.scala:217 `++` of `List`s of lines
+FppWriter.scala:218 `++` of `List`s of lines
+FppWriter.scala:262 `++` of `List`s of lines
+FppWriter.scala:263 `++` of `List`s of lines
+FppWriter.scala:276 `++` of `List`s of lines
+FppWriter.scala:294 `++` of `List`s of lines
+FppWriter.scala:330 `++` of `List`s of lines
+FppWriter.scala:331 `++` of `List`s of lines
+FppWriter.scala:353 `++` of `List`s of lines
+FppWriter.scala:354 `++` of `List`s of lines
+FppWriter.scala:395 `++` of `List`s of lines
+FppWriter.scala:396 `++` of `List`s of lines
+FppWriter.scala:905 `++` of `List`s of lines
+FppWriter.scala:924 `++` of `List`s of lines
+FppWriter.scala:970 `++` of `List`s of lines
+FrameworkDependency.scala:23 a `List` literal
+Lexer.scala:187 forwarders that the compiler generates for `Scanner`, an `Iterator` of tokens
+Lexer.scala:625 a `List` of token names
+Locations.scala:12 an insertion into the mutable map of locations
+ResolveSpecInclude.scala:26 `flatten` of a `List` of lists
+ResolveSpecInclude.scala:177 `flatten` of a `List` of lists
+StateMachineCppWriter.scala:314 `flatten` of a `List` of lists
+TopHelperFns.scala:156 a `Seq` of connections that `sortConnections` returns
+Topology.scala:384 a `Seq` of connections, sorted on the same line
+fpp-locate-defs.scala:19 a `Seq` of lines, sorted on the same line
+fpp-locate-uses.scala:20 a `Seq` of lines, sorted on the same line

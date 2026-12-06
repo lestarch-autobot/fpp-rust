@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:36.2
+ async command pBBAa opcode 1180591620717411303428
+ ^
+error: passive component may not have async input

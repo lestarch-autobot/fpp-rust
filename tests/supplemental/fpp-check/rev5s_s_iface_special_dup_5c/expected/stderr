@@ -1,0 +1,18 @@
+fpp-check
+[ local path prefix ]/a.fpp:38.2
+ import I
+ ^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/a.fpp:28.2
+ time get port timeGetOut
+ ^
+error: duplicate port instance time get
+port imported from here
+[ local path prefix ]/a.fpp:38.2
+ import I
+ ^
+previous instance is here:
+[ local path prefix ]/a.fpp:35.2
+ time get port zz1
+ ^
