@@ -110,9 +110,9 @@ runs:
       shell: bash
       run: |
         venv-wheel/bin/pip install -q 'maturin>=1.7,<2.0'
-        (cd fpp && ../venv-wheel/bin/maturin sdist --out dist)
+        (cd fpp && ../venv-wheel/bin/maturin sdist --out "$PWD/../sdist")
         python3 -m venv venv-sdist
-        venv-sdist/bin/pip install fpp/dist/fprime_fpp-*.tar.gz
+        venv-sdist/bin/pip install sdist/fprime_fpp-*.tar.gz
         test "$(venv-sdist/bin/fpp-to-cpp --help | head -n 1)" = "fpp-to-cpp $FPP_VERSION"
         echo 'module M { constant a = 1 }' | venv-sdist/bin/fpp-check
         size=$(du -sk venv-sdist/bin/fpp-check | cut -f 1)
@@ -122,5 +122,5 @@ runs:
         name: fprime-fpp-${{ inputs.name }}
         path: |
           fpp/dist/*.whl
-          fpp/dist/*.tar.gz
+          sdist/*.tar.gz
         if-no-files-found: error
