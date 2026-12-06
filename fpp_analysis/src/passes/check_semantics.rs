@@ -8,6 +8,7 @@ use crate::passes::{
     EvalConstantExprs, EvalImpliedEnumConsts, ExpandSyntaxAndEnterSymbols, FinalizeConstantExprs,
     FinalizeTypeDefs,
 };
+use crate::semantics::ModuleDefs;
 use fpp_ast::{TransUnit, Visitor};
 use fpp_core::FileReader;
 use std::ops::ControlFlow;
@@ -46,13 +47,23 @@ impl CheckSemantics {
         CheckExprTypes::new().visit_trans_units(a, tul())?;
         CheckFrameworkDefs.visit_trans_units(a, tul())?;
         EvalImpliedEnumConsts::new().visit_trans_units(a, tul())?;
-        EvalConstantExprs::new().visit_trans_units(a, tul())?;
+        EvalConstantExprs::new()
+            .with_modules(ModuleDefs::new(tul(), a.generated_expansions.iter().copied()))
+            .visit_trans_units(a, tul())?;
         FinalizeTypeDefs::new().visit_trans_units(a, tul())?;
         FinalizeConstantExprs::new().visit_trans_units(a, tul())?;
         CheckFrameworkConstantValues.check(a);
         CheckPortDefs.visit_trans_units(a, tul())?;
-        CheckInterfaceDefs.visit_trans_units(a, tul())?;
-        CheckComponentDefs.visit_trans_units(a, tul())?;
+        let modules = || ModuleDefs::new(tul(), a.generated_expansions.iter().copied());
+        let (interface_modules, component_modules) = (modules(), modules());
+        CheckInterfaceDefs {
+            modules: interface_modules,
+        }
+        .visit_trans_units(a, tul())?;
+        CheckComponentDefs {
+            modules: component_modules,
+        }
+        .visit_trans_units(a, tul())?;
         CheckComponentInstanceDefs.visit_trans_units(a, tul())?;
         CheckComponentInstanceDefs::check_id_ranges(a);
         CheckStateMachineDefs.visit_trans_units(a, tul())?;

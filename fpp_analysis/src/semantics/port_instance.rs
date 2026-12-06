@@ -276,6 +276,32 @@ impl PortInstance {
         })
     }
 
+    /// The exception of the reference for a special port whose implied use
+    /// (`Fw.Time` for `time get port`) names a symbol that is not a port,
+    /// such as a module `Fw.Time`: the pattern
+    /// `val symbol @ Symbol.Port(_) = a.useDefMap(node.id)` of
+    /// `PortInstance.createSpecialPortInstance` throws a `MatchError`.
+    pub fn check_special_port_symbol(
+        a: &Analysis,
+        specifier: &SpecSpecialPortInstance,
+        modules: &crate::semantics::ModuleDefs<'_>,
+    ) -> SemanticResult<()> {
+        match a.use_def_map.get(&specifier.node_id) {
+            Some(Symbol::Port(_)) | None => Ok(()),
+            Some(symbol) => Err(SemanticError::InvalidSymbol {
+                name: symbol.name().data.clone(),
+                loc: specifier.span(),
+                msg: "not a port symbol".to_string(),
+                def_loc: symbol.node().span(),
+            }
+            .reference_exception(format!(
+                "scala.MatchError: {} (of class fpp.compiler.analysis.Symbol${})",
+                symbol.scala_string(modules),
+                symbol.scala_class()
+            ))),
+        }
+    }
+
     /// Creates a special port instance
     pub fn create_special_port_instance(
         a: &Analysis,

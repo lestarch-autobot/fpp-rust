@@ -48,9 +48,10 @@ impl Param {
             if let Some(default_type) = a.type_map.get(&default.node_id) {
                 Analysis::convert_types(default.span(), default_type, &param_type)?;
             }
-            Ok(a.value_map
+            a.value_map
                 .get(&default.node_id)
-                .and_then(|v| v.convert(&param_type)))
+                .map(|v| Analysis::convert_value_to_type(default.span(), v, &param_type))
+                .transpose()
         };
         let compute_opcode = |int_opt: Option<BigInt>, default_opcode: BigInt| match int_opt {
             Some(i) => (i, default_opcode),

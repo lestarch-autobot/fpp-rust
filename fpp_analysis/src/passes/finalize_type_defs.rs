@@ -471,11 +471,21 @@ impl<'ast> FinalizeTypeDefs<'ast> {
             (Some(expr_ty), Some(def_ty)) => Type::convert(expr_ty, def_ty).is_ok(),
             _ => true,
         };
-        if checked && let Err(err) = Analysis::convert_types(default.span(), &v.get_type(), ty) {
+        if !checked {
+            // `CheckExprTypes` reported that the types do not convert
+            return ControlFlow::Continue(None);
+        }
+        if let Err(err) = Analysis::convert_types(default.span(), &v.get_type(), ty) {
             err.emit();
             return ControlFlow::Break(());
         }
-        ControlFlow::Continue(v.convert(ty))
+        match Analysis::convert_value_to_type(default.span(), v, ty) {
+            Ok(v) => ControlFlow::Continue(Some(v)),
+            Err(err) => {
+                err.emit();
+                ControlFlow::Break(())
+            }
+        }
     }
 
     /// Computes a format for the values of a type, reporting an invalid format

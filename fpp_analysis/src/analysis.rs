@@ -122,6 +122,11 @@ pub struct Analysis {
     /// The mapping from template expansion specifier nodes to their expansions,
     /// in the order the expansions are entered
     pub template_expansion_map: IndexMap<fpp_core::Node, TemplateExpansion>,
+    /// The template expansion specifiers whose members
+    /// [`crate::transform::ExpandTemplates`] generated, as opposed to members
+    /// written in the source (`expand T { ... }`). A symbol of the reference
+    /// holds the node of its definition before the expansion.
+    pub generated_expansions: HashSet<fpp_core::Node>,
     /// The set of symbols defined with a dictionary specifier
     pub dictionary_symbol_set: HashSet<Symbol>,
     /// The mapping from system symbols to systems
@@ -190,6 +195,7 @@ impl Analysis {
             template_expansion: None,
             template_expansion_id: None,
             template_expansion_map: Default::default(),
+            generated_expansions: Default::default(),
             dictionary_symbol_set: Default::default(),
             system_map: Default::default(),
             unknown_type: None,

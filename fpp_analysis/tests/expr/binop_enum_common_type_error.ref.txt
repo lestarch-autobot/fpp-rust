@@ -1,5 +1,5 @@
- --> [ local path prefix ]/expr/binop_enum_common_type_error.fpp:5:15
+ --> [ local path prefix ]/expr/binop_enum_common_type_error.fpp:6:15
   |
-5 | constant d = [c, "a"]
-  |               ^ cannot compute common type of Integer and string
+6 | constant d = [c, "a"]
+  |               ^ cannot compute common type of enum E and string
 

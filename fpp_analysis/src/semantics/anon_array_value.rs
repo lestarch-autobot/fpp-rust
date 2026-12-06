@@ -119,8 +119,11 @@ impl AnonArrayValue {
             )),
             None => {
                 if ArrayType::sizes_match(Some(self.len()), *size) {
+                    // `convertElements` of the reference converts to the
+                    // underlying type of the element type
+                    let elt_type = crate::semantics::Type::underlying_type(elt_type);
                     Some(AnonArrayValue {
-                        elements: self.try_map_elements(|e| e.convert(elt_type))?,
+                        elements: self.try_map_elements(|e| e.convert(&elt_type))?,
                         scalar: None,
                     })
                 } else {
