@@ -10,19 +10,12 @@
 //! use a separate shortcuts module for that.
 
 use std::mem;
+use std::ops::Range;
 
 use crate::{
     LexedStr, Step,
     SyntaxKind::{self, *},
 };
-
-#[derive(Debug)]
-pub(crate) enum TriviaRegion {
-    Keep(SyntaxKind),
-    Replace(usize, SyntaxKind),
-    RemoveAfter(usize, SyntaxKind),
-    Remove(usize),
-}
 
 #[derive(Debug)]
 pub enum StrStep<'a> {
@@ -32,94 +25,20 @@ pub enum StrStep<'a> {
 }
 
 impl LexedStr<'_> {
-    /// Eat newlines, comments and whitespace given a starting token index.
-    /// Return the token index of the next other token.
-    ///
-    /// This mirrors the Scala lexer's `eatNewlines`, which stops at an
-    /// annotation, at a line continuation and at a form feed.
-    fn eat_newlines(&self, i: usize) -> usize {
-        for ii in i..self.len() {
-            match self.kind(ii) {
-                // A line continuation and a form feed are lexed as whitespace
-                WHITESPACE if self.text(ii).starts_with(['\\', '\x0c']) => return ii,
-                EOL | COMMENT | WHITESPACE => (),
-                _ => return ii,
-            }
-        }
-
-        self.len()
-    }
-
-    /// Compute the trivia region at a point 'i': how the raw tokens starting
-    /// there map to parser tokens.
-    ///
-    /// The rules are those of the Scala lexer:
-    ///   * A newline or a comment, with the newlines, comments and whitespace
-    ///     after it up to a line continuation, is one end-of-line token, which
-    ///     is dropped before `)`, `]` or `}`.
-    ///   * An annotation and the symbols `*`, `/`, `-`, `->`, `+`, `=`, `;`,
-    ///     `:`, `,`, `(`, `{` and `[` absorb the newlines after them, up to a
-    ///     line continuation.
-    ///   * Whitespace and characters that cannot begin a token are skipped.
-    pub(crate) fn as_trivia(&self, i: usize) -> TriviaRegion {
-        assert!(i < self.len(), "{} < {}", i, self.len());
-
-        let mut skip = 0;
-        while skip + i < self.len() {
-            match self.kind(i + skip) {
-                // A character that cannot begin a token is reported by the
-                // lexer and skipped like whitespace.
-                WHITESPACE | UNKNOWN => {
-                    skip += 1;
-                }
-                EOL | COMMENT => {
-                    let after = self.eat_newlines(i + skip + 1);
-                    let next = if after < self.len() {
-                        self.kind(after)
-                    } else {
-                        EOF
-                    };
-                    return match next {
-                        RIGHT_PAREN | RIGHT_CURLY | RIGHT_SQUARE => {
-                            // Newlines before these closing tokens are dropped
-                            TriviaRegion::Remove(after - i)
-                        }
-                        _ => {
-                            // This is actually a newline delimiter
-                            TriviaRegion::Replace(after - i, EOL)
-                        }
-                    };
-                }
-
-                // Tokens that eat newlines after them.
-                k @ (PRE_ANNOTATION | POST_ANNOTATION | STAR | SLASH | MINUS | RIGHT_ARROW
-                | PLUS | EQUALS | SEMI | COMMA | COLON | LEFT_PAREN | LEFT_CURLY
-                | LEFT_SQUARE) => {
-                    if skip > 0 {
-                        return TriviaRegion::Remove(skip);
-                    }
-
-                    let after = self.eat_newlines(i + 1);
-                    return TriviaRegion::RemoveAfter(after - i - 1, k);
-                }
-
-                k if skip == 0 => return TriviaRegion::Keep(k),
-                _ => return TriviaRegion::Remove(skip),
-            }
-        }
-
-        assert!(skip > 0);
-        TriviaRegion::Remove(skip)
-    }
-
     /// NB: only valid to call with Output from Reparser/TopLevelEntry.
-    pub fn intersperse_trivia(
+    ///
+    /// `tokens` says which tokens of the text each token of `output` is, as
+    /// a range of indices: the tokens between two ranges are trivia.
+    pub(crate) fn intersperse_trivia(
         &self,
         output: &crate::Output,
+        tokens: &[Range<usize>],
         sink: &mut dyn FnMut(StrStep<'_>),
     ) -> bool {
         let mut builder = Builder {
             lexed: self,
+            tokens,
+            next: 0,
             pos: 0,
             state: State::PendingEnter,
             sink,
@@ -127,10 +46,7 @@ impl LexedStr<'_> {
 
         for event in output.iter() {
             match event {
-                Step::Token {
-                    kind,
-                    n_input_tokens: n_raw_tokens,
-                } => builder.token(kind, n_raw_tokens),
+                Step::Token { kind, .. } => builder.token(kind),
                 Step::Enter { kind } => builder.enter(kind),
                 Step::Exit => builder.exit(),
                 Step::Cut => {
@@ -155,6 +71,11 @@ impl LexedStr<'_> {
 
 struct Builder<'a, 'b> {
     lexed: &'a LexedStr<'a>,
+    /// The tokens of the text that each token of the grammar is
+    tokens: &'a [Range<usize>],
+    /// The index in `tokens` of the next token of the grammar
+    next: usize,
+    /// The index of the next token of the text
     pos: usize,
     state: State,
     sink: &'b mut dyn FnMut(StrStep<'_>),
@@ -167,46 +88,41 @@ enum State {
 }
 
 impl Builder<'_, '_> {
-    fn token(&mut self, kind: SyntaxKind, n_tokens: u8) {
+    /// How many tokens of the text lie before the next token of the grammar
+    fn trivia(&self) -> usize {
+        let next = self
+            .tokens
+            .get(self.next)
+            .map_or(self.lexed.len(), |token| token.start);
+        next.saturating_sub(self.pos)
+    }
+
+    /// Emit the next `n` tokens of the text as they were lexed
+    fn raw_tokens(&mut self, n: usize) {
+        for _ in 0..n {
+            let kind = self.lexed.kind(self.pos);
+            self.do_token(kind, 1);
+        }
+    }
+
+    fn token(&mut self, kind: SyntaxKind) {
         match mem::replace(&mut self.state, State::Normal) {
             State::PendingEnter => unreachable!(),
             State::PendingExit => (self.sink)(StrStep::Exit),
             State::Normal => (),
         }
 
-        let t = self.lexed.as_trivia(self.pos);
-
-        match t {
-            TriviaRegion::Keep(t_kind) => {
-                assert_eq!(kind, t_kind);
-                self.do_token(kind, n_tokens as usize);
-            }
-            TriviaRegion::Replace(n, t_kind) => {
-                assert_eq!(kind, t_kind);
-                assert_eq!(n_tokens, 1);
-                for _ in 0..n {
-                    let kind = self.lexed.kind(self.pos);
-                    self.do_token(kind, 1);
-                }
-            }
-            TriviaRegion::RemoveAfter(n, t_kind) => {
-                assert_eq!(kind, t_kind);
-                assert_eq!(n_tokens, 1);
-                self.do_token(kind, 1);
-
-                for _ in 0..n {
-                    let kind = self.lexed.kind(self.pos);
-                    self.do_token(kind, 1);
-                }
-            }
-            TriviaRegion::Remove(n) => {
-                for _ in 0..n {
-                    self.do_token(self.lexed.kind(self.pos), 1);
-                }
-
-                self.token(kind, n_tokens);
-            }
+        self.raw_tokens(self.trivia());
+        let Some(token) = self.tokens.get(self.next) else {
+            return;
+        };
+        self.next += 1;
+        // An end of line is a run of newlines, comments and whitespace; any
+        // other token is itself and what it absorbs
+        if kind != EOL {
+            self.do_token(kind, 1);
         }
+        self.raw_tokens(token.end.saturating_sub(self.pos));
     }
 
     fn enter(&mut self, kind: SyntaxKind) {
@@ -243,32 +159,15 @@ impl Builder<'_, '_> {
     }
 
     fn eat_trivias(&mut self) {
-        if self.pos >= self.lexed.len() {
-            return;
-        }
-
-        if let TriviaRegion::Remove(n) = self.lexed.as_trivia(self.pos) {
-            for _ in 0..n {
-                let kind = self.lexed.kind(self.pos);
-                self.do_token(kind, 1);
-            }
-        }
+        self.raw_tokens(self.trivia());
     }
 
     fn eat_whitespace_outer(&mut self) {
-        if self.pos >= self.lexed.len() {
-            return;
-        }
-
-        if let TriviaRegion::Remove(n) = self.lexed.as_trivia(self.pos) {
-            for _ in 0..n {
-                let kind = self.lexed.kind(self.pos);
-                match kind {
-                    WHITESPACE | COMMENT | UNKNOWN => {
-                        self.do_token(kind, 1);
-                    }
-                    _ => break,
-                }
+        for _ in 0..self.trivia() {
+            let kind = self.lexed.kind(self.pos);
+            match kind {
+                WHITESPACE | COMMENT | UNKNOWN => self.do_token(kind, 1),
+                _ => break,
             }
         }
     }

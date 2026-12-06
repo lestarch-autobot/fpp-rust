@@ -92,6 +92,12 @@ impl<'a> LexedStr<'a> {
         assert!(i <= self.len());
         self.start[i] as usize
     }
+
+    /// The index of the token that starts at the byte `offset`
+    pub(crate) fn token_at(&self, offset: usize) -> usize {
+        self.start[..self.len()].partition_point(|&start| (start as usize) < offset)
+    }
+
     pub fn errors(&self) -> impl Iterator<Item = (usize, &str)> + '_ {
         self.error
             .iter()

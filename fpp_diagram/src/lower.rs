@@ -21,6 +21,8 @@ pub enum LowerError {
     NotFound { kind: DiagramKind, name: String },
     /// The requested connection group does not exist in the topology.
     UnknownConnectionGroup { topology: String, group: String },
+    /// The element has an error that leaves its analysis incomplete.
+    Incomplete { kind: DiagramKind, name: String },
 }
 
 impl std::fmt::Display for LowerError {
@@ -28,6 +30,9 @@ impl std::fmt::Display for LowerError {
         match self {
             LowerError::NotFound { kind, name } => {
                 write!(f, "no {kind:?} named `{name}` found in analysis")
+            }
+            LowerError::Incomplete { kind, name } => {
+                write!(f, "{kind:?} `{name}` has errors: it has no diagram")
             }
             LowerError::UnknownConnectionGroup { topology, group } => {
                 write!(f, "topology `{topology}` has no connection group `{group}`")
@@ -88,7 +93,11 @@ pub fn lower_connection_group(
         name: topology_name.to_string(),
     })?;
 
-    if !topology.connection_map.contains_key(group) {
+    // A group without connections is in the definition only
+    let is_defined = |graphs: &[fpp_ast::SpecDirectConnectionGraph]| {
+        graphs.iter().any(|graph| graph.name.data == group)
+    };
+    if !topology.connection_map.contains_key(group) && !is_defined(&topology.raw_direct_graphs) {
         return Err(LowerError::UnknownConnectionGroup {
             topology: topology.qualified_name.clone(),
             group: group.to_string(),

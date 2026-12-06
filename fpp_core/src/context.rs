@@ -500,6 +500,13 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         self.files.get(file.handle)
     }
 
+    /// The data of `file`, or `None` once the file was garbage collected: a
+    /// holder of a stale handle (the language server, between an edit and the
+    /// next analysis) asks instead of panicking.
+    pub fn file_try_get(&self, file: &SourceFile) -> Option<&SourceFileData> {
+        self.files.try_get(file.handle).map(|data| &**data)
+    }
+
     fn diagnostic_message_get(&self, diagnostic: DiagnosticMessage) -> DiagnosticMessageData {
         DiagnosticMessageData {
             message: diagnostic.message,

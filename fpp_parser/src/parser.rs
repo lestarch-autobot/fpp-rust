@@ -24,7 +24,7 @@ mod no_success;
 mod sequence;
 
 use crate::SyntaxKind;
-use crate::cursor::Cursor;
+use crate::cursor::{Cursor, GrammarToken};
 use crate::token::Token;
 use fpp_ast::*;
 use fpp_core::{BytePos, SourceFile, Span};
@@ -125,16 +125,24 @@ pub enum SyntaxEvent {
     Wrap(SyntaxKind, usize, BytePos, BytePos),
 }
 
+/// What [`parse_syntax`] records of a file
+pub struct Syntax {
+    /// The tokens of the grammar, in the order of the text
+    pub tokens: Vec<GrammarToken>,
+    /// The nodes of the lossless syntax tree among the tokens
+    pub events: Vec<SyntaxEvent>,
+    /// What a production that failed at its first token would have parsed,
+    /// with the offset of that token
+    pub expected: Vec<(BytePos, SyntaxKind)>,
+}
+
 /// Parse `source_file` as [`parse`] does, and record the nodes of its
 /// lossless syntax tree: the tree the developer tools read.
-pub fn parse_syntax<T>(
-    source_file: SourceFile,
-    entry: impl FnOnce(&mut Parser) -> T,
-) -> (Vec<SyntaxEvent>, Vec<(BytePos, SyntaxKind)>) {
+pub fn parse_syntax<T>(source_file: SourceFile, entry: impl FnOnce(&mut Parser) -> T) -> Syntax {
     let content = source_file.read().as_ref().to_string();
     let mut cursor = Cursor::new(source_file, &content, None);
     let has_lexer_errors = cursor.emit_errors();
-    let tokens = cursor.tokens();
+    let (tokens, in_text) = cursor.tokens_in_text();
     let mut parser = Parser {
         tokens: &tokens,
         pos: 0,
@@ -150,20 +158,15 @@ pub fn parse_syntax<T>(
         claimed: None,
     };
     entry(&mut parser);
-    (parser.syntax.take().unwrap_or_default(), parser.expected)
+    Syntax {
+        tokens: in_text,
+        events: parser.syntax.take().unwrap_or_default(),
+        expected: parser.expected,
+    }
 }
 
 /// The deepest nesting of expressions and definitions the parser accepts
 const MAX_NESTING: usize = 256;
-
-/// The most operators in one chain of an expression (`a.b.c`, `1 + 2 + 3`)
-/// of a parse that records the lossless syntax tree. The tree of a chain is
-/// as deep as the chain is long, and the work of the developer tools on a
-/// tree grows with the square of its depth: at this length a chain costs
-/// milliseconds, at 300 times this length minutes. The compiler tools have
-/// no such limit; the reference `fpp-check` overflows its stack below 1,000
-/// operators.
-const MAX_CHAIN: usize = 1024;
 
 /// The state of a parse that goes on after errors
 #[derive(Default)]
@@ -572,17 +575,6 @@ impl<'a> Parser<'a> {
         let result = p(self);
         self.depth -= 1;
         result
-    }
-
-    /// The error of a chain of `operators` operators, if the parse records
-    /// the lossless syntax tree and the chain is longer than [`MAX_CHAIN`]
-    fn chain(&mut self, operators: usize) -> ParseResult<()> {
-        if self.syntax.is_some() && operators > MAX_CHAIN {
-            let mut too_long = self.fail(Message::Text("expression too long"));
-            too_long.error = true;
-            return Err(too_long).commit(self);
-        }
-        Ok(())
     }
 
     /// A parenthesized part of a Scala production, so that it can be

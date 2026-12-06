@@ -697,7 +697,6 @@ impl<'a> Parser<'a> {
                     binops.iter().for_each(fpp_core::Node::number);
                     return Ok(left);
                 };
-                p.chain(binops.len() + 1)?;
                 p.syntax(BINARY_OP, |p| p.accept(p.peek()))?;
                 let right = operand(p).commit(p)?;
                 p.syntax_wrap(EXPR_BINARY, mark, start);
@@ -838,7 +837,6 @@ impl<'a> Parser<'a> {
             // after it parsed all the selectors
             let mut postfixes = vec![];
             loop {
-                p.chain(postfixes.len())?;
                 let selector = p.opt(|p| {
                     alt!(
                         p,

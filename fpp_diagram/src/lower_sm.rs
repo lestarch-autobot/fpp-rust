@@ -14,7 +14,7 @@ use fpp_analysis::semantics::state_machine::transition_graph::{Arc as TgArc, Nod
 use fpp_analysis::semantics::state_machine::{
     State, StateMachine, StateMachineAnalysis, StateMachineSymbol, StateOrChoice,
 };
-use fpp_ast::{DefState, DoExpr, StateMember, TransitionExpr, TransitionOrDo};
+use fpp_ast::{DefState, DoExpr, StateMachineMember, StateMember, TransitionExpr, TransitionOrDo};
 use fpp_core::{Annotated, Span, Spanned};
 
 /// A source-order sort key for a span: `(file, byte offset)`. Ordering diagram
@@ -39,6 +39,12 @@ pub fn lower_state_machine(
         name: name.to_string(),
     })?;
     let sma = &sm.sma;
+    if sma.blocking_error {
+        return Err(LowerError::Incomplete {
+            kind: crate::ir::DiagramKind::StateMachine,
+            name: name.to_string(),
+        });
+    }
 
     let mut nodes = state_and_choice_nodes(sma);
     let mut edges = Vec::new();
@@ -57,13 +63,14 @@ pub fn lower_state_machine(
             internal_transitions: vec![],
             detail: String::new(),
         });
+        let actions = machine_initial_actions(sm.node.members.as_deref(), initial_target, mode);
         edges.push(SmEdge {
             id: "initial".to_string(),
             from: SmNode::INITIAL_ID.to_string(),
             to: node_id(sma, initial_target),
             label: String::new(),
-            actions: vec![],
-            detail: String::new(),
+            detail: transition_detail("", &actions),
+            actions,
             choice_branch: None,
         });
     }
@@ -249,6 +256,32 @@ fn format_internal_transition(st: &fpp_ast::SpecStateTransition, d: &DoExpr) -> 
         s.push_str(&format!(" / {}", actions.join(" ")));
     }
     s
+}
+
+/// The actions of the initial transition of the state machine itself, which
+/// is not an arc of the transition graph: it leaves no state.
+fn machine_initial_actions(
+    members: Option<&[StateMachineMember]>,
+    target: &TgNode,
+    mode: TransitionActionMode,
+) -> Vec<String> {
+    let mut actions: Vec<String> = members
+        .unwrap_or_default()
+        .iter()
+        .find_map(|member| match member {
+            StateMachineMember::SpecInitialTransition(initial) => {
+                Some(actions_of_transition_expr(&initial.transition))
+            }
+            _ => None,
+        })
+        .unwrap_or_default();
+    // Nothing is exited, and the target is a member of the state machine
+    if mode == TransitionActionMode::Flattened
+        && let StateOrChoice::State(StateMachineSymbol::State(def)) = &target.soc
+    {
+        actions.extend(State::get_entry_actions(def).iter().map(|i| i.data.clone()));
+    }
+    actions
 }
 
 /// The source span of a transition-graph arc — the location of the `initial`,
@@ -484,5 +517,5 @@ fn node_id(sma: &StateMachineAnalysis, node: &TgNode) -> String {
 fn find_state_machine<'a>(a: &'a Analysis, name: &str) -> Option<&'a StateMachine> {
     a.state_machine_map
         .values()
-        .find(|sm| !sm.sma.blocking_error && a.get_qualified_name(&sm.get_symbol()) == name)
+        .find(|sm| a.get_qualified_name(&sm.get_symbol()) == name)
 }
