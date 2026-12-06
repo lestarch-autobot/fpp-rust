@@ -457,10 +457,7 @@ fn value_display() {
         assert_eq!(array_value().to_string(), "[ 0: I32, 0: I32, 0: I32 ]: A");
         assert_eq!(anon_struct_value().to_string(), "{ a = 0: U32, b = \"\" }");
         assert_eq!(
-            Value::AnonStruct(AnonStructValue {
-                members: IndexMap::new()
-            })
-            .to_string(),
+            Value::AnonStruct(AnonStructValue::from(IndexMap::new())).to_string(),
             "{ }"
         );
         assert_eq!(struct_value().to_string(), "{ a = 0: U32, b = \"\" }: S");

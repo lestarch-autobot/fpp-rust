@@ -122,9 +122,9 @@ impl Type {
                     members.push((name.clone(), ty.default_value()?))
                 }
 
-                Some(Value::AnonStruct(AnonStructValue {
-                    members: IndexMap::from_iter(members),
-                }))
+                Some(Value::AnonStruct(AnonStructValue::from(
+                    IndexMap::from_iter(members),
+                )))
             }
         }
     }

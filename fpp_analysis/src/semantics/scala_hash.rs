@@ -532,7 +532,7 @@ impl Analysis {
 
     /// The hash of a `Value.AnonStruct`
     fn anon_struct_value_hash(&self, value: &AnonStructValue) -> i32 {
-        let members = name_map(&value.members, |member| self.value_hash(member));
+        let members = name_map(value.members.iter(), |member| self.value_hash(member));
         product_hash("AnonStruct", &[members])
     }
 

@@ -260,9 +260,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         );
         a.assign_value(
             node.node_id,
-            Value::AnonStruct(AnonStructValue {
-                members: value_members,
-            }),
+            Value::AnonStruct(AnonStructValue::from(value_members)),
         );
         ControlFlow::Continue(())
     }

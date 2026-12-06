@@ -875,3 +875,42 @@ fn alias_string_size_crash_paths_keep_a_located_diagnostic() {
         );
     }
 }
+
+/// The default value of a struct type holds the default values of its member
+/// types. They are shared, as the objects of the reference are: a chain of
+/// struct types that each have two members of the previous one is one map of
+/// members per type, not a tree of 2^n values (fifth review of unit S,
+/// finding 5, input `perf_dag`).
+#[test]
+fn nested_struct_defaults_are_shared() {
+    const LENGTH: usize = 64;
+    let mut src = String::from("struct S0 { a: U32 }\n");
+    for i in 1..=LENGTH {
+        let member = format!("S{}", i - 1);
+        src.push_str(&format!(
+            "struct S{i} {{ a: {member}, b: {member}, c: [2] {member} }}\n"
+        ));
+    }
+    src.push_str(&format!("array A = [3] S{LENGTH}\n"));
+    let start = std::time::Instant::now();
+    with_analysis(&src, |a| {
+        let mut nested = 0;
+        for ty in a.type_map.values() {
+            let Some(Value::Struct(value)) = ty.default_value() else {
+                continue;
+            };
+            let members = &value.anon_struct.members;
+            if let (Some(Value::Struct(first)), Some(Value::Struct(second))) =
+                (members.get("a"), members.get("b"))
+            {
+                assert!(std::sync::Arc::ptr_eq(
+                    &first.anon_struct.members,
+                    &second.anon_struct.members
+                ));
+                nested += 1;
+            }
+        }
+        assert!(nested >= LENGTH - 1);
+    });
+    assert!(start.elapsed() < std::time::Duration::from_secs(30));
+}

@@ -523,13 +523,18 @@ Open:
   is defined in another file and was read before and after its definition
   was finalized; `fpp-to-cpp` then writes the member `size_of_<name>` twice
   (`fpp-to-cpp/rev5s_cism658_*`).
-- **The default value of a struct type is a tree, not a shared graph**
-  (open, unit B: `fpp_analysis/src/semantics/types.rs` `Type::default_value`
-  and the `AnonStructValue` of `value.rs`). A chain of 24 struct types, each
-  with two members of the previous one, is valid and needs 2^24 member
-  values: `fpp-check` aborts for lack of memory where the reference takes
-  4 s and 139 MB (input `adv/perf_dag/valid.fpp` of the fifth review of unit
-  S). Array defaults already share their element (`AnonArrayValue::repeated`).
+- **The default value of a struct type shares the values of its members**
+  (fixed, unit B). A chain of 24 struct types, each with two members of the
+  previous one, is valid; as a tree its default value has 2^24 member
+  values, and `fpp-check` aborted near 2.9 GB where the reference needs
+  139 MB (input `adv/perf_dag/valid.fpp` of the fifth review of unit S).
+  `AnonStructValue` now holds its members behind an `Arc`, as array defaults
+  share their element (`AnonArrayValue::repeated`), and the value comparison
+  of `fpp-to-cpp` takes one object as equal to itself, as the `equals` of a
+  Scala case class does. Tests: `fpp/tests/default_value_memory.rs` (a chain
+  of 40 under an address space of 256 MB, on Linux),
+  `nested_struct_defaults_are_shared` of `fpp_analysis/tests/semantics.rs`,
+  and `fpp-check/r5_perf_dag`, `fpp-to-cpp/r5_perf_dag`.
 - **Node identifiers of an input with a syntax error are not compared**
   (waiver). The two parsers do not abandon a failed parse at the same point,
   so the number of identifiers allocated before the error differs (on the

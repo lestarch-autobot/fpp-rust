@@ -442,7 +442,7 @@ impl Value {
                 for (name, member_type) in &anon_struct.members {
                     members.insert(name.clone(), self.convert(member_type)?);
                 }
-                Some(AnonStructValue { members })
+                Some(AnonStructValue::from(members))
             } else {
                 None
             }
@@ -614,7 +614,20 @@ impl EnumConstantValue {
 #[derive(Debug, Clone)]
 pub struct AnonStructValue {
     /// The members, in insertion order
-    pub members: IndexMap<String, Value>,
+    ///
+    /// Shared, as the values of the reference are: the default value of a
+    /// struct type holds the default values of its member types, so a chain
+    /// of struct types that each have two members of the previous one is a
+    /// graph of as many maps as there are types, and not a tree of 2^n.
+    pub members: Arc<IndexMap<String, Value>>,
+}
+
+impl From<IndexMap<String, Value>> for AnonStructValue {
+    fn from(members: IndexMap<String, Value>) -> AnonStructValue {
+        AnonStructValue {
+            members: Arc::new(members),
+        }
+    }
 }
 
 impl AnonStructValue {
@@ -633,7 +646,7 @@ impl AnonStructValue {
             };
             members.insert(m.clone(), v);
         }
-        Some(AnonStructValue { members })
+        Some(AnonStructValue::from(members))
     }
 
     /// Convert this value to a struct type
@@ -646,13 +659,12 @@ impl AnonStructValue {
 
     /// Truncates each member
     fn truncate(&self) -> AnonStructValue {
-        AnonStructValue {
-            members: self
-                .members
+        AnonStructValue::from(
+            self.members
                 .iter()
                 .map(|(m, v)| (m.clone(), v.truncate()))
-                .collect(),
-        }
+                .collect::<IndexMap<_, _>>(),
+        )
     }
 }
 

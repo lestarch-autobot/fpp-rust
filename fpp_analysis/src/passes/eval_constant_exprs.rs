@@ -625,9 +625,7 @@ impl<'ast> EvalConstantExprs<'ast> {
                 None => return ControlFlow::Continue(()),
             }
         }
-        let v = Value::AnonStruct(AnonStructValue {
-            members: member_values,
-        });
+        let v = Value::AnonStruct(AnonStructValue::from(member_values));
         a.assign_value(node.node_id, v);
         ControlFlow::Continue(())
     }
