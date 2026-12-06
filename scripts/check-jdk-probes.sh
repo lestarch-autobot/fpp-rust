@@ -57,3 +57,22 @@ for seed in ${FPP_PROBE_SEEDS:-2 3 4 5}; do
   "$probes/collate-cases.py" "$seed" "${FPP_PROBE_COLLATIONS:-200000}" > "$out/collate-$seed.cases"
   compare "collate-$seed" "$out/collate-$seed.cases" CollateProbe collate
 done
+
+# Files.createDirectories, which fpp_layout_writer/src/java_files.rs follows:
+# the recorded answers, which the unit tests of that crate replay, are those
+# of the runtime (run as a user that permissions apply to, not as root)
+files=fpp_layout_writer/tests/files-probe
+if test -d target/files-probe; then chmod -R u+rwx target/files-probe; fi
+rm -rf target/files-probe
+mkdir -p target/files-probe
+(cd fpp_layout_writer && "$java" -cp "../$out" FilesProbe ../target/files-probe \
+  < tests/files-probe/cases.txt > "../$out/files.txt")
+if test "$1" = --update; then
+  cp "$out/files.txt" "$files/expected.txt"
+elif ! cmp -s "$out/files.txt" "$files/expected.txt"; then
+  echo "$files/expected.txt differs from what the probe records" >&2
+  diff "$out/files.txt" "$files/expected.txt" | head -20 >&2
+  exit 1
+fi
+echo "files: $(grep -c '^case ' "$files/expected.txt") cases recorded as the Java runtime answers"
+cargo test --quiet --release -p fpp_layout_writer java_files

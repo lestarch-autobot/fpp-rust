@@ -280,8 +280,9 @@ libraries behind the Scala writer, not just the encoder:
   CHAMP `HashSet` and of `Set1`..`Set4` (used where the reference builds a
   small set or map directly); `json_hash` ports the Circe `Json` hash codes.
   Their unit tests hold values computed with the reference jar.
-- `fpp_layout_writer::java_files` ports the behavior of
-  `java.nio.file.Files.createDirectories` and `java.io.File.listFiles` that
+- `fpp_layout_writer::java_files` reproduces the observed behavior of
+  `java.nio.file.Files.createDirectories` and `java.io.File.listFiles` (API
+  documentation and `scripts/jdk-probe/FilesProbe.java`, no source) that
   decides what `fpp-to-layout` creates and which uncaught exception the
   reference ends with (`ToolError::UncaughtException`: the first line of the
   report of the JVM, without the stack trace).

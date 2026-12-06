@@ -93,3 +93,24 @@ BIG_EDGES = [0, 1, -1, 2**31 - 1, 2**31, -(2**31), -(2**31) - 1, 2**32 - 1, 2**6
 for name in ("bigint", "biginteger"):
     for value in BIG_EDGES + [random.randint(-(2**150), 2**150) for _ in range(8)]:
         print(name, value)
+
+# BigInteger.hashCode is not specified: fpp_scala follows what the runtime
+# answers on these (docs/PROVENANCE.md). Around every power of 2^32, where a
+# digit of the magnitude begins; one digit set; the powers of ten; and random
+# integers of every length up to 40 digits of 32 bits.
+for name in ("bigint", "biginteger"):
+    for words in range(1, 13):
+        for delta in (-2, -1, 0, 1, 2):
+            for sign in (1, -1):
+                print(name, sign * (2 ** (32 * words) + delta))
+                print(name, sign * (2 ** (32 * words - 1) + delta))
+    for bit in range(0, 200, 7):
+        print(name, 2**bit)
+        print(name, -(2**bit) * 0xFFFFFFFF)
+    for power in range(1, 80, 3):
+        print(name, 10**power)
+        print(name, -(10**power) + 1)
+    for _ in range(1500):
+        bits = random.randint(1, 32 * random.randint(1, 40))
+        value = random.getrandbits(bits)
+        print(name, -value if random.random() < 0.5 else value)

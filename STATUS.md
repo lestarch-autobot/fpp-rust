@@ -173,9 +173,10 @@ Notes on the numbers:
     stack trace that follow in the reference name JVM internals and line
     numbers of the Scala sources and are not reproduced (program decision),
     so the standard error of these cases differs after its first line. The
-    cases (`fpp_layout_writer/src/java_files.rs` ports the parts of
-    `java.nio.file.Files.createDirectories` and `java.io.File` that decide
-    them):
+    cases (`fpp_layout_writer/src/java_files.rs` does what a running Java
+    runtime is seen to do in `java.nio.file.Files.createDirectories` and
+    `java.io.File`, which decide them; `scripts/jdk-probe/FilesProbe.java`
+    records it):
     - an existing layout directory cannot be listed
       (`java.lang.NullPointerException`: `File.listFiles` returns null);
     - a regular file or a dangling symbolic link has the name of a layout

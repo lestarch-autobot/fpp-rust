@@ -1,0 +1,130 @@
+# Cases of scripts/jdk-probe/FilesProbe.java (the format is described there).
+# The path: how the parts are joined
+| a
+| a b
+| a b c
+| a/ b
+| a// b//c//
+| a _ b
+| a b _
+| a/. b
+| a ./b
+| a /b
+| a //b/
+| a . b
+| a .. b
+| a/../b c
+| a/./b/. c
+| a/b/.. c
+| a/b/../.. c
+| a/b/../../.. c
+| . a
+| ./ a
+| ./. a
+| _ a
+| / a
+| .
+| ..
+| ../x
+| a/..
+| a/../..
+| a/b/../../../y
+# Directories that exist, wholly or in part
+d a | a
+d a | a b
+d a/b | a b
+d a/b | a b/c/d
+d a/b/c | a b
+d a/b; f a/b/keep | a b
+d a | a/../a b
+d a | a/. b
+d a | a/b/.. c
+d a | a/b/../c d
+| a/b/../c d
+d a/b | a/b/../c d
+d a | a/x/../../b c
+| x/../y z
+| x/y/../../z w
+d x | x/y/../../z w
+# A file in the way
+f a | a
+f a | a b
+f a | a b/c
+d a; f a/b | a b
+d a; f a/b | a b/c
+d a; f a/b | a b/c/d
+f a | a/. b
+f a | a/.. b
+f a | a/../c b
+f a | a/b/.. c
+f a | a/b/../c d
+d a; f a/b | a/b/../c d
+d a; f a/b | a/b/. d
+d a; f a/b | a b/.
+d a; f a/b | a b/..
+d a; f a/b | a b/../c
+# Symbolic links
+d t; l t a | a
+d t; l t a | a b
+d t; l t a | a b/c
+d t; l t a | a/. b
+d t; l t a | a/b/.. c
+d t/u; l t/u a | a ../v
+d t/u; l t/u a | a/../v w
+l missing a | a
+l missing a | a b
+l missing a | a b/c
+l missing a | a/. b
+l missing a | a/b/.. c
+d a; l missing a/b | a b
+d a; l missing a/b | a b/c
+f t; l t a | a
+f t; l t a | a b
+f t; l t a | a b/c
+l a a | a
+l a a | a b
+l b a; l a b | a c
+d t; l t s; l s a | a b
+d t; l ../t t/back | t back/x
+d t; l ../t t/back | t back/back/back/x
+d t; l . a | a a/a/b
+l . a | a
+l .. a | a x
+l / a | a
+d t; l t a | a b/../../c
+# Permissions
+d a; m r-xr-xr-x a | a b
+d a; m r-xr-xr-x a | a b/c
+d a; m r-xr-xr-x a | a
+d a/b; m r-xr-xr-x a | a b
+d a/b; m r-xr-xr-x a | a b/c
+d a/b; m r-xr-xr-x a | a b/c/d
+d a/b; m --------- a | a b
+d a/b; m --------- a | a b/c
+d a/b; m --------- a | a
+d a/b; m --------- a | a c
+d a/b; m rw-r--r-- a | a b
+d a/b; m rw-r--r-- a | a b/c
+d a/b; m rw-r--r-- a | a c
+d a/b; m -wx-wx-wx a | a b/c
+d a/b; m -wx-wx-wx a | a c/d
+d a/b; m --------- a/b | a b
+d a/b; m --------- a/b | a b/c
+d a/b; m r-xr-xr-x a/b | a b/c/d
+f a; m --------- a | a b
+d a; f a/b; m --------- a | a b
+d a; f a/b; m --------- a | a b/c
+d t; l t a; m r-xr-xr-x t | a b
+d t; l t a; m --------- t | a b
+d t; l t a; m --------- t | a
+d a; l missing a/b; m --------- a | a b
+d a; l missing a/b; m r-xr-xr-x a | a b
+d a; l missing a/b; m r-xr-xr-x a | a b/c
+# Names
+| a .hidden/...
+| a ...
+| a ..b/c..
+| a -
+| a LONG
+| LONG/a b
+d a | a b/LONG/c

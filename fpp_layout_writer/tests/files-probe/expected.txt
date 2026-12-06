@@ -1,0 +1,604 @@
+case | a
+  path /a
+  result ok
+  d a
+case | a b
+  path /a/b
+  result ok
+  d a
+  d a/b
+case | a b c
+  path /a/b/c
+  result ok
+  d a
+  d a/b
+  d a/b/c
+case | a/ b
+  path /a/b
+  result ok
+  d a
+  d a/b
+case | a// b//c//
+  path /a/b/c
+  result ok
+  d a
+  d a/b
+  d a/b/c
+case | a _ b
+  path /a/b
+  result ok
+  d a
+  d a/b
+case | a b _
+  path /a/b
+  result ok
+  d a
+  d a/b
+case | a/. b
+  path /a/./b
+  result ok
+  d a
+  d a/b
+case | a ./b
+  path /a/./b
+  result ok
+  d a
+  d a/b
+case | a /b
+  path /a/b
+  result ok
+  d a
+  d a/b
+case | a //b/
+  path /a/b
+  result ok
+  d a
+  d a/b
+case | a . b
+  path /a/./b
+  result ok
+  d a
+  d a/b
+case | a .. b
+  path /a/../b
+  result ok
+  d b
+case | a/../b c
+  path /a/../b/c
+  result ok
+  d b
+  d b/c
+case | a/./b/. c
+  path /a/./b/./c
+  result ok
+  d a
+  d a/b
+  d a/b/c
+case | a/b/.. c
+  path /a/b/../c
+  result ok
+  d a
+  d a/c
+case | a/b/../.. c
+  path /a/b/../../c
+  result ok
+  d c
+case | a/b/../../.. c
+  path /a/b/../../../c
+  result ok
+case | . a
+  path /./a
+  result ok
+  d a
+case | ./ a
+  path /./a
+  result ok
+  d a
+case | ./. a
+  path /././a
+  result ok
+  d a
+case | _ a
+  path /a
+  result ok
+  d a
+case | / a
+  path /a
+  result ok
+  d a
+case | .
+  path /.
+  result ok
+case | ..
+  path /..
+  result ok
+case | ../x
+  path /../x
+  result ok
+case | a/..
+  path /a/..
+  result ok
+case | a/../..
+  path /a/../..
+  result ok
+case | a/b/../../../y
+  path /a/b/../../../y
+  result ok
+case d a | a
+  path /a
+  result ok
+  d a
+case d a | a b
+  path /a/b
+  result ok
+  d a
+  d a/b
+case d a/b | a b
+  path /a/b
+  result ok
+  d a
+  d a/b
+case d a/b | a b/c/d
+  path /a/b/c/d
+  result ok
+  d a
+  d a/b
+  d a/b/c
+  d a/b/c/d
+case d a/b/c | a b
+  path /a/b
+  result ok
+  d a
+  d a/b
+  d a/b/c
+case d a/b; f a/b/keep | a b
+  path /a/b
+  result ok
+  d a
+  d a/b
+  f a/b/keep
+case d a | a/../a b
+  path /a/../a/b
+  result ok
+  d a
+  d a/b
+case d a | a/. b
+  path /a/./b
+  result ok
+  d a
+  d a/b
+case d a | a/b/.. c
+  path /a/b/../c
+  result ok
+  d a
+  d a/c
+case d a | a/b/../c d
+  path /a/b/../c/d
+  result ok
+  d a
+  d a/c
+  d a/c/d
+case | a/b/../c d
+  path /a/b/../c/d
+  result ok
+  d a
+  d a/c
+  d a/c/d
+case d a/b | a/b/../c d
+  path /a/b/../c/d
+  result ok
+  d a
+  d a/b
+  d a/c
+  d a/c/d
+case d a | a/x/../../b c
+  path /a/x/../../b/c
+  result ok
+  d a
+  d b
+  d b/c
+case | x/../y z
+  path /x/../y/z
+  result ok
+  d y
+  d y/z
+case | x/y/../../z w
+  path /x/y/../../z/w
+  result ok
+  d z
+  d z/w
+case d x | x/y/../../z w
+  path /x/y/../../z/w
+  result ok
+  d x
+  d z
+  d z/w
+case f a | a
+  path /a
+  result java.nio.file.FileAlreadyExistsException: ../target/files-probe/c45/a
+  f a
+case f a | a b
+  path /a/b
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c46/a/b: Not a directory
+  f a
+case f a | a b/c
+  path /a/b/c
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c47/a/b: Not a directory
+  f a
+case d a; f a/b | a b
+  path /a/b
+  result java.nio.file.FileAlreadyExistsException: ../target/files-probe/c48/a/b
+  d a
+  f a/b
+case d a; f a/b | a b/c
+  path /a/b/c
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c49/a/b/c: Not a directory
+  d a
+  f a/b
+case d a; f a/b | a b/c/d
+  path /a/b/c/d
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c50/a/b/c: Not a directory
+  d a
+  f a/b
+case f a | a/. b
+  path /a/./b
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c51/a/b: Not a directory
+  f a
+case f a | a/.. b
+  path /a/../b
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c52/a/..: Not a directory
+  f a
+case f a | a/../c b
+  path /a/../c/b
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c53/a/..: Not a directory
+  f a
+case f a | a/b/.. c
+  path /a/b/../c
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c54/a/c: Not a directory
+  f a
+case f a | a/b/../c d
+  path /a/b/../c/d
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c55/a/c: Not a directory
+  f a
+case d a; f a/b | a/b/../c d
+  path /a/b/../c/d
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c56/a/b/..: Not a directory
+  d a
+  f a/b
+case d a; f a/b | a/b/. d
+  path /a/b/./d
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c57/a/b/d: Not a directory
+  d a
+  f a/b
+case d a; f a/b | a b/.
+  path /a/b/.
+  result java.nio.file.FileAlreadyExistsException: $PWD/../target/files-probe/c58/a/b
+  d a
+  f a/b
+case d a; f a/b | a b/..
+  path /a/b/..
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c59/a/b/..: Not a directory
+  d a
+  f a/b
+case d a; f a/b | a b/../c
+  path /a/b/../c
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c60/a/b/..: Not a directory
+  d a
+  f a/b
+case d t; l t a | a
+  path /a
+  result ok
+  l a -> t
+  d t
+case d t; l t a | a b
+  path /a/b
+  result ok
+  l a -> t
+  d t
+  d t/b
+case d t; l t a | a b/c
+  path /a/b/c
+  result ok
+  l a -> t
+  d t
+  d t/b
+  d t/b/c
+case d t; l t a | a/. b
+  path /a/./b
+  result ok
+  l a -> t
+  d t
+  d t/b
+case d t; l t a | a/b/.. c
+  path /a/b/../c
+  result ok
+  l a -> t
+  d t
+  d t/c
+case d t/u; l t/u a | a ../v
+  path /a/../v
+  result ok
+  l a -> t/u
+  d t
+  d t/u
+  d t/v
+case d t/u; l t/u a | a/../v w
+  path /a/../v/w
+  result ok
+  l a -> t/u
+  d t
+  d t/u
+  d t/v
+  d t/v/w
+case l missing a | a
+  path /a
+  result java.nio.file.FileAlreadyExistsException: ../target/files-probe/c68/a
+  l a -> missing
+case l missing a | a b
+  path /a/b
+  result java.nio.file.FileAlreadyExistsException: $PWD/../target/files-probe/c69/a
+  l a -> missing
+case l missing a | a b/c
+  path /a/b/c
+  result java.nio.file.FileAlreadyExistsException: $PWD/../target/files-probe/c70/a
+  l a -> missing
+case l missing a | a/. b
+  path /a/./b
+  result java.nio.file.FileAlreadyExistsException: $PWD/../target/files-probe/c71/a
+  l a -> missing
+case l missing a | a/b/.. c
+  path /a/b/../c
+  result java.nio.file.FileAlreadyExistsException: $PWD/../target/files-probe/c72/a
+  l a -> missing
+case d a; l missing a/b | a b
+  path /a/b
+  result java.nio.file.FileAlreadyExistsException: ../target/files-probe/c73/a/b
+  d a
+  l a/b -> missing
+case d a; l missing a/b | a b/c
+  path /a/b/c
+  result java.nio.file.FileAlreadyExistsException: $PWD/../target/files-probe/c74/a/b
+  d a
+  l a/b -> missing
+case f t; l t a | a
+  path /a
+  result java.nio.file.FileAlreadyExistsException: ../target/files-probe/c75/a
+  l a -> t
+  f t
+case f t; l t a | a b
+  path /a/b
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c76/a/b: Not a directory
+  l a -> t
+  f t
+case f t; l t a | a b/c
+  path /a/b/c
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c77/a/b: Not a directory
+  l a -> t
+  f t
+case l a a | a
+  path /a
+  result java.nio.file.FileAlreadyExistsException: ../target/files-probe/c78/a
+  l a -> a
+case l a a | a b
+  path /a/b
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c79/a: Too many levels of symbolic links or unable to access attributes of symbolic link
+  l a -> a
+case l b a; l a b | a c
+  path /a/c
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c80/a: Too many levels of symbolic links or unable to access attributes of symbolic link
+  l a -> b
+  l b -> a
+case d t; l t s; l s a | a b
+  path /a/b
+  result ok
+  l a -> s
+  l s -> t
+  d t
+  d t/b
+case d t; l ../t t/back | t back/x
+  path /t/back/x
+  result ok
+  d t
+  l t/back -> ../t
+  d t/x
+case d t; l ../t t/back | t back/back/back/x
+  path /t/back/back/back/x
+  result ok
+  d t
+  l t/back -> ../t
+  d t/x
+case d t; l . a | a a/a/b
+  path /a/a/a/b
+  result ok
+  l a -> .
+  d b
+  d t
+case l . a | a
+  path /a
+  result ok
+  l a -> .
+case l .. a | a x
+  path /a/x
+  result ok
+  l a -> ..
+case l / a | a
+  path /a
+  result ok
+  l a -> /
+case d t; l t a | a b/../../c
+  path /a/b/../../c
+  result ok
+  l a -> t
+  d c
+  d t
+case d a; m r-xr-xr-x a | a b
+  path /a/b
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c89/a/b
+  d a
+case d a; m r-xr-xr-x a | a b/c
+  path /a/b/c
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c90/a/b
+  d a
+case d a; m r-xr-xr-x a | a
+  path /a
+  result ok
+  d a
+case d a/b; m r-xr-xr-x a | a b
+  path /a/b
+  result ok
+  d a
+  d a/b
+case d a/b; m r-xr-xr-x a | a b/c
+  path /a/b/c
+  result ok
+  d a
+  d a/b
+  d a/b/c
+case d a/b; m r-xr-xr-x a | a b/c/d
+  path /a/b/c/d
+  result ok
+  d a
+  d a/b
+  d a/b/c
+  d a/b/c/d
+case d a/b; m --------- a | a b
+  path /a/b
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c95/a/b
+  d a
+  d a/b
+case d a/b; m --------- a | a b/c
+  path /a/b/c
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c96/a/b
+  d a
+  d a/b
+case d a/b; m --------- a | a
+  path /a
+  result ok
+  d a
+  d a/b
+case d a/b; m --------- a | a c
+  path /a/c
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c98/a/c
+  d a
+  d a/b
+case d a/b; m rw-r--r-- a | a b
+  path /a/b
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c99/a/b
+  d a
+  d a/b
+case d a/b; m rw-r--r-- a | a b/c
+  path /a/b/c
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c100/a/b
+  d a
+  d a/b
+case d a/b; m rw-r--r-- a | a c
+  path /a/c
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c101/a/c
+  d a
+  d a/b
+case d a/b; m -wx-wx-wx a | a b/c
+  path /a/b/c
+  result ok
+  d a
+  d a/b
+  d a/b/c
+case d a/b; m -wx-wx-wx a | a c/d
+  path /a/c/d
+  result ok
+  d a
+  d a/b
+  d a/c
+  d a/c/d
+case d a/b; m --------- a/b | a b
+  path /a/b
+  result ok
+  d a
+  d a/b
+case d a/b; m --------- a/b | a b/c
+  path /a/b/c
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c105/a/b/c
+  d a
+  d a/b
+case d a/b; m r-xr-xr-x a/b | a b/c/d
+  path /a/b/c/d
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c106/a/b/c
+  d a
+  d a/b
+case f a; m --------- a | a b
+  path /a/b
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c107/a/b: Not a directory
+  f a
+case d a; f a/b; m --------- a | a b
+  path /a/b
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c108/a/b
+  d a
+  f a/b
+case d a; f a/b; m --------- a | a b/c
+  path /a/b/c
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c109/a/b
+  d a
+  f a/b
+case d t; l t a; m r-xr-xr-x t | a b
+  path /a/b
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c110/a/b
+  l a -> t
+  d t
+case d t; l t a; m --------- t | a b
+  path /a/b
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c111/a/b
+  l a -> t
+  d t
+case d t; l t a; m --------- t | a
+  path /a
+  result ok
+  l a -> t
+  d t
+case d a; l missing a/b; m --------- a | a b
+  path /a/b
+  result java.nio.file.AccessDeniedException: $PWD/../target/files-probe/c113/a/b
+  d a
+  l a/b -> missing
+case d a; l missing a/b; m r-xr-xr-x a | a b
+  path /a/b
+  result java.nio.file.FileAlreadyExistsException: ../target/files-probe/c114/a/b
+  d a
+  l a/b -> missing
+case d a; l missing a/b; m r-xr-xr-x a | a b/c
+  path /a/b/c
+  result java.nio.file.FileAlreadyExistsException: $PWD/../target/files-probe/c115/a/b
+  d a
+  l a/b -> missing
+case | a .hidden/...
+  path /a/.hidden/...
+  result ok
+  d a
+  d a/.hidden
+  d a/.hidden/...
+case | a ...
+  path /a/...
+  result ok
+  d a
+  d a/...
+case | a ..b/c..
+  path /a/..b/c..
+  result ok
+  d a
+  d a/..b
+  d a/..b/c..
+case | a -
+  path /a/-
+  result ok
+  d a
+  d a/-
+case | a LONG
+  path /a/LONG
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c120/a/LONG: File name too long
+  d a
+case | LONG/a b
+  path /LONG/a/b
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c121/LONG/a: File name too long
+case d a | a b/LONG/c
+  path /a/b/LONG/c
+  result java.nio.file.FileSystemException: $PWD/../target/files-probe/c122/a/b/LONG: File name too long
+  d a
+  d a/b

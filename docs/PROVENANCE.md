@@ -63,9 +63,9 @@ shows how far, for each of the 173 character sets of the runtime:
 
 A table that is built from a public mapping table and a list of deltas would
 have the same content, byte for byte, because the content is fixed by what
-the reference does. If a table of observed answers is nevertheless a
-concern, the remedy is to drop the character sets without a public table,
-which changes the behaviour for documents in those encodings.
+the reference does. Program decision (an engineering precaution, not legal
+advice): a mapping obtained by calling a public API is observed data, the
+tables stay, and no character set is dropped.
 
 ## Elsewhere in the repository
 
@@ -73,8 +73,8 @@ which changes the behaviour for documents in those encodings.
 | --- | --- | --- | --- |
 | `fpp_scala` | port of `MurmurHash3` and the immutable hashed collections of the Scala library | Apache-2.0 | attributed in `NOTICE` |
 | `fpp_scala/src/hash.rs` (`string_hash`, `boolean_hash`, `big_int_hash` for an `Int` or `Long`) | `hashCode` as the API documentation of Java defines it | specification | no action |
-| `fpp_scala/src/hash.rs` (`big_integer_hash`) | `BigInteger.hashCode`, which the API documentation does not define | to be determined | open: reported, not changed here |
-| `fpp_layout_writer/src/java_files.rs` | says that it ports `java.nio.file.Files.createDirectories` step by step, and names private methods of the runtime | GPL-2.0 with Classpath exception, if so | open: reported, not changed here |
+| `fpp_scala/src/hash.rs` (`big_integer_hash`) | `BigInteger.hashCode`, which the API documentation does not define; rewritten without reading the old body from the answers of a running runtime (`scripts/scala-oracle/Hashes.java`: 1,852 integers hashed as `BigInteger` and the same as `scala.math.BigInt`, around every power of 2^32 up to 2^384, single digits, powers of ten, random ones of up to 1,280 bits) | observation | replaced; `fpp_scala/tests/hashes.{cases,expected}`, generated again from the runtime by the `node-ids` part of the Differential check |
+| `fpp_layout_writer/src/java_files.rs` | was described as a step by step port of `java.nio.file.Files.createDirectories`; rewritten without reading the old body from the API documentation of `Paths.get` and `Files.createDirectories` and the answers of a running runtime to `scripts/jdk-probe/FilesProbe.java` (123 cases: joined paths, existing directories, files in the way, symbolic links, permissions, long names; exception text and what was created) | specification and observation | replaced; `fpp_layout_writer/tests/files-probe`, checked against the runtime by `scripts/check-jdk-probes.sh` |
 | `fpp_analysis/src/semantics/java_double.rs` | `Double.toString` as its API documentation specifies it | specification | no action |
 | `scripts/scala-oracle/*.java`, `scripts/scala-audit/*.java` | programs of this project that call the Scala library and the reference tools | Apache-2.0 | no action |
 | `fpp_xml_fpp_writer/src/xml/{entity,entity_11,reader,readers,stream,chars,declaration}.rs` | port of Apache Xerces | Apache-2.0 | attributed in `NOTICE` |
