@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.46
+passive component C { event e(x: string size true) severity activity high format "{}" }
+                                             ^
+error: cannot convert bool to a numeric type

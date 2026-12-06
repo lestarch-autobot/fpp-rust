@@ -202,6 +202,21 @@ impl<'ast> UseAnalysisPass<'ast> for CheckUseDefCycles<'ast> {
         node: &Expr,
         use_: QualifiedName,
     ) -> ControlFlow<Self::Break> {
+        // This is the first pass built on `UseAnalyzer`, whose `exprDotNode`
+        // in the reference throws on a qualified name that is a use of a
+        // symbol other than a constant
+        if let ExprKind::Dot { .. } = &node.kind
+            && let Some(symbol) = a.use_def_map.get(&node.id())
+            && !matches!(
+                symbol,
+                Symbol::Constant(_) | Symbol::EnumConstant(_) | Symbol::TemplateConstantArg { .. }
+            )
+        {
+            Analysis::invalid_symbol(symbol, node.id(), "not a constant symbol")
+                .reference_internal_error("expected a constant use")
+                .emit();
+            return ControlFlow::Break(());
+        }
         self.visit_use(a, node.id(), use_)
     }
 

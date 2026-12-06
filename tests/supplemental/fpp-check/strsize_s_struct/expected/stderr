@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.27
+struct S { x: string size { x = 1 } }
+                          ^
+error: cannot convert { x: Integer } to a numeric type

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.22
+type T = string size 0x7FFFFFFFFFFFFFFFFFFFF
+                     ^
+error: invalid string size 9671406556917033397649407

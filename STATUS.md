@@ -220,10 +220,13 @@ Notes on the numbers:
     constant space, with status 0.
   - `type T = string size true` (or a string) as an alias definition: the
     reference dies with `internal error: cannot convert value true to type
-    Integer` and a stack trace; the shared analysis reports `cannot convert
-    bool to a numeric type` at the expression, also with status 1
-    (`r3_strsize_alias_*`, `r3_pan_strsize`; outside of this unit, known
-    failures).
+    Integer` and a JVM stack trace in `FinalizeTypeDefs`. The shared analysis
+    ends at the same point with status 1 and the tools print that first
+    line; every error that the reference reports before it dies there is
+    reported first (`fpp-check/strsize_alias_*`). The stack trace is not
+    reproduced, so `r3_strsize_alias_*`, `r3_pan_strsize` and four
+    `fpp-check/strsize_*` tests stay known failures (see "Inputs on which
+    the reference ends with a JVM exception" under "Analysis").
 - `scripts/differential-generated.sh` compares `fpp-to-dict` and
   `fpp-to-layout` with the reference on seeded generated models: seeds 1 to
   20 on every pull request (linux-x86_64), and a new range of 40 seeds on
@@ -467,34 +470,34 @@ Open:
 - **`fpp-depend -f/-g/-u` to a file that cannot be written** succeeds without
   a message, as in the reference, which drops the result of the write
   (`fpp-depend/advb_dep_1*`).
-- **Inputs on which the reference ends with a JVM exception** and fpp-rust
-  reports an error with status 1 (the supplemental tests fail on the text):
-  - an array index that is not an integer, `a[1.5]` or `a[E.X]`: internal
-    error in the reference, `type of index should be an integer type` here
-    (`fpp-check/advb_num_idx3`, `advb_num_idx7`);
-  - a member of an enum constant, `E.A.x`: `NoSuchElementException` in the
-    reference (`fpp-check/advb_num_dot5`).
-  - a value that is not numeric where an integer is required, such as
-    `base id { x = 1 }` or `id [ 1, 2 ]`: internal error `cannot convert
-    value ... to type Integer` in the reference, `cannot convert ... to a
-    numeric type` here (`fpp-check/advb2_base_id_struct`,
-    `advb2_base_id_array`, `advb2_id_struct`);
-  - a qualified name in an expression that ends at a symbol that is not a
-    constant, `constant d = A.B` with `B` a module: internal error `expected
-    a constant use` in the reference, `invalid use of symbol` here
-    (`fpp-check/advb2_ns12`);
-  - a missing member of a nested anonymous struct value, `s.b.d`:
-    `NoSuchElementException` in the reference, `no member d in anonymous
-    struct value` here (`fpp-check/advb2_ns7`);
-  - a missing member of an anonymous struct value reached through a
-    constant, `A.x.z`, and a member of an enum constant reached through a
-    module, `M.E.A.B`: `NoSuchElementException` in the reference, `no member
-    z in anonymous struct value` and `no member B in value of type enum E`
-    here (`fpp-check/advb3_n_qual_const_as_mod2`, `advb3_n_qual_enum3`);
-  - an unterminated `"""` string or a line continuation at the end of the
-    file: `NegativeArraySizeException` or `ArrayIndexOutOfBoundsException` in
-    the reference, a lexer error here (`fpp-check/advb2_unterminated_ml`,
-    `advb2_continuation_eof`, `adv_unterminated_ml_fpp`).
+- **Inputs on which the reference ends with a JVM exception.** The compiler
+  tools exit with the status of the reference (1) and print its first line of
+  standard error, `Exception in thread "main" <exception class or internal
+  error>: <message>`, in place of an error. The lines of the JVM stack trace
+  that follow in the reference are not reproduced (program decision), so the
+  supplemental tests of these inputs stay in `conformance/known-failures.txt`.
+  The diagnostic keeps its location and message for the language server and
+  the Python bindings, and carries the exception line as a child of kind
+  `DiagnosticMessageKind::ReferenceException`, which only the reference
+  format prints (see "Errors and locations" in ARCHITECTURE.md). The classes,
+  each with status and first line equal to the reference:
+
+  | Input | First line of the reference, after `Exception in thread "main" ` | Tests (`fpp-check/`) |
+  | --- | --- | --- |
+  | array index that is not an integer, `a[1.5]`, `a[E.X]` | `internal error: type of index should be an integer type` | `advb_num_idx3`, `advb_num_idx7`; `fpp-to-cpp/c1r_pn_30`, `c1r_pn_31`, `c1r_pn_34`, `c1r_x_subscript_float` |
+  | member of an enum constant, `E.A.x`, `M.E.A.B` | `java.util.NoSuchElementException: key not found: EnumConstant(<Scala text of the annotated definition>)` | `advb_num_dot5`, `advb3_n_qual_enum3`, `crashline_01` to `06`, `35`, `41`, `42`, `47` |
+  | value that is not numeric where an integer is required, `base id { x = 1 }`, `id [ 1, 2 ]` | `internal error: cannot convert value <value> to type Integer` | `advb2_base_id_struct`, `advb2_base_id_array`, `advb2_id_struct` |
+  | qualified name that ends at a symbol that is not a constant, `constant d = A.B` | `internal error: expected a constant use` | `advb2_ns12`, `crashline_43` |
+  | missing member of an anonymous struct value that is not a use of a constant, `s.b.d`, `A.x.z` | `java.util.NoSuchElementException: key not found: <node id>` | `advb2_ns7`, `advb3_n_qual_const_as_mod2` |
+  | size of an alias of a string type that is not numeric, `type T = string size true` (the reference does not type check this expression) | `internal error: cannot convert value <value> to type Integer` | `strsize_a_constbool`, `strsize_alias_neg_after`; `fpp-to-dict/r3_pan_strsize`, `fpp-to-layout/r3_strsize_alias_bool`, `r3_strsize_alias_string` |
+  | arithmetic on values that are not numbers in such a size, `string size 1 + true` | `internal error: addition failed` (`subtraction`, `multiplication`, `division`, `negation`) | `strsize_alias_nested` |
+  | array expression in such a size, `string size [1, 2]` | `java.util.NoSuchElementException: key not found: <node id>` | `strsize_a_arr` |
+  | unterminated `"""` string | `java.lang.NegativeArraySizeException: -2147483648` | `advb2_unterminated_ml`, `adv_unterminated_ml_fpp`; `fpp-syntax/unterminated_multiline_string` |
+  | line continuation at the end of the file | `java.lang.ArrayIndexOutOfBoundsException: Index -2147483648 out of bounds for length <UTF-16 length of the file>` | `advb2_continuation_eof`; `fpp-syntax/review_a_cont_eof` |
+
+  The values are printed as `Value.toString` of the reference prints them
+  (`true`, `"x"`, `[ 1, 2 ]`, `{ x = 1 }`), and the enum constant as the Scala
+  case classes print it (`fpp_ast::scala_string`).
 - **Messages that only fpp-rust prints.** The inputs of the list above are
   mostly plain typos, and the reference has no error message for them, so
   the text below is ours. It is to be replaced by the text of the reference
@@ -811,9 +814,8 @@ generated by the Scala tools. All pass except four, which are known failures
 - `c1r_pn_30`, `c1r_pn_31`, `c1r_pn_34`, `c1r_x_subscript_float`: an array
   index that is not an integer (`a[1.5]`, `a[E.B]`). The reference ends with a
   JVM exception (`internal error: type of index should be an integer type` and
-  a stack trace); fpp-rust reports the same text as an error at the index.
-  Exit status 1 and no generated file on both sides; only standard error
-  differs.
+  a stack trace); fpp-rust prints the same first line. Exit status 1 and no
+  generated file on both sides; only the stack trace differs.
 
 The size of a string type is written as the value of its size expression, as
 in the reference: `string size E.A` gives `BUFFER_SIZE(E::A)` and
@@ -827,7 +829,8 @@ failures (in `conformance/known-failures.txt`):
 
 - `fpp-check/adv_unterminated_ml_fpp`: the reference crashes with a
   `NegativeArraySizeException` and a JVM stack trace on an unterminated
-  multi-line string; kept as generated, not matched.
+  multi-line string; the first line and the status match, the stack trace is
+  not reproduced.
 - Tests that need a tool that is not implemented yet:
   `fpp-syntax/adv_{a_colon,ea_eq_1}`.
 

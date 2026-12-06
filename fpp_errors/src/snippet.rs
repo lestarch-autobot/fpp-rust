@@ -59,7 +59,8 @@ fn child_elements<'a>(level: Level, child: &OwnedDiagnosticMessage) -> Vec<Eleme
                 DiagnosticMessageKind::Note
                 | DiagnosticMessageKind::EditorNote
                 | DiagnosticMessageKind::Cause => diagnostic_level(Level::Note),
-                DiagnosticMessageKind::ReferenceLine => return vec![],
+                DiagnosticMessageKind::ReferenceLine
+                | DiagnosticMessageKind::ReferenceException => return vec![],
             })
             .message(child.message.clone()),
         )],
@@ -70,7 +71,8 @@ fn child_elements<'a>(level: Level, child: &OwnedDiagnosticMessage) -> Vec<Eleme
                 DiagnosticMessageKind::Note
                 | DiagnosticMessageKind::EditorNote
                 | DiagnosticMessageKind::Cause => AnnotationKind::Context,
-                DiagnosticMessageKind::ReferenceLine => return vec![],
+                DiagnosticMessageKind::ReferenceLine
+                | DiagnosticMessageKind::ReferenceException => return vec![],
             },
             snippet,
         ),

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.23
+port P(x: string size true)
+                      ^
+error: cannot convert bool to a numeric type

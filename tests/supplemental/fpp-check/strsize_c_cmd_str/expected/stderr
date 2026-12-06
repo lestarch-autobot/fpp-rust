@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.53
+passive component C { sync command c(x: string size "x") }
+                                                    ^
+error: cannot convert string to a numeric type

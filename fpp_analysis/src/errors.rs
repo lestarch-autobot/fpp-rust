@@ -13,6 +13,14 @@ pub enum SemanticError {
         error: Box<SemanticError>,
         notes: Vec<String>,
     },
+    /// An error on an input for which the reference has no error: it ends
+    /// with the uncaught exception `exception` (its class and message, as
+    /// the Java runtime prints them). The compiler tools print the line of
+    /// the exception; editors show `error`.
+    ReferenceException {
+        error: Box<SemanticError>,
+        exception: String,
+    },
     /// Empty array
     EmptyArray {
         loc: Span,
@@ -620,6 +628,21 @@ pub fn annotate_emitted_errors<T>(notes: Vec<String>, f: impl FnOnce() -> T) -> 
 }
 
 impl SemanticError {
+    /// Record that the reference ends with an uncaught exception where this
+    /// error is reported. See [`SemanticError::ReferenceException`].
+    pub fn reference_exception(self, exception: impl Into<String>) -> SemanticError {
+        SemanticError::ReferenceException {
+            error: Box::new(self),
+            exception: exception.into(),
+        }
+    }
+
+    /// As [`SemanticError::reference_exception`], for the `InternalError`
+    /// of the reference with the message `msg`
+    pub fn reference_internal_error(self, msg: impl std::fmt::Display) -> SemanticError {
+        self.reference_exception(format!("internal error: {msg}"))
+    }
+
     /// Print the error
     pub fn emit(self) {
         let error = EMISSION_NOTES.with_borrow(|stack| {
