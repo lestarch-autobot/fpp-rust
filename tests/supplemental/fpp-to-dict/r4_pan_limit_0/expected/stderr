@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:16.3
+  event e severity warning low format "x" throttle 0
+  ^
+error: event throttle count must be greater than zero

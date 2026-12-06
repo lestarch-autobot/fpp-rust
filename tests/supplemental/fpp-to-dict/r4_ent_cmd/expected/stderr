@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:15.49
+  guarded command b(x: U8) opcode 0x10 priority 3
+                                                ^
+error: only async input may have a priority

@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:14.51
+  event e21(a: U32) severity activity high format "{g} %"
+                                                  ^
+error: invalid format string: U32 is not a floating-point type

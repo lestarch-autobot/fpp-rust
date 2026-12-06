@@ -109,7 +109,7 @@ collection does not reach the output.
 | `DictionaryJsonEncoder.scala:180`, `:492`, `:631`, `:643` | members, limits and optional fields as JSON objects (grow-only) | `encoder/mod.rs` | `collection_order` by key |
 | `TopComponentCppWriter.scala:16`, `:234` | `portNameMap`, `portNumberMap` | `fpp_cpp_writer/src/topology` | sorted by key |
 | `XmlFppWriter.scala:30-182` | sets inside `scala.xml` (`Node.toString`) | `fpp_from_xml` | internal to the XML library: text and attributes are sequences |
-| `LayoutWriter.scala:39` | `connectionMap` | `fpp_layout_writer` | one file per graph |
+| `LayoutWriter.scala:39` | `connectionMap` (grow-only) | `fpp_layout_writer/src/layout.rs` | `collection_order` by graph name: the order shows where two names are one file (a file system that ignores case) |
 
 ## Sites whose order is not observed
 

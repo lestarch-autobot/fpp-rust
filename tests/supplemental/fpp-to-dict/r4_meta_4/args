@@ -1,0 +1,1 @@
+-p a -p b -f c -f d -l x -l y,z -i prelude.fpp model.fpp

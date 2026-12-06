@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/prelude.fpp:6.1
+type FwOpcodeType = string
+^
+error: the F Prime framework type FwOpcodeType must be an alias of an integer type

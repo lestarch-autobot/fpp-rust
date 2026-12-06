@@ -1,0 +1,8 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:14.51
+  event e17(a: U32) severity activity high format "{.f}"
+                                                  ^
+error: invalid format string: 
+{.f}
+  ^
+string matching regex '[0-9]+' expected but 'f' found

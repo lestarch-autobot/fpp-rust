@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:20.22
+ param pp: S default { e = E.B, a = [E.A, E.B, E.A] }
+                     ^
+error: cannot convert { e: enum E, a: [3] enum E } to struct S

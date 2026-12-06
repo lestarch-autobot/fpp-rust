@@ -1,0 +1,8 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:14.51
+  event e16(a: U32) severity activity high format "{d"
+                                                  ^
+error: invalid format string: 
+{d
+  ^
+'}' expected but end of source found

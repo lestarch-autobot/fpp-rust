@@ -6,7 +6,7 @@
 //! the Scala implementation.
 
 use crate::encoder::{DictionaryJsonEncoder, DictionaryMetadata};
-use crate::json::Json;
+use crate::json::{Json, OutOfMemoryError};
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::Symbol;
 use fpp_ast::{AstNode, ModuleMember, TransUnit};
@@ -28,6 +28,10 @@ pub enum DictionaryError {
     },
     /// A dictionary file could not be opened for writing.
     CannotOpenFile(PathBuf),
+    /// A dictionary is too large for the reference to print. The reference
+    /// ends with an exception of the Java runtime that nothing catches; this
+    /// is the text after `Exception in thread "main" `.
+    UncaughtException(String),
 }
 
 /// A dictionary to generate.
@@ -132,8 +136,16 @@ fn write_dictionary(
     let dictionary = &a.dictionary_map[&file.topology];
     let json = DictionaryJsonEncoder::new(a, dictionary, &metadata).dictionary_as_json();
     let path = Path::new(dir).join(&file.name);
-    write_json_file(&path, &json)
-        .map_err(|_| DictionaryError::CannotOpenFile(fpp_core::normalize_path(&path)))
+    let cannot_open = |_| DictionaryError::CannotOpenFile(fpp_core::normalize_path(&path));
+    match json {
+        Ok(json) => write_json_file(&path, &json).map_err(cannot_open),
+        Err(OutOfMemoryError(exception)) => {
+            // The reference opens the file, which empties it, and then
+            // fails to print the dictionary
+            std::fs::File::create(&path).map_err(cannot_open)?;
+            Err(DictionaryError::UncaughtException(exception))
+        }
+    }
 }
 
 /// Write a JSON value and a line break to a file.

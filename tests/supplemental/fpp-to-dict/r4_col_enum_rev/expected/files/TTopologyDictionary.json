@@ -1,0 +1,951 @@
+{
+  "metadata" : {
+    "deploymentName" : "T",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Aa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "Aa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaBBBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaBBBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBAaBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBAaBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBAaAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBAaAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaAaBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaAaBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBBBAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBBBAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaAaAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaAaAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBBBBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBBBBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaBBAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaBBAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBBBBBAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBBBBBAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaAaAaAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaAaAaAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaBBAaBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaBBAaBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaAaBBBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaAaBBBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaBBBBAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaBBBBAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBBBAaAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBBBAaAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBAaAaBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBAaAaBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaBBAaAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaBBAaAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBAaBBAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBAaBBAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBBBAaBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBBBAaBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBBBBBBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBBBBBBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBAaBBBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBAaBBBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBAaAaAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBAaAaAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaBBBBBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaBBBBBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaAaAaBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaAaAaBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaAaBBAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaAaBBAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaAa.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "AaBB",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "AaBB.Aa"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "BBAa",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "Aa",
+          "value" : 0
+        },
+        {
+          "name" : "BB",
+          "value" : 1
+        }
+      ],
+      "default" : "BBAa.Aa"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    }
+  ],
+  "commands" : [
+  ],
+  "parameters" : [
+  ],
+  "events" : [
+  ],
+  "telemetryChannels" : [
+  ],
+  "records" : [
+  ],
+  "containers" : [
+  ],
+  "telemetryPacketSets" : [
+  ]
+}

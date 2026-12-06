@@ -1,0 +1,8 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:14.51
+  event e18(a: U32) severity activity high format "{.3}"
+                                                  ^
+error: invalid format string: 
+{.3}
+   ^
+e, f, or g expected

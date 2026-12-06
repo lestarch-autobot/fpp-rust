@@ -15,7 +15,7 @@ on:
         description: Number of seeds
         default: '40'
       first:
-        description: First seed (default: derived from the run number)
+        description: "First seed (default: derived from the run number)"
         default: ''
 
 permissions:

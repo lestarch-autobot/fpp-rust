@@ -22,12 +22,17 @@ impl JavaException {
     /// builds for a failed system call on `path`.
     fn of_io_error(error: &io::Error, path: &str) -> JavaException {
         const EACCES: i32 = 13;
+        const ELOOP: i32 = if cfg!(target_os = "macos") { 62 } else { 40 };
         let class_and_message = match error.kind() {
             io::ErrorKind::NotFound => format!("NoSuchFileException: {path}"),
             io::ErrorKind::AlreadyExists => format!("FileAlreadyExistsException: {path}"),
             _ if error.raw_os_error() == Some(EACCES) => {
                 format!("AccessDeniedException: {path}")
             }
+            _ if error.raw_os_error() == Some(ELOOP) => format!(
+                "FileSystemException: {path}: {} or unable to access attributes of symbolic link",
+                reason(error)
+            ),
             _ => format!("FileSystemException: {path}: {}", reason(error)),
         };
         JavaException(format!("java.nio.file.{class_and_message}"))
@@ -247,6 +252,37 @@ mod tests {
             std::os::unix::fs::symlink(".", &link).unwrap();
             assert_eq!(create_directories(&link), Ok(()));
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_loop_of_symbolic_links_has_the_message_of_the_java_runtime() {
+        let dir = scratch("loop");
+        let (this, that) = (format!("{dir}/this"), format!("{dir}/that"));
+        std::os::unix::fs::symlink("this", &this).unwrap();
+        let message = "Too many levels of symbolic links \
+                       or unable to access attributes of symbolic link";
+        assert_eq!(
+            create_directories(&format!("{this}/below")),
+            Err(JavaException(format!(
+                "java.nio.file.FileSystemException: {this}: {message}"
+            )))
+        );
+        // The link itself exists and is not a directory
+        assert_eq!(
+            create_directories(&this),
+            exception("FileAlreadyExistsException", &this)
+        );
+        // A loop of two links
+        std::fs::remove_file(&this).unwrap();
+        std::os::unix::fs::symlink("that", &this).unwrap();
+        std::os::unix::fs::symlink("this", &that).unwrap();
+        assert_eq!(
+            create_directories(&format!("{that}/below")),
+            Err(JavaException(format!(
+                "java.nio.file.FileSystemException: {that}: {message}"
+            )))
+        );
     }
 
     #[cfg(unix)]

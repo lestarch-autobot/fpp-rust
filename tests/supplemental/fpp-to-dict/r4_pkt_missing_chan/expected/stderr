@@ -1,0 +1,16 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:21.3
+  telemetry packets P {
+  ^
+error: invalid telemetry packet set P
+telemetry channel c.u is neither used nor marked as omitted
+
+component instance is specified here:
+[ local path prefix ]/model.fpp:20.3
+  instance c
+  ^
+
+telemetry channel is specified here:
+[ local path prefix ]/model.fpp:15.3
+  telemetry u: U8
+  ^

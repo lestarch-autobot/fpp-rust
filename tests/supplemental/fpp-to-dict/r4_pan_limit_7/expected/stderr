@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:16.52
+  event e severity warning low format "x" throttle 9223372036854775808
+                                                   ^
+error: invalid integer value 9223372036854775808
+value out of range

@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/prelude.fpp:2.1
+type FwChanIdType = F32
+^
+error: the F Prime framework type FwChanIdType must be an alias of an integer type

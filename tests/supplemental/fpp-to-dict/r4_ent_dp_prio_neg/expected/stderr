@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:17.39
+ product container m default priority -1
+                                      ^
+error: invalid integer value -1
+value may not be negative

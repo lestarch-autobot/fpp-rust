@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.37
+dictionary array A = [2] F32 format "{.101f}"
+                                    ^
+error: invalid format string: precision value 101 is out of range
