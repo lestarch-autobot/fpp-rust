@@ -584,6 +584,9 @@ supplemental/fpp-to-cpp/c1r_pn_34
 supplemental/fpp-to-cpp/c1r_x_subscript_float
 supplemental/fpp-to-cpp/component_adv2_x01_alias_array_promotion
 supplemental/fpp-to-dict/r3_pan_strsize
+supplemental/fpp-to-dict/r4_pan_base_13
+supplemental/fpp-to-dict/r4_pan_base_14
+supplemental/fpp-to-dict/r4_str_one_9
 supplemental/fpp-to-layout/r3_lay_dangling
 supplemental/fpp-to-layout/r3_lay_dir_below_file
 supplemental/fpp-to-layout/r3_lay_dir_dev_null
@@ -591,3 +594,16 @@ supplemental/fpp-to-layout/r3_lay_dir_is_file
 supplemental/fpp-to-layout/r3_lay_layout_is_file
 supplemental/fpp-to-layout/r3_strsize_alias_bool
 supplemental/fpp-to-layout/r3_strsize_alias_string
+supplemental/fpp-to-layout/r4_lay_d_33
+supplemental/fpp-to-layout/r4_lay_d_34
+supplemental/fpp-to-layout/r4_lay_d_35
+supplemental/fpp-to-layout/r4_lay_del_d_dangling
+supplemental/fpp-to-layout/r4_lay_del_d_dangling_deep
+supplemental/fpp-to-layout/r4_lay_del_d_file
+supplemental/fpp-to-layout/r4_lay_del_d_file_deep
+supplemental/fpp-to-layout/r4_lay_del_d_symlink_loop
+supplemental/fpp-to-layout/r4_lay_del_d_symlink_loop2
+supplemental/fpp-to-layout/r4_lay_del_layout_is_file
+supplemental/fpp-to-layout/r4_lay_del_layout_loop
+supplemental/fpp-to-layout/r4_lay_del_symlink_abs_outside_kept
+supplemental/fpp-to-layout/r4_lay_name_long_top

@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:14.54
+  event c severity fatal format "é" throttle 3 every { seconds = 1, useconds = 1, x = 2 }
+                                                     ^
+error: cannot convert { seconds: Integer, useconds: Integer, x: Integer } to { seconds: U32, useconds: U32 }

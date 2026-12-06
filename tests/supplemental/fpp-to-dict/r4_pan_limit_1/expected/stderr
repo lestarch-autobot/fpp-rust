@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.1
+passive component C {
+^
+error: component with data product specifiers must have product get port or product request port

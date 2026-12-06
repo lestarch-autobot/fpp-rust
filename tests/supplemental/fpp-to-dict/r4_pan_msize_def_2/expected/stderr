@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.27
+dictionary struct S { a: [-1] U8 } default { a = 1 }
+                          ^
+error: invalid array size -1
+note: size must be greater than zero

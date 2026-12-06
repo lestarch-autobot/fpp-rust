@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:20.36
+ telemetry packets P { packet A id true group true { c.t } }
+                                   ^
+error: cannot convert bool to a numeric type

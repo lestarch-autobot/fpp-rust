@@ -1,0 +1,5 @@
+fpp-to-layout
+[ local path prefix ]/model.fpp:18.10
+topology {
+         ^
+error: identifier expected

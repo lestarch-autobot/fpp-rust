@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.38
+dictionary struct S { a: string size true }
+                                     ^
+error: cannot convert bool to a numeric type

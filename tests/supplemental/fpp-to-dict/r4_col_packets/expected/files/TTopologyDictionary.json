@@ -1,0 +1,4109 @@
+{
+  "metadata" : {
+    "deploymentName" : "T",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    }
+  ],
+  "commands" : [
+  ],
+  "parameters" : [
+  ],
+  "events" : [
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "c.t0",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 256,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t1",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 257,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t2",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 258,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t3",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 259,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t4",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 260,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t5",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 261,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t6",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 262,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t7",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 263,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t8",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 264,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t9",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 265,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t10",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 266,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t11",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 267,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t12",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 268,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t13",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 269,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t14",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 270,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t15",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 271,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t16",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 272,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t17",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 273,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t18",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 274,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t19",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 275,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t20",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 276,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t21",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 277,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t22",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 278,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t23",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 279,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t24",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 280,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t25",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 281,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t26",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 282,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t27",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 283,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t28",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 284,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "c.t29",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 285,
+      "telemetryUpdate" : "always"
+    }
+  ],
+  "records" : [
+  ],
+  "containers" : [
+  ],
+  "telemetryPacketSets" : [
+    {
+      "name" : "Aa",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "AaAa",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "AaAaAa",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "AaAaBB",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "AaBB",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "AaBBAa",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "AaBBBB",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "BB",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "BBAa",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "BBAaAa",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "BBAaBB",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "BBBB",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "BBBBAa",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    },
+    {
+      "name" : "BBBBBB",
+      "members" : [
+        {
+          "name" : "AaBBAa",
+          "id" : 16424,
+          "group" : 2,
+          "members" : [
+            "c.t8"
+          ]
+        },
+        {
+          "name" : "AaAaAaBB",
+          "id" : 30795,
+          "group" : 0,
+          "members" : [
+            "c.t15"
+          ]
+        },
+        {
+          "name" : "AaAaBBAa",
+          "id" : 32848,
+          "group" : 1,
+          "members" : [
+            "c.t16"
+          ]
+        },
+        {
+          "name" : "BBAaAa",
+          "id" : 20530,
+          "group" : 1,
+          "members" : [
+            "c.t10"
+          ]
+        },
+        {
+          "name" : "BB",
+          "id" : 2053,
+          "group" : 1,
+          "members" : [
+            "c.t1"
+          ]
+        },
+        {
+          "name" : "AaAaAa",
+          "id" : 12318,
+          "group" : 0,
+          "members" : [
+            "c.t6"
+          ]
+        },
+        {
+          "name" : "AaBBBBAa",
+          "id" : 41060,
+          "group" : 2,
+          "members" : [
+            "c.t20"
+          ]
+        },
+        {
+          "name" : "AaBBBB",
+          "id" : 18477,
+          "group" : 0,
+          "members" : [
+            "c.t9"
+          ]
+        },
+        {
+          "name" : "BBBBAaBB",
+          "id" : 55431,
+          "group" : 0,
+          "members" : [
+            "c.t27"
+          ]
+        },
+        {
+          "name" : "BBBB",
+          "id" : 10265,
+          "group" : 2,
+          "members" : [
+            "c.t5"
+          ]
+        },
+        {
+          "name" : "BBAaAaBB",
+          "id" : 47219,
+          "group" : 2,
+          "members" : [
+            "c.t23"
+          ]
+        },
+        {
+          "name" : "AaAaBBBB",
+          "id" : 34901,
+          "group" : 2,
+          "members" : [
+            "c.t17"
+          ]
+        },
+        {
+          "name" : "BBBBAaAa",
+          "id" : 53378,
+          "group" : 2,
+          "members" : [
+            "c.t26"
+          ]
+        },
+        {
+          "name" : "BBBBBB",
+          "id" : 26689,
+          "group" : 1,
+          "members" : [
+            "c.t13"
+          ]
+        },
+        {
+          "name" : "AaAaBB",
+          "id" : 14371,
+          "group" : 1,
+          "members" : [
+            "c.t7"
+          ]
+        },
+        {
+          "name" : "BBAaBBBB",
+          "id" : 51325,
+          "group" : 1,
+          "members" : [
+            "c.t25"
+          ]
+        },
+        {
+          "name" : "AaBBAaAa",
+          "id" : 36954,
+          "group" : 0,
+          "members" : [
+            "c.t18"
+          ]
+        },
+        {
+          "name" : "Aa",
+          "id" : 0,
+          "group" : 0,
+          "members" : [
+            "c.t0"
+          ]
+        },
+        {
+          "name" : "BBAaAaAa",
+          "id" : 45166,
+          "group" : 1,
+          "members" : [
+            "c.t22"
+          ]
+        },
+        {
+          "name" : "BBAa",
+          "id" : 8212,
+          "group" : 1,
+          "members" : [
+            "c.t4"
+          ]
+        },
+        {
+          "name" : "BBBBBBBB",
+          "id" : 59537,
+          "group" : 2,
+          "members" : [
+            "c.t29"
+          ]
+        },
+        {
+          "name" : "AaBB",
+          "id" : 6159,
+          "group" : 0,
+          "members" : [
+            "c.t3"
+          ]
+        },
+        {
+          "name" : "BBAaBB",
+          "id" : 22583,
+          "group" : 2,
+          "members" : [
+            "c.t11"
+          ]
+        },
+        {
+          "name" : "BBAaBBAa",
+          "id" : 49272,
+          "group" : 0,
+          "members" : [
+            "c.t24"
+          ]
+        },
+        {
+          "name" : "AaAa",
+          "id" : 4106,
+          "group" : 2,
+          "members" : [
+            "c.t2"
+          ]
+        },
+        {
+          "name" : "BBBBBBAa",
+          "id" : 57484,
+          "group" : 1,
+          "members" : [
+            "c.t28"
+          ]
+        },
+        {
+          "name" : "AaBBBBBB",
+          "id" : 43113,
+          "group" : 0,
+          "members" : [
+            "c.t21"
+          ]
+        },
+        {
+          "name" : "AaAaAaAa",
+          "id" : 28742,
+          "group" : 2,
+          "members" : [
+            "c.t14"
+          ]
+        },
+        {
+          "name" : "AaBBAaBB",
+          "id" : 39007,
+          "group" : 1,
+          "members" : [
+            "c.t19"
+          ]
+        },
+        {
+          "name" : "BBBBAa",
+          "id" : 24636,
+          "group" : 0,
+          "members" : [
+            "c.t12"
+          ]
+        }
+      ],
+      "omitted" : [
+      ]
+    }
+  ]
+}

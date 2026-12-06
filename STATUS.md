@@ -208,30 +208,68 @@ Notes on the numbers:
     (`rereview_symlink`, `r3_lay_symchain`).
   - Two connection graphs whose names differ only in case (`CON`, `con`)
     are two files on a case-sensitive file system and one file, written
-    twice, elsewhere, in both implementations. The input of the third review
+    twice, elsewhere, in both implementations. The graphs are written in
+    the order of the Scala map of the reference, so that file has the same
+    name and content in both (found by the first run of the generated
+    differential on macOS). The input of the third review
     for it (`lay_collide`) ships without the graph `con`, because a
-    checkout on macOS cannot hold both expected files.
-  - A struct member array with a huge size (`x: [400000000] U8`, used by a
-    dictionary entry): the reference builds the list of the element values
-    and dies with `java.lang.OutOfMemoryError: Java heap space` and status 1
-    at a size that depends on the heap of the JVM. `fpp-to-dict` keeps one
-    element and a count and streams the dictionary to the file, so it writes
-    the dictionary that the reference would write with enough memory, in
-    constant space, with status 0.
+    checkout on macOS cannot hold both expected files; for the same reason
+    three inputs of the fourth review do not ship (`top_case_collide`,
+    `lay_name_case_graph`, `lay_name_case_top`: topologies `t` and `T`,
+    graphs `g` and `G`), and CI rejects file names that differ only in
+    case. The generated differential (`layout_random`) compares such
+    graph names live on all three platforms.
+  - A loop of symbolic links on the way to the layout directory
+    (`-d loop`, `loop -> loop`) ends both with `FileSystemException:
+    <path>: Too many levels of symbolic links or unable to access attributes
+    of symbolic link` (`r4_lay_del_d_symlink_loop*`).
+  - Huge arrays. An array value repeats one element wherever it comes from
+    (a member array `x: [n] U8`, the default of `array A = [n] T`, and any
+    nesting of the two), so `fpp-to-dict` holds every array as runs of an
+    element and a count, and neither builds, hashes nor writes a dictionary
+    that the reference cannot print. The reference prints a dictionary into
+    one Java string: a text of more than 2^31 - 9 characters (2^30 - 1 once
+    a character is outside of Latin-1) ends it with a
+    `java.lang.OutOfMemoryError`, status 1, and an empty dictionary file, on
+    every machine. `fpp-to-dict` computes the length of the text without
+    writing it and ends in the same way. Below that length the reference
+    needs a heap in proportion to the number of elements and dies with an
+    `OutOfMemoryError` on a machine that lacks it (`Java heap space`, about
+    10^8 numbers on a heap of 8 GB); `fpp-to-dict` writes the dictionary
+    that the reference writes with enough memory. Not reproduced: the
+    message after `OutOfMemoryError:`, which depends on the heap and on the
+    version of the Java runtime (seen for one input: `Java heap space`,
+    `Required length exceeds implementation limit`, `Required array length
+    2147483643 + 12 is too large`, `UTF16 String size is 1207959550, should
+    be less than 1073741823`), and whether the reference fails before it
+    opens the file. Tested by the unit tests of `fpp_dict_writer`; there is
+    no supplemental test, because the expected output is not a property of
+    the input.
   - `type T = string size true` (or a string) as an alias definition: the
     reference dies with `internal error: cannot convert value true to type
     Integer` and a JVM stack trace in `FinalizeTypeDefs`. The shared analysis
     ends at the same point with status 1 and the tools print that first
     line; every error that the reference reports before it dies there is
     reported first (`fpp-check/strsize_alias_*`). The stack trace is not
-    reproduced, so `r3_strsize_alias_*`, `r3_pan_strsize` and four
+    reproduced, so `r3_strsize_alias_*`, `r3_pan_strsize`, `r4_pan_base_13`,
+    `r4_pan_base_14` (`instance d: D base id true`, `base id "x"`) and four
     `fpp-check/strsize_*` tests stay known failures (see "Inputs on which
     the reference ends with a JVM exception" under "Analysis").
+  - An unclosed `"""` at the end of the input: the reference dies with
+    `java.lang.NegativeArraySizeException: -2147483648` and a stack trace;
+    the tools print that line, with status 1. The stack trace is not
+    reproduced (`r4_str_one_9`, a known failure).
 - `scripts/differential-generated.sh` compares `fpp-to-dict` and
   `fpp-to-layout` with the reference on seeded generated models: seeds 1 to
   20 on every pull request (linux-x86_64), and a new range of 40 seeds on
-  every scheduled run of the workflow `differential-generated.yml` on Linux
-  x86_64, Linux aarch64 and macOS. The run prints its seeds.
+  every run of the workflow `differential-generated.yml` (daily, and on
+  request) on Linux x86_64, Linux aarch64 and macOS. The run prints its
+  seeds and, for each generator, how many of its models pass the semantic
+  checks and so reach the writers; it fails if fewer than 90% of the models
+  of `layout_random.py` do. CI checks the workflow files with `actionlint`.
+- `scripts/differential-supplemental.sh` runs a test whose arguments leave
+  its directory (`-d a/../..`, `-d /dev/null`) in a throw-away root, so
+  every supplemental test of the two tools runs live against the reference.
 - A broken invariant of the analysis in a generator is a Rust panic, which
   the tool layer reports as the reference reports its `InternalError`: the
   tool name, `internal error: <cause>`, and status 1 (`fpp/src/lib.rs`). The

@@ -1,0 +1,16 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:21.3
+  telemetry packets P {
+  ^
+error: invalid telemetry packet set P
+telemetry channel c.t is both used and marked omitted
+
+used here:
+[ local path prefix ]/model.fpp:22.25
+packet A id 1 group 0 { c.t
+                        ^
+
+marked omitted here:
+[ local path prefix ]/model.fpp:24.12
+  } omit { c.t }
+           ^

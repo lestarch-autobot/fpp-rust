@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:15.27
+ async command k priority true
+                          ^
+error: cannot convert bool to a numeric type

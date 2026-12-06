@@ -1,0 +1,15 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:16.21
+  sync command c(a: S)
+                    ^
+error: type of command parameter is not displayable
+
+[ local path prefix ]/model.fpp:2.20
+ struct S { a: [2] Abs }
+                   ^
+because this type is not displayable
+
+[ local path prefix ]/model.fpp:1.1
+type Abs
+^
+Type is defined here

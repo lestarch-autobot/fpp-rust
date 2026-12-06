@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:14.51
+  event e15(a: F64) severity activity high format "{{}}"
+                                                  ^
+error: invalid format string: missing replacement field

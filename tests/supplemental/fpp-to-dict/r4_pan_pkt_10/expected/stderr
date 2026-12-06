@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:20.70
+ telemetry packets P { packet A id 0x1FFFFFFFFFFFFFFFFFFFFFFFF group 0x1FFFFFFFFFFFFFFFFFFFFFFFF { c.t } }
+                                                                     ^
+error: invalid integer value 158456325028528675187087900671
+value out of range

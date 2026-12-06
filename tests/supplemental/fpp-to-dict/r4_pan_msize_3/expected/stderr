@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.27
+dictionary struct S { a: [4294967295] U8 }
+                          ^
+error: invalid integer value 4294967295
+value out of range

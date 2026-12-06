@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.40
+dictionary array A = [2] string format "{d}"
+                                       ^
+error: invalid format string: string is not an integer type

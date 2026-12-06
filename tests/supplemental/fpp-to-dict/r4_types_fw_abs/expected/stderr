@@ -1,0 +1,10 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:14.16
+  telemetry t: Fw.Success
+               ^
+error: type of telemetry channel is not displayable
+
+[ local path prefix ]/prelude.fpp:89.3
+  type Success
+  ^
+Type is defined here

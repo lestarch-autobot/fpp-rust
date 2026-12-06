@@ -1,0 +1,15 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.2
+ dictionary struct S { a: [2] Abs }
+ ^
+error: dictionary type is not displayable
+
+[ local path prefix ]/model.fpp:2.31
+ dictionary struct S { a: [2] Abs }
+                              ^
+because this type is not displayable
+
+[ local path prefix ]/model.fpp:1.1
+type Abs
+^
+Type is defined here

@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.1
+dictionary constant a = 1
+^
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/model.fpp:1.1
+dictionary constant a = 1
+^
