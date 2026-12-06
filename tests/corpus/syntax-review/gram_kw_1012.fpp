@@ -1,0 +1,1 @@
+constant $string = $string.$string

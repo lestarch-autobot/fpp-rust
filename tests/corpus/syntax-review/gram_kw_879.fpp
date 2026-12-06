@@ -1,0 +1,1 @@
+constant a = a.ref

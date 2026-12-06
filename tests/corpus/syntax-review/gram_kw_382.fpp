@@ -1,0 +1,1 @@
+constant $enum = $enum.$enum

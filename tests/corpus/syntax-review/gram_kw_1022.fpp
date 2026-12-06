@@ -1,0 +1,1 @@
+constant $struct = $struct.$struct

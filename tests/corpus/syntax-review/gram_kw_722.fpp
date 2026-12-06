@@ -1,0 +1,1 @@
+constant $orange = $orange.$orange

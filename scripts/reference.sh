@@ -22,7 +22,10 @@ elif test -n "\$JAVA_HOME"; then java=\$JAVA_HOME/bin/java
 else java=java
 fi
 unset JDK_JAVA_OPTIONS
-exec "\$java" --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED \\
+# FPP_REF_JAVA_OPTIONS: more options for the JVM, e.g. -Xss1g for the stack
+# that the native image of the reference has
+exec "\$java" \$FPP_REF_JAVA_OPTIONS \\
+  --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED \\
   -jar "$(cd "$(dirname "$1")" && pwd)/fpp.jar" $2 "\$@"
 WRAPPER
   chmod +x "$1"

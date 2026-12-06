@@ -1,0 +1,1 @@
+constant $I8 = $I8.$I8

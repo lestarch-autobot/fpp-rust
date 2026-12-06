@@ -1,0 +1,1 @@
+constant $command = $command.$command

@@ -1,0 +1,1 @@
+constant $diagnostic = $diagnostic.$diagnostic

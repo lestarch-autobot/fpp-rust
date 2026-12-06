@@ -1,0 +1,1 @@
+constant $product = $product.$product

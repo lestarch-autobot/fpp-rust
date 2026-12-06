@@ -62,16 +62,18 @@ syntactic context of the cursor.
 Tests of the lossless tree (`fpp_lsp_parser/tests`):
 
 - `corpus.rs`: on every `.fpp` file of the reference checkout, the
-  supplemental tests and F Prime, and on ten random edits of each (about
+  supplemental tests, the inputs of the reviews and F Prime, and on ten random edits of each (about
   40,000 texts, two thirds of them invalid), the text of the tree is the
   text parsed, the tree has an error exactly when the compiler tools report
   a syntax error, and its first error is that error, message and place.
 - `integration.rs`: the trees of the reference syntax tests, as text.
 - `nesting.rs`: nesting deeper than the limit of the parser is an error, not
-  a stack overflow. With recording on, a chain of operators (`a.b.c...`,
-  `1 + 2 + 3...`) is limited to 1024, because the depth of the tree is the
-  length of the chain; the compiler tools have no such limit. STATUS.md,
-  "Deep nesting", has the measurements.
+  a stack overflow, and a chain of operators (`a.b.c...`, `1 + 2 + 3...`) of
+  any length is accepted with and without the tree. STATUS.md, "Deep
+  nesting", has the limits and the measurements.
+
+CI runs them on every pull request (`corpus.rs` in the job "Differential"),
+on the inputs of the reviews (`tests/corpus`) as well. No text is exempt.
 
 ## The pipeline
 
@@ -366,7 +368,7 @@ Lexer errors are collected while scanning; the reference prints all of them
 for a file, so the tool layer renders every lexer error and only the first
 error of any other kind.
 
-Nesting is limited (`MAX_NESTING`) and the tools run on a thread with a large
+Nesting is limited (`MAX_EXPRESSION_NESTING`, `MAX_DEFINITION_NESTING`) and the tools run on a thread with a large
 stack (`fpp::main`, with smaller stacks as a fallback), so that no input makes a tool abort.
 
 ## Errors and locations

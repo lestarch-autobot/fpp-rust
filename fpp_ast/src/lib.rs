@@ -211,70 +211,71 @@ impl QualIdent {
         }
     }
 
-    /// Construct a qualified identifier from a node list
+    /// The qualified identifier `first.rest[0].rest[1]...`
     ///
     /// Every level of a qualified identifier is a node of its own, so this is
-    /// also the constructor of a qualified identifier node from a node list. The
-    /// outermost level covers the whole list. The node of a qualifier starts at
-    /// its last part, as in the reference, which reports a use of the qualifier
-    /// there: the node of `A.B` in `A.B.C` is located at `B`. A leading
-    /// `.` that makes the identifier absolute is not part of any of these spans
-    /// (see [`QualIdent::from_node_list_at`]).
-    ///
-    /// Panics if the node list is empty.
-    pub fn from_node_list(node_list: QualIdentNodeList, is_absolute: bool) -> QualIdent {
-        let head = node_list
-            .first()
-            .expect("node list should not be empty")
-            .span();
-        match qual_ident_node_list::split(node_list) {
-            (qualifier, name) if qualifier.is_empty() => QualIdent::Unqualified(Unqualified {
-                node_id: fpp_core::Node::new(name.span()),
-                name,
-                is_absolute,
-            }),
-            (qualifier, name) => QualIdent::qualified(head, qualifier, name, is_absolute),
-        }
+    /// also the constructor of a qualified identifier node from its
+    /// identifiers. The outermost level covers the whole list. The node of a
+    /// qualifier is located at its last part, as in the reference, which
+    /// reports a use of the qualifier there: the node of `A.B` in `A.B.C` is
+    /// located at `B`. A leading `.` that makes the identifier absolute is
+    /// not part of any of these spans (see [`QualIdent::from_node_list_at`]).
+    pub fn from_node_list(first: Ident, rest: Vec<Ident>, is_absolute: bool) -> QualIdent {
+        let start = first.span();
+        QualIdent::from_node_list_at(start, first, rest, is_absolute)
     }
 
-    /// Construct a qualified identifier from a node list, as
-    /// [`QualIdent::from_node_list`] does, with its outermost node starting at
-    /// `start`: the leading `.` of an absolute identifier, so that the node of
-    /// the identifier as written covers the whole of it. The nodes of the
-    /// inner levels span their identifiers only.
-    ///
-    /// Panics if the node list is empty.
+    /// The qualified identifier that has the given identifiers, if there is
+    /// one, as [`QualIdent::from_node_list`] builds it
+    pub fn from_idents(
+        idents: impl IntoIterator<Item = Ident>,
+        is_absolute: bool,
+    ) -> Option<QualIdent> {
+        let mut idents = idents.into_iter();
+        let first = idents.next()?;
+        Some(QualIdent::from_node_list(
+            first,
+            idents.collect(),
+            is_absolute,
+        ))
+    }
+
+    /// Construct a qualified identifier as [`QualIdent::from_node_list`]
+    /// does, with its outermost node starting at `start`: the leading `.` of
+    /// an absolute identifier, so that the node of the identifier as written
+    /// covers the whole of it. The nodes of the inner levels are located at
+    /// their last parts.
     pub fn from_node_list_at(
         start: fpp_core::Span,
-        node_list: QualIdentNodeList,
+        first: Ident,
+        rest: Vec<Ident>,
         is_absolute: bool,
     ) -> QualIdent {
-        match qual_ident_node_list::split(node_list) {
-            (qualifier, name) if qualifier.is_empty() => QualIdent::Unqualified(Unqualified {
-                node_id: fpp_core::Node::new(span_through(start, name.span())),
+        let outermost = rest.len();
+        // The nodes are made from the innermost level outwards. The node of
+        // a qualifier is located at its last part, where the reference
+        // reports a use of it (Ast.scala, `QualIdent.fromNodeList`)
+        let node = |level: usize, name: &Ident| {
+            let start = if level == outermost {
+                start
+            } else {
+                name.span()
+            };
+            fpp_core::Node::new(span_through(start, name.span()))
+        };
+        let mut qual_ident = QualIdent::Unqualified(Unqualified {
+            node_id: node(0, &first),
+            name: first,
+            is_absolute,
+        });
+        for (level, name) in rest.into_iter().enumerate() {
+            qual_ident = QualIdent::Qualified(Qualified {
+                node_id: node(level + 1, &name),
+                qualifier: Box::new(qual_ident),
                 name,
-                is_absolute,
-            }),
-            (qualifier, name) => QualIdent::qualified(start, qualifier, name, is_absolute),
+            });
         }
-    }
-
-    /// The qualified identifier `qualifier.name`, whose node starts at `start`
-    fn qualified(
-        start: fpp_core::Span,
-        qualifier: QualIdentNodeList,
-        name: Ident,
-        is_absolute: bool,
-    ) -> QualIdent {
-        // The node of a qualifier is located at its last part, where the
-        // reference reports a use of it (Ast.scala, `QualIdent.fromNodeList`)
-        let last = qualifier.last().expect("a qualifier has a part").span();
-        let qualifier = QualIdent::from_node_list_at(last, qualifier, is_absolute);
-        QualIdent::Qualified(Qualified {
-            node_id: fpp_core::Node::new(span_through(start, name.span())),
-            qualifier: Box::new(qualifier),
-            name,
-        })
+        qual_ident
     }
 }
 
@@ -291,40 +292,6 @@ fn span_through(first: fpp_core::Span, last: fpp_core::Span) -> fpp_core::Span {
     match first.expanding_span() {
         Some(expanding) => span.expanded_at(expanding),
         None => span,
-    }
-}
-
-/// A qualified identifier represented as a list of identifier nodes
-/// This is useful during parsing
-pub type QualIdentNodeList = Vec<Ident>;
-
-/// Operations on a [`QualIdentNodeList`]
-pub mod qual_ident_node_list {
-    use crate::{Ident, QualIdentNodeList};
-
-    /// Split a qualified identifier list into qualifier and name
-    ///
-    /// Panics if the node list is empty.
-    pub fn split(mut node_list: QualIdentNodeList) -> (QualIdentNodeList, Ident) {
-        let name = node_list.pop().expect("node list should not be empty");
-        (node_list, name)
-    }
-
-    /// Get the qualifier
-    ///
-    /// Panics if the node list is empty.
-    pub fn qualifier(node_list: &[Ident]) -> &[Ident] {
-        match node_list.split_last() {
-            Some((_, qualifier)) => qualifier,
-            None => panic!("node list should not be empty"),
-        }
-    }
-
-    /// Get the unqualified name
-    ///
-    /// Panics if the node list is empty.
-    pub fn name(node_list: &[Ident]) -> &Ident {
-        node_list.last().expect("node list should not be empty")
     }
 }
 

@@ -7,11 +7,11 @@
 //! - the text of the tree is the text of the file, byte for byte;
 //! - the tree has an error if and only if the compiler tools report a syntax
 //!   error for the file, and its first error then is that error, message and
-//!   place: recording the tree does not change what is accepted or reported
-//!   (but for chains of more than 1024 operators, which the tree refuses).
+//!   place: recording the tree does not change what is accepted or reported.
 //!
 //! The corpus is the reference checkout (`reference/fpp`, a submodule), the
-//! supplemental tests (`tests/supplemental`) plus the directories listed in
+//! supplemental tests (`tests/supplemental`), the inputs of the reviews
+//! (`tests/corpus`) plus the directories listed in
 //! `FPP_SYNTAX_CORPUS` (separated like `PATH`), e.g. a checkout of F Prime.
 //!
 //! Ignored by default because the submodule may be absent:
@@ -61,13 +61,6 @@ fn disagreement(text: &str) -> Option<String> {
         return Some("the text of the tree is not the text parsed".to_string());
     }
     let errors = tree.errors();
-    // The one difference, by design: a chain of more than 1024 operators is
-    // an error of the tree, whose depth is the length of the chain
-    // (`tests/supplemental/fpp-syntax/long_operator_chain`).
-    let too_long = |error: &fpp_lsp_parser::SyntaxError| error.to_string() == "expression too long";
-    if !errors.is_empty() && errors.iter().all(too_long) {
-        return None;
-    }
     let first = errors
         .first()
         .map(|error| (error.to_string(), u32::from(error.range().start())));
@@ -165,6 +158,7 @@ fn corpus() -> Vec<(PathBuf, String)> {
     let mut roots = vec![
         workspace.join("reference/fpp"),
         workspace.join("tests/supplemental"),
+        workspace.join("tests/corpus"),
     ];
     if let Some(extra) = env::var_os("FPP_SYNTAX_CORPUS") {
         roots.extend(env::split_paths(&extra));
@@ -194,9 +188,21 @@ fn report(inputs: usize, disagreements: &[String]) {
     );
 }
 
+/// Runs `test` on the stack that the tools parse on: the corpus has input
+/// nested thousands of levels deep.
+fn on_large_stack(test: impl FnOnce() + Send) {
+    if let Err(panic) = fpp_core::stack::with_large_stack(test) {
+        std::panic::resume_unwind(panic);
+    }
+}
+
 #[test]
 #[ignore = "needs the reference submodule"]
 fn the_tree_of_each_file_is_lossless_and_has_the_errors_of_the_compiler() {
+    on_large_stack(check_each_file);
+}
+
+fn check_each_file() {
     let corpus = corpus();
     let (mut accepted, mut disagreements) = (0, vec![]);
     for (file, text) in &corpus {
@@ -217,6 +223,10 @@ fn the_tree_of_each_file_is_lossless_and_has_the_errors_of_the_compiler() {
 #[test]
 #[ignore = "needs the reference submodule"]
 fn the_tree_of_each_mutation_is_lossless_and_has_the_errors_of_the_compiler() {
+    on_large_stack(check_each_mutation);
+}
+
+fn check_each_mutation() {
     const MUTATIONS_PER_FILE: usize = 10;
     let (mut inputs, mut accepted, mut disagreements) = (0, 0, vec![]);
     for (index, (file, text)) in corpus().iter().enumerate() {

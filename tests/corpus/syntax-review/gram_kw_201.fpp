@@ -1,0 +1,1 @@
+constant bool = 1

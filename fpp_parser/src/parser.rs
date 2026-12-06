@@ -153,17 +153,17 @@ pub fn parse_syntax<T>(
     (parser.syntax.take().unwrap_or_default(), parser.expected)
 }
 
-/// The deepest nesting of expressions and definitions the parser accepts
-const MAX_NESTING: usize = 256;
+/// The deepest nesting of expressions the parser accepts. The reference
+/// recurses on its stack and has no limit of its own: its native image
+/// overflows at about 4,900 nested parentheses, 3,800 arrays or 3,100 structs.
+/// This limit is above all of those, and the parse fits the smallest stack of
+/// [`fpp_core::stack::with_large_stack`].
+const MAX_EXPRESSION_NESTING: usize = 8192;
 
-/// The most operators in one chain of an expression (`a.b.c`, `1 + 2 + 3`)
-/// of a parse that records the lossless syntax tree. The tree of a chain is
-/// as deep as the chain is long, and the work of the developer tools on a
-/// tree grows with the square of its depth: at this length a chain costs
-/// milliseconds, at 300 times this length minutes. The compiler tools have
-/// no such limit; the reference `fpp-check` overflows its stack below 1,000
-/// operators.
-const MAX_CHAIN: usize = 1024;
+/// The deepest nesting of modules and of states the parser accepts. The
+/// reference takes time exponential in this depth (a minute at 13 levels), so
+/// that no input it accepts comes near this limit.
+const MAX_DEFINITION_NESTING: usize = 256;
 
 /// The state of a parse that goes on after errors
 #[derive(Default)]
@@ -560,10 +560,14 @@ impl<'a> Parser<'a> {
     }
 
     /// Run a production that can contain itself, one level deeper. Input
-    /// nested deeper than [`MAX_NESTING`] is an error, where the Scala parser
+    /// nested deeper than `limit` is an error, where the Scala parser
     /// overflows its stack.
-    fn nested<T>(&mut self, p: impl FnOnce(&mut Self) -> ParseResult<T>) -> ParseResult<T> {
-        if self.depth == MAX_NESTING {
+    fn nested<T>(
+        &mut self,
+        limit: usize,
+        p: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        if self.depth >= limit {
             let mut too_deep = self.fail(Message::Text("nesting too deep"));
             too_deep.error = true;
             return Err(too_deep);
@@ -572,17 +576,6 @@ impl<'a> Parser<'a> {
         let result = p(self);
         self.depth -= 1;
         result
-    }
-
-    /// The error of a chain of `operators` operators, if the parse records
-    /// the lossless syntax tree and the chain is longer than [`MAX_CHAIN`]
-    fn chain(&mut self, operators: usize) -> ParseResult<()> {
-        if self.syntax.is_some() && operators > MAX_CHAIN {
-            let mut too_long = self.fail(Message::Text("expression too long"));
-            too_long.error = true;
-            return Err(too_long).commit(self);
-        }
-        Ok(())
     }
 
     /// A parenthesized part of a Scala production, so that it can be

@@ -1,0 +1,1 @@
+constant $external = $external.$external

@@ -1,0 +1,1 @@
+constant $assert = $assert.$assert

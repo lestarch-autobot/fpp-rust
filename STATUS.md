@@ -378,11 +378,15 @@ status) on every `.fpp` file of the reference tree and of nasa/fprime `devel`
 (`83221ba82a`), 1494 files: `fpp-syntax`, `fpp-syntax -a`, `fpp-syntax -e`,
 `fpp-syntax -a -e`, `fpp-to-fpp` and `fpp-to-fpp -e` are identical on all of
 them (`fpp-syntax` has no option `-i`; an earlier version of this file named
-it). `scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp <fprime>`
+it). `scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp/compiler/tools`
 mutates those files (a token deleted, replaced, duplicated or inserted, or the
-file cut off) and compares the diagnostics of `fpp-syntax`: 596 of 600
-identical. The 4 others are the two crashes of the reference below (a
-backslash and an unterminated multi-line string at the end of the input).
+file cut off) and compares the diagnostics of `fpp-syntax`: 600 of 600
+identical. CI runs it on every pull request (job "Differential"), together
+with the 1,792 distinct inputs of the generators of the third review
+(`tests/corpus/syntax-review`: numbers, strings, line continuations,
+annotations, control characters, invalid UTF-8, keywords as identifiers,
+separators), compared live with the jar for `fpp-syntax -a` and `fpp-to-fpp`:
+1,785 identical, 7 on which the reference dies of a Java exception (below).
 
 Known differences, all of them inputs on which the reference crashes:
 
@@ -400,6 +404,11 @@ Known differences, all of them inputs on which the reference crashes:
   `fpp-syntax/unterminated_multiline_string` records the reference output and
   is expected to fail.
 - **Deeply nested input.** See "Deep nesting" below.
+- **Standard input closed** (`fpp-syntax <&-`). The reference reports
+  `cannot open file stdin`; fpp-rust reads an empty input and succeeds. The
+  Rust runtime opens `/dev/null` in place of a closed standard descriptor
+  before `main` runs, so a program cannot tell the two apart without `unsafe`
+  code that runs before the runtime, which this repository does not allow.
 - **Large inputs to `fpp-to-fpp`.** `FppWriter` and `ExpandTemplates` of the
   reference recurse over lists and operator chains and overflow the JVM stack
   (observed with 20000 definitions in a file and with a chain of 3000 `+`);
@@ -895,34 +904,46 @@ writes a file named `a:b`, which a Windows checkout rejects), and the model in
 a directory with a name of 200 characters (longer than the path limit of a
 Windows checkout). For the same reason `nul.fpp` is shipped as `nul_byte.fpp`.
 
-### Deep nesting: a deliberate difference from the reference
+### Deep nesting
 
-The reference recurses on its stack. As a jar on a JVM with the default
-stack, expressions, modules and states nested 200 to 250 deep end in a
-`StackOverflowError` with a stack trace; the native image has a larger stack
-and accepts deeper input, so beyond 256 levels fpp-rust rejects input that the
-native image accepts. About 30 nested parentheses take the reference minutes
-in either form. fpp-rust accepts nesting up to 256
-levels (`MAX_NESTING` in `fpp_parser`) and reports `nesting too deep` with
-status 1 beyond it; it never overflows its stack on user input. Between the
-depth at which the reference overflows and 256, fpp-rust succeeds where the
-reference crashes. The tools prefer a 1 GiB stack and fall back to smaller ones
-when the address space is limited (`ulimit -v`). A chain of binary operators
-is not nesting: its tree is as deep as the chain is long, and the recursive
-passes over it need the large stack (with the 64 MiB fallback stack,
-`fpp-check` aborts on a chain of 3000 `+`).
+The reference recurses on its stack and has no limit of its own; what it
+accepts depends on the stack it is given. Measured with `fpp-syntax` (the
+largest depth accepted):
 
-Long chains (`a.b.c...`, `1 + 2 + 3...`), measured with the inputs of the
-re-review of unit F:
+| Input | Jar, default JVM stack | Native image 4.0.0a2 | fpp-rust |
+| --- | ---: | ---: | ---: |
+| parentheses `(((1)))` | about 150 | 4,868 | 8,192 |
+| arrays `[[[1]]]` | 98 | 3,773 | 8,192 |
+| structs `{x={x=1}}` | 85 | 3,081 | 8,192 |
+| arrays of structs `[{x=[{x=1}]}]` | 40 | 1,695 | 4,096 |
+| operators in a chain `1 + 1 + ...` | 200,000 and more | 200,000 and more | no limit |
+| modules, states | 12 (exponential time) | 12 (exponential time) | 256 |
 
+- **Expressions.** fpp-rust accepts every depth that the native image
+  accepts and reports `nesting too deep` with status 1 beyond 8,192 levels
+  (`MAX_EXPRESSION_NESTING` in `fpp_parser`), where the reference dies of a
+  `StackOverflowError`. `fpp-syntax/rev3_deep_*` and `fpp-to-fpp/rev3_deep_*`
+  are inputs at the limits of the native image; their expected output is from
+  the jar run with `-Xss1g` (the file `java-options` of the test).
+- **Modules and states.** The reference takes time exponential in the depth:
+  the native image needs 2.4 s for 10 levels, 5 s for 11, more than a minute
+  for 13, and does not finish 300 levels. fpp-rust accepts 256 levels
+  (`MAX_DEFINITION_NESTING`) in milliseconds and reports `nesting too deep`
+  beyond; no input that the reference finishes is rejected.
+- **Chains of operators** are not nesting, and the parser does not limit them.
+  The tree of a chain is as deep as the chain is long, so the recursive passes
+  over it need the large stack: the tools prefer a 1 GiB stack and fall back
+  to smaller ones when the address space is limited (`ulimit -v`; with the
+  64 MiB fallback stack, `fpp-check` aborts on a chain of 3000 `+`). On a
+  chain of 200,000 `+` the native image accepts `fpp-syntax` and overflows its
+  stack in `fpp-syntax -a`, `fpp-to-fpp` and `fpp-check`; fpp-rust succeeds
+  (`fpp-syntax -a` writes output whose size grows with the square of the
+  length, as the reference would).
 - The lossless tree, and with it `fpp-format` and the syntax features of the
-  language server, accepts at most 1024 operators in one chain (`MAX_CHAIN`
-  in `fpp_parser`, applied only when the tree is recorded) and reports
-  `expression too long` beyond it. The work on a lossless tree grows with
-  the square of its depth: 300,000 terms took more than 2 minutes and 20,000
-  members overflowed the stack of `fpp-format`; both now are an error in
-  under 0.1 s. The compiler tools have no such limit, and the reference
-  `fpp-check` overflows its stack below 1000 operators.
+  language server, comes from the same parser and has the same limits and no
+  limit on chains. Its builder (`fpp_lsp_parser`) keeps no cache of nodes (the cache of `rowan` hashed every
+  subtree again at each level, so that the work grew with the square of the
+  depth): a sum of 300,000 terms is formatted in seconds.
 - `fpp-check` on a chain of 20,000 members used 11 GB, because the names of all
   prefixes were alive at once; it now uses 39 MB. It still takes 8 s, since a
   use that does not resolve is looked up once per prefix, as in the reference.
