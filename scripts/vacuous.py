@@ -63,6 +63,25 @@ def measure_supplemental_at(git_ref, tests):
     }
 
 
+def measure_reference_at(commit, tools=(), jobs=None):
+    """The reference tests that a stub passes in the suites of the nasa/fpp
+    commit `commit`: the vacuous ones of a base that pins another reference.
+    Ends the run if the reference checkout does not have the commit."""
+    reference = reference_suites.export_reference(commit, STUB_ROOT.parent / "base-reference")
+    if reference is None:
+        sys.exit(f"error: reference/fpp does not have the commit {commit} that the base pins "
+                 f"(git -C reference/fpp fetch origin {commit}): cannot tell which reference "
+                 "tests became vacuous")
+    return {
+        test
+        for name in STUBS
+        for test, passed in reference_suites.run_all(
+            install_stub(name), tools, jobs, reference).items()
+        if passed
+    }
+
+
+
 def main():
     for test, stubs in sorted(measure().items()):
         print(test, *sorted(stubs))

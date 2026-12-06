@@ -1,0 +1,11 @@
+fpp-check
+[ local path prefix ]/sub/inc.fppi:1.1
+constant a = 1
+^
+  included at [ local path prefix ]/model.fpp:2.11
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/sub/inc.fppi:1.1
+constant a = 1
+^
+  included at [ local path prefix ]/model.fpp:2.11

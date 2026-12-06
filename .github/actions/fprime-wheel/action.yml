@@ -22,13 +22,20 @@ runs:
         # Time stamp of the files in the wheel: two builds of one commit
         # are the same file.
         echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+        # ... which fpp/pyproject.toml also sets, for builds from the sdist.
+        grep -q "^config = \['env.FPP_VERSION=\"$(scripts/fprime/wheel-version.sh)\"'\]$" fpp/pyproject.toml
         cmp LICENSE fpp/LICENSE.txt
         cmp NOTICE fpp/NOTICE.txt
+        # The commit that the package says it reproduces is the pinned one.
+        . scripts/reference.sh
+        grep -q "^FPP_COMMIT = \"$FPP_REFERENCE_COMMIT\"$" fpp/python/fprime_fpp/__init__.py
     - name: Build the wheel
       uses: PyO3/maturin-action@v1
       with:
         command: build
         target: ${{ inputs.target }}
+        # fpp/pyproject.toml turns on the feature multicall: one executable
+        # holds the tools, the others are its launchers.
         args: --release --out dist
         working-directory: fpp
         # The glibc baseline of the nasa/fpp wheels.
@@ -63,6 +70,22 @@ runs:
         done
         echo 'module M { constant a = 1 }' | venv-wheel/bin/fpp-check
         echo 'module M { constant a = 1 }' | venv-wheel/bin/python -m fprime_fpp check
+        # What tells this package from the nasa/fpp one of the same version.
+        test "$(venv-wheel/bin/python -c 'import fprime_fpp; print(fprime_fpp.IMPLEMENTATION)')" = fpp-rust
+        # The function that the entry points of the nasa/fpp package call.
+        echo 'constant a = b' > undefined.fpp
+        status=0
+        venv-wheel/bin/python -c 'import sys; from fprime_fpp.__main__ import main; sys.argv = ["fpp-check", "undefined.fpp"]; main()' 2> message || status=$?
+        test "$status" = 1
+        grep 'symbol b is not defined' message
+        # One executable holds the tools; a launcher does not run without it,
+        # and says so.
+        size=$(du -sk venv-wheel/bin/fpp-check | cut -f 1)
+        test "$size" -lt 2000 || { echo "error: fpp-check is ${size} kB, not a launcher"; exit 1; }
+        mkdir alone && cp venv-wheel/bin/fpp-check alone
+        status=0; alone/fpp-check 2> message < /dev/null || status=$?
+        test "$status" = 1
+        grep 'reinstall fprime-fpp' message
         # The removed tool, as the launcher of the nasa/fpp package reports it.
         status=0; venv-wheel/bin/fpp-to-json 2> message || status=$?
         test "$status" = 215
@@ -80,8 +103,24 @@ runs:
           /venv/bin/pip install -q /dist/*.whl
           /venv/bin/fpp-to-cpp --help | head -n 1
           echo "module M { constant a = 1 }" | /venv/bin/fpp-check'
+    # The source distribution, for platforms without a wheel (musl, glibc
+    # before 2.28): pip builds it with cargo. Built and installed once.
+    - name: Build the source distribution, install it and run the tools
+      if: inputs.name == 'linux-x86_64'
+      shell: bash
+      run: |
+        venv-wheel/bin/pip install -q 'maturin>=1.7,<2.0'
+        (cd fpp && ../venv-wheel/bin/maturin sdist --out dist)
+        python3 -m venv venv-sdist
+        venv-sdist/bin/pip install fpp/dist/fprime_fpp-*.tar.gz
+        test "$(venv-sdist/bin/fpp-to-cpp --help | head -n 1)" = "fpp-to-cpp $FPP_VERSION"
+        echo 'module M { constant a = 1 }' | venv-sdist/bin/fpp-check
+        size=$(du -sk venv-sdist/bin/fpp-check | cut -f 1)
+        test "$size" -lt 2000 || { echo "error: fpp-check is ${size} kB, not a launcher"; exit 1; }
     - uses: actions/upload-artifact@v4
       with:
         name: fprime-fpp-${{ inputs.name }}
-        path: fpp/dist/*.whl
+        path: |
+          fpp/dist/*.whl
+          fpp/dist/*.tar.gz
         if-no-files-found: error

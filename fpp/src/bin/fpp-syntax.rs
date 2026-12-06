@@ -1,5 +1,5 @@
 //! The `fpp-syntax` executable.
 
 fn main() {
-    fpp::main("fpp-syntax")
+    fpp::tool_main("fpp-syntax")
 }

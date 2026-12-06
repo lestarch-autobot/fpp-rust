@@ -1,0 +1,29 @@
+def port
+  ident P
+def interface
+  ident I
+  spec port instance general
+    kind sync input
+    ident a
+    port type qual ident P
+  spec port instance general
+    kind output
+    ident b
+    port type qual ident P
+def component
+  kind passive
+  ident C
+  spec interface import
+    qual ident I
+def component instance
+  ident c
+  component qual ident C
+  base id literal int 1
+def topology
+  ident T1
+  spec interface instance
+    qual ident c
+def topology
+  ident T2
+  spec interface instance
+    qual ident T1

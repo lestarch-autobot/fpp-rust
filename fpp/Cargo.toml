@@ -9,6 +9,11 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Every `fpp-<tool>` binary is a launcher of the `fpp` binary next to it
+# (`src/multicall.rs`): the layout of the wheel. On Unix; no effect elsewhere.
+multicall = []
+
 [dependencies]
 fpp_scala = { path = "../fpp_scala" }
 fpp_analysis = { path = "../fpp_analysis", version = "=0.0.0" }

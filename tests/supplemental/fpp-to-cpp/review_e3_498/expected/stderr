@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/model.fpp:1.13
+module Fw { port DpRequest; port DpResponse; port DpSend; port DpGet -> U32; port Time }
+            ^
+error: redefinition of symbol DpRequest
+previous definition is here:
+[ local path prefix ]/model.fpp:1.13
+module Fw { port DpRequest; port DpResponse; port DpSend; port DpGet -> U32; port Time }
+            ^

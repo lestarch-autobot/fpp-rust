@@ -1,0 +1,8 @@
+fpp-filenames v4.0.0a2-9-g55fe3cc69
+Usage: fpp-filenames [options] [file ...]
+
+  -h, --help               print this message and exit
+  -a, --auto-test-helpers  enable automatic generation of test helper code
+  -t, --template           write names of generated template files
+  -u, --unit-test          write names of generated unit test files
+  file ...                 input files

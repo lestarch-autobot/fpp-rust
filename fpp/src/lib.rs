@@ -6,6 +6,8 @@
 //! output match the reference tools byte for byte. See `ARCHITECTURE.md` at
 //! the root of the repository.
 
+#[cfg(all(feature = "multicall", unix))]
+mod multicall;
 pub mod output;
 pub mod reference_emitter;
 pub mod scopt;
@@ -22,9 +24,31 @@ fn arguments() -> Vec<String> {
         .collect()
 }
 
-/// The entry point of a tool binary: run the tool named `name` on the
-/// arguments of the process and exit with its status.
-pub fn main(name: &'static str) -> ! {
+/// The entry point of the binary of the tool `name` (`fpp-check`, ...): run
+/// the tool on the arguments of the process and exit with its status. With
+/// the feature `multicall` (on Unix; elsewhere it has no effect) the binary
+/// holds no tool: it runs the `fpp` executable next to it under its own name.
+pub fn tool_main(name: &'static str) -> ! {
+    #[cfg(all(feature = "multicall", unix))]
+    multicall::run_fpp_as(name);
+    #[cfg(not(all(feature = "multicall", unix)))]
+    main(name)
+}
+
+/// The entry point of the `fpp` binary. With the feature `multicall`, `fpp`
+/// started under the name of a tool (by a launcher, or through a link named
+/// `fpp-check`) is that tool.
+pub fn fpp_main() -> ! {
+    #[cfg(all(feature = "multicall", unix))]
+    if let Some(tool) = multicall::tool_of_this_process() {
+        main(tool)
+    }
+    main(tools::multi::NAME)
+}
+
+/// Run the tool named `name` on the arguments of the process and exit with
+/// its status.
+fn main(name: &'static str) -> ! {
     std::panic::set_hook(Box::new(move |info| {
         let location = info.location().map(|l| (l.file(), l.line()));
         let message = internal_error_message(name, info.payload_as_str(), location);

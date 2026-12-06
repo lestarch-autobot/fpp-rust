@@ -1,0 +1,158 @@
+def alias type
+  ident FwSizeStoreType
+  type name U16
+def alias type
+  ident FwSizeType
+  type name U64
+def alias type
+  ident FwOpcodeType
+  type name U32
+def alias type
+  ident FwEventIdType
+  type name U32
+def alias type
+  ident FwChanIdType
+  type name U32
+def alias type
+  ident FwPrmIdType
+  type name U32
+def alias type
+  ident FwDpIdType
+  type name U32
+def alias type
+  ident FwDpPriorityType
+  type name U32
+def alias type
+  ident FwEnumStoreType
+  type name I32
+def alias type
+  ident FwIndexType
+  type name I16
+def alias type
+  ident FwSignedSizeType
+  type name I64
+def alias type
+  ident FwPacketDescriptorType
+  type name U16
+def alias type
+  ident FwTimeBaseStoreType
+  type name U16
+def alias type
+  ident FwTimeContextStoreType
+  type name U8
+def alias type
+  ident FwTlmPacketizeIdType
+  type name U16
+def alias type
+  ident FwTraceIdType
+  type name U32
+def alias type
+  ident FwAssertArgType
+  type name I32
+def alias type
+  ident FwQueuePriorityType
+  type name I32
+def alias type
+  ident FwTaskPriorityType
+  type name I32
+def alias type
+  ident FwIdType
+  type name U32
+def constant
+  ident FW_FIXED_LENGTH_STRING_SIZE
+  literal int 256
+def module
+  ident Fw
+  def port
+    ident Cmd
+  def port
+    ident CmdReg
+  def port
+    ident CmdResponse
+  def port
+    ident Log
+  def port
+    ident LogText
+  def port
+    ident Time
+  def port
+    ident Tlm
+  def port
+    ident PrmGet
+  def port
+    ident PrmSet
+  def enum
+    ident CmdResponse
+    def enum constant
+      ident OK
+  def enum
+    ident ParamValid
+    def enum constant
+      ident VALID
+  def enum
+    ident DeserialStatus
+    def enum constant
+      ident OK
+  def enum
+    ident Enabled
+    def enum constant
+      ident DISABLED
+    def enum constant
+      ident ENABLED
+def state machine
+  ident SM
+  def action
+    ident a1
+  def action
+    ident a2
+    type name U32
+  def guard
+    ident g
+  def signal
+    ident s1
+  def signal
+    ident s2
+    type name U32
+  spec initial
+    target qual ident S1
+  def state
+    ident S1
+    spec state entry
+      action ident a1
+    spec initial
+      target qual ident S11
+    def state
+      ident S11
+      spec state transition
+        signal ident s1
+        guard ident g
+        action ident a1
+        target qual ident S2
+    def choice
+      ident Ch
+      guard ident g
+      action ident a1
+      target qual ident S11
+      target qual ident S2
+    spec state transition
+      signal ident s2
+      action ident a2
+      target qual ident Ch
+  def state
+    ident S2
+    spec state exit
+      action ident a1
+    spec state transition
+      signal ident s1
+      target qual ident S1
+def component
+  kind active
+  ident A
+  spec state machine instance
+    ident m1
+    state machine qual ident SM
+    priority literal int 3
+    queue full drop
+  spec state machine instance
+    ident m2
+    state machine qual ident SM

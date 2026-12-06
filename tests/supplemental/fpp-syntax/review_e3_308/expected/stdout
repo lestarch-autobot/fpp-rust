@@ -1,0 +1,6 @@
+def module
+  ident M
+  spec include
+    file sub/inc.fppi
+  spec include
+    file sub/../sub/inc2.fppi

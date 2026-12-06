@@ -15,11 +15,15 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  # Weekly: all of the above and the integration tests with the GDS, which
+  # are too slow and too dependent on timing for every pull request.
+  schedule:
+    - cron: '41 4 * * 2'
   workflow_dispatch:
     inputs:
       builds:
         description: Builds to run and compare (see scripts/fprime/build.sh)
-        default: framework ref framework-ut ref-ut fpptest-ut
+        default: framework ref framework-ut ref-ut fpptest-ut project
 
 concurrency:
   # A push to main is its own group: a merge does not cancel the run of
@@ -51,7 +55,9 @@ jobs:
           - name: linux-x86_64
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            builds: framework ref framework-ut ref-ut fpptest-ut
+            # project: a project outside the F Prime repository, in a
+            # directory with a space in its name, without the model patch.
+            builds: framework ref framework-ut ref-ut fpptest-ut project
           - name: linux-aarch64
             runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
@@ -176,6 +182,55 @@ jobs:
         with:
           name: fprime-unit-tests
           path: out/*.log
+
+  # The integration tests of the Ref deployment, as the F Prime CI runs them
+  # (nasa/fprime .github/workflows/ref.yml): the GDS loads the dictionary
+  # that fpp-to-dict wrote and commands the running deployment, which is
+  # generated code. Not on pull requests: the tests wait on a live system.
+  integration-tests:
+    name: F Prime Ref integration tests with the GDS (linux-x86_64)
+    if: github.event_name != 'pull_request' && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build, inspect, install and run the wheel
+        uses: ./.github/actions/fprime-wheel
+        with:
+          name: linux-x86_64-integration-tests
+          target: x86_64-unknown-linux-gnu
+      - name: Check out nasa/fprime at the pinned commit
+        run: scripts/fprime/checkout.sh "$FPRIME"
+      - name: F Prime environment with the fpp-rust wheel
+        run: |
+          python3 -m venv venv
+          . venv/bin/activate
+          pip install -q -r "$FPRIME/requirements.txt"
+          # The sequence test compiles to WebAssembly (as in ref.yml).
+          pip install -q "fprime-fpy[wasm]"
+          pip install --force-reinstall --no-deps fpp/dist/*.whl
+          echo "$PWD/venv/bin" >> "$GITHUB_PATH"
+      - name: Build Ref (tools version check on)
+        run: FPRIME_KEEP_CACHE=1 scripts/fprime/build.sh "$FPRIME" out/rust ref
+      - name: Integration tests
+        uses: nasa/fprime-actions/run-integration-tests@devel
+        with:
+          gds-working-directory: ../fprime/TestDeploymentsProject
+          test-working-directory: ../fprime/TestDeploymentsProject
+          binary: build-artifacts/Linux/Ref/bin/Ref
+          gds-args: --dictionary build-artifacts/Linux/Ref/dict/RefTopologyDictionary.json
+          pytest-args: Ref --deployment-config ${{ github.workspace }}/../fprime/TestDeploymentsProject/Ref/test/int/int_config.json
+          timeout: "600"
+      - name: Upload the logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fprime-integration-tests
+          path: |
+            out/*.log
+            ../fprime/TestDeploymentsProject/gds-logs
 
   # No F Prime build on this platform: the wheel is built, installed and run
   # on an Intel runner.
