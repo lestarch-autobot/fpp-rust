@@ -173,9 +173,10 @@ Notes on the numbers:
     stack trace that follow in the reference name JVM internals and line
     numbers of the Scala sources and are not reproduced (program decision),
     so the standard error of these cases differs after its first line. The
-    cases (`fpp_layout_writer/src/java_files.rs` ports the parts of
-    `java.nio.file.Files.createDirectories` and `java.io.File` that decide
-    them):
+    cases (`fpp_layout_writer/src/java_files.rs` does what a running Java
+    runtime is seen to do in `java.nio.file.Files.createDirectories` and
+    `java.io.File`, which decide them; `scripts/jdk-probe/FilesProbe.java`
+    records it):
     - an existing layout directory cannot be listed
       (`java.lang.NullPointerException`: `File.listFiles` returns null);
     - a regular file or a dangling symbolic link has the name of a layout
@@ -665,18 +666,24 @@ pages, the EBCDIC code pages; `xml/charsets.rs`), 53 multi-byte charsets
 (Shift_JIS, windows-31j, EUC-JP, GBK, GB2312, GB18030, Big5, Big5-HKSCS,
 EUC-KR, EUC-TW, Johab, JIS X 0208 and 0212, ISO-2022-JP, ISO-2022-JP-2,
 ISO-2022-KR, the multi-byte IBM and windows code pages, the EBCDIC ones with
-shifts included; `xml/multibyte.bin`, 1.3 MB), and ports of the decoders of
+shifts included; `xml/multibyte.bin`, 1.3 MB), and decoders of
 x-ISCII91 (it holds a character back until it has seen the next) and of
 ISO-2022-CN, x-ISO-2022-CN-CNS and x-ISO-2022-CN-GB (a malformed escape
-sequence changes its state), with their aliases. All tables are generated
-from the Java runtime of the reference (`tools/Charsets.java`,
-`tools/Multibyte.java`, `tools/Ported.java`), and CI regenerates and
-compares them (`scripts/check-charsets.sh`). The multi-byte generator probes
+sequence changes its state), with their aliases, written from IS 13194 and
+RFC 1922 and from what the runtime is seen to do. All tables are what the
+Java runtime of the reference answers through its public API
+(`tools/Charsets.java`, `tools/Multibyte.java`), and CI regenerates and
+compares them (`scripts/check-charsets.sh`). No code of the Java runtime is
+ported: [docs/PROVENANCE.md](docs/PROVENANCE.md) says where each piece
+comes from and how it is compared with the runtime. The multi-byte generator probes
 the decoder of the runtime into a trie for each state of the decoder and
 then requires that the tries decode random input (20,000 byte strings for
 each charset, 300,000 if it has states) as the runtime does, malformed and
 unmappable sequences included; a charset that does not meet that has no
-table. The ports replay 2,000 byte strings each that the runtime decoded.
+table. `scripts/check-jdk-probes.sh` compares the readers, the two decoders
+and the collator with the runtime (probes of `scripts/jdk-probe`), and
+`scripts/charset-provenance.py` every character set on every one and two
+bytes.
 `scripts/differential-xml-charsets.py` compares the tools on documents in 46
 charset names, with characters, escape sequences and arbitrary bytes
 anywhere in the buffers of the decoder and of the scanner (2,760 documents
@@ -692,9 +699,10 @@ Matched behavior of the reference that looks wrong:
 - A directory as a file is read as its listing (what Java reads from a
   `file:` URL of a directory), so the error is about the first file name.
   Java orders the listing with the collator of the locale; here it is the
-  collator of the root locale and of English (`collator.rs`, a port of
-  `RuleBasedCollator.compare` with the collation elements generated from the
-  runtime, checked in CI by `scripts/check-charsets.sh`), whatever the
+  collator of the root locale and of English (`collator.rs`, written from
+  the documentation of `java.text.Collator` and the observed order, with the
+  collation elements that the runtime gives out, checked in CI by
+  `scripts/check-charsets.sh` and `scripts/check-jdk-probes.sh`), whatever the
   locale. Names that the collator does not tell apart are in byte order (in
   the reference: the order in which the system lists them).
 - The limits of the JDK apply: element depth 100, name length 1000, 200
@@ -702,9 +710,9 @@ Matched behavior of the reference that looks wrong:
 - `%%d` and other formats with `%%` next to a conversion are not translated
   (a note is written instead).
 
-The reader is a port of the entity scanner of Xerces and of the readers
-below it (`xml/stream.rs`, `readers.rs`, `java_io.rs`, `entity.rs`,
-`entity_11.rs`), with its buffer of 8,192 characters and the same loads,
+The reader is a port of the entity scanner of Xerces and of its readers
+(`xml/stream.rs`, `readers.rs`, `entity.rs`, `entity_11.rs`), over readers
+that behave as those of the Java runtime (`xml/jvm_reader.rs`), with its buffer of 8,192 characters and the same loads,
 because positions and some messages of the reference follow from them:
 
 - Malformed UTF-8 is reported when the block of bytes that holds it is

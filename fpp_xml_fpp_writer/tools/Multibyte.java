@@ -407,7 +407,7 @@ public class Multibyte {
         // a character set that cannot encode is not one of the single-byte table
       }
       String name = charset.name();
-      // these have readers of their own (xml/readers.rs, xml/java_io.rs)
+      // these have readers of their own (xml/readers.rs, xml/decode.rs)
       if (singleByte || name.toUpperCase(Locale.ROOT).contains("UTF-")
           || name.equals("CESU-8")) continue;
       Random random = new Random(name.hashCode());

@@ -23,3 +23,17 @@ License, Version 2.0:
    fpp_python_macros, fpp_query and fpp_util, and the directories editors/
    and docs/ where they describe those crates, come from fpp-tools and are
    modified here. Their history is part of the history of this repository.
+
+3. The Scala standard library, https://github.com/scala/scala3
+   Copyright EPFL and Lightbend, Inc. dba Akka.
+   The crate fpp_scala is a port of scala.util.hashing.MurmurHash3 and of
+   the iteration order of the immutable hashed collections
+   (scala.collection.immutable.{Set,Map,HashSet,HashMap}).
+
+fpp_xml_fpp_writer behaves as the Java runtime (OpenJDK, GNU General Public
+License version 2 with the Classpath exception) where the reference depends
+on it: its readers, character sets and collator. None of its source is
+included or ported. That code is written from public specifications and
+from the answers of a running Java runtime to calls of its public API, and
+the tables (src/xml/charsets.rs, src/xml/multibyte.bin, src/collation.bin)
+record such answers. docs/PROVENANCE.md has the details.

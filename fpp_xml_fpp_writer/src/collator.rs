@@ -1,20 +1,35 @@
-//! `java.text.Collator.getInstance()` of the Java runtime for the root
-//! locale and for English: a port of `RuleBasedCollator.compare`.
+//! The order of `java.text.Collator.getInstance()` of the Java runtime for
+//! the root locale and for English, which orders the listing of a directory
+//! that is read as a file.
 //!
-//! The Java runtime orders the listing of a directory that is read as a
-//! file with it. `collation.bin` holds the collation elements of the
-//! characters that the rules of the collator name and samples for the
-//! tests, generated from the runtime of the reference by
-//! `tools/Collation.java` (`scripts/check-charsets.sh`), which describes
-//! the format.
+//! Written from the documentation of `java.text.Collator`,
+//! `CollationElementIterator` and `CollationKey`, and from what the runtime
+//! is seen to do (`tools/Collation.java`, `scripts/jdk-probe`):
+//!
+//! - a string is a sequence of collation elements, each a primary, a
+//!   secondary and a tertiary order (16, 8 and 8 bits); an element whose
+//!   primary order is 0 has none: an accent, a hyphen, a control character;
+//! - the first difference of primary orders decides, else the first of
+//!   secondary orders, else the first of tertiary orders;
+//! - elements that have a primary order are compared in turn; an element
+//!   without one is compared with an element of the other string only if
+//!   that has none either, else with nothing. So a control character in
+//!   front of an accent orders a string before the string without it, which
+//!   is not how the collation keys of the runtime order them.
+//!
+//! `collation.bin` holds what the runtime answers through that public API:
+//! the collation elements of the characters and pairs of characters that
+//! have their own, and samples for the tests. `tools/Collation.java`
+//! (`scripts/check-charsets.sh`) generates it, describes its format.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-/// The generated elements and samples.
+/// The generated collation elements and samples.
 static DATA: &[u8] = include_bytes!("collation.bin");
 
-/// The first element of a code point that the rules do not name.
+/// The first element of a character that has no elements of its own; its
+/// UTF-16 code units follow as primary orders.
 const UNMAPPED: u32 = 0x7FFF_0000;
 
 /// A reader of the little-endian integers of the data.
@@ -29,7 +44,7 @@ impl Cursor {
     }
 
     fn u16(&mut self) -> u16 {
-        u16::from(self.u8()) | u16::from(self.u8()) << 8
+        u16::from_le_bytes([self.u8(), self.u8()])
     }
 
     fn u32(&mut self) -> u32 {
@@ -41,12 +56,12 @@ impl Cursor {
     }
 }
 
-/// The collator.
+/// The collator of the root locale of the Java runtime.
 pub struct Collator {
-    /// The elements of the characters that the rules name
-    named: HashMap<u16, Vec<u32>>,
-    /// The elements of two characters that are one in the rules
-    contractions: HashMap<[u16; 2], Vec<u32>>,
+    /// The elements of the characters that have their own
+    characters: HashMap<u16, Vec<u32>>,
+    /// The elements of the pairs of characters that have their own
+    pairs: HashMap<[u16; 2], Vec<u32>>,
     /// Where the samples start in the data
     #[cfg_attr(not(test), allow(dead_code))]
     samples: usize,
@@ -59,168 +74,140 @@ impl Default for Collator {
 }
 
 impl Collator {
-    /// The collator of the root locale.
+    /// The collator, read from the generated data.
     pub fn new() -> Collator {
         let mut cursor = Cursor { at: 0 };
-        let named = (0..cursor.u32())
+        let characters = (0..cursor.u32())
             .map(|_| (cursor.u16(), cursor.elements()))
             .collect();
-        let contractions = (0..cursor.u16())
+        let pairs = (0..cursor.u16())
             .map(|_| ([cursor.u16(), cursor.u16()], cursor.elements()))
             .collect();
         Collator {
-            named,
-            contractions,
+            characters,
+            pairs,
             samples: cursor.at,
         }
     }
 
-    /// The collation elements of a text (`CollationElementIterator`).
-    fn elements(&self, text: &str) -> Vec<u32> {
+    /// The elements of a character. One of the planes 4, 8, 12 and 16 has
+    /// those of the character of its low 16 bits, if that has its own.
+    fn character(&self, character: char) -> Option<&Vec<u32>> {
+        let code = u32::from(character);
+        let low = (code & 0xFFFF) as u16;
+        ((code >> 16) % 4 == 0)
+            .then(|| self.characters.get(&low))
+            .flatten()
+    }
+
+    /// The collation elements of a string.
+    fn elements(&self, text: &str) -> Vec<Element> {
         let mut elements = Vec::new();
-        let mut points = text.chars().map(u32::from).peekable();
-        while let Some(point) = points.next() {
-            let pair = points.peek().and_then(|&next| {
-                let pair = [u16::try_from(point).ok()?, u16::try_from(next).ok()?];
-                self.contractions.get(&pair)
-            });
-            if let Some(together) = pair {
-                points.next();
-                elements.extend(together);
-                continue;
-            }
-            // the runtime looks a code point of the planes 4, 8, 12 and 16
-            // up by its low 16 bits
-            let named = (point >> 16).is_multiple_of(4);
-            match self.named.get(&(point as u16)).filter(|_| named) {
-                Some(named) => elements.extend(named),
-                None if point < 0x10000 => elements.extend([UNMAPPED, point << 16]),
-                None => {
-                    let point = point - 0x10000;
-                    let (high, low) = (0xD800 + (point >> 10), 0xDC00 + (point & 0x3FF));
-                    elements.extend([UNMAPPED, high << 16, low << 16]);
-                }
+        let mut characters = text.chars().peekable();
+        while let Some(character) = characters.next() {
+            let pair = characters
+                .peek()
+                .and_then(|&next| Some([u16::try_from(character).ok()?, u16::try_from(next).ok()?]))
+                .and_then(|pair| self.pairs.get(&pair));
+            if let Some(own) = pair {
+                characters.next();
+                elements.extend(own.iter().copied().map(Element::new));
+            } else if let Some(own) = self.character(character) {
+                elements.extend(own.iter().copied().map(Element::new));
+            } else {
+                elements.push(Element::new(UNMAPPED));
+                let mut units = [0; 2];
+                let units = character.encode_utf16(&mut units).iter();
+                elements.extend(units.map(|&unit| Element::new(u32::from(unit) << 16)));
             }
         }
         elements
     }
 
-    /// `compare(source, target)` at the strength `TERTIARY`, without
-    /// decomposition and without French secondary ordering.
+    /// How the collator orders `source` and `target`: by the first
+    /// difference of primary orders, else by the first of secondary orders,
+    /// else by the first of tertiary orders.
     pub fn compare(&self, source: &str, target: &str) -> Ordering {
-        if source == target {
-            return Ordering::Equal;
-        }
         let (source, target) = (self.elements(source), self.elements(target));
-        let (mut source, mut target) =
-            (source.into_iter().peekable(), target.into_iter().peekable());
-        let mut result = Ordering::Equal;
-        let (mut check_sec_ter, mut check_tertiary) = (true, true);
-        // an element is taken from a side unless the other is to be kept
-        while let (Some(&s), Some(&t)) = (source.peek(), target.peek()) {
-            let (s_primary, t_primary) = (primary(s), primary(t));
-            if s == t {
-                source.next();
-                target.next();
-            } else if s_primary != t_primary {
-                if s == 0 {
-                    // completely ignorable
-                    source.next();
-                } else if t == 0 {
-                    target.next();
-                } else if s_primary == 0 {
-                    // ignorable at the primary strength: a secondary
-                    // difference
-                    if check_sec_ter {
-                        result = Ordering::Greater;
-                        check_sec_ter = false;
-                    }
-                    source.next();
-                } else if t_primary == 0 {
-                    if check_sec_ter {
-                        result = Ordering::Less;
-                        check_sec_ter = false;
-                    }
-                    target.next();
-                } else {
-                    return s_primary.cmp(&t_primary);
-                }
-            } else {
-                if check_sec_ter {
-                    if secondary(s) != secondary(t) {
-                        result = secondary(s).cmp(&secondary(t));
-                        check_sec_ter = false;
-                    } else if check_tertiary && tertiary(s) != tertiary(t) {
-                        result = tertiary(s).cmp(&tertiary(t));
-                        check_tertiary = false;
-                    }
-                }
-                source.next();
-                target.next();
+        let (mut source, mut target) = (source.iter().peekable(), target.iter().peekable());
+        // the first difference of secondary orders and of tertiary orders
+        let mut lower = [Ordering::Equal; 2];
+        let mut note = |first: [u8; 2], second: [u8; 2]| {
+            for level in 0..2 {
+                lower[level] = lower[level].then(first[level].cmp(&second[level]));
             }
-        }
-        // what is left of the longer one
-        let (rest, longer) = if source.peek().is_some() {
-            (source, Ordering::Greater)
-        } else {
-            (target, Ordering::Less)
         };
-        for element in rest {
-            if primary(element) != 0 {
-                return longer;
-            }
-            if secondary(element) != 0 && check_sec_ter {
-                result = longer;
-                check_sec_ter = false;
+        loop {
+            // an element without a primary order faces an element of the
+            // other string only if that has none either; else it is by
+            // itself, as it is at the end of the other string
+            let alone = |element: Option<&&Element>, other: Option<&&Element>| {
+                element.is_some_and(|element| element.primary == 0)
+                    && other.is_none_or(|other| other.primary != 0)
+            };
+            let (first, second) = (source.peek(), target.peek());
+            if alone(first, second) {
+                note(source.next().expect("an element").lower, [0; 2]);
+            } else if alone(second, first) {
+                note([0; 2], target.next().expect("an element").lower);
+            } else {
+                match (source.next(), target.next()) {
+                    (None, None) => break,
+                    (Some(_), None) => return Ordering::Greater,
+                    (None, Some(_)) => return Ordering::Less,
+                    (Some(first), Some(second)) if first.primary != second.primary => {
+                        return first.primary.cmp(&second.primary);
+                    }
+                    (Some(first), Some(second)) => note(first.lower, second.lower),
+                }
             }
         }
-        result
+        lower[0].then(lower[1])
     }
 }
 
-/// `CollationElementIterator.primaryOrder`
-fn primary(element: u32) -> u32 {
-    element >> 16
+/// A collation element.
+struct Element {
+    /// The primary order; 0 if the element has none
+    primary: u16,
+    /// The secondary and the tertiary order
+    lower: [u8; 2],
 }
 
-/// `CollationElementIterator.secondaryOrder`
-fn secondary(element: u32) -> u32 {
-    element >> 8 & 0xFF
-}
-
-/// `CollationElementIterator.tertiaryOrder`
-fn tertiary(element: u32) -> u32 {
-    element & 0xFF
+impl Element {
+    /// The element that the runtime gives as one integer.
+    fn new(element: u32) -> Element {
+        Element {
+            primary: (element >> 16) as u16,
+            lower: [(element >> 8) as u8, element as u8],
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The samples compare as in the Java runtime. Those with a surrogate
-    /// that is not in a pair are not strings here.
+    /// The samples compare as in the Java runtime. A sample with a
+    /// surrogate that is not in a pair is not a string here.
     #[test]
     fn samples_compare_as_in_the_java_runtime() {
         let collator = Collator::new();
         let mut cursor = Cursor {
             at: collator.samples,
         };
-        let count = cursor.u16();
         let text = |cursor: &mut Cursor| {
             let units: Vec<u16> = (0..cursor.u16()).map(|_| cursor.u16()).collect();
             String::from_utf16(&units).ok()
         };
         let mut compared = 0;
-        for _ in 0..count {
+        for _ in 0..cursor.u16() {
             let (first, second) = (text(&mut cursor), text(&mut cursor));
-            let expected =
-                [Ordering::Less, Ordering::Equal, Ordering::Greater][usize::from(cursor.u8())];
+            let expected = [Ordering::Less, Ordering::Equal, Ordering::Greater];
+            let expected = expected[usize::from(cursor.u8())];
             if let (Some(first), Some(second)) = (first, second) {
-                assert_eq!(
-                    collator.compare(&first, &second),
-                    expected,
-                    "{first:?} {second:?}"
-                );
+                let ordering = collator.compare(&first, &second);
+                assert_eq!(ordering, expected, "{first:?} {second:?}");
                 compared += 1;
             }
         }

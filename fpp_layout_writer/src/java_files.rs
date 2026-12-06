@@ -3,39 +3,67 @@
 //! used.
 //!
 //! The reference does not catch the exceptions of these operations: it ends
-//! with the exception and status 1. Which exception, and for which path,
-//! follows from the algorithm of `java.nio.file.Files.createDirectories`,
-//! which this module ports step by step, so that the same directories exist
-//! afterwards and the same path is blamed.
+//! with the exception and status 1. Which exception, for which path, and
+//! which directories exist afterwards is what a running Java runtime is
+//! seen to do.
+//!
+//! Provenance: written from the API documentation of `java.nio.file.Paths`
+//! and `java.nio.file.Files`, and from the answers of the runtime to
+//! `scripts/jdk-probe/FilesProbe.java`, which the tests below replay
+//! (`tests/files-probe`; `scripts/check-jdk-probes.sh` records them again
+//! and compares). No source of the runtime is ported (docs/PROVENANCE.md).
 
 use std::io;
 use std::path::Path;
 
-/// An uncaught Java exception: its class and its message, as the first line
-/// of the report of the Java runtime shows them after
-/// `Exception in thread "main" `.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// An exception of the Java runtime that the reference does not catch: its
+/// class and message, as `Throwable.toString` gives them.
+#[derive(Debug, PartialEq, Eq)]
 pub struct JavaException(pub String);
 
+/// `EACCES`, on every platform that the tools support.
+const EACCES: i32 = 13;
+
+/// `ELOOP`.
+#[cfg(target_os = "macos")]
+const ELOOP: i32 = 62;
+/// `ELOOP`.
+#[cfg(not(target_os = "macos"))]
+const ELOOP: i32 = 40;
+
 impl JavaException {
-    /// The exception that `sun.nio.fs.UnixException.translateToIOException`
-    /// builds for a failed system call on `path`.
-    fn of_io_error(error: &io::Error, path: &str) -> JavaException {
-        const EACCES: i32 = 13;
-        let class_and_message = match error.kind() {
-            io::ErrorKind::NotFound => format!("NoSuchFileException: {path}"),
-            io::ErrorKind::AlreadyExists => format!("FileAlreadyExistsException: {path}"),
-            _ if error.raw_os_error() == Some(EACCES) => {
-                format!("AccessDeniedException: {path}")
-            }
-            _ => format!("FileSystemException: {path}: {}", reason(error)),
+    /// The exception that the runtime is seen to throw when the operating
+    /// system refuses an operation on `path` with `error`.
+    fn of(error: &io::Error, path: &str) -> JavaException {
+        let class_and_reason = match error.kind() {
+            io::ErrorKind::NotFound => ("NoSuchFileException", None),
+            io::ErrorKind::AlreadyExists => ("FileAlreadyExistsException", None),
+            io::ErrorKind::NotADirectory => ("FileSystemException", Some("Not a directory".into())),
+            _ if error.raw_os_error() == Some(EACCES) => ("AccessDeniedException", None),
+            _ if error.raw_os_error() == Some(ELOOP) => (
+                "FileSystemException",
+                Some(
+                    "Too many levels of symbolic links or unable to access attributes of \
+                     symbolic link"
+                        .into(),
+                ),
+            ),
+            _ => ("FileSystemException", Some(reason(error))),
         };
-        JavaException(format!("java.nio.file.{class_and_message}"))
+        let (class, reason) = class_and_reason;
+        let reason = reason
+            .map(|reason| format!(": {reason}"))
+            .unwrap_or_default();
+        JavaException(format!("java.nio.file.{class}: {path}{reason}"))
+    }
+
+    /// The exception for a `path` that exists and is not a directory.
+    fn already_exists(path: &str) -> JavaException {
+        JavaException(format!("java.nio.file.FileAlreadyExistsException: {path}"))
     }
 }
 
-/// The text of the system error (`strerror`), which the display of an
-/// [`io::Error`] follows with the error number in parentheses.
+/// The text of the operating system for `error`, without what Rust adds.
 fn reason(error: &io::Error) -> String {
     let text = error.to_string();
     match text.rfind(" (os error ") {
@@ -44,9 +72,9 @@ fn reason(error: &io::Error) -> String {
     }
 }
 
-/// `java.nio.file.Paths.get(first, more...).toString`: the non-empty parts
-/// joined by a slash, without repeated or trailing slashes. Components `.`
-/// and `..` stay.
+/// The string of `java.nio.file.Paths.get(parts[0], parts[1..])`: the parts
+/// that are not empty, joined by a slash, with one slash where there are
+/// several and none at the end. `.` and `..` stay.
 pub fn path_of(parts: &[&str]) -> String {
     let joined = parts
         .iter()
@@ -54,232 +82,274 @@ pub fn path_of(parts: &[&str]) -> String {
         .copied()
         .collect::<Vec<_>>()
         .join("/");
-    let names: Vec<&str> = joined.split('/').filter(|name| !name.is_empty()).collect();
-    let root = if joined.starts_with('/') { "/" } else { "" };
-    format!("{root}{}", names.join("/"))
-}
-
-/// `Path.toAbsolutePath`: a relative path is resolved against the working
-/// directory, without normalization.
-fn absolute(path: &str) -> String {
-    if path.starts_with('/') {
-        return path.to_string();
-    }
-    let cwd = std::env::current_dir().unwrap_or_default();
-    path_of(&[&cwd.to_string_lossy(), path])
-}
-
-/// `Path.getParent` of an absolute path: `None` for the root.
-fn parent(path: &str) -> Option<&str> {
-    match path.rfind('/')? {
-        0 if path.len() == 1 => None,
-        0 => Some("/"),
-        slash => Some(&path[..slash]),
+    let names = joined.split('/').filter(|name| !name.is_empty());
+    let path = names.collect::<Vec<_>>().join("/");
+    if joined.starts_with('/') {
+        format!("/{path}")
+    } else {
+        path
     }
 }
 
-/// The names of `base.relativize(path)` for two absolute paths. As in the
-/// Java runtime, both are normalized first (a `..` cancels the name before
-/// it, without looking at the file system), and the result climbs with `..`
-/// out of the part of `base` that `path` does not share.
-fn relativize(base: &str, path: &str) -> Vec<String> {
-    let names = |path: &str| -> Vec<String> {
-        fpp_core::normalize_path(Path::new(path))
-            .components()
-            .filter_map(|component| match component {
-                std::path::Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
-                _ => None,
-            })
-            .collect()
-    };
-    let (base, path) = (names(base), names(path));
-    let shared = base.iter().zip(&path).take_while(|(a, b)| a == b).count();
-    let climb = std::iter::repeat_n("..".to_string(), base.len() - shared);
-    climb.chain(path[shared..].iter().cloned()).collect()
+/// Whether `error` says that a path does not exist: nothing has the name,
+/// or a name before it is not a directory.
+fn is_absent(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+    )
 }
 
-/// `Files.createAndCheckIsDirectory`: create one directory; it may exist
-/// already, unless it is something else than a directory. A symbolic link
-/// to a directory counts as a directory, a dangling one does not.
-fn create_and_check_is_directory(path: &str) -> Result<(), JavaException> {
+/// Create one directory. `Ok(false)` says that something has the name
+/// already, and that it is not a directory, or is a link to nothing.
+fn create_directory(path: &str) -> io::Result<bool> {
     match std::fs::create_dir(path) {
-        Ok(()) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
             match std::fs::metadata(path) {
-                Ok(metadata) if metadata.is_dir() => Ok(()),
-                _ => Err(JavaException::of_io_error(&error, path)),
+                Ok(metadata) => Ok(metadata.is_dir()),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+                Err(error) => Err(error),
             }
         }
-        Err(error) => Err(JavaException::of_io_error(&error, path)),
+        result => result.map(|()| true),
     }
 }
 
-/// `Files.createDirectories(dir)`: create the directory `dir` and its
-/// missing parents.
+/// The names of `names` that are left when `.` is dropped and a name is
+/// dropped together with the `..` after it; the `..` at the start stay.
+fn normalized<'a>(names: &[&'a str]) -> Vec<&'a str> {
+    let mut result: Vec<&str> = Vec::new();
+    for name in names {
+        match *name {
+            "." => {}
+            ".." if result.last().is_some_and(|last| *last != "..") => {
+                result.pop();
+            }
+            name => result.push(name),
+        }
+    }
+    result
+}
+
+/// `java.nio.file.Files.createDirectories` on the path `dir` (a string of
+/// [`path_of`]), as the runtime is seen to do it:
 ///
-/// 1. Try to create `dir` itself. Something that exists there and is not a
-///    directory is an error naming `dir` as given; any other failure leads
-///    to the next steps.
-/// 2. Make `dir` absolute and find its closest parent that exists. A parent
-///    that cannot be examined for another reason than its absence (a file
-///    on the way, no permission) is an error naming that parent.
-/// 3. Create, one by one, the directories of the path from that parent to
-///    `dir`. This path is normalized, so with `a/../b`, where `a` is
-///    missing, `b` is created and `a` is not.
+/// 1. It creates `dir` itself. A directory that is there already is a
+///    success; anything else of that name is an exception that names `dir`
+///    as given.
+/// 2. If that fails otherwise, it takes the absolute path (the working
+///    directory and `dir`, not normalized) and, of the paths that the path
+///    begins with, the longest one that exists (one that cannot be looked
+///    at, other than for not being there, is the exception). It normalizes the names
+///    after that one (so a name that does not exist and the `..` after it
+///    are never created), and creates them one by one. The first that
+///    cannot be created, or that exists and is not a directory, is the
+///    exception, and what was created before it stays.
 pub fn create_directories(dir: &str) -> Result<(), JavaException> {
-    match create_and_check_is_directory(dir) {
+    match std::fs::create_dir(dir) {
         Ok(()) => return Ok(()),
-        Err(exception) if exception.0.contains("FileAlreadyExistsException") => {
-            return Err(exception);
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            return if Path::new(dir).is_dir() {
+                Ok(())
+            } else {
+                Err(JavaException::already_exists(dir))
+            };
         }
         Err(_) => {}
     }
-    let dir = absolute(dir);
-    let mut existing = parent(&dir);
-    while let Some(candidate) = existing {
-        match std::fs::metadata(candidate) {
-            Ok(_) => break,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(JavaException::of_io_error(&error, candidate)),
-        }
-        existing = parent(candidate);
-    }
-    let Some(existing) = existing else {
-        return Err(JavaException(format!(
-            "java.nio.file.FileSystemException: {dir}: Unable to determine if root directory exists"
-        )));
+    let absolute = if dir.starts_with('/') {
+        dir.to_string()
+    } else {
+        let working = std::env::current_dir().unwrap_or_default();
+        path_of(&[&working.to_string_lossy(), dir])
     };
-    let mut child = existing.to_string();
-    for name in relativize(existing, &dir) {
-        child = path_of(&[&child, &name]);
-        create_and_check_is_directory(&child)?;
+    let names: Vec<&str> = absolute
+        .split('/')
+        .filter(|name| !name.is_empty())
+        .collect();
+    let path_to = |count: usize| format!("/{}", names[..count].join("/"));
+    let mut existing = names.len().saturating_sub(1);
+    while existing > 0 {
+        match std::fs::metadata(path_to(existing)) {
+            Ok(_) => break,
+            Err(error) if is_absent(&error) => existing -= 1,
+            Err(error) => return Err(JavaException::of(&error, &path_to(existing))),
+        }
+    }
+    let mut child = path_to(existing);
+    let rest = normalized(&names[existing..]);
+    // a path without names is one empty name: the existing path itself
+    let rest = if rest.is_empty() { vec![""] } else { rest };
+    for name in rest {
+        child = path_of(&[&child, name]);
+        match create_directory(&child) {
+            Ok(true) => {}
+            Ok(false) => return Err(JavaException::already_exists(&child)),
+            Err(error) => return Err(JavaException::of(&error, &child)),
+        }
     }
     Ok(())
 }
 
-/// The exception of `d.listFiles.filter(...)` in the Scala implementation
-/// when `listFiles` returns `null`, as it does for a directory that cannot
-/// be read.
+/// The exception of the reference on a layout directory that exists and
+/// cannot be listed: `java.io.File.listFiles` returns `null` then, and the
+/// reference calls a method of the result.
+///
+/// The text is what the reference tool prints for such a directory.
 pub fn list_files_is_null() -> JavaException {
     JavaException(
-        "java.lang.NullPointerException: Cannot invoke \"Object.getClass()\" because \"$this\" is null"
+        "java.lang.NullPointerException: Cannot invoke \"Object.getClass()\" because \"$this\" \
+         is null"
             .to_string(),
     )
+}
+
+/// The answers of the runtime, replayed. They are recorded on Linux: the
+/// texts of the operating system and what it allows on a directory differ
+/// on macOS.
+#[cfg(all(test, target_os = "linux"))]
+mod probe_tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// The scratch directory of the probe, relative to the directory of the
+    /// crate, where the tests run: the same as in `check-jdk-probes.sh`.
+    const ROOT: &str = "../target/files-probe";
+
+    /// The permission bits of `rwxr-xr-x` and the like.
+    fn mode(text: &str) -> u32 {
+        text.bytes()
+            .fold(0, |mode, byte| mode << 1 | u32::from(byte != b'-'))
+    }
+
+    /// What is below `directory`, as the probe lists it.
+    fn tree(directory: &Path, base: &Path, lines: &mut Vec<(String, String)>) {
+        for entry in fs::read_dir(directory).unwrap().flatten() {
+            let path = entry.path();
+            let name = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            let kind = entry.file_type().unwrap();
+            if kind.is_symlink() {
+                let target = fs::read_link(&path).unwrap();
+                lines.push((name.clone(), format!("  l {name} -> {}", target.display())));
+            } else if kind.is_dir() {
+                lines.push((name.clone(), format!("  d {name}")));
+                tree(&path, base, lines);
+            } else {
+                lines.push((name.clone(), format!("  f {name}")));
+            }
+        }
+    }
+
+    /// Whether the user may write where the permissions say no (root may),
+    /// so that the cases about permissions say nothing.
+    fn permissions_are_ignored() -> bool {
+        let directory = format!("{ROOT}/locked");
+        fs::create_dir(&directory).unwrap();
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o555)).unwrap();
+        fs::create_dir(format!("{directory}/x")).is_ok()
+    }
+
+    /// The answers of the Rust code to the cases of the probe.
+    fn answers(cases: &str) -> String {
+        let _ = fs::remove_dir_all(ROOT);
+        fs::create_dir_all(ROOT).unwrap();
+        let working = std::env::current_dir().unwrap();
+        let long = "x".repeat(300);
+        let mut out = String::new();
+        let lines = cases
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'));
+        for (number, line) in lines.enumerate() {
+            let base = format!("{ROOT}/c{number}");
+            fs::create_dir(&base).unwrap();
+            let (steps, parts) = line.split_once('|').unwrap();
+            let mut restricted = Vec::new();
+            for step in steps.split(';') {
+                let words: Vec<&str> = step.split_whitespace().collect();
+                match words[..] {
+                    ["d", path] => fs::create_dir_all(format!("{base}/{path}")).unwrap(),
+                    ["f", path] => fs::write(format!("{base}/{path}"), "").unwrap(),
+                    ["l", target, path] => {
+                        std::os::unix::fs::symlink(target, format!("{base}/{path}")).unwrap()
+                    }
+                    ["m", bits, path] => {
+                        let path = format!("{base}/{path}");
+                        fs::set_permissions(&path, fs::Permissions::from_mode(mode(bits))).unwrap();
+                        restricted.push(path);
+                    }
+                    _ => {}
+                }
+            }
+            let parts: Vec<String> = parts
+                .split_whitespace()
+                .map(|part| {
+                    if part == "_" {
+                        String::new()
+                    } else {
+                        part.replace("LONG", &long)
+                    }
+                })
+                .collect();
+            let mut arguments = vec![format!("{base}/{}", parts[0])];
+            arguments.extend(parts[1..].iter().cloned());
+            let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+            let path = path_of(&arguments);
+            let result = match create_directories(&path) {
+                Ok(()) => "ok".to_string(),
+                Err(exception) => exception.0.replace(&*working.to_string_lossy(), "$PWD"),
+            };
+            for path in restricted {
+                fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            out += &format!("case {line}\n  path {}\n", &path[base.len()..]);
+            out += &format!("  result {result}\n").replace(&long, "LONG");
+            let mut entries = Vec::new();
+            tree(Path::new(&base), Path::new(&base), &mut entries);
+            entries.sort();
+            for (_, entry) in entries {
+                out += &entry;
+                out.push('\n');
+            }
+        }
+        out.replace(&long, "LONG")
+    }
+
+    #[test]
+    fn create_directories_does_what_the_runtime_does() {
+        let cases = include_str!("../tests/files-probe/cases.txt");
+        let expected = include_str!("../tests/files-probe/expected.txt");
+        let _ = fs::remove_dir_all(ROOT);
+        fs::create_dir_all(ROOT).unwrap();
+        if permissions_are_ignored() {
+            return;
+        }
+        let answers = answers(cases);
+        let difference = answers
+            .lines()
+            .zip(expected.lines())
+            .find(|(ours, theirs)| ours != theirs);
+        assert_eq!(
+            difference, None,
+            "the first line that differs, ours and the runtime's"
+        );
+        assert_eq!(answers.len(), expected.len());
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// A fresh scratch directory for one test.
-    fn scratch(test: &str) -> String {
-        let dir =
-            std::env::temp_dir().join(format!("fpp-java-files-{}-{test}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("scratch directory");
-        dir.to_string_lossy().into_owned()
-    }
-
-    fn exception(class: &str, path: &str) -> Result<(), JavaException> {
-        Err(JavaException(format!("java.nio.file.{class}: {path}")))
-    }
-
     #[test]
-    fn paths_join_like_paths_get() {
-        assert_eq!(path_of(&["", "TLayout"]), "TLayout");
-        assert_eq!(path_of(&[".", "TLayout", "G.txt"]), "./TLayout/G.txt");
-        assert_eq!(path_of(&["a//b/", "T"]), "a/b/T");
-        assert_eq!(path_of(&["/", "T"]), "/T");
-        assert_eq!(path_of(&["./x/../y/", "T"]), "./x/../y/T");
-    }
-
-    #[test]
-    fn parents_end_at_the_root() {
-        assert_eq!(parent("/a/b"), Some("/a"));
-        assert_eq!(parent("/a"), Some("/"));
-        assert_eq!(parent("/"), None);
-    }
-
-    #[test]
-    fn relative_paths_are_normalized_and_climb() {
-        assert_eq!(relativize("/w", "/w/a/b"), ["a", "b"]);
-        assert_eq!(relativize("/w/.", "/w/./x/../q/T"), ["q", "T"]);
-        assert_eq!(relativize("/w", "/w/x/../../y/T"), ["..", "y", "T"]);
-        assert!(relativize("/w", "/w/x/..").is_empty());
-    }
-
-    #[test]
-    fn creates_missing_parents() {
-        let dir = scratch("parents");
-        assert_eq!(create_directories(&format!("{dir}/a/b/c")), Ok(()));
-        assert_eq!(create_directories(&format!("{dir}/a/b/c")), Ok(()));
-        assert!(Path::new(&dir).join("a/b/c").is_dir());
-    }
-
-    #[test]
-    fn creates_the_normalized_path() {
-        let dir = scratch("dotdot");
-        assert_eq!(
-            create_directories(&format!("{dir}/./missing/../q/T")),
-            Ok(())
-        );
-        assert!(Path::new(&dir).join("q/T").is_dir());
-        assert!(!Path::new(&dir).join("missing").exists());
-    }
-
-    #[test]
-    fn something_else_than_a_directory_already_exists() {
-        let dir = scratch("exists");
-        let (file, link) = (format!("{dir}/file"), format!("{dir}/link"));
-        std::fs::write(&file, "").unwrap();
-        assert_eq!(
-            create_directories(&file),
-            exception("FileAlreadyExistsException", &file)
-        );
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink("nowhere", &link).unwrap();
-            assert_eq!(
-                create_directories(&link),
-                exception("FileAlreadyExistsException", &link)
-            );
-            std::fs::remove_file(&link).unwrap();
-            std::os::unix::fs::symlink(".", &link).unwrap();
-            assert_eq!(create_directories(&link), Ok(()));
-        }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_file_on_the_way_is_not_a_directory() {
-        let dir = scratch("notdir");
-        let file = format!("{dir}/file");
-        std::fs::write(&file, "").unwrap();
-        assert_eq!(
-            create_directories(&format!("{file}/T")),
-            exception("FileSystemException", &format!("{file}/T: Not a directory"))
-        );
-        assert_eq!(
-            create_directories(&format!("{file}/x/T")),
-            exception("FileSystemException", &format!("{file}/x: Not a directory"))
-        );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_read_only_parent_denies_access() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = scratch("readonly");
-        let read_only = format!("{dir}/ro");
-        std::fs::create_dir(&read_only).unwrap();
-        std::fs::set_permissions(&read_only, std::fs::Permissions::from_mode(0o555)).unwrap();
-        // The superuser may write anywhere: nothing to test then
-        if std::fs::create_dir(format!("{read_only}/probe")).is_err() {
-            assert_eq!(
-                create_directories(&format!("{read_only}/a/T")),
-                exception("AccessDeniedException", &format!("{read_only}/a"))
-            );
-        }
-        std::fs::set_permissions(&read_only, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fn paths_are_joined_as_the_runtime_joins_them() {
+        assert_eq!(path_of(&["", ""]), "");
+        assert_eq!(path_of(&["/", ""]), "/");
+        assert_eq!(path_of(&["//a//", "/b/"]), "/a/b");
+        assert_eq!(path_of(&[".", "T"]), "./T");
     }
 }

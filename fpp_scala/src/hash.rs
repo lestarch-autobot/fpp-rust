@@ -98,24 +98,36 @@ pub fn map_hash(entries: impl IntoIterator<Item = (i32, i32)>) -> i32 {
 
 /// `java.math.BigInteger.hashCode` of the integer with the given sign and
 /// decimal digits.
+///
+/// The API documentation does not say how the hash is computed. This is what
+/// a running Java runtime is seen to answer (`scripts/scala-oracle`,
+/// `tests/hashes.cases`): the 32-bit digits of the magnitude, from the most
+/// significant one, are the coefficients of a polynomial in 31, as the
+/// characters of a string are in `String.hashCode`, and the hash of a
+/// negative integer is the negation of the hash of its magnitude.
 pub fn big_integer_hash(negative: bool, digits: &str) -> i32 {
-    // The magnitude as 32-bit words, least significant first
-    let mut words: Vec<u32> = Vec::new();
+    let hash = magnitude(digits).iter().rev().fold(0i32, |hash, digit| {
+        hash.wrapping_mul(31).wrapping_add(*digit as i32)
+    });
+    if negative { hash.wrapping_neg() } else { hash }
+}
+
+/// The digits in base 2^32 of the natural number with the given decimal
+/// digits, least significant first and without leading zeros.
+fn magnitude(digits: &str) -> Vec<u32> {
+    let mut magnitude: Vec<u32> = Vec::new();
     for digit in digits.bytes() {
         let mut carry = u64::from(digit - b'0');
-        for word in &mut words {
+        for word in &mut magnitude {
             let value = u64::from(*word) * 10 + carry;
             *word = value as u32;
             carry = value >> 32;
         }
         if carry != 0 {
-            words.push(carry as u32);
+            magnitude.push(carry as u32);
         }
     }
-    let hash = words.iter().rev().fold(0i32, |h, word| {
-        h.wrapping_mul(31).wrapping_add(*word as i32)
-    });
-    if negative { hash.wrapping_neg() } else { hash }
+    magnitude
 }
 
 /// The hash of a `scala.math.BigInt`: the value itself if it is an `Int`, the

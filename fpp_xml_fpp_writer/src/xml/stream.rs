@@ -7,12 +7,14 @@
 //! returns decides where the character buffer of the scanner ends, and with
 //! it the line and column of some errors.
 
+use super::jvm_reader::ByteStream;
+
 /// The number of bytes of the first block that the stream reads from the
 /// document (`Entity.ScannedEntity.DEFAULT_XMLDECL_BUFFER_SIZE`).
 const XMLDECL_BUFFER_SIZE: usize = 28;
 
 /// `RewindableInputStream` and the stream of the file below it.
-pub(super) struct RewindableInputStream<'a> {
+pub(crate) struct RewindableInputStream<'a> {
     /// The bytes of the file that the stream has not read
     rest: &'a [u8],
     /// The bytes read one at a time, which a `reset` reads again (`fData`,
@@ -128,5 +130,15 @@ impl<'a> RewindableInputStream<'a> {
                 && !self.rest.is_empty();
         }
         true
+    }
+}
+
+impl ByteStream for RewindableInputStream<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> Option<usize> {
+        RewindableInputStream::read(self, buffer)
+    }
+
+    fn is_available(&mut self) -> bool {
+        RewindableInputStream::is_available(self)
     }
 }

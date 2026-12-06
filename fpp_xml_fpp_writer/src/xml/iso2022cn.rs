@@ -1,122 +1,117 @@
-//! The character sets ISO-2022-CN, x-ISO-2022-CN-CNS and x-ISO-2022-CN-GB
-//! of the Java runtime: a port of the decoder of
-//! `sun.nio.cs.ext.ISO2022_CN`, which the three share.
+//! ISO-2022-CN as the Java runtime decodes it (also under the names
+//! x-ISO-2022-CN-GB and x-ISO-2022-CN-CNS).
 //!
-//! An escape sequence that is malformed still changes the state of the
-//! decoder, so the tries of `multibyte.rs` cannot describe it.
-//! `iso2022cn.bin` holds its names, the characters of GB 2312 and of the
-//! planes 1 to 3 of CNS 11643, and samples (`ported.rs`).
+//! Written from RFC 1922, which defines the escape sequences and the shifts,
+//! and from what the runtime is seen to do with input that the RFC leaves
+//! open (`scripts/jdk-probe/DecodeProbe.java`; `scripts/check-jdk-probes.sh`
+//! compares this decoder with the runtime on every pair of bytes of every
+//! character set, and on random input):
+//!
+//! - GB 2312 is what a shift selects until an escape sequence names CNS
+//!   11643 plane 1, and again after any other escape sequence, well-formed
+//!   or not; the end of a line resets nothing;
+//! - outside a shift every byte, also one above 0x7F, is the character of
+//!   its number;
+//! - inside a shift two bytes are a character or, whatever they are, U+FFFD;
+//!   the high bit of a byte is not looked at, and a character outside the
+//!   Basic Multilingual Plane is U+FFFD;
+//! - the single shifts need no designation: `ESC N` and `ESC O` take the two
+//!   bytes after them from the planes 2 and 3 of CNS 11643;
+//! - an escape sequence that the runtime does not know is U+FFFD, as long as
+//!   the part of it that names something.
+//!
+//! The characters are those of the tables of `multibyte` for GB2312 and
+//! x-EUC-TW, the EUC forms of the same character sets.
 
-use super::java_io::{Decoder, Step};
-use super::ported::Data;
+use super::jvm_reader::{Decoder, Step};
+use super::multibyte;
 
-/// The generated names, table and samples.
-pub(super) static DATA: Data = Data(include_bytes!("iso2022cn.bin"));
+/// The names of the character set in upper case: those of the encoding map
+/// of Xerces, then the names and aliases of the Java runtime.
+pub(super) const NAMES: &[&str] = &[
+    "CSISO2022CN",
+    "ISO-2022-CN",
+    "ISO-2022-CN-CNS",
+    "ISO-2022-CN-GB",
+    "ISO2022CN",
+    "ISO2022CN_CNS",
+    "ISO2022CN_GB",
+    "X-ISO-2022-CN-CNS",
+    "X-ISO-2022-CN-GB",
+];
 
-const ESC: u8 = 0x1B;
-const SO: u8 = 0x0E;
-const SI: u8 = 0x0F;
-/// The byte after ESC of a single shift to plane 2 (`ISO_SS2_7`)
-const SS2: u8 = 0x4E;
-/// The byte after ESC of a single shift to plane 3 (`ISO_SS3_7`)
-const SS3: u8 = 0x4F;
+const ESCAPE: u8 = 0x1B;
+const SHIFT_OUT: u8 = 0x0E;
+const SHIFT_IN: u8 = 0x0F;
 
-/// A table of 94 by 94 characters, by its place among those of the data.
-#[derive(Clone, Copy)]
-enum Set {
-    Gb2312 = 0,
-    CnsPlane1 = 1,
-    CnsPlane2 = 2,
-    CnsPlane3 = 3,
-}
-
-/// The decoder of ISO-2022-CN.
+/// The decoder of the Java runtime for ISO-2022-CN.
 pub(super) struct Iso2022CnDecoder {
-    table: Vec<u16>,
-    /// `shiftOut`: whether a character is two bytes of the designated set
-    shift_out: bool,
-    /// `currentSODesig`: the set that SO shifts to
-    designated: Set,
+    /// GB 2312 in its EUC form
+    gb2312: Box<dyn Decoder>,
+    /// CNS 11643 in its EUC form
+    cns11643: Box<dyn Decoder>,
+    /// Whether a shift is in effect: two bytes are a character
+    shifted: bool,
+    /// Whether the shift selects plane 1 of CNS 11643 rather than GB 2312
+    cns: bool,
 }
 
 impl Iso2022CnDecoder {
+    /// A decoder at the start of its input.
     pub(super) fn new() -> Iso2022CnDecoder {
+        let table = |name| {
+            let place = multibyte::find(name).expect("a character set of the generated tables");
+            Box::new(multibyte::Charset::at(place).decoder()) as Box<dyn Decoder>
+        };
         Iso2022CnDecoder {
-            table: DATA.table(),
-            shift_out: false,
-            designated: Set::Gb2312,
+            gb2312: table("GB2312"),
+            cns11643: table("X-EUC-TW"),
+            shifted: false,
+            cns: false,
         }
     }
 
-    /// The character of two bytes in a set, of which the high bits do not
-    /// count: `length` bytes are that character, or unmappable.
-    fn character(&self, set: Set, first: u8, second: u8, length: usize) -> Step {
-        let place = |byte: u8| {
-            (0x21..=0x7E)
-                .contains(&(byte & 0x7F))
-                .then(|| usize::from(byte & 0x7F) - 0x21)
-        };
-        let unit = match (place(first), place(second)) {
-            (Some(row), Some(column)) => self.table[(set as usize * 94 + row) * 94 + column],
-            _ => 0xFFFD,
-        };
-        if unit == 0xFFFD {
-            Step::Replace(length)
-        } else {
-            Step::unit(length, unit)
+    /// The character of two bytes of a character set, behind `prefix` in its
+    /// EUC form; `consumed` bytes stand for it.
+    fn character(table: &mut dyn Decoder, prefix: &[u8], pair: [u8; 2], consumed: usize) -> Step {
+        let mut bytes = prefix.to_vec();
+        bytes.extend(pair.map(|byte| byte | 0x80));
+        match table.step(&bytes) {
+            Step::Output {
+                units, count: 1, ..
+            } => Step::unit(consumed, units[0]),
+            _ => Step::Replace(consumed),
         }
     }
 
-    /// An escape sequence: `input` starts with ESC.
+    /// The step at an escape character. Whatever follows it, other than the
+    /// designation of CNS 11643 plane 1, leaves GB 2312 as what a shift
+    /// selects.
     fn escape(&mut self, input: &[u8]) -> Step {
-        // before the sequence is read, and whatever it turns out to be
-        self.designated = Set::Gb2312;
-        let Some(&second) = input.get(1) else {
-            return Step::Underflow;
-        };
-        if second >= 0x80 {
-            return Step::Replace(2);
+        let step = self.sequence(input);
+        if !matches!(step, Step::Underflow) {
+            self.cns = matches!(input, [_, b'$', b')', b'G', ..]);
         }
-        match second {
-            b'$' => {
-                let Some(&third) = input.get(2) else {
-                    return Step::Underflow;
-                };
-                if third >= 0x80 {
-                    return Step::Replace(3);
-                }
-                // what the fourth byte has to be, and the set it designates
-                let fourth: &[(u8, Option<Set>)] = match third {
-                    b'A' => return Step::Skip(3),
-                    b')' => &[(b'A', Some(Set::Gb2312)), (b'G', Some(Set::CnsPlane1))],
-                    b'*' => &[(b'H', None)],
-                    b'+' => &[(b'I', None)],
-                    _ => return Step::Replace(3),
-                };
-                let Some(last) = input.get(3) else {
-                    return Step::Underflow;
-                };
-                match fourth.iter().find(|(byte, _)| byte == last) {
-                    Some((_, set)) => {
-                        if let Some(set) = set {
-                            self.designated = *set;
-                        }
-                        Step::Skip(4)
-                    }
-                    None => Step::Replace(4),
-                }
+        step
+    }
+
+    /// The step that an escape sequence is, apart from what it designates.
+    fn sequence(&mut self, input: &[u8]) -> Step {
+        match *input {
+            [_] | [_, b'$' | b'N' | b'O'] | [_, b'N' | b'O', _] => Step::Underflow,
+            [_, b'N', first, second, ..] => {
+                Self::character(&mut *self.cns11643, &[0x8E, 0xA2], [first, second], 4)
             }
-            SS2 | SS3 => {
-                let [_, _, first, second_byte, ..] = *input else {
-                    return Step::Underflow;
-                };
-                let set = if second == SS2 {
-                    Set::CnsPlane2
-                } else {
-                    Set::CnsPlane3
-                };
-                self.character(set, first, second_byte, 4)
+            [_, b'O', first, second, ..] => {
+                Self::character(&mut *self.cns11643, &[0x8E, 0xA3], [first, second], 4)
             }
+            [_, b'$', b'A', ..] => Step::Skip(3),
+            [_, b'$', b')' | b'*' | b'+'] => Step::Underflow,
+            [_, b'$', b')', b'A' | b'G', ..]
+            | [_, b'$', b'*', b'H', ..]
+            | [_, b'$', b'+', b'I', ..] => Step::Skip(4),
+            [_, b'$', b')' | b'*' | b'+', ..] => Step::Replace(4),
+            [_, b'$', ..] => Step::Replace(3),
             _ => Step::Replace(2),
         }
     }
@@ -124,55 +119,19 @@ impl Iso2022CnDecoder {
 
 impl Decoder for Iso2022CnDecoder {
     fn step(&mut self, input: &[u8]) -> Step {
-        let Some(&first) = input.first() else {
-            return Step::Underflow;
-        };
-        match first {
-            ESC => self.escape(input),
-            SO | SI => {
-                self.shift_out = first == SO;
+        match *input {
+            [] => Step::Underflow,
+            [ESCAPE, ..] => self.escape(input),
+            [shift @ (SHIFT_OUT | SHIFT_IN), ..] => {
+                self.shifted = shift == SHIFT_OUT;
                 Step::Skip(1)
             }
-            _ if !self.shift_out => Step::unit(1, u16::from(first)),
-            _ => match input.get(1) {
-                Some(&second) => self.character(self.designated, first, second, 2),
-                None => Step::Underflow,
-            },
-        }
-    }
-
-    fn reset(&mut self) {
-        self.shift_out = false;
-        self.designated = Set::Gb2312;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::xml::java_io;
-
-    /// The samples decode as an `InputStreamReader` of the Java runtime
-    /// reads them.
-    #[test]
-    fn samples_decode_as_in_the_java_runtime() {
-        let samples = DATA.samples();
-        assert!(samples.len() >= 1000);
-        for (bytes, expected) in samples {
-            let decoded = java_io::decode_all(&mut Iso2022CnDecoder::new(), bytes);
-            assert_eq!(decoded, expected, "{bytes:02X?}");
-        }
-    }
-
-    #[test]
-    fn names_are_those_of_xerces_and_the_runtime() {
-        for name in [
-            "ISO-2022-CN",
-            "X-ISO-2022-CN-CNS",
-            "X-ISO-2022-CN-GB",
-            "ISO2022CN",
-        ] {
-            assert!(DATA.has_name(name), "{name}");
+            [byte, ..] if !self.shifted => Step::unit(1, u16::from(byte)),
+            [_] => Step::Underflow,
+            [first, second, ..] if self.cns => {
+                Self::character(&mut *self.cns11643, &[], [first, second], 2)
+            }
+            [first, second, ..] => Self::character(&mut *self.gb2312, &[], [first, second], 2),
         }
     }
 }

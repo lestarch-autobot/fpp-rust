@@ -280,8 +280,9 @@ libraries behind the Scala writer, not just the encoder:
   CHAMP `HashSet` and of `Set1`..`Set4` (used where the reference builds a
   small set or map directly); `json_hash` ports the Circe `Json` hash codes.
   Their unit tests hold values computed with the reference jar.
-- `fpp_layout_writer::java_files` ports the behavior of
-  `java.nio.file.Files.createDirectories` and `java.io.File.listFiles` that
+- `fpp_layout_writer::java_files` reproduces the observed behavior of
+  `java.nio.file.Files.createDirectories` and `java.io.File.listFiles` (API
+  documentation and `scripts/jdk-probe/FilesProbe.java`, no source) that
   decides what `fpp-to-layout` creates and which uncaught exception the
   reference ends with (`ToolError::UncaughtException`: the first line of the
   report of the JVM, without the stack trace).
@@ -318,8 +319,9 @@ build `fpp_ast` nodes with empty spans and print them with
   which the positions of errors depend), `xml/stream.rs` the input stream
   below them (`RewindableInputStream`), `xml/readers.rs` the readers of
   Xerces (UTF-8, UTF-16, UCS-4, US-ASCII and where each reports a malformed
-  byte), `xml/java_io.rs` those of the Java runtime (`StreamDecoder`,
-  `BufferedReader`), `xml/decode.rs` the choice of one by the name of the
+  byte), `xml/jvm_reader.rs` readers that read as `InputStreamReader`
+  and `BufferedReader` of the Java runtime are seen to (no port: see
+  `docs/PROVENANCE.md`), `xml/decode.rs` the choice of one by the name of the
   encoding, `xml/charsets.rs` the
   single-byte charsets of the Java runtime, EBCDIC included (a table
   generated from it by `tools/Charsets.java`, which
@@ -328,8 +330,8 @@ build `fpp_ast` nodes with empty spans and print them with
   Java), `xml/multibyte.rs` its multi-byte charsets (`multibyte.bin`: a
   trie over the bytes of a character for each state of a decoder, generated
   by `tools/Multibyte.java` and checked in the same way), `xml/iscii91.rs` and `xml/iso2022cn.rs` the two decoders
-  that a trie cannot describe, ported by hand (data from `tools/Ported.java`,
-  read by `xml/ported.rs`), `xml/chars.rs` the character classes of
+  that a trie cannot describe, written from IS 13194 and RFC 1922 and
+  compared with the runtime by `scripts/check-jdk-probes.sh`, `xml/chars.rs` the character classes of
   XML 1.0 and 1.1, and `xml/node.rs` the tree of `scala.xml` with `text`,
   the namespace scope and `toString`.
 - `java.rs` holds the pieces of the Java runtime the reference relies on:

@@ -3,7 +3,7 @@
 //! leaves to it.
 
 use super::charsets::{CHARSETS, Charset};
-use super::java_io::{BufferedReader, Decoder, Step, StreamDecoder};
+use super::jvm_reader::{BufferedReader, Decoder, Step, StreamDecoder};
 use super::readers::CharReader;
 use super::{iscii91, iso2022cn, multibyte};
 
@@ -80,17 +80,13 @@ impl Encoding {
             | "ISO-IR-6" | "US" | "IBM367" | "CP367" | "CSASCII" => Some(Encoding::Ascii),
             // the names that only the Java runtime knows
             "646" | "ISO_646.IRV:1983" | "ASCII7" => Some(Encoding::AsciiLossy),
+            name if iscii91::NAMES.contains(&name) => Some(Encoding::Iscii91),
+            name if iso2022cn::NAMES.contains(&name) => Some(Encoding::Iso2022Cn),
             name => CHARSETS
                 .iter()
                 .find(|charset| charset.names.contains(&name))
                 .map(Encoding::SingleByte)
-                .or_else(|| multibyte::find(name).map(Encoding::MultiByte))
-                .or_else(|| iscii91::DATA.has_name(name).then_some(Encoding::Iscii91))
-                .or_else(|| {
-                    iso2022cn::DATA
-                        .has_name(name)
-                        .then_some(Encoding::Iso2022Cn)
-                }),
+                .or_else(|| multibyte::find(name).map(Encoding::MultiByte)),
         }
     }
 
@@ -188,62 +184,68 @@ impl Decoder for SingleByteDecoder {
     }
 }
 
-fn is_continuation(byte: u8) -> bool {
-    byte & 0xC0 == 0x80
+/// The well-formed byte sequences of UTF-8 (the Unicode Standard, table
+/// 3-7) that start with `lead`: their length, and the least and the greatest
+/// second byte. Every later byte is 0x80 to 0xBF. The runtime takes all of
+/// 0xED 0xA0..0xBF 0x80..0xBF, a surrogate, for one malformed sequence, so
+/// the second bytes of 0xED are not narrowed here.
+fn utf8_sequence(lead: u8) -> Option<(usize, u8, u8)> {
+    match lead {
+        0xC2..=0xDF => Some((2, 0x80, 0xBF)),
+        0xE0 => Some((3, 0xA0, 0xBF)),
+        0xE1..=0xEF => Some((3, 0x80, 0xBF)),
+        0xF0 => Some((4, 0x90, 0xBF)),
+        0xF1..=0xF3 => Some((4, 0x80, 0xBF)),
+        0xF4 => Some((4, 0x80, 0x8F)),
+        _ => None,
+    }
 }
 
-/// The decoder of the Java runtime for UTF-8 (`sun.nio.cs.UTF_8`). The
-/// length of a malformed sequence is what its `malformedN` computes.
+/// The number that the sequence of UTF-8 at the start of `input` encodes
+/// and its length, or the step of a decoder that has no character: a byte
+/// that starts no sequence of at most `longest` bytes is replaced, and so
+/// are the bytes of a sequence before the first that cannot follow them.
+fn utf8_number(input: &[u8], longest: usize) -> Result<(u32, usize), Step> {
+    let Some((&lead, rest)) = input.split_first() else {
+        return Err(Step::Underflow);
+    };
+    if lead < 0x80 {
+        return Ok((u32::from(lead), 1));
+    }
+    let Some((length, low, high)) = utf8_sequence(lead).filter(|sequence| sequence.0 <= longest)
+    else {
+        return Err(Step::Replace(1));
+    };
+    let mut number = u32::from(lead) & (0x7F >> length);
+    for (place, &byte) in rest.iter().take(length - 1).enumerate() {
+        let (low, high) = if place == 0 {
+            (low, high)
+        } else {
+            (0x80, 0xBF)
+        };
+        if !(low..=high).contains(&byte) {
+            // the runtime looks at the fourth byte once it has room for a pair
+            return Err(match place {
+                2 => Step::ReplaceWide(3),
+                _ => Step::Replace(place + 1),
+            });
+        }
+        number = (number << 6) | (u32::from(byte) & 0x3F);
+    }
+    if input.len() < length {
+        return Err(Step::Underflow);
+    }
+    Ok((number, length))
+}
+
+/// The decoder of the Java runtime for UTF-8.
 struct Utf8Decoder;
 
 impl Decoder for Utf8Decoder {
     fn step(&mut self, input: &[u8]) -> Step {
-        let Some(&b0) = input.first() else {
-            return Step::Underflow;
-        };
-        let (b0, rest) = (u32::from(b0), &input[1..]);
-        let malformed_2 = |b1: u8| (b0 == 0xE0 && b1 & 0xE0 == 0x80) || !is_continuation(b1);
-        let malformed_4_2 = |b1: u8| {
-            (b0 == 0xF0 && !(0x90..=0xBF).contains(&b1))
-                || (b0 == 0xF4 && b1 & 0xF0 != 0x80)
-                || !is_continuation(b1)
-        };
-        match b0 {
-            0..0x80 => Step::unit(1, b0 as u16),
-            0xC2..0xE0 => match rest {
-                [] => Step::Underflow,
-                [b1, ..] if !is_continuation(*b1) => Step::Replace(1),
-                [b1, ..] => Step::code_point(2, ((b0 & 0x1F) << 6) | (u32::from(*b1) & 0x3F)),
-            },
-            0xE0..0xF0 => match rest {
-                [b1, ..] if rest.len() < 2 && malformed_2(*b1) => Step::Replace(1),
-                [] | [_] => Step::Underflow,
-                [b1, _, ..] if malformed_2(*b1) => Step::Replace(1),
-                [_, b2, ..] if !is_continuation(*b2) => Step::Replace(2),
-                [b1, b2, ..] => {
-                    let code = ((b0 & 0x0F) << 12)
-                        | ((u32::from(*b1) & 0x3F) << 6)
-                        | (u32::from(*b2) & 0x3F);
-                    // the encoding of a surrogate is malformed as a whole
-                    Step::code_point(3, code)
-                }
-            },
-            0xF0..0xF8 => match rest {
-                [b1, ..] if rest.len() < 3 && malformed_4_2(*b1) => Step::Replace(1),
-                [_, b2] if !is_continuation(*b2) => Step::Replace(2),
-                [] | [_] | [_, _] => Step::Underflow,
-                [b1, ..] if b0 > 0xF4 || malformed_4_2(*b1) => Step::Replace(1),
-                [_, b2, ..] if !is_continuation(*b2) => Step::Replace(2),
-                [_, _, b3, ..] if !is_continuation(*b3) => Step::Replace(3),
-                [b1, b2, b3, ..] => {
-                    let code = ((b0 & 0x07) << 18)
-                        | ((u32::from(*b1) & 0x3F) << 12)
-                        | ((u32::from(*b2) & 0x3F) << 6)
-                        | (u32::from(*b3) & 0x3F);
-                    Step::code_point(4, code)
-                }
-            },
-            _ => Step::Replace(1),
+        match utf8_number(input, 4) {
+            Ok((code, length)) => Step::code_point(length, code),
+            Err(step) => step,
         }
     }
 }
@@ -254,29 +256,9 @@ struct Cesu8Decoder;
 
 impl Decoder for Cesu8Decoder {
     fn step(&mut self, input: &[u8]) -> Step {
-        let Some(&b0) = input.first() else {
-            return Step::Underflow;
-        };
-        let (b0, rest) = (u16::from(b0), &input[1..]);
-        let malformed_2 = |b1: u8| (b0 == 0xE0 && b1 & 0xE0 == 0x80) || !is_continuation(b1);
-        match b0 {
-            0..0x80 => Step::unit(1, b0),
-            0xC2..0xE0 => match rest {
-                [] => Step::Underflow,
-                [b1, ..] if !is_continuation(*b1) => Step::Replace(1),
-                [b1, ..] => Step::unit(2, ((b0 & 0x1F) << 6) | (u16::from(*b1) & 0x3F)),
-            },
-            0xE0..0xF0 => match rest {
-                [b1, ..] if rest.len() < 2 && malformed_2(*b1) => Step::Replace(1),
-                [] | [_] => Step::Underflow,
-                [b1, _, ..] if malformed_2(*b1) => Step::Replace(1),
-                [_, b2, ..] if !is_continuation(*b2) => Step::Replace(2),
-                [b1, b2, ..] => Step::unit(
-                    3,
-                    ((b0 & 0x0F) << 12) | ((u16::from(*b1) & 0x3F) << 6) | (u16::from(*b2) & 0x3F),
-                ),
-            },
-            _ => Step::Replace(1),
+        match utf8_number(input, 3) {
+            Ok((unit, length)) => Step::unit(length, unit as u16),
+            Err(step) => step,
         }
     }
 }
@@ -334,10 +316,6 @@ impl Decoder for Utf16Decoder {
             unit => Step::unit(2, unit),
         }
     }
-
-    fn reset(&mut self) {
-        self.started = false;
-    }
 }
 
 /// The decoders of the Java runtime for UTF-32: they skip a byte order
@@ -374,9 +352,5 @@ impl Decoder for Utf32Decoder {
             code @ 0..0x10000 => Step::unit(4, code as u16),
             code => Step::code_point(4, code),
         }
-    }
-
-    fn reset(&mut self) {
-        self.started = false;
     }
 }
