@@ -1,0 +1,1 @@
+-d out -p $PWD config/crlf.fpp config/uni.fpp

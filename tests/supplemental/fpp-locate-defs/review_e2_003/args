@@ -1,0 +1,1 @@
+-d $PWD/Dep/Top Fw/Types/types.fpp 'LinkLib/Comp One/comp.fpp' linkcomp.fpp

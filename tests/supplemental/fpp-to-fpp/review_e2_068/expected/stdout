@@ -1,0 +1,246 @@
+type FwOpcodeType = U32
+
+type FwEventIdType = U32
+
+type FwChanIdType = U32
+
+type FwPrmIdType = U32
+
+type FwSizeType = U64
+
+type FwDpIdType = U32
+
+type FwDpPriorityType = U32
+
+type FwPacketDescriptorType = U16
+
+type FwTlmPacketizeIdType = U16
+
+type FwSizeStoreType = U16
+
+type FwTimeBaseStoreType = U16
+
+type FwTimeContextStoreType = U8
+
+type FwIdType = U32
+
+type FwIndexType = I32
+
+type FwSignedSizeType = I64
+
+type FwAssertArgType = I32
+
+type FwEnumStoreType = I32
+
+type FwTaskPriorityType = U8
+
+type FwQueuePriorityType = U8
+
+type FwTaskIdType = U64
+
+constant FW_FIXED_LENGTH_STRING_SIZE = 256
+
+module Fw {
+
+  port Cmd(
+            opCode: FwOpcodeType
+            cmdSeq: U32
+            ref args: CmdArgBuffer
+          )
+
+  port CmdReg(
+               opCode: FwOpcodeType
+             )
+
+  port CmdResponse(
+                    opCode: FwOpcodeType
+                    cmdSeq: U32
+                    response: CmdResponse
+                  )
+
+  port Log(
+            $id: FwEventIdType
+            ref timeTag: Fw.Time
+            $severity: Fw.LogSeverity
+            ref args: LogBuffer
+          )
+
+  port LogText(
+                $id: FwEventIdType
+                ref timeTag: Fw.Time
+                $severity: Fw.LogSeverity
+                ref $text: string size 100
+              )
+
+  port Tlm(
+            $id: FwChanIdType
+            ref timeTag: Fw.Time
+            ref val: TlmBuffer
+          )
+
+  port Time(
+             ref $time: Fw.Time
+           )
+
+  port PrmGet(
+               $id: FwPrmIdType
+               ref val: ParamBuffer
+             ) -> ParamValid
+
+  port PrmSet(
+               $id: FwPrmIdType
+               ref val: ParamBuffer
+             )
+
+  type CmdArgBuffer
+
+  type LogBuffer
+
+  type TlmBuffer
+
+  type ParamBuffer
+
+  type Time
+
+  enum CmdResponse {
+    OK
+    ERR
+  }
+
+  enum ParamValid {
+    INVALID
+    VALID
+  }
+
+  enum LogSeverity {
+    FATAL
+    WARNING_HI
+    WARNING_LO
+    COMMAND
+    ACTIVITY_HI
+    ACTIVITY_LO
+    DIAGNOSTIC
+  }
+
+  enum DeserialStatus {
+    OK
+    BAD
+  }
+
+  enum Enabled {
+    DISABLED
+    ENABLED
+  }
+
+}
+module MyLib {
+
+  @ Snowman ☃ and rocket 🚀 and "quotes" \ backslash
+  enum Mode: U8 {
+    OFF = 0 @< off é
+    ON = 0x10 @< on 🚀
+  } default ON
+
+  array Vec = [3] F32 default [
+                                1.0
+                                2.0e0
+                                -3
+                              ] format "{.2f} ☃"
+
+  struct S {
+    a: [2] Vec
+    b: string size 4
+    m: Mode
+    $type: U8
+  } default {
+              b = "é🚀"
+            }
+
+  port P(
+          s: S
+          ref v: Vec
+          str: string size 0x20
+        )
+
+  @ A component
+  active component C {
+
+    include "ports.fppi"
+
+    async command DO(
+                      a: S
+                      b: string size 10
+                    ) \
+      opcode 0x10 \
+      priority 3 \
+      drop
+
+    sync command SET(
+                      m: Mode
+                    )
+
+    event EV(
+              m: Mode
+              s: string size 5
+            ) \
+      severity warning high \
+      id 0x20 \
+      format "m={} s={} 100%% 🚀" \
+      throttle 3
+
+    telemetry T: Vec id 5 update on change \
+      format "{}" \
+      low {
+        red -1.5
+        orange 0
+      } \
+      high {
+        yellow 9
+      }
+
+    param PR: U32 default 0xFFFFFFFF id 1 \
+      set opcode 0x80 \
+      save opcode 0x81
+
+    async input port pin: [2] P \
+      priority 5 \
+      assert
+
+    output port pout: [2] P
+
+    guarded input port g: P
+
+    match pout with pin
+
+  }
+
+}
+module Dep {
+
+  constant baseId = 0x100
+
+  instance c1: MyLib.C base id baseId \
+    queue size 10 \
+    stack size 4096 \
+    priority 7
+
+  instance c2: MyLib.C base id baseId + 0x1000 \
+    queue size 10
+
+  topology T {
+
+    instance c1
+
+    instance c2
+
+    connections A {
+      c1.pout -> c2.pin
+      c2.pout -> c1.pin
+    }
+
+    connections B {
+    }
+
+  }
+
+}

@@ -894,6 +894,16 @@ re-review of unit F:
 - A sum of 300,000 terms passes `fpp-check` in 2 s with the 1 GiB stack. A
   build without optimization overflows that stack at about 100,000 terms.
 
+Inputs of the re-review of the F Prime integration (unit E), which are not
+shipped as tests because the expected output would be a JVM stack trace that
+depends on the stack size:
+
+| Input | Reference jar at `55fe3cc` | fpp-rust |
+| --- | --- | --- |
+| 3000 nested parentheses, `fpp-check` | status 1, `StackOverflowError` | status 1, `nesting too deep` |
+| a sum of 20,000 terms, `fpp-check` | status 1, `StackOverflowError` | status 0 |
+| 4000 constants, each defined by the one before, `fpp-check` and `fpp-to-cpp` | status 1, `StackOverflowError`, no files | status 0, writes `FppConstantsAc.{cpp,hpp}` |
+
 The 129 `adv2_*` tests are the command lines of the second review that were
 not shipped yet (45 of its 178 were), again with expected output from the Scala
 tools. The 3 that fail need a tool that is not implemented yet:

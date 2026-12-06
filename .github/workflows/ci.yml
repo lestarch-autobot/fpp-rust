@@ -114,15 +114,16 @@ jobs:
         run: python3 -m pip install jsonschema
       # The commit whose passing tests must keep passing: the base commit of a pull
       # request (the same for every job of the run, however the branch moves),
-      # the previous tip for a push.
+      # the previous tip for a push, the parent commit for a run by hand.
       - name: Fetch the commit that this change is based on
         id: base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -z "$BASE_SHA" ]; then
-            echo "::notice::run by hand: no base commit to compare the passing tests with"
-            exit 0
+            # Run by hand: the parent of the commit.
+            git fetch --depth=2 origin "$GITHUB_SHA"
+            BASE_SHA=$(git rev-parse "$GITHUB_SHA~1")
           fi
           git fetch --depth=1 origin "$BASE_SHA"
           echo "arguments=--base $BASE_SHA" >> "$GITHUB_OUTPUT"
@@ -146,6 +147,11 @@ jobs:
             exit 1
           fi
           grep -q 'REGRESSIONS: tests fail that are not known failures' target/conformance/stub.txt
+      # Mutations of one test, each of which the ratchet must report: a
+      # regression, a deleted test, a new known failure, a pass made vacuous.
+      - name: "Self-test: the ratchet must reject each way of losing a passing test"
+        if: matrix.name == 'linux-x86_64'
+        run: python3 scripts/test-ratchet.py
       - name: Upload the status of every test
         if: always()
         uses: actions/upload-artifact@v4

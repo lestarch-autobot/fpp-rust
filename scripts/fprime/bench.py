@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Time the FPP tools of several tool sets on the model of F Prime.
 
-usage: scripts/fprime/bench.py [--runs N] [--end-to-end] [--markdown]
+usage: scripts/fprime/bench.py [--runs N] [--replay DIR] [--end-to-end] [--markdown]
                                --tools NAME=SPEC [--tools NAME=SPEC ...] <fprime>
 
 A tool set SPEC is either a directory that holds the `fpp-*` executables, or
@@ -41,8 +41,17 @@ cache of the operating system is dropped before every run (Linux; needs
 workload reports `failed`; a note on standard error says when the tool sets
 do not write the same files (tool sets of different FPP versions).
 
+With --replay DIR, the tool runs that an F Prime build made are run again,
+one process per run as in the build: DIR is the output of
+`FPRIME_KEEP_CACHE=1 scripts/fprime/build.sh <fprime> <out> ref`, that is
+<out>/ref, whose `fpp-invocations` hold the directory and the arguments of
+every run (the build cache must still exist: the runs read its files). The
+output options are pointed at a scratch directory. A row is the total time
+of all recorded runs of one tool.
+
 With --end-to-end, `fprime-util generate` and `fprime-util build` of the Ref
-deployment are timed as well, once per tool set, with the tools of the set
+deployment are timed as well, --end-to-end-runs times (default 5) per tool
+set, the tool sets alternating, with the tools of the set
 first on PATH (a `multicall:` set cannot be timed this way: give the
 directory that the package installs its launchers in instead). The build
 compiles the generated C++, which costs the same for every tool set; the
@@ -178,6 +187,49 @@ def time_tools(tool_sets, fprime, runs, cold):
     return rows
 
 
+def recorded_runs(record, tool, scratch):
+    """The (directory, arguments) of the runs of `tool` recorded below
+    `record`, writing to `scratch` instead of the build cache."""
+    files = "dmfgiu" if tool == "fpp-depend" else "n"
+    runs = []
+    for run in sorted((record / "fpp-invocations" / tool).glob("*/arguments")):
+        directory, *arguments = run.read_text().split("\n")[:-1]
+        if not Path(directory).is_dir():
+            sys.exit(f"error: --replay: {directory} does not exist: build with FPRIME_KEEP_CACHE=1")
+        for index, argument in enumerate(arguments[:-1]):
+            if len(argument) == 2 and argument[0] == "-" and argument[1] in files:
+                arguments[index + 1] = str(scratch / argument[1])
+            elif argument == "-d":
+                arguments[index + 1] = str(scratch)
+        runs.append((directory, arguments))
+    return runs
+
+
+def time_replay(tool_sets, record, runs):
+    """Rows of (tool and number of runs, [total times per tool set]): every
+    recorded run of a tool, one process each."""
+    rows = []
+    with tempfile.TemporaryDirectory(prefix="fpp-bench-") as scratch:
+        for tool in sorted(path.name for path in (record / "fpp-invocations").iterdir()):
+            recorded = recorded_runs(record, tool, Path(scratch))
+            times = [[] for _ in tool_sets]
+            for _ in range(runs):
+                for index, tool_set in enumerate(tool_sets):
+                    start = time.perf_counter()
+                    statuses = [
+                        subprocess.run(tool_set.command(tool, arguments), cwd=directory,
+                                       capture_output=True, check=False).returncode
+                        for directory, arguments in recorded
+                    ]
+                    if any(statuses):
+                        times[index] = None
+                    elif times[index] is not None:
+                        times[index].append(time.perf_counter() - start)
+            rows.append((f"{tool}, {len(recorded)} runs", times))
+            print(f"replayed {tool}", file=sys.stderr)
+    return rows
+
+
 def _launchers(tool_set, scratch):
     """A directory that holds `fpp-locate-defs` of `tool_set`."""
     if not tool_set.multicall:
@@ -190,8 +242,9 @@ def _launchers(tool_set, scratch):
     return directory
 
 
-def time_end_to_end(tool_sets, fprime):
-    """Rows of (step, [[seconds] or None per tool set]) for the Ref deployment."""
+def time_end_to_end(tool_sets, fprime, runs):
+    """Rows of (step, [times in seconds or None per tool set]) for the Ref
+    deployment. The runs of the tool sets alternate."""
     project = fprime / "TestDeploymentsProject"
     cache = project / "build-fprime-automatic-native"
     steps = [
@@ -199,30 +252,30 @@ def time_end_to_end(tool_sets, fprime):
          ["fprime-util", "generate", *os.environ.get("FPRIME_GENERATE_ARGS", "").split()]),
         ("fprime-util build", ["fprime-util", "build", "--all", "-j", str(os.cpu_count())]),
     ]
-    rows = [(name, []) for name, _ in steps]
+    rows = [(name, [[] for _ in tool_sets]) for name, _ in steps]
     for tool_set in tool_sets:
         if tool_set.multicall:
             sys.exit(f"error: --end-to-end: {tool_set.name} must be a directory")
-        shutil.rmtree(cache, ignore_errors=True)
-        environment = dict(os.environ, PATH=f"{tool_set.path}{os.pathsep}{os.environ['PATH']}")
-        failed = False
-        for (name, command), (_, times) in zip(steps, rows):
-            if failed:
-                times.append(None)
-                continue
-            start = time.perf_counter()
-            result = subprocess.run(
-                command, cwd=project, env=environment, capture_output=True, check=False
-            )
-            times.append([time.perf_counter() - start])
-            if result.returncode != 0:
-                sys.stderr.write(
-                    f"{tool_set.name}: {name} failed:\n{result.stdout.decode()[-2000:]}\n"
+    for _ in range(runs):
+        for index, tool_set in enumerate(tool_sets):
+            shutil.rmtree(cache, ignore_errors=True)
+            environment = dict(os.environ, PATH=f"{tool_set.path}{os.pathsep}{os.environ['PATH']}")
+            for (name, command), (_, times) in zip(steps, rows):
+                if times[index] is None:
+                    break
+                start = time.perf_counter()
+                result = subprocess.run(
+                    command, cwd=project, env=environment, capture_output=True, check=False
                 )
-                times[-1] = None
-                failed = True
-            print(f"timed {name} with {tool_set.name}", file=sys.stderr)
-        shutil.rmtree(cache, ignore_errors=True)
+                times[index].append(time.perf_counter() - start)
+                if result.returncode != 0:
+                    sys.stderr.write(
+                        f"{tool_set.name}: {name} failed:\n{result.stdout.decode()[-2000:]}\n"
+                    )
+                    for _, failed in rows[[n for n, _ in steps].index(name):]:
+                        failed[index] = None
+                print(f"timed {name} with {tool_set.name}", file=sys.stderr)
+            shutil.rmtree(cache, ignore_errors=True)
     return rows
 
 
@@ -278,6 +331,10 @@ def main():
     parser.add_argument("--tools", action="append", required=True, metavar="NAME=SPEC")
     parser.add_argument("--end-to-end", action="store_true",
                         help="also time fprime-util generate and build of Ref")
+    parser.add_argument("--end-to-end-runs", type=int, default=5,
+                        help="runs of generate and build per tool set")
+    parser.add_argument("--replay", type=Path, metavar="DIR",
+                        help="also run again every tool run recorded in this build.sh output")
     parser.add_argument("--markdown", action="store_true", help="print Markdown tables")
     parser.add_argument("fprime", type=Path, help="a checkout of nasa/fprime")
     arguments = parser.parse_args()
@@ -287,8 +344,12 @@ def main():
           f"{'cold' if arguments.cold else 'warm'} page cache", file=sys.stderr)
     rows = time_tools(tool_sets, fprime, arguments.runs, arguments.cold)
     print_table("Tool", "ms", 1e3, rows, tool_sets, arguments.markdown)
+    if arguments.replay:
+        rows = time_replay(tool_sets, arguments.replay.resolve(), arguments.runs)
+        print_table("Tool runs of the Ref build", "ms", 1e3, rows, tool_sets,
+                    arguments.markdown)
     if arguments.end_to_end:
-        rows = time_end_to_end(tool_sets, fprime)
+        rows = time_end_to_end(tool_sets, fprime, arguments.end_to_end_runs)
         print_table("Ref deployment", "s", 1, rows, tool_sets, arguments.markdown)
 
 

@@ -3,7 +3,20 @@
 A native Rust implementation of [FPP (F Prime Prime)](https://github.com/nasa/fpp),
 the modeling language of NASA's [F Prime](https://github.com/nasa/fprime) flight
 software framework. The goal is a drop-in replacement for the `nasa/fpp` tools
-that produces byte-identical output and runs much faster.
+that produces byte-identical output and runs much faster. Where it stands
+against that goal, at nasa/fpp `55fe3cc`:
+
+- In an F Prime build (framework, Ref, FppTest and their unit-test builds at
+  the pinned nasa/fprime commit) every generated file is byte-identical to
+  that of the reference tools. See [docs/FPRIME.md](docs/FPRIME.md).
+- Of the tool test suites, the tests listed in
+  [conformance/known-failures.txt](conformance/known-failures.txt) do not
+  pass yet (575 on 2026-12-05, of them 546 of `fpp-from-xml`, which F Prime builds do not
+  run); `python3 scripts/conformance.py` prints the current counts.
+- Deliberate differences: where the reference dies with a JVM
+  `StackOverflowError` (deep nesting, long expressions) fpp-rust succeeds or
+  reports an error, and JVM stack traces are not reproduced. See
+  [STATUS.md](STATUS.md).
 
 The repository contains one implementation of the FPP front end (lexer, parser,
 AST, semantic analysis) that serves both
@@ -43,7 +56,9 @@ fprime-util generate && fprime-util build
 
 The generated files of the F Prime framework, the Ref deployment and the unit
 test builds are byte-identical to those of the reference tools at the pinned
-nasa/fpp commit; CI checks it on every pull request. That commit is newer
+nasa/fpp commit; CI checks it on every pull request (the framework and Ref
+on Linux x86-64, Linux aarch64 and macOS arm64, the unit-test builds on Linux
+x86-64). That commit is newer
 than the FPP release that F Prime `devel` pins, which matters for one module:
 read [docs/FPRIME.md](docs/FPRIME.md) first. Timings are in
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md).

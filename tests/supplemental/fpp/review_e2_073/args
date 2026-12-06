@@ -1,0 +1,1 @@
+depend locs.fpp -a -g out/g.txt Dep/Top/top.fpp

@@ -54,6 +54,8 @@ record_tools()
     cat > "$shims/$tool" <<EOF
 #!/bin/bash
 case " \$* " in *" --help "*|*" -h "*) exec "$real" "\$@" ;; esac
+# Outside build.sh (a build cache kept with FPRIME_KEEP_CACHE): only run.
+test -n "\${FPP_RECORD:-}" || exec "$real" "\$@"
 run=\$FPP_RECORD/$tool/\$(printf '%s\n' "\$PWD" "\$@" | cksum | cut -d ' ' -f 1)
 mkdir -p "\$run"
 printf '%s\n' "\$PWD" "\$@" > "\$run/arguments"

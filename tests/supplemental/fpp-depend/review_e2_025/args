@@ -1,0 +1,1 @@
+locs.fpp -d out/same.txt -m out/same.txt -f out/same.txt -g out/same.txt -i out/same.txt -u out/same.txt -a Dep/Top/top.fpp

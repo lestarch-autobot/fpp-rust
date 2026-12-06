@@ -44,7 +44,7 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | File | Content | Rule |
 | --- | --- | --- |
 | `manifest.txt` | every test of the reference suites | a test that reports no result (its suite died) has failed; regenerated from a run of the reference tools, which must pass all of them |
-| `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch |
+| `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch, nor turn it into a vacuous pass |
 
 - **A PR that adds passing tests edits no file in `conformance/`**, so such
   PRs do not conflict with each other. (The earlier list of passing tests
@@ -57,6 +57,15 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   against two stub tool sets that do nothing (`scripts/vacuous.py`). A test
   that a stub passes is counted apart from the real passes; a test that both
   stubs pass is no evidence either way and is ignored by the ratchet.
+  A supplemental test that is a real pass on the base branch must stay one:
+  the run also puts the stubs through the base's copy of each test that a
+  stub passes now, and fails if the base's copy rejected the stubs.
+- The base branch is the commit where your branch left `origin/main`, or
+  `--base REF` (CI names the base commit of the pull request, the previous tip
+  for a push, the parent commit for a run by hand). Without `origin/main` the
+  run says that the rules about the base are not checked.
+- `scripts/test-ratchet.py` checks the ratchet itself (CI runs it): it breaks,
+  deletes, lists and empties one test in turn and expects each to be reported.
 - The pass matrix (tests passed per tool, real and vacuous apart) is derived:
   every run prints it and writes it to `target/conformance/summary.txt` (the
   vacuous tests to `target/conformance/vacuous.txt`), and the Conformance jobs

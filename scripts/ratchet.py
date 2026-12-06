@@ -12,6 +12,7 @@ requests do not conflict. The tests that a tool doing nothing passes
 checked in.
 """
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -30,7 +31,8 @@ MANIFEST_HEADER = [
 KNOWN_FAILURES_HEADER = [
     "# Tests that do not pass. CI fails if any other test fails, if one of these",
     "# passes (remove its line: scripts/conformance.py --update-known-failures),",
-    "# and if a test that passes on the base branch is added or deleted.",
+    "# and if a test that passes on the base branch is added, deleted or made",
+    "# vacuous (passed by a tool that does nothing).",
 ]
 
 
@@ -80,6 +82,34 @@ def must_pass_at(git_ref):
         if len(parts) > 2
     }
     return ((show(MANIFEST) or set()) | supplemental) - known
+
+
+def export_supplemental(git_ref, directory):
+    """Write the supplemental tests of the commit `git_ref` below `directory`
+    (emptied first); return the directory that holds them."""
+    shutil.rmtree(directory, ignore_errors=True)
+    directory.mkdir(parents=True)
+    archive = subprocess.run(["git", "-C", str(ROOT), "archive", git_ref, "--", SUPPLEMENTAL_TESTS],
+                             capture_output=True, check=False)
+    if archive.returncode != 0:
+        sys.exit(f"error: cannot read the tests of {git_ref}: {archive.stderr.decode().strip()}")
+    subprocess.run(["tar", "-x", "-C", str(directory)], input=archive.stdout, check=True)
+    return directory / SUPPLEMENTAL_TESTS
+
+
+def same_reference(git_ref):
+    """Whether the commit `git_ref` pins the reference that is checked out:
+    the reference tests are then the same in both."""
+    pinned = git("rev-parse", f"{git_ref}:reference/fpp")
+    checked_out = git("-C", "reference/fpp", "rev-parse", "HEAD")
+    return pinned.returncode == 0 and pinned.stdout == checked_out.stdout
+
+
+def default_base():
+    """The commit to compare with when none is named: where this branch left
+    `origin/main`. None if there is no such commit (a checkout without it)."""
+    base = git("merge-base", "HEAD", "origin/main")
+    return base.stdout.strip() if base.returncode == 0 else None
 
 
 def tool_of(test):
