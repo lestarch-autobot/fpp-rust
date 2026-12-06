@@ -41,6 +41,7 @@ fpp_python_macros::fpp_sem_bindings! {
             dictionary_map: map(union(Symbol), entity(Dictionary)),
             implied_use_map: map(node, entity(ImpliedUseSet)),
             template_expansion_map: map(node, entity(TemplateExpansion)),
+            generated_expansions: list(node),
             dictionary_symbol_set: list(union(Symbol)),
             system_map: map(union(Symbol), entity(FppSystem)),
         }
@@ -260,6 +261,7 @@ fpp_python_macros::fpp_sem_bindings! {
             node -> node,
             parent(a: analysis) -> opt(union(Symbol)),
             qualified_name(a: analysis) -> str,
+            scala_class -> ref str,
             scala_hash -> usize,
             unqualified_name -> ref str,
         }
