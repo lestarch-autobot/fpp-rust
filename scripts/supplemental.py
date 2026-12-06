@@ -98,6 +98,14 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
     """Run the tool of `test` in a scratch copy; return the directory holding
     stdout, stderr, status, files/ and written in the layout of expected/,
     or None if the tool could not be run or did not end in time."""
+    # The permissions of the files that a tool creates depend on the mask
+    os.umask(0o022)
+    if SCRATCH.resolve() != SCRATCH:
+        # The tools write paths relative to the directory they run in, and
+        # name it by its real path
+        sys.exit(f"error: {SCRATCH} is reached through a symbolic link "
+                 f"({SCRATCH.resolve()}): the expected output holds paths relative "
+                 "to a scratch directory inside the checkout")
     source = tests_dir / test
     tool = test.split("/")[0]
     result = SCRATCH / name / test
@@ -301,8 +309,6 @@ def main():
                         help="directory holding the tools under test (default: target/release)")
     parser.add_argument("tests", nargs="*", help="tests to run, e.g. fpp-check/missing_file")
     args = parser.parse_args()
-    # The permissions of the files that a tool creates depend on the mask
-    os.umask(0o022)
     if args.update:
         update(args.tests)
         return

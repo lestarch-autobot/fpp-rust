@@ -114,7 +114,7 @@ pub fn state_machine_to_mermaid(
     // initial pseudo-state become `[*] --> Target`.
     for edge in &diagram.edges {
         if edge.from == SmNode::INITIAL_ID {
-            let _ = writeln!(out, "    [*] --> {}", sanitize(&edge.to));
+            emit_initial_transition(&mut out, "    ", edge);
         }
     }
 
@@ -262,7 +262,7 @@ fn emit_node(
                 // inside the block.
                 for edge in &diagram.edges {
                     if edge.from == node.id && is_initial_transition(edge) {
-                        let _ = writeln!(out, "{pad}    [*] --> {}", sanitize(&edge.to));
+                        emit_initial_transition(out, &format!("{pad}    "), edge);
                     }
                 }
                 let _ = writeln!(out, "{pad}}}");
@@ -272,6 +272,15 @@ fn emit_node(
         // rendered as `[*] -->` at the appropriate scope.
         SmNodeKind::Initial => {}
     }
+}
+
+/// Emit an initial transition, `[*] --> Target`, labeled with its actions.
+fn emit_initial_transition(out: &mut String, pad: &str, edge: &crate::ir::SmEdge) {
+    let to = sanitize(&edge.to);
+    let _ = match edge_label(edge) {
+        Some(label) => writeln!(out, "{pad}[*] --> {to} : {label}"),
+        None => writeln!(out, "{pad}[*] --> {to}"),
+    };
 }
 
 /// Whether an edge is an initial transition (rendered as `[*] -->`). Initial

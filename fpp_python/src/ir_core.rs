@@ -332,6 +332,22 @@ pub struct ModelData {
     pub by_qualified_name: FxHashMap<String, Vec<Symbol>>,
 }
 
+/// The syntax tree of a long expression is deep, and dropping it recurses once
+/// per level: the tree and the tables that share its nodes are dropped on the
+/// large stack they were built on, not on the stack of the Python thread that
+/// released the last reference.
+impl Drop for ModelData {
+    fn drop(&mut self) {
+        let analysis = std::mem::replace(&mut self.analysis, fpp_analysis::Analysis::new());
+        let symbols = std::mem::take(&mut self.by_qualified_name);
+        // Last, because the node pointers point into them
+        self.node_ptrs.clear();
+        let units = std::mem::take(&mut self.units);
+        // A panic while dropping has nothing to report to
+        let _ = fpp_core::stack::with_large_stack(move || drop((analysis, symbols, units)));
+    }
+}
+
 impl ModelData {
     /// The dense id assigned to `node` during the walk.
     pub fn id(&self, node: Node) -> u32 {

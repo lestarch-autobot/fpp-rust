@@ -74,6 +74,9 @@ jobs:
       - name: Half-typed input does not kill the language server, fpp-diagram or fpp-format
         run: python3 scripts/lsp-fuzz.py --count 3000 --seed "$GITHUB_RUN_NUMBER"
 
+      - name: Opening, editing, closing, deleting and reopening files does not kill the language server
+        run: python3 scripts/lsp-lifecycle-fuzz.py --count 500 --seed "$GITHUB_RUN_NUMBER"
+
       - name: Diagrams of the Ref deployment
         run: python3 scripts/diagram-smoke.py --fprime fprime-model --out target/diagrams
 
@@ -81,6 +84,9 @@ jobs:
         run: |
           python3 -m pip install ./fpp_python pytest
           cd fpp_python && pytest tests -q
+
+      - name: Half-typed and very long input does not kill the Python bindings
+        run: python3 scripts/python-fuzz.py --count 1500 --seed "$GITHUB_RUN_NUMBER"
 
       - name: Build the VS Code extension
         working-directory: editors/code

@@ -39,3 +39,30 @@ impl fpp_core::DiagnosticEmitter for &mut ConsoleEmitter {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ConsoleEmitter;
+    use fpp_core::{CompilerContext, SourceFile, Span};
+
+    /// The emitter remembers an error, and nothing else, in color or not.
+    #[test]
+    fn remembers_an_error() {
+        for mut emitter in [ConsoleEmitter::plain(), ConsoleEmitter::color()] {
+            let mut ctx = CompilerContext::new(&mut emitter);
+            fpp_core::run(&mut ctx, || {
+                let file = SourceFile::new("a.fpp", "constant a = b\n".to_string());
+                Span::new(file, 13, 1, None).warning("unused").emit();
+            });
+            assert!(!emitter.has_errors());
+            let mut ctx = CompilerContext::new(&mut emitter);
+            fpp_core::run(&mut ctx, || {
+                let file = SourceFile::new("a.fpp", "constant a = b\n".to_string());
+                Span::new(file, 13, 1, None)
+                    .error("undefined symbol")
+                    .emit();
+            });
+            assert!(emitter.has_errors());
+        }
+    }
+}

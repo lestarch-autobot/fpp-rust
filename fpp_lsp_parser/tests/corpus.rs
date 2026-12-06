@@ -54,20 +54,51 @@ fn compiler_parser_accepts(text: &str) -> bool {
     compiler_error(text).is_none()
 }
 
+/// The tokens of the grammar that the compiler parser reads in `text`
+fn grammar_tokens(text: &str) -> Vec<fpp_parser::GrammarToken> {
+    let mut errors = vec![];
+    let mut ctx = fpp_core::CompilerContext::new(Collector(&mut errors));
+    fpp_core::run(&mut ctx, || {
+        let src = fpp_core::SourceFile::new("input.fpp", text.to_string());
+        fpp_parser::parse_syntax(src, |p| p.trans_unit()).tokens
+    })
+}
+
+/// The token of the grammar that the tree does not hold as the parser read
+/// it, if there is one: the tree has no rule of its own for what a token is
+/// and what an end of line absorbs.
+fn misplaced_token(tree: &fpp_lsp_parser::Parse, text: &str) -> Option<String> {
+    use fpp_lsp_parser::SyntaxKind::{COMMENT, EOL, WHITESPACE};
+    let leaves: Vec<_> = tree
+        .syntax_node()
+        .descendants_with_tokens()
+        .filter_map(|element| element.into_token())
+        .map(|leaf| (u32::from(leaf.text_range().start()), leaf.kind()))
+        .collect();
+    let leaves_from = |offset| leaves[leaves.partition_point(|leaf| leaf.0 < offset)..].iter();
+    grammar_tokens(text).into_iter().find_map(|token| {
+        let kind = fpp_lsp_parser::SyntaxKind::from(token.kind);
+        let agrees = if kind == EOL {
+            leaves_from(token.first)
+                .take_while(|leaf| leaf.0 < token.end)
+                .all(|leaf| matches!(leaf.1, EOL | WHITESPACE | COMMENT))
+        } else {
+            leaves_from(token.first).next() == Some(&(token.first, kind))
+        };
+        (!agrees).then(|| format!("the tree does not hold the token {token:?}"))
+    })
+}
+
 /// What is wrong with the lossless tree of `text`, if anything.
 fn disagreement(text: &str) -> Option<String> {
     let tree = parse(text, TopEntryPoint::Module);
     if tree.syntax_node().text() != text {
         return Some("the text of the tree is not the text parsed".to_string());
     }
-    let errors = tree.errors();
-    // The one difference, by design: a chain of more than 1024 operators is
-    // an error of the tree, whose depth is the length of the chain
-    // (`tests/supplemental/fpp-syntax/long_operator_chain`).
-    let too_long = |error: &fpp_lsp_parser::SyntaxError| error.to_string() == "expression too long";
-    if !errors.is_empty() && errors.iter().all(too_long) {
-        return None;
+    if let Some(misplaced) = misplaced_token(&tree, text) {
+        return Some(misplaced);
     }
+    let errors = tree.errors();
     let first = errors
         .first()
         .map(|error| (error.to_string(), u32::from(error.range().start())));
@@ -192,6 +223,23 @@ fn report(inputs: usize, disagreements: &[String]) {
         disagreements.len(),
         disagreements.join("\n")
     );
+}
+
+/// Ends of line in every position where the parser absorbs or keeps them
+#[test]
+fn the_tree_holds_the_tokens_of_the_parser() {
+    for text in [
+        "constant a = 1\r\nconstant b =\r\n  2\r\n",
+        "constant a = 1 \\\n + 2\nconstant b = [\n 1,\n 2\n]\n",
+        "module M {\n\n  # c\n  @ a\n  constant a = 1 @< b\n\x0c\n}\n",
+        "constant a = 1;;\n ; constant b = (\n1\n)\n",
+        "module M { \\ \n }\rconstant c = 1 # c\n\n\n",
+        "module templ \n ate T() {\n }\n",
+        "",
+        "\n\n# only\n",
+    ] {
+        assert_eq!(disagreement(text), None, "{text:?}");
+    }
 }
 
 #[test]

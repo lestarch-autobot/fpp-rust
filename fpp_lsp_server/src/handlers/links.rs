@@ -127,7 +127,12 @@ pub fn handle_document_link_resolve(
     request: DocumentLink,
 ) -> Result<DocumentLink> {
     let data: DocumentLinkData = match request.data {
-        None => return Err(anyhow::anyhow!("Document link has no data to resolve")),
+        None => {
+            return Err(crate::dispatcher::InvalidParams(
+                "Document link has no data to resolve".to_string(),
+            )
+            .into());
+        }
         Some(data) => serde_json::from_value(data)?,
     };
 

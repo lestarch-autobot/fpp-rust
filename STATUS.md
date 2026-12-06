@@ -916,13 +916,12 @@ Long chains (`a.b.c...`, `1 + 2 + 3...`), measured with the inputs of the
 re-review of unit F:
 
 - The lossless tree, and with it `fpp-format` and the syntax features of the
-  language server, accepts at most 1024 operators in one chain (`MAX_CHAIN`
-  in `fpp_parser`, applied only when the tree is recorded) and reports
-  `expression too long` beyond it. The work on a lossless tree grows with
-  the square of its depth: 300,000 terms took more than 2 minutes and 20,000
-  members overflowed the stack of `fpp-format`; both now are an error in
-  under 0.1 s. The compiler tools have no such limit, and the reference
-  `fpp-check` overflows its stack below 1000 operators.
+  language server, is built for a chain of any length the compiler tools
+  accept, in time linear in the length: 300,000 terms are formatted in 3 s
+  (they took more than 2 minutes, and for a while chains of more than 1024
+  operators were an error of the tree only). The tree is as deep as the chain
+  is long, so the tools that walk it run on the large stack, and the indented
+  dump of `fpp_lsp_parser` grows with the square of the length.
 - `fpp-check` on a chain of 20,000 members used 11 GB, because the names of all
   prefixes were alive at once; it now uses 39 MB. It still takes 8 s, since a
   use that does not resolve is looked up once per prefix, as in the reference.

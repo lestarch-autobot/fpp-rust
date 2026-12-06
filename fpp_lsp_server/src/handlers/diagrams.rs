@@ -1,6 +1,7 @@
 //! Diagrams for the visualizers, and the syntax-tree dump.
 
 use super::parse_text_document;
+use crate::dispatcher::InvalidParams;
 use crate::global_state::GlobalState;
 use crate::lsp_ext::UriRequest;
 use crate::util::node_to_location;
@@ -21,7 +22,7 @@ pub fn handle_diagram(
             params.transition_action_mode.into(),
         )
         .map(serde_json::Value::String)
-        .map_err(|e| anyhow::anyhow!("{e}"));
+        .map_err(|e| InvalidParams(e.to_string()).into());
     }
     fpp_diagram::lower_to_smodel(
         &state.analysis,
@@ -30,7 +31,7 @@ pub fn handle_diagram(
         params.hide_unused_ports,
         params.transition_action_mode.into(),
     )
-    .map_err(|e| anyhow::anyhow!("{e}"))
+    .map_err(|e| InvalidParams(e.to_string()).into())
 }
 
 pub fn handle_diagram_elements(
