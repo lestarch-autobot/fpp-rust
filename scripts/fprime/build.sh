@@ -74,7 +74,8 @@ EOF
 # Files of a build cache that are not products of the FPP tools or of the
 # CMake code that runs them: compiler and linker output (every executable
 # file, and everything in bin and lib), the state of CMake, of the generator
-# and of cargo (the Rust crate of Svc/WasmSequencer), and test results.
+# and of cargo (the Rust crate of Svc/WasmSequencer), and test results and
+# the configuration of CTest, which names the host.
 collect()
 {
   local cache=$1 dest=$2
@@ -88,6 +89,7 @@ collect()
       -not -name 'CMakeCache.txt' -not -name 'Makefile' -not -name '*.ninja' \
       -not -name '.ninja_*' -not -name 'cmake_install.cmake' \
       -not -name 'CTestTestfile.cmake' -not -name 'compile_commands.json' \
+      -not -name 'DartConfiguration.tcl' \
       -not -perm -u+x -print0 | sort -z | tar -cf - --null -T -) | tar -xf - -C "$dest"
 }
 
