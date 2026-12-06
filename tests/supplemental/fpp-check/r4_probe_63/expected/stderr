@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.39
+state machine M { state S { state T } initial enter S }
+                                      ^
+error: } expected

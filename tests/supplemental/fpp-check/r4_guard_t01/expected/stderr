@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.15
+ telemetry X: T format "{}" }
+              ^
+error: type of telemetry channel is not displayable
+
+[ local path prefix ]/a.fpp:5.1
+type T
+^
+Type is defined here

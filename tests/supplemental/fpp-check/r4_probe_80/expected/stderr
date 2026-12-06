@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.3
+  output port pOut: P
+  ^
+error: too many ports connected here (found 2, max is 1)
+for this component instance:
+[ local path prefix ]/a.fpp:12.1
+instance c2: C2 base id 0x200
+^

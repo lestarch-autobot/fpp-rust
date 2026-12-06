@@ -843,3 +843,35 @@ fn topology_import_chain_is_fast() {
     with_analysis(&src, |a| assert_eq!(a.topology_map.len(), LENGTH));
     assert!(start.elapsed() < std::time::Duration::from_secs(30));
 }
+
+/// Where the reference ends with a JVM exception the compiler tools print its
+/// first line, and the editor still needs an error at a location: every such
+/// diagnostic of an alias string size has a location in the source file
+/// (fourth review of unit B, finding 6).
+#[test]
+fn alias_string_size_crash_paths_keep_a_located_diagnostic() {
+    let prelude = "struct S { x: U32 }\nconstant s = { x = 1 }\nmodule M { }\nenum E { A }\n";
+    for size in [
+        "s.y", "s[0]", "M", "E", "\"a\".x", "true", "1 + true", "[1, 2]", "-\"a\"", "1 << 1.5",
+    ] {
+        let src = format!("{prelude}type T = string size {size}\n");
+        let mut diagnostics = vec![];
+        let mut ctx =
+            fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
+        fpp_core::run(&mut ctx, || {
+            let source = SourceFile::new("semantics_test.fpp", src.clone());
+            let mut ast = fpp_parser::parse(source, |p| p.trans_unit(), None);
+            let mut a = Analysis::new();
+            let _ = CheckSemantics::tu_list(
+                &mut a,
+                fpp_fs::FsReader {},
+                std::slice::from_mut(&mut ast),
+            );
+        });
+        let output = String::from_utf8(diagnostics).expect("diagnostics are UTF-8");
+        assert!(
+            output.contains("semantics_test.fpp:5"),
+            "no located diagnostic for `string size {size}`: {output:?}"
+        );
+    }
+}

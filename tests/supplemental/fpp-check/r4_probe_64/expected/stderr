@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.22
+constant a = [1,2,3][4294967296]
+                     ^
+error: invalid integer value 4294967296
+index value is not in the range [0, 2]

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.16
+struct S { x: [4294967299] U8 }
+               ^
+error: invalid integer value 4294967299
+value out of range

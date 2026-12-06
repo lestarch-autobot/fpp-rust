@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:4.35
+topology T { instance i; port p = M.q }
+                                  ^
+error: invalid use of symbol M: not a component instance or topology symbol
+symbol is defined here:
+[ local path prefix ]/a.fpp:1.1
+module M { }
+^

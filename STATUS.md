@@ -86,9 +86,9 @@ dependencies, base directories of the locate tools, the `-u` report, the
 orders of hashed collections, arbitrary-precision integers, and the order
 in which the input files are read and parsed (`advb3_o_order*`: the tools
 stop at the first file that cannot be read or parsed, before opening the
-next). The ones that fail are `fpp-check` inputs on which the reference ends
-with a JVM exception (see "Analysis" below) and
-`fpp-check/component_adv2_x01_alias_array_promotion` (not a unit B input).
+next). Inputs on which the reference ends with a JVM exception pass when the
+status and the first line of standard error are those of the reference (see
+"Analysis" below and [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md)).
 
 Differential runs of the unit B tools against the reference, byte for byte on
 standard output, standard error, exit status and files written
@@ -560,7 +560,12 @@ Open:
   supplemental tests of these inputs are not passes: they are listed in
   `conformance/jvm-stack-traces.txt`, and the harness checks that the status, the
   standard output, the files written and that first line are those of the
-  reference.
+  reference. Every site of the reference that
+  can throw is listed in [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md),
+  with the alias string size classes (member selection, subscript, symbols
+  that are not constants), the `MatchError` of a special port whose implied
+  `Fw.*` name is not a port, and the resource exhaustion cases (JVM heap and
+  stack), which are not matched.
   The diagnostic keeps its location and message for the language server and
   the Python bindings, and carries the exception line as a child of kind
   `DiagnosticMessageKind::ReferenceException`, which only the reference
@@ -840,16 +845,14 @@ reference suite takes 7 ms, against 0.4 s for the reference.
   templates of four generated models, and `x01` for `fpp-to-cpp` and
   `fpp-check`. Not shipped: the other 256 generated models, which the
   reviewer's generator (not shipped either) reproduces. 38 pass.
-- Known failures, a deliberate difference (`component_adv2_x01_alias_array_promotion`
-  for `fpp-to-cpp` and `fpp-check`): the default value `{ a = 1 }` of a
-  parameter whose struct type has a member of an alias of an array type. The
-  reference accepts the same value for a constant, then ends with
-  `internal error: cannot convert value { a = 1 } to type struct St`, a JVM
-  stack trace and status 1 when it computes the parameter default
-  (`Analysis.convertValueToType` does not see through the alias). The Rust
-  analysis promotes the scalar to the array as the specification says and
-  generates code. Reproducing an internal error and its stack trace is not a
-  goal, so the tests are known failures.
+- `component_adv2_x01_alias_array_promotion` (`fpp-to-cpp` and `fpp-check`):
+  the default value `{ a = 1 }` of a parameter whose struct type has a member
+  of an alias of an array type. The reference accepts the same value for a
+  constant, then ends with `internal error: cannot convert value { a = 1 } to
+  type struct St` and status 1 when it computes the parameter default
+  (`Analysis.convertValueToType` does not see through the alias). The
+  behavior is deterministic, so the shared analysis matches it: same status,
+  same first line. Both tests pass.
 - The component tests take the F Prime models from the reference checkout
   (`$F` in `args`) instead of carrying copies.
 
@@ -941,7 +944,7 @@ the frames of a JVM stack trace (in `conformance/jvm-stack-traces.txt`):
   index that is not an integer (`a[1.5]`, `a[E.B]`). The reference ends with a
   JVM exception (`internal error: type of index should be an integer type` and
   a stack trace); fpp-rust prints the same first line. Exit status 1 and no
-  generated file on both sides; only the stack trace differs.
+  generated file on both sides; the stack trace is not reproduced.
 
 The size of a string type is written as the value of its size expression, as
 in the reference: `string size E.A` gives `BUFFER_SIZE(E::A)` and
