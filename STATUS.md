@@ -86,8 +86,9 @@ dependencies, base directories of the locate tools, the `-u` report, the
 orders of hashed collections, arbitrary-precision integers, and the order
 in which the input files are read and parsed (`advb3_o_order*`: the tools
 stop at the first file that cannot be read or parsed, before opening the
-next). Inputs on which the reference ends with a JVM exception pass when the
-status and the first line of standard error are those of the reference (see
+next). Inputs on which the reference ends with a JVM exception are listed in
+`conformance/jvm-stack-traces.txt`: status, standard output, files and the
+first line of standard error are those of the reference (see
 "Analysis" below and [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md)).
 
 Differential runs of the unit B tools against the reference, byte for byte on
@@ -189,7 +190,8 @@ Notes on the numbers:
       (`java.nio.file.AccessDeniedException`, or
       `java.nio.file.NoSuchFileException` below `/proc`).
 
-    The supplemental tests named above pass: the harness compares the first
+    The supplemental tests named above are listed in
+    `conformance/jvm-stack-traces.txt`: the harness compares the first
     line of standard error where the reference ends with an exception. Status, first line and
     files are also compared by unit tests of `fpp_layout_writer` and were compared
     with the reference by hand, also for the cases that need permission bits
@@ -224,7 +226,7 @@ Notes on the numbers:
     ends at the same point with status 1 and the tools print that first
     line; every error that the reference reports before it dies there is
     reported first (`fpp-check/strsize_alias_*`). The stack trace is not
-    reproduced; the tests pass on status and first line (see "Inputs on
+    reproduced; the tests are compared on status and first line (see "Inputs on
     which the reference ends with a JVM exception" under "Analysis").
 - `scripts/differential-generated.sh` compares `fpp-to-dict` and
   `fpp-to-layout` with the reference on seeded generated models: seeds 1 to
@@ -497,8 +499,9 @@ Open:
   that follow in the reference are not reproduced (program decision): for a
   test whose expected standard error starts with `Exception in thread "main"`,
   `scripts/supplemental.py` compares the first line only, and standard
-  output, status and files in full, for every tool. These tests pass and are
-  not in `conformance/known-failures.txt`. Every site of the reference that
+  output, status and files in full, for every tool. These tests are listed in
+  `conformance/jvm-stack-traces.txt`, which CI enforces exactly, and are not
+  in `conformance/known-failures.txt`. Every site of the reference that
   can throw is listed in [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md),
   with the alias string size classes (member selection, subscript, symbols
   that are not constants), the `MatchError` of a special port whose implied
@@ -781,7 +784,7 @@ reference suite takes 7 ms, against 0.4 s for the reference.
   type struct St` and status 1 when it computes the parameter default
   (`Analysis.convertValueToType` does not see through the alias). The
   behavior is deterministic, so the shared analysis matches it: same status,
-  same first line. Both tests pass.
+  same first line. Both tests are in `conformance/jvm-stack-traces.txt`.
 - The component tests take the F Prime models from the reference checkout
   (`$F` in `args`) instead of carrying copies.
 
