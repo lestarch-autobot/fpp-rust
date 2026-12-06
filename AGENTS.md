@@ -45,6 +45,7 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | --- | --- | --- |
 | `manifest.txt` | every test of the reference suites | a test that reports no result (its suite died) has failed; regenerated from a run of the reference tools, which must pass all of them |
 | `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch, nor turn it into a vacuous pass |
+| `renamed-tests.txt` | `old-id new-id` of every renamed test | the new id must pass where the base branch required the old one |
 | `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list) |
 
 - **A PR that adds passing tests edits no file in `conformance/`**, so such
@@ -54,6 +55,13 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   and commit the shorter list. A new test that the Rust tools do not pass yet
   may be committed: the same command lists it. The command refuses to list a
   test that passes on `origin/main` (`--base REF` to name another commit).
+- A passing test is renamed, never deleted: move its directory and add the
+  line `old-id new-id` to `conformance/renamed-tests.txt`. The ratchet then
+  requires the new id to pass wherever the base branch required the old one.
+  Regenerate `expected/` with the Scala tools after the move.
+- Two paths may not differ only in case (macOS checkouts are
+  case-insensitive, so one of the two would vanish):
+  `scripts/check-case-collisions.py`, run by CI on every platform.
 - Vacuous passes are measured, not listed: every run first runs the suites
   against two stub tool sets that do nothing (`scripts/vacuous.py`). A test
   that a stub passes is counted apart from the real passes; a test that both

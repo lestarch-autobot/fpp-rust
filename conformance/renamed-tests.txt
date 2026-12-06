@@ -1,0 +1,3 @@
+# Tests that were renamed: `old-id new-id`. The ratchet requires the new id to
+# pass wherever the base branch required the old one (scripts/ratchet.py).
+supplemental/fpp-from-xml/rv3_wf_wf_pi_XML_mid supplemental/fpp-from-xml/rv3_wf_wf_pi_upper_xml_mid

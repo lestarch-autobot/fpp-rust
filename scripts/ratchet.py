@@ -10,6 +10,9 @@ tests start with `supplemental/`.
                       but the frames (scripts/supplemental.py:
                       matches_jvm_trace); they are neither passes nor known
                       failures, and must keep meeting that rule
+  renamed-tests.txt   `old-id new-id` per line: a test that passes on the base
+                      branch under the old id is required to pass under the new
+                      one (the only way to rename a passing test)
 
 A pull request that adds passing tests changes neither file, so such pull
 requests do not conflict. The tests that a tool doing nothing passes
@@ -27,6 +30,7 @@ DIRECTORY = ROOT / "conformance"
 MANIFEST = DIRECTORY / "manifest.txt"
 KNOWN_FAILURES = DIRECTORY / "known-failures.txt"
 DEVIATIONS = DIRECTORY / "jvm-stack-traces.txt"
+RENAMES = DIRECTORY / "renamed-tests.txt"
 SUPPLEMENTAL = "supplemental/"
 SUPPLEMENTAL_TESTS = "tests/supplemental/"
 
@@ -74,7 +78,8 @@ def git(*arguments):
 
 def must_pass_at(git_ref):
     """The tests that the commit `git_ref` requires to pass: its tests without
-    its known failures and its JVM stack-trace deviations. None if the commit has no list of known failures (it
+    its known failures and its JVM stack-trace deviations, under the ids they
+    have now (`renames`). None if the commit has no list of known failures (it
     predates the list). A commit that cannot be read ends the run: an
     unreadable base must not pass as one that requires nothing."""
     def show(path):
@@ -93,7 +98,17 @@ def must_pass_at(git_ref):
                       for line in files.stdout.split("\0"))
         if len(parts) > 2
     }
-    return ((show(MANIFEST) or set()) | supplemental) - known - (show(DEVIATIONS) or set())
+    required = ((show(MANIFEST) or set()) | supplemental) - known - (show(DEVIATIONS) or set())
+    return {renames().get(test, test) for test in required}
+
+
+def renames():
+    """{old id: new id} of the tests that were renamed (`renamed-tests.txt`)."""
+    pairs = [line.split() for line in content_lines(RENAMES.read_text())] if RENAMES.exists() else []
+    malformed = [" ".join(pair) for pair in pairs if len(pair) != 2]
+    if malformed:
+        sys.exit(f"error: {RENAMES}: expected `old-id new-id`: " + "; ".join(malformed))
+    return dict(pairs)
 
 
 def export_supplemental(git_ref, directory):
