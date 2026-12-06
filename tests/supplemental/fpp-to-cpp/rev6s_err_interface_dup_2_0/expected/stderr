@@ -1,0 +1,22 @@
+fpp-to-cpp
+[ local path prefix ]/interface_dup_2_0.fpp:43.3
+  import J
+  ^
+error: failed to import interface
+fpp-to-cpp
+[ local path prefix ]/interface_dup_2_0.fpp:39.3
+  sync input port p0: P
+  ^
+error: duplicate port instance p0
+port imported from here
+[ local path prefix ]/interface_dup_2_0.fpp:43.3
+  import J
+  ^
+previous instance is here:
+[ local path prefix ]/interface_dup_2_0.fpp:35.3
+  sync input port p0: P
+  ^
+previous instance imported from here
+[ local path prefix ]/interface_dup_2_0.fpp:42.3
+  import I
+  ^

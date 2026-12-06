@@ -493,7 +493,8 @@ dictionary generators. Location specifiers:
 | Supplemental tests | `tests/supplemental/<tool>/<test>/` | the Scala tools at the pinned commit, via `scripts/supplemental.py --update` | `scripts/conformance.py`, reported separately |
 | Unit tests | next to the code (`#[cfg(test)]`, `tests/` of a crate) | the author | `cargo test --workspace` |
 | CLI differential | `scripts/differential-cli.sh` | the Scala tools, live | CI |
-| Corpus differential | `scripts/differential-corpus.py <dir>` (analysis tools on every `.fpp` below a directory) | the Scala tools, live | by hand |
+| Corpus differential | `scripts/differential-corpus.py <dir>` (analysis tools and `fpp-to-cpp` on every `.fpp` below a directory) | the Scala tools, live | by hand |
+| Error-path differential | `scripts/differential-errors.sh` (`fpp-check` and `fpp-to-cpp` on seeded invalid models: one error behind includes, template expansions, annotations, blank lines and comments, `tests/generators/unit-s/errors.py`) | the Scala tools, live | CI |
 | Syntax differential | `scripts/differential-syntax.py <tool> [options] -- <dir>` (one tool on every `.fpp` below a directory), `scripts/fuzz-syntax.py` (mutated inputs) | the Scala tools, live | by hand |
 
 `conformance/known-failures.txt` lists the reference and supplemental tests

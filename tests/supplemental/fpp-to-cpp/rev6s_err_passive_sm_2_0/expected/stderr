@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/passive_sm_2_0.fpp:34.3
+  state machine instance m_20: M
+  ^
+error: passive component may not have a state machine instance

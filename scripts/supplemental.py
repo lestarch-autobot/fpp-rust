@@ -204,13 +204,15 @@ def matches_jvm_trace(expected, actual):
     "Known deviations" in STATUS.md): the frames of the JVM are not
     reproduced. Everything else must be: the status, the standard output, the
     files written, and the message of the exception (the first line of the
-    expected standard error after `Exception in thread "main" `), which our
-    tool reports as the last line of its standard error, after `error: `."""
+    expected standard error after `Exception in thread "main" `). Our tool
+    reports it either as that first line and nothing else (the tools that
+    reproduce the line the Java runtime prints) or as the last line of its
+    standard error, after `error: ` (fpp-from-xml)."""
     if not is_jvm_trace(expected):
         return False
     message = (expected / "stderr").read_bytes().split(b"\n")[0][len(JVM_TRACE):]
     stderr = (actual / "stderr").read_bytes()
-    if not stderr.endswith(b"error: " + message + b"\n"):
+    if stderr != JVM_TRACE + message + b"\n" and not stderr.endswith(b"error: " + message + b"\n"):
         return False
     scratch = SCRATCH / "trace"
     for side, source in (("expected", expected), ("actual", actual)):

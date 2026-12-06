@@ -1,0 +1,22 @@
+fpp-check
+[ local path prefix ]/interface_dup_9_0.fpp:53.3
+  import J
+  ^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/interface_dup_9_0.fpp:46.3
+  sync input port p_Wm5zgYGmSC: P
+  ^
+error: duplicate port instance p_Wm5zgYGmSC
+port imported from here
+[ local path prefix ]/interface_dup_9_0.fpp:53.3
+  import J
+  ^
+previous instance is here:
+[ local path prefix ]/interface_dup_9_0.fpp:37.3
+  sync input port p_Wm5zgYGmSC: P
+  ^
+previous instance imported from here
+[ local path prefix ]/interface_dup_9_0.fpp:52.3
+  import I
+  ^

@@ -58,6 +58,14 @@ pub fn hash_set_order<T>(elements: Vec<T>, hash: impl Fn(&T) -> i32) -> Vec<T> {
 ///
 /// The set starts as a specialized small one; a fifth element makes it a
 /// hashed one.
+///
+/// Only the operations that fpp-rust needs are here. Removing an element
+/// (`-`, `removed`, `--`), updating the value of a key that is present and
+/// `map` have no counterpart: the reference does not apply them to a
+/// collection whose order reaches output (docs/SCALA-COLLECTIONS.md). They
+/// change the tree of a hashed collection in their own way, so a new site
+/// that needs one needs it implemented here and compared with the JVM
+/// (`tests/collection_order.cases`), not emulated with `filter` or `insert`.
 #[derive(Debug, Clone)]
 pub struct Collection<T> {
     /// Whether this is a `HashSet`

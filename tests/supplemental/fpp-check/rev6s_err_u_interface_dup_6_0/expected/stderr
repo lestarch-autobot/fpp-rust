@@ -1,0 +1,22 @@
+fpp-check
+[ local path prefix ]/interface_dup_6_0.fpp:49.3
+  import J
+  ^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/interface_dup_6_0.fpp:43.3
+  sync input port p_Qg80ianUMvs5: Q
+  ^
+error: duplicate port instance p_Qg80ianUMvs5
+port imported from here
+[ local path prefix ]/interface_dup_6_0.fpp:49.3
+  import J
+  ^
+previous instance is here:
+[ local path prefix ]/interface_dup_6_0.fpp:37.3
+  sync input port p_Qg80ianUMvs5: P
+  ^
+previous instance imported from here
+[ local path prefix ]/interface_dup_6_0.fpp:48.3
+  import I
+  ^

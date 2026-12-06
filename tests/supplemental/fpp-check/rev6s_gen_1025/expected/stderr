@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/f0.fpp:19.25
+  output port pmu4: [5] PortG
+                        ^
+error: symbol PortG is not defined
+note: looking for a port here

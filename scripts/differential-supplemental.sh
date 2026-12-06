@@ -12,7 +12,8 @@
 # so it also guards against expected output that went stale.
 #
 # A test that differs fails the run unless conformance/known-failures.txt
-# lists it; those differences (known deviations, see STATUS.md) are only
+# or conformance/jvm-stack-traces.txt (only the frames of a JVM stack trace
+# differ) lists it; those differences (known deviations, see STATUS.md) are only
 # reported. A test that writes outside of its directory (-d /dev/null,
 # -d a/../..) cannot be run live (differential.sh refuses, status 2); it
 # is counted apart and compared with the checked-in output only.
@@ -47,7 +48,7 @@ do
     then
       skipped=$((skipped + 1))
       echo "NOT RUN (writes outside of its directory): $name"
-    elif grep -q -x "supplemental/$name" "$known_failures"
+    elif grep -q -x "supplemental/$name" "$known_failures" "$root/conformance/jvm-stack-traces.txt"
     then
       known=$((known + 1))
       echo "DIFFERENT (a known failure): $name"

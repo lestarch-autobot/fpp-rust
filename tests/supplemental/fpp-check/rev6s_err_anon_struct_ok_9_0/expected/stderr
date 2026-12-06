@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/anon_struct_ok_9_0.fpp:34.33
+constant b = a[1].m_TLIe35LQjGx + true
+                                ^
+error: cannot compute common type of Integer and bool
