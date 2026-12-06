@@ -1,0 +1,1 @@
+-a -g out/g.txt -u out/u.txt locs.fpp Fw/Types/types.fpp 'My Lib/Comp One/comp.fpp' Dep/Top/top.fpp

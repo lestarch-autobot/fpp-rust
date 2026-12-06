@@ -1,0 +1,1 @@
+-n out/names.txt -d out -i Fw/Types/types.fpp -p $PWD 'My Lib/Comp One/comp.fpp'

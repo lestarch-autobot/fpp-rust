@@ -3,9 +3,10 @@ name: F Prime
 # The drop-in package and its proof: builds the `fprime-fpp` wheels of the
 # compiler tools (the package name that F Prime pins), installs the wheel in
 # an F Prime environment in place of the nasa/fpp tools, builds the framework
-# and the Ref deployment of nasa/fprime with it, without skipping the tools
-# version check, and compares every generated file byte for byte with the
-# files that the reference Scala tools generate.
+# and the Ref deployment of nasa/fprime with it (on Linux x86-64 also the
+# unit-test builds of the framework, Ref and FppTest), without skipping the
+# tools version check, and compares every generated file byte for byte with
+# the files that the reference Scala tools generate.
 #
 # The wheels are workflow artifacts; nothing is published to a package index.
 # The F Prime commit is pinned in scripts/fprime/pins.sh.
@@ -32,7 +33,6 @@ defaults:
 
 env:
   CARGO_TERM_COLOR: always
-  BUILDS: ${{ inputs.builds || 'framework ref' }}
   # Outside this checkout: F Prime has a cargo package of its own, which
   # must not be below the workspace of this repository.
   FPRIME: ${{ github.workspace }}/../fprime
@@ -46,9 +46,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu }
-          - { name: linux-aarch64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
-          - { name: macos-arm64, runner: macos-latest, target: aarch64-apple-darwin }
+          # The unit-test builds (the output of `fpp-to-cpp -u`: TesterBase,
+          # GTestBase) are compared on one platform; they are the slow ones.
+          - name: linux-x86_64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            builds: framework ref framework-ut ref-ut fpptest-ut
+          - name: linux-aarch64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            builds: framework ref
+          - name: macos-arm64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            builds: framework ref
+    env:
+      BUILDS: ${{ inputs.builds || matrix.builds }}
+      # The builds that are also compared with the fprime-fpp release.
+      RELEASE_BUILDS: framework ref
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -115,11 +130,11 @@ jobs:
           . venv/bin/activate
           . scripts/fprime/pins.sh
           pip install -q --force-reinstall --no-deps "fprime-fpp==$FPRIME_FPP_VERSION"
-          scripts/fprime/build.sh "$FPRIME" out/release $BUILDS
+          scripts/fprime/build.sh "$FPRIME" out/release $RELEASE_BUILDS
       - name: Compare the generated files, byte for byte
         run: scripts/fprime/compare.sh out/ref out/rust $BUILDS
       - name: Differences from the fprime-fpp release are the named enumerations
-        run: scripts/fprime/compare-release.py out/release out/rust $BUILDS
+        run: scripts/fprime/compare-release.py out/release out/rust $RELEASE_BUILDS
       - name: Upload the build logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

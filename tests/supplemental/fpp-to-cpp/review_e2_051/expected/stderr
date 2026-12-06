@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/My Lib/Comp One/comp.fpp:3.3
+  enum Mode : U8 { OFF = 0 @< off é
+  ^
+error: redefinition of symbol Mode
+previous definition is here:
+[ local path prefix ]/My Lib/Comp One/comp.fpp:3.3
+  enum Mode : U8 { OFF = 0 @< off é
+  ^

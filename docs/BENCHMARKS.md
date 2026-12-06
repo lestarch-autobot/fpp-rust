@@ -36,9 +36,11 @@ scripts/fprime/bench.py --markdown \
     --tools scala-jvm=target/reference/bin ~/fprime
 # the same with `--runs 5 --cold`: the page cache dropped before every run
 
-# Table 2: as installed (with the Python launcher), and the Ref deployment
+# Tables 2 to 4: as installed (with the Python launcher), the tool runs of
+# the Ref build, and the Ref deployment
+(PATH=$HOME/rust-tools:$PATH FPRIME_KEEP_CACHE=1 scripts/fprime/build.sh ~/fprime ~/record ref)
 FPRIME_GENERATE_ARGS=-DFPRIME_SKIP_TOOLS_VERSION_CHECK=ON \
-scripts/fprime/bench.py --markdown --end-to-end \
+scripts/fprime/bench.py --markdown --replay ~/record/ref --end-to-end \
     --tools fpp-rust=$HOME/rust-tools \
     --tools scala-native=$VIRTUAL_ENV/bin \
     --tools scala-jvm=target/reference/bin ~/fprime
@@ -51,7 +53,7 @@ whole model through the lexer, the parser, the analysis and the generator.
 Each number is the median wall-clock time of 20 runs, with the fastest and
 the slowest run in parentheses; the runs of the three tool sets alternate, and
 a speed-up is the ratio of two medians. `start-up` is `fpp-syntax`
-on an empty file. The end-to-end rows are one run each of `fprime-util
+on an empty file. The end-to-end rows are 5 runs each of `fprime-util
 generate` and `fprime-util build --all -j 8` in `TestDeploymentsProject`, from
 an empty build cache.
 
@@ -113,19 +115,36 @@ the executables themselves. Only `start-up` shows it in the tool rows
 | --- | ---: | ---: | ---: | ---: | ---: |
 | start-up | 1.8 (1.7-2.1) | 39.4 (38.0-70.4) | 448.0 (420.2-582.2) | 21.8x | 248.0x |
 
-One run each, from an empty build cache:
+The tool rows above run a tool once over the whole model, which F Prime
+never does: its build runs the tools module by module. The next table runs
+again every tool run that the Ref build made (recorded by
+`scripts/fprime/build.sh`), one process per run, with the directory and the
+arguments of the build; a row is the total of all runs of a tool (median of 7
+repetitions, the nasa/fpp tools with their Python launcher, as installed):
+
+| Tool runs of the Ref build | fpp-rust (ms) | scala-native (ms) | scala-jvm (ms) | fpp-rust vs scala-native | fpp-rust vs scala-jvm |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| fpp-depend, 160 runs | 2678.7 (2394.5-2802.9) | 19219.7 (17487.6-20936.1) | 177427.3 (165802.3-193591.0) | 7.2x | 66.2x |
+| fpp-locate-defs, 1 run | 65.7 (64.7-117.8) | 810.3 (701.3-977.3) | 2484.2 (2088.8-2601.7) | 12.3x | 37.8x |
+| fpp-to-cpp, 145 runs | 1020.5 (989.0-1168.3) | 13060.1 (12952.2-13529.3) | 175059.0 (164205.4-176606.3) | 12.8x | 171.5x |
+| fpp-to-dict, 1 run | 123.0 (117.5-171.4) | 804.1 (796.0-1084.6) | 3127.3 (3033.6-3740.7) | 6.5x | 25.4x |
+
+Per run, `fpp-to-cpp` takes 7 ms against 90 ms and `fpp-depend` 17 ms against
+120 ms. In the build these runs are spread over 8 cores, so the totals are
+processor time, not time that the build waits.
+
+`fprime-util generate` and `fprime-util build --all` of Ref, each from an
+empty build cache, 5 runs per tool set, the tool sets alternating (median,
+fastest and slowest):
 
 | Ref deployment | fpp-rust (s) | scala-native (s) | scala-jvm (s) | fpp-rust vs scala-native | fpp-rust vs scala-jvm |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| fprime-util generate | 7.7 | 10.5 | 86.3 | 1.4x | 11.2x |
-| fprime-util build | 13.4 | 16.8 | 98.0 | 1.3x | 7.3x |
+| fprime-util generate | 7.1 (6.9-7.8) | 10.4 (9.8-10.7) | 75.4 (73.0-81.5) | 1.5x | 10.7x |
+| fprime-util build | 12.7 (12.6-13.7) | 15.8 (15.3-17.6) | 88.1 (85.5-98.2) | 1.2x | 6.9x |
 
 End to end the gain over the native image is small, about 3 s of 10 s for
-the generation and 3 s of 17 s for the build on 8 cores (an earlier run of
-the same script gave 1.2 for both ratios; these rows are single runs): most
-of that time is CMake itself and the C++ compiler, which do not depend on the
-FPP tools, and F Prime runs the tools on one module at a time, where the
-native image already starts quickly.
+the generation and 3 s of 16 s for the build on 8 cores: most of that time is
+CMake itself and the C++ compiler, which do not depend on the FPP tools.
 
 ## Limits
 
@@ -135,4 +154,5 @@ native image already starts quickly.
   exists); the `fpp-to-cpp` output of the two differs in the named
   enumerations, which is why the script notes that the tool sets do not
   produce the same output.
-- The end-to-end rows are one run per tool set.
+- The replay and end-to-end tables were measured on 2026-12-05 at a later
+  commit of fpp-rust than the tables before them.

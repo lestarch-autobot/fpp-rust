@@ -1,0 +1,1 @@
+locs.fpp -a -g out/g.txt 'LinkLib/Comp One/comp.fpp' linkcomp.fpp

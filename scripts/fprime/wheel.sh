@@ -8,7 +8,7 @@
 #   e.g. scripts/fprime/wheel.sh --target aarch64-apple-darwin
 #
 # The wheel is written to target/wheels, or to the directory of an --out
-# argument. Requires maturin (`python3 -m pip install 'maturin>=1.7,<2.0'`).
+# argument; it is compiled in target/wheel, so target/release is untouched. Requires maturin (`python3 -m pip install 'maturin>=1.7,<2.0'`).
 #
 # The platform tag of a wheel built here is that of this machine: on Linux
 # `manylinux_2_<n>` for its glibc, so the wheel runs on this glibc and later.
@@ -35,7 +35,10 @@ done
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}
 export SOURCE_DATE_EPOCH
 cd fpp
+# A target directory of its own: the tools of target/release report the
+# version of the checkout, which the conformance tests expect, not $FPP_VERSION.
+set -- --release --target-dir ../target/wheel "$@"
 case " $* " in
-  *" --out "*|*" -o "*) exec maturin build --release "$@" ;;
-  *) exec maturin build --release --out ../target/wheels "$@" ;;
+  *" --out "*|*" -o "*) exec maturin build "$@" ;;
+  *) exec maturin build --out ../target/wheels "$@" ;;
 esac

@@ -18,7 +18,7 @@ name = "fprime-fpp"
 # and warns about anything else, a local label such as `+rust` included. The
 # description and the URLs below (`pip show fprime-fpp`) identify this build.
 version = "4.0.0a2"
-description = "FPP (F Prime Prime) compiler tools: the native Rust implementation, a drop-in replacement for the nasa/fpp tools"
+description = "FPP (F Prime Prime) compiler tools: the native Rust implementation (fpp-rust) of nasa/fpp at commit 55fe3cc, newer than the 4.0.0a2 release whose version it carries"
 requires-python = ">=3.9"
 license = "Apache-2.0"
 # Copies of LICENSE and NOTICE of the repository (scripts/fprime/wheel.sh

@@ -42,7 +42,7 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 | Executables | `fpp`, `fpp-check`, `fpp-depend`, `fpp-filenames`, `fpp-from-xml`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-syntax`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-fpp`, `fpp-to-layout`, `fpp-to-json` | the same |
 | Python module | `fprime_fpp`: the launcher, `python -m fprime_fpp` | `fprime_fpp`: `python -m fprime_fpp <subcommand> ...` runs `fpp <subcommand> ...` |
 | License files | `LICENSE.txt`, `NOTICE.txt` in the package metadata | the same names, the license and notice of this repository |
-| Entry points | `console_scripts` metadata, one per executable | none: the executables are files of the wheel |
+| Entry points | `console_scripts` metadata, one per executable (13) | none: the executables are files of the wheel and there is no `entry_points.txt`, so `importlib.metadata.entry_points()` lists nothing. F Prime does not read entry points; it runs the executables from `PATH` |
 | Installed size | about 60 MB: one native image and the launchers | about 95 MB: twelve executables of about 8 MB, each linked on its own |
 | How they start | Python launchers that start one native image (`fpp check ...`), or `fpp.jar` on a JVM where there is no native image | the executables themselves; no Python, no JVM |
 | Version | `fpp-check --help` prints `fpp-check v4.0.0a2` | the same |
@@ -54,8 +54,12 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
   warn (it compares the installed version with the pin as text, so a local
   label such as `4.0.0a2+rust` draws "unexpected version"). `pip list` cannot
   tell the two packages apart; `pip show fprime-fpp` can: the summary of this
-  one says "the native Rust implementation" and its home page is this
-  repository. The version lives in `fpp/pyproject.toml`.
+  one says "the native Rust implementation (fpp-rust)" and its home page is
+  this repository. Neither `pip list` nor `fpp-check --help` shows it, so when
+  a build fails in a way that the release does not (`Svc/CmdDispatcher`,
+  below), run `pip show fprime-fpp` first; `file "$(command -v fpp-check)"`
+  also tells: an executable here, a Python script in the nasa/fpp package.
+  The version lives in `fpp/pyproject.toml`.
 - **Version check.** The F Prime build (`cmake/autocoder/fpp.cmake`) runs
   `fpp-depend`, `fpp-to-cpp`, `fpp-locate-defs` and `fpp-to-dict` with
   `--help`, and requires the version in the first line to end with the version
@@ -107,7 +111,10 @@ still targets v4.0.0a2:
    Scala tools built from that commit fail in the same way (7 errors in
    `CommandDispatcherComponentAc.cpp`, same messages). No branch or pull request of nasa/fprime moves to the
    newer FPP yet (searched on 2026-12-04; `devel` still pins 4.0.0a2 and has
-   the seven parameters). Until one does, the model needs the one-word
+   the seven parameters). `devel` has moved past the commit pinned here
+   (`scripts/fprime/pins.sh`); at `4edc239` (2026-12-05) it has the same pin
+   and the same parameters, so a user of current `devel` needs the patch too.
+   Only the pinned commit is built and compared here. Until one does, the model needs the one-word
    change in
    [`scripts/fprime/patches/cmd-dispatcher-opcode.patch`](../scripts/fprime/patches/cmd-dispatcher-opcode.patch)
    (`Opcode` to `opCode` in seven event parameters), which F Prime will need
@@ -217,14 +224,22 @@ version check of the build objects.
   workflow builds the wheel, installs it, builds the F Prime framework and
   Ref with it, and compares every generated file with the files of the
   reference jar (on a JVM) and of the `fprime-fpp` release on the same
-  platform.
+  platform. On Linux x86-64 the unit-test builds (framework-ut, ref-ut,
+  fpptest-ut) are compared with the reference jar as well; on the other two
+  platforms they are not built.
 - glibc: the Linux wheels are built in the manylinux 2.28 container and the
   workflow installs and runs them in an AlmaLinux 8 container (glibc 2.28,
   the base of RHEL and UBI 8). No F Prime build runs there. A wheel built
   locally with `scripts/fprime/wheel.sh` is tagged for the glibc of the
-  machine instead (`manylinux_2_34` on Ubuntu 22.04).
+  machine instead (`manylinux_2_34` on Ubuntu 22.04) and does not install on
+  an older one; `scripts/fprime/wheel.sh --zig --compatibility
+  manylinux_2_28` (needs `pip install ziglang`) builds for 2.28 as CI does.
+- No fallback: there is no source distribution and no `py3-none-any` wheel,
+  so pip finds nothing to install on musl (Alpine) or on glibc older than
+  2.28, where the nasa/fpp package falls back to its jar on a JVM.
 - macOS x86-64: the wheel is built, installed and run (version, `fpp-check`
-  of a model) on an Intel runner; no F Prime build there.
+  of a model) on an Intel runner; no F Prime build and no comparison of
+  generated files there.
 - Windows: not a target. F Prime does not build there natively, and no
   `fprime-fpp` wheel is built for it. Nothing of the compiler tools has been
   run on Windows. Known obstacles: a checkout needs

@@ -1,0 +1,1 @@
+-d 'out dir/x' -p 1.2.3 -f 'v4.0.0-🚀' -l 'lib a-1.0,lib b-2.0' Fw/Types/types.fpp 'My Lib/Comp One/comp.fpp' Dep/Top/top.fpp

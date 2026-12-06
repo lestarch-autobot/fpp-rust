@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/config/名前 🚀.fpp:1.1
+constant a = 1
+^
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/config/名前 🚀.fpp:1.1
+constant a = 1
+^

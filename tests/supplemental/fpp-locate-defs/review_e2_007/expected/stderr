@@ -1,0 +1,15 @@
+fpp-locate-defs
+[ local path prefix ]/config/uni.fpp:1.10
+constant üñí = 1
+         ^
+error: invalid token: unicode value 252, hex 0xfc
+fpp-locate-defs
+[ local path prefix ]/config/uni.fpp:1.11
+constant üñí = 1
+          ^
+error: invalid token: unicode value 241, hex 0xf1
+fpp-locate-defs
+[ local path prefix ]/config/uni.fpp:1.12
+constant üñí = 1
+           ^
+error: invalid token: unicode value 237, hex 0xed
