@@ -323,7 +323,7 @@ def main():
         return
     check_option_errors()
     deviations = set()
-    results = run_all(args.bin_dir.resolve(), args.tests, deviations)
+    results = run_all(args.bin_dir.resolve(), args.tests, deviations=deviations)
     for test, passed in results.items():
         status = "PASSED" if passed else "DEVIATION" if test in deviations else "FAILED"
         print(f"{status} {test}")

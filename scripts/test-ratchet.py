@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check that the conformance ratchet fails when it must.
+"""Check that the conformance ratchet fails when it must, and that
+`scripts/supplemental.py` runs a test named on its command line.
 
 Each mutation changes one supplemental test of the work tree (or the list of
 known failures), runs `scripts/conformance.py --tool TOOL --base HEAD` and
@@ -33,6 +34,19 @@ def conformance():
          "--base", "HEAD", "--results", str(SCRATCH / "results.txt")],
         capture_output=True, text=True, check=False)
     return run.returncode, run.stdout + run.stderr
+
+
+def run_one_supplemental_test():
+    """Run `scripts/supplemental.py` on TEST alone; return whether it reports
+    that test, and only that test, as passed."""
+    run = subprocess.run(
+        [sys.executable, str(ratchet.ROOT / "scripts" / "supplemental.py"), f"{TOOL}/{TEST}"],
+        capture_output=True, text=True, check=False)
+    passed = (run.returncode == 0 and f"PASSED {TOOL}/{TEST}\n" in run.stdout
+              and "1 of 1 supplemental tests passed" in run.stdout)
+    if not passed:
+        print(run.stdout + run.stderr)
+    return passed
 
 
 def list_as_known_failure():
@@ -82,7 +96,9 @@ def main():
         sys.exit(f"error: the run without a mutation fails:\n{output}")
     saved_test = SCRATCH / "saved-test"
     saved_known = SCRATCH / "saved-known-failures.txt"
-    failures = 0
+    selected = run_one_supplemental_test()
+    print(f"{'PASSED' if selected else 'FAILED'} supplemental.py runs one selected test")
+    failures = 0 if selected else 1
     for name, mutate, message in MUTATIONS:
         shutil.rmtree(saved_test, ignore_errors=True)
         shutil.copytree(DIRECTORY, saved_test, symlinks=True)
