@@ -50,8 +50,16 @@ a `source` larger than that (`ValueError`). The compiler runs on a thread of
 its own with the GIL released: Ctrl-C interrupts the call, `timeout=seconds`
 raises `TimeoutError`, and a panic is a Python exception. The thread itself
 cannot be stopped: after a timeout or an interrupt it runs to its end in the
-background. A caller that must bound memory for untrusted models runs the
-call in a process with a resource limit, as `scripts/robustness-soak.py` does.
+background. So a call that was given up still costs processor time and
+memory until its thread ends, and a failed allocation there ends the
+interpreter.
+
+For a model that is not trusted, `fpp.isolated.diagnostics` runs the same
+call in a child process with a memory limit (`RLIMIT_AS`, enforced on Linux)
+and kills it at the time limit: `TimeoutError` or `MemoryError`, nothing left
+behind. Only the rendered diagnostics come back; the syntax tree and the model
+cannot cross the process boundary, so the pattern is to ask there first and
+call `fpp.analyze` when the answer came in time.
 
 ## Tests
 

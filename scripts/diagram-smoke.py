@@ -147,18 +147,15 @@ state machine SM {
 
 
 def generated_actions(cpp, function, case=None):
-    """The actions the generated C++ runs in `function` (in the `case` of its
-    switch), followed by the entry actions of the state it enters there."""
+    """Every action the generated C++ runs in `function` (in the `case` of
+    its switch), in order, through the entry functions it calls, down to the
+    function that sets the state."""
     body = re.search(r"^  %s\(.*?\)\n\{\n(.*?)^\}" % function, cpp, re.MULTILINE | re.DOTALL).group(1)
     if case:
         body = re.search(r"case State::%s:\n(.*?)break;" % case, body, re.DOTALL).group(1)
-    actions = re.findall(r"this->action_(\w+)\(", body)
-    target = re.search(r"this->enter_(\w+)\(", body)
-    if target:
-        entry = re.search(r"^  enter_%s\(.*?\)\n\{\n(.*?)^\}" % target.group(1), cpp,
-                          re.MULTILINE | re.DOTALL).group(1)
-        entry = re.search(r"// Do the entry actions\n((?: *this->action_\w+\(signal\);\n)*)", entry)
-        actions += re.findall(r"action_(\w+)", entry.group(1)) if entry else []
+    actions = []
+    for action, entered in re.findall(r"this->(?:action_(\w+)|enter_(\w+))\(", body):
+        actions += [action] if action else generated_actions(cpp, "enter_" + entered)
     return actions
 
 
@@ -176,20 +173,23 @@ def action_order(bin_dir, workspace):
             raise Failure(f"{tool[0]} on the action order model: {done.stderr}")
         outputs.append(done.stdout)
     cpp = (directory / "SMStateMachineAc.cpp").read_text()
-    labels = dict(re.findall(r"^    (\S+ --> \S+) : (?:s<br/>)?/ (.*)$", outputs[1],
-                             re.MULTILINE))
+    labels = dict(re.findall(r"^ +(\S+ --> \S+) : (?:s<br/>)?/ (.*)$", outputs[1], re.MULTILINE))
+    label = lambda edge: labels.get(edge, "").split()  # noqa: E731
+    # What the generated C++ runs, in order, against the labels along the
+    # path of the diagram: the edge, then the initial transition inside the
+    # composite state it enters, which is an edge of its own.
     want = {
-        "[*] --> S": generated_actions(cpp, "initBase"),
-        # From U, the only state of S that takes the transition of S to itself
-        "S --> S": generated_actions(cpp, "sendSignal_s", "S_U")[1:],
-        "S_U exit, then S --> S": generated_actions(cpp, "sendSignal_s", "S_U"),
+        "start": generated_actions(cpp, "initBase"),
+        "s in S.U": generated_actions(cpp, "sendSignal_s", "S_U"),
     }
+    # `on s enter S` is drawn once, from S; the exit action of the state the
+    # machine is in below S (here `a2` of U) is not on that edge.
+    exit_of_u = ["a2"]
     got = {
-        "[*] --> S": labels.get("[*] --> S", "").split(),
-        "S --> S": labels.get("S --> S", "").split(),
-        "S_U exit, then S --> S": ["a2"] + labels.get("S --> S", "").split(),
+        "start": label("[*] --> S") + label("[*] --> S_T"),
+        "s in S.U": exit_of_u + label("S --> S") + label("[*] --> S_T"),
     }
-    check(got == want and got["S --> S"] == ["a1", "a3"],
+    check(got == want and label("S --> S") == ["a1", "a3"] and label("[*] --> S_T") == ["a2"],
           "the flattened labels of a state machine are the actions of the generated C++, in order",
           f"diagram {got}, generated C++ {want}")
 

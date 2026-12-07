@@ -317,8 +317,9 @@ fn run_off_gil(
 /// is refused. The call can be interrupted (Ctrl-C), and with `timeout`
 /// (seconds) it raises `TimeoutError` when the compiler is not done by then;
 /// either way the compiler thread, which cannot be stopped, finishes in the
-/// background. Memory is not bounded: limit the process (`resource.setrlimit`)
-/// to bound it for untrusted input.
+/// background. Memory is not bounded: for untrusted input ask
+/// `fpp.isolated.diagnostics` first, which runs the call in a child process
+/// with a memory and a time limit.
 ///
 /// Raises `OSError` if a path cannot be read, `ValueError` if no input is given.
 #[gen_stub_pyfunction]
@@ -355,8 +356,9 @@ fn parse(
 /// is refused. The call can be interrupted (Ctrl-C), and with `timeout`
 /// (seconds) it raises `TimeoutError` when the compiler is not done by then;
 /// either way the compiler thread, which cannot be stopped, finishes in the
-/// background. Memory is not bounded: limit the process (`resource.setrlimit`)
-/// to bound it for untrusted input.
+/// background. Memory is not bounded: for untrusted input ask
+/// `fpp.isolated.diagnostics` first, which runs the call in a child process
+/// with a memory and a time limit.
 ///
 /// Raises `OSError` if a path cannot be read, `ValueError` if no source is given.
 #[gen_stub_pyfunction]

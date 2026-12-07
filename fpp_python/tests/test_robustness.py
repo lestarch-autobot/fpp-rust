@@ -5,6 +5,7 @@ takes long can be given up."""
 
 import os
 import signal
+import sys
 import threading
 import time
 
@@ -86,3 +87,33 @@ def test_a_call_can_be_interrupted():
             fpp.analyze(source=SLOW)
     finally:
         timer.cancel()
+
+
+def test_isolated_diagnostics_are_those_of_the_call():
+    import fpp.isolated
+
+    text = "constant a = b\n"
+    assert fpp.isolated.diagnostics(source=text) == [str(d) for d in fpp.analyze(source=text).diagnostics]
+    assert fpp.isolated.diagnostics(source="module M {}\n", analyze=False) == []
+    with pytest.raises(ValueError):
+        fpp.isolated.diagnostics()
+
+
+def test_isolated_call_ends_at_the_time_limit():
+    import fpp.isolated
+
+    start = time.monotonic()
+    with pytest.raises(TimeoutError):
+        fpp.isolated.diagnostics(source=SLOW, timeout=1.0)
+    assert time.monotonic() - start < 10
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="RLIMIT_AS is enforced on Linux")
+def test_isolated_call_ends_at_the_memory_limit():
+    import fpp.isolated
+
+    assert fpp.isolated.diagnostics(source="module M {}\n", memory_limit=256 << 20) == []
+    with pytest.raises(MemoryError):
+        fpp.isolated.diagnostics(source=SLOW, timeout=60.0, memory_limit=256 << 20)
+    # This process is not affected
+    assert fpp.parse(source="module M {}\n").diagnostics == []
