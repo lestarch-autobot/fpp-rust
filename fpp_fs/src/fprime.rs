@@ -31,7 +31,7 @@ impl Settings {
     /// Only the keys used here are parsed; this intentionally avoids taking on an
     /// INI-parser dependency for the format.
     pub fn read(dir: &Path) -> Option<Settings> {
-        let contents = std::fs::read_to_string(dir.join(SETTINGS_FILE)).ok()?;
+        let contents = crate::read_text(&dir.join(SETTINGS_FILE)).ok()?;
         let mut settings = Settings {
             dir: dir.to_path_buf(),
             default_toolchain: None,

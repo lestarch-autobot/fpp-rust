@@ -19,11 +19,13 @@ use crate::ir_core::{ModelData, UnitData};
 use crate::lower_core;
 use crate::model::{Model, SyntaxTree};
 use fpp_core::FileReader;
-use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
+use pyo3::exceptions::{PyOSError, PyRuntimeError, PyTimeoutError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 use pyo3_stub_gen::derive::gen_stub_pyfunction;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
 
 /// One or more `.fpp` file paths: `str` for a single file, any iterable of `str`
 /// for several.
@@ -86,7 +88,7 @@ fn collect_sources(
     imports: Option<Paths>,
 ) -> PyResult<Vec<UnitInput>> {
     let read = |path: String, is_source: bool| -> PyResult<UnitInput> {
-        let content = fpp_fs::FsReader {}
+        let content = fpp_fs::BoundedReader {}
             .read(&path)
             .map_err(|e| PyOSError::new_err(e.to_string()))?;
         Ok(UnitInput {
@@ -102,6 +104,12 @@ fn collect_sources(
         }
     }
     if let Some(source) = source {
+        if source.len() as u64 > fpp_fs::MAX_FILE_BYTES {
+            return Err(PyValueError::new_err(format!(
+                "source is larger than {} bytes",
+                fpp_fs::MAX_FILE_BYTES
+            )));
+        }
         sources.push(UnitInput {
             uri: uri.to_owned(),
             content: source,
@@ -141,7 +149,11 @@ fn run_pipeline(inputs: Vec<UnitInput>, depth: Depth) -> (ModelData, Vec<OwnedDi
             let src = fpp_core::SourceFile::new(&input.uri, input.content);
             let mut tu = fpp_parser::parse(src, |p| p.trans_unit(), None);
             if depth == Depth::Syntax {
-                let _ = fpp_analysis::resolve_includes(&mut analysis, fpp_fs::FsReader {}, &mut tu);
+                let _ = fpp_analysis::resolve_includes(
+                    &mut analysis,
+                    fpp_fs::BoundedReader {},
+                    &mut tu,
+                );
             }
             labels.push((input.uri, input.is_source));
             trans_units.push(tu);
@@ -160,7 +172,7 @@ fn run_pipeline(inputs: Vec<UnitInput>, depth: Depth) -> (ModelData, Vec<OwnedDi
         if depth == Depth::Full {
             let _ = fpp_analysis::CheckSemantics::tu_list(
                 &mut analysis,
-                fpp_fs::FsReader {},
+                fpp_fs::BoundedReader {},
                 &mut trans_units,
             );
         }
@@ -211,23 +223,78 @@ fn run_pipeline(inputs: Vec<UnitInput>, depth: Depth) -> (ModelData, Vec<OwnedDi
     (data, emitter.take())
 }
 
-/// `catch_unwind` because letting a compiler panic unwind into the interpreter
-/// aborts the process.
+/// Stack sizes to try for the compiler thread, preferred first, as
+/// `fpp_core::stack`: the parser and the analysis recurse over the model, and
+/// a stack overflow kills the interpreter.
+const STACK_BYTES: [usize; 3] = [1 << 30, 1 << 28, 1 << 26];
+
+/// How often a waiting call looks for a signal (Ctrl-C) and at its timeout
+const POLL: Duration = Duration::from_millis(50);
+
+type Outcome = std::thread::Result<(ModelData, Vec<OwnedDiagnostic>)>;
+
+/// Runs the compiler on a thread of its own and waits for it without the
+/// interpreter lock. The wait is what makes the call interruptible: a signal
+/// handler that raises (`KeyboardInterrupt`) or the end of `timeout` ends the
+/// call. A thread cannot be stopped, so the compiler thread then runs on to
+/// its end in the background and its result is dropped.
+///
+/// `catch_unwind` because a compiler panic is reported as `RuntimeError`.
 fn run_off_gil(
     py: Python<'_>,
     inputs: Vec<UnitInput>,
     depth: Depth,
+    timeout: Option<f64>,
 ) -> PyResult<(ModelData, Vec<OwnedDiagnostic>)> {
-    // On a large stack, like the command-line tools: the parser and the
-    // analysis recurse over the model, and a stack overflow kills the
-    // interpreter.
-    py.detach(move || {
-        fpp_core::stack::with_large_stack(move || {
-            catch_unwind(AssertUnwindSafe(move || run_pipeline(inputs, depth)))
-        })
-    })
-    .and_then(|result| result)
-    .map_err(|_| PyRuntimeError::new_err("internal FPP compiler panic"))
+    let deadline = match timeout {
+        None => None,
+        Some(seconds) if seconds.is_finite() && seconds >= 0.0 => {
+            Some(Instant::now() + Duration::from_secs_f64(seconds.min(1e9)))
+        }
+        Some(_) => return Err(PyValueError::new_err("timeout must be a number >= 0")),
+    };
+    let (sender, receiver) = mpsc::channel::<Outcome>();
+    // `spawn` consumes its closure even when it fails, so the attempts share
+    // the work and the thread that starts takes it
+    let work = Arc::new(Mutex::new(Some((inputs, sender))));
+    let started = STACK_BYTES.iter().any(|stack_bytes| {
+        let work = work.clone();
+        let run = move || {
+            let taken = work.lock().ok().and_then(|mut work| work.take());
+            if let Some((inputs, sender)) = taken {
+                let outcome = catch_unwind(AssertUnwindSafe(|| run_pipeline(inputs, depth)));
+                // The caller may have given up
+                let _ = sender.send(outcome);
+            }
+        };
+        let builder = std::thread::Builder::new().stack_size(*stack_bytes);
+        builder.spawn(run).is_ok()
+    });
+    if !started {
+        return Err(PyRuntimeError::new_err("cannot start the compiler thread"));
+    }
+    let mut receiver = receiver;
+    loop {
+        // The receiver is moved into the wait and back: it cannot be shared
+        let (returned, received) = py.detach(move || {
+            let received = receiver.recv_timeout(POLL);
+            (receiver, received)
+        });
+        receiver = returned;
+        match received {
+            Ok(Ok(result)) => return Ok(result),
+            Ok(Err(_)) | Err(mpsc::RecvTimeoutError::Disconnected) => {
+                return Err(PyRuntimeError::new_err("internal FPP compiler panic"));
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+        }
+        py.check_signals()?;
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            return Err(PyTimeoutError::new_err(
+                "the FPP compiler did not finish within the timeout",
+            ));
+        }
+    }
 }
 
 /// Parse FPP sources into a syntax tree, without semantic analysis.
@@ -246,18 +313,26 @@ fn run_off_gil(
 /// There is no `imports=` here, unlike `analyze`: nothing at this depth reads
 /// another translation unit, so every unit `parse` returns is a source.
 ///
+/// A file or `source` larger than 16 MiB, or a path that is not a regular file,
+/// is refused. The call can be interrupted (Ctrl-C), and with `timeout`
+/// (seconds) it raises `TimeoutError` when the compiler is not done by then;
+/// either way the compiler thread, which cannot be stopped, finishes in the
+/// background. Memory is not bounded: limit the process (`resource.setrlimit`)
+/// to bound it for untrusted input.
+///
 /// Raises `OSError` if a path cannot be read, `ValueError` if no input is given.
 #[gen_stub_pyfunction]
 #[pyfunction]
-#[pyo3(signature = (paths = None, *, source = None, uri = "<string>"))]
+#[pyo3(signature = (paths = None, *, source = None, uri = "<string>", timeout = None))]
 fn parse(
     py: Python<'_>,
     paths: Option<Paths>,
     source: Option<String>,
     uri: &str,
+    timeout: Option<f64>,
 ) -> PyResult<Py<SyntaxTree>> {
     let sources = collect_sources(paths, source, uri, None)?;
-    let (data, diags) = run_off_gil(py, sources, Depth::Syntax)?;
+    let (data, diags) = run_off_gil(py, sources, Depth::Syntax, timeout)?;
     SyntaxTree::build(py, data, diags)
 }
 
@@ -276,19 +351,27 @@ fn parse(
 /// so each `SpecTemplateExpand` in it carries the expanded template body in its
 /// `members`.
 ///
+/// As for `parse`, a file or `source` larger than 16 MiB, or a path that is not a regular file,
+/// is refused. The call can be interrupted (Ctrl-C), and with `timeout`
+/// (seconds) it raises `TimeoutError` when the compiler is not done by then;
+/// either way the compiler thread, which cannot be stopped, finishes in the
+/// background. Memory is not bounded: limit the process (`resource.setrlimit`)
+/// to bound it for untrusted input.
+///
 /// Raises `OSError` if a path cannot be read, `ValueError` if no source is given.
 #[gen_stub_pyfunction]
 #[pyfunction]
-#[pyo3(signature = (paths = None, *, source = None, uri = "<string>", imports = None))]
+#[pyo3(signature = (paths = None, *, source = None, uri = "<string>", imports = None, timeout = None))]
 fn analyze(
     py: Python<'_>,
     paths: Option<Paths>,
     source: Option<String>,
     uri: &str,
     imports: Option<Paths>,
+    timeout: Option<f64>,
 ) -> PyResult<Py<Model>> {
     let sources = collect_sources(paths, source, uri, imports)?;
-    let (data, diags) = run_off_gil(py, sources, Depth::Full)?;
+    let (data, diags) = run_off_gil(py, sources, Depth::Full, timeout)?;
     Py::new(py, Model::new(data, diags))
 }
 

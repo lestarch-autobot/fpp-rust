@@ -67,4 +67,5 @@ in the workflow):
 | Language server over LSP stdio: diagnostics equal to `fpp-check` (clean model and injected errors), hover, definition, references, completion, formatting equal to `fpp-format` | `python3 scripts/lsp-smoke.py --fprime <fprime>` |
 | Diagrams of every topology, component and state machine | `python3 scripts/diagram-smoke.py --fprime <fprime>` |
 | Python bindings | `cd fpp_python && pytest tests` |
+| No input hangs, exhausts memory or ends the language server or the Python bindings ([contract](lsp-robustness.md)): expensive shapes, special files and injected faults under `ulimit -v` and small limits | `python3 scripts/robustness-soak.py` |
 | VS Code extension in a headless VS Code against the server | `cd editors/code && yarn test && yarn test:e2e` |

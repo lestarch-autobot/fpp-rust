@@ -148,7 +148,7 @@ impl Formatter {
         let mut prev: Option<SyntaxToken> = None;
         for child in node.children_with_tokens() {
             if let Some(t) = child.as_token() {
-                if is_trivia(t.kind()) {
+                if is_layout(t.kind()) {
                     continue;
                 }
                 if let Some(p) = &prev {
@@ -297,7 +297,7 @@ impl Formatter {
 
         for child in node.children_with_tokens() {
             let (ft, doc, lt, starts) = if let Some(t) = child.as_token() {
-                if is_trivia(t.kind()) {
+                if is_layout(t.kind()) {
                     continue;
                 }
                 (
@@ -354,7 +354,7 @@ impl Formatter {
 
         for child in node.children_with_tokens() {
             if let Some(t) = child.as_token() {
-                if is_trivia(t.kind()) {
+                if is_layout(t.kind()) {
                     continue;
                 }
                 match t.kind() {
@@ -594,11 +594,10 @@ fn list_cfg(kind: SyntaxKind) -> ListCfg {
 // Token helpers
 // ============================================================================
 
-fn is_trivia(kind: SyntaxKind) -> bool {
-    match kind {
-        WHITESPACE | EOL => true,
-        _ => false,
-    }
+/// White space and line ends: what the formatter lays out again. Comments
+/// are trivia of the syntax tree as well, but the formatter keeps them.
+fn is_layout(kind: SyntaxKind) -> bool {
+    matches!(kind, WHITESPACE | EOL)
 }
 
 /// The first token of `node` that is not trivia.
@@ -610,7 +609,7 @@ fn first_token(node: &SyntaxNode) -> Option<SyntaxToken> {
     let range = node.text_range();
     std::iter::successors(node.first_token(), |t| t.next_token())
         .take_while(|t| range.contains_range(t.text_range()))
-        .find(|t| !is_trivia(t.kind()))
+        .find(|t| !is_layout(t.kind()))
 }
 
 /// The last token of `node` that is not trivia.
@@ -618,7 +617,7 @@ fn last_token(node: &SyntaxNode) -> Option<SyntaxToken> {
     let range = node.text_range();
     std::iter::successors(node.last_token(), |t| t.prev_token())
         .take_while(|t| range.contains_range(t.text_range()))
-        .find(|t| !is_trivia(t.kind()))
+        .find(|t| !is_layout(t.kind()))
 }
 
 /// Inter-token separator as a `Doc`. A line comment or annotation swallows the

@@ -1,5 +1,6 @@
 mod file;
 pub use file::*;
+pub(crate) use fpp_fs::read_text;
 
 use fpp_core::{Error, LineIndex, SourceFile};
 use lsp_types::{
@@ -74,7 +75,7 @@ impl Vfs {
 
         let path_uri = Uri::from_str(path)?;
         let fs_path = path_uri.path().to_string();
-        match std::fs::read_to_string(&fs_path) {
+        match read_text(std::path::Path::new(&fs_path)) {
             Ok(text) => {
                 self.files
                     .write()
@@ -109,7 +110,7 @@ impl Vfs {
 
         let path_uri = Uri::from_str(path)?;
         let fs_path = path_uri.path().to_string();
-        match std::fs::read_to_string(&fs_path) {
+        match read_text(std::path::Path::new(&fs_path)) {
             Ok(text) => {
                 self.files
                     .write()

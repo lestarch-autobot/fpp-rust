@@ -508,6 +508,7 @@ dependencies = [
  "clap",
  "fpp_core",
  "fpp_errors",
+ "fpp_fs",
  "fpp_lsp_parser",
  "fpp_parser",
  "pretty_assertions",

@@ -146,32 +146,54 @@ fn a_malformed_literal_is_reported() {
     }
 }
 
-/// An error elsewhere in the model goes to stderr and fails the run without
-/// withholding the diagram; a state machine that has the error has no diagram
-/// (fourth review of unit F, finding 8).
+/// A model with an error has no diagram, whatever the kind and wherever the
+/// error is: the errors go to stderr and the exit status is 1 (fifth review
+/// of unit F, finding 9).
 #[test]
-fn errors_go_to_stderr_and_stop_only_their_element() {
-    let model = "state machine Good { initial enter S\n state S }\n\
-                 state machine Bad { state S }\n";
-    let out = run(&["--name", "Good"], model);
-    let (stdout, stderr) = (
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr),
+fn a_model_with_an_error_has_no_diagram() {
+    let state_machines = "state machine Good { initial enter S\n state S }\n\
+                          state machine Bad { state S }\n";
+    // The topology of the review: one output port connected twice
+    let topology = "port P\n\
+                    passive component Empty { }\n\
+                    passive component A { output port o: P }\n\
+                    passive component B { sync input port i: [2] P }\n\
+                    instance a: A base id 0x100\n\
+                    instance b: B base id 0x200\n\
+                    topology T { instance a\n instance b\n\
+                    connections C { a.o -> b.i[0]\n a.o -> b.i[1] } }\n";
+    let cases: [(&[&str], &str, &str); 4] = [
+        (
+            &["--name", "Good"],
+            state_machines,
+            "must have initial transition",
+        ),
+        (
+            &["--name", "Bad"],
+            state_machines,
+            "must have initial transition",
+        ),
+        (&["--name", "T", "--kind", "topology"], topology, ""),
+        (&["--name", "Empty", "--kind", "component"], topology, ""),
+    ];
+    for (args, model, error) in cases {
+        let out = run(args, model);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{args:?}: {stderr}");
+        assert!(out.stdout.is_empty(), "{args:?}: {}", output_text(&out));
+        assert!(stderr.contains(error), "{args:?}: {stderr}");
+        assert!(
+            stderr.contains("fpp-diagram: the model has errors: no diagram is written"),
+            "{args:?}: {stderr}"
+        );
+    }
+    // Without the error each of them has its diagram
+    let out = run(
+        &["--name", "Good"],
+        "state machine Good { initial enter S\n state S }\n",
     );
-    assert_eq!(out.status.code(), Some(1), "{stderr}");
-    assert!(stdout.contains("[*] --> S"), "{stdout}");
-    let error = "state machine must have initial transition";
-    assert!(!stdout.contains(error), "{stdout}");
-    assert!(stderr.contains(error), "{stderr}");
-
-    let out = run(&["--name", "Bad"], model);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(out.stdout.is_empty());
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("fpp-diagram: StateMachine `Bad` has errors"),
-        "{stderr}"
-    );
+    assert_eq!(out.status.code(), Some(0), "{}", output_text(&out));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("[*] --> S"));
 }
 
 /// Mermaid is the default for a state machine only, and is refused for the

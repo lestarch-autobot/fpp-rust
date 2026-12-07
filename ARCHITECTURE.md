@@ -396,6 +396,8 @@ error: cannot convert [2] Integer to array B
   The other consumers contain it as well: the Python bindings turn it into
   an exception, and the LSP server stops that analysis run, keeps what was
   analyzed and stays up (`fpp_lsp_server::analysis`).
+- The language server is a supervisor and a worker process, so that no input
+  can hang it, exhaust memory or end it: [docs/lsp-robustness.md](docs/lsp-robustness.md).
 - The **message** of a diagnostic is the reference text after `error: `
   (`Error.scala`). What the reference prints after that line are the child
   messages of the diagnostic. The kind of a child

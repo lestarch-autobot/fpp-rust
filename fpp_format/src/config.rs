@@ -157,7 +157,7 @@ pub fn load_config(start_dir: &Path) -> Result<PartialConfig, ConfigError> {
     let Some(path) = find_config_file(start_dir) else {
         return Ok(PartialConfig::default());
     };
-    let text = std::fs::read_to_string(&path).map_err(|err| ConfigError {
+    let text = fpp_fs::read_text(&path).map_err(|err| ConfigError {
         path: Some(path.clone()),
         line: 0,
         message: format!("could not read config file: {}", err),

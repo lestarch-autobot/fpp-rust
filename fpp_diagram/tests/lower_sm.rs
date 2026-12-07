@@ -338,34 +338,64 @@ fn flattened_mode_shows_full_action_sequence() {
     });
 }
 
-/// A self-transition stays within its state, so it runs none of that state's
-/// entry/exit actions — the common ancestor prefix is stripped — in either mode.
+/// A transition from a state to itself leaves and enters it: the label has
+/// the exit actions, the `do` actions and the entry actions, in the order of
+/// the generated code (fifth review of unit F, finding 7). For the composite
+/// state `S` below, `fpp-to-cpp` generates
+///
+/// ```text
+/// case State::S_U:            // on s enter S
+///   this->action_a1(Signal::s);   // exit S
+///   this->enter_S(Signal::s);     // a3 (entry S), then the initial transition
+/// ```
+///
+/// The initial transition of `S` (`a2`, enter `T`) is an edge of its own.
 #[test]
-fn self_transition_runs_no_entry_exit() {
+fn self_transition_exits_and_enters() {
     const SM_SELF: &str = r#"
 state machine M {
+    action a1
+    action a2
+    action a3
     signal s
-    action resetStore
-    initial enter IDLE
-    state IDLE {
-        entry do { resetStore }
-        on s enter IDLE
+    initial do { a1, a2 } enter S
+    state S {
+        entry do { a3 }
+        exit do { a1 }
+        initial do { a2 } enter T
+        state T {
+            entry do { a2 }
+            exit do { a3 }
+            on s enter T
+        }
+        state U
+        on s enter S
     }
 }
 "#;
     with_analysis(SM_SELF, |a| {
-        let sm = fpp_diagram::lower_state_machine(a, "M", TransitionActionMode::Flattened)
+        let actions = |mode, from: &str, to: &str| -> Vec<String> {
+            let sm = fpp_diagram::lower_state_machine(a, "M", mode)
+                .expect("state machine M should lower");
+            let edge = sm.edges.iter().find(|e| e.from == from && e.to == to);
+            edge.unwrap_or_else(|| panic!("{from} -> {to}"))
+                .actions
+                .clone()
+        };
+        let flattened = TransitionActionMode::Flattened;
+        assert_eq!(actions(flattened, "S", "S"), ["a1", "a3"]);
+        // A leaf: exit T, enter T
+        assert_eq!(actions(flattened, "S.T", "S.T"), ["a3", "a2"]);
+        assert_eq!(actions(TransitionActionMode::Uml, "S", "S"), [""; 0]);
+        let mermaid = fpp_diagram::lower_state_machine_to_mermaid(a, "M", flattened)
             .expect("state machine M should lower");
-        let idle_self = sm
-            .edges
-            .iter()
-            .find(|e| e.from == "IDLE" && e.to == "IDLE")
-            .expect("IDLE -> IDLE self transition");
-        assert!(
-            idle_self.actions.is_empty(),
-            "self-transition runs no entry/exit: {:?}",
-            idle_self.actions
-        );
+        for line in [
+            "S --> S : s<br/>/ a1 a3",
+            "[*] --> S : / a1 a2 a3",
+            "[*] --> S_T : / a2 a2",
+        ] {
+            assert!(mermaid.contains(line), "{line}\n{mermaid}");
+        }
     });
 }
 

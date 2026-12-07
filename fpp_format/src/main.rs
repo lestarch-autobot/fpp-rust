@@ -108,7 +108,7 @@ fn format_stdin(
 }
 
 fn format_file_cmd(
-    path: &PathBuf,
+    path: &Path,
     check_only: bool,
     entry: TopEntryPoint,
     recursive_includes: bool,
@@ -127,7 +127,7 @@ fn format_file_cmd(
     }
 
     // Default: format only the named file, ignoring `include` specifiers.
-    let original = fs::read_to_string(path)?;
+    let original = fpp_fs::read_text(path)?;
     let formatted = format_text(&original, entry, options).map_err(|error| error.in_file(path))?;
     apply_unit(path, &original, &formatted, check_only)
 }

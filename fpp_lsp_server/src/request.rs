@@ -22,6 +22,8 @@ impl GlobalState {
             })
             // Request handlers that must run on the main thread
             // because they mutate GlobalState:
+            .on_mut::<lsp_ext::SupervisorSync>(|_, ()| Ok(()))
+            .on_mut::<lsp_ext::Fault>(handlers::handle_fault)
             .on_run_task::<lsp_ext::ReloadWorkspace>(|_| Ok(Task::ReloadWorkspace))
             .on::<lsp_ext::Diagram>(handlers::handle_diagram)
             .on::<lsp_ext::DiagramElements>(handlers::handle_diagram_elements)

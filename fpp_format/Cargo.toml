@@ -12,6 +12,7 @@ name = "fpp-format"
 path = "src/main.rs"
 
 [dependencies]
+fpp_fs = { path = "../fpp_fs", version = "=0.0.0" }
 fpp_core = { path = "../fpp_core", version = "=0.0.0" }
 fpp_lsp_parser = { path = "../fpp_lsp_parser", version = "=0.0.0" }
 clap = { version = "4.5.60", features = ["derive"] }

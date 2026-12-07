@@ -361,8 +361,10 @@ fn arc_choice_branch(arc: &TgArc) -> Option<crate::ir::ChoiceBranch> {
 /// Steps 1–3 come from the analysis's [`ConstructFlattenedTransition`] (which is
 /// codegen-oriented and stops "just above the target", so it omits step 4); we
 /// append step 4 here so the diagram reflects the complete executed sequence.
-/// A self-transition that stays within a state runs none of these (its common
-/// ancestor prefix is stripped and it has no target-leaf entry beyond itself).
+/// A transition from a state to itself is no exception: the state is left and
+/// entered again. The initial transition of the target, which the generated
+/// entry function runs next, is not part of the label: it is an edge of its
+/// own in the diagram.
 fn flattened_action_names(sma: &StateMachineAnalysis, arc: &TgArc) -> Vec<String> {
     use fpp_analysis::passes::state_machine::ConstructFlattenedTransition;
     use fpp_analysis::semantics::state_machine::Transition;
@@ -393,12 +395,10 @@ fn flattened_action_names(sma: &StateMachineAnalysis, arc: &TgArc) -> Vec<String
         .map(|a| a.get_unqualified_name().to_string())
         .collect();
 
-    // Step 4: the target leaf state's own entry actions, unless this is a
-    // self-transition that stays in place (source == target), where re-entry
-    // does not occur.
-    if source != target
-        && let StateOrChoice::State(StateMachineSymbol::State(def)) = &target
-    {
+    // Step 4: the entry actions of the target itself. A transition from a
+    // state to itself leaves and enters it again like any other (the
+    // generated code calls the entry function of the target in every case).
+    if let StateOrChoice::State(StateMachineSymbol::State(def)) = &target {
         names.extend(State::get_entry_actions(def).iter().map(|i| i.data.clone()));
     }
 

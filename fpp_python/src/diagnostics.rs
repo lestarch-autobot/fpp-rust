@@ -315,7 +315,7 @@ impl DiagnosticMessage {
         self.data
             .snippet
             .as_ref()
-            .map(|snippet| snippet.file_content.as_str())
+            .map(|snippet| &*snippet.file_content)
     }
 
     fn __str__(&self) -> String {
@@ -436,7 +436,7 @@ impl Diagnostic {
         self.data
             .snippet
             .as_ref()
-            .map(|snippet| snippet.file_content.as_str())
+            .map(|snippet| &*snippet.file_content)
     }
 
     /// The child messages, in the order they were added.

@@ -27,8 +27,11 @@ enum ModeArg {
     /// Edge labels show only each transition's own `do { }` actions; entry/exit
     /// actions are shown inside the state.
     Uml,
-    /// Edge labels show the full flattened action sequence that runs on the
-    /// transition (exit + do + entry, including the target leaf's entry).
+    /// Edge labels show the actions that run on the transition, in the order
+    /// of the generated code: the exit actions of the states left, the `do`
+    /// actions, the entry actions of the states entered, the target included.
+    /// The initial transition of a target that has substates is an edge of
+    /// its own.
     Flattened,
 }
 
@@ -69,8 +72,12 @@ impl From<KindArg> for DiagramKind {
 }
 
 /// Lower an FPP element into a diagram.
+///
+/// The input is checked as `fpp-check` checks it. If the model has an error,
+/// anywhere and for every kind of diagram, the errors are written to standard
+/// error, no diagram is written and the exit status is 1.
 #[derive(Parser, Debug)]
-#[command(name = "fpp-diagram", version, about)]
+#[command(name = "fpp-diagram", version, about, long_about)]
 struct Args {
     /// The fully qualified name of the element to diagram. For a connection
     /// group this is `<topology>.<group>`.
@@ -124,7 +131,7 @@ fn run() {
     }
 
     let src_text = match &args.file {
-        Some(path) => match std::fs::read_to_string(path) {
+        Some(path) => match fpp_fs::read_text(std::path::Path::new(path)) {
             Ok(s) => s,
             Err(e) => {
                 eprintln!("failed to read {path}: {e}");
@@ -142,7 +149,7 @@ fn run() {
     };
     let src_name = args.file.clone().unwrap_or_else(|| "<stdin>".to_string());
 
-    let locs = locs_file(&args).map(|path| match std::fs::read_to_string(&path) {
+    let locs = locs_file(&args).map(|path| match fpp_fs::read_text(&path) {
         Ok(content) => (path, content),
         Err(e) => {
             eprintln!("failed to read {}: {e}", path.display());
@@ -165,18 +172,18 @@ fn run() {
         }
 
         let mut a = fpp_analysis::Analysis::new();
-        let _ = fpp_analysis::CheckSemantics::tu_list(&mut a, fpp_fs::FsReader {}, &mut tul);
+        let _ = fpp_analysis::CheckSemantics::tu_list(&mut a, fpp_fs::BoundedReader {}, &mut tul);
 
         lower(&a, &args)
     });
 
     match output {
-        Ok(text) => {
-            println!("{text}");
-            if has_errors.get() {
-                exit(1);
-            }
+        // One rule for every kind: a model with an error has no diagram
+        _ if has_errors.get() => {
+            eprintln!("fpp-diagram: the model has errors: no diagram is written");
+            exit(1);
         }
+        Ok(text) => println!("{text}"),
         Err(e) => {
             eprintln!("fpp-diagram: {e}");
             exit(1);
@@ -246,7 +253,7 @@ fn located_units(path: &Path, content: String, input: Option<&Path>) -> Vec<fpp_
         if !seen.insert(file.clone()) {
             continue;
         }
-        match std::fs::read_to_string(&file) {
+        match fpp_fs::read_text(&file) {
             Ok(text) => {
                 let src = fpp_core::SourceFile::new(&file.to_string_lossy(), text);
                 units.push(fpp_parser::parse(src, |p| p.trans_unit(), None));

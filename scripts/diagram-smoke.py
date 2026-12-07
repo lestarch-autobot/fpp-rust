@@ -121,6 +121,79 @@ def diagram_connections(model):
     return connections, ports
 
 
+# The state machine of the fifth external review of unit F (`adv/diag/sm.fpp`):
+# a state with substates, entry and exit actions and a transition to itself.
+ACTION_ORDER_MODEL = """\
+state machine SM {
+  action a1
+  action a2
+  action a3
+  guard g
+  signal s
+  signal t
+  initial do { a1, a2 } enter S
+  state S {
+    entry do { a3 }
+    exit do { a1 }
+    initial do { a2 } enter T
+    state T { on s if g do { a1 } enter C }
+    state U { exit do { a2 } }
+    choice C { if g do { a1 } enter T else do { a2, a3 } enter U }
+    on t do { a3 }
+    on s enter S
+  }
+}
+"""
+
+
+def generated_actions(cpp, function, case=None):
+    """The actions the generated C++ runs in `function` (in the `case` of its
+    switch), followed by the entry actions of the state it enters there."""
+    body = re.search(r"^  %s\(.*?\)\n\{\n(.*?)^\}" % function, cpp, re.MULTILINE | re.DOTALL).group(1)
+    if case:
+        body = re.search(r"case State::%s:\n(.*?)break;" % case, body, re.DOTALL).group(1)
+    actions = re.findall(r"this->action_(\w+)\(", body)
+    target = re.search(r"this->enter_(\w+)\(", body)
+    if target:
+        entry = re.search(r"^  enter_%s\(.*?\)\n\{\n(.*?)^\}" % target.group(1), cpp,
+                          re.MULTILINE | re.DOTALL).group(1)
+        entry = re.search(r"// Do the entry actions\n((?: *this->action_\w+\(signal\);\n)*)", entry)
+        actions += re.findall(r"action_(\w+)", entry.group(1)) if entry else []
+    return actions
+
+
+def action_order(bin_dir, workspace):
+    """The labels of the flattened diagram are the actions of the generated C++, in order."""
+    directory = workspace / "action-order"
+    directory.mkdir()
+    (directory / "sm.fpp").write_text(ACTION_ORDER_MODEL)
+    outputs = []
+    for tool in (["fpp-to-cpp", "-d", "."],
+                 ["fpp-diagram", "--name", "SM", "--mode", "flattened", "--format", "mermaid"]):
+        done = subprocess.run([str(bin_dir / tool[0]), *tool[1:], "sm.fpp"], cwd=directory,
+                              capture_output=True, text=True)
+        if done.returncode != 0:
+            raise Failure(f"{tool[0]} on the action order model: {done.stderr}")
+        outputs.append(done.stdout)
+    cpp = (directory / "SMStateMachineAc.cpp").read_text()
+    labels = dict(re.findall(r"^    (\S+ --> \S+) : (?:s<br/>)?/ (.*)$", outputs[1],
+                             re.MULTILINE))
+    want = {
+        "[*] --> S": generated_actions(cpp, "initBase"),
+        # From U, the only state of S that takes the transition of S to itself
+        "S --> S": generated_actions(cpp, "sendSignal_s", "S_U")[1:],
+        "S_U exit, then S --> S": generated_actions(cpp, "sendSignal_s", "S_U"),
+    }
+    got = {
+        "[*] --> S": labels.get("[*] --> S", "").split(),
+        "S --> S": labels.get("S --> S", "").split(),
+        "S_U exit, then S --> S": ["a2"] + labels.get("S --> S", "").split(),
+    }
+    check(got == want and got["S --> S"] == ["a1", "a3"],
+          "the flattened labels of a state machine are the actions of the generated C++, in order",
+          f"diagram {got}, generated C++ {want}")
+
+
 def run(args, workspace):
     bin_dir = args.bin.resolve()
     files = copy_model(args.fprime.resolve(), workspace, bin_dir)
@@ -190,6 +263,8 @@ def run(args, workspace):
           "that the text of the model declares")
     check(counts["transition"] > 0, f"the state machine diagrams show exactly the "
           f"{counts['transition']} transitions that the text of the model declares")
+
+    action_order(bin_dir, workspace)
 
     layout = subprocess.run(
         [str(bin_dir / "fpp-to-layout"), "-d", "layout", *files],

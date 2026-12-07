@@ -4,6 +4,7 @@
 mod completion;
 mod diagrams;
 mod documents;
+mod fault;
 mod formatting;
 mod links;
 mod navigation;
@@ -12,6 +13,7 @@ mod tokens;
 pub use completion::*;
 pub use diagrams::*;
 pub use documents::*;
+pub use fault::*;
 pub use formatting::*;
 pub use links::*;
 pub use navigation::*;

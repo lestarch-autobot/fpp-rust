@@ -41,8 +41,10 @@ pub fn handle_semantic_tokens_range(
 ) -> Result<Option<SemanticTokensRangeResult>> {
     let (text, src, parse) = parse_text_document(state, &request.text_document.uri)?;
 
+    let tokens = lsp::semantic_tokens::compute(state, src, &text, &parse);
+    let range = tokens.text_range(request.range)?;
     Ok(Some(SemanticTokensRangeResult::Tokens(
-        lsp::semantic_tokens::compute(state, src, &text, &parse).finish(Some(request.range)),
+        tokens.finish(Some(range)),
     )))
 }
 

@@ -137,7 +137,12 @@ impl SemanticTokensState {
         }
     }
 
-    pub(crate) fn finish(mut self, filter_range: Option<lsp_types::Range>) -> SemanticTokens {
+    /// The byte range of the `range` of a request for these tokens.
+    pub(crate) fn text_range(&self, range: lsp_types::Range) -> anyhow::Result<TextRange> {
+        utils::text_range(&self.lines, self.encoding, range)
+    }
+
+    pub(crate) fn finish(mut self, filter_range: Option<TextRange>) -> SemanticTokens {
         let id = TOKEN_RESULT_COUNTER
             .fetch_add(1, Ordering::SeqCst)
             .to_string();
@@ -162,14 +167,6 @@ impl SemanticTokensState {
         self.raw = deduped;
 
         let mut last = LineCol { line: 0, col: 0 };
-
-        let filter_range = filter_range.and_then(|filter_range| {
-            let offset = |position| utils::offset(&self.lines, self.encoding, position).ok();
-            Some(TextRange::new(
-                offset(filter_range.start)?,
-                offset(filter_range.end)?,
-            ))
-        });
 
         for (range, kind) in self.raw {
             if let Some(filter_range) = filter_range

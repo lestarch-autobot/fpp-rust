@@ -88,6 +88,14 @@ jobs:
       - name: Half-typed and very long input does not kill the Python bindings
         run: python3 scripts/python-fuzz.py --count 1500 --seed "$GITHUB_RUN_NUMBER"
 
+      - name: Hostile input under memory and time limits (language server and Python bindings)
+        run: python3 scripts/robustness-soak.py
+
+      - name: Every workflow file is valid YAML with jobs
+        run: |
+          python3 -m pip install pyyaml
+          python3 scripts/check-workflows.py
+
       - name: Build the VS Code extension
         working-directory: editors/code
         run: |

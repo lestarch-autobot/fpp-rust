@@ -82,8 +82,15 @@ pub struct Client {
 impl Client {
     /// Start the server without initializing it.
     pub fn spawn() -> Client {
+        Client::spawn_with(&[], &[])
+    }
+
+    /// Start the server with more `flags` and `variables` of the environment.
+    pub fn spawn_with(flags: &[&str], variables: &[(&str, &str)]) -> Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_fpp_lsp_server"))
             .arg("--stdio")
+            .args(flags)
+            .envs(variables.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -118,7 +125,12 @@ impl Client {
     /// Start the server on `workspace` for a client with `capabilities`, and
     /// wait until it has indexed the workspace.
     pub fn start_with(workspace: &Workspace, capabilities: Value) -> Client {
-        let mut client = Client::spawn();
+        Client::initialize(Client::spawn(), workspace, capabilities)
+    }
+
+    /// Initialize the spawned `client` on `workspace` and wait until the
+    /// server has indexed it.
+    pub fn initialize(mut client: Client, workspace: &Workspace, capabilities: Value) -> Client {
         let root = workspace.root_uri();
         let result = client.request(
             "initialize",

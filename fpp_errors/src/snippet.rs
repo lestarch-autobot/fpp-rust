@@ -29,7 +29,7 @@ fn snippet_elements<'a>(
     kind: AnnotationKind,
     snippet: &DiagnosticDataSnippet,
 ) -> Vec<Element<'a>> {
-    let excerpt = Snippet::source(snippet.file_content.clone())
+    let excerpt = Snippet::source(snippet.file_content.to_string())
         .line_start(snippet.line_offset + 1)
         .path(snippet.uri.clone())
         .annotation(diagnostic_snippet_to_annotation(message, kind, snippet));

@@ -1,11 +1,12 @@
 pub use crate::analysis::Task;
 use crate::diagnostics::LspDiagnosticsEmitter;
 use crate::progress::Progress;
-use crate::{lsp, vfs};
+use crate::{lsp, lsp_ext, vfs};
 use crossbeam_channel::{Receiver, Sender};
 use fpp_analysis::Analysis;
 use fpp_core::{CompilerContext, SourceFile};
 use lsp_server::RequestId;
+use lsp_types::request::Request as _;
 use lsp_types::{ProgressToken, SemanticTokens, Uri, WorkspaceFolder};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
@@ -71,6 +72,11 @@ pub struct GlobalState {
     /// `analysis` snapshot is stale. The main loop coalesces these into a single
     /// debounced `Task::Analysis` so a burst of edits triggers analysis only once.
     pub(crate) analysis_dirty: bool,
+    /// The request `$/fpp/fault` is served (`--fault-injection`)
+    pub(crate) fault_injection: bool,
+    /// False while the supervisor has the semantic analysis switched off,
+    /// after it had to stop the server over the cost of one.
+    pub(crate) analysis_enabled: bool,
     /// URIs for which we last pushed a non-empty diagnostic set. Tracked so the next
     /// push can send an empty set to any URI that has since become clean, clearing
     /// stale diagnostics in the editor.
@@ -112,6 +118,8 @@ impl GlobalState {
             analysis_diagnostics: Default::default(),
             analysis_gc: Default::default(),
             analysis_dirty: false,
+            fault_injection: false,
+            analysis_enabled: true,
             published_uris: Default::default(),
             capabilities: Arc::new(capabilities),
             semantic_tokens: Default::default(),
@@ -181,9 +189,11 @@ impl GlobalState {
                 // after the debounce. Answering from the old analysis would look
                 // up the nodes of the new tree in it and return another symbol,
                 // so bring the analysis up to date first.
-                if self.analysis_dirty {
+                // The supervisor asks whether the loop is alive, not for the
+                // analysis: the answer must not wait for it.
+                if self.analysis_dirty && req.method != lsp_ext::SupervisorSync::METHOD {
                     self.analysis_dirty = false;
-                    self.on_task(Task::Analysis);
+                    let _ = self.run_task(Task::Analysis);
                 }
                 self.on_new_request(start, req);
             }
@@ -197,6 +207,20 @@ impl GlobalState {
                 self.on_notification(not);
             }
         }
+    }
+
+    /// Runs `task` for the main loop: a panic in it is logged and is the
+    /// error of the task, and the loop goes on (see `docs/lsp-robustness.md`).
+    fn run_task(&mut self, task: Task) -> anyhow::Result<()> {
+        let name = task.to_string();
+        let done = crate::dispatcher::contained(|| {
+            self.on_task(task);
+            Ok(())
+        });
+        if done.is_err() {
+            tracing::error!(task = %name, "internal error: the task panicked");
+        }
+        done
     }
 
     pub(crate) fn task(&self, task: Task) {
@@ -254,12 +278,20 @@ impl GlobalState {
             crossbeam_channel::select_biased! {
                 recv(self.task_rx) -> msg => {
                     if let Ok(msg) = msg {
-                        self.on_task(msg.task);
+                        let done = self.run_task(msg.task);
                         if let Some(reply_id) = msg.reply_to {
                             // The previous task might have put some more tasks on the queue
                             // We don't want to synchronously respond here since it'll finish early
                             // Instead we just place another 'response' task on the queue
-                            self.task(Task::Response(lsp_server::Response::new_ok(reply_id, ())))
+                            let response = match done {
+                                Ok(()) => lsp_server::Response::new_ok(reply_id, ()),
+                                Err(error) => lsp_server::Response::new_err(
+                                    reply_id,
+                                    lsp_server::ErrorCode::InternalError as i32,
+                                    error.to_string(),
+                                ),
+                            };
+                            self.task(Task::Response(response))
                         }
                     }
                 }
@@ -274,7 +306,7 @@ impl GlobalState {
                 recv(analysis_timer) -> _ => {
                     // Typing has settled: run the coalesced analysis exactly once.
                     self.analysis_dirty = false;
-                    self.on_task(Task::Analysis);
+                    let _ = self.run_task(Task::Analysis);
                 }
             }
         }
@@ -304,8 +336,12 @@ impl GlobalState {
         workspace_folders: Option<Vec<WorkspaceFolder>>,
         connection: lsp_server::Connection,
         capabilities: lsp::capabilities::ClientCapabilities,
+        analysis_enabled: bool,
+        fault_injection: bool,
     ) -> bool {
         let mut state = GlobalState::new(workspace_folders, connection.sender, capabilities);
+        state.analysis_enabled = analysis_enabled;
+        state.fault_injection = fault_injection;
         // Discover the `.fpp-lsp` project config and index the workspace on startup.
         state.task(Task::ReloadWorkspace);
         state.main_loop(connection.receiver)
