@@ -10,9 +10,10 @@
 //!
 //! The generator runs on a model that passed the semantic checks without any
 //! error (`fpp::tool::check` stops the tool otherwise), so the analysis has a
-//! symbol and a resolved topology for every topology definition. The lookups
-//! of the generator rely on it and panic if it is broken, like the reference,
-//! which throws an internal error at the same points.
+//! symbol and a resolved topology for every topology definition. A lookup
+//! that fails nevertheless is `LayoutError::Internal`, which the tool prints
+//! as `internal error: ...` with status 1, where the reference throws an
+//! internal error.
 
 mod java_files;
 mod layout;

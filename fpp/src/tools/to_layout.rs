@@ -4,6 +4,7 @@ use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
 use crate::tool::{Tool, ToolError, ToolResult, check, parse_files};
 use fpp_analysis::{Analysis, CheckSemantics};
+use fpp_layout_writer::LayoutError;
 
 /// The `fpp-to-layout` tool.
 pub const TOOL: Tool = Tool {
@@ -31,6 +32,10 @@ fn run(matches: &Matches) -> ToolResult {
     ))?;
     let dir = matches.value("directory").unwrap_or(".");
     let input_tul = &tul[..files.len().max(1)];
-    fpp_layout_writer::write_layouts(&analysis, dir, input_tul)
-        .map_err(|error| ToolError::UncaughtException(error.exception))
+    fpp_layout_writer::write_layouts(&analysis, dir, input_tul).map_err(|error| match error {
+        LayoutError::UncaughtException(exception) => ToolError::UncaughtException(exception),
+        LayoutError::Internal(guarantee) => {
+            ToolError::Message(format!("internal error: {guarantee}"))
+        }
+    })
 }

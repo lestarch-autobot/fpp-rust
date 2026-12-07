@@ -12,20 +12,21 @@ use fpp_scala::collections::collection_order;
 use fpp_scala::hash::string_hash;
 use std::path::Path;
 
-/// The uncaught Java exception that ends the reference where a layout
-/// directory cannot be listed or created.
+/// Why the layouts could not be written.
 #[derive(Debug, PartialEq, Eq)]
-pub struct LayoutError {
-    /// The class and the message of the exception, e.g.
-    /// `java.nio.file.FileAlreadyExistsException: ./TLayout`.
-    pub exception: String,
+pub enum LayoutError {
+    /// The uncaught Java exception that ends the reference where a layout
+    /// directory cannot be listed or created: its class and its message,
+    /// e.g. `java.nio.file.FileAlreadyExistsException: ./TLayout`.
+    UncaughtException(String),
+    /// The analysis lacks what the semantic checks guarantee (see the
+    /// invariant in the crate documentation): the guarantee that is broken.
+    Internal(String),
 }
 
 impl From<JavaException> for LayoutError {
     fn from(exception: JavaException) -> Self {
-        LayoutError {
-            exception: exception.0,
-        }
+        LayoutError::UncaughtException(exception.0)
     }
 }
 
@@ -56,15 +57,20 @@ fn write_members(a: &Analysis, dir: &str, members: &[ModuleMember]) -> Result<()
 /// The topology has a symbol and an entry in the topology map (see the
 /// invariant in the crate documentation).
 fn write_topology(a: &Analysis, dir: &str, node: &DefTopology) -> Result<(), LayoutError> {
+    let internal =
+        |guarantee: &str| LayoutError::Internal(format!("{guarantee}: {}", node.name.data));
     let symbol = a
         .get_symbol(node)
-        .expect("a topology definition has a symbol");
+        .ok_or_else(|| internal("a topology definition has a symbol"))?;
     let name = a.get_qualified_name(&symbol).replace('.', "_");
     let directory_name = topology_directory_name(&name);
     // The reference names the directory to delete by concatenation and the
     // directory to write by `Paths.get`, which differ for the directory ""
     delete_layout_directory(&format!("{dir}/{directory_name}"))?;
-    let topology = &a.topology_map[&symbol];
+    let topology = a
+        .topology_map
+        .get(&symbol)
+        .ok_or_else(|| internal("a checked topology is in the topology map"))?;
     // The connection map is a Scala hashed map (LayoutWriter.scala:39). Its
     // order shows where two graph names are one file (`G` and `g` on a file
     // system that ignores case): the file has the name of the graph that is
@@ -239,7 +245,7 @@ mod tests {
         let exception = format!("java.nio.file.FileAlreadyExistsException: {dir_name}/TLayout");
         assert_eq!(
             write_lines_to_file(dir_name, "TLayout", "G.txt", &[]),
-            Err(LayoutError { exception })
+            Err(LayoutError::UncaughtException(exception))
         );
     }
 
@@ -253,11 +259,11 @@ mod tests {
         // The superuser may read anything: nothing to test then
         if std::fs::read_dir(&dir).is_err() {
             let error = delete_layout_directory(dir.to_str().unwrap()).unwrap_err();
-            assert!(
-                error
-                    .exception
-                    .starts_with("java.lang.NullPointerException: ")
-            );
+            assert!(matches!(
+                error,
+                LayoutError::UncaughtException(exception)
+                    if exception.starts_with("java.lang.NullPointerException: ")
+            ));
             assert!(dir.is_dir());
         }
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -277,5 +283,28 @@ mod tests {
         assert!(!plain.exists());
         assert!(nested.join("sub").is_dir());
         assert!(!nested.join("old.txt").exists());
+    }
+}
+
+#[cfg(test)]
+mod invariant_tests {
+    use super::*;
+
+    /// A topology that the analysis has not seen breaks the invariant of
+    /// the generator: an error, not a panic
+    #[test]
+    fn a_topology_without_a_symbol_is_an_internal_error() {
+        let mut diagnostics = vec![];
+        let mut context =
+            fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
+        let error = fpp_core::run(&mut context, || {
+            let file = fpp_core::SourceFile::new("t.fpp", "topology T {}".to_string());
+            let tul = [fpp_parser::parse(file, |parser| parser.trans_unit(), None)];
+            write_layouts(&Analysis::new(), "/nonexistent", &tul).unwrap_err()
+        });
+        assert_eq!(
+            error,
+            LayoutError::Internal("a topology definition has a symbol: T".into())
+        );
     }
 }

@@ -12,11 +12,16 @@
 //!
 //! The rules below are measurements, not a port: the public methods
 //! `capacity()`, `length()` and `append` of `StringBuilder` were observed on
-//! the Java runtime that the reference tools are tested with (Temurin 25, the
-//! jar of the reference, heap of 26 GB), for capacities and lengths on both
-//! sides of every limit. The native image of the reference was not measured.
-//! On a smaller heap the reference fails earlier with `Java heap space`,
-//! which is a property of the machine and is not reproduced.
+//! a Java runtime (Temurin 25, heap of 26 GB) for capacities and lengths on
+//! both sides of every limit, and the tool of the reference was run at the
+//! limits, as the jar on that runtime and as the native image
+//! (`fprime-fpp` 4.0.0a2, which the F Prime build uses and this tool
+//! replaces). The two differ in one rule, the largest array of bytes: 2^31 -
+//! 2 in the native image, 2^31 - 3 on the Java runtime, which ends with
+//! `Requested array size exceeds VM limit` for an array of 2^31 - 2. The
+//! rules here are those of the native image. On a smaller heap the
+//! reference fails earlier with `Java heap space`, which is a property of
+//! the machine and is not reproduced.
 
 /// The error of the Java runtime of the reference for a dictionary that is
 /// too large: the text after `Exception in thread "main" `.
@@ -31,7 +36,7 @@ const INITIAL_CAPACITY: u64 = 16;
 const SOFT_MAX_ARRAY_LENGTH: u64 = (1 << 31) - 9;
 
 /// The largest array of bytes.
-const MAX_ARRAY_LENGTH: u64 = (1 << 31) - 3;
+const MAX_ARRAY_LENGTH: u64 = (1 << 31) - 2;
 
 /// The capacity from which a builder cannot switch to two bytes per code
 /// unit.
@@ -132,8 +137,6 @@ impl JavaStringBuilder {
         } else if needed <= MAX_ARRAY_LENGTH {
             needed
         } else if needed == MAX_ARRAY_LENGTH + 1 {
-            return Err(error("Requested array size exceeds VM limit".into()));
-        } else if needed == MAX_ARRAY_LENGTH + 2 {
             return Err(error("Required length exceeds implementation limit".into()));
         } else {
             return Err(error(format!(
@@ -177,8 +180,11 @@ mod tests {
 
     // The expectations of these tests are the output of a Java program that
     // builds a `StringBuilder` of the capacity (`new StringBuilder(n)`) and
-    // length (`setLength`), appends, and prints `capacity()` or the error:
-    // Temurin 25.0.4, -Xmx26g.
+    // length (`setLength`), appends, and prints `capacity()` or the error
+    // (Temurin 25.0.4, -Xmx26g), but for the rows marked "native image":
+    // there the Java runtime ends with `Requested array size exceeds VM
+    // limit` for an array of 2^31 - 2 bytes, which the native image of the
+    // reference has (scripts/differential-oversized.sh).
 
     #[test]
     fn a_builder_grows_to_twice_its_capacity_and_two() {
@@ -211,12 +217,8 @@ mod tests {
             (1_500_000_000, 1_400_000_000, 747_483_639, Ok(SOFT)),
             (1_500_000_000, 1_400_000_000, 747_483_640, Ok(SOFT + 1)),
             (1_500_000_000, 1_400_000_000, 747_483_645, Ok(SOFT + 6)),
-            (
-                1_500_000_000,
-                1_400_000_000,
-                747_483_646,
-                Err("Requested array size exceeds VM limit"),
-            ),
+            // Native image
+            (1_500_000_000, 1_400_000_000, 747_483_646, Ok(SOFT + 7)),
             (
                 1_500_000_000,
                 1_400_000_000,
@@ -231,12 +233,8 @@ mod tests {
             ),
             (SOFT - 1, SOFT - 1, 1, Ok(SOFT)),
             (SOFT - 1, SOFT - 1, 7, Ok(SOFT + 6)),
-            (
-                SOFT - 1,
-                SOFT - 1,
-                8,
-                Err("Requested array size exceeds VM limit"),
-            ),
+            // Native image
+            (SOFT - 1, SOFT - 1, 8, Ok(SOFT + 7)),
             (
                 SOFT - 1,
                 SOFT - 1,
@@ -266,24 +264,16 @@ mod tests {
             (536_870_910, 536_870_910, 1, Ok(SOFT)),
             (536_870_912, 536_870_912, 3, Ok(SOFT)),
             (800_000_000, 700_000_000, 100_000_001, Ok(SOFT)),
-            (
-                800_000_000,
-                700_000_000,
-                373_741_823,
-                Err("Requested array size exceeds VM limit"),
-            ),
+            // Native image
+            (800_000_000, 700_000_000, 373_741_823, Ok(SOFT + 4)),
             (
                 800_000_000,
                 700_000_000,
                 373_741_824,
                 Err("Required array length 1600000000 + 547483648 is too large"),
             ),
-            (
-                1_073_741_822,
-                1_073_741_822,
-                1,
-                Err("Requested array size exceeds VM limit"),
-            ),
+            // Native image
+            (1_073_741_822, 1_073_741_822, 1, Ok(SOFT + 4)),
             (
                 1_073_741_822,
                 1_073_741_822,
@@ -317,12 +307,8 @@ mod tests {
             (600_000_000, 600_000_000, 1, size(1_200_000_002)),
             (1_073_741_822, 1_073_741_822, 1, size(2_147_483_639)),
             (2_147_483_639, 2_147_483_639, 1, size(2_147_483_640)),
-            (
-                2_147_483_639,
-                2_147_483_639,
-                7,
-                Err("Requested array size exceeds VM limit".to_string()),
-            ),
+            // Native image
+            (2_147_483_639, 2_147_483_639, 7, size(2_147_483_646)),
         ] {
             assert_eq!(
                 appended(builder(capacity, length, false), units, true),

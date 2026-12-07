@@ -562,6 +562,8 @@ dependencies = [
  "fpp_ast",
  "fpp_codegen",
  "fpp_core",
+ "fpp_errors",
+ "fpp_parser",
  "fpp_scala",
 ]
 
