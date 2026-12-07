@@ -856,8 +856,10 @@ is not a test:
   compares every tool with the reference on 29 command lines in them and
   in `C`: 87 cases, no difference. 5 supplemental tests run with
   `LC_ALL=C` (`rv4_cli_non_ascii_name_c_locale` and `c_locale_*`). The
-  locale is asked for (`locale charmap`) only when an argument or the
-  output has a byte above 0x7F. The conformance scripts run the tools in a
+  locale is asked for (`locale charmap`; where that utility does not find
+  a locale of `LOCPATH` that the runtime finds, as on the Ubuntu 26.04
+  runners of CI, the file `LC_CTYPE` of the locale is read) only when an
+  argument or the output has a byte above 0x7F. The conformance scripts run the tools in a
   locale of UTF-8 unless a test sets another. Not reproduced:
   - a locale whose codeset the runtime does not know: both use UTF-8, by
     the table `fpp/src/native_codesets.txt`, which records the runtime on

@@ -70,25 +70,83 @@ fn native() -> &'static Native {
             Some(name) if name == "C" || name == "POSIX" => Native::Ascii,
             // the C library knows whether the locale is installed and which
             // character set it has
-            Some(_) => character_map().map_or(Native::Utf8, |name| of_codeset(&name)),
+            Some(name) => character_map(&name).map_or(Native::Utf8, |name| of_codeset(&name)),
         }
     })
 }
 
-/// The name of the character set of the locale, from the utility `locale`
-/// of the C library (`nl_langinfo(CODESET)`, which the Java runtime asks).
-/// The utility warns if it cannot set a category of the locale; the runtime,
-/// which sets all at once, is then in the locale `C`.
-fn character_map() -> Option<String> {
+/// The name of the character set of the locale `locale`, from the utility
+/// `locale` of the C library (`nl_langinfo(CODESET)`, which the Java
+/// runtime asks). The utility warns if it cannot set a category of the
+/// locale; the runtime, which sets all at once, is then in the locale `C`.
+///
+/// The utility does not always see what the runtime sees: on a machine
+/// where it is run without `LOCPATH` (observed on Ubuntu 26.04 runners of
+/// GitHub, where the runtime finds a locale of `LOCPATH` and the utility
+/// says "No such file or directory"), the locale is read from `LOCPATH` as
+/// the C library of the runtime reads it.
+fn character_map(locale: &std::ffi::OsStr) -> Option<String> {
     let output = std::process::Command::new("locale")
         .arg("charmap")
         .output()
         .ok()?;
     // "locale: Cannot set LC_CTYPE to default locale: ..."
     if String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_") {
-        return Some("US-ASCII".to_string());
+        return Some(codeset_in_locale_path(locale).unwrap_or_else(|| "US-ASCII".to_string()));
     }
     Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+/// The character set of the locale `locale` if a directory of `LOCPATH`
+/// holds it under that name.
+fn codeset_in_locale_path(locale: &std::ffi::OsStr) -> Option<String> {
+    let path = std::env::var_os("LOCPATH")?;
+    std::env::split_paths(&path)
+        .filter(|directory| !directory.as_os_str().is_empty())
+        .find_map(|directory| {
+            let locale = directory.join(locale);
+            // the runtime sets every category: one that is missing fails
+            let complete = CATEGORIES
+                .iter()
+                .all(|category| locale.join(category).is_file() || locale.join(category).is_dir());
+            let ctype = std::fs::read(locale.join("LC_CTYPE")).ok()?;
+            complete.then(|| codeset_of_ctype(&ctype)).flatten()
+        })
+}
+
+/// The files of a locale of the GNU C library (`LC_MESSAGES` is a directory).
+const CATEGORIES: [&str; 12] = [
+    "LC_ADDRESS",
+    "LC_COLLATE",
+    "LC_CTYPE",
+    "LC_IDENTIFICATION",
+    "LC_MEASUREMENT",
+    "LC_MESSAGES",
+    "LC_MONETARY",
+    "LC_NAME",
+    "LC_NUMERIC",
+    "LC_PAPER",
+    "LC_TELEPHONE",
+    "LC_TIME",
+];
+
+/// The name of the character set in the file `LC_CTYPE` of a locale of the
+/// GNU C library: the file starts with a magic number, the number of its
+/// fields and the offset of each; the name is the text of field 14
+/// (`_NL_CTYPE_CODESET_NAME` of `langinfo.h`).
+fn codeset_of_ctype(file: &[u8]) -> Option<String> {
+    const MAGIC: u32 = 0x2009_0720;
+    const CODESET_NAME: usize = 14;
+    let word = |index: usize| {
+        let bytes = file.get(4 * index..4 * index + 4)?;
+        Some(u32::from_ne_bytes(bytes.try_into().ok()?))
+    };
+    if word(0)? != MAGIC || usize::try_from(word(1)?).ok()? <= CODESET_NAME {
+        return None;
+    }
+    let name = file.get(usize::try_from(word(2 + CODESET_NAME)?).ok()?..)?;
+    let end = name.iter().position(|byte| *byte == 0)?;
+    String::from_utf8(name[..end].to_vec()).ok()
 }
 
 /// Whether `name` is a name of US-ASCII in a C library.
@@ -244,6 +302,20 @@ mod tests {
         assert_eq!(encoder.pending, b"\xE3\x81");
         encoder.pending.clear();
         assert_eq!(encoder.encode(b"plain"), b"plain");
+    }
+
+    #[test]
+    fn the_character_set_is_read_from_the_ctype_file_of_a_locale() {
+        // magic number, 15 fields, the offsets of fields 0 to 14, the name
+        let mut file = Vec::new();
+        for word in [0x2009_0720_u32, 15].into_iter().chain([68; 15]) {
+            file.extend(word.to_ne_bytes());
+        }
+        file.extend(b"EUC-JP\0");
+        assert_eq!(codeset_of_ctype(&file).as_deref(), Some("EUC-JP"));
+        assert_eq!(codeset_of_ctype(&file[..70]), None);
+        assert_eq!(codeset_of_ctype(&file[4..]), None);
+        assert_eq!(codeset_of_ctype(b""), None);
     }
 
     #[test]
