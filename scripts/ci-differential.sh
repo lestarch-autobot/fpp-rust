@@ -62,9 +62,9 @@ assert lines("") == [] and lines("a\n") == ["a"] and lines("a\r\nb") == ["a\r", 
     java=${FPP_REF_JAVA:-java}
     classpath=target/reference/bin/fpp.jar:target/oracle
     python3 scripts/scala-oracle/hash-cases.py > fpp_scala/tests/hashes.cases
-    "$java" -cp "$classpath" Hashes < fpp_scala/tests/hashes.cases > fpp_scala/tests/hashes.expected
+    "$java" -XX:-UsePerfData -cp "$classpath" Hashes < fpp_scala/tests/hashes.cases > fpp_scala/tests/hashes.expected
     python3 scripts/scala-oracle/collection-cases.py > fpp_scala/tests/collection_order.cases
-    "$java" -cp "$classpath" CollectionOrder < fpp_scala/tests/collection_order.cases > fpp_scala/tests/collection_order.expected
+    "$java" -XX:-UsePerfData -cp "$classpath" CollectionOrder < fpp_scala/tests/collection_order.cases > fpp_scala/tests/collection_order.expected
     git diff --exit-code fpp_scala/tests
     ;;
 oracles)

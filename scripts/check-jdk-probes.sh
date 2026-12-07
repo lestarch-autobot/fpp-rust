@@ -15,6 +15,8 @@ elif test -n "$JAVA_HOME"; then java=$JAVA_HOME/bin/java
 else java=java
 fi
 unset JDK_JAVA_OPTIONS
+# The recorded runs are those of the pinned release of the JDK
+scripts/check-reference-jdk.sh "$java"
 out=target/jdk-probe
 probes=scripts/jdk-probe
 recorded=fpp_xml_fpp_writer/tests
@@ -25,7 +27,7 @@ rust=target/release/examples/jdk_probe
 
 # compare NAME CASES [PROBE MODE]: the runtime and the Rust code on the same cases
 compare() {
-  "$java" -cp "$out" "${3:-ReaderProbe}" < "$2" > "$out/$1.java.txt"
+  "$java" -XX:-UsePerfData -cp "$out" "${3:-ReaderProbe}" < "$2" > "$out/$1.java.txt"
   "$rust" "${4:-reader}" < "$2" > "$out/$1.rust.txt"
   if ! cmp -s "$out/$1.java.txt" "$out/$1.rust.txt"; then
     echo "$1: differs from the Java runtime" >&2
@@ -36,7 +38,7 @@ compare() {
 }
 
 "$probes/reader-cases.py" 1 700 > "$out/cases.txt"
-"$java" -cp "$out" ReaderProbe < "$out/cases.txt" > "$out/trace.txt"
+"$java" -XX:-UsePerfData -cp "$out" ReaderProbe < "$out/cases.txt" > "$out/trace.txt"
 for file in cases.txt trace.txt; do
   if test "$1" = --update; then
     cp "$out/$file" "$recorded/reader-probe/$file"
@@ -68,7 +70,7 @@ files=fpp_layout_writer/tests/files-probe
 if test -d target/files-probe; then chmod -R u+rwx target/files-probe; fi
 rm -rf target/files-probe
 mkdir -p target/files-probe
-(cd fpp_layout_writer && "$java" -cp "../$out" FilesProbe ../target/files-probe \
+(cd fpp_layout_writer && "$java" -XX:-UsePerfData -cp "../$out" FilesProbe ../target/files-probe \
   < tests/files-probe/cases.txt > "../$out/files.txt")
 if test "$1" = --update; then
   cp "$out/files.txt" "$files/expected.txt"

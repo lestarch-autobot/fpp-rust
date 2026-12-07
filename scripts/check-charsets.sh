@@ -18,17 +18,19 @@ elif test -n "$JAVA_HOME"; then java=$JAVA_HOME/bin/java
 else java=java
 fi
 unset JDK_JAVA_OPTIONS
+# The files in the repository are those of the pinned release of the JDK
+scripts/check-reference-jdk.sh "$java"
 source=fpp_xml_fpp_writer/src/xml
 tools=fpp_xml_fpp_writer/tools
 opens=java.xml/com.sun.org.apache.xerces.internal.util=ALL-UNNAMED
 mkdir -p target/charsets
 "${FPP_JAVAC:-javac}" -d target/charsets "$tools/Charsets.java" "$tools/Multibyte.java" \
   "$tools/Collation.java"
-"$java" --add-opens "$opens" -cp target/charsets Charsets > target/charsets.rs
+"$java" -XX:-UsePerfData --add-opens "$opens" -cp target/charsets Charsets > target/charsets.rs
 rustfmt --edition 2024 target/charsets.rs
-"$java" -Xmx3g --add-opens "$opens" -cp target/charsets Multibyte \
+"$java" -XX:-UsePerfData -Xmx3g --add-opens "$opens" -cp target/charsets Multibyte \
   > target/multibyte.bin 2> target/multibyte.log
-"$java" -cp target/charsets Collation > target/collation.bin
+"$java" -XX:-UsePerfData -cp target/charsets Collation > target/collation.bin
 for file in charsets.rs multibyte.bin ../collation.bin; do
   generated=target/$(basename "$file")
   if test "$1" = --update; then

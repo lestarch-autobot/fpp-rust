@@ -39,7 +39,10 @@ fi
 unset JDK_JAVA_OPTIONS
 # FPP_REF_JAVA_OPTIONS: more options for the JVM, e.g. -Xss1g for the stack
 # that the native image of the reference has
-exec "\$java" \$FPP_REF_JAVA_OPTIONS \\
+# -XX:-UsePerfData: no /tmp/hsperfdata_<user>/<pid> file. A process id that
+# comes back while the file of an older JVM is still locked makes the JVM
+# print a warning, which would be part of the output of the tool.
+exec "\$java" -XX:-UsePerfData \$FPP_REF_JAVA_OPTIONS \\
   --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED \\
   -jar "$(cd "$(dirname "$1")" && pwd)/fpp.jar" $2 "\$@"
 WRAPPER
