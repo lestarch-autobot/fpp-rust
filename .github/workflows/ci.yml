@@ -140,6 +140,13 @@ jobs:
             echo '```'
             cat target/conformance/summary.txt
             echo '```'
+            if test -s target/conformance/new-known-failures.txt
+            then
+              echo "### Known failures added by this change: $(wc -l < target/conformance/new-known-failures.txt)"
+              echo '```'
+              cat target/conformance/new-known-failures.txt
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
       # A coarse guard, far below the measured speed-up (docs/PERFORMANCE.md);
       # the log has the numbers of this platform

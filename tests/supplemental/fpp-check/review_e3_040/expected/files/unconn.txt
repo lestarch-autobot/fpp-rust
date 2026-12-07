@@ -1,0 +1,20 @@
+Topology M.Top:
+  M.c1.cmdIn
+  M.c1.cmdRegOut
+  M.c1.cmdResponseOut
+  M.c1.eventOut
+  M.c1.prmGetOut
+  M.c1.prmSetOut
+  M.c1.textEventOut
+  M.c1.timeGetOut
+  M.c1.tlmOut
+  M.c2.cmdIn
+  M.c2.cmdRegOut
+  M.c2.cmdResponseOut
+  M.c2.eventOut
+  M.c2.prmGetOut
+  M.c2.prmSetOut
+  M.c2.textEventOut
+  M.c2.timeGetOut
+  M.c2.tlmOut
+

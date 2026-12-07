@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.1
+type FwSizeStoreType = U16
+^
+error: redefinition of symbol FwSizeStoreType
+previous definition is here:
+[ local path prefix ]/model.fpp:1.1
+type FwSizeStoreType = U16
+^

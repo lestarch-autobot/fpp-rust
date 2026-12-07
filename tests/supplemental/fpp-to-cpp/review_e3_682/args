@@ -1,0 +1,1 @@
+-d o -i a.fpp,b.fpp "$PWD/locs.fpp" ../locs/user.fpp

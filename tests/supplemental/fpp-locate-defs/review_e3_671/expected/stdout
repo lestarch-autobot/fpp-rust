@@ -1,0 +1,3 @@
+locate component .N.C at "user.fpp"
+locate constant .N.z at "user.fpp"
+locate type .N.Q at "user.fpp"

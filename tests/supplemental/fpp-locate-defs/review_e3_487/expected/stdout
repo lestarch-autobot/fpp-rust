@@ -1,0 +1,6 @@
+locate component .D at "review_e3_487/model.fpp"
+locate port .Fw.DpGet at "review_e3_487/model.fpp"
+locate port .Fw.DpRequest at "review_e3_487/model.fpp"
+locate port .Fw.DpResponse at "review_e3_487/model.fpp"
+locate port .Fw.DpSend at "review_e3_487/model.fpp"
+locate port .Fw.Time at "review_e3_487/model.fpp"

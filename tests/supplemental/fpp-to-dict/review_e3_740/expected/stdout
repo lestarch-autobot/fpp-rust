@@ -1,0 +1,14 @@
+fpp-to-dict v4.0.0a2-9-g55fe3cc69
+Usage: fpp-to-dict [options] [file ...]
+
+  -h, --help               print this message and exit
+  file ...                 .fpp file(s)
+  -i, --imports <file1>,<file2>...
+                           files to import
+  -d, --directory <dir>    output directory
+  -f, --frameworkVersion <frameworkVersion>
+                           framework version
+  -p, --projectVersion <projectVersion>
+                           project version
+  -l, --libraryVersions <lib1ver>,<lib2ver>,...
+                           library versions

@@ -1,5 +1,5 @@
 //! The `fpp-check` executable.
 
 fn main() {
-    fpp::main("fpp-check")
+    fpp::tool_main("fpp-check")
 }

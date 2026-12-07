@@ -1,0 +1,5 @@
+locate port Fw.DpGet at "model.fpp"
+locate port Fw.DpRequest at "model.fpp"
+locate port Fw.DpResponse at "model.fpp"
+locate port Fw.DpSend at "model.fpp"
+locate port Fw.Time at "model.fpp"

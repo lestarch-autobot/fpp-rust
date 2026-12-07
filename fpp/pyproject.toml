@@ -44,3 +44,10 @@ bindings = "bin"
 python-source = "python"
 module-name = "fprime_fpp"
 manifest-path = "Cargo.toml"
+# One executable holds the tools and the others are its launchers
+# (src/multicall.rs), and the tools report the version of the package. Set
+# here and not on the command line, so that a build from the source
+# distribution (`pip install fprime_fpp-*.tar.gz`, which needs cargo) gives
+# the same package. scripts/fprime/wheel.sh checks the version.
+features = ["multicall"]
+config = ['env.FPP_VERSION="v4.0.0a2"']

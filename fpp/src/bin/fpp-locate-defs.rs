@@ -1,5 +1,5 @@
 //! The `fpp-locate-defs` executable.
 
 fn main() {
-    fpp::main("fpp-locate-defs")
+    fpp::tool_main("fpp-locate-defs")
 }

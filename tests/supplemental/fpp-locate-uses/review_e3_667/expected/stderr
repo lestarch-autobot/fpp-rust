@@ -1,0 +1,6 @@
+fpp-locate-uses
+[ local path prefix ]/user.fpp:1.25
+module N { constant z = M.b + M.E.X
+                        ^
+error: symbol M is not defined
+note: looking for a constant here

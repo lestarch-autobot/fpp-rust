@@ -1,5 +1,5 @@
 //! The `fpp` executable.
 
 fn main() {
-    fpp::main("fpp")
+    fpp::fpp_main()
 }

@@ -1,0 +1,8 @@
+fpp-locate-defs
+[ local path prefix ]/a.fppi:1.9
+include "a.fppi"
+        ^
+  included at [ local path prefix ]/model.fpp:1.9
+error: include cycle:
+  [ local path prefix ]/a.fppi includes
+  [ local path prefix ]/a.fppi

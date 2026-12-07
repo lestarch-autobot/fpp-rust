@@ -38,6 +38,8 @@ ROOT = ratchet.ROOT
 REFERENCE_BIN = ROOT / "target" / "reference" / "bin"
 
 
+NEW_KNOWN_FAILURES = ratchet.ROOT / "target" / "conformance" / "new-known-failures.txt"
+
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--bin-dir", type=Path, default=ROOT / "target" / "release",
@@ -103,17 +105,23 @@ def run_supplemental(args):
             {ratchet.SUPPLEMENTAL + test for test in deviations})
 
 
-def became_vacuous(base, required, known_vacuous):
+def became_vacuous(base, required, known_vacuous, args):
     """The tests among `required` (those that the commit `base` requires to
     pass) that a stub passes now and did not pass at `base`."""
     vacuous_now = required & known_vacuous.keys()
-    reference_tests = {test for test in vacuous_now if not test.startswith(ratchet.SUPPLEMENTAL)}
-    if reference_tests and not ratchet.same_reference(base):
-        print(f"The reference pin moved since {base}: the vacuous reference tests are not "
-              "compared with it.")
+    supplemental_tests = {test for test in vacuous_now if test.startswith(ratchet.SUPPLEMENTAL)}
+    reference_tests = vacuous_now - supplemental_tests
+    base_pin = ratchet.reference_pin(base)
     # With the same pin the reference tests are the same: none became vacuous.
-    vacuous_now -= reference_tests
-    return vacuous_now - vacuous.measure_supplemental_at(base, vacuous_now) if vacuous_now else set()
+    # After a pin move, the stubs run the suites of the pin of the base.
+    if reference_tests and base_pin:
+        print(f"The reference pin moved since {base}: measuring the vacuous tests of {base_pin}.")
+        reference_tests -= vacuous.measure_reference_at(base_pin, args.tool, args.jobs)
+    else:
+        reference_tests = set()
+    if supplemental_tests:
+        supplemental_tests -= vacuous.measure_supplemental_at(base, supplemental_tests)
+    return reference_tests | supplemental_tests
 
 
 def check(results, deviations, stale, known_vacuous, args):
@@ -148,8 +156,14 @@ def check(results, deviations, stale, known_vacuous, args):
         required = selected(required, args.tool)
         report(f"tests that pass at {base} were deleted or made known failures",
                required - (results.keys() - failing) - stale)
+        added = sorted(known - ratchet.known_failures_at(base))
+        NEW_KNOWN_FAILURES.parent.mkdir(parents=True, exist_ok=True)
+        NEW_KNOWN_FAILURES.write_text("".join(test + "\n" for test in added))
+        if added:
+            # Allowed (a new test may fail), but never silent: CI shows them.
+            print(f"{len(added)} known failures are new since {base}:\n  " + "\n  ".join(added))
         report(f"tests that are real passes at {base} are vacuous now (a tool that does "
-               "nothing passes them)", became_vacuous(base, required, known_vacuous))
+               "nothing passes them)", became_vacuous(base, required, known_vacuous, args))
     return problems
 
 

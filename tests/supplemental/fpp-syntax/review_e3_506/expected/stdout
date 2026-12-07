@@ -1,0 +1,44 @@
+def module
+  ident Fw
+  def port
+    ident DpRequest
+  def port
+    ident DpResponse
+  def port
+    ident DpSend
+  def port
+    ident DpGet
+    return type name U32
+  def port
+    ident Time
+def component
+  kind active
+  ident D
+  spec port instance special
+    kind product get
+    ident productGetOut
+  spec port instance special
+    kind product request
+    ident productRequestOut
+  spec port instance special
+    input kind async
+    kind product recv
+    ident productRecvIn
+  spec port instance special
+    kind product send
+    ident productSendOut
+  spec port instance special
+    kind time get
+    ident timeGetOut
+  spec record
+    ident R1
+    type name U32
+    id literal int 1
+  spec record
+    ident R2
+    type name F64 array
+    id literal int 2
+  spec container
+    ident C1
+    id literal int 0
+    default priority literal int 10

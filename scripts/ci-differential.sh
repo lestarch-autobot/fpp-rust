@@ -16,6 +16,11 @@ cli)
     scripts/differential-cli.sh
     scripts/test-differential.sh
     shellcheck -S warning scripts/*.sh scripts/fprime/*.sh
+    # The index of the scripts names every script
+    for script in scripts/*.sh scripts/*.py scripts/fprime/*.sh scripts/fprime/*.py; do
+        grep -q "\`${script#scripts/}\`" scripts/README.md ||
+            { echo "scripts/README.md does not name $script" >&2; exit 1; }
+    done
     # The syntax of the workflow files: an invalid file never runs and
     # reports nothing
     curl -fsSL --retry 5 -o target/actionlint.tar.gz \
@@ -23,7 +28,11 @@ cli)
     echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  target/actionlint.tar.gz" | sha256sum -c -
     mkdir -p target/actionlint
     tar -xzf target/actionlint.tar.gz -C target/actionlint actionlint
-    target/actionlint/actionlint -shellcheck= -pyflakes= -ignore 'label "macos-15-intel" is unknown'
+    # ... and the scripts in them: shellcheck at the level of the line above
+    # (its info-level notes are not failures), pyflakes for the Python steps
+    python3 -m pip install -q pyflakes==3.2.0
+    SHELLCHECK_OPTS='-S warning' target/actionlint/actionlint \
+        -ignore 'label "macos-15-intel" is unknown'
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;

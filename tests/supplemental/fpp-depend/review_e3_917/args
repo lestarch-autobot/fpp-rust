@@ -1,0 +1,1 @@
+-m miss.txt -d dir.txt -f fw.txt -g gen.txt -i inc.txt -u ut.txt -a m.fpp

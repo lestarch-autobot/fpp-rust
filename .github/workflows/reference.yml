@@ -37,3 +37,37 @@ jobs:
           python3 scripts/supplemental.py --update
           git status --porcelain tests/supplemental
           test -z "$(git status --porcelain tests/supplemental)"
+
+  # The native image of the pinned commit: what nasa/fpp releases as its
+  # native build, and the baseline of docs/BENCHMARKS.md. nasa/fpp publishes
+  # none for a commit that is not a release, so it is built here from the
+  # jar and attached to the run (artifact `reference-native-linux-x86_64`).
+  native-image:
+    name: Reference native image (linux-x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+      - name: Build the native image from the reference jar
+        run: |
+          scripts/fetch-reference.sh
+          FPP_GRAALVM_JAVA_HOME=$JAVA_HOME scripts/build-reference-native.sh
+      - name: The native image and the jar print the same for the F Prime models of the reference tests
+        run: |
+          cd reference/fpp/compiler/tools/fpp-to-cpp/test/fprime
+          # The syntax trees; without the warnings of the Java runtime about
+          # sun.misc.Unsafe.
+          find . -name '*.fpp' | sort | xargs "$GITHUB_WORKSPACE/target/reference/native/fpp-syntax" -a 2>&1 | grep -v '^WARNING: ' > native.txt
+          find . -name '*.fpp' | sort | xargs "$GITHUB_WORKSPACE/target/reference/bin/fpp-syntax" -a 2>&1 | grep -v '^WARNING: ' > jar.txt
+          test -s jar.txt
+          cmp native.txt jar.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference-native-linux-x86_64
+          path: target/reference/native
+          if-no-files-found: error
