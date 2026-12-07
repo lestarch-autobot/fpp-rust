@@ -43,7 +43,8 @@ describes the workflows that use them.
 | `differential-supplemental.sh`, `differential-generated.sh` | `fpp-to-dict` and `fpp-to-layout` on the supplemental tests and on generated models |
 | `differential-node-ids.py`, `differential-entry-hashes.py`, `differential-semantic-oracles.py` | the Scala hash codes that decide the order of output (`scala-oracle/`) |
 | `scala_oracle.py` | what these share: running an oracle, telling a rejected model from a failed run, retrying and keeping the evidence |
-| `fuzz-syntax.py` | syntax errors on mutated sources |
+| `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token |
+| `test-syntax-differential.sh` | plant a defect in the error selection of the parser and require that the check above reports it |
 | `audit-scala-collections.py` | the hashed collections of the reference against `docs/SCALA-COLLECTIONS.md` (`scala-audit/`) |
 
 ## F Prime (`fprime/`, see [docs/FPRIME.md](../docs/FPRIME.md))

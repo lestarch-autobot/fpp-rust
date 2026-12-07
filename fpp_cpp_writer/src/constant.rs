@@ -41,38 +41,40 @@ pub fn write(s: &mut CppWriterState, tul: &[TransUnit]) -> CppWriterResult {
 }
 
 fn module_members(s: &CppWriterState, members: &[ModuleMember]) -> Vec<Member> {
-    members
-        .iter()
-        .flat_map(|member| match member {
-            ModuleMember::DefConstant(def) => def_constant(s, def),
-            ModuleMember::DefModule(def) => {
-                let members = module_members(s, &def.members);
-                if members.is_empty() {
-                    Vec::new()
-                } else {
-                    vec![Member::Namespace(Namespace {
-                        name: def.name.data.clone(),
-                        members,
-                    })]
+    fpp_core::stack::grow(|| {
+        members
+            .iter()
+            .flat_map(|member| match member {
+                ModuleMember::DefConstant(def) => def_constant(s, def),
+                ModuleMember::DefModule(def) => {
+                    let members = module_members(s, &def.members);
+                    if members.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![Member::Namespace(Namespace {
+                            name: def.name.data.clone(),
+                            members,
+                        })]
+                    }
                 }
-            }
-            ModuleMember::SpecTemplateExpand(spec) => match &spec.members {
-                Some(members) => module_members(s, members),
-                None => Vec::new(),
-            },
-            ModuleMember::DefComponent(def) => def
-                .members
-                .iter()
-                .flat_map(|member| match member {
-                    ComponentMember::DefConstant(def) => def_constant(s, def),
-                    ComponentMember::DefStateMachine(def) => state_machine_members(s, def),
-                    _ => Vec::new(),
-                })
-                .collect(),
-            ModuleMember::DefStateMachine(def) => state_machine_members(s, def),
-            _ => Vec::new(),
-        })
-        .collect()
+                ModuleMember::SpecTemplateExpand(spec) => match &spec.members {
+                    Some(members) => module_members(s, members),
+                    None => Vec::new(),
+                },
+                ModuleMember::DefComponent(def) => def
+                    .members
+                    .iter()
+                    .flat_map(|member| match member {
+                        ComponentMember::DefConstant(def) => def_constant(s, def),
+                        ComponentMember::DefStateMachine(def) => state_machine_members(s, def),
+                        _ => Vec::new(),
+                    })
+                    .collect(),
+                ModuleMember::DefStateMachine(def) => state_machine_members(s, def),
+                _ => Vec::new(),
+            })
+            .collect()
+    })
 }
 
 fn state_machine_members(s: &CppWriterState, def: &fpp_ast::DefStateMachine) -> Vec<Member> {

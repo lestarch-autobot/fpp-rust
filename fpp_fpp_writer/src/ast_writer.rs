@@ -147,7 +147,7 @@ fn type_name(tn: &TypeName) -> Vec<Line> {
 }
 
 fn expr(e: &Expr) -> Vec<Line> {
-    match &e.kind {
+    fpp_core::stack::grow(|| match &e.kind {
         ExprKind::Array(elts) => node("expr array", elts.iter().flat_map(expr).collect()),
         ExprKind::ArraySubscript { e1, e2 } => {
             node("expr array subscript", concat([expr(e1), expr(e2)]))
@@ -174,7 +174,7 @@ fn expr(e: &Expr) -> Vec<Line> {
         ExprKind::Unop { op, e } => {
             node("expr unop", concat([lines(&format!("unop {op}")), expr(e)]))
         }
-    }
+    })
 }
 
 fn struct_member(sm: &StructExprMember) -> Vec<Line> {
@@ -228,64 +228,66 @@ fn module_members(members: &[ModuleMember]) -> Vec<Line> {
 }
 
 fn module_member(member: &ModuleMember) -> Vec<Line> {
-    let body = match member {
-        ModuleMember::DefAbsType(d) => def_abs_type(d),
-        ModuleMember::DefAliasType(d) => def_alias_type(d),
-        ModuleMember::DefArray(d) => def_array(d),
-        ModuleMember::DefComponent(d) => def_component(d),
-        ModuleMember::DefComponentInstance(d) => def_component_instance(d),
-        ModuleMember::DefConstant(d) => def_constant(d),
-        ModuleMember::DefEnum(d) => def_enum(d),
-        ModuleMember::DefInterface(d) => def_interface(d),
-        ModuleMember::DefModule(d) => node(
-            "def module",
-            concat([ident(&d.name.data), module_members(&d.members)]),
-        ),
-        ModuleMember::DefModuleTemplate(d) => node(
-            "def module template",
-            concat([
-                ident(&d.name.data),
-                d.params.iter().flat_map(template_param).collect(),
-                module_members(&d.members),
-            ]),
-        ),
-        ModuleMember::DefPort(d) => node(
-            "def port",
-            concat([
-                ident(&d.name.data),
-                formal_param_list(&d.params),
-                lines_opt(
-                    |t| add_prefix("return", type_name(t)),
-                    d.return_type.as_ref(),
-                ),
-            ]),
-        ),
-        ModuleMember::DefStateMachine(d) => def_state_machine(d),
-        ModuleMember::DefStruct(d) => def_struct(d),
-        ModuleMember::DefSystem(d) => node(
-            "def system",
-            concat([ident(&d.name.data), qual_ident(&d.topology)]),
-        ),
-        ModuleMember::DefTopology(d) => def_topology(d),
-        ModuleMember::SpecInclude(s) => spec_include(s),
-        ModuleMember::SpecLoc(s) => node(
-            "spec loc",
-            concat([
-                lines(&format!("kind {}", s.kind)),
-                add_prefix("symbol", qual_ident(&s.symbol)),
-                file_string(&s.file.data),
-            ]),
-        ),
-        ModuleMember::SpecTemplateExpand(s) => node(
-            "expand",
-            concat([
-                qual_ident(&s.template),
-                s.args.iter().flat_map(template_arg).collect(),
-                module_members(s.members.as_deref().unwrap_or_default()),
-            ]),
-        ),
-    };
-    annotate(member, body)
+    fpp_core::stack::grow(|| {
+        let body = match member {
+            ModuleMember::DefAbsType(d) => def_abs_type(d),
+            ModuleMember::DefAliasType(d) => def_alias_type(d),
+            ModuleMember::DefArray(d) => def_array(d),
+            ModuleMember::DefComponent(d) => def_component(d),
+            ModuleMember::DefComponentInstance(d) => def_component_instance(d),
+            ModuleMember::DefConstant(d) => def_constant(d),
+            ModuleMember::DefEnum(d) => def_enum(d),
+            ModuleMember::DefInterface(d) => def_interface(d),
+            ModuleMember::DefModule(d) => node(
+                "def module",
+                concat([ident(&d.name.data), module_members(&d.members)]),
+            ),
+            ModuleMember::DefModuleTemplate(d) => node(
+                "def module template",
+                concat([
+                    ident(&d.name.data),
+                    d.params.iter().flat_map(template_param).collect(),
+                    module_members(&d.members),
+                ]),
+            ),
+            ModuleMember::DefPort(d) => node(
+                "def port",
+                concat([
+                    ident(&d.name.data),
+                    formal_param_list(&d.params),
+                    lines_opt(
+                        |t| add_prefix("return", type_name(t)),
+                        d.return_type.as_ref(),
+                    ),
+                ]),
+            ),
+            ModuleMember::DefStateMachine(d) => def_state_machine(d),
+            ModuleMember::DefStruct(d) => def_struct(d),
+            ModuleMember::DefSystem(d) => node(
+                "def system",
+                concat([ident(&d.name.data), qual_ident(&d.topology)]),
+            ),
+            ModuleMember::DefTopology(d) => def_topology(d),
+            ModuleMember::SpecInclude(s) => spec_include(s),
+            ModuleMember::SpecLoc(s) => node(
+                "spec loc",
+                concat([
+                    lines(&format!("kind {}", s.kind)),
+                    add_prefix("symbol", qual_ident(&s.symbol)),
+                    file_string(&s.file.data),
+                ]),
+            ),
+            ModuleMember::SpecTemplateExpand(s) => node(
+                "expand",
+                concat([
+                    qual_ident(&s.template),
+                    s.args.iter().flat_map(template_arg).collect(),
+                    module_members(s.members.as_deref().unwrap_or_default()),
+                ]),
+            ),
+        };
+        annotate(member, body)
+    })
 }
 
 fn def_abs_type(d: &DefAbsType) -> Vec<Line> {
@@ -651,23 +653,29 @@ fn spec_initial_transition(s: &SpecInitialTransition) -> Vec<Line> {
 }
 
 fn state_member(member: &StateMember) -> Vec<Line> {
-    let body = match member {
-        StateMember::DefChoice(d) => def_choice(d),
-        StateMember::DefState(d) => def_state(d),
-        StateMember::SpecInclude(s) => spec_include(s),
-        StateMember::SpecInitialTransition(s) => spec_initial_transition(s),
-        StateMember::SpecStateEntry(s) => node("spec state entry", action_list(&s.actions.actions)),
-        StateMember::SpecStateExit(s) => node("spec state exit", action_list(&s.actions.actions)),
-        StateMember::SpecStateTransition(s) => node(
-            "spec state transition",
-            concat([
-                add_prefix("signal", ident(&s.signal.data)),
-                lines_opt(|g| add_prefix("guard", ident(&g.data)), s.guard.as_ref()),
-                transition_or_do(&s.transition_or_do),
-            ]),
-        ),
-    };
-    annotate(member, body)
+    fpp_core::stack::grow(|| {
+        let body = match member {
+            StateMember::DefChoice(d) => def_choice(d),
+            StateMember::DefState(d) => def_state(d),
+            StateMember::SpecInclude(s) => spec_include(s),
+            StateMember::SpecInitialTransition(s) => spec_initial_transition(s),
+            StateMember::SpecStateEntry(s) => {
+                node("spec state entry", action_list(&s.actions.actions))
+            }
+            StateMember::SpecStateExit(s) => {
+                node("spec state exit", action_list(&s.actions.actions))
+            }
+            StateMember::SpecStateTransition(s) => node(
+                "spec state transition",
+                concat([
+                    add_prefix("signal", ident(&s.signal.data)),
+                    lines_opt(|g| add_prefix("guard", ident(&g.data)), s.guard.as_ref()),
+                    transition_or_do(&s.transition_or_do),
+                ]),
+            ),
+        };
+        annotate(member, body)
+    })
 }
 
 fn def_topology(d: &DefTopology) -> Vec<Line> {

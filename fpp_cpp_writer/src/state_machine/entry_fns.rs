@@ -40,7 +40,7 @@ fn state_enter_fns(c: &Context, def: &DefState) -> Vec<ClassMember> {
         }
     };
     let mut members = vec![state_enter_fn(c, def, initial_or_update)];
-    for member in &def.members {
+    for member in def.members.iter() {
         match member {
             StateMember::DefChoice(def) => members.push(choice_enter_fn(c, def)),
             StateMember::DefState(def) => members.extend(state_enter_fns(c, def)),

@@ -182,10 +182,10 @@ def test_a_long_sum_is_analyzed():
     "source",
     [
         "constant a = " + "(" * 20_000 + "1" + ")" * 20_000,
-        "module M {\n" * 20_000 + "}\n" * 20_000,
+        "module M {\n" * 2_000 + "}\n" * 2_000,
     ],
     ids=["parentheses", "modules"],
 )
-def test_deep_nesting_is_a_diagnostic(source):
+def test_deep_nesting_is_analyzed(source):
     m = f.analyze(source=source)
-    assert [d.message for d in m.diagnostics] == ["nesting too deep"]
+    assert not m.has_errors

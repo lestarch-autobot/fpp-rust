@@ -24,11 +24,15 @@ pub struct Line {
 impl std::fmt::Display for Line {
     /// Format the line. A blank line has no indentation.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use std::fmt::Write;
         if self.string.is_empty() {
             return Ok(());
         }
-        let width = usize::try_from(self.indent).unwrap_or(0);
-        write!(f, "{:width$}{}", "", self.string)
+        // Not a format width, which is limited to 65,535
+        for _ in 0..self.indent.max(0) {
+            f.write_char(' ')?;
+        }
+        f.write_str(&self.string)
     }
 }
 

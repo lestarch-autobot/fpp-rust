@@ -673,7 +673,7 @@ fn walk_field_recurse(shape: &Shape, access: TokenStream, reg: &Registry) -> Tok
             }
             Card::Vec => {
                 let c = child_walk_call(ty, quote!(v), reg);
-                quote!(for v in &#access { #c })
+                quote!(for v in (#access).iter() { #c })
             }
             Card::OptVec => {
                 let c = child_walk_call(ty, quote!(v), reg);

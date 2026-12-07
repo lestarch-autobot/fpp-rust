@@ -391,7 +391,7 @@ fn put_string_escape_char(out: &mut String, ch: char) {
     match ch {
         '\\' => out.push('\\'),
         '"' => out.push('"'),
-        // TODO(tumbar) We could put in more string escape sequences
+        // As in the reference, any other escaped character stands for itself
         _ => out.push(ch),
     }
 }

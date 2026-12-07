@@ -41,7 +41,39 @@ pub enum Doc {
     Anchor(AnchorKind, Rc<Doc>),
 }
 
+/// A document nests as deep as the source does: its parts are dropped from a
+/// list, not by recursion.
+impl Drop for Doc {
+    fn drop(&mut self) {
+        let mut parts = Vec::new();
+        self.take_parts(&mut parts);
+        while let Some(mut part) = parts.pop() {
+            part.take_parts(&mut parts);
+        }
+    }
+}
+
 impl Doc {
+    /// Move the parts that only this document holds into `parts`.
+    fn take_parts(&mut self, parts: &mut Vec<Doc>) {
+        match self {
+            Doc::Nest(_, part) | Doc::Group(part) | Doc::Anchor(_, part) => {
+                if let Some(part) = Rc::get_mut(part) {
+                    parts.push(std::mem::replace(part, Doc::Nil));
+                }
+            }
+            Doc::Concat(list) => {
+                if let Some(list) = Rc::get_mut(list) {
+                    parts.extend(
+                        list.iter_mut()
+                            .map(|part| std::mem::replace(part, Doc::Nil)),
+                    );
+                }
+            }
+            Doc::Nil | Doc::Text(_) | Doc::Line { .. } | Doc::Hard { .. } => {}
+        }
+    }
+
     pub fn text(s: impl Into<String>) -> Doc {
         Doc::Text(Rc::from(s.into().as_str()))
     }

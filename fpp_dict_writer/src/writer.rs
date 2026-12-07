@@ -69,44 +69,46 @@ fn compute_dictionary_files(
     members: &[ModuleMember],
     files: &mut Vec<DictionaryFile>,
 ) -> Result<(), DictionaryError> {
-    for member in members {
-        let file = match member {
-            ModuleMember::DefModule(module) => {
-                compute_dictionary_files(a, &module.members, files)?;
-                continue;
-            }
-            ModuleMember::SpecTemplateExpand(expand) => {
-                if let Some(members) = &expand.members {
-                    compute_dictionary_files(a, members, files)?;
+    fpp_core::stack::grow(|| {
+        for member in members {
+            let file = match member {
+                ModuleMember::DefModule(module) => {
+                    compute_dictionary_files(a, &module.members, files)?;
+                    continue;
                 }
-                continue;
-            }
-            ModuleMember::DefTopology(node) if node.is_deployment => DictionaryFile {
-                name: topology_file_name(&node.name.data),
-                loc: node.span(),
-                topology: definition_symbol(a, node),
-            },
-            ModuleMember::DefSystem(node) => {
-                let symbol = definition_symbol(a, node);
-                let base_name = a.get_qualified_name(&symbol).replace('.', "_");
-                DictionaryFile {
-                    name: system_file_name(&base_name),
+                ModuleMember::SpecTemplateExpand(expand) => {
+                    if let Some(members) = &expand.members {
+                        compute_dictionary_files(a, members, files)?;
+                    }
+                    continue;
+                }
+                ModuleMember::DefTopology(node) if node.is_deployment => DictionaryFile {
+                    name: topology_file_name(&node.name.data),
                     loc: node.span(),
-                    topology: a.use_def_map[&node.topology.id()].clone(),
+                    topology: definition_symbol(a, node),
+                },
+                ModuleMember::DefSystem(node) => {
+                    let symbol = definition_symbol(a, node);
+                    let base_name = a.get_qualified_name(&symbol).replace('.', "_");
+                    DictionaryFile {
+                        name: system_file_name(&base_name),
+                        loc: node.span(),
+                        topology: a.use_def_map[&node.topology.id()].clone(),
+                    }
                 }
+                _ => continue,
+            };
+            if let Some(prev) = files.iter().find(|prev| prev.name == file.name) {
+                return Err(DictionaryError::DuplicateJsonFile {
+                    file: file.name,
+                    loc: file.loc,
+                    prev_loc: prev.loc,
+                });
             }
-            _ => continue,
-        };
-        if let Some(prev) = files.iter().find(|prev| prev.name == file.name) {
-            return Err(DictionaryError::DuplicateJsonFile {
-                file: file.name,
-                loc: file.loc,
-                prev_loc: prev.loc,
-            });
+            files.push(file);
         }
-        files.push(file);
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 fn definition_symbol(a: &Analysis, node: &impl AstNode) -> Symbol {

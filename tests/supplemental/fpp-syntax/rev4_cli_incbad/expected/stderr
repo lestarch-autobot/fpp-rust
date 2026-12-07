@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/incbad.fpp:2.14
+constant z = (
+             ^
+error: expression expected

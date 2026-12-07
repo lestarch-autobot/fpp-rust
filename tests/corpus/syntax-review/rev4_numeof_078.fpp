@@ -1,0 +1,1 @@
+constant a = 0xe+1

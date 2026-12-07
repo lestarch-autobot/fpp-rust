@@ -122,6 +122,13 @@ syntax)
     # the inputs of the reviews, and the lossless syntax tree against the
     # compiler tools
     scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp/compiler/tools
+    # Every token of the reference syntax test deleted in turn: the error
+    # selection of every production. The self-test plants a defect in it
+    # and requires this check to report it
+    scripts/fuzz-syntax.py --deletions --allow-reference-crashes reference/fpp/compiler/tools/fpp-syntax/test/syntax.fpp
+    scripts/test-syntax-differential.sh
+    # The reference syntax test cut off before and after each token
+    scripts/fuzz-syntax.py --truncations --allow-reference-crashes reference/fpp/compiler/tools/fpp-syntax/test/syntax.fpp
     scripts/differential-syntax.py --allow-reference-crashes fpp-syntax -a -- tests/corpus/syntax-review
     scripts/differential-syntax.py --allow-reference-crashes fpp-to-fpp -- tests/corpus/syntax-review
     cargo test --release -p fpp_lsp_parser --test corpus -- --ignored --nocapture

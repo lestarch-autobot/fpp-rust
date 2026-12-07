@@ -99,6 +99,13 @@ impl<T: Replicate> Replicate for Box<T> {
     }
 }
 
+/// Members that are shared are copied before the copy is given its own nodes.
+impl<T: Replicate + Clone> Replicate for std::sync::Arc<T> {
+    fn replicate(&mut self, r: &Replicator) {
+        std::sync::Arc::make_mut(self).replicate(r);
+    }
+}
+
 /// The leaf types of the grammar carry no node identity, so replicating one is a
 /// no-op.
 macro_rules! replicate_leaves {

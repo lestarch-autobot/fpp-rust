@@ -1,0 +1,11 @@
+fpp-check
+[ local path prefix ]/ok.fpp:1.1
+constant a = 1
+^
+  included at [ local path prefix ]/incmany.fpp:2.9
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/ok.fpp:1.1
+constant a = 1
+^
+  included at [ local path prefix ]/incmany.fpp:1.9

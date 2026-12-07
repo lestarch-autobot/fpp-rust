@@ -173,29 +173,31 @@ mod get_enum_constants {
     }
 
     fn def_state(s: &mut State, state: &DefState) -> Result<(), TooManyLeafStates> {
-        s.qualifiers.push(state.name.data.clone());
-        let substates = get_substates(state);
-        if substates.is_empty() {
-            if s.a_names.len() == s.max_leaf_states {
-                // This should never happen
-                // There should never be over 2 billion leaf states
-                return Err(TooManyLeafStates { loc: state.span() });
+        fpp_core::stack::grow(|| {
+            s.qualifiers.push(state.name.data.clone());
+            let substates = get_substates(state);
+            if substates.is_empty() {
+                if s.a_names.len() == s.max_leaf_states {
+                    // This should never happen
+                    // There should never be over 2 billion leaf states
+                    return Err(TooManyLeafStates { loc: state.span() });
+                }
+                let a_name = AnnotatedName {
+                    pre: state.pre_annotation(),
+                    name: s.qualifiers.join("_"),
+                    post: state.post_annotation(),
+                };
+                if s.a_name_set.insert(a_name.clone()) {
+                    s.a_names.push(a_name);
+                }
+            } else {
+                for substate in substates {
+                    def_state(s, substate)?;
+                }
             }
-            let a_name = AnnotatedName {
-                pre: state.pre_annotation(),
-                name: s.qualifiers.join("_"),
-                post: state.post_annotation(),
-            };
-            if s.a_name_set.insert(a_name.clone()) {
-                s.a_names.push(a_name);
-            }
-        } else {
-            for substate in substates {
-                def_state(s, substate)?;
-            }
-        }
-        s.qualifiers.pop();
-        Ok(())
+            s.qualifiers.pop();
+            Ok(())
+        })
     }
 
     /// The states nested directly inside `state`, as `State::get_substates`

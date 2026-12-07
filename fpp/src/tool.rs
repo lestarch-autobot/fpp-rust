@@ -94,6 +94,33 @@ impl Tool {
     }
 }
 
+/// Whether the tool was started with standard input closed (`fpp-check <&-`),
+/// which the reference reports as `cannot open file stdin`.
+///
+/// Before `main`, the Rust runtime opens `/dev/null` for reading and writing
+/// in place of a closed standard descriptor, so that a read of it is an empty
+/// input and not an error. That replacement is recognized here: standard
+/// input is the null device, open for writing too. A shell that redirects
+/// input from `/dev/null` opens it for reading only.
+#[cfg(unix)]
+fn stdin_was_closed() -> bool {
+    use rustix::fs::{OFlags, fcntl_getfl, fstat};
+    let stdin = std::io::stdin();
+    let read_write = fcntl_getfl(&stdin).is_ok_and(|flags| flags & OFlags::ACCMODE == OFlags::RDWR);
+    let device = |stat: rustix::fs::Stat| (stat.st_dev, stat.st_ino);
+    let null = std::fs::File::open("/dev/null")
+        .ok()
+        .and_then(|null| fstat(&null).ok());
+    let is_null =
+        null.is_some_and(|null| fstat(&stdin).is_ok_and(|stat| device(stat) == device(null)));
+    read_write && is_null
+}
+
+#[cfg(not(unix))]
+fn stdin_was_closed() -> bool {
+    false
+}
+
 /// Parse the input files of a tool into translation units.
 ///
 /// `files` are the positional arguments and `imports` the files of an
@@ -103,6 +130,9 @@ impl Tool {
 pub fn parse_files(files: &[String], imports: &[String]) -> Result<Vec<TransUnit>, ToolError> {
     let mut tul = Vec::new();
     if files.is_empty() {
+        if stdin_was_closed() {
+            return Err(cannot_open("stdin"));
+        }
         let mut content = String::new();
         std::io::stdin()
             .read_to_string(&mut content)

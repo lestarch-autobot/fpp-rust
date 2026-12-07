@@ -143,14 +143,14 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
     fn span_include_span(&self, s: &Span) -> Option<Span> {
         let ctx = self.ctx.borrow();
         Some(Span {
-            handle: ctx.span_get(s).include_span.clone()?.handle,
+            handle: ctx.span_get(s).include_span.as_ref()?.handle,
         })
     }
 
     fn span_expand_span(&self, s: &Span) -> Option<Span> {
         let ctx = self.ctx.borrow();
         Some(Span {
-            handle: ctx.span_get(s).expand_span.clone()?.handle,
+            handle: ctx.span_get(s).expand_span.as_ref()?.handle,
         })
     }
 
@@ -305,14 +305,14 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
     fn span_include_span(&self, s: &Span) -> Option<Span> {
         let ctx = self.ctx.borrow();
         Some(Span {
-            handle: ctx.span_get(s).include_span.clone()?.handle,
+            handle: ctx.span_get(s).include_span.as_ref()?.handle,
         })
     }
 
     fn span_expand_span(&self, s: &Span) -> Option<Span> {
         let ctx = self.ctx.borrow();
         Some(Span {
-            handle: ctx.span_get(s).expand_span.clone()?.handle,
+            handle: ctx.span_get(s).expand_span.as_ref()?.handle,
         })
     }
 

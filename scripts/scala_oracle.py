@@ -57,7 +57,18 @@ def build(examples):
 def run(command, cwd):
     """Run a command without the options that the environment gives the JVM"""
     env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
-    return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
+    done = subprocess.run(command, cwd=cwd, env=env, capture_output=True)
+    # Not text=True, which makes a line feed of each carriage return
+    done.stdout, done.stderr = (out.decode(errors="replace") for out in (done.stdout, done.stderr))
+    return done
+
+
+def lines(output):
+    """The lines of the output of a tool: a line ends at a line feed and may
+    contain carriage returns"""
+    parts = output.split("\n")
+    # What follows the last line feed is a line only if there is anything
+    return parts if parts[-1] else parts[:-1]
 
 
 def keep(kind, command, cwd, runs):

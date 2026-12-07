@@ -1,0 +1,3 @@
+constant a = """\
+"""
+constant b = (

@@ -129,16 +129,20 @@ impl Formatter {
 
     // ---- dispatch ------------------------------------------------------
 
+    /// Nodes nest as deep as the source does, so each level takes more stack
+    /// when it needs it.
     fn lower(&self, node: &SyntaxNode) -> Doc {
         let k = node.kind();
-        if k.is_member_list() {
-            return self.lower_member_list(node);
-        }
-        match k {
-            DEF_CHOICE => self.lower_choice(node),
-            _ if is_explodable(k) => self.lower_spec(node),
-            _ => self.lower_inline(node),
-        }
+        fpp_core::stack::grow(|| {
+            if k.is_member_list() {
+                return self.lower_member_list(node);
+            }
+            match k {
+                DEF_CHOICE => self.lower_choice(node),
+                _ if is_explodable(k) => self.lower_spec(node),
+                _ => self.lower_inline(node),
+            }
+        })
     }
 
     /// Concatenate a node's children on one logical line using tight spacing

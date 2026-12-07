@@ -1,0 +1,3 @@
+@ pre¿Ø more
+constant a = 1 @< post¿Ø more
+constant b = (

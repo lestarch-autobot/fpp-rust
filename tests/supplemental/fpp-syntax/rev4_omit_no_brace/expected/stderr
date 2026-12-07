@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/m.fpp:2.32
+  telemetry packets P { } omit x
+                               ^
+error: { expected

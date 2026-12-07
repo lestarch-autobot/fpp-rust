@@ -151,12 +151,17 @@ jobs:
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-      # A coarse guard, far below the measured speed-up (docs/PERFORMANCE.md);
-      # the log has the numbers of this platform
+      # Two guards (docs/PERFORMANCE.md has the measured numbers; the log has
+      # those of this platform). Against the reference: per process a coarse
+      # floor, since start-up dominates; parsing in one process (x20) at
+      # least 4 times as fast, where 6 to 10 is measured. Against itself:
+      # parsing takes a bounded multiple of lexing, whatever the machine and
+      # the reference do. A parser three times slower fails both.
       - name: Check that lexing and parsing are faster than the reference native build
         run: |
           python3 -m pip install fprime-fpp==4.0.0a2
-          python3 scripts/bench-syntax.py --runs 3 --accepted-only --min-speedup 2 reference/fpp/compiler/tools/fpp-to-cpp/test
+          python3 scripts/bench-syntax.py --runs 7 --accepted-only --min-speedup 1.5 --min-parser-speedup 4 reference/fpp/compiler/tools/fpp-to-cpp/test
+          cargo test --release -p fpp_lsp_parser --test speed -- --ignored --nocapture
       - name: "Self-test: the harness must reject tools that do nothing"
         run: |
           if python3 scripts/conformance.py --bin-dir target/conformance/stubs/silent \

@@ -46,7 +46,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import scala_oracle
-from scala_oracle import EXAMPLES, run, run_oracle
+from scala_oracle import EXAMPLES, lines, run, run_oracle
 
 # Example of the fpp crate -> oracle class that prints the same
 COMPARISONS = {"node-ids": "NodeIds", "ast-hashes": "AstHashes"}
@@ -61,8 +61,8 @@ def compare(files):
         reference_run = run_oracle(oracle, names, cwd)
         command = [str(EXAMPLES / example), *names]
         rust_run = run(command, cwd)
-        accepted, reference = reference_run.returncode == 0, sorted(reference_run.stdout.splitlines())
-        rust_accepted, rust = rust_run.returncode == 0, sorted(rust_run.stdout.splitlines())
+        accepted, reference = reference_run.returncode == 0, sorted(lines(reference_run.stdout))
+        rust_accepted, rust = rust_run.returncode == 0, sorted(lines(rust_run.stdout))
         same = "same" if accepted else "rejected"
         if accepted != rust_accepted:
             results[example] = "differs"

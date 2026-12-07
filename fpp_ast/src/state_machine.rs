@@ -74,7 +74,7 @@ pub struct DefSignal {
 #[derive(AstAnnotated, Clone, Replicate, VisitorWalkable, serde::Serialize)]
 pub struct DefState {
     pub name: Name,
-    pub members: Vec<StateMember>,
+    pub members: std::sync::Arc<Vec<StateMember>>,
 }
 
 /// State member

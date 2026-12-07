@@ -21,7 +21,7 @@ impl CheckSignalUses {
 impl StateMachineAnalysisVisitor for CheckSignalUses {
     fn def_state(&self, sma: &mut StateMachineAnalysis, node: &DefState) -> SmResult {
         let mut initial_map: HashMap<StateMachineSymbol, &SpecStateTransition> = HashMap::default();
-        for member in &node.members {
+        for member in node.members.iter() {
             if let StateMember::SpecStateTransition(st) = member {
                 let sym = sma
                     .use_def_map

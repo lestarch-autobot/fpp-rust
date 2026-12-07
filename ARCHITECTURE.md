@@ -67,10 +67,11 @@ Tests of the lossless tree (`fpp_lsp_parser/tests`):
   text parsed, the tree has an error exactly when the compiler tools report
   a syntax error, and its first error is that error, message and place.
 - `integration.rs`: the trees of the reference syntax tests, as text.
-- `nesting.rs`: nesting deeper than the limit of the parser is an error, not
-  a stack overflow, and a chain of operators (`a.b.c...`, `1 + 2 + 3...`) of
-  any length is accepted with and without the tree. STATUS.md, "Deep
-  nesting", has the limits and the measurements.
+- `nesting.rs`: nesting of any depth and a chain of operators (`a.b.c...`,
+  `1 + 2 + 3...`) of any length are accepted with and without the tree.
+  STATUS.md, "Deep nesting", has the measurements.
+- `speed.rs`: parsing takes a bounded multiple of the time of lexing, a
+  guard on the speed of the parser that does not depend on the machine.
 
 CI runs them on every pull request (`corpus.rs` in the job "Differential"),
 on the inputs of the reviews (`tests/corpus`) as well. No text is exempt.
@@ -352,8 +353,10 @@ build `fpp_ast` nodes with empty spans and print them with
 ## The parser (`fpp_parser`)
 
 `fpp_parser::parser` is a port of `Parser.scala`. The grammar
-(`parser/grammar.rs`) is recursive descent, one function per Scala production
-in the same order. What makes it reproduce the reference diagnostics is in
+(`parser/grammar.rs` and its modules, one per area of the grammar: `common`,
+`definition`, `component`, `state_machine`, `topology`, `template`, `expr`)
+is recursive descent, one function per Scala production, in the order of
+`Parser.scala` within a module. What makes it reproduce the reference diagnostics is in
 `parser.rs`: the Scala parser combinators report the failure that got
 furthest into the input (the first one on a tie) and remember it across
 alternatives (`lastFailure`), and `~!` commits to an alternative. `Parsed`,
@@ -371,8 +374,12 @@ Lexer errors are collected while scanning; the reference prints all of them
 for a file, so the tool layer renders every lexer error and only the first
 error of any other kind.
 
-Nesting is limited (`MAX_EXPRESSION_NESTING`, `MAX_DEFINITION_NESTING`) and the tools run on a thread with a large
-stack (`fpp::main`, with smaller stacks as a fallback), so that no input makes a tool abort.
+Nesting is not limited, as in the reference. A production that can contain
+itself, and each walk over the tree (`fpp_ast::visit`, the writers, the
+formatter), goes one level deeper through `fpp_core::stack::grow`, which
+takes more stack when little is left; the tools run on a thread with a
+64 MiB stack (`fpp::main`; less where the address space is limited) for the
+code that cannot, such as dropping a deep tree.
 
 ## Errors and locations
 
