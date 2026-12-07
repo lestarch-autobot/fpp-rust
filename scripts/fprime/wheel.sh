@@ -37,6 +37,9 @@ export SOURCE_DATE_EPOCH
 cd fpp
 # A target directory of its own: the tools of target/release report the
 # version of the checkout, which the conformance tests expect, not $FPP_VERSION.
+# fpp/pyproject.toml sets the feature multicall and the same version.
+grep -q "^config = \['env.FPP_VERSION=\"$FPP_VERSION\"'\]$" pyproject.toml \
+  || { echo "error: fpp/pyproject.toml does not set FPP_VERSION to $FPP_VERSION" >&2; exit 1; }
 set -- --release --target-dir ../target/wheel "$@"
 case " $* " in
   *" --out "*|*" -o "*) exec maturin build "$@" ;;

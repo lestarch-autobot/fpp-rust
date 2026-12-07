@@ -1,0 +1,6 @@
+locate component .C at "model.fpp"
+locate instance .T1 at "model.fpp"
+locate instance .T2 at "model.fpp"
+locate instance .c at "model.fpp"
+locate interface .I at "model.fpp"
+locate port .P at "model.fpp"

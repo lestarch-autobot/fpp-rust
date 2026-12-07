@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:30.3
+  telemetry packets P { packet P1 id 0 group 1 { c.A }
+  ^
+error: invalid telemetry packet set P
+only a deployment topology may specify a telemetry packet set

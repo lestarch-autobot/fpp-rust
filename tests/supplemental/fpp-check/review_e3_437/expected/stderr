@@ -1,0 +1,9 @@
+fpp-check
+stdin:2.1
+constant a = 2
+^
+error: redefinition of symbol a
+previous definition is here:
+stdin:1.1
+constant a = 1
+^

@@ -2,8 +2,8 @@
 """Check that the conformance ratchet fails when it must, and that
 `scripts/supplemental.py` runs a test named on its command line.
 
-Each mutation changes one supplemental test of the work tree (or the list of
-known failures), runs `scripts/conformance.py --tool TOOL --base HEAD` and
+Each mutation changes one supplemental test of the work tree (or lists a
+supplemental or a reference test as a known failure), runs `scripts/conformance.py --tool TOOL --base HEAD` and
 expects it to fail with the message of the rule that the mutation breaks. The
 work tree is restored after every mutation. Run it on a clean work tree with
 the release build of the tools: `HEAD` is what the mutations are compared
@@ -24,6 +24,9 @@ TOOL = "fpp-check"
 TEST = "adv_semantic1_fpp"
 TEST_ID = f"{ratchet.SUPPLEMENTAL}{TOOL}/{TEST}"
 DIRECTORY = supplemental.TESTS / TOOL / TEST
+# A reference test: the reference checkout itself cannot be changed (the run
+# refuses a modified one), its tests can only be listed.
+REFERENCE_TEST = "fpp-check/array/default_error"
 SCRATCH = ratchet.ROOT / "target" / "conformance" / "ratchet-test"
 
 
@@ -75,6 +78,23 @@ def break_and_list():
     list_as_known_failure()
 
 
+def rename_test():
+    DIRECTORY.rename(DIRECTORY.with_name(TEST + "_renamed"))
+
+
+def restore_renamed_test():
+    shutil.rmtree(DIRECTORY.with_name(TEST + "_renamed"), ignore_errors=True)
+
+
+def edit_expected_status():
+    (DIRECTORY / "expected" / "status").write_text("0\n")
+
+
+def list_reference_test():
+    with ratchet.KNOWN_FAILURES.open("a") as known:
+        known.write(REFERENCE_TEST + "\n")
+
+
 MUTATIONS = [
     ("a passing test fails", break_expected_output,
      "REGRESSIONS: tests fail that are not known failures"),
@@ -86,6 +106,12 @@ MUTATIONS = [
      "were deleted or made known failures"),
     ("a real pass is made vacuous", make_vacuous,
      "are vacuous now"),
+    ("a passing test is renamed", rename_test,
+     "were deleted or made known failures"),
+    ("the expected status of a passing test is edited", edit_expected_status,
+     "REGRESSIONS: tests fail that are not known failures"),
+    ("a passing reference test is listed as a known failure", list_reference_test,
+     "known failures pass or do not exist"),
 ]
 
 
@@ -107,10 +133,12 @@ def main():
             mutate()
             status, output = conformance()
         finally:
+            restore_renamed_test()
             shutil.rmtree(DIRECTORY, ignore_errors=True)
             shutil.copytree(saved_test, DIRECTORY, symlinks=True)
             shutil.copy(saved_known, ratchet.KNOWN_FAILURES)
-        caught = status != 0 and f"{message}" in output and TEST_ID in output
+        test = REFERENCE_TEST if mutate is list_reference_test else TEST_ID
+        caught = status != 0 and message in output and test in output
         print(f"{'PASSED' if caught else 'FAILED'} {name}")
         if not caught:
             failures += 1

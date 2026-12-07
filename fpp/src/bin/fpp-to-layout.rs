@@ -1,5 +1,5 @@
 //! The `fpp-to-layout` executable.
 
 fn main() {
-    fpp::main("fpp-to-layout")
+    fpp::tool_main("fpp-to-layout")
 }

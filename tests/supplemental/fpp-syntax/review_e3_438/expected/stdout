@@ -1,0 +1,6 @@
+def constant
+  ident a
+  literal int 1
+def constant
+  ident a
+  literal int 2

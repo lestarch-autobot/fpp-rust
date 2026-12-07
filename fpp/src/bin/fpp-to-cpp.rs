@@ -1,5 +1,5 @@
 //! The `fpp-to-cpp` executable.
 
 fn main() {
-    fpp::main("fpp-to-cpp")
+    fpp::tool_main("fpp-to-cpp")
 }

@@ -1,0 +1,1 @@
+-p '/nonexistent,$PWD' -d out3 m.fpp

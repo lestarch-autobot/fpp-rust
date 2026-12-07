@@ -1,0 +1,6 @@
+locate component .C at "review_e3_521/model.fpp"
+locate instance .T1 at "review_e3_521/model.fpp"
+locate instance .T2 at "review_e3_521/model.fpp"
+locate instance .c at "review_e3_521/model.fpp"
+locate interface .I at "review_e3_521/model.fpp"
+locate port .P at "review_e3_521/model.fpp"

@@ -111,6 +111,12 @@ def renames():
     return dict(pairs)
 
 
+def known_failures_at(git_ref):
+    """The known failures of the commit `git_ref` (none if it has no list)."""
+    shown = git("show", f"{git_ref}:{KNOWN_FAILURES.relative_to(ROOT).as_posix()}")
+    return set(content_lines(shown.stdout)) if shown.returncode == 0 else set()
+
+
 def export_supplemental(git_ref, directory):
     """Write the supplemental tests of the commit `git_ref` below `directory`
     (emptied first); return the directory that holds them."""
@@ -124,12 +130,14 @@ def export_supplemental(git_ref, directory):
     return directory / SUPPLEMENTAL_TESTS
 
 
-def same_reference(git_ref):
-    """Whether the commit `git_ref` pins the reference that is checked out:
-    the reference tests are then the same in both."""
+def reference_pin(git_ref):
+    """The nasa/fpp commit that the commit `git_ref` pins, or None if another
+    commit than that one is checked out in `reference/fpp` (the pin moved)."""
     pinned = git("rev-parse", f"{git_ref}:reference/fpp")
     checked_out = git("-C", "reference/fpp", "rev-parse", "HEAD")
-    return pinned.returncode == 0 and pinned.stdout == checked_out.stdout
+    if pinned.returncode != 0:
+        sys.exit(f"error: cannot read the reference pin of {git_ref}: {pinned.stderr.strip()}")
+    return pinned.stdout.strip() if pinned.stdout != checked_out.stdout else None
 
 
 def default_base():

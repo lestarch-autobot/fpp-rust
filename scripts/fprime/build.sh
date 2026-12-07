@@ -12,6 +12,9 @@
 #   ref-ut        the same in TestDeploymentsProject
 #   fpptest-ut    the same in FppTestProject (a unit-test project: F Prime
 #                 does not build it without --ut)
+#   project       generate && build of a project outside the F Prime
+#                 repository (project.sh), in a directory whose name has a
+#                 space and non-ASCII letters; not one of the default builds
 #
 # Environment:
 #   FPRIME_GENERATE_ARGS  extra arguments of `fprime-util generate`
@@ -56,7 +59,16 @@ record_tools()
 case " \$* " in *" --help "*|*" -h "*) exec "$real" "\$@" ;; esac
 # Outside build.sh (a build cache kept with FPRIME_KEEP_CACHE): only run.
 test -n "\${FPP_RECORD:-}" || exec "$real" "\$@"
-run=\$FPP_RECORD/$tool/\$(printf '%s\n' "\$PWD" "\$@" | cksum | cut -d ' ' -f 1)
+key=\$FPP_RECORD/$tool/\$(printf '%s\n' "\$PWD" "\$@" | cksum | cut -d ' ' -f 1)
+# Two different runs with one checksum get directories of their own; the
+# same run again (a rebuild) replaces its record.
+run=\$key
+n=1
+while test -e "\$run/arguments" && ! printf '%s\n' "\$PWD" "\$@" | cmp -s - "\$run/arguments"
+do
+  n=\$((n + 1))
+  run=\$key.\$n
+done
 mkdir -p "\$run"
 printf '%s\n' "\$PWD" "\$@" > "\$run/arguments"
 "$real" "\$@" > "\$run/stdout" 2> "\$run/stderr"
@@ -100,6 +112,9 @@ run_build()
     framework*) dir=$fprime ;;
     ref*)       dir=$fprime/TestDeploymentsProject ;;
     fpptest*)   dir=$fprime/FppTestProject ;;
+    project)
+      dir="$(dirname "$fprime")/my proj ünï"
+      "$(dirname "$0")/project.sh" "$fprime" "$dir" ;;
     *) echo "error: unknown build $name" >&2; exit 2 ;;
   esac
   cache=$dir/build-fprime-automatic-native

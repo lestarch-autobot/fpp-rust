@@ -75,6 +75,15 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   run says that the rules about the base are not checked.
 - `scripts/test-ratchet.py` checks the ratchet itself (CI runs it): it breaks,
   deletes, lists and empties one test in turn and expects each to be reported.
+- A test that passed for real on the base branch and that a stub passes now
+  fails the run. Supplemental tests are compared with their copy on the base;
+  when the reference pin moved, the stubs also run the reference suites of
+  the pin of the base.
+- Known failures that a change adds are allowed but never silent: the run
+  prints them, writes them to `target/conformance/new-known-failures.txt`,
+  and the Conformance job shows them in its summary. Say why in the PR.
+- `scripts/test-ratchet.py` mutates tests and requires that each mutation is
+  reported; add a mutation there when you change a rule.
 - The pass matrix (tests passed per tool, real and vacuous apart) is derived:
   every run prints it and writes it to `target/conformance/summary.txt` (the
   vacuous tests to `target/conformance/vacuous.txt`), and the Conformance jobs
@@ -197,6 +206,14 @@ tables of `fpp_scala/tests` (commands in `fpp_scala/src/lib.rs`; the Scala
 library may have changed), and compare the semantic hashes with the other
 oracles of `scripts/scala-oracle` (each names the example of the `fpp` crate
 that prints the same).
+
+## Scripts and workflows
+
+[scripts/README.md](scripts/README.md) is the index of the scripts. CI runs
+`actionlint` on every workflow file: a workflow that GitHub cannot parse
+never runs and reports nothing. It also runs `shellcheck` (warnings and
+errors) and `pyflakes` on the scripts in the workflows. Check a new workflow
+with `SHELLCHECK_OPTS='-S warning' actionlint` before pushing.
 
 ## Conventions
 

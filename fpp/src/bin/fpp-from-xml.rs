@@ -1,5 +1,5 @@
 //! The `fpp-from-xml` executable.
 
 fn main() {
-    fpp::main("fpp-from-xml")
+    fpp::tool_main("fpp-from-xml")
 }

@@ -1,0 +1,7 @@
+locate constant M.a at "a.fpp"
+locate type M.T at "b.fpp"
+locate port M.P at "b.fpp"
+locate type M.E at "b.fpp"
+locate type M.S at "b.fpp"
+locate constant M.E.X at "b.fpp"
+locate constant M.b at "b.fpp"

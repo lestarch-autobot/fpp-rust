@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:1.1
+﻿module M {
+^
+error: invalid token: unicode value 65279, hex 0xfeff

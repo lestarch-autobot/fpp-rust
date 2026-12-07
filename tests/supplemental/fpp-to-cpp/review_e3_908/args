@@ -1,0 +1,1 @@
+-p "$PWD" -d out2 "$PWD/m.fpp"

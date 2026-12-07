@@ -1,5 +1,5 @@
 //! The `fpp-depend` executable.
 
 fn main() {
-    fpp::main("fpp-depend")
+    fpp::tool_main("fpp-depend")
 }
