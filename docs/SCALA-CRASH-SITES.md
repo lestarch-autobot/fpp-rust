@@ -279,6 +279,40 @@ the pass before; a component has no topology port (only topologies create
 them); the format parser returns one of two results; `ImpliedUse.scala:56`
 is the kinds of implied uses that have no name.
 
+## Topology and connection resolution, site by site
+
+Finding 1 of the fifth review was in this code, so its sites are argued one
+by one and not by class. "Attack" names supplemental tests of `fpp-check`
+whose expected output the reference generated; none but the first reaches
+its site.
+
+| Site | Operation | Attack or argument |
+| --- | --- | --- |
+| `Connection.scala:223` | `top.portMap(name)` | **Reached**: an endpoint names a port of a topology used as an interface instance (through a template parameter) that the topology does not define. `r5b_portmap_*` in every tool. |
+| `Connection.scala:141`, `:150` | `pi.getDirection.get` | `getThisEndpoint` and `getOtherEndpoint` are called from `MatchedPortNumbering` only, with a port instance of a `match` specifier. `Component.constructPortMatching` (`Component.scala:504` to `:512`) requires a general port there, which has a direction. Attack: `r5b_site_topo_match_internal_port`. |
+| `Topology.scala:258`, `:271` | `pi.getDirection.get` | `assignPortNumber` and `getPortNumber` receive the port instance of an endpoint of a connection of the topology (`Topology.scala:351`, `:375`, `GeneralPortNumbering.scala:16` to `:37`) or a matched port (above). `Connection.fromAst` and `Topology.addPort` reject an internal port, the only kind without a direction. Attacks: `r5b_site_dir_internal_endpoint`, `_internal_from`, `_special_endpoint`, `_top_port_internal`. |
+| `CheckComponentInstanceDefs.scala:29` | `a.componentInstance.get` | Set to `Some(ci)` at `:21`, in the same `for`. |
+| `CheckComponentInstanceDefs.scala:39` | `a.componentInstance.get` | `specInitAnnotatedNode`: the grammar has an init specifier only as a member of a component instance definition, and the visitor reaches members through `:21`. |
+| `CheckTopologyInstances.scala:25` | `a.topology.get` | Set to `Some(Topology(...))` at `:21`, in the same function. |
+| `CheckTopologyInstances.scala:48`, `:59` | `a.topology.get` | `specTopPort` and `specInstance` are members of a topology definition only; the visitor reaches them from `:23`, after `:21`. |
+| `CheckTopologyDefs.scala:25`, `:33` | `a.partialTopologyMap(symbol)` | `CheckTopologyInstances` ran over the same translation units before (`CheckSemantics.scala:31`, `:32`) and enters every topology definition it visits, or the analysis ended with its error. `symbol` is the definition being visited or one that `getImportedTopologySymbols` returns, and a topology symbol is a definition of those translation units (a use of another kind is `invalid use` in `CheckUses`). Attacks: `r5b_site_topo_order_*` (the topology of an instance, an import or a template argument defined after its user), `r5b_site_defs_top_*`. |
+| `CheckTopologyDefs.scala:36` | `a.topology.get` | Set to `Some(...)` at `:33`, two lines above in the same `for`. |
+| `CheckTopologyDefs.scala:54`, `:61`, `:71` | `a.topology.get` | Connection graphs and telemetry packet sets are members of a topology definition only; the visitor reaches them from `:34`, after `:33`. |
+| `ResolveTopologyInstances.scala:14` | `a.topologyMap(ti._1)` | `ti` is a key of `directTopologies`. `CheckTopologyDefs.scala:26` to `:29` visits every symbol of `getImportedTopologySymbols`, which starts with those keys (`Topology.scala:54`), before it resolves this topology, and a visit ends with the symbol in the map or with an error. A cycle would recurse forever; `CheckUseDefCycles` reports it first (`r5b_site_defs_top_inst_cycle`, `_top_import_cycle`, `_top_import_self`). Attacks: `r5b_site_topo_order_instance_top_after`, `_order_import_and_instance`. |
+| `ResolveTopologyInstances.scala:22` | `a.componentInstanceMap(ci._1)` | `CheckComponentInstanceDefs` ran over all translation units before (`CheckSemantics.scala:28`) and enters every instance it visits or ends the analysis. A key of `directComponentInstances` is a component instance symbol (`Topology.addInstanceSymbol`). Attack: `r5b_site_topo_order_shared_instance` (the instance defined after two topologies that use it). |
+| `ResolvePartiallyNumbered.scala:69`, `:161` | `a.topologyMap(ts)` | `ts` ranges over `getImportedTopologySymbols`: visited before, as for `ResolveTopologyInstances.scala:14`. This includes the topology that a template argument stands for (`Topology.scala:55`). Attack: `r5b_site_topo_order_template_arg_top_after`. |
+| `ResolvePartiallyNumbered.scala:115` | `a.topologyMap(s)` | `s` is in `transitiveImportSet`, computed at `:68` to `:72` as the imported symbols and the transitive sets of their topologies, which were resolved before; by induction on the visit order each is in the map. Attacks: `r5b_site_topo_order_import_of_instance_user`, `_import_of_top_with_top_instance`. |
+| `MatchedPortNumbering.scala:170` | `icm2(ci)` | `checkForMissingConnections` (`:317`, before `assignNumbers` at `:318`) returns an error unless both maps have the same instances. Attacks: `r5b_site_match_one_side`, `_other_side`. |
+| `MatchedPortNumbering.scala:262` | `throw InternalError` | The endpoint is of a connection of the resolved topology. Local connections are replaced by their underlying endpoints (`ResolvePartiallyNumbered.scala:129`, `:130`), and `getUnderlyingEndpoint` returns only at a component instance (`Connection.scala:219`); imported connections are local connections of a topology resolved the same way; pattern connections are built with `fromComponentInstance`. Attacks: `r5b_site_topo_match_through_top_ports`, `_match_through_template_arg`, `_match_template_arg_top_twice`, `r5b_site_match_via_top_port`, `_top_both_ways`, `_unmatched_top`. |
+| `PatternResolver.scala:71` | `Result.expectRight` | After `filter(_.isRight)` in the same expression. Attack: `r5b_site_pattern_no_targets`. |
+| `PatternResolver.scala:144` | `ports.head` | In `case 1` of a match on `ports.size`. Attack: `r5b_site_pattern_two_ports`. |
+| `ResolveInterface.scala:11` | `a.interfaceMap(ii._1)` | `CheckInterfaceDefs.scala:26` to `:30` visits every key of `importMap` before `:33` calls this, and a visit ends with the symbol in the map or with an error; a cycle is reported by `CheckUseDefCycles`. Attacks: `r5b_site_defs_iface_import_cycle`, `_iface_import_self`. |
+
+Where fpp-rust carries on after an error for the editor, the same lookups
+can miss; `Analysis::skip` records it, and a compiler tool ends with an
+internal error if something was skipped and no error was reported
+(`tool::check_semantics`).
+
 ## The classes reached, by input
 
 | Scala site | First line after `Exception in thread "main" ` | Input | Tests |

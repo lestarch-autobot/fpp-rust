@@ -275,6 +275,8 @@ pub mod semantics {
 
     mod connection;
     pub use connection::*;
+    mod connection_set;
+    pub use connection_set::*;
 
     mod port_instance_identifier;
     pub use port_instance_identifier::*;

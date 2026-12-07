@@ -1,3 +1,4 @@
+use super::ConnectionSet;
 use crate::Analysis;
 use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{
@@ -58,9 +59,9 @@ pub struct Topology {
     /// recently added connection first.
     pub local_connection_map: IndexMap<String, VecDeque<Connection>>,
     /// The output connections going from each port
-    pub output_connection_map: BTreeMap<PortInstanceIdentifier, BTreeSet<Connection>>,
+    pub output_connection_map: BTreeMap<PortInstanceIdentifier, ConnectionSet>,
     /// The input connections going to each port
-    pub input_connection_map: BTreeMap<PortInstanceIdentifier, BTreeSet<Connection>>,
+    pub input_connection_map: BTreeMap<PortInstanceIdentifier, ConnectionSet>,
     /// The mapping between connections and from port numbers
     pub from_port_number_map: BTreeMap<Connection, i128>,
     /// The mapping between connections and to port numbers

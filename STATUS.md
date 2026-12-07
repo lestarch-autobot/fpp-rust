@@ -811,14 +811,30 @@ Open:
   | `comp_match` | 16000 | 71.2 s | 0.48 s, 177 MB | 3.1 s, 1.0 GB |
   | `iface_fan` | 16000 | 32.8 s | 0.31 s, 134 MB | 2.3 s, 721 MB |
   | `iface_chain` | 1000 | 65.7 s, 1.4 GB | 0.21 s, 142 MB | 6.5 s, 5.0 GB |
-  | `topo_import_chain` | 2000 | not measured | 17.2 s, 2.1 GB | 78 s, 3.1 to 3.5 GB |
-  | `topo_import_diamond_ok` | 2000 | not measured | 25.2 s, 1.4 GB | 63 to 70 s, 2.8 GB |
-  | `topo_import_diamond` (an error in the first import) | 2000 | 64.5 s, 6.9 GB | 0.16 s, 49 MB | 2.1 s, 338 MB |
+  | `topo_import_chain` | 2000 | not measured | 12.7 s, 1.1 GB | 80 s, 3.0 GB |
+  | `topo_import_diamond_ok` | 2000 | not measured | 25.4 s, 1.4 GB | 63 to 70 s, 2.8 GB |
+  | `topo_import_diamond` (an error in the first level, which ends the analysis in both tools; same output) | 2000 | 64.5 s, 6.9 GB | 0.08 s, 49 MB | 1.5 s, 341 MB |
   | `sm_choice_cycle` | 16000 | 197 s | 0.35 s, 132 MB | `StackOverflowError` from 2000 |
 
   Chains of imports (`iface_chain`, `topo_import_*`) stay quadratic in both
-  tools: each interface or topology holds what it imports transitively.
-  `fpp/tests/growth_rate.rs` asserts the growth of each shape (linear shapes
+  tools: each interface or topology holds what it imports transitively
+  (instances, connections, port numbers, unconnected ports). Time and peak
+  memory as n doubles:
+
+  | Shape | Tool | 500 | 1000 | 2000 | 4000 |
+  | --- | --- | --- | --- | --- | --- |
+  | `topo_import_chain` | fpp-rust | 0.9 s, 81 MB | 2.7 s, 281 MB | 12.7 s, 1.1 GB | 59 s, 4.1 GB |
+  | `topo_import_chain` | reference | 5.1 s, 1.5 GB | 17.9 s, 2.7 GB | 80 s, 3.0 GB | 355 s, 6.0 GB |
+  | `topo_import_diamond_ok` | fpp-rust | 1.6 s, 101 MB | 5.3 s, 360 MB | 25.4 s, 1.4 GB | 123 s, 5.4 GB |
+  | `topo_import_diamond_ok` | reference | 4.3 s, 1.2 GB | 14.4 s, 2.5 GB | 63 to 70 s, 2.8 GB | 280 s, 8.3 GB |
+
+  From 2000 to 4000 the time of fpp-rust grows by 4.7 and 4.8, that of the
+  reference by 4.4 and about 4.2: both quadratic, fpp-rust a little above
+  four as its data leaves the processor cache. Its memory grows by four per
+  doubling; that of the reference is bounded by the heap limit of the JVM
+  (a quarter of the 31 GB of the machine), where it collects more often.
+  `fpp/tests/growth_rate.rs` generates the shapes as `perf/pg.py` does, byte
+  for byte, and asserts the growth of each (linear shapes
   at four times the size, quadratic ones at twice the size) under an
   address space limit. A choice search that finds a cycle lists the arcs
   the reference lists, so its cost is the length of that message. A state

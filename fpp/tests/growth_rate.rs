@@ -5,15 +5,19 @@
 //!
 //! The first four shapes were quadratic (each port or import copied the
 //! component, the interface or the path of the search) and are linear now.
-//! The last three are quadratic in the reference as well: an interface or a
-//! topology holds its own copy of everything it imports.
+//! `topo_import_diamond` has an error in its first level, which ends the
+//! analysis. The other three are quadratic in the reference as well: an
+//! interface or a topology holds its own copy of everything it imports.
 #![cfg(target_os = "linux")]
 
 use std::fmt::Write;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-const PORT: &str = "port P\n";
+/// The definitions every shape of `perf/pg.py` starts with (`FW`). The
+/// generators below write what those of the review write, byte for byte.
+const PORT: &str =
+    "type FwSizeStoreType = U16\nconstant FW_FIXED_LENGTH_STRING_SIZE = 16\nport P(a: U32)\n";
 
 fn comp_ports(n: usize) -> String {
     let mut s = format!("{PORT}passive component C {{\n");
@@ -96,7 +100,27 @@ fn topo_import_chain(n: usize) -> String {
     s
 }
 
+/// Every level imports both topologies of the level below, which import the
+/// same topology twice: an error in the first level (`topo_import_diamond`)
 fn topo_import_diamond(n: usize) -> String {
+    let mut s = instances(n) + "topology T0 { instance i0 }\n";
+    for k in 1..n {
+        let (a, b) = if k == 1 {
+            ("T0".to_string(), "T0".to_string())
+        } else {
+            (format!("A{}", k - 1), format!("B{}", k - 1))
+        };
+        writeln!(
+            s,
+            "topology A{k} {{ import {a}\n import {b}\n instance i{k} }}\n\
+             topology B{k} {{ import {a}\n import {b} }}"
+        )
+        .unwrap();
+    }
+    s
+}
+
+fn topo_import_diamond_ok(n: usize) -> String {
     let mut s = instances(n)
         + "topology T0 { instance i0 }\ntopology A1 { import T0\n instance i1 }\n\
            topology B1 { import T0 }\n";
@@ -152,7 +176,7 @@ type Shape = (
 /// Linear shapes run at four times the size and may take 10 times as long (a
 /// quadratic one takes 16 times); quadratic shapes run at twice the size and
 /// may take 6.5 times as long (a cubic one takes 8 times).
-const SHAPES: [Shape; 7] = [
+const SHAPES: [Shape; 8] = [
     ("comp_ports", comp_ports, 4000, 4, 10.0, 1024, 0),
     ("comp_match", comp_match, 4000, 4, 10.0, 1024, 0),
     ("iface_fan", iface_fan, 4000, 4, 10.0, 1024, 0),
@@ -160,8 +184,17 @@ const SHAPES: [Shape; 7] = [
     ("iface_chain", iface_chain, 150, 2, 6.5, 1024, 0),
     ("topo_import_chain", topo_import_chain, 200, 2, 6.5, 1024, 0),
     (
-        "topo_import_diamond_ok",
+        "topo_import_diamond",
         topo_import_diamond,
+        2000,
+        4,
+        10.0,
+        1024,
+        1,
+    ),
+    (
+        "topo_import_diamond_ok",
+        topo_import_diamond_ok,
         150,
         2,
         6.5,
@@ -192,4 +225,22 @@ fn the_shapes_of_the_fifth_review_grow_no_faster_than_stated() {
             n * factor
         );
     }
+}
+
+/// The generators write what `perf/pg.py` of the review writes (checked
+/// against its output when they were written); this pins them.
+#[test]
+fn the_generators_are_those_of_the_review() {
+    assert_eq!(
+        topo_import_diamond(3),
+        format!(
+            "{PORT}passive component C {{ sync input port i: P\n output port o: P }}\n\
+             instance i0: C base id 0\ninstance i1: C base id 16\ninstance i2: C base id 32\n\
+             topology T0 {{ instance i0 }}\n\
+             topology A1 {{ import T0\n import T0\n instance i1 }}\n\
+             topology B1 {{ import T0\n import T0 }}\n\
+             topology A2 {{ import A1\n import B1\n instance i2 }}\n\
+             topology B2 {{ import A1\n import B1 }}\n"
+        )
+    );
 }
