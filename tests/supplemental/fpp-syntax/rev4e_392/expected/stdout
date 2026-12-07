@@ -1,0 +1,31 @@
+def constant
+  ident a
+  expr dot
+    expr struct
+      struct member
+        ident x
+        literal int 1
+    ident y
+def constant
+  ident b
+  expr array subscript
+    expr array
+      literal int 1
+      literal int 2
+    literal int 5
+def constant
+  ident c
+  expr array subscript
+    expr array
+      literal int 1
+      literal int 2
+    expr unop
+      unop -
+      literal int 1
+def constant
+  ident d
+  expr array subscript
+    expr array
+      literal int 1
+      literal int 2
+    literal float 1.5

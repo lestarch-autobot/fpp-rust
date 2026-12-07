@@ -1,0 +1,6 @@
+def struct
+  ident S
+  struct type member
+    ident x
+    array size literal int 0
+    type name U32

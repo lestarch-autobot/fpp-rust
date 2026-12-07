@@ -1,0 +1,11 @@
+def constant
+  ident a
+  literal string x
+                 y
+                  z"""q
+def constant
+  ident b
+  literal string 
+def constant
+  ident c
+  literal string a

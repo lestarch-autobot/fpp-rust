@@ -1,0 +1,10 @@
+def array
+  ident A
+  size literal int 4294967296
+  type name U32
+def array
+  ident B
+  size literal int 256
+  type name U8
+  default literal int 0
+  format {x}

@@ -1,0 +1,10 @@
+name: bad yaml
+on: workflow_dispatch
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    needs: [nonexistent]
+    steps:
+      - run: echo ${{ matrix.nope }}
+      - uses: actions/checkout@v4
+        with: { bogus_input: 1 }

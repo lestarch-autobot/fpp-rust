@@ -1,0 +1,9 @@
+fpp-locate-uses
+[ local path prefix ]/dup_member.fpp:1.23
+constant a = { x = 1, x = 2 }
+                      ^
+error: duplicate struct member x
+previous member is here:
+[ local path prefix ]/dup_member.fpp:1.16
+constant a = { x = 1, x = 2 }
+               ^

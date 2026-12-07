@@ -1,0 +1,9 @@
+fpp-filenames
+[ local path prefix ]/ok_pkt.fpp:15.5
+    enum ProcType: U8 {
+    ^
+error: redefinition of symbol ProcType
+previous definition is here:
+[ local path prefix ]/ok_dp.fpp:15.5
+    enum ProcType: U8 {
+    ^

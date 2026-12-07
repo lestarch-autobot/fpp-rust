@@ -1,0 +1,5 @@
+def constant
+  ident a
+  expr array
+    literal int 1
+    literal string x

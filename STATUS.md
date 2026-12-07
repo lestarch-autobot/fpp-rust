@@ -367,6 +367,30 @@ Notes on the numbers:
   panic sites of `fpp_dict_writer` and `fpp_layout_writer` are at the places
   where the reference throws `InternalError`; no input reaches them.
 
+## Open items
+
+What is not done or not verified, by unit. The sections below describe the
+state; what changed and when is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+### F Prime integration (unit E)
+
+- **No F Prime build on macOS x86-64**: the wheel is built, installed and
+  run there, nothing more.
+- **Unit-test builds are compared with the reference on Linux x86-64 only**;
+  Linux aarch64 and macOS arm64 compare the framework and Ref builds.
+- **No wheel for Windows, for musl, or for glibc older than 2.28, and no
+  universal macOS wheel.** The source distribution installs where cargo is.
+- **Benchmarks are from one Linux x86-64 machine** (and the machine of the
+  external review): no macOS or aarch64 numbers.
+- **F Prime `devel` needs `scripts/fprime/patches` for a build inside its
+  repository** (`-Wshadow -Werror`), as with the reference tools at
+  `55fe3cc`; see the deviation below.
+- **Not run in CI:** FppTest with direct port calls (by hand), the
+  cross-compilation and embedded-platform jobs of F Prime, its RHEL 8
+  build, the fprime-community reference projects, `fprime-bootstrap`.
+- **fpp-rust aborts (status 134 or 139) when memory runs out** on user
+  input; see "Deep nesting".
+
 ## F Prime builds (unit E)
 
 Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
@@ -407,6 +431,21 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   F Prime `devel` needs the patch. The patch renames the argument `Opcode`
   of seven events of `Svc/CmdDispatcher` to `opCode`, which is visible in
   the dictionary (the argument names that a ground system shows).
+- **Deviation: `--help` of the wheel names the release, not the commit.**
+  The version is the first line of `--help` (the tools have no `--version`
+  option). A plain `cargo build` prints the version of the reference,
+  `v4.0.0a2-9-g55fe3cc69`, as a native build of nasa/fpp `55fe3cc` does. The
+  wheel is built with `FPP_VERSION=v4.0.0a2`, because F Prime accepts no
+  other: so the wheel's output differs from that of a native build of
+  `55fe3cc` in this one line (65 of 216 command lines of the fourth external
+  review, for no other reason) and is identical to that of the nasa/fpp
+  4.0.0a2 package. Not byte-identical to the pinned reference, on purpose.
+- **Deviation: pip cannot tell the wheel from the nasa/fpp package.** Same
+  name, same version: `pip install <wheel>` over the nasa/fpp package does
+  nothing and says nothing. `scripts/fprime/check-implementation.sh` tells
+  which one an environment builds with, `scripts/fprime/build.sh` fails on
+  the wrong one when `FPRIME_FPP_IMPLEMENTATION` is set, and CI checks both
+  directions (docs/FPRIME.md, "Reinstalling").
 - **Package shape** (docs/FPRIME.md, "What the package is"): the wheel has
   the executables of the nasa/fpp package (`fpp-to-json` included: it prints
   the migration message of the nasa/fpp launcher and exits with 215), a
@@ -420,8 +459,8 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   generated-file comparison on three platforms; framework, Ref and FppTest
   unit tests on Linux x86-64, compared with the reference there; a
   project outside the F Prime repository, in a directory with a space in its
-  name and without the model patch (Linux x86-64); weekly, the Ref
-  integration tests with the GDS. Run by hand only (Linux x86-64): FppTest
+  name and without the model patch (Linux x86-64); on every push to
+  `main` and weekly, the Ref integration tests with the GDS. Run by hand only (Linux x86-64): FppTest
   with direct port calls. Not run: the
   cross-compilation and embedded-platform jobs, the RHEL 8 build (the wheel
   is installed and run on glibc 2.28, AlmaLinux 8, without an F Prime

@@ -1,0 +1,5 @@
+fpp-locate-uses
+[ local path prefix ]/strplus.fpp:1.18
+constant a = "x" + 1
+                 ^
+error: cannot compute common type of string and Integer

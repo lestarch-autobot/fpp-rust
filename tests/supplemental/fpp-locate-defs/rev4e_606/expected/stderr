@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/unicode_ident.fpp:1.10
+constant é = 1
+         ^
+error: invalid token: unicode value 233, hex 0xe9

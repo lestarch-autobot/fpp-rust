@@ -1,0 +1,11 @@
+def module
+  ident M
+  def module
+    ident N
+    def constant
+      ident a
+      expr dot
+        expr dot
+          ident M
+          ident N
+        ident a

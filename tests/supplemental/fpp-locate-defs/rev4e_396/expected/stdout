@@ -1,0 +1,4 @@
+locate constant .a at "member_idx.fpp"
+locate constant .b at "member_idx.fpp"
+locate constant .c at "member_idx.fpp"
+locate constant .d at "member_idx.fpp"

@@ -24,6 +24,10 @@
 #                         tool set builds at the same absolute path)
 #   FPRIME_CHECK=1        after a unit-test build, run its tests
 #                         (`fprime-util check --all`)
+#   FPRIME_FPP_IMPLEMENTATION=fpp-rust|nasa
+#                         fail before building unless the installed
+#                         fprime-fpp is that one (check-implementation.sh):
+#                         pip does not replace one with the other
 #
 # The generated files of build <b> are copied to <output-dir>/<b>; the log is
 # <output-dir>/<b>.log. Every run of an FPP tool by the build is recorded in
@@ -40,6 +44,11 @@ out=$(cd "$2" && pwd)
 shift 2
 builds=${*:-framework ref framework-ut ref-ut fpptest-ut}
 jobs=${FPRIME_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN)}
+
+if test -n "${FPRIME_FPP_IMPLEMENTATION:-}"
+then
+  "$(dirname "$0")/check-implementation.sh" "$FPRIME_FPP_IMPLEMENTATION" > /dev/null
+fi
 
 tools="fpp fpp-check fpp-depend fpp-filenames fpp-from-xml fpp-locate-defs
   fpp-locate-uses fpp-syntax fpp-to-cpp fpp-to-dict fpp-to-fpp fpp-to-layout"

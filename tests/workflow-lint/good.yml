@@ -1,0 +1,11 @@
+name: good
+on: workflow_dispatch
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$HOME"
+      - shell: python
+        run: |
+          import os
+          print(os.getcwd())

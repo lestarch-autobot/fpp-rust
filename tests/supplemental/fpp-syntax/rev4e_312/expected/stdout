@@ -1,0 +1,25 @@
+def array
+  ident A
+  size literal int 3
+  type name F32
+  format {.3f} {{}} %
+def array
+  ident B
+  size literal int 2
+  type name U8
+  format {c}
+def array
+  ident C
+  size literal int 2
+  type name string
+    size literal int 0
+def array
+  ident D
+  size literal int 2
+  type name string
+    size literal int 4294967296
+def array
+  ident E
+  size literal int 2
+  type name U8
+  format {} {}

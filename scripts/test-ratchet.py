@@ -142,6 +142,32 @@ def rename_and_change_expected_output():
     rename((TEST_ID, NEW_ID))
 
 
+DEVIATION = "adv_unterminated_ml_fpp"
+DEVIATION_ID = f"{ratchet.SUPPLEMENTAL}{TOOL}/{DEVIATION}"
+DEVIATION_DELETED = "tests that are JVM stack-trace deviations at HEAD were deleted"
+
+
+def unlist_deviation():
+    kept = [line for line in ratchet.DEVIATIONS.read_text().splitlines() if line != DEVIATION_ID]
+    ratchet.DEVIATIONS.write_text("\n".join(kept) + "\n")
+
+
+def delete_deviation():
+    """Delete a test that differs only in the frames of a JVM stack trace: it
+    is no pass, but it checks everything else."""
+    shutil.rmtree(DIRECTORY.with_name(DEVIATION))
+    unlist_deviation()
+
+
+def list_deviation_as_known_failure():
+    """Break such a test and move it to the known failures."""
+    with (DIRECTORY.with_name(DEVIATION) / "expected" / "stdout").open("a") as stdout:
+        stdout.write("not the output of the tool\n")
+    unlist_deviation()
+    with ratchet.KNOWN_FAILURES.open("a") as known:
+        known.write(DEVIATION_ID + "\n")
+
+
 MUTATIONS = [
     ("a passing test fails", break_expected_output,
      "REGRESSIONS: tests fail that are not known failures"),
@@ -165,6 +191,9 @@ MUTATIONS = [
     ("a passing test is renamed and its input changed", rename_and_change_input, UNCHANGED),
     ("a passing test is renamed and its expected output changed",
      rename_and_change_expected_output, UNCHANGED),
+    ("a JVM stack-trace deviation is deleted", delete_deviation, DEVIATION_DELETED),
+    ("a JVM stack-trace deviation is broken and listed as a known failure",
+     list_deviation_as_known_failure, DEVIATION_DELETED),
 ]
 
 
@@ -225,14 +254,28 @@ def check_frame_rule():
     return failures
 
 
+def check_unreadable_pin():
+    """A base that pins a nasa/fpp commit which the reference checkout does
+    not have: the vacuous tests of that base cannot be measured, and the run
+    must end saying so. Returns the number of failures (0 or 1)."""
+    try:
+        vacuous.measure_reference_at("0" * 40)
+        said = False
+    except SystemExit as stop:
+        said = "does not have the commit" in str(stop.code)
+    print(f"{'PASSED' if said else 'FAILED'} a base whose reference pin cannot be read ends the run")
+    return 0 if said else 1
+
+
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
-    frame_rule_failures = check_frame_rule()
+    frame_rule_failures = check_frame_rule() + check_unreadable_pin()
     status, output = conformance()
     if status != 0:
         sys.exit(f"error: the run without a mutation fails:\n{output}")
-    # What the mutations change: two tests and two lists
-    changed = [DIRECTORY, DIRECTORY.with_name(OTHER), ratchet.KNOWN_FAILURES, ratchet.RENAMES]
+    # What the mutations change: three tests and three lists
+    changed = [DIRECTORY, DIRECTORY.with_name(OTHER), DIRECTORY.with_name(DEVIATION),
+               ratchet.KNOWN_FAILURES, ratchet.RENAMES, ratchet.DEVIATIONS]
     saved = SCRATCH / "saved"
     selected = run_one_supplemental_test()
     print(f"{'PASSED' if selected else 'FAILED'} supplemental.py runs one selected test")
@@ -253,7 +296,8 @@ def main():
                 shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
             for path in changed:
                 copy(saved / path.name, path)
-        test = REFERENCE_TEST if mutate is list_reference_test else TEST_ID
+        test = (REFERENCE_TEST if mutate is list_reference_test
+                else DEVIATION_ID if message == DEVIATION_DELETED else TEST_ID)
         caught = status != 0 and message in output and test in output
         print(f"{'PASSED' if caught else 'FAILED'} {name}")
         if not caught:

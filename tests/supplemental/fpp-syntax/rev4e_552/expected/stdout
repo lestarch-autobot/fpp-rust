@@ -1,0 +1,21 @@
+def struct
+  ident S
+  struct type member
+    ident x
+    type name U32
+  struct type member
+    ident y
+    type name string
+      size literal int 5
+  struct type member
+    ident z
+    array size literal int 3
+    type name F64
+    format {e}
+  expr struct
+    struct member
+      ident x
+      literal int 1
+    struct member
+      ident q
+      literal int 2

@@ -94,6 +94,8 @@ supplemental/fpp-check/r6_anon_struct_enum_missing_c14
 supplemental/fpp-check/r6_anon_struct_enum_missing_c3
 supplemental/fpp-check/r6_anon_struct_enum_missing_c4
 supplemental/fpp-check/r6_anon_struct_enum_missing_c7
+supplemental/fpp-check/rev4e_393
+supplemental/fpp-check/rev4e_400
 supplemental/fpp-check/rev6s_anon_b1
 supplemental/fpp-check/rev6s_anon_b2
 supplemental/fpp-check/rev6s_anon_b4
@@ -540,6 +542,7 @@ supplemental/fpp-locate-uses/r4_f3_mod_as_time
 supplemental/fpp-locate-uses/r4_f3_mod_as_tlm
 supplemental/fpp-locate-uses/r4_mod_as_cmd
 supplemental/fpp-locate-uses/r4_mod_as_time
+supplemental/fpp-locate-uses/rev4e_399
 supplemental/fpp-syntax/review_a_cont_eof
 supplemental/fpp-syntax/unterminated_multiline_string
 supplemental/fpp-to-cpp/c1r_pn_30
@@ -566,6 +569,7 @@ supplemental/fpp-to-cpp/r4_f3_mod_as_tlm
 supplemental/fpp-to-cpp/r4_mod_as_cmd
 supplemental/fpp-to-cpp/r4_mod_as_time
 supplemental/fpp-to-cpp/r6_anon_struct_enum_missing_c7
+supplemental/fpp-to-cpp/rev4e_398
 supplemental/fpp-to-cpp/rev6s_anon_b1
 supplemental/fpp-to-cpp/rev6s_anon_b2
 supplemental/fpp-to-cpp/rev6s_anon_b4
@@ -639,6 +643,7 @@ supplemental/fpp-to-layout/r4_lay_del_symlink_abs_outside_kept
 supplemental/fpp-to-layout/r4_lay_name_long_top
 supplemental/fpp-to-layout/r4_mod_as_cmd
 supplemental/fpp-to-layout/r4_mod_as_time
+supplemental/fpp-to-layout/rev4e_ok_084
 supplemental/fpp-to-layout/rev6s_anon_b1
 supplemental/fpp-to-layout/rev6s_anon_b2
 supplemental/fpp-to-layout/rev6s_anon_b4

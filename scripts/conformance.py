@@ -156,6 +156,9 @@ def check(results, deviations, stale, known_vacuous, args):
         required = selected(required, args.tool)
         report(f"tests that pass at {base} were deleted or made known failures",
                required - (results.keys() - failing) - stale)
+        report(f"tests that are JVM stack-trace deviations at {base} were deleted or made "
+               "known failures",
+               selected(ratchet.deviations_at(base), args.tool) - (results.keys() - failing))
         added = sorted(known - ratchet.known_failures_at(base))
         NEW_KNOWN_FAILURES.parent.mkdir(parents=True, exist_ok=True)
         NEW_KNOWN_FAILURES.write_text("".join(test + "\n" for test in added))

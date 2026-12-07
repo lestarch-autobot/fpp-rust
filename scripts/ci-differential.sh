@@ -34,6 +34,11 @@ cli)
     python3 -m pip install -q pyflakes==3.2.0
     SHELLCHECK_OPTS='-S warning' target/actionlint/actionlint \
         -ignore 'label "macos-15-intel" is unknown'
+    # The lint itself: it rejects planted workflows, with shellcheck and
+    # pyflakes at work (actionlint skips their checks when they are missing)
+    scripts/test-workflow-lint.sh target/actionlint/actionlint
+    # The Python scripts of the repository: undefined names, unused imports
+    python3 -m pyflakes scripts
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;

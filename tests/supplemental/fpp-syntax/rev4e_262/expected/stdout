@@ -1,0 +1,8 @@
+def enum
+  ident E
+  type name U8
+  def enum constant
+    ident A
+    literal int 255
+  def enum constant
+    ident B

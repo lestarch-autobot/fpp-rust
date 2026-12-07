@@ -1,0 +1,6 @@
+fpp-locate-uses
+[ local path prefix ]/array0.fpp:1.12
+array A = [0] U32
+           ^
+error: invalid array size 0
+note: size must be greater than zero

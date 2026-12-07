@@ -46,7 +46,7 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | `manifest.txt` | every test of the reference suites | a test that reports no result (its suite died) has failed; regenerated from a run of the reference tools, which must pass all of them |
 | `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch, nor turn it into a vacuous pass |
 | `renamed-tests.txt` | `old-id new-id` of every renamed test | the new id must pass where the base branch required the old one, and the new test must be the old one, file for file |
-| `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list) |
+| `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list); a PR may not delete a test that is listed on the base branch nor make it a known failure: it must still exist, listed or passing |
 
 - **A PR that adds passing tests edits no file in `conformance/`**, so such
   PRs do not conflict with each other. (The earlier list of passing tests
@@ -236,7 +236,11 @@ that prints the same).
 [scripts/README.md](scripts/README.md) is the index of the scripts. CI runs
 `actionlint` on every workflow file: a workflow that GitHub cannot parse
 never runs and reports nothing. It also runs `shellcheck` (warnings and
-errors) and `pyflakes` on the scripts in the workflows. Check a new workflow
+errors) and `pyflakes` on the scripts in the workflows, and `python3 -m
+pyflakes scripts` on the Python scripts. `actionlint` leaves out the checks
+of a tool that is not installed, without a word, so
+`scripts/test-workflow-lint.sh` requires both tools and requires the lint to
+reject the planted workflows of `tests/workflow-lint`. Check a new workflow
 with `SHELLCHECK_OPTS='-S warning' actionlint` before pushing.
 
 ## Conventions

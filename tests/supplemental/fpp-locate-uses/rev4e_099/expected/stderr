@@ -1,0 +1,5 @@
+fpp-locate-uses
+[ local path prefix ]/bool_plus.fpp:1.19
+constant a = true + 1
+                  ^
+error: cannot compute common type of bool and Integer

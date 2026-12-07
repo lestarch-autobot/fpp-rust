@@ -1,0 +1,1 @@
+-d out -i comp_edge.fpp,dp.fpp sm.fpp

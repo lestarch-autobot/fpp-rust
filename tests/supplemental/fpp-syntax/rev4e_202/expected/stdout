@@ -1,0 +1,9 @@
+def constant
+  ident a
+  expr struct
+    struct member
+      ident x
+      literal int 1
+    struct member
+      ident x
+      literal int 2

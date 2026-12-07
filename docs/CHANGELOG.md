@@ -1,0 +1,23 @@
+# Changelog
+
+What changed, by unit, newest first. [STATUS.md](../STATUS.md) describes the
+present state and lists the open items; history goes here, so that an open
+item is not buried in it.
+
+## F Prime integration, packaging, benchmarks, conformance ratchet (unit E)
+
+| Pull request | What it did |
+| --- | --- |
+| fourth external review | Ratchet: a test that is a JVM stack-trace deviation on the base branch can no longer be deleted or made a known failure. `python3 -m pyflakes scripts` and a self-test of the workflow lint in CI. `scripts/fprime/check-implementation.sh` tells the wheel from the nasa/fpp package; the F Prime builds of CI require the right one. `fpp_core` hands out its context without `unsafe`, and a run inside a run no longer panics. Integration tests with the GDS on every push to `main`. Benchmarks against the native binary of the nasa/fpp 4.0.0a2 package as well. This file; open items first in `STATUS.md`. |
+| #111 | The F Prime comparison leaves out `DartConfiguration.tcl`, which names the host. |
+| #109 (third external review) | Vacuity of reference tests measured against the old pin when the pin moves; new known failures shown in the CI summary; shellcheck and pyflakes on in the workflow lint; `scripts/README.md` as a checked index. Benchmarks against a native image of `55fe3cc`. One executable with launchers, a source distribution, `fprime_fpp.IMPLEMENTATION` and `FPP_COMMIT`. A project outside the F Prime repository built in CI; weekly integration tests with the GDS. The model patch is needed only under `-Wshadow -Werror`. |
+| #96 (second external review) | The ratchet rejects a real pass that turns vacuous; the base commit defaults to the merge base. Unit-test builds compared in CI on Linux x86-64. The wheel compiles in `target/wheel`. `bench.py --replay` and alternating end-to-end runs. |
+| #91 | The ratchet is `conformance/known-failures.txt`; passing tests are not listed, so pull requests that add tests do not conflict. |
+| #80 (first external review) | `fpp-to-json` stub, `python -m fprime_fpp`, licence files; F Prime unit tests in CI; `compare.sh` fails on empty builds and compares permissions; reproducible wheel; shellcheck in CI. |
+| #76 | Generated files compared with the reference on Linux aarch64 and macOS arm64; the macOS x86-64 wheel installed and run; the wheel reports `4.0.0a2`, which F Prime accepts without a warning. |
+| #75 | The pass matrix is derived by every run, not checked in. |
+| #61 | Supplemental test for names that shadow the named enumerations of component base classes. |
+| #55 | The `fprime-fpp` wheel, the F Prime build and comparison scripts, the F Prime workflow, the benchmarks. |
+
+Workflow runs made by hand after a merge, for jobs that pull requests do not
+run, are linked in `STATUS.md` ("F Prime builds").

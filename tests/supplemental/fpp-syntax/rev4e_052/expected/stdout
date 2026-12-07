@@ -1,0 +1,6 @@
+def array
+  ident A
+  size expr unop
+         unop -
+         literal int 1
+  type name U32

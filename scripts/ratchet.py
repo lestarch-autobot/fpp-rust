@@ -85,6 +85,23 @@ def must_pass_at(git_ref):
     have now (`renames`). None if the commit has no list of known failures (it
     predates the list). A commit that cannot be read ends the run: an
     unreadable base must not pass as one that requires nothing."""
+    tests = tests_at(git_ref)
+    return None if tests is None else tests[0]
+
+
+def deviations_at(git_ref):
+    """The tests that are JVM stack-trace deviations at the commit `git_ref`,
+    under the ids they have now: they are not passes, but they check the
+    status, the standard output, the written files and the exception, so they
+    must still exist as deviations or as passes. Empty if the commit has no
+    list of known failures."""
+    tests = tests_at(git_ref)
+    return set() if tests is None else tests[1]
+
+
+def tests_at(git_ref):
+    """(the tests that pass, the JVM stack-trace deviations) at the commit
+    `git_ref`, as `must_pass_at` and `deviations_at` describe them."""
     def show(path):
         shown = git("show", f"{git_ref}:{path.relative_to(ROOT).as_posix()}")
         return set(content_lines(shown.stdout)) if shown.returncode == 0 else None
@@ -101,9 +118,12 @@ def must_pass_at(git_ref):
                       for line in files.stdout.split("\0"))
         if len(parts) > 2
     }
-    required = ((show(MANIFEST) or set()) | supplemental) - known - (show(DEVIATIONS) or set())
+    tests = (show(MANIFEST) or set()) | supplemental
+    # A listed deviation that is no test of the commit requires nothing
+    deviations = ((show(DEVIATIONS) or set()) & tests) - known
     moved = check_renames(git_ref, supplemental)
-    return {moved.get(test, test) for test in required}
+    return ({moved.get(test, test) for test in tests - known - deviations},
+            {moved.get(test, test) for test in deviations})
 
 
 def renames():

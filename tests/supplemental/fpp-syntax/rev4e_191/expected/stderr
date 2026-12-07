@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/dp.fpp:1.28
+module Fw { port DpRequest port DpResponse port DpSend port DpGet port Time(ref t: U32) }
+                           ^
+error: } expected

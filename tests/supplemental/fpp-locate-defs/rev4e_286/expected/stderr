@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/escaped.fpp:2.10
+constant $ = 2
+         ^
+error: invalid token: invalid usage of '$', expected identifier

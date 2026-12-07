@@ -1,0 +1,7 @@
+def array
+  ident A
+  size literal int 3
+  type name U32
+  default expr array
+            literal int 1
+            literal int 2

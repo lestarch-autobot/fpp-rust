@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/cycle_mod.fpp:2.30
+module M { constant b = N.c  module N { constant c = a } }
+                             ^
+error: } expected

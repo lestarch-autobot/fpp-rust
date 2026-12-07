@@ -1,0 +1,3 @@
+locate type .T at "alias_cycle.fpp"
+locate type .U at "alias_cycle.fpp"
+locate type .V at "alias_cycle.fpp"

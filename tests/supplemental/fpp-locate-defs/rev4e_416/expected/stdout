@@ -1,0 +1,3 @@
+locate constant .a at "multiline.fpp"
+locate constant .b at "multiline.fpp"
+locate constant .c at "multiline.fpp"

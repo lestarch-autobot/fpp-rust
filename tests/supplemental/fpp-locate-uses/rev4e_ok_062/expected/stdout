@@ -1,0 +1,4 @@
+locate port P at "ok_comp.fpp"
+locate template T at "ok_sm.fpp"
+locate type M.E at "ok_sm.fpp"
+locate type M.SM.State at "ok_sm.fpp"

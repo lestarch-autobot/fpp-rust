@@ -1,0 +1,9 @@
+def enum
+  ident E
+  def enum constant
+    ident A
+    literal int 1
+  def enum constant
+    ident B
+    literal int 2
+  default ident C

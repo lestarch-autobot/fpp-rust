@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/bigint.fpp:5.14
+constant e = 0x
+             ^
+error: invalid token: invalid literal number

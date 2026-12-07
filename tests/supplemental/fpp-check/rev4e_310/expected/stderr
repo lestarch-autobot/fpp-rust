@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/floats.fpp:7.14
+constant g = 1e
+             ^
+error: invalid token: Invalid literal number

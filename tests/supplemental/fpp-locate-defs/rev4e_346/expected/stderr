@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/loc.fpp:8.8
+locate topology T at "t.fpp"
+       ^
+error: dictionary specifier or location kind expected

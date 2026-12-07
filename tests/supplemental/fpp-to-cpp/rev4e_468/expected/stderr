@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/semis.fpp:1.16
+constant a = 1;;constant b = 2;
+               ^
+error: unexpected token
