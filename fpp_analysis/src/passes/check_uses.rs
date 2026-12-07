@@ -80,7 +80,9 @@ impl<'ast> CheckUses<'ast> {
             ExprKind::Ident { value, is_absolute } => {
                 self.visit_expr_ident(a, e, value, *is_absolute)
             }
-            ExprKind::Dot { e: qualifier, id } => self.visit_expr_dot(a, e, qualifier, id)?,
+            ExprKind::Dot { e: qualifier, id } => {
+                fpp_core::stack::grow(|| self.visit_expr_dot(a, e, qualifier, id))?
+            }
             _ => e.visit(a, self)?,
         }
 

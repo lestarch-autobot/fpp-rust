@@ -1068,18 +1068,27 @@ largest depth accepted):
   instead of `;`, the reference takes time exponential in the depth (the
   native image needs 2.4 s for 10 levels and more than a minute for 13);
   fpp-rust takes milliseconds.
-- **Cost that is not linear.** The analysis of nested modules keeps the
-  qualified name of each, so its memory grows with the square of the depth:
-  `fpp-check` uses 316 MB for 3,000 nested modules (native image: 121 MB)
-  and 11 GB for 20,000. Nested arrays and structs are linear: a value that
-  has its type already is shared, not converted again, as in the reference
-  (`fpp-check` on 3,000 nested structs used 2 GB and now uses 30 MB).
-- **Limited address space** (`ulimit -v`). The thread of a tool has a 64 MiB
+- **Cost.** The memory of the analysis is linear in the depth: `fpp-check`
+  on 3,000 nested modules uses 78 MB (native image: 125 MB; it used 316 MB
+  while each level kept a copy of the list of enclosing names) and 395 MB on
+  20,000 (the jar with `-Xss1g`: 1.1 GB; the native image overflows its
+  stack). Its time grows with the square of the depth, as in the reference:
+  19 s for 20,000 (the jar: 119 s). Nested arrays and structs are linear: a
+  value that has its type already is shared, not converted again, as in the
+  reference (`fpp-check` on 3,000 nested structs used 2 GB and now uses
+  30 MB).
+- **Limited address space** (`ulimit -v`). The thread of a tool has a 1 GiB
   stack, or a sixteenth of a limited address space (at least 2 MiB); the
   rest is taken when it is used. With 300 MB of address space the tools
-  accept 8,190 nested parentheses or structs and 3,000 nested modules; the
-  native image of the reference does not start with 2 GB. Where memory runs
-  out the tool fails; it does not misreport the input.
+  accept 8,190 nested parentheses or structs and 3,000 nested modules; with
+  150 MB, 8,190 nested parentheses, while 3,000 nested modules run out
+  of memory: `fpp-syntax` reports an internal error (no stack to grow into)
+  and `fpp-check` aborts (`memory allocation failed`). The
+  reference does not run at all under such a limit: the native image fails
+  with `Failed to create the main Isolate` for any input with 16 GB of
+  address space or less (it starts with 40 GB), and the JVM with `Could not
+  reserve enough space for code cache` at 300 MB. Where memory runs out the
+  tool fails; it does not misreport the input.
 - **Chains of operators** are not nesting, and the parser does not limit them.
   On a chain of 200,000 `+` the native image accepts `fpp-syntax` and
   overflows its stack in `fpp-syntax -a`, `fpp-to-fpp` and `fpp-check`;
@@ -1092,7 +1101,20 @@ largest depth accepted):
 - `fpp-check` on a chain of 20,000 members used 11 GB, because the names of all
   prefixes were alive at once; it now uses 39 MB. It still takes 8 s, since a
   use that does not resolve is looked up once per prefix, as in the reference.
-- A sum of 300,000 terms passes `fpp-check` in 2 s.
+- A sum of 300,000 terms passes `fpp-check` in 2 s. `fpp-to-fpp` writes it in
+  0.7 s (it took 78 s while each `+` copied the line written so far; the jar
+  with `-Xss1g` takes 52 s and 6 GB, the native image overflows its stack).
+- **Review inputs not in the corpus.** 22 lexer inputs of the third review
+  are in no test: `str_20`, `str_22` to `str_28`, `streof_20`, `streof_22`,
+  `streof_23`, `streof_25` to `streof_28`, `strok_20`, `strok_22`, `strok_23`
+  and `strok_25` to `strok_28`. Each has a multi-line string that the input
+  ends in, on which the reference takes 8 s and 4.3 GB before it dies with
+  `java.lang.NegativeArraySizeException: -2147483648`. Run one at a time,
+  fpp-rust matches all 22 under the rule for stack traces; run in parallel,
+  as the live comparison of the corpus does, the kernel kills some of the
+  reference processes for lack of memory (9 of 16 on a 32 GB machine).
+  `fpp-syntax/unterminated_multiline_string` is the shipped test of that
+  crash.
 
 Inputs of the re-review of the F Prime integration (unit E), which are not
 shipped as tests because the expected output would be a JVM stack trace that

@@ -378,7 +378,7 @@ Nesting is not limited, as in the reference. A production that can contain
 itself, and each walk over the tree (`fpp_ast::visit`, the writers, the
 formatter), goes one level deeper through `fpp_core::stack::grow`, which
 takes more stack when little is left; the tools run on a thread with a
-64 MiB stack (`fpp::main`; less where the address space is limited) for the
+1 GiB stack (`fpp::main`; less where the address space is limited) for the
 code that cannot, such as dropping a deep tree.
 
 ## Errors and locations

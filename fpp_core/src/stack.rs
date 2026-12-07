@@ -8,10 +8,11 @@
 use std::sync::Mutex;
 
 /// The stack of the thread that [`with_large_stack`] starts, where address
-/// space is not limited. The pages are only committed when they are used.
-/// The recursions over the input take more with [`grow`]; this much is for
-/// the code that cannot, such as dropping a deep tree.
-const STACK_BYTES: usize = 1 << 26;
+/// space is not limited. The pages are only committed when they are used, so
+/// the size costs address space and no memory. The recursions over nested
+/// input take more with [`grow`]; this much is for the code that does not,
+/// such as dropping a deep tree or walking a long chain of operators.
+const STACK_BYTES: usize = 1 << 30;
 
 /// The smallest stack of that thread
 const MIN_STACK_BYTES: usize = 1 << 21;

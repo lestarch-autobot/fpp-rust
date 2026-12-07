@@ -87,8 +87,7 @@ def main():
         if not trace.startswith(JVM_TRACE) or JVM_FRAME not in trace:
             return False
         message = trace.split(b"\n")[0][len(JVM_TRACE):]
-        reported = rust_stderr == JVM_TRACE + message + b"\n" \
-            or rust_stderr.endswith(b"error: " + message + b"\n")
+        reported = rust_stderr == JVM_TRACE + message + b"\n"
         return (status, stdout) == (rust_status, rust_stdout) and reported
 
     differing = crashes = 0

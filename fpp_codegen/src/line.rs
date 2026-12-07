@@ -117,11 +117,19 @@ impl Line {
             out.push(last);
             return out;
         };
+        let mut rest = rest.peekable();
+        // The size is taken only where a line follows: a long chain of joins
+        // then appends to one line without measuring it at each step
         let indent = match mode {
-            IndentMode::Indent => last.size().saturating_add(utf16_length(sep)),
-            IndentMode::NoIndent => 0,
+            IndentMode::Indent if rest.peek().is_some() => {
+                last.size().saturating_add(utf16_length(sep))
+            }
+            _ => 0,
         };
-        out.push(Line::join(sep, &last, &first));
+        let mut joined = last;
+        joined.string.push_str(sep);
+        joined.string.push_str(&first.string);
+        out.push(joined);
         out.extend(rest.map(|line| line.indent_in(indent)));
         out
     }
