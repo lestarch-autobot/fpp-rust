@@ -57,6 +57,8 @@ describes the workflows that use them.
 | `production-coverage.py` | those sources and their mutants run every call of the grammar and tell every commit from its absence, but those of `conformance/unobservable-commits.txt` |
 | `test-syntax-differential.sh` | plant a defect in the error selection of the parser, in each grammar area, and require that the check above reports it |
 | `audit-scala-collections.py` | the hashed collections of the reference against `docs/SCALA-COLLECTIONS.md` (`scala-audit/`) |
+| `scala-crash-sites.py` | the partial operations of the reference (from its bytecode) against `docs/scala-crash-sites.tsv` and `docs/SCALA-CRASH-SITES.md` |
+| `panic-audit.py` | count the `panic!`, `unreachable!`, `.expect(` and `.unwrap()` sites of production code per crate (the table of `STATUS.md`); `--check` fails on a site without a message |
 
 ## F Prime (`fprime/`, see [docs/FPRIME.md](../docs/FPRIME.md))
 
