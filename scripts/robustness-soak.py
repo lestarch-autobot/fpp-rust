@@ -29,7 +29,6 @@ import os
 import queue
 import resource
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -288,11 +287,6 @@ def python_shape(python, api, text):
     except subprocess.TimeoutExpired:
         raise Failure(f"fpp.{api} does not return within {PYTHON_WALL:.0f} s") from None
     errors = done.stderr.decode(errors="replace")
-    if done.returncode == -signal.SIGABRT and "memory allocation of" in errors:
-        # The documented bound for memory: the limit of the process ends it
-        # (Rust aborts on a failed allocation). The analysis thread goes on
-        # after the timeout, so whether it gets there depends on the machine.
-        return "limit"
     if done.returncode != 0:
         last = errors.strip().splitlines()[-1:]
         raise Failure(f"fpp.{api} ends with status {done.returncode}: {last}")
