@@ -335,10 +335,8 @@ fn a_dictionary_longer_than_a_java_string_is_an_exception() {
         let Err(EncodeError::TooLarge(OutOfMemoryError(exception))) = try_encoded(&source) else {
             panic!("{types}")
         };
-        // The message names the capacity of the builder of the reference
-        // at the append that fails (see `java_string_builder`)
-        let message = "java.lang.OutOfMemoryError: Required array length 21474836";
-        assert!(exception.starts_with(message), "{exception}");
+        let message = "java.lang.OutOfMemoryError: Required length exceeds implementation limit";
+        assert_eq!(exception, message, "{types}");
     }
     // The limit is half as large once a character is not in Latin-1
     let source = format!(

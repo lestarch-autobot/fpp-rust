@@ -450,7 +450,7 @@ mod tests {
         let huge = Json::repeat(Json::repeat(Json::int(0), u64::MAX), u64::MAX);
         assert_eq!(
             message(huge),
-            "java.lang.OutOfMemoryError: Required array length 2147483643 + 6 is too large"
+            "java.lang.OutOfMemoryError: Required length exceeds implementation limit"
         );
         // 603979774 characters is a capacity of the builder, and twice that
         // is too much for a text that has a character outside of Latin-1

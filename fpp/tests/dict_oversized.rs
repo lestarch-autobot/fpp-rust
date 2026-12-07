@@ -68,25 +68,25 @@ fn an_oversized_dictionary_is_an_out_of_memory_error_and_an_empty_file() {
             "nested_arrays",
             "array A = [65536] U8\narray B = [65536] A",
             "telemetry T: B",
-            "Required array length 2147483639 + 12 is too large",
+            "Required length exceeds implementation limit",
         ),
         (
             "bool",
             "array I = [65536] bool\narray A = [65536] I",
             "telemetry T: A",
-            "Required array length 2147483640 + 12 is too large",
+            "Required length exceeds implementation limit",
         ),
         (
             "four_levels",
             "array A = [1000] U8\narray B = [1000] A\narray C1 = [1000] B\narray D = [1000] C1",
             "telemetry T: D",
-            "Required array length 2147483642 + 14 is too large",
+            "Required length exceeds implementation limit",
         ),
         (
             "enum",
             "enum E { X, Y }\narray I = [65536] E\narray A = [65536] I",
             "telemetry T: A",
-            "Required array length 2147483645 + 3 is too large",
+            "Required length exceeds implementation limit",
         ),
         (
             "double",
@@ -98,7 +98,7 @@ fn an_oversized_dictionary_is_an_out_of_memory_error_and_an_empty_file() {
             "parameter",
             "array I = [65536] U8\narray A = [65536] I",
             "telemetry T: U8\n  param P: A",
-            "Required array length 2147483639 + 10 is too large",
+            "Required length exceeds implementation limit",
         ),
         (
             "string",
@@ -110,7 +110,7 @@ fn an_oversized_dictionary_is_an_out_of_memory_error_and_an_empty_file() {
             "struct_member",
             "array I = [65536] U8\nstruct S { x: [65536] I }",
             "telemetry T: S",
-            "Required array length 2147483639 + 11 is too large",
+            "Required length exceeds implementation limit",
         ),
         (
             "array_of_structs",

@@ -7,13 +7,19 @@
 #   scripts/differential-oversized.sh [native image]
 #
 # The reference is the native image of the reference tools if its path is
-# given (the `fpp` executable of the Python package fprime-fpp, e.g.
-# `python3 -c "import fprime_fpp, os; print(os.path.dirname(fprime_fpp.__file__) + '/fpp')"`),
-# and the jar otherwise (scripts/fetch-reference.sh). fpp-to-dict follows
-# the native image. The Java runtime of the jar has one more limit: where
-# the native image holds an array of 2^31 - 2 bytes, it ends with
-# `Requested array size exceeds VM limit`; the models marked `jvm` below
-# are those, and with the jar they are checked for that line instead.
+# given (the `fpp` executable that scripts/build-reference-native.sh builds
+# from the pinned commit: target/reference/native/fpp), and the jar otherwise
+# (scripts/fetch-reference.sh). fpp-to-dict follows the native image. The
+# Java runtime of the jar has one more limit: where the native image holds
+# an array of 2^31 - 2 bytes, it ends with `Requested array size exceeds VM
+# limit`; the models marked `jvm` below are those, and with the jar they
+# are checked for that line instead.
+#
+# The message line depends on the release of the JDK that runs the jar or
+# built the native image. fpp-to-dict has that of 25.0.5; up to 25.0.4
+# (also the native image of fprime-fpp 4.0.0a2) the models beyond the
+# largest array by more than one byte end with `Required array length <n> +
+# <m> is too large` instead and are reported as different.
 #
 # Not run by CI: the reference needs about 26 GB for these models (with
 # less it ends with `Java heap space` before it reaches the limit), up to

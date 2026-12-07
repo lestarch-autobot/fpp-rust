@@ -236,22 +236,23 @@ Notes on the numbers:
       `StringBuilder` and fails where the builder cannot grow. The limit is
       on the capacity that the builder asks for, not on the length of the
       text, so it depends on the appends that lead to it. Measured on both
-      builds of the reference, each with about 26 GB: the native image
-      (`fprime-fpp` 4.0.0a2, the newest one published; the build that F
-      Prime uses and that fpp-rust replaces) and the jar of the pinned
-      commit on Temurin JDK 25 (`FPP_REF_JAVA_OPTIONS=-Xmx26g`):
+      builds of the reference at the pinned commit, each with about 26 GB:
+      the native image (`scripts/build-reference-native.sh` with GraalVM CE
+      for JDK 25.0.5.1, as the `Reference provenance` workflow builds it;
+      the build that fpp-rust replaces) and the jar on the Java runtime of
+      the same GraalVM (`FPP_REF_JAVA_OPTIONS=-Xmx26g`):
 
       | Text | Native image | Jar |
       | --- | --- | --- |
       | Latin-1, file of 2147483646 bytes | written, status 0 | the same |
       | Latin-1, 2147483647 bytes | written, status 0 | `OutOfMemoryError: Requested array size exceeds VM limit` |
       | Latin-1, 2147483648 bytes | `OutOfMemoryError: Required length exceeds implementation limit` | the same |
-      | Latin-1, 2147483649 bytes | `OutOfMemoryError: Required array length 2147483646 + 2 is too large` | `OutOfMemoryError: Requested array size exceeds VM limit` |
+      | Latin-1, 2147483649 bytes | `OutOfMemoryError: Required length exceeds implementation limit` | `OutOfMemoryError: Requested array size exceeds VM limit` |
       | one character outside Latin-1 at the end, a model of 817213655 UTF-16 units | written, status 0 | the same |
       | the same, a model of 817213656 units | `OutOfMemoryError: UTF16 String size is 1513357310, should be less than 1073741823` | the same |
       | UTF-16 from the start, 2^30 - 2 units | written, status 0 | the same |
       | UTF-16 from the start, 2^30 - 1 units | written, status 0 | `OutOfMemoryError: Requested array size exceeds VM limit` |
-      | UTF-16 from the start, 2^30 units | `OutOfMemoryError: Required array length 2147483644 + 4 is too large` | the same |
+      | UTF-16 from the start, 2^30 units | `OutOfMemoryError: Required length exceeds implementation limit` | the same |
 
       A failure has status 1 and leaves the dictionary file empty. The
       number in the `UTF16 String size` message is the capacity of the
@@ -262,6 +263,18 @@ Notes on the numbers:
       the native image and 2^31 - 3 on the Java runtime, which ends with
       `Requested array size exceeds VM limit` when the builder asks for
       2^31 - 2.
+    - The message line depends on the release of the JDK. The limits are
+      the same, but up to JDK 25.0.4 a builder that is to grow by more than
+      one byte beyond the largest array ends with `OutOfMemoryError:
+      Required array length <old> + <growth> is too large` (for the rows
+      above: `2147483646 + 2` and `2147483644 + 4`); JDK 25.0.5 has
+      `Required length exceeds implementation limit` for every such case.
+      Measured: the jar on Temurin 25.0.4.1 and the published native image
+      of `fprime-fpp` 4.0.0a2 (GraalVM for JDK 25.0.4.1, a different FPP
+      commit) have the old line; the jar and the native image of the pinned
+      commit on GraalVM for JDK 25.0.5.1 have the new one. `fpp-to-dict` has
+      the new one, so it differs from a reference built with an older JDK in
+      that line (5 of the 13 models below against the 4.0.0a2 image).
     - What `fpp-to-dict` does: it follows the native image.
       `fpp_dict_writer/src/java_string_builder.rs` keeps the capacity, the
       length and the width of the builder through the same appends as the
@@ -272,15 +285,13 @@ Notes on the numbers:
       the native image; with the jar, 9 are identical and the 4 at an array
       of 2^31 - 2 bytes end with the VM limit, as above. The script needs
       the 26 GB and is not run by CI. What CI pins: the unit tests of the
-      builder (rules measured on the Java runtime, the rows of the native
-      image marked), the program-level test `fpp/tests/dict_oversized.rs`
+      builder (rules measured on the Java runtime of JDK 25.0.5, the rows of
+      the native image marked), the program-level test `fpp/tests/dict_oversized.rs`
       (lines of the model, on which both builds agree), and the
       supplemental test `fpp-to-dict/r5_oversized_utf16`, whose expected
       output is the jar's on a heap of 3 GB (frames of the stack trace
       apart) and is the same on the native image.
-    - Not measured: a native image built from the pinned commit (none is
-      published; the dictionary writer of 4.0.0a2 prints through the same
-      circe printer), and macOS or aarch64 builds of either.
+    - Not measured: macOS or aarch64 builds of either.
     - Still a deviation: the heap. Below those limits the reference needs
       a heap in proportion to the number of elements, in the analysis as
       well as in the writer, and dies with `OutOfMemoryError: Java heap

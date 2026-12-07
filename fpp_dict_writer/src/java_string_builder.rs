@@ -12,16 +12,24 @@
 //!
 //! The rules below are measurements, not a port: the public methods
 //! `capacity()`, `length()` and `append` of `StringBuilder` were observed on
-//! a Java runtime (Temurin 25, heap of 26 GB) for capacities and lengths on
-//! both sides of every limit, and the tool of the reference was run at the
-//! limits, as the jar on that runtime and as the native image
-//! (`fprime-fpp` 4.0.0a2, which the F Prime build uses and this tool
-//! replaces). The two differ in one rule, the largest array of bytes: 2^31 -
-//! 2 in the native image, 2^31 - 3 on the Java runtime, which ends with
-//! `Requested array size exceeds VM limit` for an array of 2^31 - 2. The
-//! rules here are those of the native image. On a smaller heap the
-//! reference fails earlier with `Java heap space`, which is a property of
-//! the machine and is not reproduced.
+//! a Java runtime (JDK 25.0.5 of GraalVM, heap of 26 GB) for capacities and
+//! lengths on both sides of every limit, and the tool of the reference was
+//! run at the limits, as the jar on that runtime and as the native image of
+//! the pinned commit that this tool replaces
+//! (`scripts/build-reference-native.sh`, GraalVM for JDK 25.0.5). The two
+//! differ in one rule, the largest array of bytes: 2^31 - 2 in the native
+//! image, 2^31 - 3 on the Java runtime, which ends with `Requested array
+//! size exceeds VM limit` for an array of 2^31 - 2. The rules here are those
+//! of the native image.
+//!
+//! The message depends on the release of the JDK: up to 25.0.4 (Temurin, and
+//! the native image of `fprime-fpp` 4.0.0a2) a builder that is to grow by
+//! more than one byte beyond the largest array ends with `Required array
+//! length <old> + <growth> is too large`; 25.0.5 has `Required length exceeds
+//! implementation limit` for all of them, which is what this module has. The
+//! limits are the same in both. On a smaller heap the reference fails
+//! earlier with `Java heap space`, which is a property of the machine and is
+//! not reproduced.
 
 /// The error of the Java runtime of the reference for a dictionary that is
 /// too large: the text after `Exception in thread "main" `.
@@ -136,13 +144,8 @@ impl JavaStringBuilder {
             SOFT_MAX_ARRAY_LENGTH
         } else if needed <= MAX_ARRAY_LENGTH {
             needed
-        } else if needed == MAX_ARRAY_LENGTH + 1 {
-            return Err(error("Required length exceeds implementation limit".into()));
         } else {
-            return Err(error(format!(
-                "Required array length {old} + {} is too large",
-                needed - old
-            )));
+            return Err(error("Required length exceeds implementation limit".into()));
         };
         self.capacity = new / width;
         Ok(())
@@ -181,7 +184,7 @@ mod tests {
     // The expectations of these tests are the output of a Java program that
     // builds a `StringBuilder` of the capacity (`new StringBuilder(n)`) and
     // length (`setLength`), appends, and prints `capacity()` or the error
-    // (Temurin 25.0.4, -Xmx26g), but for the rows marked "native image":
+    // (JDK 25.0.5 of GraalVM, -Xmx26g), but for the rows marked "native image":
     // there the Java runtime ends with `Requested array size exceeds VM
     // limit` for an array of 2^31 - 2 bytes, which the native image of the
     // reference has (scripts/differential-oversized.sh).
@@ -229,7 +232,7 @@ mod tests {
                 1_500_000_000,
                 1_400_000_000,
                 747_483_648,
-                Err("Required array length 1500000000 + 647483648 is too large"),
+                Err("Required length exceeds implementation limit"),
             ),
             (SOFT - 1, SOFT - 1, 1, Ok(SOFT)),
             (SOFT - 1, SOFT - 1, 7, Ok(SOFT + 6)),
@@ -239,7 +242,7 @@ mod tests {
                 SOFT - 1,
                 SOFT - 1,
                 10,
-                Err("Required array length 2147483638 + 10 is too large"),
+                Err("Required length exceeds implementation limit"),
             ),
             (SOFT, SOFT, 6, Ok(SOFT + 6)),
             (
@@ -270,7 +273,7 @@ mod tests {
                 800_000_000,
                 700_000_000,
                 373_741_824,
-                Err("Required array length 1600000000 + 547483648 is too large"),
+                Err("Required length exceeds implementation limit"),
             ),
             // Native image
             (1_073_741_822, 1_073_741_822, 1, Ok(SOFT + 4)),
@@ -278,7 +281,7 @@ mod tests {
                 1_073_741_822,
                 1_073_741_822,
                 2,
-                Err("Required array length 2147483644 + 4 is too large"),
+                Err("Required length exceeds implementation limit"),
             ),
         ] {
             assert_eq!(
