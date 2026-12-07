@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.38
+dictionary struct S { a: string size 2147483648 }
+                                     ^
+error: invalid string size 2147483648

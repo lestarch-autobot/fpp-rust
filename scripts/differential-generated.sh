@@ -16,16 +16,29 @@
 #
 # The size of a model does not grow with its seed: the random generators
 # take a size, and the ordering sweep takes its number of definitions
-# from the seed modulo $max_sweep (the reference tools need minutes for
-# a sweep of a few thousand definitions).
+# from the seed modulo $max_sweep. The time of the reference tools grows
+# faster than the square of that number (4 s for 100 definitions, 18 s
+# for 200, 79 s for 300), so a larger bound turns a run of 40 seeds into
+# hours; the supplemental tests r4_ord_* hold sweeps of up to 257.
+#
+# A model that fails the semantic checks compares two error messages and
+# never reaches the writer of the tool. The script counts, for each model
+# generator, the comparisons whose model passes the checks, prints the
+# counts, and fails if the share is below $min_valid percent for a
+# generator of $valid_generators, which is written to give valid models
+# (the others give some invalid models on purpose).
 # ----------------------------------------------------------------------
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 generators=$root/tests/generators/unit-d
+rust_bin=${FPP_RUST_BIN:-$root/target/release}
 seeds=${1:-20}
 first=${2:-1}
 last=$((first + seeds - 1))
-max_sweep=400
+max_sweep=150
+valid_generators="layout_random"
+min_valid=90
+counts=$(mktemp "${TMPDIR:-/tmp}/fpp-differential-generated-counts.XXXXXX")
 
 identical=0
 different=0
@@ -39,6 +52,12 @@ compare() {
   work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-generated.XXXXXX")
   cp "$generators/prelude.fpp" "$work"
   python3 "$generators/$generator.py" "$@" > "$work/model.fpp" || exit 2
+  if (cd "$work" && "$rust_bin/fpp-check" prelude.fpp model.fpp > /dev/null 2>&1)
+  then
+    echo "$generator valid" >> "$counts"
+  else
+    echo "$generator invalid" >> "$counts"
+  fi
   if (cd "$work" && "$root/scripts/differential.sh" "$tool" $options -i prelude.fpp model.fpp < /dev/null > "$work.log" 2>&1)
   then
     identical=$((identical + 1))
@@ -72,4 +91,23 @@ do
 done
 
 echo "$identical identical, $different different"
-test $different -eq 0
+status=0
+test $different -eq 0 || status=1
+for generator in $(cut -d ' ' -f 1 "$counts" | sort -u)
+do
+  valid=$(grep -c "^$generator valid$" "$counts")
+  total=$(grep -c "^$generator " "$counts")
+  percent=$((valid * 100 / total))
+  echo "$generator: $valid of $total comparisons on a model that passes the checks ($percent%)"
+  case " $valid_generators " in
+    *" $generator "*)
+      if test $percent -lt $min_valid
+      then
+        echo "error: fewer than $min_valid% of the models of $generator.py are valid"
+        status=1
+      fi
+      ;;
+  esac
+done
+rm -f "$counts"
+exit $status

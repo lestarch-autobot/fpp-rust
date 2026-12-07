@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:15.30
+  telemetry t: F32 low { red true } high { orange true, yellow true }
+                             ^
+error: cannot convert bool to a numeric type

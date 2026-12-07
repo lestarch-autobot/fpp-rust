@@ -2,6 +2,7 @@
 
 use super::{DictionaryJsonEncoder, annotation, scala_map_as_json, with_optional_values};
 use crate::json::Json;
+use crate::json::OutOfMemoryError;
 use crate::json_hash::json_hash;
 use fpp_analysis::semantics::{Symbol, SymbolInterface, Type, Value};
 use fpp_ast::{AstNode, DefAliasType, DefArray, DefConstant, DefEnum, DefStruct, IntegerKind};
@@ -11,7 +12,7 @@ use std::collections::HashMap;
 
 impl DictionaryJsonEncoder<'_> {
     /// The array, enum, struct and alias type definitions of the dictionary.
-    pub(super) fn type_definitions_as_json(&self) -> Json {
+    pub(super) fn type_definitions_as_json(&self) -> Result<Json, OutOfMemoryError> {
         self.symbol_set_as_json(|symbol| match symbol {
             Symbol::ArrayType(node) => Some(self.array_as_json(symbol, node)),
             Symbol::EnumType(node) => Some(self.enum_as_json(symbol, node)),
@@ -22,7 +23,7 @@ impl DictionaryJsonEncoder<'_> {
     }
 
     /// The constants of the dictionary that the dictionary can represent.
-    pub(super) fn constants_as_json(&self) -> Json {
+    pub(super) fn constants_as_json(&self) -> Result<Json, OutOfMemoryError> {
         self.symbol_set_as_json(|symbol| match symbol {
             Symbol::Constant(node) if self.constant_is_representable(node) => {
                 Some(self.constant_as_json(symbol, node))
@@ -39,7 +40,10 @@ impl DictionaryJsonEncoder<'_> {
     /// `HashSet`, and so is every set derived from it: the symbols iterate
     /// in the order of their hashes, and so do the JSON values, however few
     /// they are. Values with equal hashes are in the order of their symbols.
-    fn symbol_set_as_json(&self, f: impl Fn(&Symbol) -> Option<Json>) -> Json {
+    fn symbol_set_as_json(
+        &self,
+        f: impl Fn(&Symbol) -> Option<Json>,
+    ) -> Result<Json, OutOfMemoryError> {
         // Symbols with equal hashes would be in the order in which the
         // reference finds the uses; here they are in the order of the
         // definitions
@@ -60,23 +64,27 @@ impl DictionaryJsonEncoder<'_> {
         let mut elements: Vec<Json> = Vec::new();
         let mut indices_by_hash: HashMap<i32, Vec<usize>> = HashMap::new();
         for (_, json) in selected {
+            // Hashing takes a step for each element of an array, however
+            // the array is held, so a value that cannot be printed is
+            // rejected before it is hashed
+            json.printable()?;
             let indices = indices_by_hash.entry(json_hash(&json)).or_default();
             if !indices.iter().any(|index| elements[*index] == json) {
                 indices.push(elements.len());
                 elements.push(json);
             }
         }
-        Json::Array(hash_set_order(elements, json_hash))
+        Ok(Json::array(hash_set_order(elements, json_hash)))
     }
 
     fn array_as_json(&self, symbol: &Symbol, node: &DefArray) -> Json {
         let Type::Array(array) = &*self.a.type_map[&node.id()] else {
             panic!("an array definition has an array type")
         };
-        let default = array.default.iter().flat_map(|default| {
-            let elements = default.anon_array.iter();
-            elements.map(|element| self.value_as_json(element))
-        });
+        let default = match &array.default {
+            Some(default) => self.array_value_as_json(&default.anon_array),
+            None => Json::array([]),
+        };
         let size = match array.anon_array.size {
             Some(size) => Json::int(size as i128),
             None => Json::Null,
@@ -86,7 +94,7 @@ impl DictionaryJsonEncoder<'_> {
             ("qualifiedName", self.qualified_name(symbol)),
             ("size", size),
             ("elementType", self.type_as_json(&array.anon_array.elt_type)),
-            ("default", Json::Array(default.collect())),
+            ("default", default),
         ]);
         let format = node.format.as_ref().map(|f| Json::string(&f.data));
         with_optional_values(json, [("format", format), ("annotation", annotation(node))])
@@ -118,7 +126,7 @@ impl DictionaryJsonEncoder<'_> {
                 "representationType",
                 self.type_as_json(&Type::PrimitiveInt(enum_type.rep_type)),
             ),
-            ("enumeratedConstants", Json::Array(constants.collect())),
+            ("enumeratedConstants", Json::array(constants)),
             (
                 "default",
                 Json::string(format!("{qualified_name}.{default}")),

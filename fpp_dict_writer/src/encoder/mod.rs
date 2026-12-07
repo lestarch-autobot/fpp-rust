@@ -11,7 +11,7 @@ mod symbols;
 mod types;
 mod values;
 
-use crate::json::Json;
+use crate::json::{Json, OutOfMemoryError};
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::{Dictionary, SymbolInterface, Value};
 use fpp_core::Annotated;
@@ -61,13 +61,13 @@ impl<'a> DictionaryJsonEncoder<'a> {
         }
     }
 
-    /// The complete dictionary.
-    pub fn dictionary_as_json(&self) -> Json {
+    /// The complete dictionary, unless it is too large to print.
+    pub fn dictionary_as_json(&self) -> Result<Json, OutOfMemoryError> {
         let d = self.dictionary;
-        Json::obj([
+        let json = Json::obj([
             ("metadata", self.metadata_as_json()),
-            ("typeDefinitions", self.type_definitions_as_json()),
-            ("constants", self.constants_as_json()),
+            ("typeDefinitions", self.type_definitions_as_json()?),
+            ("constants", self.constants_as_json()?),
             (
                 "commands",
                 entry_map_as_json(&d.command_entry_map, |id, e| self.command_as_json(id, e)),
@@ -97,7 +97,9 @@ impl<'a> DictionaryJsonEncoder<'a> {
                 }),
             ),
             ("telemetryPacketSets", self.tlm_packet_sets_as_json()),
-        ])
+        ]);
+        json.printable()?;
+        Ok(json)
     }
 
     fn metadata_as_json(&self) -> Json {
@@ -132,7 +134,7 @@ fn entry_map_as_json<'m, T: 'm>(
 ) -> Json {
     let mut entries: Vec<(&BigInt, &T)> = map.into_iter().collect();
     entries.sort_by_key(|(id, _)| *id);
-    Json::Array(entries.into_iter().map(|(id, e)| f(id, e)).collect())
+    Json::array(entries.into_iter().map(|(id, e)| f(id, e)))
 }
 
 /// A JSON object whose fields are the entries of a Scala `Map` with string

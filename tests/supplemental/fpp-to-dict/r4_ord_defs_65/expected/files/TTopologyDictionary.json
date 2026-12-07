@@ -1,0 +1,1602 @@
+{
+  "metadata" : {
+    "deploymentName" : "T",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "enum",
+      "qualifiedName" : "FOsEvGPtjMET",
+      "representationType" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 25
+        },
+        {
+          "name" : "B",
+          "value" : 26
+        }
+      ],
+      "default" : "FOsEvGPtjMET.A"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "EQ",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "underlyingType" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "rk",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 39
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M5.km.k",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "uW",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "URIgR",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "underlyingType" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "L",
+      "representationType" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 43
+        },
+        {
+          "name" : "B",
+          "value" : 44
+        }
+      ],
+      "default" : "L.A"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "OozCEdSjWbXv",
+      "size" : 2,
+      "elementType" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "default" : [
+        false,
+        false
+      ]
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "YwI",
+      "size" : 4,
+      "elementType" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "default" : [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M23.QAjm.QAj",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "as",
+      "representationType" : {
+        "name" : "I16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 37
+        },
+        {
+          "name" : "B",
+          "value" : 38
+        }
+      ],
+      "default" : "as.A"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M17.MTPm.MTP",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M53.lZdqpCNpVWJPm.lZdqpCNpVWJP",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "No",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 9
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "ohN",
+      "size" : 4,
+      "elementType" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "default" : [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "WT",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 19
+        },
+        {
+          "name" : "B",
+          "value" : 20
+        }
+      ],
+      "default" : "WT.A"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M11.alm.al",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "K",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "underlyingType" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M29.niqRYsptzjAim.niqRYsptzjAi",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M47.UZZFkBXExVHFm.UZZFkBXExVHF",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "nZ",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 61
+        },
+        {
+          "name" : "B",
+          "value" : 62
+        }
+      ],
+      "default" : "nZ.A"
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "Jx",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 45
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "rPf",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 31
+        },
+        {
+          "name" : "B",
+          "value" : 32
+        }
+      ],
+      "default" : "rPf.A"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "kKZIBBiHWAVV",
+      "representationType" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 13
+        },
+        {
+          "name" : "B",
+          "value" : 14
+        }
+      ],
+      "default" : "kKZIBBiHWAVV.A"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "Uz",
+      "size" : 4,
+      "elementType" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "default" : [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M41.erm.er",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "ndr",
+      "size" : 2,
+      "elementType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "default" : [
+        "",
+        ""
+      ]
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "niP",
+      "representationType" : {
+        "name" : "I16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 49
+        },
+        {
+          "name" : "B",
+          "value" : 50
+        }
+      ],
+      "default" : "niP.A"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "o",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "underlyingType" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "xjYWI",
+      "size" : 4,
+      "elementType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "default" : [
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "Jw",
+      "size" : 4,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "ck",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "CJv",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 3
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "LT",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 21
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M35.NWym.NWy",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "fYP",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "Q",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 51
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "AVZBM",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "bfl",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 27
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "x",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "KP",
+      "representationType" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 7
+        },
+        {
+          "name" : "B",
+          "value" : 8
+        }
+      ],
+      "default" : "KP.A"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "Px",
+      "size" : 2,
+      "elementType" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "default" : [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "Ysd",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 57
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "MTI",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 33
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "WkPXP",
+      "size" : 2,
+      "elementType" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "default" : [
+        false,
+        false
+      ]
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "oCD",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 1
+        },
+        {
+          "name" : "B",
+          "value" : 2
+        }
+      ],
+      "default" : "oCD.A"
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "kIN",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 63
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "ro",
+      "size" : 2,
+      "elementType" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "default" : [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "op",
+      "members" : {
+        "x" : {
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "index" : 0
+        },
+        "y" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 15
+          },
+          "index" : 1,
+          "size" : 3
+        }
+      },
+      "default" : {
+        "x" : 0,
+        "y" : [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "clqUQ",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "underlyingType" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "q",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      },
+      "underlyingType" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "hdVmr",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "A",
+          "value" : 55
+        },
+        {
+          "name" : "B",
+          "value" : 56
+        }
+      ],
+      "default" : "hdVmr.A"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "M59.UccPeWvAsjKTm.UccPeWvAsjKT",
+      "size" : 2,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0
+      ]
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "OBoeJDqmPENS",
+      "size" : 4,
+      "elementType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "default" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "YRS",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 15.0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "ss",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 0.0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "atQersDYkiif",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "value" : true
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M17.MTP",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 17
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M53.lZdqpCNpVWJP",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 53
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "f",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 27.0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "ViZ",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 6
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M59.UccPeWvAsjKT",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 59
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M35.NWy",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 35
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "F",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "value" : "F"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "PYVqT",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 24.0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "qqkoU",
+      "type" : {
+        "name" : "I64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : true
+      },
+      "value" : -36
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M47.UZZFkBXExVHF",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 47
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "j",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "value" : true
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M41.er",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 41
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "BeqJa",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "value" : true
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M29.niqRYsptzjAi",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 29
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M11.al",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 11
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M5.k",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 5
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "M23.QAj",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 23
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "A",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 21.0
+    }
+  ],
+  "commands" : [
+  ],
+  "parameters" : [
+  ],
+  "events" : [
+  ],
+  "telemetryChannels" : [
+  ],
+  "records" : [
+  ],
+  "containers" : [
+  ],
+  "telemetryPacketSets" : [
+  ]
+}

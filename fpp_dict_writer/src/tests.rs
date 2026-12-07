@@ -3,7 +3,7 @@
 //! the dictionaries written for it.
 
 use crate::encoder::DictionaryJsonEncoder;
-use crate::json::Json;
+use crate::json::{Json, OutOfMemoryError};
 use crate::{DictionaryError, DictionaryMetadata, write_dictionaries};
 use fpp_analysis::{Analysis, CheckSemantics};
 use fpp_core::SourceFile;
@@ -71,15 +71,7 @@ fn write(source: &str, dir: &Path) -> Result<(), DictionaryError> {
 
 /// The encoding of the dictionary of topology `T` of the valid model `source`.
 fn encoded(source: &str) -> Json {
-    with_analysis(source, |analysis, _| {
-        let dictionary = analysis
-            .dictionary_map
-            .iter()
-            .find(|(topology, _)| analysis.get_qualified_name(topology) == "T")
-            .expect("the model has a topology T")
-            .1;
-        DictionaryJsonEncoder::new(analysis, dictionary, &metadata()).dictionary_as_json()
-    })
+    try_encoded(source).expect("the dictionary is small")
 }
 
 /// Analyze the valid model `source` and apply `f` to the analysis and to the
@@ -292,21 +284,77 @@ fn equal_type_definitions_appear_once() {
     assert_eq!(json.matches(r#""qualifiedName":"S""#).count(), 1, "{json}");
 }
 
+/// The encoding of the dictionary of topology `T` of the valid model
+/// `source`, or the exception of the reference.
+fn try_encoded(source: &str) -> Result<Json, OutOfMemoryError> {
+    with_analysis(source, |analysis, _| {
+        let dictionary = analysis
+            .dictionary_map
+            .iter()
+            .find(|(topology, _)| analysis.get_qualified_name(topology) == "T")
+            .expect("the model has a topology T")
+            .1;
+        DictionaryJsonEncoder::new(analysis, dictionary, &metadata()).dictionary_as_json()
+    })
+}
+
 #[test]
-fn a_huge_member_array_is_not_held_in_memory() {
-    // The encoding is a repetition, built in constant space; only hashing
-    // and writing it take time in proportion to the size
+fn huge_arrays_are_not_held_in_memory() {
+    // Every place where a value repeats: a member array, the default of an
+    // array type, the same nested, and both combined. Each encoding is
+    // built in constant space; hashing and writing take time in proportion
+    // to the size
+    for (types, run) in [
+        (
+            "struct S { x: [20000000] U8 } default { x = 1 }",
+            "runs: [(Number(Integer(1)), 20000000)]",
+        ),
+        (
+            "array S = [20000000] U8",
+            "runs: [(Number(Integer(0)), 20000000)]",
+        ),
+        ("array A = [5000] U8; array S = [4000] A", ", 4000)]"),
+        ("struct M { x: [5000] U8 }; array S = [4000] M", ", 4000)]"),
+    ] {
+        let json = encoded(&format!("{types}\n{}", deployment("telemetry t: S")));
+        let text = format!("{json:?}");
+        assert!(text.len() < 100_000, "{types}: {} bytes", text.len());
+        assert!(text.contains(run), "{types}: {text}");
+    }
+}
+
+#[test]
+fn a_dictionary_longer_than_a_java_string_is_an_exception() {
+    // 10^9, 10^12 and 10^18 numbers: none is built, hashed or written
+    for types in [
+        "array A0 = [1000] U8; array A1 = [1000] A0; array S = [1000] A1",
+        "struct S0 { x: [1000000] U8 }; struct S { x: [1000000] S0 }",
+        "array A0 = [1000000] U8; array A1 = [1000000] A0; array S = [1000000] A1",
+    ] {
+        let source = format!("{types}\n{}", deployment("telemetry t: S"));
+        let OutOfMemoryError(exception) = try_encoded(&source).expect_err(types);
+        assert_eq!(
+            exception,
+            "java.lang.OutOfMemoryError: Required length exceeds implementation limit"
+        );
+    }
+    // The limit is half as large once a character is not in Latin-1
     let source = format!(
-        "struct S {{ x: [20000000] U8 }} default {{ x = 1 }}
-         {}",
+        "@ \u{2603}\nstruct S {{ x: [100000000] U8 }}\n{}",
         deployment("telemetry t: S")
     );
-    let json = encoded(&source);
-    let text = format!("{json:?}");
-    assert!(
-        text.contains("Repeat(Number("),
-        "{}",
-        &text[..text.len().min(2000)]
+    let OutOfMemoryError(exception) = try_encoded(&source).expect_err("UTF-16");
+    assert!(exception.starts_with("java.lang.OutOfMemoryError: UTF16 String size is 1"));
+    // The file is emptied, as by the reference, which opens it first
+    let dir = scratch();
+    let file = dir.join("TTopologyDictionary.json");
+    std::fs::write(&file, "old").unwrap();
+    let source = format!(
+        "array A = [70000] U8; array S = [70000] A\n{}",
+        deployment("telemetry t: S")
     );
-    assert!(text.contains("20000000)"));
+    let error = write(&source, &dir).unwrap_err();
+    assert!(matches!(error, DictionaryError::UncaughtException(_)));
+    assert_eq!(std::fs::read(&file).unwrap(), b"");
+    std::fs::remove_dir_all(dir).expect("the directory of the test can be removed");
 }

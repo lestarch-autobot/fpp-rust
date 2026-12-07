@@ -14,9 +14,11 @@
 # A test that differs fails the run unless conformance/known-failures.txt
 # or conformance/jvm-stack-traces.txt (only the frames of a JVM stack trace
 # differ) lists it; those differences (known deviations, see STATUS.md) are only
-# reported. A test that writes outside of its directory (-d /dev/null,
-# -d a/../..) cannot be run live (differential.sh refuses, status 2); it
-# is counted apart and compared with the checked-in output only.
+# reported. A test whose arguments leave its directory (-d a/../..,
+# -d /dev/null) is refused by differential.sh (status 2); it runs here
+# instead, each implementation in a copy of the test two levels below a
+# throw-away root, and the whole root is compared. Such a test must not
+# climb further, and the only absolute path it may name is /dev/null.
 # ----------------------------------------------------------------------
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,8 +26,32 @@ tests=$root/tests/supplemental
 known_failures=$root/conformance/known-failures.txt
 test $# -gt 0 || set -- fpp-to-dict fpp-to-layout
 
+reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
+rust_bin=${FPP_RUST_BIN:-$root/target/release}
+
+# compare_in_root <tool> <test directory> <arguments> <stdin>: status 0 if
+# the implementations agree, 1 if they differ (the differences are printed)
+compare_in_root() {
+  base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-root.XXXXXX")
+  for side in reference rust
+  do
+    if test $side = reference; then bin=$reference_bin; else bin=$rust_bin; fi
+    # The same path for both, one after the other: messages hold it
+    run=$base/root/sub/$(basename "$2")
+    mkdir -p "$run" "$base/$side"
+    cp -R "$2." "$run"
+    rm -rf "$run/expected" "$run/args" "$run/stdin"
+    (cd "$run" && eval "\"$bin/$1\" $3" < "$4" > "$base/$side/stdout" 2> "$base/$side/stderr"
+      echo $? > "$base/$side/status")
+    mv "$base/root" "$base/$side/root"
+  done
+  diff -r --no-dereference "$base/reference" "$base/rust"
+  result=$?
+  rm -rf "$base"
+  return $result
+}
+
 identical=0
-skipped=0
 known=0
 failed=0
 for tool in "$@"
@@ -44,10 +70,11 @@ do
     if test $status -eq 0
     then
       identical=$((identical + 1))
-    elif test $status -eq 2 && grep -q 'the files written there cannot be compared$' "$work.log"
+    elif test $status -eq 2 && grep -q 'the files written there cannot be compared$' "$work.log" &&
+      compare_in_root "$tool" "$dir" "$args" "$stdin" > "$work.log" 2>&1
     then
-      skipped=$((skipped + 1))
-      echo "NOT RUN (writes outside of its directory): $name"
+      identical=$((identical + 1))
+      echo "identical in a throw-away root: $name"
     elif grep -q -x "supplemental/$name" "$known_failures" "$root/conformance/jvm-stack-traces.txt"
     then
       known=$((known + 1))
@@ -61,5 +88,5 @@ do
   done
 done
 
-echo "$identical identical, $known different and known failures, $failed different, $skipped not run"
+echo "$identical identical, $known different and known failures, $failed different"
 test $failed -eq 0

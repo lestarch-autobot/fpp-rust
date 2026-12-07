@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.37
+dictionary array A = [2] U32 format "{.3f}"
+                                    ^
+error: invalid format string: U32 is not a floating-point type

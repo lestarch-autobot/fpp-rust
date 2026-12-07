@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:15.22
+  telemetry t: U8 id -1
+                     ^
+error: invalid integer value -1
+value may not be negative

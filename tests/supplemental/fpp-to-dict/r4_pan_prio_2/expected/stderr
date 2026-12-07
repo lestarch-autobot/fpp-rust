@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:18.40
+instance d: D base id 0x900 queue size -1 stack size -1 priority -1
+                                       ^
+error: invalid integer value -1
+value may not be negative

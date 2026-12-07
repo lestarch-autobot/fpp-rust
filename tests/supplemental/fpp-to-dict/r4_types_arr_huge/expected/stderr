@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.23
+dictionary array A = [4294967296] U8
+                      ^
+error: invalid integer value 4294967296
+value out of range

@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:15.2
+ telemetry b: U8 id 1
+ ^
+error: duplicate identifier value (1 dec, 1 hex)
+previous occurrence is here:
+[ local path prefix ]/model.fpp:14.3
+  telemetry a: U8 id 1
+  ^

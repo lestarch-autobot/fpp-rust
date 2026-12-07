@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:15.27
+ async command k priority "x"
+                          ^
+error: cannot convert string to a numeric type

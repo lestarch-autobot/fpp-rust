@@ -16,6 +16,14 @@ cli)
     scripts/differential-cli.sh
     scripts/test-differential.sh
     shellcheck -S warning scripts/*.sh scripts/fprime/*.sh
+    # The syntax of the workflow files: an invalid file never runs and
+    # reports nothing
+    curl -fsSL --retry 5 -o target/actionlint.tar.gz \
+        https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+    echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  target/actionlint.tar.gz" | sha256sum -c -
+    mkdir -p target/actionlint
+    tar -xzf target/actionlint.tar.gz -C target/actionlint actionlint
+    target/actionlint/actionlint -shellcheck= -pyflakes= -ignore 'label "macos-15-intel" is unknown'
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;

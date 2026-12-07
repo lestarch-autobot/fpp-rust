@@ -1,0 +1,4 @@
+Error: Unknown option -pfoo
+Error: Unknown option -fbar
+Error: Unknown option -la,b
+Try --help for more information.

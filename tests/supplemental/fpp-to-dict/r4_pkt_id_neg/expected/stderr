@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:22.13
+packet A id -1 group 0 { c.t
+            ^
+error: invalid integer value -1
+value may not be negative

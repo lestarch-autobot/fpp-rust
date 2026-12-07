@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:23.2
+ packet B id 1 group 0 { c.u }
+ ^
+error: duplicate identifier value (1 dec, 1 hex)
+previous occurrence is here:
+[ local path prefix ]/model.fpp:22.1
+packet A id 1 group 0 { c.t }
+^
