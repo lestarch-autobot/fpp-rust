@@ -106,6 +106,8 @@ xml)
 dict-layout)
     scripts/differential-supplemental.sh fpp-to-dict fpp-to-layout
     scripts/differential-generated.sh
+    # names outside the character set of the locale (Linux only)
+    if test "$(uname)" = Linux; then scripts/differential-layout-locale.sh; fi
     ;;
 cpp)
     # The generated C++ for every model of the reference test tree and of

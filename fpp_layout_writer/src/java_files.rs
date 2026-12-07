@@ -279,16 +279,15 @@ impl PathCharset {
     }
 
     /// The path that `java.io.File` uses for `path`: a character that the
-    /// character set does not have is a question mark, one for each byte of
-    /// the argument that the runtime could not read as a character.
+    /// character set does not have is a question mark. In US-ASCII that is
+    /// one for each byte of the argument that the runtime could not read
+    /// as a character: the tool has read each such byte as U+FFFD, like
+    /// the runtime (`native_encoding` of the `fpp` crate).
     pub fn file_path(self, path: &str) -> String {
         match self {
             PathCharset::Ascii => path
                 .chars()
-                .map(|c| match c.is_ascii() {
-                    true => c.to_string(),
-                    false => "?".repeat(c.len_utf8()),
-                })
+                .map(|c| if c.is_ascii() { c } else { '?' })
                 .collect(),
             PathCharset::Utf8 | PathCharset::Other => path.to_string(),
         }
@@ -510,8 +509,7 @@ mod charset_tests {
         assert!(Utf8.reads("\u{e9}.txt".as_bytes()));
         assert!(!Utf8.reads(b"\xff.txt"));
         assert!(Other.reads(b"\xff.txt"));
-        assert_eq!(Ascii.file_path("\u{e9}/\u{fc}/x"), "??/??/x");
-        assert_eq!(Ascii.file_path("\u{2603}"), "???");
+        assert_eq!(Ascii.file_path("\u{fffd}\u{fffd}/\u{fffd}/x"), "??/?/x");
         assert_eq!(Utf8.file_path("\u{e9}/x"), "\u{e9}/x");
     }
 }
