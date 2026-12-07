@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters><parameter id="+1" name="a::b" data_type="A:B" size="010" default="1.5" set_opcode="1.5" save_opcode="99999999999999999999999"><comment>a&#10;b</comment></parameter></parameters>

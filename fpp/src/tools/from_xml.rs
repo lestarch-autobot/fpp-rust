@@ -27,9 +27,11 @@ fn run(matches: &Matches) -> ToolResult {
         .rev()
         .map(|file| parse_xml_file(file))
         .collect::<Result<Vec<_>, _>>()?;
-    let lines = xml_fpp_writer::write_file_list(&files).map_err(|error| ToolError::Xml {
-        file: error.file,
-        message: error.message,
+    let lines = xml_fpp_writer::write_file_list(&files).map_err(|error| match error {
+        xml_fpp_writer::Error::Semantic { file, message } => ToolError::Xml { file, message },
+        xml_fpp_writer::Error::UncaughtException(exception) => {
+            ToolError::UncaughtException(exception)
+        }
     })?;
     write_stdout(&lines)
 }
@@ -53,11 +55,12 @@ fn parse_xml_file(file: &str) -> Result<xml_fpp_writer::File, ToolError> {
         file: path.clone(),
         message,
     };
-    let is_directory = std::path::Path::new(&path).is_dir();
+    let os_path = fpp_core::os_path(&path);
+    let is_directory = os_path.is_dir();
     let bytes = if is_directory {
-        directory_listing(&path)
+        directory_listing(&os_path)
     } else {
-        std::fs::read(&path)
+        std::fs::read(&os_path)
     };
     let bytes = bytes.map_err(|e| {
         let reason = os_error_text(&e);
@@ -82,9 +85,9 @@ fn os_error_text(error: &std::io::Error) -> String {
 /// entries, one per line, in the order of the collator of the locale (here
 /// the root locale and English); names that it does not tell apart are in
 /// byte order (in the reference: the order in which the system lists them).
-fn directory_listing(path: &str) -> std::io::Result<Vec<u8>> {
+fn directory_listing(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
     let mut names = std::fs::read_dir(path)?
-        .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+        .map(|entry| Ok(fpp_core::native_name(&entry?.file_name())))
         .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
     let collator = fpp_xml_fpp_writer::collator::Collator::new();

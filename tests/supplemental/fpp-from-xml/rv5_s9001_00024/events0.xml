@@ -1,0 +1,4 @@
+<events><event id="+1" severity="WARNING_LO" format_string="%i" name="_"><args><arg name="a::b" type="I16"><comment>a	b</comment></arg><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="bool"><enum name="_"><item name="_"/>
+  <item name="_"/></enum></arg></args></event>
+<event id="99999999999999999999999" name="a-b"><comment>c</comment> <args><arg name="a" type="I16"></arg>
+  <arg name="true" type=""><comment> a &#10; b </comment></arg></args></event></events>

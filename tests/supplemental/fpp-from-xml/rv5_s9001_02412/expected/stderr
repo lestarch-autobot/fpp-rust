@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: missing attribute data_type for node <parameter id="0x10" name="port" default="
+" save_opcode="0"><comment>a
+b</comment> <enum name="x_1"><item name="type" update=".5"/></enum></parameter>

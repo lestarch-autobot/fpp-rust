@@ -1,0 +1,3 @@
+<?xml version="1.0">
+<!DOCTYPE enum[<!ENTITY e '&#60;'>]>
+<array name="A"><type>string</type><size>2</size><format>%s</format>à<default><value>"a"</value><value>"b"</value></default></array><!-- t -->

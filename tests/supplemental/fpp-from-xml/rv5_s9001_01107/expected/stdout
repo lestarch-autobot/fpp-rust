@@ -1,0 +1,26 @@
+module A {
+
+  module  {
+
+    module B {
+
+      @ FPP from XML: could not translate array value [ , -1 ]
+      array A.B = [1 ]  U32 format """
+
+                                   {}
+                                   """
+
+    }
+
+  }
+
+}
+
+topology A.B {
+
+  connections XML {
+    $type.very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[] -> a b.very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[-0x10]
+    $constant.$constant[+1] -> &amp;.a-b[0]
+  }
+
+}

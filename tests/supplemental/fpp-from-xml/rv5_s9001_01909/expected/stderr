@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: missing attribute name for node <internal_interface full="block"><args><arg name="a b" type="NATIVE_INT_TYPE"><telemetry/></arg>
+  <arg name="a b" type="NATIVE_INT_TYPE"><telemetry/></arg></args></internal_interface>

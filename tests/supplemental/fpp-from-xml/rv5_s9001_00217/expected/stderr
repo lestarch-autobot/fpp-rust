@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/commands0.xml
+error: missing attribute name for node <arg type="NATIVE_UINT_TYPE"><enum name="&lt;"><item name="true" value="00" comment="/*"/>
+<item name="state"/>
+<item name="x_1" comment=""/></enum></arg>

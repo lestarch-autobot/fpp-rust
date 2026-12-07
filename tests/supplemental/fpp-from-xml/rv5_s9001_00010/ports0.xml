@@ -1,0 +1,1 @@
+<ports><port data_type="serial" kind="Sync_Input" max_number="0b1" full="drop"></port> <port name="&lt;" kind="sync_input" role="ParamGet"></port> <port name="F32" data_type="T" kind="sync_input" max_number="1_0" full="drop"><args/></port></ports>

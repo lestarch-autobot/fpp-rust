@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="type" namespace="A::B"><return type="int"><enum name="a-b"></enum>
+<enum name="X"><item name="a"/></enum></return></interface>

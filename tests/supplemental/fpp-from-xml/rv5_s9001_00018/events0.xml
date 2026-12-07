@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events event_base="0"><event id="-0x10" name="a::b" severity="fatal" format_string="%e" throttle="0xG"><comment>#</comment>
+<args><arg name="_" type="std::string" pass_by=""></arg></args></event> <event id="-0x10" name="a::b" severity="fatal" format_string="%e" throttle="0xG"><comment>#</comment>
+<args><arg name="_" type="std::string" pass_by=""></arg></args></event></events>

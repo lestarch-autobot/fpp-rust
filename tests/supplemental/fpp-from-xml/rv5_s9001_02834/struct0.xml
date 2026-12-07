@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="port"><comment>&#x85;</comment> <comment>&#x85;</comment> <members><member name="port" type="Fw::String" array_size="0x"><ignore/></member>
+  <member name="a-b" type="NATIVE_INT_TYPE" comment="\"><?pi x?></member>
+  <ignore/></members></serializable>

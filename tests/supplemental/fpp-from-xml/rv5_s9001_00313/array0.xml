@@ -1,0 +1,7 @@
+<array namespace="A:B"><comment>&#10;</comment>
+<type>U16</type>
+<size> 1</size>
+<format>%llo</format>
+<default><value>false</value></default>
+<enum name="state"><item name="true"/>
+  <item name="A.B" value="1.5"/></enum></array>

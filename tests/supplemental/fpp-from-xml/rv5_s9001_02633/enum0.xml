@@ -1,0 +1,1 @@
+<enum namespace="A:B" serialize_type="I64"><item name="a::b" value="-1" comment="&quot;"/> <item name="a b" value="0x10"/> <item name="&amp;" value="x"/> <item name="F32"/></enum>

@@ -1,0 +1,4 @@
+<array name="A.B" namespace="A::::B"><default><value></value><value>-1</value></default>
+<type> U32</type>
+<size>1 </size>
+<format>&#10;%d</format></array>

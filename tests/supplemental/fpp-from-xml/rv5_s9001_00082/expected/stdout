@@ -1,0 +1,14 @@
+module  {
+
+  module A {
+
+    @ #
+    array $module = [ 1]  U32 default [
+                                      ] format """
+
+                                               {}
+                                               """
+
+  }
+
+}

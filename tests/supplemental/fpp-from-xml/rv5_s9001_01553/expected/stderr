@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute name for node <interface namespace="é"><!-- c -->
+  <comment>é</comment>
+  <return type="U16"/></interface>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute component for node <source port="constant" type="T" num="08"/>

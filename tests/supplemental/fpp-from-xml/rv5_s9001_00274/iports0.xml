@@ -1,0 +1,4 @@
+<internal_interfaces><internal_interface priority="1"><comment>a&#10;</comment><args><arg name="state" type="bool" comment="a&#10;" pass_by=""/>
+<arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="ENUM">text</arg></args></internal_interface>
+  <internal_interface name="A.B"><comment></comment><args><ports/></args></internal_interface>
+  <internal_interface name="a" priority="1 " update="port"><comment>&quot;</comment></internal_interface></internal_interfaces>

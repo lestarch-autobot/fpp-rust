@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes args for node <internal_interface name="a-b"><args><arg type="NATIVE_UINT_TYPE" name="&quot;q&quot;" pass_by=""><comment>é</comment> <enum name="a"><item value="0x"/><item value="0x"/><instance name="i" type="T" base_id="1"/></enum></arg> <arg name="port" type="bool" comment="#"/></args>
+<comment>@ x</comment>
+<args><arg type="NATIVE_UINT_TYPE" name="&quot;q&quot;" pass_by=""><comment>é</comment> <enum name="a"><item value="0x"/><item value="0x"/><instance name="i" type="T" base_id="1"/></enum></arg> <arg name="port" type="bool" comment="#"/></args></internal_interface>

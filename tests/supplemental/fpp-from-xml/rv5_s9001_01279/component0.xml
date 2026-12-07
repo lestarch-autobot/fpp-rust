@@ -1,0 +1,4 @@
+<component name="a b" namespace="module" kind="queued"><comment>a b</comment>
+<import_port_type>_</import_port_type>
+<import_port_type>_</import_port_type>
+<telemetry telemetry_base="1"><channel id="+1" name="A.B" data_type="NATIVE_INT_TYPE" format_string="%llu" low_red="&quot;"><comment>a&#10;b</comment></channel> <channel id="0x10" name="&quot;q&quot;" data_type="A::B::C" size="0x10" high_red="1e"></channel> <channel format_string="%lx" high_orange="&#10;" id="٣" name="é" data_type="A::B::C" low_red="0x" low_orange="1e"><comment>a&#13;&#10;b</comment></channel></telemetry></component>

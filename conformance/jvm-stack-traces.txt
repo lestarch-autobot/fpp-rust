@@ -523,6 +523,10 @@ supplemental/fpp-from-xml/rv2_sem_03906
 supplemental/fpp-from-xml/rv2_sem_03916
 supplemental/fpp-from-xml/rv2_tgt_imp_00
 supplemental/fpp-from-xml/rv2_tgt_imp_01
+supplemental/fpp-from-xml/rv5_s9001_00007
+supplemental/fpp-from-xml/rv5_s9001_00012
+supplemental/fpp-from-xml/rv5_s9001_00095
+supplemental/fpp-from-xml/rv5_s9001_00311
 supplemental/fpp-from-xml/struct_type_colons
 supplemental/fpp-locate-uses/r4_f1_in_component
 supplemental/fpp-locate-uses/r4_f1_member_in_sum

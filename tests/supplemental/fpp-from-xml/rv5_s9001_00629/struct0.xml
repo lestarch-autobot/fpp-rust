@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="port" namespace="a b"><members><member size="-0x10" name="F32" array_size="1 " format="%s" type="Fw::String"/>
+  <member name="a-b" type="ENUM" format="%d"/>
+  <member type="T" size="1.5"><type>U8</type></member></members></serializable>

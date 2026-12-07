@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: invalid value  for node <item name="A" value="" comment="
+"/>

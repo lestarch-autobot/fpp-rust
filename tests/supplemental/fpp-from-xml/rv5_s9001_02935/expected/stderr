@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/ports0.xml
+error: multiple child nodes comment for node <port name="module" data_type="Fw::Com" kind="guarded" priority="0xG"><comment>a b</comment>
+  <comment>a b</comment></port>

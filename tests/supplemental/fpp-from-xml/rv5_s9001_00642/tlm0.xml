@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel id="1" name="&quot;q&quot;" abbrev="_" high_orange="TRUE" high_red="010"><enum name="A"><type>U8</type> <item name="a"/></enum></channel>
+  <channel id="1e3" name="F32" format_string="\}" low_orange="99999999999999999999999999"><comment>a&#10;&#10;b</comment>
+<internal_interfaces/></channel></telemetry>

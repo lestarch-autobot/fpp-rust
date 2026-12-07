@@ -1,0 +1,2 @@
+<internal_interfaces base_id="&quot;"><internal_interface name="1a" full="drop"><comment>\</comment>
+  <args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" pass_by="Value" NAME="E.A"/></args></internal_interface> <internal_interface name="é" full="block"><format>%d</format></internal_interface></internal_interfaces>

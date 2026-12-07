@@ -1,0 +1,2 @@
+<commands><command kind="sync_input" opcode="-1" mnemonic="a"><comment>a&#10;b</comment> <comment>a&#10;b</comment> <args><arg name="module" name="module" type="I16" pass_by="reference"><enum name="true"></enum> <enum name="true"></enum></arg><arg name="constant" type="ENUM" size="1"><enum name="_" severity="&#9;" severity="&#9;"><item name="é" name="é" value="1 "/>
+  <item name="state"/></enum> <comment>&#10;a</comment></arg><arg name=" " type="Serial" size="1_0"><comment>é</comment></arg></args></command></commands>

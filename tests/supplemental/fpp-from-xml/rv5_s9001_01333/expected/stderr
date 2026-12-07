@@ -1,0 +1,8 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: multiple child nodes args for node <event id="0xG" name="a::b" format_string="$" throttle="٣"><comment>a
+b</comment>
+<args><arg name="&lt;" type="type"><comment></comment>
+  <comment></comment></arg></args>
+<args><arg name="&lt;" type="type"><comment></comment>
+  <comment></comment></arg></args></event>

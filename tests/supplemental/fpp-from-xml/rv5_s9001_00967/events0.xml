@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events event_base="00"><event id="－1" name="true" severity="ACTIVITY_LO" format_string="%lld"><comment>a&#10;&#10;b</comment></event>
+  <event id="+1" name="&lt;"></event></events>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute name for node <arg pass_by="reference" high_yellow="'x'"><args/></arg>

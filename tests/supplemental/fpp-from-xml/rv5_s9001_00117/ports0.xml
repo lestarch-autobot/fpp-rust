@@ -1,0 +1,3 @@
+<ports><port name="1a" data_type="u8" kind="" max_number="0" role="LogTextEvent" Name="}"></port>
+<port name="&amp;" data_type="U16" kind="guarded_input" max_number=""></port>
+<port name="A" data_type="Fw::Time" kind="guarded" full="assert" save_opcode="type"></port></ports>

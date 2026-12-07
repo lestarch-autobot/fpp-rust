@@ -1,0 +1,4 @@
+<enum namespace="N" modeler="1"><comment>  c  </comment>
+<item name="a-b" value="0x10"/>
+<item name="a::b" value="0X1f"/>
+<item name="A.B" value="" id_base="_"/></enum>

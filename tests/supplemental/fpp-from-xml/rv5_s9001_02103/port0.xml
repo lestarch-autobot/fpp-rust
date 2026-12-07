@@ -1,0 +1,2 @@
+<interface name="state"><args><arg type="u8" name="constant" bogus="0X1F"><comment>a&#xD;b</comment></arg></args>
+  <args><arg type="u8" name="constant" bogus="0X1F"><comment>a&#xD;b</comment></arg></args></interface>

@@ -1,0 +1,1 @@
+<events full="a::b"><event id="010" name="a b" severity="DIAGNOSTIC" format_string="%08x" throttle="1_0"></event><event id="0x" name="_" severity="ACTIVITY_HI" format_string="$" throttle="a"><args></args><packet name="p" id="1" level="1"/><args></args></event></events>

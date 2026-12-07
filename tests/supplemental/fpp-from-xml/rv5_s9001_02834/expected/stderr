@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: multiple child nodes comment for node <serializable name="port"><comment></comment> <comment></comment> <members><member name="port" type="Fw::String" array_size="0x"><ignore/></member>
+  <member name="a-b" type="NATIVE_INT_TYPE" comment="\"><?pi x?></member>
+  <ignore/></members></serializable>

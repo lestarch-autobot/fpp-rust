@@ -1,0 +1,4 @@
+<component name="1a" kind="queued"><comment>a b</comment><import_port_type>true</import_port_type><commands opcode_base="-0x10"><command kind="guarded" opcode="0xG" mnemonic="A" priority="010"></command></commands><parameters opcode_base="0x10"><parameter id="1e3" name="A.B" data_type="U32 " set_opcode="+1" save_opcode="0x"><comment></comment>
+<enum name="type" role="::"></enum></parameter>
+<parameter id="00" name="_" data_type="A:B" default="-0" set_opcode="0x" save_opcode="-1" pass_by="-1"><comment>&#10;a</comment>
+<comment>&#10;a</comment></parameter></parameters><internal_interfaces></internal_interfaces></component>

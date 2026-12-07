@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute name for node <event severity="COMMAND" format_string="\}"><comment>a b</comment>
+<args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="A.B" size="08"><comment></comment></arg></args></event>

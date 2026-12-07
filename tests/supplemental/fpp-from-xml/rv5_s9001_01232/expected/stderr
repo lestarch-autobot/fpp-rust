@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: missing attribute data_type for node <channel id="-1" name="1a" size="x" format_string="%s" high_orange="1L"/>

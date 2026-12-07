@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing child source for node <connection name="_"><target num="0b1" port="a b"/></connection>

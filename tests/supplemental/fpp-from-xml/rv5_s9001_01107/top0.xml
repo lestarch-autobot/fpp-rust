@@ -1,0 +1,2 @@
+<assembly name="A.B"><connection name=""><source component="type" port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type=" U32" num=""/><target component="a b" port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" num="-0x10"/></connection> <comment>late</comment> <connection name="A.B"><source component="constant" port="constant" type="NATIVE_INT_TYPE" num="+1"/>
+  <target component="&amp;" port="a-b" type="::A" num="0"/></connection> <import_component_type></import_component_type></assembly>

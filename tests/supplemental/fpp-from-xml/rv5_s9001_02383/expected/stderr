@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute name for node <arg type="u8" pass_by=""><comment>a
+
+b</comment></arg>

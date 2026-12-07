@@ -1,0 +1,2 @@
+<interface name="F32" namespace="::"><args><arg name="1a" type="ENUM" size="00" pass_by="value"><comment>&#10;</comment></arg>
+  <arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="ENUM"/></args></interface>

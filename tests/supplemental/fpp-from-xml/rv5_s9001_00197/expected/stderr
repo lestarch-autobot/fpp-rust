@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="1a" modeler="x"><import_port_type/>
+  <import_port_type/>
+  <commands/>
+  <events event_base="-1" id_base="state"/>
+  <internal_interfaces><internal_interface full="x" name="true" level="1 "/></internal_interfaces></component>

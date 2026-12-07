@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: missing attribute name for node <enum><item name="&quot;q&quot;" value="x"/><item name="_" comment="ab"/></enum>

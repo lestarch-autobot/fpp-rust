@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="module"><include_header>module</include_header> <members><member name="x_1" type="int" size=" 1" format="%X"></member>
+  <member type="string"/></members></serializable>

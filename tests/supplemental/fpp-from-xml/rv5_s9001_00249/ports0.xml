@@ -1,0 +1,2 @@
+<ports><port data_type="Fw::Com" kind="guarded_input" name="state" priority="0x10"></port>
+  <port name="type" data_type="F32" kind="sync" full="Drop" role="ProductRecv"></port></ports>

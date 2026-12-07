@@ -1,0 +1,10 @@
+@ a	b
+passive component a::b {
+
+  @ @
+  internal port a b
+
+  internal port $F32
+
+}
+

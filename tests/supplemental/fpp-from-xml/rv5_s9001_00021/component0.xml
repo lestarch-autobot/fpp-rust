@@ -1,0 +1,6 @@
+<component name="A" namespace="::" kind=""><comment>&#10;a</comment>
+<import_port_type>port</import_port_type>
+<commands opcode_base="-1"><command kind="guarded_input" opcode="0x10" mnemonic="A"><args><arg name=" " type="A.B"></arg><arg name="1a" type="bool"/><arg name="a::b" type="NATIVE_INT_TYPE" comment="/*"></arg></args></command><command kind="sync_input" opcode="00" mnemonic="" full="block"></command></commands>
+<telemetry><channel id="1" name="port" data_type="U32" update="x" format_string="%#x" low_red="0b11" low_yellow="}"><comment>#</comment>
+  <comment>#</comment></channel></telemetry>
+<internal_interfaces><internal_interface name="x_1" priority="1_0"></internal_interface><internal_interface name="A" priority="٣" full="drop"><comment>a&#10;&#10;b</comment></internal_interface></internal_interfaces></component>

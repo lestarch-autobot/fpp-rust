@@ -1,0 +1,5 @@
+<events><event id="1.5" severity="DIAGNOSTIC" format_string="%c"><format>%d</format> <comment>&quot;</comment></event>
+  <event id="+1" name="1a" severity="ACTIVITY_LO" format_string="&quot;" throttle="1e3"><args><arg name="x_1" pass_by="value"><comment>c</comment></arg>
+<arg name="a::b" type="F32"></arg>
+<arg name="x_1" pass_by="value"><comment>c</comment></arg></args></event>
+  <event name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="WARNING_LO" format_string="\n"></event></events>

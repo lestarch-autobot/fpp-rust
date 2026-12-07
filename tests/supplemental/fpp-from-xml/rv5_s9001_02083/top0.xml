@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly namespace=" N "><comment>&#10;</comment><instance name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="x_1" base_id="00"/><connection type="port" name="1a"><source component="constant" port="A.B" type="U16" num="1_0"/>
+<target component="constant"/></connection></assembly>

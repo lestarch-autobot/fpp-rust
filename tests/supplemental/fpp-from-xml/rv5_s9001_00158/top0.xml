@@ -1,0 +1,3 @@
+<assembly name="type"><import_component_type>&lt;</import_component_type> <instance name="a.b" namespace=" N " type="" base_id=" 1" kind="model"/> <connection><source port="A.B" num="1 "/>
+<target component="1a" port="module" type="Serial" num="+1"/></connection> <connection name="module" len="A"><source component="&quot;q&quot;" port="&quot;q&quot;" type="U8"/>
+  <target component="&quot;q&quot;" port="a b" type="ENUM" num="1"/></connection></assembly>

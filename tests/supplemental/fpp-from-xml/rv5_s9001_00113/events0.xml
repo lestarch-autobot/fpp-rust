@@ -1,0 +1,4 @@
+<events><event id="99999999999999999999999" format_string="%#x"><args><arg name="&lt;" type="int" size="－1"></arg></args></event>
+  <event id="1" severity="FATAL" format_string="&quot;"><telemetry/></event>
+  <event id="0b1" name="state" severity="DIAGNOSTIC" format_string="%lf"><comment> a &#10; b </comment>
+  <args><arg name="é" type="char"></arg></args></event></events>

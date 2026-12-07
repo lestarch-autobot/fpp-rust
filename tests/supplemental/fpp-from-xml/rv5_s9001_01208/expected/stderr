@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: multiple child nodes source for node <connection name="1a"><source component="1a" port="&quot;q&quot;" type="FwOpcodeType" num="0"/><source component="1a" port="&quot;q&quot;" type="FwOpcodeType" num="0"/><target num="00" type="ENUM" component="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" port="&amp;"/></connection>

@@ -206,6 +206,7 @@ jobs:
           - audit
           - errors
           - xml
+          - locales
           - dict-layout
           - cpp
           - jvm

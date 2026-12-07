@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name=""><args><arg size="0" name="A" type="Serial" pass_by="Value"/><arg name="F32" type="F64" size="99999999999999999999999"><comment>&#10;</comment></arg><arg type="bool"></arg></args>
+  <return type="char"></return></interface>

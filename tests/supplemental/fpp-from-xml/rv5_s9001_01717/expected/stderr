@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/component1.xml
+error: missing attribute kind for node <component modeler="true" name="x_1" namespace="::"><commands><command kind="Sync_Input" opcode="99999999999999999999999" mnemonic="a::b"><args/></command></commands>
+<parameters parameter_base="1"><parameter name="a b" data_type="unsigned int" default="0" save_opcode="1_0" component="&quot;"/><parameter id="0" name="x_1" data_type="type" set_opcode="08"><return type="U32"/></parameter><parameter name="a-b" data_type="type" size="010" default="" set_opcode="1.5" save_opcode="x"><format>%d</format></parameter></parameters></component>

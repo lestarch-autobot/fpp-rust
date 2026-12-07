@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute name for node <component kind="passive"><import_port_type/>
+<commands/>
+<parameters opcode_base="0X1f"><parameter name="é" data_type="Serial" size="08" default="A B" set_opcode="0x10" save_opcode=""><comment>/*</comment></parameter> <parameter id="08" name="_" data_type="type" size="0x" default="1u" set_opcode="010" save_opcode="x"/></parameters></component>

@@ -1,0 +1,4 @@
+<telemetry telemetry_base="+1"><channel id="-1" data_type=" U32" update="on_change"><enum name="F32"><item name=" " value="99999999999999999999999"/></enum></channel>
+<channel id="0" name="&quot;q&quot;" data_type="U8" update="x" format_string="a b" low_yellow="1.5"><comment>&#x85;</comment>
+  <enum name="a::b"><item name="a-b"/>
+<item name="true" value="08"/></enum></channel></telemetry>

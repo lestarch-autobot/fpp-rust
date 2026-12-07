@@ -1,0 +1,2 @@
+<enum name="a" namespace="A::B::C"><item value="－1" comment="a&#xD;b"/>
+  <item name="A.B" value="00"/></enum>

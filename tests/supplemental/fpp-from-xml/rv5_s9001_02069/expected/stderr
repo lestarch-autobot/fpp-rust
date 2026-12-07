@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: invalid value 1.5 for node <item name="&quot;q&quot;" comment="
+a" value="1.5" NAME=""/>

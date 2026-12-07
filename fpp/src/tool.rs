@@ -144,7 +144,8 @@ pub fn parse_files(files: &[String], imports: &[String]) -> Result<Vec<TransUnit
     for file in files.iter().chain(imports) {
         let path = File::get_path(file).to_string_lossy().into_owned();
         // As in the reference, a file that is not UTF-8 "cannot be opened".
-        let content = std::fs::read_to_string(&path).map_err(|_| cannot_open(&path))?;
+        let content =
+            std::fs::read_to_string(fpp_core::os_path(&path)).map_err(|_| cannot_open(&path))?;
         tul.push(parse_source(SourceFile::new(&path, content))?);
     }
     Ok(tul)
@@ -165,7 +166,8 @@ fn parse_source(source: SourceFile) -> Result<TransUnit, ToolError> {
 /// Open the output file `name` for writing, as `File.openWrite` does.
 pub fn create_file(name: &str) -> Result<std::fs::File, ToolError> {
     let path = File::get_path(name);
-    std::fs::File::create(&path).map_err(|_| cannot_open(&path.to_string_lossy()))
+    std::fs::File::create(fpp_core::os_path(&path))
+        .map_err(|_| cannot_open(&path.to_string_lossy()))
 }
 
 fn cannot_open(name: &str) -> ToolError {

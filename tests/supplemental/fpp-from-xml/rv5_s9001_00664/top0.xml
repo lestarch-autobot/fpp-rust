@@ -1,0 +1,5 @@
+<assembly name="module" namespace="::A"><comment>  c  </comment>
+  <import_component_type>constant</import_component_type>
+  <instance base_id_window="1 " name="A" base_id="x"/>
+  <connection name="true"><source component="_" type="ENUM" num="-0x10" port="_"/></connection>
+  <connection name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><source type="u8" port=" " num="0X1f"/><target component="1a" port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="U16" num="1.5"/></connection></assembly>

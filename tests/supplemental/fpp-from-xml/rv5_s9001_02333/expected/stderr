@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/enum2.xml
+error: missing attribute name for node <enum serialize_type="U64"><item name="1a" comment=" a 
+ b " value="0xG"/></enum>

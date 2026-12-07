@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: multiple child nodes source for node <connection name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><source component="a b" type="NATIVE_UINT_TYPE" num="99999999999999999999999"/>
+  <target component="_" port="port" type="é" num="+1"/>
+  <source component="a b" type="NATIVE_UINT_TYPE" num="99999999999999999999999"/></connection>

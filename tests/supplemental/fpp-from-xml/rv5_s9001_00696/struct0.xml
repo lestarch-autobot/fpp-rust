@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="A.B"><comment>a&#13;&#10;b</comment>
+<members><member default="&quot;s&quot;" comment="a b" name="&quot;q&quot;" type="U32 "><enum><item name="a::b" value="1.5"/>
+<item name="a::b" value="1.5"/>
+<item name="a::b" value="0x"/></enum></member>
+<member name="a" type="I16" size="" comment="&quot;" format="%.3e"></member>
+<member name="a::b" type="U16"/></members>
+&amp;</serializable>

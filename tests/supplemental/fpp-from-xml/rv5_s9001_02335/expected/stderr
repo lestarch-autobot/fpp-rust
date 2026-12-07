@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/port2.xml
+error: invalid value 0xG for node <item name="true" value="0xG" comment="&quot;"/>

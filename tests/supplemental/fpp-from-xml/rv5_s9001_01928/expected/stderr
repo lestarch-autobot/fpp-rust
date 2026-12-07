@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute port for node <source component="A" num="٣" type="U16"/>

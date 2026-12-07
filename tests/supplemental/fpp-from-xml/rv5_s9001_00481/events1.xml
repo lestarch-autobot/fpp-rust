@@ -1,0 +1,2 @@
+<events><event id="٣" name="type" severity="DIAGNOSTIC" format_string="%d %s"><comment>a	b</comment>
+  <args><arg type="" size="+1" pass_by="value"></arg> <arg name="1a" type="A::B"><comment>a&#10;</comment></arg></args></event></events>

@@ -1,0 +1,3 @@
+<packets name="&lt;" type="a-b"><packet name="a b" id="0xG"></packet>
+  <packet name="&amp;" id="+1" level="00"><telemetry/></packet>
+  <ignore><channel name=" "/></ignore></packets>

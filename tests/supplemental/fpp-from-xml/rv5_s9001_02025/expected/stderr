@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component namespace="::A" name="&amp;"><ports><port name="A.B" data_type="::A" kind="guarded_input" full="Drop"/> <port name="1a" data_type="A:B" max_number="1e3" full="block" role="ParamGet"/> <port name="A.B" data_type="u8" kind="input" max_number="x" min_number="010" priority="0X1f"><comment>
+</comment>
+  <ports/></port></ports><commands opcode_base="99999999999999999999999"><command kind="" opcode="0x" mnemonic="type" priority="99999999999999999999999"><bogus/> <args><arg name="true"/>
+  <arg type="::A" size="x"/>
+  <arg name="a b" type="bool" size="+1" pass_by="reference"/></args></command></commands></component>

@@ -1,0 +1,8 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="type" size="-1.5e3"><comment>ab</comment> <ports><port name="type" kind="async_input" max_number="99999999999999999999999" priority="010" role="CmdRegistration"><comment>  c  </comment></port></ports> <commands opcode_base="-0x10" format_string="F32"><command kind="guarded" opcode="08" mnemonic="state" full=""><comment>&quot;</comment>
+  <args><arg name="x_1" type="A:B"/>
+  <arg name="module" type="I16"/>
+  <arg name="a" type="é" comment="
+a" size="1e3" pass_by="value"/></args></command>
+<command kind="model" opcode="0x" mnemonic="&amp;"><args><arg type="T" comment="c"/> <members/></args></command></commands></component>

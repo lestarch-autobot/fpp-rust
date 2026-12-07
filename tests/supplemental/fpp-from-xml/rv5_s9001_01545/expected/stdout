@@ -1,0 +1,13 @@
+module A {
+
+  @ FPP from XML: could not translate format string "%-d"
+  @ 
+  array $type = [1.5] F32 default [
+                                    "a"b"
+                                    99999999999999999999999999
+                                    E.A
+                                  ]
+
+}
+
+

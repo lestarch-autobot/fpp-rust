@@ -1,0 +1,6 @@
+<array name="port"><comment>a&#10;b</comment>
+  <size>0x10</size>
+  <format>\\</format>
+  <type>type</type>
+  <size>0x10</size>
+  <default><value>0b11</value> <value>E.A</value> <value>NaN</value></default></array>

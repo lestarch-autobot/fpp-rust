@@ -1,0 +1,1 @@
+<packets size=" 1" namespace="::A" name="F32"><import_topology>a</import_topology><packet id="" level="x"><channel name="a.b"/></packet><packet name="state" id=" 1" level="1_0"><channel name="a."/><channel name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/><channel name="a."/></packet><ignore></ignore></packets>

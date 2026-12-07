@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute name for node <event id="010" severity="fatal" format_string="%f" xml:lang="port"><comment>a b</comment></event>

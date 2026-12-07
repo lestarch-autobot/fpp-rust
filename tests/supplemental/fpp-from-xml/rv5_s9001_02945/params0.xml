@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters parameter_base=""><parameter id="1" name="constant" data_type="u8" set_opcode="" save_opcode="1_0"><type>U8</type></parameter>
+  <parameter id="-1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="U64" set_opcode="00"></parameter>
+  <parameter id="1_0" name="a" data_type="A::B" size="0X1f" default="1,2" save_opcode="99999999999999999999999"><comment>@< y</comment> <enum name="a b"><item value="1 "/>
+<item name="a" value="－1" comment="@< y" save_opcode="1 "/></enum></parameter></parameters>

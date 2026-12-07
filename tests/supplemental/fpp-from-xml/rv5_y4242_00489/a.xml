@@ -1,0 +1,1 @@
+<!-- c --><array name="A"><type>string</type><size>2</size><format>%s</format><default><value>"a"</value><value>"b"</value></default></array>

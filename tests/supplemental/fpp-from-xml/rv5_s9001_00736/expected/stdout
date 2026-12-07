@@ -1,0 +1,22 @@
+enum very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx {
+  a::b = 0
+  a::b = 1
+  $true = 2
+}
+
+internal port &lt;(
+                     : U64
+                  )
+
+enum very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx {
+  a::b = 0
+  a::b = 1
+  $true = 2
+}
+
+internal port &lt;(
+                     : U64
+                  )
+
+@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+internal port a b

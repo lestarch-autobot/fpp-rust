@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes return for node <interface name="F32"><return type="Serial"><comment>#</comment></return>
+<return type="Serial"><comment>#</comment></return></interface>

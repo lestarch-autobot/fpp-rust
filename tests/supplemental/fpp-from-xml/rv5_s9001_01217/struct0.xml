@@ -1,0 +1,2 @@
+<serializable name=" "><members><member type="::A" size="-1" format="%d %s"><comment>a&#10;</comment></member>
+<member name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" size="08"></member></members> text</serializable>

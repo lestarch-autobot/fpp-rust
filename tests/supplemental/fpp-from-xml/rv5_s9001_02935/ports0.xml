@@ -1,0 +1,3 @@
+<ports><port name="module" data_type="Fw::Com" kind="guarded" priority="0xG"><comment>a b</comment>
+  <comment>a b</comment></port> <port name="module" data_type="Fw::Com" kind="guarded" priority="0xG"><comment>a b</comment>
+  <comment>a b</comment></port> <port name="state" data_type="Fw::Time" kind="async" min_number="1 " priority="－1" full="A"><comment> a &#10; b </comment></port></ports>

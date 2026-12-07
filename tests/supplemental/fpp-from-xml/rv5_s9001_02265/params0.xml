@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters><parameter id="1" name=" " data_type="U64" save_opcode="0b1"><comment>a&#10;&#10;b</comment>
+  <comment>a&#10;&#10;b</comment></parameter>
+<parameter name="é" set_opcode="0xG" id="+1" data_type="I64"></parameter></parameters>

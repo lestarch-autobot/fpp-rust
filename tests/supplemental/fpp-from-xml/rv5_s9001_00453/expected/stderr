@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: multiple child nodes comment for node <internal_interface name="a-b"><comment>&quot;</comment><comment>&quot;</comment></internal_interface>

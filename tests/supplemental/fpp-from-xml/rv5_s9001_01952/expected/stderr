@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: multiple child nodes args for node <event name="type" throttle="+1" format_string="%.3d" severity="COMMAND"><args/>
+<args/></event>

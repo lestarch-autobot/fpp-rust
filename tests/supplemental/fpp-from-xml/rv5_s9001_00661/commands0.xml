@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command kind="sync_input" opcode="0x" mnemonic="constant"><comment>\</comment>
+  <args><arg name="1a" type="A::B" size="1e3" comment="&#10;a" pass_by="pointer"/> <arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="std::string"/></args></command><command kind="async_input" opcode="1 " mnemonic="1a"><comment>a b</comment><args><arg name="&amp;" type="type" pass_by=""><comment>&quot;</comment></arg>
+<args/></args></command></commands>

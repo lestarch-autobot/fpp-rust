@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="é" serialize_type="I16"><comment>@< y</comment>
+<item value="1_0" comment="&#10;a"/>
+<item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="－1"/></enum>

@@ -1,0 +1,5 @@
+<events><event id="0X1f" name="a::b" severity="WARNING_HI" format_string="%#x"><args><arg name="F32" type="I8" pass_by="pointer" size=""></arg><arg name="F32" type="ENUM"></arg><arg name="a-b"><parameters/>
+  <comment></comment></arg></args></event> <enum name="X"><item name="a"/></enum> <event id=" 1" name="a-b" severity="ACTIVITY_LO" throttle="1"><args><arg type="unsigned int" name="" pass_by="Value"></arg>
+<arg name="a" type="A.B" pass_by="value"></arg>
+<arg name="a-b" type="char" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></arg></args></event> <event id="x" name="a b" severity="X" format_string="%g"><comment></comment> <args><arg size="1" name="" type="A::B"/>
+  <arg name="constant" type="U32 "><comment>é</comment></arg></args></event></events>

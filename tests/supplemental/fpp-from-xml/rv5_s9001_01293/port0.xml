@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="state"><args><arg name="é" comment="  c  " pass_by="value"><enum name="1a"><item name="&lt;" value="08"/> <item name="&amp;" value="0xG" comment="  c  "/> text <item name="&amp;" value="0xG" comment="  c  "/> <item name="a" value="－1"/></enum></arg><arg name="a b" type="F32" size="0x10"/></args>
+<comment>@</comment>
+<args><arg name="é" comment="  c  " pass_by="value"><enum name="1a"><item name="&lt;" value="08"/> <item name="&amp;" value="0xG" comment="  c  "/> text <item name="&amp;" value="0xG" comment="  c  "/> <item name="a" value="－1"/></enum></arg><arg name="a b" type="F32" size="0x10"/></args></interface>

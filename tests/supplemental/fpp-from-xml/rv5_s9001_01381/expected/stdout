@@ -1,0 +1,18 @@
+module  {
+
+  enum a {
+  }
+
+  struct &lt; {
+    @ FPP from XML: could not translate format string "% d"
+    a b: bool
+    a::b: A format "{o}"
+  }
+
+}
+
+@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+port  (
+        a::b: int @< &quot;
+        a::b: int @< &quot;
+      )

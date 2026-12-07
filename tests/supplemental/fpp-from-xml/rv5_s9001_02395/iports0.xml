@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="true"><args><arg name="" pass_by="reference"><comment>&quot;</comment></arg>
+<arg name="type" type="std::string"></arg>
+<arg name="type" type="F32[3]" size="x"></arg></args></internal_interface></internal_interfaces>

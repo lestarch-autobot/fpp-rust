@@ -1,0 +1,2 @@
+<events><event id="0x" name=" " severity="DIAGNOSTIC" format_string="%lf" throttle="0x"></event>
+<event severity="X" throttle="+1" name="a b" id="-1" format_string="&quot;"><args><arg name="a" type="string" size="+1" pass_by="reference" array_size="a::b"><enum name="a::b"></enum></arg></args></event></events>

@@ -1,0 +1,3 @@
+<interface name="a" namespace=""><args><arg name="port" type="::A"><enum name="a b"><internal_interfaces/></enum>
+  <comment>&#x85;</comment></arg></args>
+  <return type="int"></return></interface>

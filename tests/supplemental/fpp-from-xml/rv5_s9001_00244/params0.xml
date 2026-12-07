@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters><parameter id="1e3" name="state" default="&quot;s&quot;" set_opcode="٣"><comment>a&#10;b</comment> <comment>a&#10;b</comment></parameter><parameter name="a-b" data_type="::A" size="0X1f" set_opcode="99999999999999999999999" set_opcode="99999999999999999999999"><comment>a&#10;b</comment></parameter><parameter id="0b1" data_type="NATIVE_INT_TYPE" default="{" set_opcode="010" save_opcode="1.5"></parameter></parameters>

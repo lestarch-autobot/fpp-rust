@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: missing attribute name for node <channel id="-1" data_type=" U32" update="on_change"><enum name="F32"><item name=" " value="99999999999999999999999"/></enum></channel>

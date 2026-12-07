@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="A.B" namespace="A::B::C" kind="queued"><comment>a&#xD;b</comment><import_port_type>port</import_port_type><events></events></component>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="type"><comment>&#x85;</comment><import_port_type></import_port_type><commands><command kind="guarded" opcode="08" mnemonic="A.B"><comment>&#10;</comment></command>
+<command kind="async" priority="-0x10"><comment>@ x</comment></command></commands><telemetry></telemetry><internal_interfaces><internal_interface><comment>é</comment></internal_interface>
+  <internal_interface name="true"></internal_interface>
+  <internal_interface name="state" priority="0b1"></internal_interface></internal_interfaces></component>

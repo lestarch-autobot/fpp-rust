@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute name for node <enum><item name="_"/> <item name="constant" value="x"/></enum>

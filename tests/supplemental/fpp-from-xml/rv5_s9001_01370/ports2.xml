@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ports><port name="A" data_type="A::B" kind="model" max_number="1" priority="0x" full="hook" role=""></port> <port name="é" data_type="U32" kind="sync_input" max_number="x" role="LogEvent"><comment>  c  </comment></port></ports>

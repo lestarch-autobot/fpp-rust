@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes args for node <internal_interface name="&amp;" full="drop"><args><arg name="a-b" type="FwOpcodeType" comment=""><enum name="X"><item name="a"/></enum></arg></args> <args><arg name="a-b" type="FwOpcodeType" comment=""><enum name="X"><item name="a"/></enum></arg></args></internal_interface>

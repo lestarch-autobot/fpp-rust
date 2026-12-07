@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/port2.xml
+error: multiple child nodes comment for node <interface name="&amp;" namespace="A:B"><comment>#</comment>
+  <comment>#</comment>
+  <size>1</size></interface>

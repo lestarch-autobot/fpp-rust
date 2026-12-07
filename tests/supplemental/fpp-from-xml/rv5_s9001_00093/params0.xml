@@ -1,0 +1,4 @@
+<parameters><parameter id="08" name="a b" data_type="I8" size=" 1" default="&#10;" default="&#10;" set_opcode="－1" save_opcode="0b1"><enum name="state"></enum></parameter>
+<parameter id=" 1" name="type" data_type="A.B" default="::" set_opcode="1 " save_opcode="0x"><comment>a&#10;&#10;b</comment></parameter>
+<parameter data_type="" set_opcode="08" save_opcode=" 1"><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment></parameter>
+<parameter id="08" name="a b" data_type="I8" size=" 1" default="&#10;" default="&#10;" set_opcode="－1" save_opcode="0b1"><enum name="state"></enum></parameter></parameters>

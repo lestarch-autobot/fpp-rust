@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/ports1.xml
+error: multiple child nodes comment for node <port name="_" data_type="U32" kind="async_input" full="Drop"><comment>@</comment>
+<comment>@</comment></port>

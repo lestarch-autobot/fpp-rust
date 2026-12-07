@@ -1,0 +1,4 @@
+<events><internal_interfaces/>
+<event id="0" format_string="%D"><args><arg name="_"></arg> <arg name="_" size="1" type="T"></arg> <arg name="_"></arg></args></event>
+<event id="x" name="constant" severity="WARNING_LO" format_string="%o"><args><arg name="&quot;q&quot;" type="I16" size="0xG"><enum name="X"><item name="a"/></enum></arg></args>
+<args><arg name="&quot;q&quot;" type="I16" size="0xG"><enum name="X"><item name="a"/></enum></arg></args></event></events>

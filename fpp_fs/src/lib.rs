@@ -12,7 +12,8 @@ pub struct FsReader {}
 
 impl FileReader for FsReader {
     fn read(&self, path: &str) -> Result<String, Error> {
-        fs::read_to_string(path).map_err(|err| format!("cannot open file {path}: {err}").into())
+        fs::read_to_string(fpp_core::os_path(path))
+            .map_err(|err| format!("cannot open file {path}: {err}").into())
     }
 }
 

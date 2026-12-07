@@ -1,0 +1,2 @@
+<assembly name="type" namespace="A:B"><instance name="module" namespace="::" base_id="0xG"/> <connection name="F32"><source component="é" port="a::b" type="F32" num="1_0"/>
+<target component="&amp;" port="constant" num="99999999999999999999999"/></connection> <connection name="&amp;"><source component="type" port="a::b" type="unsigned int" num="" xml:lang="0"/><target port="A" num="－1" component="true" type="NATIVE_UINT_TYPE"/></connection></assembly>

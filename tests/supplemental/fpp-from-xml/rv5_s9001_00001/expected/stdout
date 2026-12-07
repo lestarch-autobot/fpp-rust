@@ -1,0 +1,11 @@
+module  {
+
+  module A {
+
+    enum a b {
+      é = ٣
+    }
+
+  }
+
+}

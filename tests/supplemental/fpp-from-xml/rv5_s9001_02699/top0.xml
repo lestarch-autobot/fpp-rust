@@ -1,0 +1,5 @@
+<assembly name="&amp;"><comment>a&#10;b</comment>
+  <import_component_type>true</import_component_type>
+  <instance name="a b" namespace="A::B" type="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" base_id="99999999999999999999999" kind="guarded"/>
+  <instance name="true" type=" " base_id="" base_id_window="99999999999999999999999"/>
+  <connection name=" "><target component="&lt;" port="type"/> <source component="" type="NATIVE_INT_TYPE" num="0b1" throttle="-0"/> <enum name="X"><item name="a"/></enum></connection></assembly>

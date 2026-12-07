@@ -1,0 +1,6 @@
+<array name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" namespace="A::"><comment>&#10;</comment>
+  <type size="08">F32</type>
+  <size></size>
+  <format>\</format>
+  <default><value>1</value>
+<value>inf</value></default></array>

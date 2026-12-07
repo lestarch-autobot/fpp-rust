@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="a b" namespace="::" deployment="_"><import_component_type>&amp;</import_component_type>
+  <instance base_id="1 " base_id_window="00" kind="async"/>
+  <connection name="type"><source type="é" component="type" port="a b"/><target component="constant" port="type" num="-1"/></connection></assembly>

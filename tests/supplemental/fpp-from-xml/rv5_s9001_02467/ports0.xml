@@ -1,0 +1,2 @@
+<ports><port data_type="U8" kind="guarded_input" max_number="1"></port>
+  <port data_type="U8" kind="guarded_input" max_number="1"></port></ports>

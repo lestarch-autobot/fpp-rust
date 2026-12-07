@@ -1,0 +1,3 @@
+<serializable name="F32"><members><member name="state" type="F32[3]"/>
+<member name="&lt;" type="type" size="0b1"></member>
+<member name="&lt;" type="U8" default="1u"><enum name="a b"><item name="" xmlns="0x"/></enum></member></members></serializable>

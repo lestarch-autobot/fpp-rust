@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="F32" full="drop"><instance name="i" type="T" base_id="1"/>
+<args><arg name="a" type="U16" comment="é" severity="0b11"></arg>
+<arg name="A" type="A:B" type="A:B" comment="&#10;a" pass_by="reference"/></args></internal_interface> <internal_interface name="é" priority="0X1f"><comment>  c  </comment></internal_interface></internal_interfaces>

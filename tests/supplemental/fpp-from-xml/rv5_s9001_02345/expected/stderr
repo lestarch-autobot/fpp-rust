@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/commands0.xml
+error: multiple child nodes comment for node <command kind="async" mnemonic="A.B" priority="-0x10"><comment>
+a</comment>
+<args/>
+<comment>
+a</comment></command>

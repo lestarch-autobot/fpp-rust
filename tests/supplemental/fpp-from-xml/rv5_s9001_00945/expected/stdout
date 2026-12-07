@@ -1,0 +1,11 @@
+module  N  {
+
+  enum $constant {
+  }
+
+  @ a	b
+  struct _ {
+    $type: U8 @< a b
+  }
+
+}

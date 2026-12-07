@@ -1,0 +1,1 @@
+<component name="module" kind="queued"><import_port_type>port</import_port_type><import_port_type>é</import_port_type><ports><port name="a" data_type="U64" kind="output" max_number="1" priority="0b1"><comment></comment></port></ports></component>

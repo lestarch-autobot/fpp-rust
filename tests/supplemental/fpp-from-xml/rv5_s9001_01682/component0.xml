@@ -1,0 +1,4 @@
+<component name="a-b" namespace="A::B::C" modeler="x"><import_port_type>port</import_port_type>
+  <import_port_type>port</import_port_type>
+  <events><event id="1" name="module" severity="X" format_string="%e"><comment>a&#13;&#10;b</comment></event></events>
+  <import_port_type>port</import_port_type></component>

@@ -1,0 +1,12 @@
+module A {
+
+  module B {
+
+    enum E {
+      a = 1 @< x
+      b = 2
+    }
+
+  }
+
+}

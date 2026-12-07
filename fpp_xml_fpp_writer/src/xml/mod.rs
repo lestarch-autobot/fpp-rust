@@ -11,7 +11,10 @@ mod iso2022cn;
 mod jis_auto_detect;
 mod jvm_reader;
 mod multibyte;
+pub mod native_charset;
 pub mod node;
+#[cfg(any(test, feature = "probe"))]
+#[path = "../../probe/probe.rs"]
 pub mod probe;
 pub mod reader;
 mod readers;

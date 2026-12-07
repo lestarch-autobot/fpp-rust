@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters opcode_base="99999999999999999999999"><parameter id="1 " data_type="NATIVE_UINT_TYPE" default="&#9;"><enum name="&quot;q&quot;"><item name="a::b" value="0x"/></enum></parameter>
+<parameter data_type="char" default="0X1F" id="1.5" size="0X1f" set_opcode="00" save_opcode="x"></parameter></parameters>

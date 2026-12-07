@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: multiple child nodes args for node <event id="0x" name="x_1" severity="COMMAND" max_number="F32"><args><arg type="I32"/></args>
+  <args><arg type="I32"/></args></event>

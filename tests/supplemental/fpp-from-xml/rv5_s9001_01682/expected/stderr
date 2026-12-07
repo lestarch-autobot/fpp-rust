@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="a-b" namespace="A::B::C" modeler="x"><import_port_type>port</import_port_type>
+  <import_port_type>port</import_port_type>
+  <events><event id="1" name="module" severity="X" format_string="%e"><comment>a
+b</comment></event></events>
+  <import_port_type>port</import_port_type></component>

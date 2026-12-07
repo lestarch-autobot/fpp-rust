@@ -1,0 +1,7 @@
+<component kind="passive" namespace="A::B" name="_"><comment>a b</comment>
+<import_port_type>port</import_port_type>
+<import_port_type>port</import_port_type>
+<commands data_type="é"><command kind="model" opcode=" 1" mnemonic="&lt;" full="x"><comment>a&#xD;b</comment> <comment>a&#xD;b</comment></command><command kind="sync_input" opcode="x" mnemonic="module" full="block" xmlns="}"></command><command kind="sync" opcode="010" mnemonic="a" full="assert"><args></args> <comment/></command></commands>
+<internal_interfaces><internal_interface name="constant" priority="1.5"><comment>@ x</comment> <args><arg name="&lt;" type="char" comment="a&#xD;b"><comment> a &#10; b </comment> <comment> a &#10; b </comment></arg>
+<arg name="a b" type="F64" size="1_0"/>
+<arg></arg></args> <size>1</size></internal_interface><internal_interface name="a"></internal_interface><internal_interface name="A.B" priority=" 1" full="drop"><args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="U16" pass_by="value" value="a\nb"/></args><connection name="c"/><args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="U16" pass_by="value" value="a\nb"/></args></internal_interface></internal_interfaces></component>

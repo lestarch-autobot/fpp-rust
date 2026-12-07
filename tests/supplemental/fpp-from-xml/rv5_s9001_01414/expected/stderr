@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: missing attribute name for node <parameter size="1" data_type="Fw::String" set_opcode="0xG" default="
+" id="－1" save_opcode="00"><comment>a b</comment></parameter>

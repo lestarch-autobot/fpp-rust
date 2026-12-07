@@ -1,0 +1,3 @@
+<packets namespace="::A"><import_topology>state</import_topology> <packet name="&lt;" id="010" level="-1"><channel name="a.b.c"/>
+  <channel name="type"/></packet> <packet name="&lt;" id="010" level="-1"><channel name="a.b.c"/>
+  <channel name="type"/></packet> <packet name="A.B" id=" 1" level="+1"><channel name="a.b"/></packet> <ignore><channel name="_"/></ignore></packets>

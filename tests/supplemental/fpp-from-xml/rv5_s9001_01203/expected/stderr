@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: multiple child nodes enum for node <parameter id="1 " name="a::b" data_type="F32[3]" default="%" set_opcode="+1"><comment>/*</comment>
+<enum name=""><item name="" value="-0x10"/><item name="" value="-1"/><item name="" comment="a
+b"/></enum>
+<enum name=""><item name="" value="-0x10"/><item name="" value="-1"/><item name="" comment="a
+b"/></enum></parameter>

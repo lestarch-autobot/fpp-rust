@@ -1,0 +1,4 @@
+<events event_base="x"><event name="true" severity="DIAGNOSTIC" format_string="%5d" throttle="٣"><comment> a &#10; b </comment><args><arg name="constant" type="A::B::C" comment="@"><comment>@ x</comment></arg>
+<packet name="p" id="1" level="1"/>
+<arg name="&amp;" type="std::string" type="std::string" comment="/*"><enum name="true"><item name="" value="99999999999999999999999"/> <item name="1a"/></enum>
+<comment/></arg></args></event></events>

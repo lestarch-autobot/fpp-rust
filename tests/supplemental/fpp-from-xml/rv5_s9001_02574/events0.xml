@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event id="1.5" name="a-b" severity="WARNING_HI" format_string="&#10;%d" throttle="+1"><args><arg name="1a" type="int" size="1 " comment="&quot;"><enum name="A.B"></enum><enum name="A.B"></enum></arg>
+<arg name="a b" type="A.B"/>
+<arg name="a-b" type="F32" size=""><comment>&#10;</comment></arg></args></event><event id="99999999999999999999999" name="module" severity="ACTIVITY_LO" format_string="%x" throttle="99999999999999999999999"></event><event id="-1" name="a::b" format_string="%.e"><args><arg name="constant" type="char" pass_by=""/> <arg name="a b" type="U8" comment="&#x85;" pass_by="value"></arg></args> <connection name="c"/></event></events>

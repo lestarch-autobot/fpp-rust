@@ -1,0 +1,4 @@
+<ports><port data_type="F32[3]" kind="input" priority="－1" role="Telemetry"></port>
+  <connection name="c"/>
+  <port name="module" data_type="U16" kind="sync" full="assert"><comment>a	b</comment></port>
+  <port name="type" data_type="Fw::Time" max_number="99999999999999999999999" priority="" role="Telemetry"><comment>@ x</comment></port></ports>

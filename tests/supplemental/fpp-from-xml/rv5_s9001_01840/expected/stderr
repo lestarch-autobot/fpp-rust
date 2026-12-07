@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/commands0.xml
+error: multiple child nodes args for node <command kind="sync" opcode="99999999999999999999999" mnemonic="é"><args><arg name="module" type="F64" comment="
+"/><arg name="" type="Serial" size="1_0" comment="&quot;" pass_by="Value"/></args><args><arg name="module" type="F64" comment="
+"/><arg name="" type="Serial" size="1_0" comment="&quot;" pass_by="Value"/></args></command>

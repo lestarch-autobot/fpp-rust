@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace="A::B::C" size="－1" priority="+3"><packet name="port" id="08" level="－1"><channel/> <channel name="A.B"/> <channel/></packet><packet name="state" id="" level="08"><channel name="F32"/></packet><ignore></ignore></packets>

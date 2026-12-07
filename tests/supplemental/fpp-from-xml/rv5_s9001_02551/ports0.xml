@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ports><port name="é" data_type="A::"></port> <port name="x_1" data_type="A::" kind="guarded" max_number="0b1"><comment>a&#10;b</comment><a:b xmlns:a="u"/></port> <port name="&quot;q&quot;" data_type="Fw::LogText" kind="input" role="LogTextEvent"></port></ports>

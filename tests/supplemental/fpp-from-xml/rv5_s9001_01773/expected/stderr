@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute name for node <assembly namespace="module" base_id="x" base_id_window="1_0"><instance name="a.b" type="port" base_id="99999999999999999999999" kind="sync"/><instance name="a.b" type="port" base_id="99999999999999999999999" kind="sync"/><instance name="_" type="x_1" base_id="" base_id_window="-0x10"/></assembly>

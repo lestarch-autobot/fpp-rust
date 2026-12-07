@@ -1,0 +1,8 @@
+<internal_interfaces><internal_interface name="&quot;q&quot;" priority="08"><args></args><bogus/><comment>a&#xD;b</comment></internal_interface>
+  <internal_interface name="a::b" priority=" 1"></internal_interface>
+  <internal_interface name="&lt;" full="block"><args><arg name="1a" type="I8" size=" 1" pass_by=""><enum name="a"><item name="a-b" comment="a b" value=" 1"/>
+<item name="é"/></enum><comment></comment></arg>
+  <arg type="I32" name="module" name="module" size="0X1f" abbrev="s" abbrev="s"></arg></args> <args><arg name="1a" type="I8" size=" 1" pass_by=""><enum name="a"><item name="a-b" comment="a b" value=" 1"/>
+<item name="é"/></enum><comment></comment></arg>
+  <arg type="I32" name="module" name="module" size="0X1f" abbrev="s" abbrev="s"></arg></args></internal_interface>
+  <internal_interface name="a::b" priority=" 1"></internal_interface></internal_interfaces>

@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: multiple child nodes members for node <serializable name="constant"><members><member type="U32" format="%08x" default="NaN"><enum name="a b"/></member> <member name="true" type="FwOpcodeType" comment=" a 
+ b " array_size="-0x10" id="é"/> <member name=" " format="%o"/></members> <members><member type="U32" format="%08x" default="NaN"><enum name="a b"/></member> <member name="true" type="FwOpcodeType" comment=" a 
+ b " array_size="-0x10" id="é"/> <member name=" " format="%o"/></members></serializable>

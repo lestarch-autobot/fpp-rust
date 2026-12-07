@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child type for node <array name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><comment>é</comment>
+  <size>-0x10</size>
+  <format>%lf</format>
+  <default/></array>

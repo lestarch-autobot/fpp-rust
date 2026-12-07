@@ -1,0 +1,1 @@
+<enum name="a b"><item name="port" value="1.5" comment="@< y"/><item value="0x"/><item value="0x"/><item name="true" value="0b1" comment="a&#13;&#10;b"/><item name="A" abbrev="1"/></enum>

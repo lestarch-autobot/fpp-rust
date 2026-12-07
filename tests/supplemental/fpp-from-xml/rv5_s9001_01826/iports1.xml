@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="F32" full="drop"><args><arg name="a" type="u8" size="0xG" comment="&#10;"><default/></arg> <arg type="u8"/> <arg name="a b" type="char" comment="@"><enum name="1a"><item value="1" name="module"/>
+  <item name="a-b" value="0X1f" comment="/*"/></enum>
+  <comment>a b</comment></arg></args></internal_interface></internal_interfaces>

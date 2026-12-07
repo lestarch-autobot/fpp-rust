@@ -1,0 +1,7 @@
+<assembly namespace="N" base_id="0b1"><import_component_type>1a</import_component_type>
+<instance name="type" base_id="0b1"/>
+<connection name="A.B"><source component="&quot;q&quot;" port="x_1" num="00"/>
+<target component="_" num="1.5" port="é"/>
+<target component="_" num="1.5" port="é"/></connection>
+<connection name="é"><source component="a b" port="&quot;q&quot;" type=" U32" num="0X1f"/>
+  <target component="a" port="A.B" type="A::B::C"/></connection></assembly>

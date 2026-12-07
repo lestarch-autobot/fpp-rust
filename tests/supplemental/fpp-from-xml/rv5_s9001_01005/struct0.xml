@@ -1,0 +1,2 @@
+<serializable><members><member name="x_1" type="unsigned int" size="0b1" comment="a	b" default="é"><a:b xmlns:a="u"/> <enum name="type"><item name="&amp;"/></enum></member> <member name="a" type="F64" comment="#"></member></members>
+  <members><member name="x_1" type="unsigned int" size="0b1" comment="a	b" default="é"><a:b xmlns:a="u"/> <enum name="type"><item name="&amp;"/></enum></member> <member name="a" type="F64" comment="#"></member></members></serializable>

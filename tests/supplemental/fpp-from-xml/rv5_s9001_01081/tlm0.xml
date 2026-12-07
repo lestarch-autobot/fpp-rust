@@ -1,0 +1,1 @@
+<telemetry telemetry_base="08"><channel id="x" name="type" data_type="Fw::String" update="on_change" format_string="\&quot;" low_yellow="}"><comment>a	b</comment></channel></telemetry>

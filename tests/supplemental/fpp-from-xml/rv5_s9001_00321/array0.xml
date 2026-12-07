@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array namespace="A::B"><comment>\</comment> <type size=" 1">string</type> <size>08</size> <format>%5d</format> <default><value>&#9;</value><value>é</value><value>&quot;</value></default></array>

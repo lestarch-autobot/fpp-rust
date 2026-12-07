@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="_" namespace="A::::B" serialize_type="U64"><comment>c</comment><item name="constant" comment="&#10;" value="1.5"/><item name="A.B" value="0X1f"/></enum>

@@ -1,0 +1,1 @@
+<interface name="_" namespace="A::" max_number="E.A"><comment></comment><args><arg name="a b" type="F32" comment="#" pass_by="reference"/></args><return type="A::B::C"><enum name="A"><item name="F32" value="x"/></enum></return></interface>

@@ -1,0 +1,2 @@
+<telemetry><channel id="-1" format_string="%hd" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></channel>
+  <channel data_type="string" high_orange="1,2"><enum name=" "></enum></channel></telemetry>

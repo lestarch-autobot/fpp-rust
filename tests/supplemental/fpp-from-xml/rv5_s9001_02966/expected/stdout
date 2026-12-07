@@ -1,0 +1,10 @@
+enum $module {
+}
+
+enum $module {
+}
+
+port $port(
+            $type: unsigned int
+            $type: unsigned int
+          )

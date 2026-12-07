@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry telemetry_base="+1"><channel id="1" name="A.B" data_type="I8" update="x" high_orange="5." high_red="1_000"></channel> <channel id="+1" name="&amp;" data_type="std::string" update="" high_orange="A B"><comment>#</comment> <enum name="type"><item name="state"/>
+  <item name=" " name=" " comment="#"/>
+  <item name=" " value="0x10"/></enum></channel> <internal_interfaces/> <channel abbrev="state" data_type="type" size="٣" id="1_0"></channel></telemetry>

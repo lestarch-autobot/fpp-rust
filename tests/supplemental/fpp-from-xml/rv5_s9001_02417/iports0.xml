@@ -1,0 +1,8 @@
+<internal_interfaces><internal_interface name="&amp;" full="drop"><args><arg name="a-b" type="FwOpcodeType" comment="&#x85;"><enum name="X"><item name="a"/></enum></arg></args> <args><arg name="a-b" type="FwOpcodeType" comment="&#x85;"><enum name="X"><item name="a"/></enum></arg></args></internal_interface>
+  <internal_interface name="&quot;q&quot;" priority="0x" full="assert"><return type="U32"/>
+  <comment></comment>
+  <args><arg name="port" size="00"></arg> <arg name="é" type="A::" comment=" a &#10; b " pass_by="value"><enum throttle="a b"><item name="a b" value="0x10" comment="a&#10;&#10;b"/></enum> <comment> a &#10; b </comment></arg> <arg name="A.B" type="U32"></arg> <arg name="A.B" type="U32"></arg></args></internal_interface>
+  <instance name="i" type="T" base_id="1"/>
+  <internal_interface name="&quot;q&quot;" priority="0x" full="assert"><return type="U32"/>
+  <comment></comment>
+  <args><arg name="port" size="00"></arg> <arg name="é" type="A::" comment=" a &#10; b " pass_by="value"><enum throttle="a b"><item name="a b" value="0x10" comment="a&#10;&#10;b"/></enum> <comment> a &#10; b </comment></arg> <arg name="A.B" type="U32"></arg> <arg name="A.B" type="U32"></arg></args></internal_interface></internal_interfaces>

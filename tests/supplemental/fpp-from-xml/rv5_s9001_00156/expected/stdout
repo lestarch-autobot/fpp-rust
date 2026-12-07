@@ -1,0 +1,4 @@
+enum $state {
+  a = 1e3
+  $true = 
+}

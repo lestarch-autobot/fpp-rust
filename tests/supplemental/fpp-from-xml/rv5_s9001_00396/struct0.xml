@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="&quot;q&quot;" namespace=""><members><member name="&lt;" type="FwOpcodeType" size="0x10" default="1"></member>
+  <member name="&lt;" type="FwOpcodeType" size="0x10" default="1"></member>
+  <member name="1a" type="std::string" default="s"><enum name="type"><item name="constant"/><item name="&lt;" value="1e3" comment="&#10;a"/></enum></member></members></serializable>

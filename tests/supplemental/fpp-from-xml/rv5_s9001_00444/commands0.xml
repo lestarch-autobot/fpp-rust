@@ -1,0 +1,5 @@
+<commands value="TRUE"><command mnemonic="&lt;" full="drop"><args><arg name="port" pass_by="value" type="::A"><comment></comment><comment></comment></arg></args></command>
+<command kind="async" mnemonic="a::b"><args><connection name="c"/></args>
+  <comment/></command>
+<command kind="async" mnemonic="a::b"><args><connection name="c"/></args>
+  <comment/></command></commands>

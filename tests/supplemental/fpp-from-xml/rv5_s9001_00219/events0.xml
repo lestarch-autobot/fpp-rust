@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events event_base="－1"><event id="0b1" name="constant" severity="DIAGNOSTIC" format_string="%#x"></event> <event id="-1" name="é" severity="ACTIVITY_HI" format_string="%.3f"><args></args>
+<args></args></event></events>

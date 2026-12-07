@@ -1,0 +1,1 @@
+<parameters priority="1_000"><parameter name="state" data_type="NATIVE_INT_TYPE" set_opcode="0xG" save_opcode="0x"><enum name="1a"></enum><enum name="1a"></enum></parameter></parameters>

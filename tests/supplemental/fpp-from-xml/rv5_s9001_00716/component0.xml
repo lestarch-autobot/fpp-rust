@@ -1,0 +1,9 @@
+<component name="&amp;" kind="queued"><telemetry telemetry_base="0x10"></telemetry> <internal_interfaces><internal_interface name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" full="drop" opcode="E.A"></internal_interface></internal_interfaces> <parameters parameter_base="0X1f" opcode_base="08" update=" "><parameter id="1 " name="state" data_type="FwOpcodeType" default="&#10;"><instance name="i" type="T" base_id="1"/></parameter>
+  <parameter id="-1" name="constant" data_type="A::B::C" size="0xG" default="&#9;" set_opcode="+1"><enum name="a"><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="0"/>
+  <item name="constant" value="-0x10" comment="  c  "/>
+  <item name="&lt;" value="0" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></enum>
+  <enum name="a"><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="0"/>
+  <item name="constant" value="-0x10" comment="  c  "/>
+  <item name="&lt;" value="0" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></enum></parameter></parameters> <commands><command kind="guarded" opcode="1.5"><args></args></command>
+<command kind="" opcode="0x"><args><arg type="char" size="٣"/><arg type="char" size="٣"/></args></command>
+<command kind="input" opcode="" mnemonic="A.B"><comment>a&#10;b</comment></command></commands> <ports><port name="constant" kind="async" priority="1e3" full="" role="TimeGet"></port></ports> <import_port_type>x_1</import_port_type></component>

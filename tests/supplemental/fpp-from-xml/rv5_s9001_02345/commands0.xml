@@ -1,0 +1,4 @@
+<commands><command kind="async" mnemonic="A.B" priority="-0x10"><comment>&#10;a</comment>
+<args></args>
+<comment>&#10;a</comment></command>
+  <command kind="async_input" mnemonic="constant" opcode="1e3"><comment>&#x85;</comment></command></commands>

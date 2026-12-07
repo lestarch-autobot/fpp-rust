@@ -1,0 +1,7 @@
+<component name="A" namespace="N" kind="active"><internal_interfaces></internal_interfaces>
+  <comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment>
+  &amp;
+  <telemetry><channel id="-0x10" name="a-b" data_type="char" format_string="%d" high_yellow="A B"><enum name="module"><item name="&quot;q&quot;" comment="a&#10;"/><item name=""/></enum>
+  <type>U8</type></channel>
+  <channel id="" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" size="0" update="on_change" format_string="é%d" low_red="0" high_orange="1,2"><comment>a&#13;&#10;b</comment></channel></telemetry>
+  <internal_interfaces></internal_interfaces></component>

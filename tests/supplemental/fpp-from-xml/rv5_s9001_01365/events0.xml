@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events bogus="\"><event id="0" name="F32" severity="fatal" format_string="$1" throttle="0"><args><arg name="A" type="F64" comment="a&#10;&#10;b" pass_by="value"></arg>
+  <arg name="a" type=" U32" size="-0x10" pass_by="pointer"><comment><b>x</b>y</comment></arg></args></event></events>

@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: multiple child nodes target for node <connection name="constant"><target port="&amp;" type="U32" num="010"/>
+  <source component="A" port="module" num="+1"/>
+  <target port="&amp;" type="U32" num="010"/></connection>

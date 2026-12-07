@@ -1,0 +1,2 @@
+<packets namespace=" N " size="08"><packet id="+1"><channel name="a"/>
+<channel name=".a"/></packet> <ignore><channel name="module"/></ignore></packets>

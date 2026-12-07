@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="A.B" size="+1"><ignore><channel/><channel name="a"/></ignore>
+<ignore><channel/><channel name="a"/></ignore></packets>

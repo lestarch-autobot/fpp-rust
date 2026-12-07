@@ -1,0 +1,6 @@
+<assembly name="&amp;"><import_component_type>very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</import_component_type>
+  <default/>
+  <instance base_id="-1" type="type" name="true" namespace="A::::B"/>
+  <connection><source component="A" port="&amp;" type="NATIVE_INT_TYPE" num="08"/>
+  <target component=" " port="a::b" num="1_0"/></connection>
+  <instance name="&lt;" type="a-b"/></assembly>

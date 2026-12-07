@@ -1,0 +1,12 @@
+module  N  {
+
+  enum X {
+    a = 0
+  }
+
+  @ 
+  port (
+         1a: T
+       ) -> I64
+
+}

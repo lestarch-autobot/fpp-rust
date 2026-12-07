@@ -1,0 +1,11 @@
+<component kind="Active"><import_port_type>module</import_port_type>
+  <import_port_type>type</import_port_type>
+  <ports><port name="a" data_type="I32" kind="async" role="LogEvent"></port>
+<port name="A.B" data_type="std::string" kind="output" full="block"><comment>\</comment>
+  <enum name="X"><item name="a"/></enum></port>
+<port name="a-b" data_type="NATIVE_INT_TYPE" max_number="٣"><comment>&#10;a</comment></port></ports>
+  <commands><command mnemonic="a::b" kind="model" opcode="٣"><comment></comment></command>
+<command kind="" opcode="1 " mnemonic="constant" priority="0x" full="drop"><import_port_type>p</import_port_type><comment>c</comment><args><arg name="A.B" type="::A"></arg> <arg pass_by="" type="A.B" name="state"/> <arg name="port" type="FwOpcodeType"></arg></args></command></commands>
+  <events><event id="08" name="F32" severity=""></event> <event id="1" name="_" severity="WARNING_LO" format_string="}"><comment>a	b</comment>
+<args><arg name="&amp;" type="U8" type="U8" comment="#"></arg></args></event> <event id="٣" name="é" severity="X" format_string="%lld"><comment>@< y</comment><comment>@< y</comment></event></events>
+  <internal_interfaces></internal_interfaces></component>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enum0.xml
+error: missing attribute name for node <enum serialize_type="F32" kind="010"/>

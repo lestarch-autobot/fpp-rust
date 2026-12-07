@@ -1,0 +1,4 @@
+<events><event throttle="+1" name="type" id="1.5" format_string="%llu"><![CDATA[<x>]]>
+  <comment>@</comment></event>
+<event severity="ACTIVITY_HI" id="0x" name="state" format_string="\n"><args><arg pass_by="pointer" name="é" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type=" U32"></arg>
+  <arg name=" " type="U16" type="port"/></args></event></events>

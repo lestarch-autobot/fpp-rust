@@ -1,0 +1,6 @@
+<assembly name="&lt;"><comment>&#10;</comment>
+<import_component_type>module</import_component_type>
+<instance name=" " type="é" base_id="x"/>
+<connection name="&amp;"><target component="" port="state" type="I64" num="1"/></connection>
+<connection name="type"><target port="module" type="F64" num=""/>
+<source component="state" port="a-b" type="I64" num="0x"/></connection></assembly>

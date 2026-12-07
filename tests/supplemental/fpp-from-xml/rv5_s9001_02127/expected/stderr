@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: multiple child nodes parameters for node <component name="1a" kind="queued"><parameters><parameter id="-0x10" name="constant" data_type="NATIVE_INT_TYPE" size="" default="  " set_opcode="x" save_opcode=" 1"><comment>
+</comment><comment>
+</comment></parameter></parameters><comment>c</comment><events/><parameters><parameter id="-0x10" name="constant" data_type="NATIVE_INT_TYPE" size="" default="  " set_opcode="x" save_opcode=" 1"><comment>
+</comment><comment>
+</comment></parameter></parameters><internal_interfaces/></component>

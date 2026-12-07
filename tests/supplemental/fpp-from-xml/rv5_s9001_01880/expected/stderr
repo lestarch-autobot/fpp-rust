@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child default for node <array name="&lt;"><type>A::</type> <size>1 </size> <format>%.e</format></array>

@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes args for node <internal_interface name="&amp;"><args/>
+  <args/></internal_interface>

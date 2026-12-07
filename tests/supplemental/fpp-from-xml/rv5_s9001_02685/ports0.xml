@@ -1,0 +1,1 @@
+<ports><port name="x_1" data_type="ENUM" kind="async_input" full="drop"></port> <port name="state" kind="async_input" max_number="0x" role="CmdResponse"></port> <port name="true" kind="async_input" priority="0b1" full="Drop"><comment></comment></port></ports>

@@ -1,0 +1,2 @@
+<serializable name="a"><include_header>é</include_header> <members><member name="" type="u8" format="%lx"><comment></comment></member>
+  <member name="a" type="ENUM" size="-1" comment="\" format="%-d"><?pi x?></member></members></serializable>

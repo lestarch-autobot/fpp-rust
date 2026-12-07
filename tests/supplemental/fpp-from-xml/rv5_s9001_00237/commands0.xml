@@ -1,0 +1,4 @@
+<commands><command kind="" opcode="1e3" mnemonic="A" priority="0X1f" full="x"><args></args></command>
+  <command opcode="－1" full="drop"><comment>&#10;a</comment> <args><arg name="&quot;q&quot;" type="std::string"></arg> <arg name="&quot;q&quot;" type="std::string"></arg> <arg name="port" type="Serial"><enum name="type" default="&quot;a&quot;b&quot;"><item name="A.B" value="0x"/></enum> <comment>a&#10;&#10;b</comment></arg> <arg name="&lt;" type="bool" comment="a	b" pass_by="Value"><enum name="A"><item comment="#"/>
+  <item name="a-b" value="－1"/></enum></arg></args></command>
+  <command kind="" opcode="0x" mnemonic="A" full="block"><comment>a&#10;b</comment> <args></args></command></commands>

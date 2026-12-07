@@ -1,0 +1,3 @@
+<serializable name="type" namespace="module"><comment>\</comment>
+<members><member name="a::b" type="T"><comment>&#10;</comment></member>
+  <member name="&lt;" type="ENUM" format="%.10f"><comment>c</comment></member></members></serializable>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<internal_interfaces><internal_interface name="state" priority="－1" full="" pass_by="A"><comment>é</comment>
+<args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="U32 " size="－1" comment=""><comment> a &#10; b </comment></arg>
+  <arg pass_by="Value" name="a-b" type="A::B" size="1_0"><enum name="A"><item name="_" value="-0x10"/>
+  <item name="é" value="－1" comment="c"/>
+  <item name="1a" abbrev="1_000"/></enum> <comment>@ x</comment></arg>
+  <arg name="F32" type="F32"><comment>&#10;a</comment></arg>
+  <arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="U32 " size="－1" comment=""><comment> a &#10; b </comment></arg></args></internal_interface>
+<internal_interface name="x_1" full="assert"><comment>\</comment><args><arg name="type" type="A.B"><enum name="a-b"><item name="constant" comment="&#x85;" xmlns:a="1.0f"/></enum>
+<enum name="a-b"><item name="constant" comment="&#x85;" xmlns:a="1.0f"/></enum></arg> <arg name="type" type="I8"><enum name="1a"><item name="F32" priority="-1.5e3"/> <item name="F32"/> <item name="1a" value=""/></enum><comment>a	b</comment></arg> <arg type="A::"></arg></args></internal_interface>
+<internal_interface name="a" full="assert"><args><arg name="1a" type=" U32" comment=""/><arg comment=" a &#10; b " type="I64" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" pass_by="value"/><arg name="A" type="I32"><comment>c</comment></arg></args>
+  <![CDATA[<x>]]></internal_interface></internal_interfaces>

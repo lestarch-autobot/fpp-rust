@@ -1,0 +1,9 @@
+<parameters opcode_base="0xG"><parameter data_type="FwOpcodeType" set_opcode="0b1" save_opcode="0xG" id="08" name="port"><enum name="module"><item value="－1" name="&quot;q&quot;"/>
+  <item name="1a"/>
+  <item value="1 " name="1a"/></enum></parameter>
+  <parameter id="010" data_type="I16" set_opcode="08"><comment>a&#13;&#10;b</comment><enum name="&lt;" abbrev=" "></enum><comment>a&#13;&#10;b</comment></parameter>
+  <parameter data_type="FwOpcodeType" set_opcode="0b1" save_opcode="0xG" id="08" name="port"><enum name="module"><item value="－1" name="&quot;q&quot;"/>
+  <item name="1a"/>
+  <item value="1 " name="1a"/></enum></parameter>
+  <parameter id="x" name=" " data_type="" size="0x" default="&quot;" set_opcode="0xG" save_opcode="-1"><comment>a&#10;b</comment>
+  <comment>a&#10;b</comment></parameter></parameters>

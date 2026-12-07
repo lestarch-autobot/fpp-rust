@@ -1,0 +1,10 @@
+<internal_interfaces><internal_interface name="a b" priority="99999999999999999999999" full="assert"><comment>&#10;a</comment>
+<args><arg name="é" type="string" size="－1"><enum name=""><item name="A"/>
+  <item name="é" type="'x'"/>
+  <item name="a-b" value="٣"/></enum>
+  <enum name=""><item name="A"/>
+  <item name="é" type="'x'"/>
+  <item name="a-b" value="٣"/></enum>
+  <comment> a &#10; b </comment>
+  <commands/></arg><arg name="constant" type="U8" comment="/*"/><arg type="Fw::String"/></args></internal_interface>
+<internal_interface name="" priority="0x" full="assert"><args><arg name="constant" type="unsigned int"></arg></args></internal_interface></internal_interfaces>

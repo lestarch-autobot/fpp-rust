@@ -1,0 +1,8 @@
+topology  {
+
+  connections XML {
+    very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.1a[-0x10] -> A.&lt;[0b1]
+    1a.a b[-1] ->  .é[010]
+  }
+
+}

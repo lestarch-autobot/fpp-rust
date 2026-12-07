@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes args for node <internal_interface name="_" priority="٣"><args><arg name="A.B" type="std::string" pass_by="value"><comment>ab</comment><comment>ab</comment></arg> <arg name="_" type="I16"/> <arg size="x" pass_by="reference"/></args>
+  <args><arg name="A.B" type="std::string" pass_by="value"><comment>ab</comment><comment>ab</comment></arg> <arg name="_" type="I16"/> <arg size="x" pass_by="reference"/></args></internal_interface>

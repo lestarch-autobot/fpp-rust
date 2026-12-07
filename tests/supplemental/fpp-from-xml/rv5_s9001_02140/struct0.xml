@@ -1,0 +1,4 @@
+<serializable name="&lt;"><comment>&#x85;</comment>
+<members><member name="x_1" type="u8" size="1.5" comment="a&#10;b" format="%i"><comment>&#10;</comment></member>
+<member name="true" format="%X"><comment>a&#10;b</comment></member>
+<member name=" " type="U8"></member></members></serializable>

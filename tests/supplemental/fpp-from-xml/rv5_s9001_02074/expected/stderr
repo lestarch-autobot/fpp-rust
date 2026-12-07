@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="type" namespace="module"><events><event id="1 " name="true" severity="DIAGNOSTIC" format_string="%ld" throttle="0x10"><comment></comment>
+  <args><arg name="module" type="U64"/> <arg name="type" type="A:B" comment="#"/> <arg name=" " type="Fw::String" comment="a
+b"/></args></event> <event id="010" name="&lt;" severity="FATAL" format_string="%.f"><args><arg name="&amp;" type="A::B::C" comment="a b"><comment>&quot;</comment></arg></args></event></events> <comment>
+a</comment> <parameters><parameter id="" data_type=" U32" size="٣" set_opcode="0xG" save_opcode="-1" default="-0"><comment>a
+b</comment></parameter><parameter id="-0x10" name="&amp;" data_type="U32" default="'x'" set_opcode="1e3" format="a b"><comment>  c  </comment></parameter></parameters> <ports/></component>

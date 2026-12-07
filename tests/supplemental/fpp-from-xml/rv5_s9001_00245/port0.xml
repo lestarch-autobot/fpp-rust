@@ -1,0 +1,2 @@
+<interface name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" namespace="module" id="false"><args><arg name="" type="I16"/><arg name="A" type="U32 " size="0x" pass_by="pointer"><enum name=""></enum> <comment>@< y</comment></arg></args>
+<return size="1_0" type="F32"/></interface>

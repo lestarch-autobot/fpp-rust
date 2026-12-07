@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command kind="async" opcode="1" mnemonic="F32"><comment>late</comment><comment>a b</comment><args><arg name="é" type="A::" pass_by="Value"/></args></command> <command kind="output"><args><arg type="type" size="－1" comment="\"><enum name="a b"><item name="&quot;q&quot;" value="x"/>
+<item name="type" value="-0x10"/>
+<item name="A.B" comment=" a &#10; b " priority="+3"/></enum>
+  <comment>/*</comment></arg> <arg type="type" size="－1" comment="\"><enum name="a b"><item name="&quot;q&quot;" value="x"/>
+<item name="type" value="-0x10"/>
+<item name="A.B" comment=" a &#10; b " priority="+3"/></enum>
+  <comment>/*</comment></arg></args></command> <command opcode="1.5" mnemonic="state"><args><arg name="state" type="I16" size="1 " comment="@ x" pass_by="value"></arg><arg name="_" type="I16" pass_by="value"></arg><arg type="NATIVE_UINT_TYPE" name="&amp;"/></args></command></commands>

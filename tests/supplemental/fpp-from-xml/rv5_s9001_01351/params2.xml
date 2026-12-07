@@ -1,0 +1,1 @@
+<parameters parameter_base="+1"><parameter id="0x" data_type="A.B" default="::" save_opcode="1e3"></parameter> <parameter id="0x" data_type="A.B" default="::" save_opcode="1e3"></parameter> <parameter id="x" name="port" data_type="A::B::C" default="A B" set_opcode="1.5" save_opcode="0"><enum name="port"></enum></parameter></parameters>

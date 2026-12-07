@@ -1,0 +1,5 @@
+<telemetry><channel id="0X1f" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="string" update="x" high_red="1.5"></channel>
+<channel id="0X1f" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="string" update="x" high_red="1.5"></channel>
+<channel id="1.5" name=" " data_type="U16" low_orange="-1.5e3" high_yellow="-1"><enum name="true"><item name="a" comment="a&#10;&#10;b" xml:lang="&#13;"/>
+  <item name="F32" type="state"/>
+  <item comment="é"/></enum></channel></telemetry>

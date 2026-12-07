@@ -1,0 +1,4 @@
+<commands><command kind="guarded" mnemonic="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><args><arg type="A.B" size="-1"/>
+  <arg name="&quot;q&quot;" type="U16" array_size="0x"><enum name="_"><item value="0x" comment="  c  " name="port"/></enum>
+<comment></comment></arg>
+  <arg name="&quot;q&quot;" type="bool"/></args></command></commands>

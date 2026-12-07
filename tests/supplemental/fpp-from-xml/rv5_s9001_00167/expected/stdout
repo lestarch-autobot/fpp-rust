@@ -1,0 +1,22 @@
+async input port _: T \
+  priority  \
+  block
+
+@ \
+async input port &lt;: [010] é
+
+command reg port a b
+
+module A {
+
+  module B {
+
+    struct A.B {
+      @ FPP from XML: could not translate format string "%.e"
+       : $type
+      A: U32 @< a
+    }
+
+  }
+
+}

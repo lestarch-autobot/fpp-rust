@@ -1,0 +1,3 @@
+<assembly base_id="08" name=""><import_component_type>F32</import_component_type><import_component_type>F32</import_component_type><connection><source port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" num="0b1"/>
+  <target component="x_1" port="F32" type="U16" num="1.5"/></connection><connection><source component="&quot;q&quot;" port="&amp;" num="-0x10"/>
+<target component="x_1" port="&amp;" type="I8" num="010"/></connection></assembly>

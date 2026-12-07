@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="state"><args><arg name="true" size="99999999999999999999999" pass_by="pointer"/></args> <return comment=""></return></interface>

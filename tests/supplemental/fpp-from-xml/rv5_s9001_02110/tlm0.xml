@@ -1,0 +1,1 @@
+<telemetry telemetry_base="0X1f"><channel id="08" name="" data_type="I64" size="08" abbrev="&amp;" low_red="true"><connection name="c"/><comment>&#10;</comment></channel><channel id="1e3" name="a b"></channel><channel name="constant" data_type="I64" size="0" abbrev="A.B" format_string="%llo"><comment></comment></channel></telemetry>

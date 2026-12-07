@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="1a" namespace="é"><args><arg name="&lt;" type="U32 " comment="&#10;a" pass_by=""/><arg name="constant" type="A:B" comment="\" pass_by="value"/></args></interface>

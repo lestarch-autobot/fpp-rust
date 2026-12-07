@@ -1,0 +1,5 @@
+<commands update="A B"><command kind="guarded" mnemonic="1a"><comment>a&#10;b</comment>
+  <args><arg type="F32[3]" pass_by="Value"><comment></comment></arg> <arg name="true" type="I8" comment=" a &#10; b "><comment>&#x85;</comment>
+<comment>&#x85;</comment></arg></args></command>
+<command kind="model" opcode="1.5" mnemonic="1a"><comment>&#x85;</comment>
+<args></args></command></commands>

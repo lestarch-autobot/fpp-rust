@@ -1,0 +1,1 @@
+<ports><port name="1a" data_type="I16" kind="guarded" role="LogEvent"><comment>a	b</comment></port></ports>

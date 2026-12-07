@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command opcode="0" mnemonic="a-b"><comment>a b</comment><args><arg name="type" type="unsigned int" size="1.5" pass_by="Value"/>
+<arg name="a-b" type="FwOpcodeType" size="010"><enum name="module" max_number="F32"></enum></arg>
+<arg name="F32" type="::A" size=" 1" comment="a&#13;&#10;b"><enum name="&amp;"><item name="port"/><commands/></enum></arg></args></command><ports/><command opcode="0" mnemonic="a-b"><comment>a b</comment><args><arg name="type" type="unsigned int" size="1.5" pass_by="Value"/>
+<arg name="a-b" type="FwOpcodeType" size="010"><enum name="module" max_number="F32"></enum></arg>
+<arg name="F32" type="::A" size=" 1" comment="a&#13;&#10;b"><enum name="&amp;"><item name="port"/><commands/></enum></arg></args></command></commands>

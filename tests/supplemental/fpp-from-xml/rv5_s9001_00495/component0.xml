@@ -1,0 +1,6 @@
+<component name="A.B" kind="active"><comment>&#10;a</comment> <import_port_type> </import_port_type> <ports></ports> <events event_base="1e3"><event id="" name="_" severity="ACTIVITY_HI" format_string="%u">&amp;
+  <comment>a b</comment>
+  <args><arg name="state" type="U16" comment="#"/> <arg name="a::b" type="F64" size="010" comment="a	b"><comment>a&#10;&#10;b</comment></arg> <arg name="state" type="I64" size="0b1"><comment>c</comment></arg></args></event></events> <telemetry></telemetry> <internal_interfaces><internal_interface name="&amp;"><args><arg name="&amp;" type="I32" pass_by="reference"/>
+<arg name="&amp;" type="ENUM" size=" 1" pass_by=""/></args></internal_interface><internal_interface name="A" priority="1"><comment>a&#13;&#10;b</comment>
+  <args><arg type="FwOpcodeType" comment="a&#xD;b"/>
+  <arg type="U32 " size="0xG"></arg></args></internal_interface></internal_interfaces></component>

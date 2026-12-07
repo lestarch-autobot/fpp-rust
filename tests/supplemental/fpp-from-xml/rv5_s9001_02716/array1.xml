@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="a b"><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment>
+  <type>NATIVE_INT_TYPE</type>
+  <size>٣</size>
+  <format>%ld</format>
+  <default><value>NaN</value><value>NaN</value></default></array>

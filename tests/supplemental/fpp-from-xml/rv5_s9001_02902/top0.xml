@@ -1,0 +1,2 @@
+<assembly name="state"><instance name="a.b" type="a" base_id_window="1" kind="output"/>
+<instance type="port" base_id="1_0" base_id_window="1_0"/></assembly>

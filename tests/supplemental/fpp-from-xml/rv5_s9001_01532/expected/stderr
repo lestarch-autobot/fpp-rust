@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/commands0.xml
+error: missing attribute kind for node <command opcode="0" mnemonic="a-b"><comment>a b</comment><args><arg name="type" type="unsigned int" size="1.5" pass_by="Value"/>
+<arg name="a-b" type="FwOpcodeType" size="010"><enum name="module" max_number="F32"/></arg>
+<arg name="F32" type="::A" size=" 1" comment="a
+b"><enum name="&amp;"><item name="port"/><commands/></enum></arg></args></command>

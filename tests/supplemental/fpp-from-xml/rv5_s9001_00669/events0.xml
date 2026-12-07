@@ -1,0 +1,5 @@
+<events><members/>
+<event format_string="%e" id="0b1" name="true"><comment>&#10;</comment>
+<args><arg name="x_1" type="char"></arg></args></event>
+<event id="1.5" severity="X" format_string="\n"></event>
+<event id="0xG" name="a-b" severity="ACTIVITY_LO" format_string="}"><args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="U8"></arg></args></event></events>

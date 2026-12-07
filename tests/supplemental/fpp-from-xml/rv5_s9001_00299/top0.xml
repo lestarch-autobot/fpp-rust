@@ -1,0 +1,4 @@
+<assembly name="A" namespace="a b"><instance name="" type="state" base_id="0xG" kind="guarded"/>
+<instance name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" namespace="N" type="é" base_id="0b1" base_id_window="1_0" kind="sync"/>
+<connection name="a"><source component="&amp;" port=" "/> <target component="a" port="a-b" num="010"/></connection>
+<connection name="a b"><source component="module" port="a" type="é" num="010"/> <target component="1a" port="&quot;q&quot;" type="T" num="٣"/></connection></assembly>

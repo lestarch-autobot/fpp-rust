@@ -1,0 +1,3 @@
+<ports><port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" kind="sync" max_number="0x" max_number="0x" full="assert"></port>
+  <port role="Cmd" max_number="٣" kind="guarded_input" data_type="Fw::Time"><comment>@</comment> <comment>@</comment></port>
+  <port name=" " data_type="Fw::PrmSet" kind="guarded"><comment>a&#13;&#10;b</comment></port></ports>

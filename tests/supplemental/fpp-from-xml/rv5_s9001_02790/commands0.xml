@@ -1,0 +1,3 @@
+<commands><command kind="guarded" opcode="0X1f" mnemonic="A"><comment>#</comment>
+<args></args></command> <command kind="guarded" mnemonic="constant"><args><arg name="&amp;" type="F32" size="0x10"><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><item value="00" name="constant"/></enum>
+<enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><item value="00" name="constant"/></enum></arg></args></command> <command full="x" kind="sync_input" opcode="1.5" mnemonic="a::b"><args><arg pass_by="" name="&lt;"></arg></args></command></commands>

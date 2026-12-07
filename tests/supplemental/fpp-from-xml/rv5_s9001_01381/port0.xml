@@ -1,0 +1,5 @@
+<interface name=" " port="a\nb"><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment>
+  <args><arg type="int" size="0x" name="a::b"><![CDATA[<x>]]>
+<comment>&quot;</comment></arg>
+<arg type="int" size="0x" name="a::b"><![CDATA[<x>]]>
+<comment>&quot;</comment></arg></args></interface>

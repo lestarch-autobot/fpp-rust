@@ -1,0 +1,3 @@
+<parameters><parameter id="－1" name="&quot;q&quot;" data_type="FwOpcodeType" size="－1" default="1" set_opcode="1e3" save_opcode="010"><comment></comment></parameter>
+<parameter data_type="A::" name="a b" default="::" set_opcode="1" id="0x"><comment>@</comment></parameter>
+<parameter id="－1" data_type="A::B::C" default="&quot;a&quot;b&quot;" set_opcode="  "><comment>@< y</comment></parameter></parameters>

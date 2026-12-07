@@ -1,0 +1,8 @@
+port 1a
+
+module é {
+
+  @ \
+  port $type
+
+}

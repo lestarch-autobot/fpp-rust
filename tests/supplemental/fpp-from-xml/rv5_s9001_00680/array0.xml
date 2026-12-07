@@ -1,0 +1,6 @@
+<array name="_" namespace="A:B"><format>é%d</format>
+  <size>0xG</size>
+  <default><value>A::</value> <value>E.A</value></default>
+  <size>0xG</size>
+  <comment>&#x85;</comment>
+  <type>A::B::C</type></array>

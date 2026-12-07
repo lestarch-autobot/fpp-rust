@@ -1,0 +1,2 @@
+<internal_interfaces><internal_interface name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><args><arg name="&quot;q&quot;" type="F32" comment="a&#10;&#10;b" pass_by="pointer"><comment>a&#13;&#10;b</comment>
+<comment>a&#13;&#10;b</comment></arg></args></internal_interface><internal_interface name="1a" full="x"><comment>#</comment></internal_interface><connection name="c"/></internal_interfaces>

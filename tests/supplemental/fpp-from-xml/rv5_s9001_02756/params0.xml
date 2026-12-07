@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters><parameter id="x" name="F32" data_type="I64" size="+1" default="{" set_opcode="0x" save_opcode=""><comment>&#10;</comment></parameter>
+<connection name="c"/></parameters>

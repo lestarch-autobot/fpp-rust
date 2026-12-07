@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="true"><import_port_type>A</import_port_type>
+  <import_port_type>a b</import_port_type>
+  <parameters><parameter id="0x10" name="x_1" data_type="std::string" size=" 1" default="TRUE" set_opcode="1.5" save_opcode="1_0"><comment>&#10;</comment>
+  <enum name="module"></enum></parameter></parameters></component>

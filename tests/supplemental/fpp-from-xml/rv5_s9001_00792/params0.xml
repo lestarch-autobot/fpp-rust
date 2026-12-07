@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters parameter_base="1" opcode_base="-0x10"><parameter id="1_0" data_type="I64" set_opcode="0" save_opcode="08"><comment>a&#10;&#10;b</comment><enum name="port" type="0b11"><item name="&amp;" value="1 "/></enum></parameter><parameter id="010" name="module" data_type="I32" size="1e3" set_opcode="0xG"><connection name="c"/></parameter><parameter id="－1" name="&lt;" data_type="A::" size="1e3" default="&quot;s&quot;" set_opcode="1e3" save_opcode="99999999999999999999999"><enum name=" "></enum></parameter></parameters>

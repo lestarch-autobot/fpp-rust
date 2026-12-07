@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: invalid value 1e3 for node <item name="_" value="1e3" xmlns="a-b"/>

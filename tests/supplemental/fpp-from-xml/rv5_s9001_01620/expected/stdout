@@ -1,0 +1,15 @@
+enum $type {
+}
+
+@ FPP from XML: could not translate format string "%D"
+@ c
+telemetry $module: I32 id 08 \
+  high {
+    red inf
+    yellow 'x'
+  }
+
+telemetry a b: U8 id 1e3 \
+  low {
+    orange .5
+  }

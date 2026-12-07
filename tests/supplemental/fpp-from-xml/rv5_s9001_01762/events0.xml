@@ -1,0 +1,5 @@
+<events><event id="0X1f" name="a-b" severity="DIAGNOSTIC" format_string="%5d" namespace="}"></event>
+<event id=" 1" name=" " severity="ACTIVITY_LO" format_string="%.e"><comment>a&#10;b</comment></event>
+<event id="0x10" name="" severity="fatal" format_string="$"><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment>
+  <args><arg name="x_1" type="::A"/><arg name="F32" data_type="1e"/></args>
+  <args><arg name="x_1" type="::A"/><arg name="F32" data_type="1e"/></args></event></events>

@@ -1,0 +1,1 @@
+<ports><port name="A.B" data_type="::A" max_number="1"></port><port name="F32" data_type="Fw::PrmGet" kind="guarded" priority="0xG" role=""></port></ports>

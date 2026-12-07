@@ -1,0 +1,7 @@
+enum $module {
+}
+
+@ a
+@ b
+param a::b: A.B.C default 1_000 id 0b1 \
+  save opcode 1e3

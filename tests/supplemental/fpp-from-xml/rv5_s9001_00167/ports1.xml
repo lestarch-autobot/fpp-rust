@@ -1,0 +1,1 @@
+<ports><port name="_" data_type="T" kind="async_input" priority="" full="block"></port><port name="&lt;" data_type="é" kind="async_input" max_number="010"><comment>\</comment> <format>%d</format></port><port name="a b" kind="guarded" max_number="-1" role="CmdRegistration"></port></ports>

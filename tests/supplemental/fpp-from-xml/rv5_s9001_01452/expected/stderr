@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/ports0.xml
+error: multiple child nodes comment for node <port name="A.B" data_type="Fw::String" kind="sync_input"><comment>  c  </comment>
+<comment>  c  </comment></port>

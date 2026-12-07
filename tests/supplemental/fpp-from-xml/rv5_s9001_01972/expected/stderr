@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: multiple child nodes args for node <event id="0" severity="WARNING_LO" format_string="\{"><events/><args/><args/></event>

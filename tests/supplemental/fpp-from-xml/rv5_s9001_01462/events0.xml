@@ -1,0 +1,6 @@
+<events><event id="٣" name="x_1" severity="X" format_string="%s"><comment>late</comment>
+<comment>&quot;</comment>
+<args><arg name="type"><enum name="F32"><item name="&amp;" value="1.5"/><item name="A" value="-0x10"/><item name="A.B" value="٣"/></enum> <comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment></arg> <arg name="constant" comment="" pass_by="pointer"><comment>é</comment>
+<comment>é</comment></arg> <arg name="&amp;" type="U32 " pass_by=""/></args></event>
+<event id="-0x10" name="&quot;q&quot;" severity="FATAL" format_string="%%d"></event>
+<!-- c --></events>

@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child type for node <array name="_"><size/>
+<format>$1</format>
+<default><value>&quot;</value></default></array>

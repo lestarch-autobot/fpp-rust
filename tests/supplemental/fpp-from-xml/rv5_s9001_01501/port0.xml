@@ -1,0 +1,1 @@
+<interface name="a::b" namespace=" N "><args><arg name="port" type="" size="0X1f" pass_by="pointer"><import_port_type>p</import_port_type></arg><arg type="NATIVE_INT_TYPE" name="1a" pass_by="value"/></args></interface>

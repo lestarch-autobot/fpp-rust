@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="" namespace=" N "><comment>&#x85;</comment><args><arg name="1a" type="T"><enum name="X"><item name="a"/></enum></arg></args><return type="I64" size="-1" pass_by="value"/></interface>

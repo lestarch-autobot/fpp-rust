@@ -1,0 +1,2 @@
+<events><event name="type" throttle="+1" format_string="%.3d" severity="COMMAND"><args></args>
+<args></args></event></events>

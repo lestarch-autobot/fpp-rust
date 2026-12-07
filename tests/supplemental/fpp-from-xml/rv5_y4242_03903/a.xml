@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="x-nope"?>
+<!DOCTYPE enum [<!ENTITY e SYSTEM "ext.xml">]>
+<en¿um name="E" namespace="A::B"><comment>c</comment><item name="a" value="1" comment="x"/><item name="b" value="2"/></enum>

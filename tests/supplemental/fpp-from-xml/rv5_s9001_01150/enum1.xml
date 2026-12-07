@@ -1,0 +1,3 @@
+<enum namespace="A::" default="&#9;"><item name="type" comment="&quot;" a:name="TRUE"/>
+<item name="constant" comment="#"/>
+<item name="F32" value="08" comment="a&#10;b"/></enum>

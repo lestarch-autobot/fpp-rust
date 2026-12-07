@@ -1,0 +1,3 @@
+<assembly name="a b" namespace="A::::B"><import_component_type>a</import_component_type> <instance name="a-b" type="A" base_id="1e3" base_id_window="٣" kind="sync"/> <connection name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><source component="a b" type="NATIVE_UINT_TYPE" num="99999999999999999999999"/>
+  <target component="_" port="port" type="é" num="+1"/>
+  <source component="a b" type="NATIVE_UINT_TYPE" num="99999999999999999999999"/></connection> <connection name="&lt;"><target component="&lt;" port="A.B" num="1.5" throttle="&quot;s&quot;"/></connection></assembly>

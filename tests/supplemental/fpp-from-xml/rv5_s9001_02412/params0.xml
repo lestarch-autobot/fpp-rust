@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters><parameter id="0x10" name="port" default="&#10;" save_opcode="0"><comment>a&#10;b</comment> <enum name="x_1"><item name="type" update=".5"/></enum></parameter></parameters>

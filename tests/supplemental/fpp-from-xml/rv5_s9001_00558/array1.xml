@@ -1,0 +1,3 @@
+<array namespace="é" id_base=".5"><comment>a&#10;b</comment><type size="">A::B</type><size>+1</size><format>$</format><default><value>  </value>
+  <value>é</value>
+  <value>NaN</value></default></array>

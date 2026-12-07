@@ -1,0 +1,3 @@
+<telemetry><channel id="-1" name="A" data_type="A::" size="08"><comment>\</comment></channel>
+<channel id="0x" name="1a" data_type="é" size="1" update="always" format_string="%c" low_red="::A"></channel>
+<channel name="a::b" data_type="u8" size="1.5" abbrev="&lt;" update="" format_string="% d" high_red="1e"><comment>a&#xD;b</comment></channel></telemetry>

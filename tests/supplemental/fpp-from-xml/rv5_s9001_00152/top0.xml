@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly base_id="－1" namespace="A::B" name="port"><import_component_type>x_1</import_component_type>
+  <instance name="A.B" base_id="00"/>
+  <connection name=" ">&amp; <source component="1a" type="U32 " port="a-b" num="0"/> <target component=" " num="1.5" type="é" port="_"/></connection>
+  <connection><source component="" port="module" type="" num="0X1f"/> <target component="" port=" " type="NATIVE_INT_TYPE" num="1e3"/></connection></assembly>

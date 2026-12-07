@@ -274,16 +274,22 @@ def frame_rule_cases():
     report = b"fpp-from-xml\nfile: %s/a.xml\nerror: java.lang.Error: no\n" % supplemental.PATH_PREFIX.encode()
     xml, check = "fpp-from-xml", "fpp-check"
     return [
-        ("the exception without the frames, of fpp-from-xml", xml, trace, report, True),
+        ("the exception without the frames, of fpp-from-xml", xml, trace, line, True),
         ("the exception without the frames, of another tool", check, trace, line, True),
         ("the frames themselves", check, trace, trace, False),
         ("another message", check, trace, line.replace(b"no", b"yes"), False),
         ("another class of exception", check, trace, line.replace(b"Error", b"Exception"), False),
         ("a line before the exception", check, trace, b"warning\n" + line, False),
         ("a line after the exception", check, trace, line + b"panicked\n", False),
-        ("a line before the report of fpp-from-xml", xml, trace, b"warning\n" + report, False),
-        ("the form of another tool from fpp-from-xml", xml, trace, line, False),
-        ("the form of fpp-from-xml from another tool", check, trace, report, False),
+        ("a line before the exception, of fpp-from-xml", xml, trace, b"warning\n" + line, False),
+        ("an error report at a file from fpp-from-xml", xml, trace, report, False),
+        ("an error report at a file from another tool", check, trace, report, False),
+        ("diagnostics of a compiler tool that end with `error: <message>`", check, trace,
+         b"fpp-check\n%s/a.fpp:1.1\nmodule M {}\n^\nerror: java.lang.Error: no\n"
+         % supplemental.PATH_PREFIX.encode(), False),
+        ("diagnostics of a compiler tool before the exception", check, trace,
+         b"fpp-check\n%s/a.fpp:1.1\nerror: undefined symbol\n" % supplemental.PATH_PREFIX.encode() + line,
+         False),
         ("no standard error", check, trace, b"", False),
         ("a reference that reports more than a trace", check, b"warning\n" + trace, line, False),
         ("a reference with a line between the frames", check,

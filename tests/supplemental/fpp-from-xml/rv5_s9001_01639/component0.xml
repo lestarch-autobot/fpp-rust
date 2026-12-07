@@ -1,0 +1,20 @@
+<component name="&quot;q&quot;" kind="x"><comment>é</comment>
+  <import_port_type>a</import_port_type>
+  <commands><command kind="guarded" opcode="00" mnemonic="port"><args><arg name="a::b" type="" size="0b1" pass_by=""/> <arg name="é" type="U16" size="1 "/> <arg name="constant" type="Fw::String" size="0xG"></arg></args></command>
+  <command kind="async_input" opcode="0" mnemonic="x_1" full="drop"></command></commands>
+  <events><event name="é" severity="ACTIVITY_LO" format_string="%-d" id="00"><comment>&#10;</comment><args><arg name="state" type="std::string" size="+1" comment="\"><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><item name="A" value="-1"/>
+<item name="" comment="@< y"/>
+<item name="A.B" value="0x10"/></enum>
+<comment>a&#10;</comment></arg>
+<arg name="A" type=""><comment>&#10;</comment>
+  <!-- c --></arg>
+<arg name="A" type="A:B"><comment></comment></arg></args></event>
+<event severity="X" id="010" format_string="% d" name="&amp;"><comment></comment><args><arg name="F32" type="A::B" size="1.5" size="1.5" comment=" a &#10; b "></arg>
+<arg name="&lt;" type="char" size="-0x10" comment="@" modeler="a::b"><enum name="é"></enum></arg></args></event></events>
+  <telemetry telemetry_base="0"><channel id="0" name="é" data_type="Serial" abbrev="x_1" low_yellow="NaN"></channel> <channel id="+1" name="&quot;q&quot;" data_type="U32 " size="" format_string="é%d"><comment>a&#13;&#10;b</comment></channel> <channel id="-0x10" name="_" data_type="string" update="always" format_string="\n" low_orange="::A" high_orange="false"><comment>@< y</comment></channel></telemetry>
+  <parameters><parameter id="-0x10" name="&lt;" size="00" default="'x'" set_opcode="010" save_opcode="0"><comment>a&#13;&#10;b</comment></parameter>
+<parameter name="a b" data_type="A::B" default="::A" save_opcode="1 "><enum name="x_1"><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" id_base="E.A"/>
+  <item name="A.B" comment="é"/>
+  <item name="a::b" value="－1" comment=""/></enum></parameter>
+<parameter name="_" data_type="U64" default="'x'" set_opcode="٣" save_opcode="+1"></parameter></parameters>
+  <internal_interfaces><internal_interface name="module" priority="00" full=""><args></args></internal_interface><internal_interface name="module" priority="00" full=""><args></args></internal_interface></internal_interfaces></component>

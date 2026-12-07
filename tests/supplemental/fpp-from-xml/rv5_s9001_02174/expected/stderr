@@ -1,0 +1,12 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="F32"><import_port_type>&amp;</import_port_type>
+<telemetry><channel name="x_1" data_type="T" size="" format_string="\&quot;"><comment>  c  </comment></channel>
+<channel id="-0x10" name="é" data_type="string" low_red="0x" high_red="{"><comment>/*</comment>
+<enum name=" "><item name="1a" value="0x"/>
+  <item name="port"/></enum></channel>
+<channel id="1" data_type="A::B::C" format_string="%d %s"/></telemetry>
+<parameters parameter_base="0x10"><parameter id="" name="a b" data_type="U16" default="}" set_opcode="0xG"><comment>a
+
+b</comment></parameter>
+<parameter id="0xG" name="&lt;" data_type="U16" default="-0" set_opcode="1_0" save_opcode="010"/></parameters></component>

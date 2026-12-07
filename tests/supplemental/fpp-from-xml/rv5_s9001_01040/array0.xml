@@ -1,0 +1,3 @@
+<array namespace="::A"><type>u8</type>
+  <format>%i</format>
+  <default><value>\</value></default></array>

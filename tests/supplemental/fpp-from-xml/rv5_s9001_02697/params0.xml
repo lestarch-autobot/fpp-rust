@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters opcode_base="1"><parameter id="+1" data_type="string" size="+1" set_opcode="0" save_opcode="0b1"><comment>  c  </comment>
+  <enum name="a b"><item name="é" value="0"/>
+<item name="a-b"/>
+<item name="constant"/>
+&amp;</enum></parameter></parameters>

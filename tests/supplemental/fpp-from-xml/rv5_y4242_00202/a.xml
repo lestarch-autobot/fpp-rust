@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="S"><members><member name="&#10;m" type="U32" format="%d" comment="q"/><member name="e" type="ENUM"><enum name="X"><item name="a"/></enum></member></members></serializable><a/>

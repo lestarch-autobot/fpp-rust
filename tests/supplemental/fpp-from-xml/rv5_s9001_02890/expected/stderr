@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: multiple child nodes type for node <array name="a" namespace=""><comment>
+</comment> <type>U32</type> <size>00</size> <type>U32</type> <format>a b</format> <default><value>{</value></default></array>

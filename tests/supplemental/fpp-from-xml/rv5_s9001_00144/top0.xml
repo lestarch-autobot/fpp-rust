@@ -1,0 +1,3 @@
+<assembly namespace="A::::B" base_id_window="x" name="&amp;"><import_component_type>a</import_component_type> <instance name="a" type=" " base_id="-0x10" kind="model"/> <instance name="a" namespace=" N " type="type" base_id="0x10" kind="guarded_input"/> <connection><source component="port" port="&quot;q&quot;" type=" U32" num="08"/>
+  <target component="type" port="a" type="" num="x"/></connection> <connection name="a::b"><source component="a b" port=" " num="－1"/>
+  <target type="I32" component="module"/></connection></assembly>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable namespace="A::B"><include_header>true</include_header> <members></members></serializable>

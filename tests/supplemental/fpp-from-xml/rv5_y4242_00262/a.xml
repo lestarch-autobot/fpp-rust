@@ -1,0 +1,2 @@
+
+<<enum name="E" namespace="A::B"><comment>&e;</comment><item name="a" value="1" comment="x"/><item name="b" value="&e;"/></enum><!-- t -->

@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: multiple child nodes comment for node <array name="&lt;"><comment>
+a</comment> <type>unsigned int</type> <size>0x</size> <comment>
+a</comment> <format>$1</format> <default><value>false</value><value>false</value></default></array>

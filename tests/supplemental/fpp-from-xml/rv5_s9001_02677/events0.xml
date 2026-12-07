@@ -1,0 +1,1 @@
+<events><event id="-1" name="type" format_string="%ld"><args><arg type="A::" name="x_1"><events/></arg><arg name="x_1" type="U16" comment=" a &#10; b "></arg><arg type="NATIVE_UINT_TYPE" pass_by="value" format="-1.5e3"></arg></args></event></events>

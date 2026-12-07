@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface namespace="A::B" name="F32"><args><arg type="A:B" comment=" a &#10; b " pass_by=""></arg>
+  <arg name="module" type="é" size="1_0" comment="a	b" pass_by="value"/>
+  <arg name="&amp;" type="Serial"><comment>@ x</comment></arg></args> <return type="U16" size="-0x10"/></interface>

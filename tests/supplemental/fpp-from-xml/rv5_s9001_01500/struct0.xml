@@ -1,0 +1,4 @@
+<serializable name="A" namespace="a b"><comment>@ x</comment>
+  <include_header>a-b</include_header>
+  <members><member name="true" type="" comment="&quot;" format="%llo"><size>1</size></member>
+  <member name="&amp;" size="0x" value="&#10;"/></members></serializable>

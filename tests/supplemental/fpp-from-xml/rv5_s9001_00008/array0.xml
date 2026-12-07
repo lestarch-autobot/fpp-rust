@@ -1,0 +1,6 @@
+<array name="type" namespace="A::B::C"><type size="0x"> U32</type>
+<size>0</size>
+<format>%lld</format>
+<default><value>{</value>
+  <value>inf</value>
+  <value>0x</value></default></array>

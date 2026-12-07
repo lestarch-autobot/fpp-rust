@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly base_id="1_0" name="F32"><instance name="A" type="" base_id="00" base_id_window="1.5"/>
+<connection name="&lt;"><target component="a" port="A.B" type="unsigned int"/></connection>
+<connection name="_"><source component="constant" port="_" num="x"/><target component="a::b" port="&amp;" type="NATIVE_UINT_TYPE"/></connection></assembly>

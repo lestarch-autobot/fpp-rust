@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event id="010" severity="fatal" format_string="%f" xml:lang="port"><comment>a b</comment></event> <event format_string="%#x" id="-0x10" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="COMMAND"><args><arg pass_by="value" type="F32" name="a b"><a:b xmlns:a="u"/></arg></args></event></events>

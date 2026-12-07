@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child default for node <array name="F32" namespace="A::B"><comment>/*</comment>
+  <type>type</type>
+  <size/>
+  <format>%lld%llu%llx</format></array>

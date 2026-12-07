@@ -1,0 +1,6 @@
+<component name="x_1" kind="passive"><import_port_type>a::b</import_port_type>
+<ports><port name=" " data_type="unsigned int" max_number="x" priority="0xG"></port> <port name="state" data_type="unsigned int" kind="" full="drop" role="ProductRecv" pass_by="E.A"></port></ports>
+<commands>text</commands>
+<events><event id="0xG" severity="X" format_string="%5d"><comment>@ x</comment> <args><arg name="A" type="U32 " pass_by="reference"><enum name="X"><item name="a"/></enum></arg></args></event>
+  <event id="－1" severity="DIAGNOSTIC" format_string="\}"><args><arg name="A" type="FwOpcodeType" comment="é" priority="a\nb"></arg> <arg type="u8" type="u8" size="0b1"><enum name="1a"><item name="A"/> <item value="08"/></enum></arg> <arg size="1 " type="T"/></args></event></events>
+<parameters><parameter name="A.B" data_type="T" default="&quot;" default="&quot;" set_opcode="1"></parameter></parameters></component>

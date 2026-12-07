@@ -1,0 +1,7 @@
+
+topology A.B {
+
+  connections XML {
+  }
+
+}

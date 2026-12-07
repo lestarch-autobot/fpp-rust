@@ -1,0 +1,1 @@
+<array name="a" namespace="N"><comment>a&#10;&#10;b</comment> <type>U16</type> <size></size> <format>%lo</format> <default><value>T()</value></default> <enum name="&amp;"></enum></array>

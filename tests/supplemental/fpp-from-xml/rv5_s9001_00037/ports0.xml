@@ -1,0 +1,2 @@
+<ports severity="010"><port data_type="Fw::CmdResponse" kind="guarded" role="CmdResponse" role="CmdResponse"></port>
+  <port name="a" data_type="Serial" kind="async" max_number="+1"></port></ports>

@@ -1,0 +1,2 @@
+<events><event id="08" name="x_1" severity="DIAGNOSTIC" format_string="\"></event><event severity="COMMAND" format_string="\}"><comment>a b</comment>
+<args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="A.B" size="08"><comment></comment></arg></args></event></events>

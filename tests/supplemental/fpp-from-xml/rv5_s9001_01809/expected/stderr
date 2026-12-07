@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/packets0.xml
+error: missing attribute name for node <packets namespace="A::B::C" size="08"><import_topology>1a</import_topology>
+  <ignore/></packets>

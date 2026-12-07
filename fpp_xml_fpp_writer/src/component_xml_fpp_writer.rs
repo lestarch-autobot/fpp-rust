@@ -5,7 +5,7 @@ use crate::formal_params_xml_fpp_writer as formal_params;
 use crate::java;
 use crate::xml::Node;
 use crate::xml_fpp_writer::{
-    File, Result, construct_note, fpp_builder, get_attribute_opt, tu_member_list,
+    Error, File, Result, construct_note, fpp_builder, get_attribute_opt, tu_member_list,
 };
 use fpp_ast::{
     ComponentKind, ComponentMember, DefComponent, EventSeverity, EventThrottle,
@@ -125,9 +125,9 @@ fn include(file: &File, xml_node: &Node) -> Result<Vec<ComponentMember>> {
     let fpp_path = java::replace_suffix(&path, ".xml", ".fppi");
     // The reference crashes on a path that has only separators
     let Some(file_name) = java::split(&fpp_path, "/").pop() else {
-        return Err(
-            file.semantic_error("java.util.NoSuchElementException: head of empty list".into())
-        );
+        return Err(Error::UncaughtException(
+            "java.util.NoSuchElementException: head of empty list".into(),
+        ));
     };
     let annotation = if file_name == fpp_path {
         Vec::new()
@@ -154,7 +154,7 @@ fn general_port(file: &File, xml_node: &Node, comment: Vec<String>) -> Result<Sp
     let queue_full = translate_queue_full_node_opt(file, xml_node)?;
     let port = match xml_port.as_str() {
         "Serial" => None,
-        _ => Some(fpp_builder::translate_qual_ident(file, &xml_port)?),
+        _ => Some(fpp_builder::translate_qual_ident(&xml_port)?),
     };
     Ok(SpecPortInstance::General(SpecGeneralPortInstance {
         node_id: fpp_builder::annotated_node((comment, Vec::new())),
@@ -289,7 +289,7 @@ fn param(file: &File, xml_node: &Node) -> Result<Vec<ComponentMember>> {
     let type_name = translate_type(file, xml_node)?;
     let xml_default = get_attribute_opt(xml_node, "default");
     let default = match &xml_default {
-        Some(xml_default) => fpp_builder::translate_value(file, xml_default, &type_name)?,
+        Some(xml_default) => fpp_builder::translate_value(xml_default, &type_name)?,
         None => None,
     };
     let mut note = match (&xml_default, &default) {
@@ -333,10 +333,9 @@ fn translate_limits(
         let Some(xml_value) = get_attribute_opt(xml_node, &format!("{direction}_{name}")) else {
             continue;
         };
-        let value =
-            fpp_builder::translate_value(file, &xml_value, type_name)?.ok_or_else(|| {
-                file.semantic_error(format!("non-numeric type in limit for channel {channel}"))
-            })?;
+        let value = fpp_builder::translate_value(&xml_value, type_name)?.ok_or_else(|| {
+            file.semantic_error(format!("non-numeric type in limit for channel {channel}"))
+        })?;
         limits.push(TlmChannelLimit {
             node_id: fpp_builder::node(),
             kind,

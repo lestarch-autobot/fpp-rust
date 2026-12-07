@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="I32"><enum name=""></enum></channel><channel id="0xG" name="a" data_type="NATIVE_UINT_TYPE" format_string="%" low_orange="}" low_yellow="+3"><enum name="A"><item name="1a" value="1.5"/> <item name="1a" value="08" comment="a&#10;b"/> <item name="A" value="0xG"/></enum></channel></telemetry>

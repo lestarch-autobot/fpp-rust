@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute name for node <assembly namespace="::"><comment></comment></assembly>

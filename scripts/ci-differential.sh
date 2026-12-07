@@ -48,6 +48,7 @@ jvm)
     # runtime answers, and the code does what the runtime does
     scripts/check-charsets.sh
     scripts/check-jdk-probes.sh
+    scripts/check-native-encodings.sh
     scripts/charset-provenance.py
     ;;
 node-ids)
@@ -95,18 +96,33 @@ errors)
     ;;
 xml)
     # fpp-from-xml on generated documents: around the buffer bounds of
-    # Xerces, in the multi-byte charsets of Java, and under every charset
-    # name and alias of the Java runtime. A fixed seed, so that a failure is
-    # reproducible, and a seed of this run, so that every run tries documents
-    # that no run has tried (the scripts print the seed). Then the benchmark:
-    # no more time or memory than the reference on a 50 MB document.
+    # Xerces, in the multi-byte charsets of Java, under every charset name
+    # and alias of the Java runtime, and from the generators of the fifth
+    # review. A fixed seed, so that a failure is reproducible, and a seed of
+    # this run, so that every run tries documents that no run has tried (the
+    # scripts print the seed). Then the benchmark: at most 0.75 of the time
+    # and of the peak memory of the reference on a 50 MB document (measured:
+    # about 0.6 and 0.55). First, the scripts themselves: each must fail on a
+    # defective tool.
     seed=${GITHUB_RUN_ID:-$$}
+    scripts/test-differential-xml.sh
     python3 scripts/differential-xml-buffers.py --seed 1 --cases 300
     python3 scripts/differential-xml-buffers.py --seed "$seed" --cases 300
     python3 scripts/differential-xml-charsets.py --seed 1 --cases 5
     python3 scripts/differential-xml-charsets.py --seed "$seed" --cases 5
     python3 scripts/differential-xml-charset-names.py
-    python3 scripts/bench-from-xml.py --max-ratio 1.0
+    python3 scripts/differential-xml-generated.py --seed 1
+    python3 scripts/differential-xml-generated.py --seed "$seed"
+    python3 scripts/bench-from-xml.py --max-ratio 0.75
+    ;;
+locales)
+    # Every tool in locales that are not UTF-8 (ISO-8859-1, EUC-JP, C), made
+    # here with localedef: arguments, file names and output follow the
+    # character set of the locale, as in the Java runtime
+    test -f /usr/share/i18n/charmaps/EUC-JP.gz || test -f /usr/share/i18n/charmaps/EUC-JP ||
+        { sudo apt-get update -q && sudo apt-get install -y -q locales; }
+    python3 scripts/differential-locales.py --self-test
+    python3 scripts/differential-locales.py
     ;;
 dict-layout)
     scripts/differential-supplemental.sh fpp-to-dict fpp-to-layout
@@ -157,7 +173,7 @@ supplemental)
     test -z "$(git status --porcelain tests/supplemental)"
     ;;
 *)
-    echo "usage: $0 cli|node-ids|oracles|audit|errors|xml|dict-layout|cpp|jvm|syntax|supplemental <shard> <shards>" >&2
+    echo "usage: $0 cli|node-ids|oracles|audit|errors|xml|locales|dict-layout|cpp|jvm|syntax|supplemental <shard> <shards>" >&2
     exit 2
     ;;
 esac

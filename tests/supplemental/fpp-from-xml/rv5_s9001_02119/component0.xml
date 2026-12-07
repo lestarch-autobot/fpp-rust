@@ -1,0 +1,10 @@
+<component name="&quot;q&quot;" kind="passive"><comment>a b</comment> <import_port_type>a</import_port_type> <import_port_type>A.B</import_port_type> <commands><command mnemonic=" " full="" opcode="1 " kind=""><comment>a&#xD;b</comment> <args><arg pass_by="reference" name="type" type="::A"><size>1</size></arg><arg name="a-b" type="char" comment="#" pass_by="reference"/><arg name="a" type="I16" comment="a&#10;"><comment>&#x85;</comment></arg></args></command> <command kind="model" opcode="+1" mnemonic="a::b"><comment>&quot;</comment>
+<args><arg name="&quot;q&quot;" type="U8" size="99999999999999999999999" comment="#"><bogus/></arg>
+  <arg name="é" comment="&#10;a"/>
+  <arg name="type" type="I8"></arg></args></command> <command kind="async" mnemonic=""><comment> a &#10; b </comment>
+<args><arg name="&amp;" type="I8" size="0x10"><comment>a&#13;&#10;b</comment></arg></args></command></commands> <events><event id="0b1" name="&amp;" severity="fatal" format_string="{}"><args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></arg>
+<arg name="module" type="I8"></arg>
+<arg name="A.B" type="::A" size="99999999999999999999999" comment=" a &#10; b "><enum><item name="1a" value="99999999999999999999999" comment="&quot;"/><item value="1_0"/></enum></arg></args></event>
+<event id="+1" name="state" severity="" format_string="{}"></event></events> <internal_interfaces><internal_interface name="a"></internal_interface>
+  <internal_interface priority="1_0">text</internal_interface>
+  <internal_interface name="é"></internal_interface></internal_interfaces></component>

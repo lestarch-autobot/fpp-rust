@@ -1,0 +1,4 @@
+<internal_interfaces><internal_interface name="true" full="drop"><args></args>
+<telemetry/></internal_interface>
+  <internal_interface name="A" priority="0X1f" full=""><args><arg name="F32" type="F32[3]" pass_by="&quot;s&quot;"/> <arg name="1a" size="1.5"/> <internal_interfaces/> <arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="F32[3]" pass_by="Value"><enum name="module"><item name="port" full="&quot;s&quot;"/>
+  <item name="&lt;" value=""/></enum> <comment>  c  </comment></arg></args></internal_interface></internal_interfaces>

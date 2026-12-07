@@ -1,0 +1,3 @@
+<interface name="a::b"><return type="type"/>
+<args><arg name="1a" type="bool" comment="  c  "/> <arg name="" type="I16" pass_by="reference" abbrev="port" abbrev="port"><comment>a&#xD;b</comment></arg> <arg name="&amp;" type="" type="" comment="/*" pass_by="reference"/></args>
+<return type="type"/></interface>

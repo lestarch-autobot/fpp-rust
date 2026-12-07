@@ -1,0 +1,2 @@
+<component name="a::b" kind="passive"><comment>a	b</comment><import_port_type>&quot;q&quot;</import_port_type><import_port_type>_</import_port_type><events></events><telemetry></telemetry><internal_interfaces><internal_interface name="a b"><comment>@</comment></internal_interface>
+  <internal_interface name="F32"></internal_interface></internal_interfaces></component>

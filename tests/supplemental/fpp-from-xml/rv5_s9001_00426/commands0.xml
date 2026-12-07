@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command kind="model" opcode="0xG" mnemonic=""><args><arg name="1a" type="I32" size="0X1f"><enum name="é"></enum><comment>#</comment></arg><arg name="é" type="NATIVE_UINT_TYPE" size="٣" comment=" a &#10; b "><type>U8</type></arg><arg name="A.B" type="u8" comment=""></arg></args><args><arg name="1a" type="I32" size="0X1f"><enum name="é"></enum><comment>#</comment></arg><arg name="é" type="NATIVE_UINT_TYPE" size="٣" comment=" a &#10; b "><type>U8</type></arg><arg name="A.B" type="u8" comment=""></arg></args></command> <command full="x" mnemonic="port" kind="async_input"><args><arg name="&amp;" type="U32 " comment="&#x85;"><comment>@< y</comment></arg>
+<arg type="I32" name="module"><enum name="type"><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/>
+  <item name="_" value="0b1"/>
+  <item name="_" value="0b1"/></enum><comment></comment></arg>
+<arg type="I32" name="module"><enum name="type"><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/>
+  <item name="_" value="0b1"/>
+  <item name="_" value="0b1"/></enum><comment></comment></arg></args></command></commands>

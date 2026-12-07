@@ -1,0 +1,4 @@
+<serializable name="a-b"><comment>a&#10;b</comment>
+  <comment>a&#10;b</comment>
+  <import_serializable_type>x</import_serializable_type>
+  <members><member comment="é" array_size="1" default="0X1F" type="A::B::C" name="A"/></members></serializable>

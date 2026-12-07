@@ -1,0 +1,3 @@
+<serializable name="_" namespace=""><comment>a	b</comment>
+<import_serializable_type>x</import_serializable_type>
+<members><member name="A.B" type="type" default="A B"><enum name="é"></enum></member></members></serializable>

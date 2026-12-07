@@ -1,0 +1,4 @@
+<interface name="1a" namespace="module"><comment>a&#10;</comment>
+  <args><arg name="a::b" comment="/*" pass_by="Value"><enum name="_"></enum>
+<comment>a b</comment></arg><arg name="a::b" comment="/*" pass_by="Value"><enum name="_"></enum>
+<comment>a b</comment></arg></args></interface>

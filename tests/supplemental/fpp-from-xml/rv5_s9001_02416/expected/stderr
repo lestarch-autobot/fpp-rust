@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/packets0.xml
+error: multiple child nodes ignore for node <packets name="A.B" size="+1"><ignore><channel/><channel name="a"/></ignore>
+<ignore><channel/><channel name="a"/></ignore></packets>

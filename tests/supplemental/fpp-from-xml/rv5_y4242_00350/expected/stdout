@@ -1,0 +1,5 @@
+@ multi
+@ line
+port P(
+        ref a: U8 @< ac
+      ) -> bool

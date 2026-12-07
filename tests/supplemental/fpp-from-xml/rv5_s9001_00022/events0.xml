@@ -1,0 +1,6 @@
+<events><event id="0b1" name="a-b" severity="FATAL" format_string="%lf"><comment>@</comment>
+  <args><arg name="" type=" U32" size="1e3"><enum name="x_1"><item name="x_1"/><item name="" value=""/></enum></arg>
+<arg name="" type=" U32" size="1e3"><enum name="x_1"><item name="x_1"/><item name="" value=""/></enum></arg>
+<arg comment="é" name="a::b" type="bool"></arg></args></event>
+  <event id="-0x10" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="fatal" format_string="%.10f" throttle="1_0"><args><arg name="A.B" type="U32" size="1_0"><enum><item name="A.B" comment="&quot;"/></enum></arg></args></event>
+  <event id=" 1" severity="" format_string="%hd" throttle="1_0"><comment>/*</comment></event></events>

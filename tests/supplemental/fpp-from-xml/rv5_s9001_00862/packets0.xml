@@ -1,0 +1,3 @@
+<packets name="a b" size="1"><ignore><channel name="F32"/>
+  <channel name="F32"/></ignore> <ignore><channel name="F32"/>
+  <channel name="F32"/></ignore></packets>

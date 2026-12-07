@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a::b" kind="active"><comment>a&#10;&#10;b</comment>
+<import_port_type>a b</import_port_type></component>

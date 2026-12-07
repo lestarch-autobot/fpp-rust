@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes comment for node <internal_interface name="port" priority="x"><comment>é</comment>
+  <comment>é</comment></internal_interface>

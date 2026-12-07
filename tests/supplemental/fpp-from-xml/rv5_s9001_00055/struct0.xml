@@ -1,0 +1,2 @@
+<serializable name="constant"><include_header>x_1</include_header> <members><member type="int" default="&quot;a&quot;b&quot;" name="type" array_size="0" array_size="0"></member>
+<member name="a" type="u8" comment="\" format="&#10;%d" default="::"><telemetry/></member></members></serializable>

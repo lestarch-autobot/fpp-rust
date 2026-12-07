@@ -1,0 +1,15 @@
+instance a::b: _ base id 00
+
+instance &quot;q&quot;: A..B.$port base id 
+
+topology &lt; {
+
+  instance a.b
+
+  instance &quot;q&quot;
+
+  connections XML {
+    $true.a-b[1_0] -> .x_1[00]
+  }
+
+}

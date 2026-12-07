@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="a-b" namespace="::A"><comment>é</comment> <args><arg name="type" type="A::B::C" size=" 1" comment="\" len="&quot;"><comment>&#10;</comment></arg>
+  <arg name=" " type=" U32" comment="é"/>
+  <arg name="type" type="type" size="-0x10"><comment>a&#10;b</comment>
+  <ports/>
+  <enum name="x_1"><item name="1a"/><commands/><item name="constant" value="00" comment="&quot;"/></enum></arg></args> <return></return></interface>

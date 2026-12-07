@@ -22,7 +22,7 @@ probes=scripts/jdk-probe
 recorded=fpp_xml_fpp_writer/tests
 mkdir -p "$out"
 "${FPP_JAVAC:-javac}" -d "$out" "$probes"/*.java
-cargo build --quiet --release -p fpp_xml_fpp_writer --example jdk_probe
+cargo build --quiet --release -p fpp_xml_fpp_writer --features probe --example jdk_probe
 rust=target/release/examples/jdk_probe
 
 # compare NAME CASES [PROBE MODE]: the runtime and the Rust code on the same cases

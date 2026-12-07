@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a-b" kind="queued"><internal_interfaces></internal_interfaces><parameters></parameters><commands opcode_base="0b1"><command opcode="00" mnemonic="module" full="x"><bogus/></command></commands><telemetry><channel format_string="$" update="" data_type="U32" name="_"></channel><channel id="010" name="module" data_type="U8" size="0b1"><comment>é</comment>
+  <comment>é</comment></channel><channel id="08" name="a"></channel></telemetry></component>

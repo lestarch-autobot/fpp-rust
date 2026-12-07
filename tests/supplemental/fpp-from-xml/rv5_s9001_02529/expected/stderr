@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/component1.xml
+error: missing attribute name for node <port data_type="Serial" kind="sync_input" full=""><comment>@ x</comment></port>

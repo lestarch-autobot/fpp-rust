@@ -1,0 +1,3 @@
+<assembly namespace="é"><comment>\</comment><connection name="port"><ignore/>
+<source component="&quot;q&quot;" port="é" num="1.5"/>
+<target component="&lt;" type="A:B" num="-1"/></connection></assembly>

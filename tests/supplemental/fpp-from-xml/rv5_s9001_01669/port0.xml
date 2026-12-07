@@ -1,0 +1,2 @@
+<interface name="state"><args></args>
+  <return type="U32" pass_by="reference" kind="a::b"></return></interface>

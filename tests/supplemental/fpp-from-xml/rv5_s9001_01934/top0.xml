@@ -1,0 +1,2 @@
+<assembly name="1a" base_id_window="99999999999999999999999"><import_component_type>a::b</import_component_type> <connection name="constant"><source port="constant" type="T" num="08"/>
+  <target component="x_1" port="é" type="ENUM" num="x"/></connection></assembly>

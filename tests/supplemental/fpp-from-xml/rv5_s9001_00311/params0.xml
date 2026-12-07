@@ -1,0 +1,1 @@
+<parameters><parameter id="0xG" name="type" data_type="A:B" default="&amp;"></parameter><parameter id="00" name="true" data_type="" size="0x" set_opcode="010"><comment>a&#10;b</comment></parameter><parameter id="1.5" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="std::string" size="010" default="::" save_opcode="－1"></parameter></parameters>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: invalid value 1_0 for node <item name="" value="1_0"/>

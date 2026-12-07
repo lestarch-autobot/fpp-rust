@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a" kind="passive" modeler="x"><telemetry></telemetry>
+  <internal_interfaces><internal_interface priority="0x10" name="constant"><args><arg type="T" name="x_1"/> <arg name="port" type="u8" comment="é" pass_by="value"></arg> <arg name="constant" size="-1"><instance name="i" type="T" base_id="1"/></arg></args></internal_interface></internal_interfaces>
+  <import_port_type>a::b</import_port_type>
+  <events><event id="0b1" name="state" severity="" format_string="% d"></event><event id="+1" name="" severity="WARNING_HI" format_string="%lld"><comment>a&#13;&#10;b</comment></event></events></component>

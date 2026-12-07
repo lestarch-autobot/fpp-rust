@@ -1,0 +1,6 @@
+<component name="&quot;q&quot;" namespace="A::" kind="queued" modeler="true"><import_port_type>x_1</import_port_type>
+  <ports></ports>
+  <commands><command kind="Sync_Input" opcode="00" mnemonic="A" full="assert"><comment> a &#10; b </comment> <args></args> <internal_interfaces/></command></commands>
+  <telemetry telemetry_base=" 1"><channel id="x" name="A" data_type="é" size=" 1" update="" format_string="é%d" low_orange="0b11"><enum name="&quot;q&quot;"><item value="0X1f" base_id_window=""/> <item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/> text</enum></channel>
+  <channel id="+1" data_type="U64" abbrev="type" format_string="\{" low_red="&#13;" low_yellow="1_000"></channel></telemetry>
+  <internal_interfaces></internal_interfaces></component>

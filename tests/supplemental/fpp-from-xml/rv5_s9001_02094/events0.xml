@@ -1,0 +1,7 @@
+<events event_base="-1"><event id="010" name="constant" severity="ACTIVITY_HI" format_string="%d"><args><arg type="FwOpcodeType" name="&lt;"></arg>
+<arg name="é" type="I32"><enum name="1a"><a:b xmlns:a="u"/></enum>
+<comment>c</comment></arg>
+<arg name="" type="U32"></arg></args></event>
+<event id="0" name="true" severity="ACTIVITY_HI" format_string="%X"><args><arg name="type" comment="a	b"/><arg type="é" size="1" pass_by="Value" name="&quot;q&quot;" comment=""></arg></args>
+  <args><arg name="type" comment="a	b"/><arg type="é" size="1" pass_by="Value" name="&quot;q&quot;" comment=""></arg></args></event>
+<event id="0x10" name="" severity="ACTIVITY_LO" format_string="%lu"><args><arg size="1.5" name="a::b" type="NATIVE_INT_TYPE"/></args></event></events>

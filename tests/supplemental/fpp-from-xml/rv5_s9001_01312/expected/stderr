@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute type for node <arg name=" " pass_by="reference" comment="\"><comment>a
+b</comment> <comment>a
+b</comment></arg>

@@ -1,0 +1,14 @@
+<component name="constant" namespace="a b" kind="Active"><import_port_type>very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</import_port_type>
+  <ports><port name="A" data_type="A::" kind="sync" priority="1"></port></ports>
+  <commands></commands>
+  <events><event id="0x10" name="F32" severity="WARNING_LO"><comment>&#10;</comment><comment>&#10;</comment><args></args></event>
+<event id="-0x10" name="A"><args></args></event></events>
+  <internal_interfaces><internal_interface priority="99999999999999999999999" name="constant"><args><arg name="a-b" type="A::B" size="0b1" pass_by="pointer"/>
+  <connection name="c"/>
+  <arg name="&quot;q&quot;" type="é"/>
+  <arg comment="a&#10;" name="a-b" type="I64" size="99999999999999999999999"><size>1</size>
+<comment>&#x85;</comment></arg></args> <args><arg name="a-b" type="A::B" size="0b1" pass_by="pointer"/>
+  <connection name="c"/>
+  <arg name="&quot;q&quot;" type="é"/>
+  <arg comment="a&#10;" name="a-b" type="I64" size="99999999999999999999999"><size>1</size>
+<comment>&#x85;</comment></arg></args></internal_interface><internal_interface name="a-b" priority="1.5" full="drop"></internal_interface></internal_interfaces></component>

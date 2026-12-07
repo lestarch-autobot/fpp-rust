@@ -1,0 +1,10 @@
+module  {
+
+  enum a b {
+  }
+
+  port a(
+          $port: .A @< 
+        ) -> int
+
+}

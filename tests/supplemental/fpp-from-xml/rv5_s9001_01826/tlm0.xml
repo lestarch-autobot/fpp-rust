@@ -1,0 +1,2 @@
+<telemetry><channel id="0x10" data_type="I32" size="٣" abbrev="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" update="x" format_string="}" high_red="s"><comment> a &#10; b </comment></channel>
+<channel id="99999999999999999999999" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="A:B" update=""></channel></telemetry>

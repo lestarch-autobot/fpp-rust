@@ -1,0 +1,1 @@
+<packets name="a" namespace="é"><packet name="1a" id="٣"><channel name="true" comment="0X1F"/> <channel name="state"/></packet><packet name="a-b" id="00" level="1_0"><channel name="constant"/></packet><ignore><channel name="a::b"/></ignore></packets>

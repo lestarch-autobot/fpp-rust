@@ -1,0 +1,2 @@
+<telemetry><channel id="0" name="port" data_type="U8" abbrev="a b"><enum name="x_1"><item name="q" value="3"/><item name="&quot;q&quot;" comment="&#10;a" value="1.5" NAME=""/><item value="08"/></enum></channel>
+<channel data_type="I8" low_red="-1.5e3" name="constant" format_string="%lo" low_orange="1u" id="1e3" abbrev="x_1"><comment>é</comment></channel></telemetry>

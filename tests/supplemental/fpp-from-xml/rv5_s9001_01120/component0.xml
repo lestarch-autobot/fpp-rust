@@ -1,0 +1,8 @@
+<component namespace="::" kind="active" telemetry_id_base="F32"><comment>&quot;</comment>
+<telemetry><channel id="" name="a-b" data_type="char" size="010" abbrev="a::b" update="" format_string="%llu"></channel>
+<channel id="1.5" name="port" data_type="NATIVE_INT_TYPE" size="" format_string="%e" low_red="::A" high_red="1 "><events/><comment>\</comment></channel></telemetry>
+<internal_interfaces><internal_interface name="a" priority=" 1" full="drop"></internal_interface> <internal_interface><comment>/*</comment>
+  <comment>/*</comment></internal_interface> <internal_interface name="a::b"><comment>/*</comment>
+  <args><arg name="" type="U8" comment="\"></arg> <arg size="0x" name="F32"><enum name=""><item name="A" comment="@"/>
+<item name="A.B" value="0x" telemetry_id_base="&quot;a&quot;b&quot;"/></enum></arg> <arg size="0x" name="F32"><enum name=""><item name="A" comment="@"/>
+<item name="A.B" value="0x" telemetry_id_base="&quot;a&quot;b&quot;"/></enum></arg></args></internal_interface></internal_interfaces></component>

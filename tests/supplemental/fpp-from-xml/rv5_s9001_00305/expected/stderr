@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/other0.xml
+error: missing child size for node <a:array name="x_1"/>

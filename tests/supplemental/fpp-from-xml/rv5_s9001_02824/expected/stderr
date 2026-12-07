@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing attribute name for node <array namespace="A::::B"><comment>\</comment> <type>T</type> <size>0xG</size> <format>%.e</format> <default/></array>

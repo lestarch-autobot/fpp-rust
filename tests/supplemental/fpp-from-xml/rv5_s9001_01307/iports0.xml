@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="a b" full="drop"><args><arg name="a-b" type="é" size=" 1" pass_by="pointer"><enum><item name="&quot;q&quot;" value="x"/><item name="_" comment="a&#xD;b"/></enum></arg>
+<arg name="A" type="Serial" size="1 " pass_by="reference"><enum name="A"><item name="é" value="0xG"/></enum><comment></comment></arg></args></internal_interface>
+<internal_interface priority="0"></internal_interface></internal_interfaces>

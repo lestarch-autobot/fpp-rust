@@ -10,13 +10,19 @@ use fpp_codegen::Line;
 
 pub mod fpp_builder;
 
-/// A semantic error in an XML file.
+/// Why the translation of an XML file stops.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Error {
-    /// The name of the file
-    pub file: String,
-    /// The message
-    pub message: String,
+pub enum Error {
+    /// A semantic error in an XML file.
+    Semantic {
+        /// The name of the file
+        file: String,
+        /// The message
+        message: String,
+    },
+    /// The reference ends here with an uncaught exception of the Java
+    /// runtime, given by its class and message: it names no file.
+    UncaughtException(String),
 }
 
 /// The result of a translation step.
@@ -43,7 +49,7 @@ impl File {
     /// Constructs a semantic error with the given message.
     pub fn semantic_error(&self, message: String) -> Error {
         let file = self.name.clone();
-        Error { file, message }
+        Error::Semantic { file, message }
     }
 
     /// Gets an attribute from a node, returning an error if it is not there.
@@ -137,12 +143,12 @@ impl File {
             "ENUM" => {
                 let enumeration = self.get_single_child(node, "enum")?;
                 let name = self.get_attribute(enumeration, "name")?;
-                return fpp_builder::translate_qual_ident_type(self, &name);
+                return fpp_builder::translate_qual_ident_type(&name);
             }
             "string" => {
                 TypeNameKind::String(get_attribute_opt(node, "size").map(fpp_builder::literal_int))
             }
-            _ => return fpp_builder::translate_qual_ident_type(self, xml_type),
+            _ => return fpp_builder::translate_qual_ident_type(xml_type),
         };
         Ok(fpp_builder::type_name(kind))
     }

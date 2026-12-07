@@ -1,0 +1,8 @@
+<array name=" "><default><value>0X1F</value>
+  <value>&#13;</value></default>
+  <size>0X1f</size>
+  <format>é%d</format>
+  <default><value>0X1F</value>
+  <value>&#13;</value></default>
+  <comment>/*</comment>
+  <type>I64</type></array>

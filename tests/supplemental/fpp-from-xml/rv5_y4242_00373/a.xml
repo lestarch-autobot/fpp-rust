@@ -1,0 +1,3 @@
+<?xml version="1.0"encoding="UTF-8"?>
+<!DOCTYPE enum [<!ENTITY e "<item name='z' value='9'/>">]>
+<enum name="E" namespace="A::B"><comment>c</comment><item name="a" value="1" comment="x"/><item namevalue="2"/></enum><!-- t -->

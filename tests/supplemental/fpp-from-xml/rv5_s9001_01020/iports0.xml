@@ -1,0 +1,2 @@
+<internal_interfaces><internal_interface name="a-b" kind="99999999999999999999999999"><comment>&quot;</comment>
+  <args><arg name="x_1"><comment>@</comment></arg> <arg type=""><telemetry/></arg> <arg name="state" type="I32" pass_by=""/></args></internal_interface></internal_interfaces>

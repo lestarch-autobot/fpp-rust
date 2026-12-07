@@ -1,0 +1,4 @@
+<commands><command kind="sync" opcode="0x" mnemonic="1a" priority="0X1f"><args><arg name="_" type="u8" comment="c"><enum name="state"><item name="&quot;q&quot;" value="x" comment=" a &#10; b " priority="constant"/></enum>
+<comment>a&#10;</comment></arg>
+<arg name="&quot;q&quot;" type="A::B::C"/></args></command>
+<command opcode="-0x10" kind="guarded" mnemonic="constant" priority="1 "></command></commands>

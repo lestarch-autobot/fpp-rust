@@ -1,0 +1,3 @@
+<telemetry telemetry_base="99999999999999999999999"><channel low_red="0b11" update="x" data_type=" U32" format_string="$"></channel>
+  <channel id="0x10" name="a-b" data_type="U8" abbrev="F32" format_string="%d %s" high_red="-"><enum name="port"><item name="a-b" value="010"/></enum> <enum name="port"><item name="a-b" value="010"/></enum></channel>
+  <channel id="00" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" size="1_0" abbrev="type" update="x"><comment>@ x</comment> <type>U8</type> <enum name="a b"><item name="a b"/><item name="type" value="1e3"/></enum> <enum name="a b"><item name="a b"/><item name="type" value="1e3"/></enum></channel></telemetry>

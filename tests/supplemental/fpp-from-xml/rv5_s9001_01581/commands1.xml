@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command opcode="x" mnemonic="_" type=".5"><comment> a &#10; b </comment>
+<args><arg name="a" type="A::B::C" pass_by="value"><instance name="i" type="T" base_id="1"/> <comment>a&#10;b</comment></arg></args></command><command kind="async" opcode="1.5" mnemonic="type" priority="00" full="x"><args><arg type="A::B::C"><telemetry/></arg>
+  <arg type="A::B" name="A.B" size=""/></args></command></commands>

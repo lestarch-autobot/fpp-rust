@@ -1,0 +1,8 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute name for node <component kind="active"><commands><command kind="guarded" opcode="0X1f" mnemonic="state" full="x"><args><arg pass_by=""/></args><args><arg pass_by=""/></args></command>
+  <command opcode="0" kind="async" mnemonic=""><comment>  c  </comment>
+<args><arg name="x_1" type="I32"/><arg name="A.B" comment="a b"/><arg name="true" type="F32[3]" size="&quot;"/></args></command></commands>
+<events event_base=" 1"/>
+<telemetry/>
+<parameters><events/></parameters></component>

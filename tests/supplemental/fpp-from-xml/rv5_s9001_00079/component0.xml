@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component namespace=" N " kind="x" modeler="x" parameter_id_base="+3"><comment>@ x</comment>
+<ports><port name="&quot;q&quot;" data_type="F32[3]" kind="sync_input" max_number="0xG" min_number="٣" priority="08" full="block" throttle="&amp;"><item name="q" value="3"/></port></ports>
+<events><event throttle="0x" format_string="%" name="F32" id="08" severity="DIAGNOSTIC"><args></args> <args></args></event>
+<event id=" 1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="ACTIVITY_HI" format_string="%X"><comment>\</comment>
+<args><arg name=" " type="A::" comment="a	b" pass_by="Value"><enum name="module"><item name="&lt;" value="0X1f"/>
+  <item value=""/>
+  <item value=""/></enum></arg>
+<arg name="A.B" type="I32" pass_by="reference"><enum name="state"><item value=""/> <item name="A.B"/></enum> <comment>&#10;</comment></arg>
+<arg name="" type=" U32"></arg></args></event></events>
+<telemetry set_opcode="a\nb"><channel id="1" name="x_1" format_string="}" low_orange="+3"><comment>&quot;</comment>
+<connection name="c"/></channel></telemetry>
+<parameters><item name="q" value="3"/></parameters></component>

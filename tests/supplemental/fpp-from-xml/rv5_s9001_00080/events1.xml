@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event id="1_0" severity="DIAGNOSTIC" format_string="% d"><args><arg name="a::b"><comment>/*</comment></arg></args></event></events>

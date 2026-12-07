@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute name for node <interface namespace=" N "><comment>/*</comment> <args><arg name="" type="I64"><a:b xmlns:a="u"/><comment>a
+b</comment><comment>a
+b</comment></arg></args></interface>

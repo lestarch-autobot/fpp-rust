@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute port for node <source component="" type="NATIVE_INT_TYPE" num="0b1" throttle="-0"/>

@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing attribute name for node <array><format>\</format>
+<type> U32</type>
+<size>－1</size></array>

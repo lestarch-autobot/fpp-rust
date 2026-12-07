@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array namespace="é" queued="1a"><comment>é</comment> <type>F32</type> <size>1 </size> <format>%lld</format> <default><value>A::</value><value>1</value><value>1</value><value>-1.5e3</value></default></array>

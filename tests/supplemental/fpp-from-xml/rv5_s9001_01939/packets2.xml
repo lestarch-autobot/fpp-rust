@@ -1,0 +1,4 @@
+<packets namespace="N"><packet id="00" level="00" name="A"></packet>
+  <packet name="a" id="-1"></packet>
+  <ignore><channel name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/>
+  <channel name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></ignore></packets>

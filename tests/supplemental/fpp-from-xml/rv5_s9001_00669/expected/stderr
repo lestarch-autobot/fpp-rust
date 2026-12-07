@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute severity for node <event format_string="%e" id="0b1" name="true"><comment>
+</comment>
+<args><arg name="x_1" type="char"/></args></event>

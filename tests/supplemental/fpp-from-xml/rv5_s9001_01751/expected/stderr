@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute name for node <event id="0x" severity="ACTIVITY_LO" throttle="00" full="é"/>

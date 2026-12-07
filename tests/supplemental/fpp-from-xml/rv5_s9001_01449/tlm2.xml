@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel low_orange="-0" abbrev="true" name="module" id="010" data_type="F32"></channel> <channel name="a::b" data_type="type"><comment>a&#xD;b</comment></channel> <channel name="a::b" data_type="type"><comment>a&#xD;b</comment></channel></telemetry>

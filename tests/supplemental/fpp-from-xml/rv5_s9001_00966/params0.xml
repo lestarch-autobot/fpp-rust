@@ -1,0 +1,2 @@
+<parameters component="true"><parameter id="+1" data_type="NATIVE_INT_TYPE" save_opcode="99999999999999999999999"></parameter> <parameter id="-0x10" name="module" data_type="A.B" default=" " set_opcode="08" save_opcode="0b1"><comment>#</comment>
+<enum name="_"></enum></parameter></parameters>

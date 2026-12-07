@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="&quot;q&quot;" kind="passive"><comment>&#x85;</comment>
+  <import_port_type>&lt;</import_port_type>
+  <import_port_type>constant</import_port_type>
+  <ports></ports>
+  <commands opcode_base="1"><command kind="guarded_input" opcode="-1" mnemonic="x_1" full="block"><comment>a&#10;&#10;b</comment>
+  <args></args></command> <command kind="model" opcode="00" mnemonic="a b" priority="08"></command></commands>
+  <parameters><parameter id="1e3" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="::A" set_opcode="1" save_opcode="0x"><comment>a&#xD;b</comment></parameter> <parameter id="1.5" data_type="T"></parameter> <parameter id="-0x10" name="state" data_type="I8" set_opcode="1e3"><enum name="x_1"></enum></parameter></parameters>
+  <internal_interfaces><internal_interface priority="x"><args></args>
+  <args></args></internal_interface>
+<internal_interface name="" priority="0x10" full="block"></internal_interface></internal_interfaces></component>

@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="state"></internal_interface>
+<internal_interface full="block"><args><arg name="a b" type="NATIVE_INT_TYPE"><telemetry/></arg>
+  <arg name="a b" type="NATIVE_INT_TYPE"><telemetry/></arg></args></internal_interface></internal_interfaces>

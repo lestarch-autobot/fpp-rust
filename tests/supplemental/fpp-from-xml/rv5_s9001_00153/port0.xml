@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="&lt;"><comment> a &#10; b </comment>
+<args><arg type="u8" pass_by="value"></arg> <arg size="1.5" type="string" pass_by="value"><enum name="é"><item name="&lt;" value=" 1" comment="a&#10;&#10;b"/></enum></arg> <arg name="_" type="bool" pass_by="pointer"><enum name="module"><item name="_" value="08"/></enum></arg></args>
+<return type="A::" comment="&#10;a"/></interface>

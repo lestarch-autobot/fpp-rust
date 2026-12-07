@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: invalid value 1  for node <item name="&amp;" value="1 "/>

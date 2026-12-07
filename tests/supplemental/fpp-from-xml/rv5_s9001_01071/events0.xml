@@ -1,0 +1,15 @@
+<events><event id="0x" name="" severity="WARNING_HI" format_string="%lld"><comment>&#x85;</comment></event>
+<event id="-0x10" name="a::b" format_string="%d %s" abbrev="\"><comment>\</comment>
+<args></args></event>
+<event id="00" name="é" severity="" format_string="%5d"><comment>a&#xD;b</comment> <args><arg name="" type="A.B" pass_by=""><enum name="&quot;q&quot;"><item value="0" comment="/*"/>
+  <ports/>
+  <item name="F32" value="0x"/>
+  <item name="true" value=""/></enum>
+text</arg>
+<arg name=" " type="é" size="－1" comment="&#10;a"><comment>a&#10;b</comment></arg></args></event>
+<event id="00" name="é" severity="" format_string="%5d"><comment>a&#xD;b</comment> <args><arg name="" type="A.B" pass_by=""><enum name="&quot;q&quot;"><item value="0" comment="/*"/>
+  <ports/>
+  <item name="F32" value="0x"/>
+  <item name="true" value=""/></enum>
+text</arg>
+<arg name=" " type="é" size="－1" comment="&#10;a"><comment>a&#10;b</comment></arg></args></event></events>

@@ -1,0 +1,6 @@
+<packets name="a-b" namespace=" N " namespace=" N " size="010"><packet name="F32" id="x"><channel name="state"/>
+<![CDATA[<x>]]>
+<channel name="true"/></packet>
+<import_topology>F32</import_topology>
+<packet id="-0x10" name="é" level="00"><channel name="a.b.c"/></packet>
+<ignore><channel name="1a"/></ignore></packets>

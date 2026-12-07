@@ -1,0 +1,4 @@
+<component name="&quot;q&quot;" namespace="é" kind="active" throttle="1 "><comment>  c  </comment> <import_port_type>A</import_port_type> <import_port_type>module</import_port_type> <events><event id="0x" name="a" severity="WARNING_LO" format_string="%.0f%%" throttle="1_0"><comment>a	b</comment>
+  <args><!-- c --></args></event>
+<event id="1e3" name="F32" format_string="%d"></event>
+<event id="1_0" name="&lt;" severity="WARNING_LO" format_string="}"><args><arg name="a b" type="U64"><enum name="port" format="%"></enum></arg></args> <args><arg name="a b" type="U64"><enum name="port" format="%"></enum></arg></args></event></events> <internal_interfaces><internal_interface name="true"><comment>@</comment><args/></internal_interface> <type>U8</type></internal_interfaces></component>

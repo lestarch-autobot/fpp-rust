@@ -1,0 +1,2 @@
+<events event_base="-1"><event id="1 " name="1a" severity="WARNING_HI" format_string="%i"><args><arg name="&quot;q&quot;" type="int"></arg></args></event>
+  <event format_string="$1" severity="" id="1.5"><args><arg name="constant" type="u8" pass_by="pointer"><enum name="&quot;q&quot;" data_type="TRUE"></enum></arg></args></event></events>

@@ -1,0 +1,7 @@
+<serializable name="constant"><members><member name="&lt;" type="U8" size="0" array_size="00"><enum><item name="&lt;" comment="a&#xD;b"/></enum></member>
+  <member type="bool" format="%08x" name="F32"><enum name="A.B"><item name="&lt;"/>
+  <item value="0b1" comment="@ x"/>
+  <item name="type" value="٣" comment="&#10;a"/></enum><enum name="A.B"><item name="&lt;"/>
+  <item value="0b1" comment="@ x"/>
+  <item name="type" value="٣" comment="&#10;a"/></enum></member>
+  <member name="é" type="bool" size="－1" comment="a&#10;b"/></members></serializable>

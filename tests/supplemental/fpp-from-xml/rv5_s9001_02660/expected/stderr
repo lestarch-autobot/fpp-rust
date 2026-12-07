@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: multiple child nodes enum for node <arg name="state" type="T" xmlns:a="1 "><enum name="A.B"><item name="_"/></enum><enum name="A.B"><item name="_"/></enum></arg>

@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: missing attribute name for node <serializable><members><member name="a" type="é" default="::A" num="é"/>
+  <members/>
+  <member type="I32" size="0" format="%s" default="T()" min_number="A B"/>
+  <member name="x_1" default="&quot;s&quot;"/></members>
+<include_header>x_1</include_header></serializable>

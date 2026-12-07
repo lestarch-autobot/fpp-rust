@@ -1,0 +1,3 @@
+<telemetry telemetry_base="+1"><channel name="" data_type="unsigned int" size="" abbrev="x_1" update="x" low_red="-1.5e3" low_orange="%"></channel>
+  <channel id="010" name="" data_type="NATIVE_INT_TYPE" format_string="%lf" low_yellow="TRUE"></channel>
+  <channel id="-1" name="A.B" data_type="NATIVE_INT_TYPE" format_string="}" low_orange="&quot;" high_red="::A"></channel></telemetry>

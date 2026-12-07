@@ -1,0 +1,1 @@
+<ports><port kind="async_input" data_type="I8" role="TimeGet" min_number="08"></port><port name=" " data_type="Fw::Com" kind="Sync_Input" max_number="0x" min_number="x" full="Drop"><comment></comment></port><port name="a b" kind="sync_input" max_number="0x10" priority="00"></port></ports>

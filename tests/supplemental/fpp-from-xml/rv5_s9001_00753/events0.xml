@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events event_base="00"><event id="0X1f" name="é" severity="WARNING_HI" format_string="$" throttle="0xG"><type>U8</type><args><arg name="_" type="A::B" pass_by="pointer"/></args></event>
+  <event id="0X1f" name="_" severity="fatal" format_string="\\"><comment></comment> <args><arg type="u8" size="1_0" severity="x_1"><enum name="state"><item name="&amp;" NAME="TRUE"/></enum>
+  <comment>@ x</comment>
+  <type>U8</type></arg></args> <ignore/></event>
+  <event format_string="%lf" id="08" name="constant" severity="WARNING_HI"><args><arg name="A.B" comment="a&#10;"><enum name="X"><item name="a"/></enum>
+  <enum name="port"><item name=" " comment="é"/><a:b xmlns:a="u"/><item value="0xG" name="a b"/></enum></arg><arg name=" " type="FwOpcodeType"/></args></event></events>

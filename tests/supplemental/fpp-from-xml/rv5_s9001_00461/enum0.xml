@@ -1,0 +1,3 @@
+<enum name="a-b"><comment>&#10;</comment>
+  <item name="&lt;" value="1"/>
+  <format>%d</format></enum>

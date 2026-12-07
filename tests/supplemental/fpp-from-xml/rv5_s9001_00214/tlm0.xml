@@ -1,0 +1,1 @@
+<telemetry><channel id="0" name="F32" data_type="é" size="0x" format_string="%lld" low_orange="{"></channel><channel id="0X1f" id="0X1f" data_type="U16" abbrev="module" update="on_change" format_string="%i"><comment>a&#xD;b</comment></channel><channel name="type" id="-0x10" low_yellow="TRUE"><comment>é</comment></channel></telemetry>

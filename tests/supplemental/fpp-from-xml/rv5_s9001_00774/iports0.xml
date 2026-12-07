@@ -1,0 +1,18 @@
+<internal_interfaces><internal_interface name="type"></internal_interface>
+  <internal_interface name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" full="1,2"><comment></comment> <args><arg name="é" type="::A" comment="a b"></arg><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="A.B" size="٣" comment="a&#13;&#10;b" parameter_id_base="x_1"></arg><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="A.B" size="٣" comment="a&#13;&#10;b" parameter_id_base="x_1"></arg></args></internal_interface>
+  <internal_interface name="&quot;q&quot;" full="block"><args><arg name="a::b" type=" U32"><enum name="&quot;q&quot;"><item name=" " comment="a&#xD;b"/>
+  <item name="A.B" value="x" kind="-0"/>
+  <item name="port" value="٣"/>
+  <item name="port" value="٣"/></enum> <enum name="&quot;q&quot;"><item name=" " comment="a&#xD;b"/>
+  <item name="A.B" value="x" kind="-0"/>
+  <item name="port" value="٣"/>
+  <item name="port" value="٣"/></enum></arg>
+<arg name="constant" type="A::B::C"/>
+<arg name="&lt;" type="FwOpcodeType" size="010"><return type="U32"/></arg>
+<arg name="a::b" type=" U32"><enum name="&quot;q&quot;"><item name=" " comment="a&#xD;b"/>
+  <item name="A.B" value="x" kind="-0"/>
+  <item name="port" value="٣"/>
+  <item name="port" value="٣"/></enum> <enum name="&quot;q&quot;"><item name=" " comment="a&#xD;b"/>
+  <item name="A.B" value="x" kind="-0"/>
+  <item name="port" value="٣"/>
+  <item name="port" value="٣"/></enum></arg></args></internal_interface></internal_interfaces>

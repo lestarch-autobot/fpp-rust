@@ -1,0 +1,1 @@
+<events><event id="0x" name="" severity="FATAL" format_string="%.3e" opcode_base="&quot;"><args><arg name="a" type="ENUM"></arg> <arg name="a-b" type=""></arg> <arg name="&quot;q&quot;" type="NATIVE_UINT_TYPE"/></args></event></events>

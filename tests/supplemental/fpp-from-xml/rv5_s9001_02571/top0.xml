@@ -1,0 +1,1 @@
+<assembly name="type" base_id_window="00"><connection name="constant"><source component="A" type=""/> <target component="&lt;" port="a-b" num="010"/></connection><instance name="_" namespace="a b" kind="Sync_Input"/><connection name="constant"><source component="A" type=""/> <target component="&lt;" port="a-b" num="010"/></connection></assembly>

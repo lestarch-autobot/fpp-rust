@@ -1,0 +1,8 @@
+fpp-from-xml
+file: [ local path prefix ]/commands0.xml
+error: missing attribute mnemonic for node <command kind="sync" opcode="00" full="assert"><comment> a 
+ b </comment> <item name="q" value="3"/> <args><arg size="1_0" name="state" type="U32" default="NaN"/>
+<arg name="x_1" type="F32" pass_by=""/>
+<arg name="&amp;" pass_by="value"><format>%d</format>
+  <comment>a
+b</comment></arg></args></command>

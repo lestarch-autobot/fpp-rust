@@ -1,0 +1,6 @@
+<component name="&lt;" kind="queued"><comment>&quot;</comment> <import_port_type>state</import_port_type> <telemetry><channel name="A" data_type="unsigned int" size="00" format_string="%.3f"></channel><channel data_type="U32 " abbrev=" " id="08"><comment>a&#xD;b</comment></channel></telemetry> <commands><command kind="output" opcode="1e3" mnemonic="F32" priority="010"></command>
+  <command kind="guarded" opcode="-0x10" mnemonic="&lt;" priority=" 1" component="&quot;q&quot;"><comment>&quot;</comment>
+  <args><arg name="true" size="08"><enum name="constant"><item name=" " value="0x10"/>
+<item name=" " value="0x10"/></enum> <enum name="constant"><item name=" " value="0x10"/>
+<item name=" " value="0x10"/></enum></arg></args></command>
+  <command kind="async_input"><comment>&#x85;</comment></command></commands> <events></events> <telemetry><channel name="A" data_type="unsigned int" size="00" format_string="%.3f"></channel><channel data_type="U32 " abbrev=" " id="08"><comment>a&#xD;b</comment></channel></telemetry> <internal_interfaces NAME="false"><internal_interface name="a-b"><comment>&quot;</comment><comment>&quot;</comment></internal_interface><internal_interface name="_" priority="٣" full="assert"></internal_interface></internal_interfaces></component>

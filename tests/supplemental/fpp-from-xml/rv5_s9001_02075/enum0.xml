@@ -1,0 +1,1 @@
+<enum name="module"><item name="&amp;" value="－1" comment="a&#10;b" role="\"/> <item name="a-b" value="x"/> <item name="constant" comment=" a &#10; b "/> <item name="_" value="00" format_string="1L"/></enum>

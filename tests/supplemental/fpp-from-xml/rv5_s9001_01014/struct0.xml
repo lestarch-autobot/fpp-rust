@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="a::b"><comment>&#x85;</comment>
+  <members><member type="F32[3]" array_size="+1"></member>
+<member type="F32[3]" array_size="+1"></member></members></serializable>

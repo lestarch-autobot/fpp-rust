@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute base_id for node <instance name="a::b" type="a-b" base_id_window="1_0" level="5."/>

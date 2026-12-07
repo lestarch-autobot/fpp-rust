@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: missing attribute name for node <channel id="" data_type="é" update="x"><comment></comment>
+<events/></channel>

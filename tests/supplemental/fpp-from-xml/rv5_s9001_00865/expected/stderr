@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute name for node <instance base_id="1 " base_id_window="00" kind="async"/>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events1.xml
+error: missing attribute name for node <arg type="" size="+1" pass_by="value"/>

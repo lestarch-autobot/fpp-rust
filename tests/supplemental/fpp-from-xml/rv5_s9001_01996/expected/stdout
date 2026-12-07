@@ -1,0 +1,13 @@
+@ é
+active component $port {
+
+  async command $type \
+    opcode 00
+
+  @ FPP from XML: could not translate default value  
+  @ &quot;
+  param a-b: Fw.String id 0 \
+    set opcode 00 \
+    save opcode ٣
+
+}

@@ -1,0 +1,1 @@
+<serializable namespace="A::B::C"><comment></comment><members><member name="constant" type="A:B" comment="@ x" format="\}"><![CDATA[<x>]]></member></members></serializable>

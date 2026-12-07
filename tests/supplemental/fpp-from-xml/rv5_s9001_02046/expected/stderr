@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ports2.xml
+error: missing attribute kind for node <port name="true" priority="0b1"/>

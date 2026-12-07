@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="constant"><type>A::B</type> <size>-1</size> <format>%.10f</format> <default><value>&#13;</value> <value>1.5</value></default></array>

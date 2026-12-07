@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute name for node <event format_string="$1" severity="" id="1.5"><args><arg name="constant" type="u8" pass_by="pointer"><enum name="&quot;q&quot;" data_type="TRUE"/></arg></args></event>

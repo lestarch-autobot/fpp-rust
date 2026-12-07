@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters parameter_base="0X1f"><parameter id="00" data_type="NATIVE_UINT_TYPE" size="٣" default="TRUE" save_opcode="0x10"><enum name="_"><item name=" "/></enum></parameter>
+<parameter id="0" name="1a" data_type="é" default="  " set_opcode="0x" save_opcode="0X1f"><comment>a&#10;b</comment></parameter>
+<parameter save_opcode="010" data_type="std::string" set_opcode="+1" name="1a"></parameter></parameters>

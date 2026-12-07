@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute type for node <arg name="a-b"><comment></comment></arg>

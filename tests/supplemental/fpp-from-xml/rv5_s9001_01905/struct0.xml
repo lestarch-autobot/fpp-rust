@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="x_1" namespace="é"><members><member name="_" format="&#10;%d"><enum name="a b"><item name="é"/><item name="a"/></enum><comment>é</comment><bogus/></member> <member name="1a" type="F32" format="\" array_size="08" default="-1"></member> <member name="A.B" type="A::" comment="" format=""><comment>a&#10;</comment></member></members></serializable>

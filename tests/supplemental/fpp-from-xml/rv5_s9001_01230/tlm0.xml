@@ -1,0 +1,1 @@
+<telemetry><channel id="1e3" name="&amp;" data_type="F32[3]" abbrev="é" format_string="&quot;" low_red="::A" low_orange="TRUE" low_yellow="T()" high_red="A::B::C"><comment>a&#10;b</comment></channel> <channel id="1 " name="F32" data_type="string" size="0" abbrev="A.B"></channel> <channel id="1_0" name="module" data_type="NATIVE_UINT_TYPE" high_orange="0b11"></channel></telemetry>

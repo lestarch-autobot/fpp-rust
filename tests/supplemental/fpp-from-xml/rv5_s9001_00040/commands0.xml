@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command kind="output" opcode="0x10" priority="99999999999999999999999"><comment>a&#10;b</comment>
+<args><arg name="_" pass_by="" type="I16"></arg><arg type="Serial" comment="a	b"><comment>a	b</comment></arg><arg type="type" size="٣"><enum name="constant"><item name="A.B" value="" comment="@< y"/>
+  <item name="x_1" value="010"/></enum></arg></args></command>
+  <ignore/></commands>

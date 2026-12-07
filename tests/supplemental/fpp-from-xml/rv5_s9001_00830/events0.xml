@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events event_base="0x"><event id="08" name="x_1" severity="WARNING_LO" format_string="%s"></event><event id="00" name="module" severity="DIAGNOSTIC" format_string="a b"><args><arg name="A"/></args></event><event id="-0x10" name="A.B"><comment>a&#10;</comment></event></events>

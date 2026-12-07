@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="module" namespace="::A" data_type="010"><comment>#</comment>
+  <type size="1"> U32</type>
+  <size> 1</size>
+  <format>&#10;%d</format>
+  <default></default></array>

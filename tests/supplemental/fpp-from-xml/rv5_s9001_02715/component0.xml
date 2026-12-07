@@ -1,0 +1,7 @@
+<component name=" "><comment>/*</comment>
+<import_port_type>a</import_port_type>
+<import_port_type>true</import_port_type>
+<telemetry xmlns="'x'"></telemetry>
+<parameters><parameter id="1e3" name="x_1" data_type="bool" default="s" save_opcode="1e3"></parameter>
+<parameter id="0" name="é" data_type="ENUM"><enum><item name="a-b" comment="/*"/></enum></parameter></parameters>
+<internal_interfaces></internal_interfaces></component>

@@ -1,0 +1,2 @@
+<enum name="state" namespace="::" serialize_type="Fw::String" port="-1"><item name="a" value="1e3"/>
+<item value="" name="true" a:name="é"/></enum>

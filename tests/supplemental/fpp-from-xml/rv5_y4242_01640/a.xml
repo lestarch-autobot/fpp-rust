@@ -1,0 +1,5 @@
+
+<interface name="P"><comment>
+  multi
+  line
+</comment<x a/>><args><arg name="a" type="U8" pass_by="reference"><comment>a<!ENTITY a "b">&e;</comment></arg></args><return type="bool"/></interface>

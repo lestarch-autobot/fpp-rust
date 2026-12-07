@@ -1,0 +1,3 @@
+<assembly name="a::b"><connection name="constant"><target port="&amp;" type="U32" num="010"/>
+  <source component="A" port="module" num="+1"/>
+  <target port="&amp;" type="U32" num="010"/></connection><instance name="A.B" type="x_1" base_id=" 1"/><connection name="&lt;" xmlns:a="0"><target component="constant" port="type" type="I32" num="0"/></connection></assembly>

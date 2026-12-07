@@ -1,0 +1,3 @@
+<serializable name="&lt;" namespace=""><comment></comment> <members><member name="a b" type="bool" format="% d"/> <member name="a::b" type="A::" size="－1" format="%lo"><enum name="a"></enum>
+  <comment>c</comment>
+  <ignore/></member></members></serializable>

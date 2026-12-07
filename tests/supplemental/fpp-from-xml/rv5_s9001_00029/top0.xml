@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="" base_id="-0x10"><import_component_type>é</import_component_type>
+<connection name="é"><source component="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" port="1a" num="-0x10"/>
+  <target component="A" port="&lt;" num="0b1"/></connection>
+<connection name="a"><source component="1a" port="a b" type="bool" num="-1"/><import_port_type>p</import_port_type><target component=" " port="é" type="NATIVE_UINT_TYPE" num="010"/></connection></assembly>

@@ -1,0 +1,10 @@
+<component name="F32" namespace="module" kind="queued"><import_port_type>1a</import_port_type>
+<import_port_type>port</import_port_type>
+<events><comment>late</comment></events>
+<telemetry><channel size="1.5" name="port" data_type="I8" id="010" low_orange="-1" format_string="%"></channel>
+<channel id="" name="type" data_type="A:B" size="－1" update="x" format_string="\}" low_yellow="TRUE"></channel>
+<channel id="x" name=" " data_type="int" update="" high_yellow="1e" high_red="&quot;"></channel></telemetry>
+<parameters><parameter id="1_0" name="&lt;" data_type="::A" default="-0" set_opcode="+1" save_opcode="99999999999999999999999" base_id="::"></parameter>
+  <parameter id=" 1" name="A" data_type="U64" size="1 " default="1e" set_opcode=" 1" save_opcode="x"><comment></comment>
+  <enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><packet name="p" id="1" level="1"/> <item name="" value="" comment="é"/></enum></parameter>
+  <parameter id="1 " name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="FwOpcodeType" set_opcode=" 1" save_opcode="0x10"><comment>c</comment></parameter></parameters></component>

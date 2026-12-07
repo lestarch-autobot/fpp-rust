@@ -1,0 +1,1 @@
+<telemetry><channel id="+1" name="true" data_type="A::B::C" format_string="%.0f%%" high_red=" "></channel> <channel id="0x" name="&quot;q&quot;" data_type="char" update="on_change" format_string="%llx" high_red="&#9;"></channel> <channel id="0x" name="&quot;q&quot;" data_type="char" update="on_change" format_string="%llx" high_red="&#9;"></channel></telemetry>

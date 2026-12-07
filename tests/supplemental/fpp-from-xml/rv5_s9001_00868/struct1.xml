@@ -1,0 +1,6 @@
+<serializable name="a-b" namespace=" N "><comment> a &#10; b </comment>
+<include_header>x_1</include_header>
+<members><member size="1e3" format="\&quot;" name="A.B" pass_by=" "><enum name="F32"><item name="type"/>
+  <item value="0x10" name="a"/></enum></member>
+<member name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="I32" size="0"><default/></member>
+<![CDATA[<x>]]></members></serializable>

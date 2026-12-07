@@ -1,0 +1,5 @@
+<ports><port name="_" data_type="U32" kind="async_input" full="Drop"><comment>@</comment>
+<comment>@</comment></port>
+<port data_type="A:B" kind="" max_number="x" priority="0x" full="Drop" role=""></port>
+<port name="F32" data_type="A::B::C" kind="async_input" max_number="0xG" role="bogus"><comment>a&#10;b</comment>
+<connection name="c"/></port></ports>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="a::b" namespace="module" default="1.5" serialize_type="NATIVE_UINT_TYPE" xmlns="1"><item comment="  c  " name="é" value="1_0"/><item name="1a" value="99999999999999999999999" comment="#"/><item/></enum>

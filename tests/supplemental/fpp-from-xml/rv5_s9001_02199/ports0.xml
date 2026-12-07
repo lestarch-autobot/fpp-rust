@@ -1,0 +1,4 @@
+<ports><port name="&quot;q&quot;" data_type="A::" kind="input" max_number="0xG" role="bogus"></port>
+  <port name="&quot;q&quot;" data_type="A::" kind="input" max_number="0xG" role="bogus"></port>
+  <port data_type="FwOpcodeType" kind="guarded_input" name="a-b"></port>
+  <port data_type="Fw::PrmSet" kind="guarded_input" priority="0" full="drop" role=""></port></ports>

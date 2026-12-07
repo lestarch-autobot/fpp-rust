@@ -1,0 +1,5 @@
+<serializable><members><member name="a::b" type="FwOpcodeType" array_size="1.5" default="1,2"/> <instance name="i" type="T" base_id="1"/> <member name="A" type="I16" format="\{"><enum name=""><item name="A.B" value=" 1"/>
+<item name=" " value="٣"/>
+<item name="A.B" value=" 1"/></enum><enum name=""><item name="A.B" value=" 1"/>
+<item name=" " value="٣"/>
+<item name="A.B" value=" 1"/></enum></member></members></serializable>

@@ -1,0 +1,3 @@
+<assembly name=" " deployment="&lt;"><comment>@< y</comment>
+  <connection name="&amp;" type="A"><source component="a::b" port="a-b" type="int" num="0b1"/>
+<target component="" port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="unsigned int" num="0x10"/></connection></assembly>

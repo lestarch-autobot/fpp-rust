@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes args for node <interface name="state"><args><arg type="u8" name="constant" bogus="0X1F"><comment>ab</comment></arg></args>
+  <args><arg type="u8" name="constant" bogus="0X1F"><comment>ab</comment></arg></args></interface>

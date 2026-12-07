@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<internal_interfaces><internal_interface name="_" priority="٣"><args><arg name="A.B" type="std::string" pass_by="value"><comment>a&#xD;b</comment><comment>a&#xD;b</comment></arg> <arg name="_" type="I16"></arg> <arg size="x" pass_by="reference"/></args>
+  <args><arg name="A.B" type="std::string" pass_by="value"><comment>a&#xD;b</comment><comment>a&#xD;b</comment></arg> <arg name="_" type="I16"></arg> <arg size="x" pass_by="reference"/></args></internal_interface><internal_interface name="type" xmlns="A::B::C"><args><arg name="port" type="ENUM" pass_by="Value"><a:b xmlns:a="u"/>
+  <comment></comment></arg></args></internal_interface><internal_interface name="type"></internal_interface></internal_interfaces>

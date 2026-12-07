@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute name for node <component kind="queued" Name="0x"><ports/>
+<parameters><parameter id="1.5" name="é" data_type="U64" default="a\nb" set_opcode="0x10" save_opcode="1_0"/>
+<parameter id="1_0" name="&amp;" data_type="bool" set_opcode="0x10" save_opcode="0"/>
+<parameter data_type="::A" default="1_000" set_opcode="-1" save_opcode="08" xmlns:a="%"/></parameters></component>

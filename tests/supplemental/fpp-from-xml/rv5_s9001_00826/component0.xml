@@ -1,0 +1,7 @@
+<component name="true" namespace="a b" modeler="x"><import_port_type>A.B</import_port_type>
+  <import_port_type>&amp;</import_port_type>
+  <telemetry></telemetry>
+  <parameters len="&#10;"><parameter size="" default="  " id="08" name="A" save_opcode="0x10"></parameter>
+<parameter id="－1" name="state" data_type="::A" default="&quot;a&quot;b&quot;" save_opcode=" 1"><comment>&#x85;</comment></parameter>
+<parameter id="x" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="Fw::String" set_opcode="08" save_opcode="0X1f"><enum name="a::b"></enum></parameter></parameters>
+  text</component>

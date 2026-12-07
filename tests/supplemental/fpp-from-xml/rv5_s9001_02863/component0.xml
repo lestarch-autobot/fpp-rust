@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component namespace="A::" kind="active" modeler="false"><import_port_type>x_1</import_port_type>
+  <import_port_type>_</import_port_type>
+  <commands opcode_base="1e3"><command kind="model" opcode="0" mnemonic=" "></command> <command kind="sync" opcode="-1" mnemonic="a" priority="1_0" full="x"><comment>a&#10;b</comment>
+  <args><arg name="x_1" type="I16" size="-1" comment=""><members/> <enum name="1a"></enum></arg><arg name="A" type="NATIVE_UINT_TYPE" size="010"/><arg name="x_1" type="I16" size="-1" comment=""><members/> <enum name="1a"></enum></arg></args></command></commands>
+  <events><event id="0X1f" name="port" severity="ACTIVITY_HI" format_string="% d"></event>
+<event id="1.5" name="F32" format_string="%5d"></event></events>
+  <parameters></parameters>
+  <internal_interfaces><internal_interface name="a"><comment></comment></internal_interface></internal_interfaces></component>

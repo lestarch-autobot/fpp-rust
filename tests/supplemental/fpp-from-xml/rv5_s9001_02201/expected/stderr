@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing attribute name for node <array><type>Serial</type><size>1_0</size><format>%x</format></array>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ports0.xml
+error: missing attribute name for node <port data_type="F32[3]" kind="input" priority="－1" role="Telemetry"/>

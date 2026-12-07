@@ -1,0 +1,10 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: multiple child nodes default for node <array name=" "><default><value>0X1F</value>
+  <value></value></default>
+  <size>0X1f</size>
+  <format>é%d</format>
+  <default><value>0X1F</value>
+  <value></value></default>
+  <comment>/*</comment>
+  <type>I64</type></array>

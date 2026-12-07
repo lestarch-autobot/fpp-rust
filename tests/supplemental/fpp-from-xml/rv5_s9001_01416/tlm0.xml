@@ -1,0 +1,3 @@
+<telemetry base_id="{"><channel id="0" name="&quot;q&quot;" data_type="U64" size="0X1f" abbrev="&quot;q&quot;" format_string="\\"><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></enum></channel>
+  <channel id="٣" name="a b" data_type="NATIVE_UINT_TYPE" update="always" format_string="\n"><comment>c</comment></channel>
+  <channel name="é" data_type="NATIVE_INT_TYPE" high_orange="1 "></channel></telemetry>

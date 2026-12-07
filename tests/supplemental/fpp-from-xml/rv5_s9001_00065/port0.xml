@@ -1,0 +1,3 @@
+<interface name="&quot;q&quot;" namespace="é"><return type="A:B" comment="a	b"><enum name="a-b"><item name="&quot;q&quot;" value="0b1"/>
+<item name="type" value="08" comment="/*"/></enum><comment>a&#10;</comment></return> <return type="A:B" comment="a	b"><enum name="a-b"><item name="&quot;q&quot;" value="0b1"/>
+<item name="type" value="08" comment="/*"/></enum><comment>a&#10;</comment></return></interface>

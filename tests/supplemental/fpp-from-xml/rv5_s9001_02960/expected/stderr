@@ -1,0 +1,12 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: multiple child nodes ports for node <component name="é" kind="active" namespace="A:B"><ports><port name="A.B" data_type="type" kind="output" role="LogEvent"/>
+  <port name=" " data_type="U16" kind="sync" role="CmdRegistration"><!-- c --></port>
+  <port name="" kind="" max_number="0"/>
+  <events/></ports>
+  <commands/>
+  <ports><port name="A.B" data_type="type" kind="output" role="LogEvent"/>
+  <port name=" " data_type="U16" kind="sync" role="CmdRegistration"><!-- c --></port>
+  <port name="" kind="" max_number="0"/>
+  <events/></ports>
+  <events/></component>

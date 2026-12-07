@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel id="x" name="port" data_type="I16" size="0X1f" low_orange="-"></channel>
+  <channel size="08" update="on_change" high_red="1,2" bogus="1a"><comment>#</comment></channel>
+  <channel id="-0x10" name="&lt;" update=""><enum name="F32" event_id_base="1,2"><item name="A.B" comment=""/><item name="A.B" comment=""/></enum></channel></telemetry>

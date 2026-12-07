@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="&quot;q&quot;" size="-0x10" namespace="module"><packet name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" id="99999999999999999999999" level="0" throttle=" "><channel/><channel name="&quot;q&quot;"/></packet>
+  <packet id="x" level="٣"><channel name="a b"/><channel name="1a"/><channel name="1a"/></packet>
+  <ignore><comment>late</comment>
+  <channel name="&quot;q&quot;"/></ignore></packets>

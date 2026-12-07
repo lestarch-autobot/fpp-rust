@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: multiple child nodes enum for node <parameter name="state" data_type="NATIVE_INT_TYPE" set_opcode="0xG" save_opcode="0x"><enum name="1a"/><enum name="1a"/></parameter>

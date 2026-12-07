@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="F32" namespace="A::B::C" base_id_window="0x10"><import_component_type>a</import_component_type> <instance name="a::b" type="a-b" base_id_window="1_0" level="5."/> <instance base_id="1.5" name="F32" type="x_1" base_id_window="1.5"/> <connection name="F32"><source component="é" port="constant" type="A::" num="0x" opcode="&lt;"/>
+<target component="A" num="0xG"/></connection> <connection name="é"><target component="state" port=" " type="Serial" num="0X1f"/></connection></assembly>

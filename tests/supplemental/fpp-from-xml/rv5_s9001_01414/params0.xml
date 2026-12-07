@@ -1,0 +1,1 @@
+<parameters><parameter size="1" data_type="Fw::String" set_opcode="0xG" default="&#10;" id="－1" save_opcode="00"><comment>a b</comment></parameter> <parameter default="  " save_opcode="0xG" set_opcode=" 1" data_type="A::B::C" id="0X1f" name="x_1"><comment>c</comment></parameter></parameters>

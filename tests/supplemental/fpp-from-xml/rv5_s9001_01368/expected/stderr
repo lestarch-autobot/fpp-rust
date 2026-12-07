@@ -1,0 +1,18 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component namespace="" name="x_1"><comment>a
+
+b</comment>
+<import_port_type>&quot;q&quot;</import_port_type>
+<commands><command mnemonic="constant" opcode="-1" full=""><comment>@ x</comment><args><arg name="module" type="U8" size="-1" comment="/*"/> <arg name="a::b" type="U64"><enum name="type"/></arg> <arg name="module" type="U8" size="-1" comment="/*"/> <arg name="x_1" type="I16" size="1_0" comment="é" pass_by="pointer"/></args></command> <command kind="Sync_Input" opcode="0X1f" priority="-0x10" full="drop"/> <command kind="" opcode="1.5"><comment>
+</comment> <args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="Serial" size="1 " comment="@ x" max_number="A B"/>
+  <import_port_type>p</import_port_type>
+  <arg type="int"/></args></command></commands>
+<events><event id="" name="&quot;q&quot;" severity="fatal" format_string="%f"><args><arg name=""/><arg name=""/></args></event>
+<event id="1 " name="&amp;" severity="" format_string="%" throttle="00"><args><arg name="module" type="I32" size="99999999999999999999999" comment="c"><comment></comment><comment></comment></arg> <arg name="A" type="é" comment="@"><events/></arg></args></event></events>
+<telemetry/>
+<parameters><parameter data_type="U8" name="state" id="x" set_opcode="08" default=""><comment>a
+b</comment></parameter> <parameter id="1_0" name="module" data_type="Fw::String" size="x" default="1u" set_opcode="x" save_opcode="+1"><enum name="&quot;q&quot;"><item/></enum></parameter></parameters>
+<internal_interfaces><internal_interface full="" name="type"><comment/><args><arg name="" type="F32"><internal_interfaces/>
+<enum name="&quot;q&quot;"><item name="A"/></enum></arg></args></internal_interface>
+  <internal_interface name="constant" priority="-1"/></internal_interfaces></component>

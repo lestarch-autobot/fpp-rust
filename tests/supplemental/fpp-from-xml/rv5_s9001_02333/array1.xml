@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" namespace="A::::B"><type>I8</type><default><value>A::B</value> <value>1,2</value></default><format>%hd</format><size>x</size><comment>a b</comment></array>

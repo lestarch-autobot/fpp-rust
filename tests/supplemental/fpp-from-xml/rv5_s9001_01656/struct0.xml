@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="constant" namespace="A::::B"><members><member name="A.B" type="A::B" format="%lu" array_size="1_0"/>
+<member name="A" type="A::B"></member>
+<member name="constant" format="%x" default="0"><comment>#</comment></member></members></serializable>

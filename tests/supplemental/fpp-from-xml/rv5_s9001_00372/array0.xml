@@ -1,0 +1,5 @@
+<array name="&lt;" namespace="N"><comment>  c  </comment>
+  <type size="0b1" size="0b1">Fw::String</type>
+  <size>99999999999999999999999</size>
+  <format>%zu</format>
+  <default></default></array>

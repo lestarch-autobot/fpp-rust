@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="A.B"><type>F64</type>
+  <size>1_0</size>
+  <type>F64</type>
+  <format>%e</format>
+  <default></default></array>

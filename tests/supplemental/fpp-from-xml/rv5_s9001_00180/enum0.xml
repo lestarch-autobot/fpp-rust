@@ -1,0 +1,1 @@
+<enum name="a::b"><item name="A" value="99999999999999999999999"/><item name=" " value="1.5" comment="a&#10;b"/><item value=" 1" telemetry_id_base="A::"/><item name="state" value="0" comment="a&#13;&#10;b"/></enum>

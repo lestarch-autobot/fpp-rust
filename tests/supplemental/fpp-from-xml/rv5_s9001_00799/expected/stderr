@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes args for node <internal_interface name="a::b" priority="1_0" full="assert"><args><arg name="x_1" type="unsigned int"/></args> <args><arg name="x_1" type="unsigned int"/></args></internal_interface>

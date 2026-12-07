@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel id="99999999999999999999999" data_type="U32 " low_yellow="A::B" high_red="T()"></channel>
+  <channel id="0b1" name="port" update="always" high_orange="::"></channel>
+  <channel name="&lt;" low_orange="&#9;" size=" 1" low_red="&#13;" data_type="I32" id="0X1f" format_string="%.3e"><comment>@ x</comment></channel></telemetry>

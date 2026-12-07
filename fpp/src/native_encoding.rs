@@ -1,26 +1,39 @@
 //! The character set of the locale, where it decides what the Java runtime
 //! of the reference tools does.
 //!
-//! The runtime decodes the arguments of the process and encodes file names
-//! and what it writes to the standard streams in the character set of the
-//! locale (its properties `sun.jnu.encoding`, `stdout.encoding` and
-//! `stderr.encoding`). The files that the tools read and write are UTF-8 in
-//! any locale. In a locale of UTF-8 none of this is visible. In the locale
-//! `C` or `POSIX`, which a process has if no locale is set or the one that
-//! is set is not installed, the character set is US-ASCII:
+//! The runtime decodes the arguments of the process, encodes and decodes
+//! file names, and encodes what it writes to the standard streams in the
+//! character set of the locale (its properties `sun.jnu.encoding`,
+//! `stdout.encoding` and `stderr.encoding`). The files that the tools read
+//! and write are UTF-8 in any locale. In a locale of UTF-8 none of this is
+//! visible. In another locale:
 //!
-//! - every byte above 0x7F of an argument is U+FFFD;
-//! - a file name that has a character outside US-ASCII is an error of the
-//!   option parser (`InvalidPathException` of the runtime);
-//! - every character outside US-ASCII is written as `?` to standard output
-//!   and standard error.
+//! - what is not a character of the character set in an argument is U+FFFD
+//!   (in US-ASCII, every byte above 0x7F);
+//! - a file name that has a character outside the character set is an error
+//!   of the option parser, or ends the tool with `InvalidPathException` of
+//!   the runtime, where the reference makes a `java.nio.file.Path` of it;
+//! - a character outside the character set is written as `?` to standard
+//!   output and standard error.
+//!
+//! The locale `C` or `POSIX`, which a process has if no locale is set or the
+//! one that is set is not installed, has US-ASCII. The other character sets
+//! are those of `native_codesets.txt`: the name that the C library has for
+//! the character set of a locale (`nl_langinfo(CODESET)`), and the canonical
+//! name of the character set that the runtime of the reference then starts
+//! with, recorded for every character map that `localedef` of the GNU C
+//! library can make a locale of (a black-box probe of the runtime; the tools
+//! are compared in such locales by `scripts/differential-locales.py`). With
+//! any other name the runtime starts with UTF-8.
 //!
 //! This module follows the runtime on Linux, where the expected output of
-//! the tests is generated, on every platform. The other character sets that
-//! are not UTF-8 (ISO-8859-1, EUC-JP, ...) are handled as UTF-8: see
-//! `STATUS.md`.
+//! the tests is generated, on every platform.
+//!
+//! Provenance: written from the documented behaviour of the Java runtime
+//! (the system properties above, `java.lang.String`, `java.nio.file.Path`)
+//! and from what a running JVM does in locales made with `localedef`.
 
-use std::borrow::Cow;
+use fpp_xml_fpp_writer::xml::native_charset::NativeCharset;
 use std::ffi::OsStr;
 use std::sync::OnceLock;
 
@@ -28,22 +41,36 @@ use std::sync::OnceLock;
 /// cannot encode, without the name.
 pub const INVALID_FILE_NAME: &str = "Malformed input or input contains unmappable characters";
 
-/// Whether the character set of the locale is US-ASCII. The locale is asked
-/// for once, and only when there is something outside US-ASCII to handle.
-fn is_ascii() -> bool {
-    static IS_ASCII: OnceLock<bool> = OnceLock::new();
-    *IS_ASCII.get_or_init(|| {
+/// The names that the C library has for a character set, and the name of
+/// the character set that the Java runtime starts with.
+static CODESETS: &str = include_str!("native_codesets.txt");
+
+/// The character set of the locale.
+enum Native {
+    Utf8,
+    Ascii,
+    Other(Box<NativeCharset>),
+}
+
+/// The character set of the locale. The locale is asked for once, and only
+/// when there is something outside US-ASCII to handle.
+fn native() -> &'static Native {
+    static NATIVE: OnceLock<Native> = OnceLock::new();
+    NATIVE.get_or_init(|| {
+        if !cfg!(unix) {
+            return Native::Utf8;
+        }
         let variable = |name| std::env::var_os(name).filter(|value| !value.is_empty());
         // the first that is set names the locale of characters
         match ["LC_ALL", "LC_CTYPE", "LANG"]
             .into_iter()
             .find_map(variable)
         {
-            None => cfg!(unix),
-            Some(name) if name == "C" || name == "POSIX" => cfg!(unix),
+            None => Native::Ascii,
+            Some(name) if name == "C" || name == "POSIX" => Native::Ascii,
             // the C library knows whether the locale is installed and which
             // character set it has
-            Some(_) => cfg!(unix) && character_map().is_some_and(|name| is_ascii_name(&name)),
+            Some(_) => character_map().map_or(Native::Utf8, |name| of_codeset(&name)),
         }
     })
 }
@@ -68,15 +95,35 @@ fn is_ascii_name(name: &str) -> bool {
     ["ANSI_X3.4-1968", "US-ASCII", "ASCII", "646"].contains(&name)
 }
 
-/// An argument of the process as the Java runtime decodes it: malformed
-/// parts are U+FFFD, and so is every byte above 0x7F if the character set
-/// of the locale is US-ASCII.
-pub fn decode_argument(argument: &OsStr) -> String {
-    let bytes = argument.as_encoded_bytes();
-    if bytes.is_ascii() || !is_ascii() {
-        return argument.to_string_lossy().into_owned();
+/// The character set that the Java runtime starts with where the C library
+/// names the character set of the locale `codeset`.
+fn of_codeset(codeset: &str) -> Native {
+    if is_ascii_name(codeset) {
+        return Native::Ascii;
     }
-    decode_ascii(bytes)
+    let mut known = CODESETS.lines().filter_map(|line| line.split_once(' '));
+    known
+        .find(|(name, _)| *name == codeset)
+        .and_then(|(_, charset)| NativeCharset::of_name(charset))
+        .map_or(Native::Utf8, |charset| Native::Other(Box::new(charset)))
+}
+
+/// An argument of the process as the Java runtime decodes it: what is not a
+/// character of the character set of the locale is U+FFFD.
+pub fn decode_argument(argument: &OsStr) -> String {
+    decode(argument.as_encoded_bytes())
+}
+
+/// The string that the Java runtime makes of bytes of the operating system.
+fn decode(bytes: &[u8]) -> String {
+    if bytes.is_ascii() {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    match native() {
+        Native::Utf8 => String::from_utf8_lossy(bytes).into_owned(),
+        Native::Ascii => decode_ascii(bytes),
+        Native::Other(charset) => charset.decode(bytes),
+    }
 }
 
 fn decode_ascii(bytes: &[u8]) -> String {
@@ -90,26 +137,85 @@ fn decode_ascii(bytes: &[u8]) -> String {
     bytes.iter().map(character).collect()
 }
 
+/// The bytes of the file name `name` for the operating system, if the Java
+/// runtime can encode it.
+fn encode_file_name(name: &str) -> Option<Vec<u8>> {
+    if name.is_ascii() {
+        return Some(name.into());
+    }
+    match native() {
+        Native::Utf8 => Some(name.into()),
+        Native::Ascii => None,
+        Native::Other(charset) => charset.encode(name),
+    }
+}
+
 /// Whether the Java runtime can encode `name` as a file name.
 pub fn is_file_name(name: &str) -> bool {
-    name.is_ascii() || !is_ascii()
+    encode_file_name(name).is_some()
 }
 
-/// The bytes that the Java runtime writes to a standard stream for the
-/// UTF-8 text `text`, which may start or end inside a character.
-pub fn encode(text: &[u8]) -> Cow<'_, [u8]> {
-    if text.is_ascii() || !is_ascii() {
-        return Cow::Borrowed(text);
+/// The bytes that the Java runtime writes for `text`: `?` for a character
+/// that the character set of the locale does not have.
+fn encode_lossy(text: &str) -> Vec<u8> {
+    if text.is_ascii() {
+        return text.into();
     }
-    Cow::Owned(encode_ascii(text))
+    match native() {
+        Native::Utf8 => text.into(),
+        Native::Ascii => encode_ascii(text),
+        Native::Other(charset) => charset.encode_lossy(text),
+    }
 }
 
-/// `?` for every character outside US-ASCII: for its first byte, the
-/// bytes that continue it are dropped.
-fn encode_ascii(text: &[u8]) -> Vec<u8> {
-    let is_first = |byte: &&u8| !(0x80..0xC0).contains(*byte);
-    let ascii = |&byte: &u8| if byte.is_ascii() { byte } else { b'?' };
-    text.iter().filter(is_first).map(ascii).collect()
+fn encode_ascii(text: &str) -> Vec<u8> {
+    let ascii = |character: char| {
+        if character.is_ascii() {
+            character as u8
+        } else {
+            b'?'
+        }
+    };
+    text.chars().map(ascii).collect()
+}
+
+/// Make the parts of the tools that open files encode and decode their
+/// names as the Java runtime does in the locale.
+pub fn install() {
+    fpp_core::set_native_paths(fpp_core::NativePaths {
+        encode: encode_file_name,
+        encode_lossy,
+        decode,
+    });
+}
+
+/// What the Java runtime writes to a standard stream for UTF-8 text that
+/// comes in blocks, which may start or end inside a character.
+#[derive(Default)]
+pub struct Encoder {
+    /// The bytes of a character that the last block did not end
+    pending: Vec<u8>,
+}
+
+impl Encoder {
+    /// The bytes to write for the next block, `text`.
+    pub fn encode(&mut self, text: &[u8]) -> Vec<u8> {
+        if self.pending.is_empty() && text.is_ascii() {
+            return text.to_vec();
+        }
+        self.pending.extend_from_slice(text);
+        let complete = match std::str::from_utf8(&self.pending) {
+            Ok(_) => self.pending.len(),
+            // an incomplete character at the end waits for the next block
+            Err(error) if error.error_len().is_none() => error.valid_up_to(),
+            Err(_) => self.pending.len(),
+        };
+        let rest = self.pending.split_off(complete);
+        let text = String::from_utf8_lossy(&self.pending);
+        let bytes = encode_lossy(&text);
+        self.pending = rest;
+        bytes
+    }
 }
 
 #[cfg(test)]
@@ -127,10 +233,16 @@ mod tests {
     #[test]
     fn every_character_outside_ascii_is_written_as_a_question_mark() {
         let text = "caf\u{E9} \u{3042} \u{1F600}\u{FFFD}\n";
-        assert_eq!(encode_ascii(text.as_bytes()), b"caf? ? ??\n");
-        // a block that ends inside a character, and the next block
-        assert_eq!(encode_ascii(b"a\xE3\x81"), b"a?");
-        assert_eq!(encode_ascii(b"\x82b"), b"b");
+        assert_eq!(encode_ascii(text), b"caf? ? ??\n");
+    }
+
+    #[test]
+    fn a_block_that_ends_inside_a_character_waits_for_the_next() {
+        let mut encoder = Encoder::default();
+        assert_eq!(encoder.encode(b"a\xE3\x81"), b"a");
+        assert_eq!(encoder.pending, b"\xE3\x81");
+        encoder.pending.clear();
+        assert_eq!(encoder.encode(b"plain"), b"plain");
     }
 
     #[test]
@@ -139,5 +251,28 @@ mod tests {
         assert!(is_ascii_name("US-ASCII"));
         assert!(!is_ascii_name("UTF-8"));
         assert!(!is_ascii_name("ISO-8859-1"));
+    }
+
+    #[test]
+    fn the_character_sets_of_the_c_library_are_those_of_the_runtime() {
+        assert!(matches!(of_codeset("ANSI_X3.4-1968"), Native::Ascii));
+        assert!(matches!(of_codeset("UTF-8"), Native::Utf8));
+        // a character set that the runtime does not have
+        assert!(matches!(of_codeset("ARMSCII-8"), Native::Utf8));
+        let Native::Other(latin1) = of_codeset("ISO-8859-1") else {
+            panic!("ISO-8859-1 is a character set of the runtime");
+        };
+        assert_eq!(latin1.decode(b"caf\xE9"), "caf\u{E9}");
+        assert_eq!(latin1.encode("caf\u{E9}"), Some(b"caf\xE9".to_vec()));
+        assert_eq!(latin1.encode("\u{65E5}"), None);
+        assert_eq!(latin1.encode_lossy("caf\u{E9} \u{65E5}"), b"caf\xE9 ?");
+        let Native::Other(euc_jp) = of_codeset("EUC-JP") else {
+            panic!("EUC-JP is a character set of the runtime");
+        };
+        assert_eq!(euc_jp.encode_lossy("caf\u{E9} \u{65E5}"), b"caf? \xC6\xFC");
+        for line in CODESETS.lines() {
+            let (codeset, _) = line.split_once(' ').expect("two names");
+            assert!(matches!(of_codeset(codeset), Native::Other(_)), "{codeset}");
+        }
     }
 }

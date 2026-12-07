@@ -1,0 +1,1 @@
+<telemetry><channel id="08" name="state" size="010"><comment>a&#10;b</comment> <comment>a&#10;b</comment></channel><channel id="0xG" name="_" data_type="U8" size="08" format_string="%lld%llu%llx" low_yellow="&quot;a&quot;b&quot;"></channel></telemetry>

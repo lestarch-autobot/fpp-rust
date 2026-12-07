@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="module" namespace="N"><comment>a b</comment>
+<type>I8</type>
+<format>{}</format>
+<enum><item name="A" value="1.5"/>
+<item name="A.B" value="x"/></enum>
+<default><value>::A</value></default>
+<enum><item name="A" value="1.5"/>
+<item name="A.B" value="x"/></enum></array>

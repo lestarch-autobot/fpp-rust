@@ -1,0 +1,2 @@
+<packets size="-1" name="port" severity="s"><packet name="a b" id="+1" level=""></packet> <packet name="port" id="1_0" level="1_0"><channel name="a::b"/></packet> <ignore><channel name="a"/>
+<channel array_size="010"/></ignore></packets>

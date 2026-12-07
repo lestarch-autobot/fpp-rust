@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel id="1" name="A" data_type="Fw::String" size="+1"></channel>
+<return type="U32"/>
+<channel id="08" name="constant" size="0" format_string="%x" low_yellow="A::B" high_yellow="A::B"><telemetry/></channel></telemetry>
