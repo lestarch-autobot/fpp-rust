@@ -111,7 +111,7 @@ outside, and a failed allocation ends the whole process.
 | The supervisor ends by | What stops the worker |
 | --- | --- |
 | `exit`, the end of its input | the supervisor stops it before it leaves |
-| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`) |
+| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`); if it was started to ignore the signal (`nohup`) it ends all the same, with the status 128 plus the signal |
 | SIGKILL, a crash | Linux: the kernel sends the worker SIGKILL (`PR_SET_PDEATHSIG`). Every platform: a thread of the worker looks every 200 ms whether its parent is still the supervisor and ends the process if not |
 
 `Drop` of the worker handle covers none of these: it runs only when the

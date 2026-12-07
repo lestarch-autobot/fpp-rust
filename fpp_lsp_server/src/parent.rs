@@ -43,6 +43,10 @@ mod unix {
     /// The signals are blocked in this thread and so in every thread it
     /// starts; one thread waits for them. No signal handler runs, so there
     /// is nothing that must be safe to run in one.
+    ///
+    /// A signal that the process was started to ignore (`nohup`) ends it all
+    /// the same, with the status 128 plus the signal: a blocked signal is
+    /// not ignored, and the disposition cannot be read without `unsafe`.
     pub(crate) fn end_on_signals() {
         let signals = ending();
         if signals.thread_block().is_err() {
@@ -71,7 +75,8 @@ mod unix {
         // worker ends on them
         let _ = ending().thread_unblock();
         // Sent when the thread of the supervisor that started this process
-        // ends: that is its main thread, which lives as long as it does
+        // ends: that thread writes to this process until the supervisor
+        // stops it or ends
         #[cfg(target_os = "linux")]
         let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
         let watch = move || {
