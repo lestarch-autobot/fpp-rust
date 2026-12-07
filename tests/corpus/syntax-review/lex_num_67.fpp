@@ -1,0 +1,1 @@
+constant a = 1e0x1

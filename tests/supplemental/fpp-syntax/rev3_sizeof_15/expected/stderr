@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/a.fpp:1.21
+constant a = sizeof(F32
+                    ^
+error: string expected

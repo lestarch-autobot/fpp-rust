@@ -30,10 +30,18 @@ fn def_component_instance(file: &File, node: &Node) -> Result<DefComponentInstan
     let name = file.get_attribute(node, "name")?;
     let component_name = file.get_attribute(node, "type")?;
     let base_id = file.get_attribute(node, "base_id")?;
-    let mut names = get_attribute_namespace(node);
-    names.push(component_name);
-    let component =
-        QualIdent::from_node_list(names.into_iter().map(fpp_builder::ident).collect(), false);
+    let mut names = get_attribute_namespace(node).into_iter();
+    let component = match names.next() {
+        Some(first) => QualIdent::from_node_list(
+            fpp_builder::ident(first),
+            names
+                .chain([component_name])
+                .map(fpp_builder::ident)
+                .collect(),
+            false,
+        ),
+        None => QualIdent::from_node_list(fpp_builder::ident(component_name), Vec::new(), false),
+    };
     Ok(DefComponentInstance {
         node_id: fpp_builder::node(),
         name: fpp_builder::name(name),

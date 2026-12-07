@@ -1,0 +1,1 @@
+constant $reg = $reg.$reg

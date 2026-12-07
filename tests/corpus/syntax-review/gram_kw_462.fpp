@@ -1,0 +1,1 @@
+constant $format = $format.$format

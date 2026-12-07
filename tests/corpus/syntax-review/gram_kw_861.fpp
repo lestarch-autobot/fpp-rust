@@ -1,0 +1,1 @@
+constant red = 1

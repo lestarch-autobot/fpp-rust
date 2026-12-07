@@ -1,0 +1,1 @@
+constant $interface = $interface.$interface

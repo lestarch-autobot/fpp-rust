@@ -1,0 +1,1 @@
+constant café = 1

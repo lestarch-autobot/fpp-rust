@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/a.fpp:1.33
+constant a = sizeof(string size 3
+                                ^
+error: - expected

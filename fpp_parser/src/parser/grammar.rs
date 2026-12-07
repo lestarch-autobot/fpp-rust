@@ -6,7 +6,7 @@
 //! `p ~! q` commits to `q`, so every `.commit(self)` here stands for a `!`
 //! in the Scala production.
 
-use super::{Commit, ParseResult, Parser, alt};
+use super::{Commit, MAX_DEFINITION_NESTING, MAX_EXPRESSION_NESTING, ParseResult, Parser, alt};
 use crate::SyntaxKind::{self, *};
 use crate::token::Token;
 use fpp_ast::*;
@@ -669,7 +669,7 @@ impl<'a> Parser<'a> {
                 })
             }
 
-            p.nested(|p| {
+            p.nested(MAX_EXPRESSION_NESTING, |p| {
                 p.left_assoc(
                     shift_operand,
                     &[(ShiftLeft, Binop::LShift), (ShiftRight, Binop::RShift)],
@@ -950,7 +950,11 @@ impl<'a> Parser<'a> {
     }
 
     pub(super) fn module_members_production(&mut self) -> ParseResult<Vec<ModuleMember>> {
-        self.scope(|p| p.nested(|p| p.annotated_element_sequence(P::module_member_node, Semi)))
+        self.scope(|p| {
+            p.nested(MAX_DEFINITION_NESTING, |p| {
+                p.annotated_element_sequence(P::module_member_node, Semi)
+            })
+        })
     }
 
     /// `opt(dot) ~ node(ident) ~! (dot ~>! qualIdentNodeList)`: a qualified
@@ -961,10 +965,17 @@ impl<'a> Parser<'a> {
         self.scope(|p| {
             let dot = p.opt(|p| p.accept(Dot))?;
             let first = p.ident()?;
-            let mut qualifier = vec![first];
-            qualifier.extend(p.after(Dot, P::qual_ident_node_list).commit(p)?);
-            let member = qualifier.pop().expect("the list has two identifiers");
-            Ok((QualIdent::from_node_list(qualifier, dot.is_some()), member))
+            let (second, mut rest) = p.after(Dot, P::qual_ident_node_list).commit(p)?;
+            // The last identifier is the member; the ones before it qualify it
+            let (qualifier, member) = match rest.pop() {
+                Some(member) => {
+                    rest.insert(0, second);
+                    (rest, member)
+                }
+                None => (rest, second),
+            };
+            let interface = QualIdent::from_node_list(first, qualifier, dot.is_some());
+            Ok((interface, member))
         })
     }
 
@@ -985,11 +996,11 @@ impl<'a> Parser<'a> {
     fn qual_ident(&mut self) -> ParseResult<QualIdent> {
         self.syntax_scope(QUAL_IDENT, |p| {
             let dot = p.opt(|p| p.accept(Dot))?;
-            let node_list = p.qual_ident_node_list()?;
+            let (first, rest) = p.qual_ident_node_list()?;
             p.dangling_dot();
             Ok(match dot {
-                Some(dot) => QualIdent::from_node_list_at(dot.span, node_list, true),
-                None => QualIdent::from_node_list(node_list, false),
+                Some(dot) => QualIdent::from_node_list_at(dot.span, first, rest, true),
+                None => QualIdent::from_node_list(first, rest, false),
             })
         })
     }
@@ -1004,13 +1015,9 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// `rep1sep(node(ident), dot)`
-    fn qual_ident_node_list(&mut self) -> ParseResult<QualIdentNodeList> {
-        self.scope(|p| {
-            let mut node_list = vec![p.ident()?];
-            node_list.extend(p.rep(P::dot_ident)?);
-            Ok(node_list)
-        })
+    /// `rep1sep(node(ident), dot)`: the first identifier and the ones after it
+    fn qual_ident_node_list(&mut self) -> ParseResult<(Ident, Vec<Ident>)> {
+        self.scope(|p| Ok((p.ident()?, p.rep(P::dot_ident)?)))
     }
 
     fn queue_full(&mut self) -> ParseResult<QueueFull> {
@@ -1817,7 +1824,11 @@ impl<'a> Parser<'a> {
     }
 
     pub(super) fn state_members_production(&mut self) -> ParseResult<Vec<StateMember>> {
-        self.scope(|p| p.nested(|p| p.annotated_element_sequence(P::state_member_node, Semi)))
+        self.scope(|p| {
+            p.nested(MAX_DEFINITION_NESTING, |p| {
+                p.annotated_element_sequence(P::state_member_node, Semi)
+            })
+        })
     }
 
     /// ```text
@@ -1956,21 +1967,41 @@ impl<'a> Parser<'a> {
                 p.keyword(keyword).map(|_| TypeNameKind::Integer(kind))
             }
 
+            /// `typeNameFloat`
+            fn type_name_float(p: &mut P) -> ParseResult<TypeNameKind> {
+                p.scope(|p| {
+                    alt!(
+                        p,
+                        float(p, F32, FloatKind::F32),
+                        float(p, F64, FloatKind::F64),
+                    )
+                })
+            }
+
+            /// `typeNameInt`
+            fn type_name_int(p: &mut P) -> ParseResult<TypeNameKind> {
+                p.scope(|p| {
+                    alt!(
+                        p,
+                        int(p, I8, IntegerKind::I8),
+                        int(p, I16, IntegerKind::I16),
+                        int(p, I32, IntegerKind::I32),
+                        int(p, I64, IntegerKind::I64),
+                        int(p, U8, IntegerKind::U8),
+                        int(p, U16, IntegerKind::U16),
+                        int(p, U32, IntegerKind::U32),
+                        int(p, U64, IntegerKind::U64),
+                    )
+                })
+            }
+
             let start = p.pos;
             let kind = alt!(
                 p,
                 p.keyword(Bool).map(|_| TypeNameKind::Bool),
                 string(p),
-                float(p, F32, FloatKind::F32),
-                float(p, F64, FloatKind::F64),
-                int(p, I8, IntegerKind::I8),
-                int(p, I16, IntegerKind::I16),
-                int(p, I32, IntegerKind::I32),
-                int(p, I64, IntegerKind::I64),
-                int(p, U8, IntegerKind::U8),
-                int(p, U16, IntegerKind::U16),
-                int(p, U32, IntegerKind::U32),
-                int(p, U64, IntegerKind::U64),
+                type_name_float(p),
+                type_name_int(p),
                 p.qual_ident().map(TypeNameKind::QualIdent),
                 p.failure("type name expected"),
             )?;

@@ -1,0 +1,1 @@
+constant $constant = $constant.$constant

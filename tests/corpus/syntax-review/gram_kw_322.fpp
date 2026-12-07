@@ -1,0 +1,1 @@
+constant $dictionary = $dictionary.$dictionary

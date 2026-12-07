@@ -1,0 +1,1 @@
+constant $priority = $priority.$priority

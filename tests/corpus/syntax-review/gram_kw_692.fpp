@@ -1,0 +1,1 @@
+constant $omit = $omit.$omit

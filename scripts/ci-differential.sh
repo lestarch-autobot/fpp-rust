@@ -80,6 +80,15 @@ cpp)
     scripts/differential-cpp-corpus.py --per-directory \
         --exclude cmake/test --exclude Fw/SerializableFile target/fprime
     ;;
+syntax)
+    # The syntax errors on mutated sources (fixed seed), the syntax tools on
+    # the inputs of the reviews, and the lossless syntax tree against the
+    # compiler tools
+    scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp/compiler/tools
+    scripts/differential-syntax.py --allow-reference-crashes fpp-syntax -a -- tests/corpus/syntax-review
+    scripts/differential-syntax.py --allow-reference-crashes fpp-to-fpp -- tests/corpus/syntax-review
+    cargo test --release -p fpp_lsp_parser --test corpus -- --ignored --nocapture
+    ;;
 supplemental)
     # The expected output of the supplemental tests is what the reference
     # tools generate: regenerate one test in every <shards>, from <shard>
@@ -93,7 +102,7 @@ supplemental)
     test -z "$(git status --porcelain tests/supplemental)"
     ;;
 *)
-    echo "usage: $0 cli|node-ids|oracles|audit|errors|dict-layout|cpp|jvm|supplemental <shard> <shards>" >&2
+    echo "usage: $0 cli|node-ids|oracles|audit|errors|dict-layout|cpp|jvm|syntax|supplemental <shard> <shards>" >&2
     exit 2
     ;;
 esac
