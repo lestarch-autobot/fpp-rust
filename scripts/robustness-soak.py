@@ -51,6 +51,7 @@ import json
 import os
 import queue
 import random
+import re
 import resource
 import shutil
 import signal
@@ -486,6 +487,9 @@ def lsp_defaults(binary):
         server._send({"id": server.next_id, "method": "$/fpp/fault", "params": {"kind": kind}})
         return server.next_id, time.monotonic()
 
+    # What the supervisor read when it stopped a worker for its memory
+    stopped_at = []
+
     def error_of(server, request, within):
         deadline = time.monotonic() + within
         while True:
@@ -496,6 +500,9 @@ def lsp_defaults(binary):
             if response.get("id") == request:
                 if "error" not in response:
                     raise Failure(f"the fault has no error: {response}")
+                held = re.search(r"it held (\d+) MiB", response["error"].get("message", ""))
+                if held:
+                    stopped_at.append(int(held.group(1)))
                 return time.monotonic()
 
     def run(server):
@@ -516,6 +523,13 @@ def lsp_defaults(binary):
         request, _ = fault(server, "grow")
         error_of(server, request, DEFAULT_TIME + SLACK)
         seen = server.watch.worker_mb
+        # Where the system holds the worker (Linux) it may end before the
+        # supervisor reads it over the limit: then there is no reading
+        for read in stopped_at:
+            print(f"  defaults: the supervisor stopped the growing worker at {read} MiB, "
+                  f"{read - DEFAULT_MEMORY_MB} MiB over the limit of {DEFAULT_MEMORY_MB} MiB", flush=True)
+            if read > DEFAULT_MEMORY_MB + WORKER_OVER_MB:
+                raise Failure(f"a growing worker is stopped at {read} MiB, limit {DEFAULT_MEMORY_MB} MiB")
         print(f"  defaults: the growing worker was seen at {seen:.0f} MiB, limit {DEFAULT_MEMORY_MB} MiB", flush=True)
         if seen < DEFAULT_MEMORY_MB / 2:
             raise Failure(f"a growing worker is stopped at {seen:.0f} MiB, far below the default {DEFAULT_MEMORY_MB} MiB")

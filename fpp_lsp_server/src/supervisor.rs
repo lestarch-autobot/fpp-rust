@@ -189,6 +189,8 @@ pub(crate) struct Supervisor {
     edits: u64,
 
     shutdown: bool,
+    /// What the last worker that was stopped for its memory held, in bytes
+    over_memory: u64,
 }
 
 impl Supervisor {
@@ -218,6 +220,7 @@ impl Supervisor {
             next_id: 0,
             edits: 0,
             shutdown: false,
+            over_memory: 0,
         }
     }
 
@@ -504,7 +507,8 @@ impl Supervisor {
                 self.limits.time.as_millis()
             ),
             Stop::Memory => format!(
-                "it used more than the memory limit of {} MiB",
+                "it held {} MiB, more than the memory limit of {} MiB",
+                self.over_memory >> 20,
                 self.limits.memory >> 20
             ),
             Stop::Ended => format!("it ended unexpectedly ({status})"),
@@ -768,10 +772,10 @@ impl Supervisor {
         let Some(worker) = &mut self.worker else {
             return;
         };
-        if worker
-            .memory()
-            .is_some_and(|used| used > self.limits.memory)
+        if let Some(used) = worker.memory()
+            && used > self.limits.memory
         {
+            self.over_memory = used;
             return self.stop_worker(Stop::Memory);
         }
         let now = self.clock.now();
