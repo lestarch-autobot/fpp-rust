@@ -244,3 +244,48 @@ fn the_generators_are_those_of_the_review() {
         )
     );
 }
+
+/// The error in the first level of `topo_import_diamond` ends the analysis in
+/// the reference too: the supplemental test
+/// `fpp-check/r5b_topo_import_diamond_first_error` holds this shape at 2000
+/// and what the reference writes for it, and `fpp-check` writes the same at
+/// 2000 and, with the lines of the larger model, at 8000.
+#[test]
+fn the_first_error_of_the_diamond_is_that_of_the_reference() {
+    let test = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tests/supplemental/fpp-check/r5b_topo_import_diamond_first_error");
+    let read = |file: &str| std::fs::read_to_string(test.join(file)).expect("the file is read");
+    assert_eq!(topo_import_diamond(2000), read("a.fpp"));
+    let expected_status: i32 = read("expected/status")
+        .trim()
+        .parse()
+        .expect("the status is a number");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("growth_rate_diamond");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    let path = dir.join("a.fpp");
+    let prefix = dir.to_str().expect("the path is UTF-8");
+    for (n, expected) in [
+        (2000, read("expected/stderr")),
+        // The instances of the larger model move the two lines down
+        (
+            8000,
+            read("expected/stderr")
+                .replace("a.fpp:2008.", "a.fpp:8008.")
+                .replace("a.fpp:2007.", "a.fpp:8007."),
+        ),
+    ] {
+        std::fs::write(&path, topo_import_diamond(n)).expect("the model is written");
+        let output = Command::new(env!("CARGO_BIN_EXE_fpp-check"))
+            .arg(&path)
+            .output()
+            .expect("fpp-check runs");
+        assert_eq!(output.status.code(), Some(expected_status), "at {n}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr).replace(prefix, "[ local path prefix ]"),
+            expected,
+            "at {n}"
+        );
+        assert!(output.stdout.is_empty(), "at {n}");
+    }
+}

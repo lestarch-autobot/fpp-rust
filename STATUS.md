@@ -833,6 +833,17 @@ Open:
   four as its data leaves the processor cache. Its memory grows by four per
   doubling; that of the reference is bounded by the heap limit of the JVM
   (a quarter of the 31 GB of the machine), where it collects more often.
+  **Open:** on valid chains the memory of fpp-rust therefore passes that of
+  the reference at some larger n (between 4000 and 8000 by these figures:
+  about 16 GB against a heap limit near 8 GB, where the reference either
+  fits by collecting or dies with `OutOfMemoryError`; not measured). Removing
+  it means a topology referring to the connections, port numbers and
+  unconnected ports of what it imports instead of holding them, which the
+  reference does not do either. The erroring `topo_import_diamond` is fast
+  because its first level has an error (`import T0` twice) that ends the
+  analysis in both tools: `growth_rate.rs` compares status and standard
+  error with what the reference wrote
+  (`fpp-check/r5b_topo_import_diamond_first_error`).
   `fpp/tests/growth_rate.rs` generates the shapes as `perf/pg.py` does, byte
   for byte, and asserts the growth of each (linear shapes
   at four times the size, quadratic ones at twice the size) under an
