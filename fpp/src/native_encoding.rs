@@ -84,7 +84,8 @@ fn character_map() -> Option<String> {
         .arg("charmap")
         .output()
         .ok()?;
-    if !output.stderr.is_empty() {
+    // "locale: Cannot set LC_CTYPE to default locale: ..."
+    if String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_") {
         return Some("US-ASCII".to_string());
     }
     Some(String::from_utf8_lossy(&output.stdout).trim().to_string())

@@ -91,6 +91,15 @@ def make_locales():
                      "(install the character maps of the C library: the package `locales`)")
 
 
+def report_locales(locales):
+    """What the C library says of each locale: explains a difference that is
+    one of the machine, not of the tools."""
+    for locale in locales:
+        environment = dict(os.environ, LC_ALL=locale, LOCPATH=str(LOCALES))
+        result = subprocess.run(["locale", "charmap"], env=environment, capture_output=True, check=False)
+        print(f"locale {locale}: {shutil.which('locale')} charmap {result.stdout.strip()!r}, warnings {result.stderr!r}")
+
+
 def fill(directory):
     """The input files, and files whose names are not ASCII."""
     shutil.copytree(INPUTS, directory)
@@ -166,6 +175,7 @@ def main():
             sys.exit("error: the comparison does not see a tool that writes UTF-8 in an ISO-8859-1 locale")
         print("self-test: a tool that ignores the locale is reported")
         return
+    report_locales(names)
     count = differences(names)
     print(f"{len(names) * len(CASES)} cases in {len(names)} locales, {count} differences")
     sys.exit(1 if count else 0)

@@ -106,7 +106,8 @@ def main():
     probes = sorted(str(path) for path in (ROOT / "scripts/jdk-probe").glob("*.java"))
     subprocess.run([os.environ.get("FPP_JAVAC", "javac"), "-d", str(OUT), *probes], check=True)
     subprocess.run(
-        ["cargo", "build", "--quiet", "--release", "-p", "fpp_xml_fpp_writer", "--example", "jdk_probe"],
+        ["cargo", "build", "--quiet", "--release", "-p", "fpp_xml_fpp_writer",
+         "--features", "probe", "--example", "jdk_probe"],
         cwd=ROOT,
         check=True,
     )
