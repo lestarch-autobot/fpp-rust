@@ -249,10 +249,18 @@ def lsp_fault(binary, kind):
 
 
 PYTHON_CHILD = """
-import resource, sys
+import os, resource, sys
 try:
     resource.setrlimit(resource.RLIMIT_AS, ({limit}, {limit}))
 except (ValueError, OSError):
+    pass
+try:
+    # No core dump of a process that the limit ends: writing gigabytes to
+    # the crash handler of the machine would take longer than the bound.
+    import ctypes
+    PR_SET_DUMPABLE = 4
+    ctypes.CDLL(None, use_errno=True).prctl(PR_SET_DUMPABLE, 0)
+except (OSError, AttributeError):
     pass
 import fpp
 text = sys.stdin.read()
@@ -266,6 +274,9 @@ except TimeoutError:
     print("timeout")
 except (RecursionError, MemoryError, fpp.DiagnosticError) as error:
     print(type(error).__name__)
+# The analysis thread may still run: leave without waiting for anything
+sys.stdout.flush()
+os._exit(0)
 """
 
 
