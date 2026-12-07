@@ -134,11 +134,18 @@ impl Supervisor {
     pub(crate) fn run(mut self, messages: Receiver<Message>) -> bool {
         self.start_worker();
         let ticks = crossbeam_channel::tick(TICK);
-        loop {
+        let mut messages = messages;
+        let mut client_done = false;
+        // A client may send all it has to say at once, `exit` included: the
+        // requests it made are answered first, each within its bound.
+        while !(client_done && self.open.iter().all(|open| open.request.is_none())) {
             crossbeam_channel::select! {
                 recv(messages) -> message => match message {
                     Ok(message) => self.on_client(message),
-                    Err(_) => break,
+                    Err(_) => {
+                        client_done = true;
+                        messages = crossbeam_channel::never();
+                    }
                 },
                 recv(self.events.1) -> event => {
                     if let Ok(event) = event {

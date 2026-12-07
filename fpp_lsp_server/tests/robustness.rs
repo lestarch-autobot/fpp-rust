@@ -248,3 +248,54 @@ fn faults_are_refused_by_default() {
     assert_eq!(response["error"]["code"], -32602, "{response}");
     client.stop();
 }
+
+/// A client that sends all it has to say at once, `exit` included, and then
+/// closes its end still gets every answer (the wheel test of `pip.yml`).
+#[test]
+fn a_client_that_does_not_wait_is_answered() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let workspace = Workspace::new("robust_batch", &[("a.fpp", A)]);
+    let frame = |message: Value| {
+        let body = message.to_string();
+        format!("Content-Length: {}\r\n\r\n{body}", body.len())
+    };
+    let root = workspace.root_uri();
+    let input = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+               "params": {"capabilities": {}, "rootUri": root}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+            "uri": workspace.uri("a.fpp"), "languageId": "fpp", "version": 1, "text": A}}}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover",
+               "params": hover(&workspace.uri("a.fpp"))}),
+        json!({"jsonrpc": "2.0", "id": 3, "method": "shutdown"}),
+        json!({"jsonrpc": "2.0", "method": "exit"}),
+    ]
+    .map(frame)
+    .concat();
+    let mut server = Command::new(env!("CARGO_BIN_EXE_fpp_lsp_server"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    server
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = server.wait_with_output().unwrap();
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(output.status.code(), Some(0), "{text}");
+    // The hover comes before the analysis: it has a result, which is null
+    let answers = [
+        r#""id":1,"result":{"capabilities""#,
+        r#""id":2,"result":"#,
+        r#""id":3,"result":null"#,
+    ];
+    for answer in answers {
+        assert!(text.contains(answer), "{answer}\n{text}");
+    }
+}
