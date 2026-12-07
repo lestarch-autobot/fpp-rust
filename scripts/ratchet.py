@@ -12,7 +12,8 @@ tests start with `supplemental/`.
                       failures, and must keep meeting that rule
   renamed-tests.txt   `old-id new-id` per line: a test that passes on the base
                       branch under the old id is required to pass under the new
-                      one (the only way to rename a passing test)
+                      one (the only way to rename a passing test). The new test
+                      must be the old one, file for file (`check_renames`)
 
 A pull request that adds passing tests changes neither file, so such pull
 requests do not conflict. The tests that a tool doing nothing passes
@@ -20,6 +21,8 @@ requests do not conflict. The tests that a tool doing nothing passes
 checked in.
 """
 
+import hashlib
+import os
 import shutil
 import subprocess
 import sys
@@ -99,16 +102,82 @@ def must_pass_at(git_ref):
         if len(parts) > 2
     }
     required = ((show(MANIFEST) or set()) | supplemental) - known - (show(DEVIATIONS) or set())
-    return {renames().get(test, test) for test in required}
+    moved = check_renames(git_ref, supplemental)
+    return {moved.get(test, test) for test in required}
 
 
 def renames():
-    """{old id: new id} of the tests that were renamed (`renamed-tests.txt`)."""
+    """[(old id, new id)] of the tests that were renamed (`renamed-tests.txt`)."""
     pairs = [line.split() for line in content_lines(RENAMES.read_text())] if RENAMES.exists() else []
     malformed = [" ".join(pair) for pair in pairs if len(pair) != 2]
     if malformed:
         sys.exit(f"error: {RENAMES}: expected `old-id new-id`: " + "; ".join(malformed))
-    return dict(pairs)
+    return [tuple(pair) for pair in pairs]
+
+
+def check_renames(git_ref, base_tests):
+    """{old id: new id} of the renames that apply to the commit `git_ref`,
+    whose supplemental tests are `base_tests`: those of a test that it has. A
+    line whose old id it does not have is history. Ends the run unless each
+    rename moves a test and nothing else: the new id is new, no other test is
+    renamed to it, the old id is gone, and the files of the new test (inputs,
+    arguments and expected output) are those of the old one at `git_ref`,
+    byte for byte. A rename can thus neither delete a test nor weaken it."""
+    applying = [(old, new) for old, new in renames() if old in base_tests]
+    problems = []
+    targets = [new for _, new in applying]
+    for old, new in applying:
+        if not new.startswith(SUPPLEMENTAL):
+            problems.append(f"{old} -> {new}: the new id is not a supplemental test")
+        elif new in base_tests:
+            problems.append(f"{old} -> {new}: the new id is a test of {git_ref} already")
+        elif targets.count(new) > 1:
+            problems.append(f"{old} -> {new}: several tests are renamed to the new id")
+        elif (ROOT / test_path(old)).exists():
+            problems.append(f"{old} -> {new}: the old test still exists")
+        elif files_at(git_ref, test_path(old)) != files_in(ROOT / test_path(new)):
+            problems.append(f"{old} -> {new}: the files of the new test are not those "
+                            f"of the old test at {git_ref}")
+    if problems:
+        sys.exit(f"error: {RENAMES.relative_to(ROOT)}: a rename must move a test unchanged:\n  "
+                 + "\n  ".join(problems))
+    return dict(applying)
+
+
+def test_path(test):
+    """The directory of the supplemental test with id `test`, from the root."""
+    return SUPPLEMENTAL_TESTS + test.removeprefix(SUPPLEMENTAL)
+
+
+def files_at(git_ref, directory):
+    """{path below `directory`: (git mode, git blob id)} in the commit `git_ref`."""
+    # In bytes: a file name need not be UTF-8
+    listed = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "-r", "-z", git_ref, "--",
+                             directory + "/"], capture_output=True, check=False)
+    if listed.returncode != 0:
+        sys.exit(f"error: cannot read {directory} of {git_ref}: {os.fsdecode(listed.stderr).strip()}")
+    files = {}
+    for entry in filter(None, listed.stdout.split(b"\0")):
+        fields, path = entry.split(b"\t", 1)
+        mode, _, blob = os.fsdecode(fields).split()
+        files[os.fsdecode(path).removeprefix(directory + "/")] = (mode, blob)
+    return files
+
+
+def files_in(directory):
+    """`files_at` for a directory of the work tree, as git would store it."""
+    def blob(data):
+        return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+    files = {}
+    for path in directory.rglob("*"):
+        name = path.relative_to(directory).as_posix()
+        if path.is_symlink():
+            files[name] = ("120000", blob(os.fsencode(os.readlink(path))))
+        elif path.is_file():
+            mode = "100755" if os.access(path, os.X_OK) else "100644"
+            files[name] = (mode, blob(path.read_bytes()))
+    return files
 
 
 def known_failures_at(git_ref):

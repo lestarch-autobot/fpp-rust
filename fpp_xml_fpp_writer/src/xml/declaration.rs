@@ -1,3 +1,26 @@
+// This file is derived from Apache Xerces-J as distributed with the JDK
+// (package com.sun.org.apache.xerces.internal of the module java.xml).
+//
+// Copyright (c) The Apache Software Foundation.
+// Copyright (c) Oracle and/or its affiliates. All rights reserved.
+//
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed with this
+// work for additional information regarding copyright ownership. The ASF
+// licenses this file to You under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance with the
+// License. You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+// WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+// License for the specific language governing permissions and limitations
+// under the License.
+//
+// Modifications: ported from Java to Rust by the fpp-rust contributors.
+
 //! The start of a document: the first look for its version
 //! (`XMLVersionDetector`), the XML declaration
 //! (`XMLScanner.scanXMLDeclOrTextDecl`) and the change of encoding that it
@@ -294,7 +317,7 @@ impl Document<'_> {
                 .fail(format!("Invalid encoding name \"{name}\"."));
         }
         match Encoding::from_name(name) {
-            Some(encoding) => Ok(encoding.reader(name)),
+            Some(encoding) => Ok(encoding.reader()),
             None => {
                 // the Java runtime reports the name that Xerces asks it for
                 let name = MISSING
@@ -304,5 +327,53 @@ impl Document<'_> {
                 Err(ReadError::UnsupportedEncoding(name.to_string()).into())
             }
         }
+    }
+}
+
+/// The expected values are the ones that the reference prints.
+#[cfg(test)]
+mod tests {
+    use super::super::reader::read;
+
+    /// The message of the error for `document`, without its location.
+    fn error(document: &[u8]) -> String {
+        let exception = read(document).unwrap_err().exception("a.xml");
+        exception.rsplit("; ").next().unwrap().to_string()
+    }
+
+    #[test]
+    fn the_declaration_is_checked() {
+        assert_eq!(
+            error(b"<?xml version=\"1.2\"?><a/>"),
+            "XML version \"1.2\" is not supported, only XML 1.0 is supported."
+        );
+        assert_eq!(
+            error(b"<?xml encoding=\"UTF-8\"?><a/>"),
+            "The version is required in the XML declaration."
+        );
+        assert_eq!(
+            error(b"<?xml version=\"1.0\" encoding=\"1\"?><a/>"),
+            "Invalid encoding name \"1\"."
+        );
+    }
+
+    #[test]
+    fn the_declared_encoding_replaces_the_detected_one() {
+        let document = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a b=\"\xe9\"/>";
+        assert!(read(document).is_ok());
+        let document = b"<?xml version=\"1.0\" encoding=\"US-ASCII\"?><a b=\"\xe9\"/>";
+        assert_eq!(
+            error(document),
+            "Byte \"233\" is not a member of the (7-bit) ASCII character set."
+        );
+        // every alias of the Java runtime is a name (finding 3 of the fourth review)
+        assert_ne!(
+            error(b"<?xml version=\"1.0\" encoding=\"utf16\"?><a/>"),
+            "java.io.UnsupportedEncodingException: utf16"
+        );
+        assert_eq!(
+            error(b"<?xml version=\"1.0\" encoding=\"none\"?><a/>"),
+            "java.io.UnsupportedEncodingException: none"
+        );
     }
 }

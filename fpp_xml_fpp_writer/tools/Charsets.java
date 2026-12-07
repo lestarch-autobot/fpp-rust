@@ -1,7 +1,8 @@
 // Generates src/xml/charsets.rs by asking the Java runtime of the reference
 // (`new String(bytes, charset)`, `Charset.availableCharsets()`): the
-// single-byte character sets with their names and characters, and the names
-// that Xerces maps to a character set that the runtime does not have.
+// single-byte character sets with their names and characters, the names
+// that Xerces maps to a character set that the runtime does not have, and
+// every name of a character set of the runtime.
 // scripts/check-charsets.sh runs it and compares the result.
 import java.lang.reflect.Field;
 import java.nio.charset.Charset;
@@ -90,6 +91,45 @@ public class Charsets {
     out.append("/// document of XML 1.1 may declare.\n");
     out.append("pub const XERCES_NAMES: &[&str] = &[\n");
     for (String name : xerces.keySet()) out.append("    \"").append(name).append("\",\n");
+    out.append("];\n");
+    // Xerces looks in its map and asks the runtime for the name it finds
+    // there, or for the declared name if the map does not have it
+    TreeMap<String, String> runtime = new TreeMap<>();
+    for (Charset charset : Charset.availableCharsets().values()) {
+      runtime.put(charset.name().toUpperCase(Locale.ROOT), charset.name());
+      for (String alias : charset.aliases()) {
+        runtime.put(alias.toUpperCase(Locale.ROOT), charset.name());
+      }
+    }
+    for (var entry : xerces.entrySet()) {
+      // Xerces looks up the declared name in upper case, so it never finds a
+      // key that is not (one is misspelled so)
+      if (!entry.getKey().equals(entry.getKey().toUpperCase(Locale.ROOT))) continue;
+      if (Charset.isSupported(entry.getValue())) {
+        runtime.put(entry.getKey(), Charset.forName(entry.getValue()).name());
+      } else {
+        runtime.remove(entry.getKey());
+      }
+    }
+    out.append("\n/// Every name, in upper case and sorted, that a declaration can give to a\n");
+    out.append("/// character set of the Java runtime (through the encoding map of Xerces,\n");
+    out.append("/// else as a name or alias of the runtime), with the name of that set.\n");
+    out.append("pub const RUNTIME_NAMES: &[(&str, &str)] = &[\n");
+    for (var entry : runtime.entrySet()) {
+      out.append("    (\"").append(entry.getKey()).append("\", \"");
+      out.append(entry.getValue()).append("\"),\n");
+    }
+    out.append("];\n\n");
+    out.append("/// The names for which Xerces has a reader of its own, with the name of the\n");
+    out.append("/// encoding in its map: `ASCII` (a byte above 0x7F is an error) and\n");
+    out.append("/// `ISO8859_1`.\n");
+    out.append("pub const XERCES_READERS: &[(&str, &str)] = &[\n");
+    for (var entry : xerces.entrySet()) {
+      if (entry.getValue().equals("ASCII") || entry.getValue().equals("ISO8859_1")) {
+        out.append("    (\"").append(entry.getKey()).append("\", \"");
+        out.append(entry.getValue()).append("\"),\n");
+      }
+    }
     out.append("];\n");
     System.out.print(out);
   }

@@ -79,6 +79,21 @@ errors)
     # The error paths of fpp-check and fpp-to-cpp on generated invalid models
     scripts/differential-errors.sh
     ;;
+xml)
+    # fpp-from-xml on generated documents: around the buffer bounds of
+    # Xerces, in the multi-byte charsets of Java, and under every charset
+    # name and alias of the Java runtime. A fixed seed, so that a failure is
+    # reproducible, and a seed of this run, so that every run tries documents
+    # that no run has tried (the scripts print the seed). Then the benchmark:
+    # no more time or memory than the reference on a 50 MB document.
+    seed=${GITHUB_RUN_ID:-$$}
+    python3 scripts/differential-xml-buffers.py --seed 1 --cases 300
+    python3 scripts/differential-xml-buffers.py --seed "$seed" --cases 300
+    python3 scripts/differential-xml-charsets.py --seed 1 --cases 5
+    python3 scripts/differential-xml-charsets.py --seed "$seed" --cases 5
+    python3 scripts/differential-xml-charset-names.py
+    python3 scripts/bench-from-xml.py --max-ratio 1.0
+    ;;
 dict-layout)
     scripts/differential-supplemental.sh fpp-to-dict fpp-to-layout
     scripts/differential-generated.sh
@@ -119,7 +134,7 @@ supplemental)
     test -z "$(git status --porcelain tests/supplemental)"
     ;;
 *)
-    echo "usage: $0 cli|node-ids|oracles|audit|errors|dict-layout|cpp|jvm|syntax|supplemental <shard> <shards>" >&2
+    echo "usage: $0 cli|node-ids|oracles|audit|errors|xml|dict-layout|cpp|jvm|syntax|supplemental <shard> <shards>" >&2
     exit 2
     ;;
 esac

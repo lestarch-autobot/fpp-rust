@@ -25,7 +25,7 @@ describes the workflows that use them.
 | `vacuous.py` | find the tests that a tool doing nothing passes (module) |
 | `ratchet.py` | the list of known failures and the rules on it (module) |
 | `test-ratchet.py` | mutate a test and require that the ratchet reports it |
-| `check-case-collisions.py` | fail if two paths differ only in case (one vanishes on macOS and Windows) |
+| `check-case-collisions.py` | fail if two paths differ only in case or in the normal form of Unicode (one vanishes on macOS and Windows) |
 | `coverage.sh`, `coverage-summary.py` | line coverage per crate under the tests, and its floor |
 
 ## Differential tests against the reference tools
@@ -37,7 +37,7 @@ describes the workflows that use them.
 | `differential-cli.sh` | usage text and option errors of every tool |
 | `ci-differential.sh` | one part of the Differential check of CI: which of these scripts it runs, on what |
 | `differential-errors.sh` | the error paths of `fpp-check` and `fpp-to-cpp` on generated invalid models |
-| `differential-xml-buffers.py`, `differential-xml-charsets.py` | `fpp-from-xml` around the read buffers of Xerces and in multi-byte character sets |
+| `differential-xml-buffers.py`, `differential-xml-charsets.py`, `differential-xml-charset-names.py` | `fpp-from-xml` around the read buffers of Xerces, in multi-byte character sets, and under every character set name and alias of the Java runtime |
 | `differential-corpus.py`, `differential-syntax.py`, `differential-cpp-corpus.py` | the analysis tools, the syntax tools and `fpp-to-cpp` on every file of a corpus |
 | `differential-supplemental.sh`, `differential-generated.sh` | `fpp-to-dict` and `fpp-to-layout` on the supplemental tests and on generated models |
 | `differential-node-ids.py`, `differential-entry-hashes.py`, `differential-semantic-oracles.py` | the Scala hash codes that decide the order of output (`scala-oracle/`) |

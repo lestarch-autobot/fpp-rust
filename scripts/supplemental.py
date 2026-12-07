@@ -68,7 +68,7 @@ AUTHOR = rb"// \\author [user name]"
 JDK_FRAME = re.compile(rb"^(\tat java\.base/[^(\n]*)\([^)\n]*\)$", re.MULTILINE)
 JDK_FRAME_LOCATION = rb"\1([ location ])"
 FPRIME = ROOT / "reference" / "fpp" / "compiler" / "tools" / "fpp-to-cpp" / "test" / "fprime"
-RESERVED = {"args", "stdin", "dirs", "java-options", "expected"}
+RESERVED = {"args", "stdin", "env", "dirs", "java-options", "expected"}
 TIMEOUT_SECONDS = 300
 # The tests that are about an unknown option, and how the reference reports one
 OPTION_ERRORS_FILE = TESTS / "option-errors.txt"
@@ -129,6 +129,8 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
     environment = dict(os.environ)
     if java_options.exists():
         environment["FPP_REF_JAVA_OPTIONS"] = java_options.read_text().strip()
+    if (source / "env").exists():
+        environment.update(line.split("=", 1) for line in (source / "env").read_text().splitlines())
     before = stamp_inputs(work)
     try:
         process = subprocess.run(
@@ -203,31 +205,56 @@ def same_tree(left, right):
 
 
 JVM_TRACE = b'Exception in thread "main" '
-JVM_FRAME = b"\n\tat "
+JVM_FRAME = b"\tat "
+
+
+def jvm_trace_message(stderr):
+    """The message of the exception if `stderr` is the output of the reference
+    when it ends with an uncaught JVM exception, else None: the line
+    `Exception in thread "main" MESSAGE`, then frames (`\tat ...`) and
+    nothing else."""
+    first, *frames = stderr.split(b"\n")
+    if not first.startswith(JVM_TRACE) or len(frames) < 2 or frames[-1] != b"":
+        return None
+    if not all(frame.startswith(JVM_FRAME) for frame in frames[:-1]):
+        return None
+    return first[len(JVM_TRACE):]
 
 
 def is_jvm_trace(expected):
     """Whether the reference ended with an uncaught JVM exception: its
     standard error is the exception and a stack trace."""
     stderr = expected / "stderr"
-    return stderr.is_file() and stderr.read_bytes().startswith(JVM_TRACE) \
-        and JVM_FRAME in stderr.read_bytes()
+    return stderr.is_file() and jvm_trace_message(stderr.read_bytes()) is not None
 
 
-def matches_jvm_trace(expected, actual):
-    """The rule for a test whose expected output is a JVM stack trace (see
-    "Known deviations" in STATUS.md): the frames of the JVM are not
-    reproduced. Everything else must be: the status, the standard output, the
-    files written, and the message of the exception (the first line of the
-    expected standard error after `Exception in thread "main" `). Our tool
-    reports it either as that first line and nothing else (the tools that
-    reproduce the line the Java runtime prints) or as the last line of its
-    standard error, after `error: ` (fpp-from-xml)."""
+def reported_exception(tool, files, message):
+    """What our tool `tool` writes to standard error where the reference ends
+    with the JVM exception `message`, and not a byte more: fpp-from-xml
+    reports an error with that message at one of its input files `files`;
+    every other tool prints the line of the Java runtime without the frames."""
+    if tool == b"fpp-from-xml":
+        return {b"%s\nfile: %s\nerror: %s\n" % (tool, file, message) for file in files}
+    return {JVM_TRACE + message + b"\n"}
+
+
+def matches_jvm_trace(source, expected, actual):
+    """The rule for the test in the directory `source` whose expected output
+    is a JVM stack trace (see "Known deviations" in STATUS.md): the frames of
+    the JVM are not reproduced. Everything else must be: the status, the
+    standard output, the files written, and the message of the exception (the
+    first line of the expected standard error after `Exception in thread
+    "main" `). Our tool reports it in the one way of the tool
+    (`reported_exception`). Any other byte on its standard error fails the
+    test."""
     if not is_jvm_trace(expected):
         return False
-    message = (expected / "stderr").read_bytes().split(b"\n")[0][len(JVM_TRACE):]
-    stderr = (actual / "stderr").read_bytes()
-    if stderr != JVM_TRACE + message + b"\n" and not stderr.endswith(b"error: " + message + b"\n"):
+    message = jvm_trace_message((expected / "stderr").read_bytes())
+    args = source / "args"
+    files = [f"{PATH_PREFIX}/{arg}".encode()
+             for arg in (shlex.split(args.read_text()) if args.exists() else [])]
+    tool = source.parent.name.encode()
+    if (actual / "stderr").read_bytes() not in reported_exception(tool, files, message):
         return False
     scratch = SCRATCH / "trace"
     for side, source in (("expected", expected), ("actual", actual)):
@@ -278,7 +305,7 @@ def run_all(bin_dir, selected=(), tests_dir=TESTS, scratch="actual", tools=(), d
         actual = run_tool(bin_dir, test, scratch, tests_dir)
         results[test] = bool(actual) and expected.is_dir() and same_tree(expected, actual)
         if deviations is not None and actual and not results[test] \
-                and matches_jvm_trace(expected, actual):
+                and matches_jvm_trace(tests_dir / test, expected, actual):
             deviations.add(test)
     return results
 
@@ -310,6 +337,22 @@ def update(selected):
     )
 
 
+def pin_locale():
+    """Run the tools in a locale of UTF-8, whatever the locale of the caller:
+    in the locale C, or without one, the reference tools (and ours) write `?`
+    for every character outside US-ASCII and reject such file names. A test
+    chooses another locale in its `env` file."""
+    for name in ("C.UTF-8", "en_US.UTF-8"):
+        try:
+            found = subprocess.run(["locale", "charmap"], env={**os.environ, "LC_ALL": name},
+                                   capture_output=True, text=True, check=False)
+        except OSError:
+            return
+        if found.stdout.strip() == "UTF-8" and not found.stderr:
+            os.environ["LC_ALL"] = name
+            return
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--update", action="store_true",
@@ -318,6 +361,7 @@ def main():
                         help="directory holding the tools under test (default: target/release)")
     parser.add_argument("tests", nargs="*", help="tests to run, e.g. fpp-check/missing_file")
     args = parser.parse_args()
+    pin_locale()
     if args.update:
         update(args.tests)
         return
@@ -330,7 +374,7 @@ def main():
     print(f"{sum(results.values())} of {len(results)} supplemental tests passed; "
           f"{len(deviations)} more differ only in the frames of a JVM stack trace")
     print(f"Actual output of each test: {SCRATCH / 'actual'}")
-    sys.exit(0 if all(results.values()) else 1)
+    sys.exit(0 if all(passed or test in deviations for test, passed in results.items()) else 1)
 
 
 if __name__ == "__main__":

@@ -312,7 +312,8 @@ build `fpp_ast` nodes with empty spans and print them with
   the message, line and column of Xerces. No XML crate reproduces these (a
   crate has its own messages and positions, and most drop what `scala.xml`
   keeps or keep what it drops), so a wrapper around one would be a second
-  reader anyway. `xml/reader.rs` follows the scanners of the document
+  reader anyway. `xml/reader.rs` (tags, attributes and references in
+  `xml/reader/tags.rs`) follows the scanners of the document
   (prolog, elements, attribute values, references, content, the limits of
   the JDK on depth, attributes and entity references; a DOCTYPE is
   rejected), `xml/declaration.rs` the XML declaration and the change of

@@ -1,3 +1,26 @@
+// This file is derived from Apache Xerces-J as distributed with the JDK
+// (package com.sun.org.apache.xerces.internal of the module java.xml).
+//
+// Copyright (c) The Apache Software Foundation.
+// Copyright (c) Oracle and/or its affiliates. All rights reserved.
+//
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed with this
+// work for additional information regarding copyright ownership. The ASF
+// licenses this file to You under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance with the
+// License. You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+// WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+// License for the specific language governing permissions and limitations
+// under the License.
+//
+// Modifications: ported from Java to Rust by the fpp-rust contributors.
+
 //! The bytes of a document as the readers of Xerces get them: a port of
 //! `XMLEntityManager.RewindableInputStream` over the bytes of the file.
 //!
@@ -140,5 +163,36 @@ impl ByteStream for RewindableInputStream<'_> {
 
     fn is_available(&mut self) -> bool {
         RewindableInputStream::is_available(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bytes_read_and_buffered_are_read_again_after_a_reset() {
+        let mut stream = RewindableInputStream::new(b"abcdef");
+        assert_eq!(stream.read_and_buffer(), Some(b'a'));
+        assert_eq!(stream.read_and_buffer(), Some(b'b'));
+        stream.reset();
+        assert_eq!(stream.read_byte(), Some(b'a'));
+        stream.reset();
+        stream.skip(1);
+        assert_eq!(stream.read_byte(), Some(b'b'));
+        assert_eq!(stream.read_byte(), Some(b'c'));
+    }
+
+    #[test]
+    fn a_read_fills_the_buffer_up_to_the_end_of_the_document() {
+        let mut stream = RewindableInputStream::new(b"abcdef");
+        stream.may_read_chunks = true;
+        let mut buffer = [0; 4];
+        assert_eq!(stream.read(&mut buffer), Some(4));
+        assert_eq!(&buffer, b"abcd");
+        assert_eq!(stream.read(&mut buffer), Some(2));
+        assert_eq!(&buffer[..2], b"ef");
+        assert_eq!(stream.read(&mut buffer), None);
+        assert_eq!(stream.read_byte(), None);
     }
 }

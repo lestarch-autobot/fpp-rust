@@ -2,10 +2,10 @@
 //! name, and the decoders of the Java runtime for the encodings that Xerces
 //! leaves to it.
 
-use super::charsets::{CHARSETS, Charset};
+use super::charsets::{CHARSETS, Charset, RUNTIME_NAMES, XERCES_READERS};
 use super::jvm_reader::{BufferedReader, Decoder, Step, StreamDecoder};
 use super::readers::CharReader;
-use super::{iscii91, iso2022cn, multibyte};
+use super::{iscii91, iso2022cn, jis_auto_detect, multibyte};
 
 /// A character encoding of a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,8 +14,10 @@ pub enum Encoding {
     Utf8,
     /// UTF-8, read by the Java runtime: a malformed sequence is U+FFFD
     Utf8Lossy,
-    /// UTF-16, read by the Java runtime: a malformed sequence is U+FFFD
-    Utf16Lossy { big_endian: bool },
+    /// UTF-16, read by the Java runtime: a malformed sequence is U+FFFD. A
+    /// byte order mark at the start sets the byte order if `marked`, else
+    /// the order is the given one.
+    Utf16Lossy { big_endian: bool, marked: bool },
     /// UTF-32, read by the Java runtime, in the byte order of its byte order
     /// mark if `marked` allows one of either order, else in the given order
     Utf32Lossy { big_endian: bool, marked: bool },
@@ -33,6 +35,8 @@ pub enum Encoding {
     Iscii91,
     /// ISO-2022-CN of the Java runtime
     Iso2022Cn,
+    /// x-JISAutoDetect of the Java runtime
+    JisAutoDetect,
     /// US-ASCII, read by Xerces: a byte above 0x7F is an error
     Ascii,
     /// US-ASCII, read by the Java runtime: a byte above 0x7F is U+FFFD
@@ -40,83 +44,78 @@ pub enum Encoding {
 }
 
 impl Encoding {
-    /// The encoding named in an encoding declaration, if it is supported.
+    /// The encoding named in an encoding declaration, if it is supported:
+    /// the reader of Xerces if it has one for the name, else the decoder of
+    /// the character set that the Java runtime has under the name
+    /// (`RUNTIME_NAMES`, which the runtime generates).
     pub fn from_name(name: &str) -> Option<Encoding> {
-        match name.to_ascii_uppercase().as_str() {
-            "UTF-8" => Some(Encoding::Utf8),
-            "UTF8" | "UNICODE-1-1-UTF-8" => Some(Encoding::Utf8Lossy),
-            "UTF-16" | "UTF_16" | "UNICODE" | "UNICODEBIG" | "UTF-16BE" | "UTF_16BE"
-            | "X-UTF-16BE" | "UNICODEBIGUNMARKED" => {
-                Some(Encoding::Utf16Lossy { big_endian: true })
-            }
-            "UTF-16LE"
-            | "UTF_16LE"
-            | "X-UTF-16LE"
-            | "UNICODELITTLEUNMARKED"
-            | "X-UTF-16LE-BOM"
-            | "UNICODELITTLE" => Some(Encoding::Utf16Lossy { big_endian: false }),
-            "UTF-32" | "UTF_32" | "UTF32" => Some(Encoding::Utf32Lossy {
-                big_endian: true,
-                marked: true,
-            }),
-            "UTF-32BE" | "UTF_32BE" | "X-UTF-32BE" | "X-UTF-32BE-BOM" | "UTF_32BE_BOM"
-            | "UTF-32BE-BOM" => Some(Encoding::Utf32Lossy {
-                big_endian: true,
-                marked: false,
-            }),
-            "UTF-32LE" | "UTF_32LE" | "X-UTF-32LE" | "X-UTF-32LE-BOM" | "UTF_32LE_BOM"
-            | "UTF-32LE-BOM" => Some(Encoding::Utf32Lossy {
-                big_endian: false,
-                marked: false,
-            }),
-            "CESU-8" | "CESU8" | "CSCESU-8" => Some(Encoding::Cesu8),
-            "US-ASCII" => Some(Encoding::Ascii),
-            "ISO-8859-1" | "ISO8859-1" | "ISO8859_1" | "ISO_8859-1" | "ISO_8859_1" | "LATIN1"
-            | "L1" | "IBM819" | "CP819" | "ISO-IR-100" | "CSISOLATIN1" | "819" => {
-                Some(Encoding::Latin1)
-            }
-            // the names that the `EncodingMap` of Xerces maps to its own reader
-            "ASCII" | "ISO646-US" | "ANSI_X3.4-1968" | "ANSI_X3.4-1986" | "ISO_646.IRV:1991"
-            | "ISO-IR-6" | "US" | "IBM367" | "CP367" | "CSASCII" => Some(Encoding::Ascii),
-            // the names that only the Java runtime knows
-            "646" | "ISO_646.IRV:1983" | "ASCII7" => Some(Encoding::AsciiLossy),
-            name if iscii91::NAMES.contains(&name) => Some(Encoding::Iscii91),
-            name if iso2022cn::NAMES.contains(&name) => Some(Encoding::Iso2022Cn),
-            name => CHARSETS
+        let upper = name.to_ascii_uppercase();
+        if upper == "UTF-8" {
+            return Some(Encoding::Utf8);
+        }
+        if let Ok(place) = XERCES_READERS.binary_search_by_key(&upper.as_str(), |(name, _)| name) {
+            return Some(match XERCES_READERS[place].1 {
+                "ASCII" => Encoding::Ascii,
+                _ => Encoding::Latin1,
+            });
+        }
+        let place = RUNTIME_NAMES
+            .binary_search_by_key(&upper.as_str(), |(name, _)| name)
+            .ok()?;
+        Encoding::of_charset(RUNTIME_NAMES[place].1)
+    }
+
+    /// The decoder of the character set that the Java runtime has under the
+    /// canonical name `charset`.
+    pub fn of_charset(charset: &str) -> Option<Encoding> {
+        let upper = charset.to_ascii_uppercase();
+        let utf16 = |big_endian, marked| Encoding::Utf16Lossy { big_endian, marked };
+        let utf32 = |big_endian, marked| Encoding::Utf32Lossy { big_endian, marked };
+        match charset {
+            "UTF-8" => Some(Encoding::Utf8Lossy),
+            "UTF-16" => Some(utf16(true, true)),
+            "UTF-16BE" => Some(utf16(true, false)),
+            "UTF-16LE" => Some(utf16(false, false)),
+            "x-UTF-16LE-BOM" => Some(utf16(false, true)),
+            "UTF-32" => Some(utf32(true, true)),
+            "UTF-32BE" | "X-UTF-32BE-BOM" => Some(utf32(true, false)),
+            "UTF-32LE" | "X-UTF-32LE-BOM" => Some(utf32(false, false)),
+            "CESU-8" => Some(Encoding::Cesu8),
+            "US-ASCII" => Some(Encoding::AsciiLossy),
+            "ISO-8859-1" => Some(Encoding::Latin1),
+            jis_auto_detect::NAME => Some(Encoding::JisAutoDetect),
+            _ if iscii91::NAMES.contains(&upper.as_str()) => Some(Encoding::Iscii91),
+            _ if iso2022cn::NAMES.contains(&upper.as_str()) => Some(Encoding::Iso2022Cn),
+            _ => CHARSETS
                 .iter()
-                .find(|charset| charset.names.contains(&name))
+                .find(|charset| charset.names.contains(&upper.as_str()))
                 .map(Encoding::SingleByte)
-                .or_else(|| multibyte::find(name).map(Encoding::MultiByte)),
+                .or_else(|| multibyte::find(&upper).map(Encoding::MultiByte)),
         }
     }
 
     /// The reader that the entity manager of Xerces makes for an encoding
     /// that it detects and leaves to the Java runtime.
     pub fn buffered_reader(self) -> CharReader {
-        match self.reader("") {
+        match self.reader() {
             CharReader::Java(decoder) => CharReader::BufferedJava(BufferedReader::new(decoder)),
             reader => reader,
         }
     }
 
-    /// The reader that Xerces makes for the encoding. `name` is the name in
-    /// the encoding declaration, which decides whether the decoder of the
-    /// Java runtime for UTF-16 looks for a byte order mark.
-    pub fn reader(self, name: &str) -> CharReader {
+    /// The reader that Xerces makes for the encoding.
+    pub fn reader(self) -> CharReader {
         let java = |decoder: Box<dyn Decoder>| CharReader::Java(StreamDecoder::new(decoder));
         match self {
             Encoding::Utf8 => CharReader::utf8(),
             Encoding::Ascii => CharReader::ascii(),
             Encoding::Utf8Lossy => java(Box::new(Utf8Decoder)),
             Encoding::AsciiLossy => java(Box::new(AsciiDecoder)),
-            Encoding::Utf16Lossy { big_endian } => {
-                let marked = !name.to_ascii_uppercase().ends_with('E');
-                java(Box::new(Utf16Decoder {
-                    big_endian,
-                    marked,
-                    started: false,
-                }))
-            }
+            Encoding::Utf16Lossy { big_endian, marked } => java(Box::new(Utf16Decoder {
+                big_endian,
+                marked,
+                started: false,
+            })),
             Encoding::Utf32Lossy { big_endian, marked } => java(Box::new(Utf32Decoder {
                 big_endian,
                 marked,
@@ -127,6 +126,7 @@ impl Encoding {
             Encoding::SingleByte(charset) => java(Box::new(SingleByteDecoder::new(charset))),
             Encoding::Iso2022Cn => java(Box::new(iso2022cn::Iso2022CnDecoder::new())),
             Encoding::Iscii91 => java(Box::new(iscii91::Iscii91Decoder::new())),
+            Encoding::JisAutoDetect => java(Box::new(jis_auto_detect::JisAutoDetectDecoder::new())),
             Encoding::MultiByte(place) => java(Box::new(multibyte::Charset::at(place).decoder())),
         }
     }
@@ -352,5 +352,35 @@ impl Decoder for Utf32Decoder {
             code @ 0..0x10000 => Step::unit(4, code as u16),
             code => Step::code_point(4, code),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_name_of_the_runtime_has_a_decoder() {
+        let missing: Vec<_> = RUNTIME_NAMES
+            .iter()
+            .filter(|(name, _)| Encoding::from_name(name).is_none())
+            .collect();
+        assert_eq!(missing, Vec::<&(&str, &str)>::new());
+    }
+
+    #[test]
+    fn names_are_looked_up_without_regard_to_case() {
+        let utf16 = Encoding::Utf16Lossy {
+            big_endian: true,
+            marked: true,
+        };
+        for name in ["utf16", "UTF16", "Utf16", "UnicodeBig", "utf-16"] {
+            assert_eq!(Encoding::from_name(name), Some(utf16), "{name}");
+        }
+        assert_eq!(Encoding::from_name("utf-8"), Some(Encoding::Utf8));
+        assert_eq!(Encoding::from_name("utf8"), Some(Encoding::Utf8Lossy));
+        assert_eq!(Encoding::from_name("ascii"), Some(Encoding::Ascii));
+        assert_eq!(Encoding::from_name("ascii7"), Some(Encoding::AsciiLossy));
+        assert_eq!(Encoding::from_name("no-such-set"), None);
     }
 }

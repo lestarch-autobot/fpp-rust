@@ -42,6 +42,6 @@ fn run(matches: &Matches) -> ToolResult {
 /// Write `lines` to standard output. As in the reference tools, a failure to
 /// write them (closed pipe, full device) is not an error.
 pub(super) fn write_stdout(lines: &[Line]) {
-    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    let mut out = std::io::BufWriter::new(crate::output::stdout());
     let _ = fpp_codegen::write_lines(&mut out, lines).and_then(|()| out.flush());
 }

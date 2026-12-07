@@ -13,15 +13,22 @@
 //! * options that may occur at most once: a second occurrence is reported as
 //!   an unknown option, as scopt does;
 //! * `help` and `version` options, which print and stop the parse at once;
+//! * a positional argument or a file to import that the Java runtime cannot
+//!   encode as a file name in the locale is an error, as in the reference
+//!   tools, which make a file name of each ([`crate::native_encoding`]);
 //! * errors as `Error: <message>` lines on standard error, followed by
 //!   `Try --help for more information.`
 
+use crate::native_encoding::{INVALID_FILE_NAME, is_file_name};
 use std::collections::HashMap;
 
 /// The widest first column of the usage text, in characters.
 const COLUMN_1_MAX_LENGTH: usize = 25;
 /// The indentation of an option in the usage text.
 const INDENT: &str = "  ";
+
+/// The option whose value is a list of files, separated by commas.
+const FILES_OPTION: &str = "imports";
 
 /// Checks a positional argument; returns the error message if it is invalid.
 pub type Validator = fn(&str) -> Result<(), String>;
@@ -67,6 +74,8 @@ pub struct Parser {
     program: &'static str,
     version: String,
     items: Vec<Item>,
+    /// Whether the Java runtime can encode a file name in the locale
+    is_file_name: fn(&str) -> bool,
 }
 
 /// The outcome of parsing a command line.
@@ -129,6 +138,7 @@ impl Parser {
             program,
             version: version.into(),
             items: Vec::new(),
+            is_file_name,
         }
     }
 
@@ -374,17 +384,32 @@ impl ParseState<'_> {
         self.err.push_str(&format!("Error: {message}\n"));
     }
 
+    /// Report the first of the file names `given`, separated by commas,
+    /// that the Java runtime cannot encode, as the reference tools do when
+    /// they read `what` (an argument or an option).
+    fn file_names(&mut self, what: &str, given: &str) {
+        let is_file_name = self.parser.is_file_name;
+        if let Some(name) = given.split(',').find(|name| !is_file_name(name)) {
+            self.error(&format!(
+                "{what} failed when given '{given}'. {INVALID_FILE_NAME}: {name}"
+            ));
+        }
+    }
+
     /// Handle a positional argument.
     fn argument(&mut self, arg: &str) {
-        let validate = self.parser.items.iter().find_map(|item| match item {
-            Item::Argument { validate, .. } => Some(*validate),
+        let argument = self.parser.items.iter().find_map(|item| match item {
+            Item::Argument { name, validate, .. } => Some((*name, *validate)),
             _ => None,
         });
-        match validate {
+        match argument {
             None => self.error(&format!("Unknown argument '{arg}'")),
-            Some(validate) => {
-                if let Some(Err(message)) = validate.map(|validate| validate(arg)) {
-                    self.error(&message);
+            Some((name, validate)) => {
+                match validate.map(|validate| validate(arg)) {
+                    Some(Err(message)) => self.error(&message),
+                    Some(Ok(())) => {}
+                    // an argument that is not validated is a file
+                    None => self.file_names(&format!("Argument {name}"), arg),
                 }
                 self.matches.arguments.push(arg.to_string());
             }
@@ -425,6 +450,9 @@ impl ParseState<'_> {
             OptionKind::Flag => self.matches.flags.push(long),
             OptionKind::Value => match inline_value.or_else(|| rest.next().cloned()) {
                 Some(value) => {
+                    if long == FILES_OPTION {
+                        self.file_names(&format!("Option --{long}"), &value);
+                    }
                     self.matches.values.insert(long, value);
                 }
                 None => self.error(&format!("Missing value after {token}")),

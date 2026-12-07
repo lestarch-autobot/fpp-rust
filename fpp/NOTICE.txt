@@ -4,7 +4,7 @@ Copyright the fpp-rust contributors
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 It includes or derives from the following works, all under the Apache
-License, Version 2.0:
+License, Version 2.0 (items 1 to 3):
 
 1. FPP (F Prime Prime), https://github.com/nasa/fpp
    Copyright California Institute of Technology and the FPP contributors.
@@ -29,6 +29,31 @@ License, Version 2.0:
    The crate fpp_scala is a port of scala.util.hashing.MurmurHash3 and of
    the iteration order of the immutable hashed collections
    (scala.collection.immutable.{Set,Map,HashSet,HashMap}).
+
+4. Apache Xerces-J, https://xerces.apache.org/xerces2-j/, as distributed
+   with the JDK (package com.sun.org.apache.xerces.internal of the module
+   java.xml).
+   Copyright The Apache Software Foundation.
+   Copyright Oracle and/or its affiliates.
+   The XML reader of fpp_xml_fpp_writer is a port to Rust of parts of the
+   scanner of Xerces, so that fpp-from-xml accepts and rejects documents,
+   and reports errors, as the reference tool does: the files chars.rs,
+   declaration.rs, entity.rs, entity_11.rs, reader.rs, readers.rs and
+   stream.rs of fpp_xml_fpp_writer/src/xml, each of which carries the
+   licence header of the original. The NOTICE of Xerces-J reads:
+
+     Apache Xerces Java
+     Copyright 1999-2022 The Apache Software Foundation
+
+     This product includes software developed at
+     The Apache Software Foundation (http://www.apache.org/).
+
+     Portions of this software were originally based on the following:
+       - software copyright (c) 1999, IBM Corporation., http://www.ibm.com.
+       - software copyright (c) 1999, Sun Microsystems., http://www.sun.com.
+       - voluntary contributions made by Paul Eng on behalf of the
+         Apache Software Foundation that were originally developed at
+         iClick, Inc., software copyright (c) 1999.
 
 fpp_xml_fpp_writer behaves as the Java runtime (OpenJDK, GNU General Public
 License version 2 with the Classpath exception) where the reference depends

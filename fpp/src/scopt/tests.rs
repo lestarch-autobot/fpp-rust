@@ -153,3 +153,48 @@ fn required_argument() {
         "Error: Missing argument file ...\nTry --help for more information.\n"
     );
 }
+
+/// The parser in a locale of US-ASCII, where the Java runtime cannot encode
+/// U+FFFD, which it decodes a byte above 0x7F of an argument to.
+fn parse_in_ascii(args: &[&str]) -> String {
+    let args: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+    let (mut out, mut err) = (String::new(), String::new());
+    let mut parser = parser();
+    parser.is_file_name = str::is_ascii;
+    assert_eq!(parser.parse_to(&args, &mut out, &mut err), Parsed::Exit(1));
+    err
+}
+
+#[test]
+fn an_argument_that_is_no_file_name_in_the_locale_is_an_error() {
+    const INVALID: &str = "Malformed input or input contains unmappable characters";
+    assert_eq!(
+        parse_in_ascii(&["\u{FFFD}.fpp", "-z", "x\u{FFFD}.fpp"]),
+        format!(
+            "Error: Argument file ... failed when given '\u{FFFD}.fpp'. {INVALID}: \u{FFFD}.fpp\n\
+             Error: Unknown option -z\n\
+             Error: Argument file ... failed when given 'x\u{FFFD}.fpp'. {INVALID}: x\u{FFFD}.fpp\n\
+             Try --help for more information.\n"
+        )
+    );
+}
+
+#[test]
+fn the_first_import_that_is_no_file_name_in_the_locale_is_reported() {
+    const INVALID: &str = "Malformed input or input contains unmappable characters";
+    assert_eq!(
+        parse_in_ascii(&["-i", "a.fpp,\u{FFFD}.fpp,\u{FFFD}\u{FFFD}.fpp", "a.fpp"]),
+        format!(
+            "Error: Option --imports failed when given 'a.fpp,\u{FFFD}.fpp,\u{FFFD}\u{FFFD}.fpp'. \
+             {INVALID}: \u{FFFD}.fpp\nTry --help for more information.\n"
+        )
+    );
+    // the option of another name is no file
+    assert_eq!(
+        parse_in_ascii(&["-u", "\u{FFFD}", "\u{FFFD}"]),
+        format!(
+            "Error: Argument file ... failed when given '\u{FFFD}'. {INVALID}: \u{FFFD}\n\
+             Try --help for more information.\n"
+        )
+    );
+}

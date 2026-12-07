@@ -1,3 +1,26 @@
+// This file is derived from Apache Xerces-J as distributed with the JDK
+// (package com.sun.org.apache.xerces.internal of the module java.xml).
+//
+// Copyright (c) The Apache Software Foundation.
+// Copyright (c) Oracle and/or its affiliates. All rights reserved.
+//
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed with this
+// work for additional information regarding copyright ownership. The ASF
+// licenses this file to You under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance with the
+// License. You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+// WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+// License for the specific language governing permissions and limitations
+// under the License.
+//
+// Modifications: ported from Java to Rust by the fpp-rust contributors.
+
 //! The scanner of the characters of a document: a port of
 //! `XMLEntityScanner` of Xerces, with the buffer of the document entity
 //! (`Entity.ScannedEntity`) and the detection of the encoding
@@ -683,8 +706,24 @@ impl<'a> Scanner<'a> {
     /// `skipString`: consume `expected` if the document continues with it.
     pub(super) fn skip_string(&mut self, expected: &str) -> Scan<bool> {
         if self.xml11 {
-            return self.skip_string_11(expected);
+            return self.skip_string_11(expected, true);
         }
+        self.skip_string_10(expected)
+    }
+
+    /// `skipString("--")` after `<!` behind the root element. The parser of
+    /// the JDK reports a comment that does not start there even if the
+    /// document ends at this place, in XML 1.1 too, where `skip_string`
+    /// would report the end of the document (observed on the reference;
+    /// tests `rv4_eof_*`).
+    pub(super) fn skip_trailing_comment_start(&mut self) -> Scan<bool> {
+        if self.xml11 {
+            return self.skip_string_11("--", false);
+        }
+        self.skip_string_10("--")
+    }
+
+    fn skip_string_10(&mut self, expected: &str) -> Scan<bool> {
         let length = expected.encode_utf16().count();
         if !self.arrange_capacity(length)? {
             return Ok(false);
@@ -696,5 +735,72 @@ impl<'a> Scanner<'a> {
         self.position += length;
         self.column += i32::try_from(length).unwrap_or(0);
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scanner(text: &str) -> Scanner<'_> {
+        Scanner::new(text.as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn skip_string_leaves_a_string_that_differs() {
+        let mut scanner = scanner("<!-x");
+        assert!(!scanner.skip_string("<!--").unwrap());
+        assert_eq!(scanner.position, 0);
+        assert!(scanner.skip_string("<!").unwrap());
+        assert_eq!((scanner.position, scanner.column), (2, 3));
+    }
+
+    #[test]
+    fn skip_string_does_not_find_a_string_that_the_document_ends_in() {
+        let mut scanner = scanner("<!");
+        assert!(scanner.skip_string("<!").unwrap());
+        assert!(!scanner.skip_string("--").unwrap());
+        assert!(!scanner.skip_trailing_comment_start().unwrap());
+    }
+
+    #[test]
+    fn names_stop_at_the_first_character_that_is_not_of_a_name() {
+        let mut scanner = scanner("a:b-c.d e");
+        assert_eq!(scanner.scan_name().unwrap().as_deref(), Some("a:b-c.d"));
+        assert_eq!(scanner.scan_name().unwrap(), None);
+        assert!(scanner.skip_spaces().unwrap());
+        assert_eq!(scanner.scan_name().unwrap().as_deref(), Some("e"));
+    }
+
+    #[test]
+    fn a_carriage_return_and_line_feed_are_one_line_end() {
+        let mut scanner = scanner("\r\na\rb");
+        assert_eq!(scanner.scan_char().unwrap(), NEWLINE);
+        // the column is one too far after a line end, as in Xerces
+        assert_eq!((scanner.line, scanner.column), (2, 2));
+        assert_eq!(scanner.scan_char().unwrap(), u16::from(b'a'));
+        assert_eq!(scanner.scan_char().unwrap(), NEWLINE);
+        assert_eq!((scanner.line, scanner.column), (3, 2));
+    }
+
+    #[test]
+    fn the_end_of_the_document_is_an_error_inside_markup_only() {
+        let mut scanner = scanner("");
+        assert!(matches!(scanner.scan_char(), Err(Stop::Eof)));
+        scanner.markup_depth = 1;
+        let Err(Stop::Error(error)) = scanner.scan_char() else {
+            panic!("no error")
+        };
+        assert!(
+            error
+                .exception("a.xml")
+                .ends_with("XML document structures must start and end within the same entity.")
+        );
+    }
+
+    #[test]
+    fn numbers_are_grouped_as_java_formats_them() {
+        assert_eq!(grouped(999), "999");
+        assert_eq!(grouped(100_000), "100,000");
     }
 }

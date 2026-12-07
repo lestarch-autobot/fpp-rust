@@ -8,6 +8,7 @@
 
 #[cfg(all(feature = "multicall", unix))]
 mod multicall;
+pub mod native_encoding;
 pub mod output;
 pub mod reference_emitter;
 pub mod scopt;
@@ -15,12 +16,11 @@ pub mod tool;
 pub mod tools;
 pub mod version;
 
-/// The arguments of the process. As the Java runtime does, an argument that
-/// is not Unicode has U+FFFD for its malformed parts.
+/// The arguments of the process, decoded as the Java runtime decodes them.
 fn arguments() -> Vec<String> {
     std::env::args_os()
         .skip(1)
-        .map(|argument| argument.to_string_lossy().into_owned())
+        .map(|argument| native_encoding::decode_argument(&argument))
         .collect()
 }
 

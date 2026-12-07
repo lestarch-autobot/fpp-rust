@@ -1,0 +1,7 @@
+module N {
+
+  enum E {
+    A = 1
+  }
+
+}

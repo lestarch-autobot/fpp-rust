@@ -28,6 +28,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import supplemental
+
 ROOT = Path(__file__).resolve().parent.parent
 RUST = Path(os.environ.get("FPP_RUST_BIN", ROOT / "target" / "release")) / "fpp-from-xml"
 SCALA = Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target" / "reference" / "bin")) / "fpp-from-xml"
@@ -83,7 +85,7 @@ def document(rng):
 def run(tool, directory):
     env = {key: value for key, value in os.environ.items() if key != "JDK_JAVA_OPTIONS"}
     done = subprocess.run([tool, "a.xml"], cwd=directory, capture_output=True, env=env, check=False)
-    return done.returncode, done.stdout, done.stderr.split(b"\n\tat ")[0]
+    return done.returncode, done.stdout, done.stderr
 
 
 def compare(case):
@@ -93,11 +95,12 @@ def compare(case):
     directory.mkdir(parents=True)
     (directory / "a.xml").write_bytes(data)
     rust, scala = run(RUST, directory), run(SCALA, directory)
-    trace = b'Exception in thread "main" '
-    if scala[2].startswith(trace):
+    message = supplemental.jvm_trace_message(scala[2])
+    if message is not None:
         # The decision on JVM stack traces: the message is reported as an error
-        message = scala[2].split(b"\n")[0][len(trace):]
-        if rust[:2] == scala[:2] and rust[2].endswith(b"error: " + message + b"\n"):
+        file = os.fsencode(directory.resolve() / "a.xml")
+        reported = supplemental.reported_exception(b"fpp-from-xml", [file], message)
+        if rust[:2] == scala[:2] and rust[2] in reported:
             return None
     if rust == scala:
         return None

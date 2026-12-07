@@ -1,3 +1,26 @@
+// This file is derived from Apache Xerces-J as distributed with the JDK
+// (package com.sun.org.apache.xerces.internal of the module java.xml).
+//
+// Copyright (c) The Apache Software Foundation.
+// Copyright (c) Oracle and/or its affiliates. All rights reserved.
+//
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed with this
+// work for additional information regarding copyright ownership. The ASF
+// licenses this file to You under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance with the
+// License. You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+// WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+// License for the specific language governing permissions and limitations
+// under the License.
+//
+// Modifications: ported from Java to Rust by the fpp-rust contributors.
+
 //! An XML reader that accepts and rejects documents as the parser behind
 //! `scala.xml.XML.loadFile` does: the Xerces of the JDK, not namespace aware,
 //! with document type declarations disallowed.
@@ -9,6 +32,8 @@
 use super::chars;
 use super::entity::{Scan, Scanner, Stop, grouped, text};
 use super::node::{Attribute, Elem, Namespace, Node, split_name};
+
+mod tags;
 
 /// Why a document could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -286,7 +311,7 @@ impl<'a> Document<'a> {
             if self.scanner.skip_char(b'?')? {
                 self.processing_instruction()?;
             } else if self.scanner.skip_char(b'!')? {
-                if !self.scanner.skip_string("--")? {
+                if !self.scanner.skip_trailing_comment_start()? {
                     return self.scanner.fail(COMMENT_START);
                 }
                 self.comment()?;
@@ -499,279 +524,6 @@ impl<'a> Document<'a> {
         Ok(())
     }
 
-    /// `scanStartElement`: scan a start tag, at its name. Returns whether
-    /// the element is empty (`/>`).
-    fn start_element_tag(&mut self) -> Scan<bool> {
-        let name = self.scanner.scan_name()?.unwrap_or_default();
-        let depth = self.open.len() + 1;
-        if depth > MAX_ELEMENT_DEPTH {
-            return self.scanner.fail(format!("JAXP00010006: The element \"{name}\" has a depth of \"{depth}\" that exceeds the limit \"{MAX_ELEMENT_DEPTH}\" set by \"jdk.xml.maxElementDepth\"."));
-        }
-        let (prefix, label) = split_name(&name);
-        let mut elem = Elem {
-            prefix,
-            label,
-            ..Elem::default()
-        };
-        let mut names: Vec<String> = Vec::new();
-        let mut empty = false;
-        while !self.seek_close_of_start_tag(&name, &mut empty)? {
-            let (attribute, value) = self.attribute(&name)?;
-            if names.contains(&attribute) {
-                return self.scanner.fail(format!(
-                    "Attribute \"{attribute}\" was already specified for element \"{name}\"."
-                ));
-            }
-            let (prefix, key) = split_name(&attribute);
-            if attribute == "xmlns" {
-                elem.namespaces.push(Namespace {
-                    prefix: None,
-                    uri: value,
-                });
-            } else if prefix.as_deref() == Some("xmlns") {
-                elem.namespaces.push(Namespace {
-                    prefix: Some(key),
-                    uri: value,
-                });
-            } else {
-                elem.attributes.push(Attribute { prefix, key, value });
-            }
-            names.push(attribute);
-            if names.len() > MAX_ATTRIBUTES {
-                return self.scanner.fail(format!("JAXP00010002:  Element \"{name}\" has more than \"{MAX_ATTRIBUTES}\" attributes, \"{MAX_ATTRIBUTES}\" is the limit set by \"jdk.xml.elementAttributeLimit\"."));
-            }
-        }
-        self.start_element(name, elem);
-        if empty {
-            self.scanner.markup_depth -= 1;
-        }
-        Ok(empty)
-    }
-
-    /// `seekCloseOfStartTag`: returns whether the start tag ends here.
-    fn seek_close_of_start_tag(&mut self, name: &str, empty: &mut bool) -> Scan<bool> {
-        let unterminated = || {
-            format!(
-                "Element type \"{name}\" must be followed by either attribute specifications, \">\" or \"/>\"."
-            )
-        };
-        let saw_space = self.scanner.skip_spaces()?;
-        let c = self.scanner.peek_char()?;
-        if c == unit('>') {
-            self.scanner.scan_char()?;
-            return Ok(true);
-        }
-        if c == unit('/') {
-            self.scanner.scan_char()?;
-            if !self.scanner.skip_char(b'>')? {
-                return self.scanner.fail(unterminated());
-            }
-            *empty = true;
-            return Ok(true);
-        }
-        if !self.is_name_start(c) || !saw_space {
-            return self.scanner.fail(unterminated());
-        }
-        Ok(false)
-    }
-
-    /// `scanAttribute`: scan `name = "value"` in the start tag of `elem`.
-    fn attribute(&mut self, elem: &str) -> Scan<(String, String)> {
-        let attribute = self.scanner.scan_name()?.unwrap_or_default();
-        self.scanner.skip_spaces()?;
-        if !self.scanner.skip_char(b'=')? {
-            return self.scanner.fail(format!("Attribute name \"{attribute}\" associated with an element type \"{elem}\" must be followed by the ' = ' character."));
-        }
-        self.scanner.skip_spaces()?;
-        let value = self.attribute_value(elem, &attribute)?;
-        Ok((attribute, value))
-    }
-
-    /// `normalizeWhitespace`, called if the entity scanner has recorded the
-    /// place of a tab or line end: make spaces of them in the literal just
-    /// scanned. The scanner of XML 1.0 records the places anew for every
-    /// literal. The one of XML 1.1 records only the line ends that start a
-    /// literal and never forgets them, and its `normalizeWhitespace` looks
-    /// at the literal instead: tabs stay until the first such line end of
-    /// the document, and become spaces after it.
-    fn normalize_white_space(&mut self) {
-        let (start, length) = self.scanner.content;
-        let end = start + length;
-        if self.scanner.xml11 {
-            if !self.scanner.white_space.is_empty() {
-                for c in &mut self.scanner.ch[start..end] {
-                    if chars::is_space(*c) {
-                        *c = unit(' ');
-                    }
-                }
-            }
-            return;
-        }
-        for index in 0..self.scanner.white_space.len() {
-            let place = self.scanner.white_space[index];
-            if place < end {
-                self.scanner.ch[place] = unit(' ');
-            }
-        }
-    }
-
-    /// `scanAttributeValue`: scan a quoted attribute value.
-    fn attribute_value(&mut self, elem: &str, attribute: &str) -> Scan<String> {
-        let quote = self.scanner.peek_char()?;
-        if quote != unit('\'') && quote != unit('"') {
-            return self.scanner.fail(format!("Open quote is expected for attribute \"{attribute}\" associated with an  element type  \"{elem}\"."));
-        }
-        self.scanner.scan_char()?;
-        let mut c = self.scanner.scan_literal(quote)?;
-        self.normalize_white_space();
-        let mut value = self.scanner.content().to_vec();
-        while c != Some(quote) {
-            match c {
-                Some(c) if c == unit('&') => {
-                    self.scanner.skip_char(b'&')?;
-                    if self.scanner.skip_char(b'#')? {
-                        self.character_reference(&mut value)?;
-                    } else {
-                        value.push(unit(self.entity_reference(true)?));
-                    }
-                }
-                Some(c) if c == unit('<') => {
-                    return self.scanner.fail(format!("The value of attribute \"{attribute}\" associated with an element type \"{elem}\" must not contain the '<' character."));
-                }
-                Some(c) if c == unit('%') || c == unit(']') => {
-                    self.scanner.scan_char()?;
-                    value.push(c);
-                }
-                Some(c) if chars::is_high_surrogate(c) => self.surrogates(&mut value)?,
-                Some(c) if self.is_invalid_literal(c) => {
-                    return self.scanner.fail(format!(
-                        "An invalid XML character (Unicode: 0x{c:x}) was found in the value of attribute \"{attribute}\" and element is \"{elem}\"."
-                    ));
-                }
-                _ => {}
-            }
-            c = self.scanner.scan_literal(quote)?;
-            self.normalize_white_space();
-            value.extend_from_slice(self.scanner.content());
-        }
-        if self.scanner.scan_char()? != quote {
-            return self.scanner.fail(format!("Close quote is expected for attribute \"{attribute}\" associated with an element type \"{elem}\"."));
-        }
-        Ok(text(&value))
-    }
-
-    /// Scan a reference to an entity, after its `&`, and return the
-    /// character it names (`scanEntityReference`, and the same in
-    /// `scanAttributeValue`).
-    fn entity_reference(&mut self, in_attribute: bool) -> Scan<char> {
-        let Some(name) = self.scanner.scan_name()? else {
-            return self
-                .scanner
-                .fail("The entity name must immediately follow the '&' in the entity reference.");
-        };
-        if !self.scanner.skip_char(b';')? {
-            return self.scanner.fail(format!(
-                "The reference to entity \"{name}\" must end with the ';' delimiter."
-            ));
-        }
-        let c = match name.as_str() {
-            "amp" => '&',
-            "lt" => '<',
-            "gt" => '>',
-            "quot" => '"',
-            "apos" => '\'',
-            _ => {
-                return self.scanner.fail(format!(
-                    "The entity \"{name}\" was referenced, but not declared."
-                ));
-            }
-        };
-        // the JDK counts `&gt;` and `&quot;` in an attribute value twice, and
-        // checks the limit each time
-        let twice = in_attribute && matches!(c, '>' | '"');
-        let counted = self.entity_references + 1 + usize::from(twice);
-        self.entity_references = counted.min(MAX_ENTITY_REFERENCES + 1);
-        if self.entity_references > MAX_ENTITY_REFERENCES {
-            return self.scanner.fail(format!(
-                "JAXP00010003: The length of entity \"[xml]\" is \"{}\" that exceeds the \"{}\" limit set by \"jdk.xml.maxGeneralEntitySizeLimit\".",
-                grouped(self.entity_references),
-                grouped(MAX_ENTITY_REFERENCES)
-            ));
-        }
-        Ok(c)
-    }
-
-    /// `scanCharReferenceValue`: scan a character reference, after its
-    /// `&#`, and append its character to `buffer`.
-    fn character_reference(&mut self, buffer: &mut Vec<u16>) -> Scan<()> {
-        let hex = self.scanner.skip_char(b'x')?;
-        let radix = if hex { 16 } else { 10 };
-        let mut digits = String::new();
-        loop {
-            let c = self.scanner.peek_char()?;
-            match char::from_u32(u32::from(c)).filter(|c| c.is_ascii() && c.is_digit(radix)) {
-                Some(digit) => {
-                    self.scanner.scan_char()?;
-                    digits.push(digit);
-                }
-                None => break,
-            }
-        }
-        if digits.is_empty() {
-            return self.scanner.fail(if hex {
-                "A hexadecimal representation must immediately follow the \"&#x\" in a character reference."
-            } else {
-                "A decimal representation must immediately follow the \"&#\" in a character reference."
-            });
-        }
-        if !self.scanner.skip_char(b';')? {
-            return self
-                .scanner
-                .fail("The character reference must end with the ';' delimiter.");
-        }
-        let valid = |code: u32| match u16::try_from(code) {
-            Ok(c) if self.scanner.xml11 => chars::is_valid_11(c),
-            Ok(c) => chars::is_valid(c),
-            Err(_) => code <= 0x10FFFF,
-        };
-        // Java parses the digits as an `int`
-        let c = i32::from_str_radix(&digits, radix)
-            .ok()
-            .and_then(|code| u32::try_from(code).ok())
-            .filter(|&code| valid(code))
-            .and_then(char::from_u32);
-        let Some(c) = c else {
-            let x = if hex { "x" } else { "" };
-            return self.scanner.fail(format!(
-                "Character reference \"&#{x}{digits}\" is an invalid XML character."
-            ));
-        };
-        buffer.extend_from_slice(c.encode_utf16(&mut [0; 2]));
-        Ok(())
-    }
-
-    /// `scanEndElement`: scan the end tag of the innermost element, after
-    /// its `</`. Returns the markup depth after it.
-    fn end_element_tag(&mut self) -> Scan<i32> {
-        let name = self
-            .open
-            .last()
-            .map(|(name, _)| name.clone())
-            .unwrap_or_default();
-        if !self.scanner.skip_string(&name)? {
-            return self.scanner.fail(format!("The element type \"{name}\" must be terminated by the matching end-tag \"</{name}>\"."));
-        }
-        self.scanner.skip_spaces()?;
-        if !self.scanner.skip_char(b'>')? {
-            return self.scanner.fail(format!(
-                "The end-tag for element type \"{name}\" must end with a '>' delimiter."
-            ));
-        }
-        self.scanner.markup_depth -= 2;
-        self.end_element()?;
-        Ok(self.scanner.markup_depth)
-    }
-
     /// Scan text up to `delimiter` (`scanData` and the loop around it):
     /// `place` names the construct in the message for an invalid character.
     fn delimited(&mut self, delimiter: &str, place: &str, buffer: &mut Vec<u16>) -> Scan<()> {
@@ -838,199 +590,5 @@ impl<'a> Document<'a> {
     }
 }
 
-/// The expected values are the ones that the reference prints.
 #[cfg(test)]
-mod tests {
-    use super::super::entity::MAX_NAME_LENGTH;
-    use super::*;
-
-    /// The location and message of the error for `bytes`.
-    fn error(bytes: &[u8]) -> String {
-        let exception = read(bytes).unwrap_err().exception("a.xml");
-        let (_, location) = exception.split_once("a.xml; ").unwrap();
-        location.to_string()
-    }
-
-    fn utf16(text: &str, big_endian: bool) -> Vec<u8> {
-        let bytes = |unit: u16| {
-            if big_endian {
-                unit.to_be_bytes()
-            } else {
-                unit.to_le_bytes()
-            }
-        };
-        std::iter::once(0xFEFF)
-            .chain(text.encode_utf16())
-            .flat_map(bytes)
-            .collect()
-    }
-
-    #[test]
-    fn malformed_input_in_delimited_text() {
-        let cases: [(&[u8], i32); 8] = [
-            (b"<a><!--xy\xff--></a>", 10),
-            (b"<a><!--x\xff--></a>", 8),
-            (b"<a><?p xy\xff?></a>", 10),
-            (b"<!--xy\xff--><a/>", 7),
-            (b"<a><![CDATA[xy\xff]]></a>", 13),
-            (b"<a><![CDATA[xy]\xff]]></a>", 15),
-            (b"<a><![CDATA[xyz\n\nab\xff]]></a>", 3),
-            (b"<!--\na\xffcd\n-->\n<a/>", 1),
-        ];
-        for (bytes, column) in cases {
-            let expected = format!("columnNumber: {column}; Invalid byte 1 of 1-byte");
-            assert!(error(bytes).contains(&expected), "{}", error(bytes));
-        }
-    }
-
-    #[test]
-    fn carriage_returns_and_the_first_characters_read() {
-        let content = [b"<enum name=\"E\">".as_slice(), &[b'\r'; 17], b"&bogus;"].concat();
-        assert!(error(&content).starts_with("lineNumber: 18; columnNumber: 7; The entity"));
-        let value = b"<enum name=\"E\"><item name=\"A\" comment=\"\r<\"/></enum>";
-        assert!(error(value).starts_with("lineNumber: 2; columnNumber: 0; The value"));
-    }
-
-    #[test]
-    fn a_name_that_fills_the_buffer() {
-        let document = [b"<enum name=\"E\"><".as_slice(), &[b'a'; 9000]].concat();
-        assert!(error(&document).starts_with(
-            "lineNumber: 1; columnNumber: 17; JAXP00010005: The length of entity \"[xml]\" is \"8,192\""
-        ));
-    }
-
-    #[test]
-    fn references_in_attribute_values_count_twice() {
-        let document = |count: usize| format!("<a b=\"{}\"/>", "&gt;".repeat(count)).into_bytes();
-        assert!(read(&document(50_000)).is_ok());
-        assert!(error(&document(50_001)).contains("is \"100,001\" that exceeds"));
-    }
-
-    #[test]
-    fn ebcdic_is_detected() {
-        // `<?xml version="1.0" encoding="IBM037"?><a/>` in IBM037
-        let bytes = b"\x4C\x6F\xA7\x94\x93\x40\xA5\x85\x99\xA2\x89\x96\x95\x7E\x7F\xF1\x4B\xF0\x7F\x40\x85\x95\x83\x96\x84\x89\x95\x87\x7E\x7F\xC9\xC2\xD4\xF0\xF3\xF7\x7F\x6F\x6E\x4C\x81\x61\x6E";
-        assert_eq!(read(bytes).unwrap().label, "a");
-    }
-
-    #[test]
-    fn lone_carriage_returns_shift_the_column() {
-        let cases: [(&[u8], &str); 5] = [
-            (
-                b"<enum name=\"E\">\r<item name=\"A\"/>\r\r  <item name=\"B\" </enum>",
-                "lineNumber: 4; columnNumber: 16; Element type \"item\"",
-            ),
-            (
-                b"<enum>\r\r\r\r\r<a b</enum>",
-                "lineNumber: 6; columnNumber: 0; Attribute name \"b\"",
-            ),
-            (
-                b"<enum>\r\r\r\r\r\r<a b</enum>",
-                "lineNumber: 7; Attribute name \"b\"",
-            ),
-            (
-                b"<enum>\r\r\r\r\r\r\r<a b</enum>",
-                "lineNumber: 8; columnNumber: -2; Attribute name \"b\"",
-            ),
-            (
-                b"<enum>\r\n\n<a b</enum>",
-                "lineNumber: 3; columnNumber: 5; Attribute name \"b\"",
-            ),
-        ];
-        for (document, expected) in cases {
-            let error = error(document);
-            assert!(error.starts_with(expected), "{error}");
-        }
-    }
-
-    #[test]
-    fn entity_references_are_limited() {
-        let document = |references: &str| {
-            format!("<enum name=\"E\"><comment>{references}</comment></enum>").into_bytes()
-        };
-        assert!(read(&document(&"&amp;".repeat(MAX_ENTITY_REFERENCES))).is_ok());
-        let character_references = "&amp;".repeat(MAX_ENTITY_REFERENCES) + "&#65;";
-        assert!(read(&document(&character_references)).is_ok());
-        assert_eq!(
-            error(&document(&"&amp;".repeat(MAX_ENTITY_REFERENCES + 1))),
-            "lineNumber: 1; columnNumber: 500030; JAXP00010003: The length of entity \"[xml]\" \
-             is \"100,001\" that exceeds the \"100,000\" limit set by \
-             \"jdk.xml.maxGeneralEntitySizeLimit\"."
-        );
-        let attribute = format!(
-            "<enum c=\"{}\">&gt;</enum>",
-            "&lt;".repeat(MAX_ENTITY_REFERENCES)
-        );
-        assert!(error(attribute.as_bytes()).contains("JAXP00010003"));
-    }
-
-    #[test]
-    fn jdk_limits() {
-        let nested = "<a>".repeat(MAX_ELEMENT_DEPTH + 1);
-        assert!(error(nested.as_bytes()).contains("JAXP00010006"));
-        let name = format!("<{}/>", "a".repeat(MAX_NAME_LENGTH + 1));
-        assert!(error(name.as_bytes()).contains("JAXP00010005"));
-        let attributes: String = (0..=MAX_ATTRIBUTES)
-            .map(|i| format!(" a{i}=\"\""))
-            .collect();
-        assert!(error(format!("<a{attributes}/>").as_bytes()).contains("JAXP00010002"));
-    }
-
-    #[test]
-    fn cdata_sections_alone_in_an_element_get_spaces() {
-        let cases = [
-            (
-                "<enum><![CDATA[a]]><![CDATA[b]]></enum>",
-                "<enum><![CDATA[a]]> <![CDATA[b]]></enum>",
-            ),
-            (
-                "<enum><![CDATA[a]]><![CDATA[]]><![CDATA[b]]></enum>",
-                "<enum><![CDATA[a]]> <![CDATA[b]]></enum>",
-            ),
-            (
-                "<enum><![CDATA[]]]]><![CDATA[>]]></enum>",
-                "<enum><![CDATA[]]]]> <![CDATA[>]]></enum>",
-            ),
-            (
-                "<enum><![CDATA[a]]><![CDATA[]]>x<![CDATA[b]]></enum>",
-                "<enum><![CDATA[a]]>x<![CDATA[b]]></enum>",
-            ),
-            (
-                "<enum><![CDATA[a]]><![CDATA[b]]>x</enum>",
-                "<enum><![CDATA[a]]><![CDATA[b]]>x</enum>",
-            ),
-            (
-                "<enum><![CDATA[a]]><!--c--><![CDATA[b]]></enum>",
-                "<enum><![CDATA[a]]><!--c--><![CDATA[b]]></enum>",
-            ),
-            ("<enum>x<![CDATA[]]>y</enum>", "<enum>xy</enum>"),
-        ];
-        for (document, expected) in cases {
-            let elem = read(document.as_bytes()).unwrap();
-            assert_eq!(Node::Elem(elem).to_string(), expected);
-        }
-    }
-
-    #[test]
-    fn utf16_byte_order_mark_and_declaration() {
-        let declared = |encoding: &str| {
-            format!("<?xml version=\"1.0\" encoding=\"{encoding}\"?><enum name=\"E\"/>")
-        };
-        assert!(read(&utf16(&declared("UTF-16"), false)).is_ok());
-        assert_eq!(
-            error(&utf16(&declared("UTF-8"), false)),
-            "lineNumber: 1; columnNumber: 40; The markup in the document preceding the root \
-             element must be well-formed."
-        );
-        assert_eq!(
-            error(&utf16(&declared("ISO-8859-1"), true)),
-            "lineNumber: 1; columnNumber: 44; Content is not allowed in prolog."
-        );
-        let mut odd = utf16("<enum name=\"E\"/>", false);
-        odd.push(b'\n');
-        assert_eq!(
-            error(&odd),
-            "lineNumber: 1; columnNumber: 16; Expected byte 2 of 2-byte UTF-8 sequence."
-        );
-    }
-}
+mod tests;
