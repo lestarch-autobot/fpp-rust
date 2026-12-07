@@ -394,6 +394,26 @@ impl GlobalState {
                 }
 
                 // Check if this file is currently part of the compiler context
+                // The files of the analysis are known after the next analysis
+                // only. A unit that was added since then (an open document
+                // that changed again before the analysis ran) is processed
+                // again, not added a second time with its old text.
+                let pending: Vec<SourceFile> = match self.files.contains_key(uri.as_str()) {
+                    true => Vec::new(),
+                    false => {
+                        let is_unit = |file: &&SourceFile| file.uri() == uri.as_str();
+                        let units = self.cache.keys();
+                        fpp_core::run(&mut self.context, || {
+                            units.filter(is_unit).copied().collect()
+                        })
+                    }
+                };
+                if !pending.is_empty() {
+                    for file in pending {
+                        self.task(Task::Reprocess(file));
+                    }
+                    return;
+                }
                 match self.files.get(uri.as_str()) {
                     // A document that the project does not name (it is not in
                     // the locs file, or it is new) is analyzed with the project
@@ -546,8 +566,12 @@ impl GlobalState {
                     // half-typed code breaks such an invariant, the analysis
                     // stops there: the server keeps what was analyzed and the
                     // diagnostics reported so far.
+                    let enabled = self.analysis_enabled;
                     let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        if fpp_analysis::resolve_templates(&mut analysis, &mut asts).is_continue() {
+                        if enabled
+                            && fpp_analysis::resolve_templates(&mut analysis, &mut asts)
+                                .is_continue()
+                        {
                             let _ =
                                 fpp_analysis::check_semantics(&mut analysis, asts.iter().collect());
                         }

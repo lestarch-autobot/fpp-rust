@@ -9,8 +9,8 @@ pub struct Input {
 
 /// Must be called outside the `fpp_core::run` scope.
 pub fn read_one(path: &Path) -> Result<Input, String> {
-    let content = std::fs::read_to_string(path)
-        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let content =
+        fpp_fs::read_text(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     Ok(Input {
         uri: path.to_string_lossy().into_owned(),
         content,
@@ -28,8 +28,8 @@ pub fn read(paths: &[PathBuf]) -> Result<Vec<Input>, String> {
             continue;
         }
         seen.push(path);
-        let content = std::fs::read_to_string(path)
-            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let content =
+            fpp_fs::read_text(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
         inputs.push(Input {
             uri: path.to_string_lossy().into_owned(),
             content,
@@ -48,7 +48,7 @@ pub fn read(paths: &[PathBuf]) -> Result<Vec<Input>, String> {
 /// Must be called inside a `fpp_core::run` scope. Diagnostics for syntax errors
 /// and unreadable includes are emitted through the context.
 pub fn parse(inputs: Vec<Input>) -> Vec<TransUnit> {
-    let resolver = fpp_parser::ResolveIncludes::new(fpp_fs::FsReader {});
+    let resolver = fpp_parser::ResolveIncludes::new(fpp_fs::BoundedReader {});
     inputs
         .into_iter()
         .map(|input| {

@@ -131,3 +131,56 @@ impl Request for DiagramElements {
     type Result = Vec<DiagramElement>;
     const METHOD: &'static str = "fpp/diagramElements";
 }
+
+/// The supervisor asks the server whether its main loop is alive. The answer
+/// does not wait for the analysis.
+pub enum SupervisorSync {}
+
+impl Request for SupervisorSync {
+    type Params = ();
+    type Result = ();
+    const METHOD: &'static str = "$/fpp/sync";
+}
+
+/// The supervisor switches the semantic analysis back on.
+pub enum SetAnalysis {}
+
+#[derive(Debug, PartialEq, Deserialize, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SetAnalysisParams {
+    pub enabled: bool,
+}
+
+impl Notification for SetAnalysis {
+    type Params = SetAnalysisParams;
+    const METHOD: &'static str = "$/fpp/analysis";
+}
+
+/// A fault for the tests of the supervisor; served with `--fault-injection`
+/// only.
+pub enum Fault {}
+
+#[derive(Debug, PartialEq, Eq, Deserialize, Serialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub enum FaultKind {
+    /// Never answer
+    Hang,
+    /// Allocate memory without end
+    Grow,
+    /// Panic in the handler
+    Panic,
+    /// End the process
+    Exit,
+}
+
+#[derive(Debug, PartialEq, Deserialize, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct FaultParams {
+    pub kind: FaultKind,
+}
+
+impl Request for Fault {
+    type Params = FaultParams;
+    type Result = ();
+    const METHOD: &'static str = "$/fpp/fault";
+}

@@ -7,7 +7,7 @@ use crate::{BytePos, Diagnostic, DiagnosticMessageKind, Level, Node, Position};
 use line_index::{LineCol, LineIndex};
 use rustc_hash::FxHashSet;
 use std::ops::{Deref, Range};
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 #[derive(Clone, Debug)]
 pub struct SpanData {
@@ -68,6 +68,10 @@ pub struct SourceFileData {
     pub content: String,
     pub lines: LineIndex,
     pub parent: Option<SourceFile>,
+    /// The excerpt of the last snippet and the bytes it covers. Diagnostics on
+    /// the same lines share one copy: a file of one long line with an error
+    /// per token otherwise holds its text once per error.
+    excerpt: Mutex<Option<(Range<usize>, Arc<str>)>>,
 }
 
 impl SourceFileData {
@@ -85,6 +89,7 @@ impl SourceFileData {
             content,
             lines,
             parent,
+            excerpt: Mutex::new(None),
         }
     }
 
@@ -115,6 +120,19 @@ impl SourceFileData {
             line: pos.line,
             column,
             uri: self.uri.clone(),
+        }
+    }
+
+    /// The text of `range`, shared with the last excerpt if that was the same
+    fn excerpt(&self, range: Range<usize>) -> Arc<str> {
+        let mut last = self.excerpt.lock().unwrap_or_else(|held| held.into_inner());
+        match &*last {
+            Some((covered, text)) if *covered == range => text.clone(),
+            _ => {
+                let text: Arc<str> = self.content[range.clone()].into();
+                *last = Some((range, text.clone()));
+                text
+            }
         }
     }
 
@@ -196,7 +214,7 @@ impl SourceFileData {
             end: span.start + span.length - first,
             line_offset: first_line_i as usize,
             uri: self.uri.clone(),
-            file_content: self.content[full_range.start().into()..full_range.end().into()].into(),
+            file_content: self.excerpt(full_range.start().into()..full_range.end().into()),
             include_spans,
             expand_spans,
             includes_expands,
@@ -254,7 +272,9 @@ pub struct DiagnosticDataSnippet {
     pub end: BytePos,
     pub line_offset: usize,
     pub uri: String,
-    pub file_content: String,
+    /// The whole lines the span is on; shared between snippets of the same
+    /// lines
+    pub file_content: Arc<str>,
     pub include_spans: Vec<DiagnosticDataIncludeLocation>,
     /// The chain of template expansion specifiers that copied this span here
     pub expand_spans: Vec<DiagnosticDataIncludeLocation>,

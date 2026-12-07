@@ -4,8 +4,8 @@ pub mod doc;
 mod formatter;
 mod include;
 
+use std::io;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
 pub use fpp_lsp_parser::SyntaxError;
 use fpp_lsp_parser::{TopEntryPoint, parse};
@@ -182,7 +182,7 @@ pub(crate) fn restore_line_endings(original: &str, formatted: String) -> String 
 /// This reads the file, formats it, and returns the result without
 /// modifying the original file.
 pub fn format_file(path: &Path, entry: TopEntryPoint) -> Result<String, FormatError> {
-    let text = fs::read_to_string(path)?;
+    let text = fpp_fs::read_text(path)?;
     format_text(&text, entry, FormatOptions::default()).map_err(|error| error.in_file(path))
 }
 
@@ -670,7 +670,7 @@ module Outer {
 
         for fixture_name in fixtures {
             let fixture_path = format!("tests/{}", fixture_name);
-            let input = match fs::read_to_string(&fixture_path) {
+            let input = match std::fs::read_to_string(&fixture_path) {
                 Ok(content) => content,
                 Err(_) => {
                     // Fixture might not exist yet, skip

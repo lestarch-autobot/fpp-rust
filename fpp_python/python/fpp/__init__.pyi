@@ -2479,7 +2479,7 @@ class RationalFormatKind:
         The same string as `name` (`enum.StrEnum`).
         """
 
-def analyze(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = None, *, source: typing.Optional[builtins.str] = None, uri: builtins.str = '<string>', imports: typing.Optional[builtins.str | builtins.list[builtins.str]] = None) -> Model:
+def analyze(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = None, *, source: typing.Optional[builtins.str] = None, uri: builtins.str = '<string>', imports: typing.Optional[builtins.str | builtins.list[builtins.str]] = None, timeout: typing.Optional[builtins.float] = None) -> Model:
     r"""
     Parse and semantically analyze FPP sources, returning a `Model`.
 
@@ -2496,10 +2496,18 @@ def analyze(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] =
     so each `SpecTemplateExpand` in it carries the expanded template body in its
     `members`.
 
+    As for `parse`, a file or `source` larger than 16 MiB, or a path that is not a regular file,
+    is refused. The call can be interrupted (Ctrl-C), and with `timeout`
+    (seconds) it raises `TimeoutError` when the compiler is not done by then;
+    either way the compiler thread, which cannot be stopped, finishes in the
+    background. Memory is not bounded: for untrusted input ask
+    `fpp.isolated.diagnostics` first, which runs the call in a child process
+    with a memory and a time limit.
+
     Raises `OSError` if a path cannot be read, `ValueError` if no source is given.
     """
 
-def parse(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = None, *, source: typing.Optional[builtins.str] = None, uri: builtins.str = '<string>') -> SyntaxTree:
+def parse(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = None, *, source: typing.Optional[builtins.str] = None, uri: builtins.str = '<string>', timeout: typing.Optional[builtins.float] = None) -> SyntaxTree:
     r"""
     Parse FPP sources into a syntax tree, without semantic analysis.
 
@@ -2516,6 +2524,14 @@ def parse(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = N
 
     There is no `imports=` here, unlike `analyze`: nothing at this depth reads
     another translation unit, so every unit `parse` returns is a source.
+
+    A file or `source` larger than 16 MiB, or a path that is not a regular file,
+    is refused. The call can be interrupted (Ctrl-C), and with `timeout`
+    (seconds) it raises `TimeoutError` when the compiler is not done by then;
+    either way the compiler thread, which cannot be stopped, finishes in the
+    background. Memory is not bounded: for untrusted input ask
+    `fpp.isolated.diagnostics` first, which runs the call in a child process
+    with a memory and a time limit.
 
     Raises `OSError` if a path cannot be read, `ValueError` if no input is given.
     """

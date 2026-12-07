@@ -229,6 +229,12 @@ pub fn handle_code_action(
     state: &GlobalState,
     request: CodeActionParams,
 ) -> Result<Option<CodeActionResponse>> {
+    let lines = state.vfs.get_lines(request.text_document.uri.as_str())?;
+    crate::lsp::utils::text_range(
+        &lines,
+        state.capabilities.negotiated_encoding(),
+        request.range,
+    )?;
     let actions: Vec<CodeActionOrCommand> = omit_uncovered_channels_action(state, &request)
         .map(CodeActionOrCommand::CodeAction)
         .into_iter()
@@ -278,6 +284,8 @@ pub fn handle_range_formatting(
     // For initial implementation, format the entire document
     // Future optimization: extract and format only the specified range
     let lines = state.vfs.get_lines(request.text_document.uri.as_str())?;
+    let encoding = state.capabilities.negotiated_encoding();
+    crate::lsp::utils::text_range(&lines, encoding, request.range)?;
     let (original, _, parse) = parse_text_document(state, &request.text_document.uri)?;
 
     if !parse.errors().is_empty() {

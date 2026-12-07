@@ -1,7 +1,7 @@
 use crate::dispatcher::NotificationDispatcher;
 use crate::global_state::GlobalState;
 use crate::handlers;
-use crate::lsp_ext::DumpSyntaxTree;
+use crate::lsp_ext::{DumpSyntaxTree, SetAnalysis};
 use lsp_server::Notification;
 
 impl GlobalState {
@@ -21,6 +21,11 @@ impl GlobalState {
             .on::<lsp_notification::DidCloseTextDocument>(handlers::handle_did_close_text_document)
             .on::<lsp_notification::Exit>(handlers::handle_exit)
             .on::<lsp_notification::DidChangeWatchedFiles>(handlers::handle_did_change_watched_file)
+            .on::<SetAnalysis>(|state, params| {
+                state.analysis_enabled = params.enabled;
+                state.analysis_dirty = true;
+                Ok(())
+            })
             .on::<DumpSyntaxTree>(handlers::handle_dump_syntax_tree)
             .finish();
     }

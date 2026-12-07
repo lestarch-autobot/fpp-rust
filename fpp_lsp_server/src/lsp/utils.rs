@@ -1,6 +1,6 @@
 use std::{mem, ops::Range};
 
-use fpp_core::{LineCol, LineIndex, TextSize, WideLineCol};
+use fpp_core::{LineCol, LineIndex, TextRange, TextSize, WideLineCol};
 use lsp_types::{SemanticToken, SemanticTokensEdit};
 
 use crate::lsp::capabilities::PositionEncoding;
@@ -98,6 +98,29 @@ pub(crate) fn range(
         position(line_index, enc, start),
         position(line_index, enc, end),
     )
+}
+
+/// The byte range of a `range` that a request names. A position past the end
+/// of the text is the end of the text (the client may be ahead of the server).
+/// A range whose start is after its end is the fault of the client: the
+/// request is answered with "invalid parameters". Every range a request
+/// carries goes through here.
+pub(crate) fn text_range(
+    line_index: &LineIndex,
+    enc: PositionEncoding,
+    range: lsp_types::Range,
+) -> anyhow::Result<TextRange> {
+    let at = |position| offset(line_index, enc, position).unwrap_or_else(|_| line_index.len());
+    let (start, end) = (at(range.start), at(range.end));
+    if start > end {
+        return Err(anyhow::Error::new(crate::dispatcher::InvalidParams(
+            format!(
+                "invalid range {}:{} to {}:{}: the start is after the end",
+                range.start.line, range.start.character, range.end.line, range.end.character
+            ),
+        )));
+    }
+    Ok(TextRange::new(start, end))
 }
 
 /// The byte range of `range` in `text`, for an edit. Unlike a request, an edit

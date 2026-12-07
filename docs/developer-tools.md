@@ -55,6 +55,41 @@ fpp-diagram --locs locs.fpp --kind state-machine --format mermaid --name M.Sm sm
 Topologies, components and connection groups are written as a sprotty model
 (JSON); state machines as sprotty or Mermaid (`--mode uml` or `flattened`).
 
+### Action labels of a flattened state machine
+
+In `--mode flattened` the entry and exit actions are on the edges, in the
+order in which the generated C++ runs them. An edge ends where its target is
+entered; the initial transition of a composite target is the edge
+`[*] --> ...` inside it, with its own actions. So the actions of one signal
+are read along the path, not from one label. For
+
+```fpp
+state machine SM {
+  action a1  action a2  action a3
+  signal s
+  initial do { a1, a2 } enter S
+  state S {
+    entry do { a3 }
+    exit do { a1 }
+    initial do { a2 } enter T
+    state T
+    state U { exit do { a2 } }
+    on s enter S
+  }
+}
+```
+
+| | Generated C++ (`fpp-to-cpp`) | Diagram |
+| --- | --- | --- |
+| start | `initBase`: `a1 a2`, then `enter_S`: `a3` (entry), `a2` (initial transition), `enter_S_T` | `[*] --> S : / a1 a2 a3`, then `[*] --> S_T : / a2` |
+| `s` in `S.U` | `sendSignal_s`, case `S_U`: `a2` (exit of U), `a1` (exit of S), then `enter_S`: `a3`, `a2`, `enter_S_T` | `S --> S : s / a1 a3`, then `[*] --> S_T : / a2` |
+
+`scripts/diagram-smoke.py` (`action_order`) compares the two on every run.
+
+One thing the diagram does not show: `on s enter S` is drawn once, from `S`,
+for every state below it, so the exit actions of the state the machine is in
+below `S` (`a2` of `U` above) are not on that edge.
+
 ## What is tested
 
 The `Developer tools` workflow runs on Linux x86_64, Linux aarch64 and macOS,
@@ -67,4 +102,5 @@ in the workflow):
 | Language server over LSP stdio: diagnostics equal to `fpp-check` (clean model and injected errors), hover, definition, references, completion, formatting equal to `fpp-format` | `python3 scripts/lsp-smoke.py --fprime <fprime>` |
 | Diagrams of every topology, component and state machine | `python3 scripts/diagram-smoke.py --fprime <fprime>` |
 | Python bindings | `cd fpp_python && pytest tests` |
+| No input hangs, exhausts memory or ends the language server or the Python bindings ([contract](lsp-robustness.md)): expensive shapes, special files and injected faults under `ulimit -v` and small limits | `python3 scripts/robustness-soak.py` |
 | VS Code extension in a headless VS Code against the server | `cd editors/code && yarn test && yarn test:e2e` |

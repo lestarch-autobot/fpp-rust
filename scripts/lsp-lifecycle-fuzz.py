@@ -17,6 +17,7 @@ The same seed gives the same sequences.
 
 import argparse
 import importlib.util
+import queue
 import random
 import sys
 import tempfile
@@ -45,6 +46,10 @@ TEXTS = [
     "constant d = b\n", 'include "d.fppi"\n', 'include "gone.fppi"\n', "module M {\n",
     'module M { include "d.fppi" }\n', "constant z = a + b + M.c + M.d\n", "array E = [a] U32\n",
 ]
+
+# Every request of a text document that takes a range
+RANGE_METHODS = ["semanticTokens/range", "rangeFormatting", "codeAction"]
+INVALID_PARAMS = -32602
 
 # The kinds of file event that a client reports to the server
 CREATED, CHANGED, DELETED = 1, 2, 3
@@ -138,6 +143,31 @@ class Session:
         if method == "references":
             at["context"] = {"includeDeclaration": True}
         self.client.request("textDocument/" + method, at)
+        self.ask_range(at["textDocument"])
+
+    def ask_range(self, document):
+        """A request that takes a range gets a result, or for a range that
+        ends before it starts the error "invalid parameters"."""
+        point = lambda: {"line": self.rng.randrange(4), "character": self.rng.randrange(24)}
+        start, end = point(), point()
+        inverted = (start["line"], start["character"]) > (end["line"], end["character"])
+        params = {"textDocument": document, "range": {"start": start, "end": end}}
+        method = self.rng.choice(RANGE_METHODS)
+        if method == "codeAction":
+            params["context"] = {"diagnostics": []}
+        elif method == "rangeFormatting":
+            params["options"] = {"tabSize": 2, "insertSpaces": True}
+        self.events.append(f"{method} {start} to {end}")
+        client = self.client
+        client.next_id += 1
+        client._send({"id": client.next_id, "method": "textDocument/" + method, "params": params})
+        try:
+            response = client.responses.get(timeout=lsp_smoke.TIMEOUT)
+        except queue.Empty:
+            raise Failure(f"no response to {method}") from None
+        code = response.get("error", {}).get("code")
+        if code is not None and not (inverted and code == INVALID_PARAMS):
+            raise Failure(f"{method} failed: {response}")
 
     def finish(self):
         """The server still analyses a new file, then shuts down cleanly."""

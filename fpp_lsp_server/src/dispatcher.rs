@@ -42,7 +42,8 @@ impl RequestDispatcher<'_> {
         let _guard =
             tracing::debug_span!("request", method = ?req.method, "request_id" = ?req.id).entered();
         tracing::debug!(?params);
-        let result = f(self.global_state, params);
+        let global_state = &mut *self.global_state;
+        let result = contained(|| f(global_state, params));
         if let Some(response) = result_to_response::<R>(req.id, result) {
             self.global_state.respond(response);
         }
@@ -64,7 +65,7 @@ impl RequestDispatcher<'_> {
             tracing::debug_span!("request", method = ?req.method, "request_id" = ?req.id).entered();
         tracing::debug!(?params);
 
-        match t(params) {
+        match contained(|| t(params)) {
             Ok(task) => self.global_state.task_reply_to(task, req.id.clone()),
             Err(err) => {
                 if let Some(response) = result_to_response::<R>(req.id, Err(err)) {
@@ -145,7 +146,10 @@ impl RequestDispatcher<'_> {
 /// The result of a read-only handler, or an error if the handler panicked: one
 /// request that hits a defect is answered with an error, and the server and
 /// the documents it holds stay.
-fn contained<T>(handler: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
+/// Runs a handler of a request, of a notification or of a task. A panic in
+/// it is a defect of the server, and it ends there: the client gets an
+/// internal error for a request, and the main loop goes on.
+pub(crate) fn contained<T>(handler: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
     panic::catch_unwind(panic::AssertUnwindSafe(handler)).unwrap_or_else(|_| {
         Err(anyhow::anyhow!(
             "internal error: the request handler panicked"
@@ -233,7 +237,8 @@ impl NotificationDispatcher<'_> {
 
         tracing::debug!(?params);
 
-        if let Err(err) = f(self.global_state, params) {
+        let global_state = &mut *self.global_state;
+        if let Err(err) = contained(|| f(global_state, params)) {
             tracing::error!(handler = %N::METHOD, err = %err, "notification handler failed");
         }
         self

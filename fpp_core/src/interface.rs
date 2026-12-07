@@ -453,6 +453,14 @@ pub(crate) fn with<R>(f: impl FnOnce(&'static dyn CompilerInterface) -> R) -> R 
     TLV.with(|tlv| {
         let ptr = tlv.get();
         assert!(!ptr.is_null());
+        // SAFETY: `ptr` is the address of the `&dyn CompilerInterface` that
+        // `run1` or `run_apart` holds on its stack. `TLV` is a scoped
+        // thread-local: it holds the pointer on this thread only, and only
+        // until the closure of that run returns, so the reference is live
+        // here. The `'static` lifetime is that of the run, not of the
+        // program: what `f` returns must not be kept past the end of the run
+        // (`pub(crate)`: the callers are the accessors of this crate, and
+        // those that return a borrow say so in their documentation).
         f(unsafe { *(ptr as *const &dyn CompilerInterface) })
     })
 }

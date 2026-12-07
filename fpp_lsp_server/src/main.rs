@@ -7,6 +7,7 @@ mod handlers;
 mod lsp_ext;
 mod notification;
 mod request;
+mod supervisor;
 mod transport;
 mod uri;
 mod util;
@@ -64,6 +65,18 @@ struct Args {
     /// (reading `settings.ini` if present) and exit without starting the server.
     #[arg(long)]
     generate_config: bool,
+    /// Run the language server proper on standard input and output, without
+    /// the supervisor that enforces the time and memory limits. The
+    /// supervisor starts its workers this way.
+    #[arg(long, hide = true)]
+    worker: bool,
+    /// (worker) Start with the semantic analysis switched off
+    #[arg(long, hide = true)]
+    no_analysis: bool,
+    /// Accept the request `$/fpp/fault`, with which the tests make the
+    /// worker hang, grow, panic or exit
+    #[arg(long, hide = true)]
+    fault_injection: bool,
 }
 
 fn main() {
@@ -103,13 +116,42 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
         transport::stdio()
     };
 
+    let clean = if arg.worker {
+        serve(connection, !arg.no_analysis, arg.fault_injection)?
+    } else {
+        let options = supervisor::WorkerOptions {
+            log_level: arg.log_level.map(|level| level.to_string()),
+            analysis: true,
+            fault_injection: arg.fault_injection,
+        };
+        let limits = supervisor::Limits::from_environment();
+        let lsp_server::Connection { sender, receiver } = connection;
+        supervisor::Supervisor::new(sender, limits, options).run(receiver)
+    };
+    io_threads.join()?;
+    tracing::info!("shutting down server");
+    if !clean {
+        // LSP 3.17, "Exit Notification": the exit code is 1 unless the client
+        // asked for the shutdown first.
+        eprintln!("fpp_lsp_server: the connection ended without a shutdown request");
+        std::process::exit(1);
+    }
+
+    Ok(())
+}
+
+/// The language server proper: answers `initialize` and serves the client.
+/// Returns false if the connection ended without a `shutdown` request.
+fn serve(
+    connection: lsp_server::Connection,
+    analysis: bool,
+    fault_injection: bool,
+) -> Result<bool, Box<dyn Error + Sync + Send>> {
     let (initialize_id, initialize_params) = match connection.initialize_start() {
         Ok(it) => it,
         Err(e) => {
             if e.channel_is_disconnected() {
                 // The writer thread ends when the connection is gone
-                drop(connection);
-                io_threads.join()?;
                 return Err("the connection ended during the initialization".into());
             }
             return Err(e.into());
@@ -140,8 +182,6 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
 
     if let Err(e) = connection.initialize_finish(initialize_id, initialize_result) {
         if e.channel_is_disconnected() {
-            drop(connection);
-            io_threads.join()?;
             return Err("the connection ended during the initialization".into());
         }
         return Err(e.into());
@@ -151,19 +191,16 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
     // The parser and the analysis recurse over the model, like the
     // command-line tools, which run on the same stack.
     let clean = fpp_core::stack::with_large_stack(move || {
-        GlobalState::run(workspace_folders, connection, client_capabilities)
+        GlobalState::run(
+            workspace_folders,
+            connection,
+            client_capabilities,
+            analysis,
+            fault_injection,
+        )
     })
     .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
-    io_threads.join()?;
-    tracing::info!("shutting down server");
-    if !clean {
-        // LSP 3.17, "Exit Notification": the exit code is 1 unless the client
-        // asked for the shutdown first.
-        eprintln!("fpp_lsp_server: the connection ended without a shutdown request");
-        std::process::exit(1);
-    }
-
-    Ok(())
+    Ok(clean)
 }
 
 #[cfg(test)]

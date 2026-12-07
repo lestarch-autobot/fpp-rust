@@ -66,6 +66,7 @@ describes the workflows that use them.
 | --- | --- |
 | `lsp-smoke.py`, `lsp-fuzz.py`, `lsp-lifecycle-fuzz.py` | the language server on the Ref deployment; on half-typed input; on files opened, edited, deleted and reopened |
 | `python-fuzz.py` | the Python bindings on half-finished and very long input |
+| `robustness-soak.py`, `robustness_shapes.py` | the language server and the Python bindings on hostile input (the shapes of the reviews, special files, injected faults) under memory and time limits |
 | `diagram-smoke.py`, `fpp_text_model.py`, `fprime_model.py` | diagrams of the Ref deployment, checked against an independent reading of the model |
 | `wheel-smoke.py` | install a built wheel of a developer tool and run it |
 | `package-vsix.sh` | build the VS Code extension with the language server |

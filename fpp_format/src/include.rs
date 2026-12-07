@@ -85,7 +85,7 @@ fn format_recursive_inner(
         return Ok(());
     }
 
-    let original = std::fs::read_to_string(path)?;
+    let original = fpp_fs::read_text(path)?;
     let parse = parse(&original, entry);
     if let Some(failure) = SyntaxFailure::first(&original, &parse.errors()) {
         return Err(FormatError::ParseError(failure).in_file(path));

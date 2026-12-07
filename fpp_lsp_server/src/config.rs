@@ -100,7 +100,7 @@ impl FppLspConfig {
 /// such as `build-fprime-automatic-native` live. Only the keys we need are parsed;
 /// this intentionally avoids taking on an INI-parser dependency for the format.
 pub fn read_fprime_project_root(dir: &Path) -> Option<String> {
-    let contents = std::fs::read_to_string(dir.join(FPRIME_SETTINGS_FILE)).ok()?;
+    let contents = crate::vfs::read_text(&dir.join(FPRIME_SETTINGS_FILE)).ok()?;
 
     let mut in_fprime_section = false;
     for raw in contents.lines() {
@@ -204,7 +204,7 @@ pub fn discover(workspace_folders: Option<&[WorkspaceFolder]>) -> Workspace {
             continue;
         };
         let config_path = root.join(CONFIG_FILE_NAME);
-        match std::fs::read_to_string(&config_path) {
+        match crate::vfs::read_text(&config_path) {
             Ok(contents) => {
                 if let Some(cfg) = FppLspConfig::parse(&contents) {
                     tracing::info!(path = %config_path.display(), config = ?cfg, "discovered .fpp-lsp");
