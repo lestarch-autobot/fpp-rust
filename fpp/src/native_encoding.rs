@@ -80,11 +80,13 @@ fn native() -> &'static Native {
 /// runtime asks). The utility warns if it cannot set a category of the
 /// locale; the runtime, which sets all at once, is then in the locale `C`.
 ///
-/// The utility does not always see what the runtime sees: on a machine
-/// where it is run without `LOCPATH` (observed on Ubuntu 26.04 runners of
-/// GitHub, where the runtime finds a locale of `LOCPATH` and the utility
-/// says "No such file or directory"), the locale is read from `LOCPATH` as
-/// the C library of the runtime reads it.
+/// The utility does not always see what the runtime sees: Ubuntu 26.04
+/// confines `/usr/bin/locale` with an AppArmor profile
+/// (`/etc/apparmor.d/locale`) that lets it read the locales of the system
+/// and no directory of `LOCPATH` elsewhere, so it says "No such file or
+/// directory" of a locale that the runtime, which is not confined, finds.
+/// The locale is then read from `LOCPATH` as the C library of the runtime
+/// reads it.
 fn character_map(locale: &std::ffi::OsStr) -> Option<String> {
     let output = std::process::Command::new("locale")
         .arg("charmap")
