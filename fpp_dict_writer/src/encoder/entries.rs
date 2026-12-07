@@ -52,7 +52,7 @@ impl DictionaryJsonEncoder<'_> {
             Command::Param { node, kind } => {
                 let json = match kind {
                     ParamKind::Set => fields("set", self.param_set_command_params(&node.type_name)),
-                    ParamKind::Save => fields("save", Json::Array(Vec::new())),
+                    ParamKind::Save => fields("save", Json::array([])),
                 };
                 with_optional_values(json, [("annotation", annotation(&**node))])
             }
@@ -61,7 +61,7 @@ impl DictionaryJsonEncoder<'_> {
 
     /// The formal parameters of the SET command of a parameter.
     fn param_set_command_params(&self, type_name: &TypeName) -> Json {
-        Json::Array(vec![Json::obj([
+        Json::array([Json::obj([
             ("name", Json::string("val")),
             ("type", self.type_as_json(&self.a.type_map[&type_name.id()])),
             ("ref", Json::Bool(false)),
@@ -83,7 +83,7 @@ impl DictionaryJsonEncoder<'_> {
             ]);
             with_optional_values(json, [("annotation", annotation(param))])
         });
-        Json::Array(params.collect())
+        Json::array(params)
     }
 
     pub(super) fn param_as_json(&self, id: &BigInt, entry: &ParamEntry) -> Json {
@@ -218,7 +218,7 @@ impl DictionaryJsonEncoder<'_> {
         let sets = sets
             .into_iter()
             .map(|(name, set)| self.tlm_packet_set_as_json(name, set));
-        Json::Array(sets.collect())
+        Json::array(sets)
     }
 
     /// A telemetry packet set. Its packets are in the iteration order of the
@@ -246,7 +246,7 @@ impl DictionaryJsonEncoder<'_> {
         omitted.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
         let json = Json::obj([
             ("name", Json::string(name)),
-            ("members", Json::Array(packets.collect())),
+            ("members", Json::array(packets)),
             ("omitted", Json::strings(omitted)),
         ]);
         with_optional_values(json, [("annotation", annotation(&*set.node))])

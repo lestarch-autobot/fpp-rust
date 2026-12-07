@@ -1,0 +1,10 @@
+fpp-to-dict
+error: base ID 0 for instance c lies inside the ID range [0, 0] for instance d
+c is defined here
+[ local path prefix ]/model.fpp:13.1
+instance c: C base id 0
+^
+d is defined here
+[ local path prefix ]/model.fpp:14.2
+ instance d: C base id 0
+ ^

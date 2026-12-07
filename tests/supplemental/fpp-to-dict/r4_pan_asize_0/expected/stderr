@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.23
+dictionary array A = [0] U8
+                      ^
+error: invalid array size 0
+note: size must be greater than zero

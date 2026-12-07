@@ -7,8 +7,7 @@
 use crate::json::Json;
 use crate::number::JsonNumber;
 use fpp_scala::hash::{
-    big_integer_hash, boolean_hash, indexed_seq_hash, indexed_seq_hash_of, map_hash, product_hash,
-    string_hash,
+    big_integer_hash, boolean_hash, indexed_seq_hash_of, map_hash, product_hash, string_hash,
 };
 
 /// `Json.hashCode`.
@@ -18,12 +17,9 @@ pub fn json_hash(json: &Json) -> i32 {
         Json::Bool(value) => product_hash("JBoolean", &[boolean_hash(*value)]),
         Json::Number(number) => product_hash("JNumber", &[number_hash(number)]),
         Json::String(value) => product_hash("JString", &[string_hash(value)]),
-        Json::Array(elements) => {
-            let hashes: Vec<i32> = elements.iter().map(json_hash).collect();
-            product_hash("JArray", &[indexed_seq_hash(&hashes)])
-        }
-        Json::Repeat(element, count) => {
-            let hashes = std::iter::repeat_n(json_hash(element), *count);
+        Json::Array(array) => {
+            let runs = array.runs().iter();
+            let hashes = runs.flat_map(|(e, count)| std::iter::repeat_n(json_hash(e), *count));
             product_hash("JArray", &[indexed_seq_hash_of(hashes)])
         }
         Json::Object(fields) => {
@@ -59,7 +55,7 @@ mod tests {
     /// JSON values with the hash codes that circe 0.14.3 on Scala 3.9.0
     /// computes for them.
     fn reference_hashes() -> Vec<(Json, i32)> {
-        let ints = |values: &[i64]| Json::Array(values.iter().map(|v| Json::int(*v)).collect());
+        let ints = |values: &[i64]| Json::array(values.iter().map(|v| Json::int(*v)));
         vec![
             (Json::Null, 70780145),
             (Json::Bool(true), 187229726),
@@ -77,12 +73,7 @@ mod tests {
             (ints(&[1]), -1681002062),
             (ints(&[1, 2, 3]), 167785),
             (
-                Json::Array(vec![
-                    Json::int(1),
-                    Json::int(2),
-                    Json::int(4),
-                    Json::string("x"),
-                ]),
+                Json::array([Json::int(1), Json::int(2), Json::int(4), Json::string("x")]),
                 -1421654740,
             ),
             (Json::obj::<&str>([]), 1937522024),
@@ -90,7 +81,7 @@ mod tests {
             (
                 Json::obj([
                     ("a", Json::int(1)),
-                    ("b", Json::Array(vec![Json::Bool(true), Json::Null])),
+                    ("b", Json::array([Json::Bool(true), Json::Null])),
                     ("c", Json::obj([("d", Json::string("é"))])),
                 ]),
                 -452310613,

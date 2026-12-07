@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:15.30
+  telemetry t: F32 low { red "x" } high { orange "x", yellow "x" }
+                             ^
+error: cannot convert string to a numeric type

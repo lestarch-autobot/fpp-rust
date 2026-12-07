@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:14.50
+  event e2(a: F64) severity activity high format "{x}"
+                                                 ^
+error: invalid format string: F64 is not an integer type

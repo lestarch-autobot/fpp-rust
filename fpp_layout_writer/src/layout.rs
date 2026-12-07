@@ -8,6 +8,8 @@ use fpp_analysis::Analysis;
 use fpp_analysis::semantics::{Connection, Topology};
 use fpp_ast::{DefTopology, ModuleMember, TransUnit};
 use fpp_codegen::{Line, line, write_lines};
+use fpp_scala::collections::collection_order;
+use fpp_scala::hash::string_hash;
 use std::path::Path;
 
 /// The uncaught Java exception that ends the reference where a layout
@@ -63,7 +65,14 @@ fn write_topology(a: &Analysis, dir: &str, node: &DefTopology) -> Result<(), Lay
     // directory to write by `Paths.get`, which differ for the directory ""
     delete_layout_directory(Path::new(&format!("{dir}/{directory_name}")))?;
     let topology = &a.topology_map[&symbol];
-    for (graph_name, connections) in &topology.connection_map {
+    // The connection map is a Scala hashed map (LayoutWriter.scala:39). Its
+    // order shows where two graph names are one file (`G` and `g` on a file
+    // system that ignores case): the file has the name of the graph that is
+    // written first and the content of the one that is written last
+    let graphs = collection_order(topology.connection_map.iter().collect(), |(name, _)| {
+        string_hash(name)
+    });
+    for (graph_name, connections) in graphs {
         let connections: Vec<Connection> = connections.iter().cloned().collect();
         let sorted = topology.sort_connections(&connections);
         let lines = connection_layout_lines(topology, &sorted);
@@ -96,9 +105,14 @@ fn delete_layout_directory(directory: &Path) -> Result<(), LayoutError> {
     let entries = std::fs::read_dir(directory).map_err(|_| java_files::list_files_is_null())?;
     for entry in entries.flatten() {
         if entry.path().is_file() {
+            // `File.delete` reports a failure by returning false, which
+            // the reference ignores: the file stays
             let _ = std::fs::remove_file(entry.path());
         }
     }
+    // Ignored like the result of `File.delete` in the reference: a directory
+    // that is not empty (a file could not be deleted, or it holds
+    // directories) stays
     let _ = if directory.is_symlink() {
         std::fs::remove_file(directory)
     } else {
@@ -143,6 +157,8 @@ fn write_lines_to_file(
     java_files::create_directories(&java_files::path_of(&[dir, directory_name]))?;
     let path = java_files::path_of(&[dir, directory_name, file_name]);
     if let Ok(file) = std::fs::File::create(path) {
+        // The reference writes through a `PrintWriter`, which records an
+        // error instead of throwing it, and never asks for it
         let _ = write_lines(&mut std::io::BufWriter::new(file), lines);
     }
     Ok(())

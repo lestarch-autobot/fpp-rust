@@ -155,6 +155,11 @@ fpp-to-dict/adv_long_projectversion_eq_1
 fpp-to-dict/adv_p_a_p_b
 fpp-to-dict/adv_p_a_v_b_l_c_f_d_d_e_i_f_x
 fpp-to-dict/adv_v
+fpp-to-dict/r4_meta_12
+fpp-to-dict/r4_meta_4
+fpp-to-dict/r4_meta_5
+fpp-to-dict/r4_meta_6
+fpp-to-dict/r4_meta_9
 fpp-to-dict/review_opt_abbrev
 fpp-to-dict/review_opt_bad_flag
 fpp-to-dict/review_opt_combined
@@ -176,6 +181,8 @@ fpp-to-layout/adv2_di
 fpp-to-layout/adv2_i_x_i_y
 fpp-to-layout/adv_d_a_d_b
 fpp-to-layout/adv_x_d
+fpp-to-layout/r4_lay_d_glued
+fpp-to-layout/r4_lay_d_twice
 fpp-to-layout/unknown_option
 fpp/adv2_long_h
 fpp/adv2_long_he
