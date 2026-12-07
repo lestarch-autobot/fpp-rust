@@ -1,0 +1,22 @@
+fpp-check
+[ local path prefix ]/f0.fpp:72.3
+  import Iq4_long_name_for_ordering
+  ^
+error: failed to import interface
+fpp-check
+[ local path prefix ]/f0.fpp:8.3
+  sync input port dup: P
+  ^
+error: duplicate port instance dup
+port imported from here
+[ local path prefix ]/f0.fpp:72.3
+  import Iq4_long_name_for_ordering
+  ^
+previous instance is here:
+[ local path prefix ]/f0.fpp:4.3
+  sync input port dup: P
+  ^
+previous instance imported from here
+[ local path prefix ]/f0.fpp:71.3
+  import IxAaAaAa
+  ^

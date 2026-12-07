@@ -1,0 +1,3 @@
+locate component C at "f0.fpp"
+locate state machine M at "f0.fpp"
+locate type M.State at "f0.fpp"

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/f0.fpp:2.17
+constant z033 = u_z033 + 1
+                ^
+error: symbol u_z033 is not defined
+note: looking for a constant here

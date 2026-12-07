@@ -6,7 +6,9 @@ usage: errors.py <seed> <directory>
 Writes `<directory>/model.fpp` and the files it includes. A model holds one
 or two definitions in error, taken from a catalog (uses of undefined symbols,
 implied uses, type mismatches, duplicates, bad values, bad component and
-topology members). Each is put at a random place: nested modules, components
+topology members), or an error whose text prints five or more elements in
+the order of a Scala hash collection (the members of anonymous struct types,
+with names whose `String.hashCode` collide). Each is put at a random place: nested modules, components
 and topologies, include specifiers at each of these levels (also in a
 subdirectory, also chained), module templates and their expansions, behind
 blank lines, comments, annotations and form feeds. So the text of the
@@ -146,6 +148,13 @@ TOPOLOGY_ERRORS = [
 ]
 
 
+# Names with equal `String.hashCode` in groups (`Aa` and `BB` hash alike), so
+# that members meet in collision nodes of the Scala hash tries
+COLLIDING = [a + b + c for a in ("Aa", "BB") for b in ("Aa", "BB") for c in ("Aa", "BB")]
+COLLIDING += [a + b for a in ("Aa", "BB") for b in ("Aa", "BB")]
+PLAIN = list("abcdefghijklmnopqrstuvwxyz") + [f"m{i}" for i in range(40)]
+
+
 class Model:
     """A model under construction: the files and the names in use"""
 
@@ -162,6 +171,34 @@ class Model:
     def error(self, catalog):
         """An entry of `catalog` with fresh names, as lines"""
         return self.random.choice(catalog).replace("N", self.name("n")).split("\n")
+
+    def struct(self, names):
+        """An anonymous struct value with members `names`"""
+        values = ["0", "1", "2.5", "true", '"s"', "[1, 2]", "{ x = 1 }"]
+        uniform = self.random.random() < 0.5
+        members = [f"{n} = {'0' if uniform else self.random.choice(values)}" for n in names]
+        return "{ " + ", ".join(members) + " }"
+
+    def order_error(self):
+        """An error that prints the type of anonymous structs with five or
+        more members: the members come in the order of a Scala `Map`, and
+        those of the common type of several structs in the order of
+        `Map.++` (Type.scala, `commonType`)"""
+        r = self.random
+        pool = r.sample(COLLIDING, r.randint(2, len(COLLIDING))) + r.sample(PLAIN, r.randint(3, 20))
+        r.shuffle(pool)
+        name = self.name("n")
+        if r.random() < 0.3:
+            value = self.struct(pool)
+        else:
+            # Structs that share some members: integers, so the types agree
+            structs = []
+            for _ in range(r.choice([2, 2, 3])):
+                names = r.sample(pool, r.randint(min(5, len(pool)), len(pool)))
+                structs.append("{ " + ", ".join(f"{n} = {i}" for i, n in enumerate(names)) + " }")
+            value = "[ " + ", ".join(structs) + " ]"
+        use = r.choice([f"{name}.zzz", f"{name} + 1", f"{name}[100]", f'"s" + {name}'])
+        return [f"constant {name} = {value}", f"constant {name}_2 = {use}"]
 
     def decorate(self, lines):
         """Put text that is not a definition around `lines`: it moves the
@@ -276,9 +313,11 @@ class Model:
         if r.random() < 0.7:
             parts.append(PRELUDE.rstrip("\n").split("\n"))
         for _ in range(r.choice([1, 1, 1, 2])):
-            kind = r.choice(["module", "module", "component", "topology"])
+            kind = r.choice(["module", "module", "component", "topology", "order"])
             if kind == "module":
                 lines = self.error(MODULE_ERRORS)
+            elif kind == "order":
+                lines = self.order_error()
             elif kind == "component":
                 lines = self.component_error()
             else:

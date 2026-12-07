@@ -13,7 +13,7 @@ import fpp.compiler.util.File;
  *  java -cp target/reference/bin/fpp.jar:target/oracle HashTree <depth> <name-regex> <file.fpp ...> */
 public class HashTree {
   static Object right(scala.util.Either<?, ?> e) {
-    if (e.isLeft()) throw new RuntimeException("error: " + e.left().get());
+    if (e.isLeft()) Reference.rejected(e.left().get());
     return e.toOption().get();
   }
   static void tree(String name, Object o, int depth, String ind) {
@@ -33,6 +33,7 @@ public class HashTree {
     }
   }
   public static void main(String[] args) throws Exception {
+    Reference.dieOfExceptions();
     int depth = Integer.parseInt(args[0]);
     String filter = args[1];
     ArrayList<File> files = new ArrayList<>();

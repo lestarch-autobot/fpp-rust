@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/f0.fpp:54.5
+    q0_long_name_for_ordering.o -> q1_long_name_for_ordering.i
+    ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/f0.fpp:5.3
+  match o with i
+  ^

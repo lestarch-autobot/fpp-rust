@@ -15,6 +15,7 @@ cli)
     # the manifest (the reference tools pass every reference test)
     scripts/differential-cli.sh
     scripts/test-differential.sh
+    scripts/test-differential-corpus.sh
     shellcheck -S warning scripts/*.sh scripts/fprime/*.sh
     # The index of the scripts names every script
     for script in scripts/*.sh scripts/*.py scripts/fprime/*.sh scripts/fprime/*.py; do
@@ -64,9 +65,13 @@ node-ids)
     ;;
 oracles)
     # The hashes of the telemetry channel entries, and the symbols, implied
-    # uses and used symbols that the Scala hash collections order
-    scripts/differential-entry-hashes.py tests/supplemental/fpp-to-cpp
+    # uses and used symbols that the Scala hash collections order. The floors
+    # are the least numbers of models that must be compared and found the
+    # same (about four fifths of what the runs find): a run that compares
+    # next to nothing fails
+    scripts/differential-entry-hashes.py --at-least 50 tests/supplemental/fpp-to-cpp
     scripts/differential-semantic-oracles.py --every 2 \
+        --at-least SymbolIds=220,TreeIds=270,ImpliedUses=110,UsedSymbols=60 \
         tests/supplemental/fpp-to-dict tests/supplemental/fpp-to-cpp tests/supplemental/fpp-check
     ;;
 audit)

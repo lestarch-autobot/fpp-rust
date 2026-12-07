@@ -10,6 +10,8 @@ Usage:
   scripts/vacuous.py            print the vacuous tests and the stubs that pass them
 """
 
+import sys
+
 import ratchet
 import reference_suites
 import supplemental

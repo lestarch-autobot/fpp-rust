@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/f0.fpp:12.3
+  state z025
+  ^
+error: state z025 is unreachable

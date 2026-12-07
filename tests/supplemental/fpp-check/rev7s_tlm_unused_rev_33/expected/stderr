@@ -1,0 +1,16 @@
+fpp-check
+[ local path prefix ]/f0.fpp:83.3
+  telemetry packets Pk {
+  ^
+error: invalid telemetry packet set Pk
+telemetry channel z030.Tz033 is neither used nor marked as omitted
+
+component instance is specified here:
+[ local path prefix ]/f0.fpp:53.3
+  instance z030
+  ^
+
+telemetry channel is specified here:
+[ local path prefix ]/f0.fpp:12.3
+  telemetry Tz033: U32
+  ^

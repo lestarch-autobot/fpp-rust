@@ -502,7 +502,7 @@ dictionary generators. Location specifiers:
 | Unit tests | next to the code (`#[cfg(test)]`, `tests/` of a crate) | the author | `cargo test --workspace` |
 | CLI differential | `scripts/differential-cli.sh` | the Scala tools, live | CI |
 | Corpus differential | `scripts/differential-corpus.py <dir>` (analysis tools and `fpp-to-cpp` on every `.fpp` below a directory) | the Scala tools, live | by hand |
-| Error-path differential | `scripts/differential-errors.sh` (`fpp-check` and `fpp-to-cpp` on seeded invalid models: one error behind includes, template expansions, annotations, blank lines and comments, `tests/generators/unit-s/errors.py`) | the Scala tools, live | CI |
+| Error-path differential | `scripts/differential-errors.sh` (`fpp-check` and `fpp-to-cpp` on seeded invalid models: an error behind includes, template expansions, annotations, blank lines and comments, or an error that prints five or more elements in the order of a Scala hash collection, `tests/generators/unit-s/errors.py`; 200 fixed seeds and 200 that change with the CI run, printed for repetition) | the Scala tools, live | CI |
 | Syntax differential | `scripts/differential-syntax.py <tool> [options] -- <dir>` (one tool on every `.fpp` below a directory), `scripts/fuzz-syntax.py` (mutated inputs) | the Scala tools, live | by hand |
 
 `conformance/known-failures.txt` lists the reference and supplemental tests

@@ -1,0 +1,9 @@
+fpp-locate-uses
+[ local path prefix ]/f0.fpp:13.3
+  sync command KxAaAaAaBB opcode 1
+  ^
+error: duplicate opcode value (1 dec, 1 hex)
+previous occurrence is here:
+[ local path prefix ]/f0.fpp:12.3
+  sync command KxAaAaAaAa opcode 1
+  ^

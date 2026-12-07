@@ -4,7 +4,7 @@
 # the same command line and compare everything observable: standard
 # output, standard error, the exit status and the files written.
 #
-# usage: scripts/differential.sh [-k] <tool> [tool arguments ...]
+# usage: scripts/differential.sh [-k] [-f] <tool> [tool arguments ...]
 #
 #   scripts/differential.sh fpp-check model.fpp
 #   scripts/differential.sh fpp-to-cpp -d out -p "$PWD" model.fpp
@@ -24,7 +24,14 @@
 # it is a usage error. Symbolic links are copied and compared as links.
 #
 # Exit status: 0 if the implementations agree, 1 if they differ, 2 on a
-# usage or setup error. With -k the two run directories are kept.
+# usage or setup error. With -k the two run directories are kept. With -f
+# the stack frames of a JVM exception (the lines `<tab>at ...` and
+# `<tab>... N more`) are dropped from the standard error of the reference
+# before comparing, and nothing else: fpp-rust reproduces the exit status
+# and the lines with the exception messages, not the frames.
+# This is the rule of scripts/supplemental.py (`matches_jvm_trace`) applied
+# to a live run of a tool other than fpp-from-xml: what remains of the
+# standard error of the reference must be the standard error of fpp-rust.
 #
 # Environment:
 #   FPP_REFERENCE_BIN  reference tools  (default: target/reference/bin)
@@ -36,10 +43,15 @@ reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
 rust_bin=${FPP_RUST_BIN:-$root/target/release}
 
 keep=false
-if test "$1" = "-k"; then keep=true; shift; fi
+frames=true
+while test "${1:-}" = "-k" || test "${1:-}" = "-f"
+do
+  if test "$1" = "-k"; then keep=true; else frames=false; fi
+  shift
+done
 if test $# -lt 1
 then
-  echo "usage: $0 [-k] <tool> [tool arguments ...]" 1>&2
+  echo "usage: $0 [-k] [-f] <tool> [tool arguments ...]" 1>&2
   exit 2
 fi
 tool=$1
@@ -127,6 +139,12 @@ run()
 run reference "$reference_bin" "$@"
 run rust "$rust_bin" "$@"
 rm -rf "$work/snapshot"
+if ! $frames
+then
+  tab=$(printf '\t')
+  grep -v -e "^${tab}at " -e "^${tab}\.\.\. [0-9][0-9]* more\$" "$work/reference/stderr" > "$work/stderr"
+  mv "$work/stderr" "$work/reference/stderr"
+fi
 
 if diff -r --no-dereference "$work/reference" "$work/rust"
 then

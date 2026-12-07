@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/c4.fpp:2.16
+constant b = a.zzz
+               ^
+error: no member zzz in value of type [2] { m7: Integer, m2: Integer, m4: Integer, m8: Integer, m1: Integer, m0: Integer, m6: Integer, m3: Integer, m5: Integer, BBAaBB: Integer, BBBBAa: Integer, BBBBBB: Integer, AaAaAa: Integer, AaAaBB: Integer, AaBBAa: Integer, AaBBBB: Integer, BBAaAa: Integer }

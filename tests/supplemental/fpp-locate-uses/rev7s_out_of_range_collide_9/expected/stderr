@@ -1,0 +1,9 @@
+fpp-locate-uses
+[ local path prefix ]/f0.fpp:3.3
+  output port o: [2] P
+  ^
+error: too many ports connected here (found 3, max is 2)
+for this component instance:
+[ local path prefix ]/f0.fpp:6.1
+instance xAaAaAaAa: C base id 256
+^

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/f0.fpp:65.5
+    q0_long_name_for_ordering.o[0] -> xAaBBAa.i
+    ^
+error: duplicate connection at output port 0
+previous occurrence is here:
+[ local path prefix ]/f0.fpp:64.5
+    q0_long_name_for_ordering.o[0] -> xAaAaAa.i
+    ^

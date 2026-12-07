@@ -1,0 +1,38 @@
+fpp-check
+[ local path prefix ]/f0.fpp:2.1
+constant z033 = z032 + 1
+^
+error: encountered a use-def cycle:
+  use z032 at [ local path prefix ]/f0.fpp:2.17 refers to definition z032 at [ local path prefix ]/f0.fpp:3.1
+  use z031 at [ local path prefix ]/f0.fpp:3.17 refers to definition z031 at [ local path prefix ]/f0.fpp:4.1
+  use z030 at [ local path prefix ]/f0.fpp:4.17 refers to definition z030 at [ local path prefix ]/f0.fpp:5.1
+  use z029 at [ local path prefix ]/f0.fpp:5.17 refers to definition z029 at [ local path prefix ]/f0.fpp:6.1
+  use z028 at [ local path prefix ]/f0.fpp:6.17 refers to definition z028 at [ local path prefix ]/f0.fpp:7.1
+  use z027 at [ local path prefix ]/f0.fpp:7.17 refers to definition z027 at [ local path prefix ]/f0.fpp:8.1
+  use z026 at [ local path prefix ]/f0.fpp:8.17 refers to definition z026 at [ local path prefix ]/f0.fpp:9.1
+  use z025 at [ local path prefix ]/f0.fpp:9.17 refers to definition z025 at [ local path prefix ]/f0.fpp:10.1
+  use z024 at [ local path prefix ]/f0.fpp:10.17 refers to definition z024 at [ local path prefix ]/f0.fpp:11.1
+  use z023 at [ local path prefix ]/f0.fpp:11.17 refers to definition z023 at [ local path prefix ]/f0.fpp:12.1
+  use z022 at [ local path prefix ]/f0.fpp:12.17 refers to definition z022 at [ local path prefix ]/f0.fpp:13.1
+  use z021 at [ local path prefix ]/f0.fpp:13.17 refers to definition z021 at [ local path prefix ]/f0.fpp:14.1
+  use z020 at [ local path prefix ]/f0.fpp:14.17 refers to definition z020 at [ local path prefix ]/f0.fpp:15.1
+  use z019 at [ local path prefix ]/f0.fpp:15.17 refers to definition z019 at [ local path prefix ]/f0.fpp:16.1
+  use z018 at [ local path prefix ]/f0.fpp:16.17 refers to definition z018 at [ local path prefix ]/f0.fpp:17.1
+  use z017 at [ local path prefix ]/f0.fpp:17.17 refers to definition z017 at [ local path prefix ]/f0.fpp:18.1
+  use z016 at [ local path prefix ]/f0.fpp:18.17 refers to definition z016 at [ local path prefix ]/f0.fpp:19.1
+  use z015 at [ local path prefix ]/f0.fpp:19.17 refers to definition z015 at [ local path prefix ]/f0.fpp:20.1
+  use z014 at [ local path prefix ]/f0.fpp:20.17 refers to definition z014 at [ local path prefix ]/f0.fpp:21.1
+  use z013 at [ local path prefix ]/f0.fpp:21.17 refers to definition z013 at [ local path prefix ]/f0.fpp:22.1
+  use z012 at [ local path prefix ]/f0.fpp:22.17 refers to definition z012 at [ local path prefix ]/f0.fpp:23.1
+  use z011 at [ local path prefix ]/f0.fpp:23.17 refers to definition z011 at [ local path prefix ]/f0.fpp:24.1
+  use z010 at [ local path prefix ]/f0.fpp:24.17 refers to definition z010 at [ local path prefix ]/f0.fpp:25.1
+  use z009 at [ local path prefix ]/f0.fpp:25.17 refers to definition z009 at [ local path prefix ]/f0.fpp:26.1
+  use z008 at [ local path prefix ]/f0.fpp:26.17 refers to definition z008 at [ local path prefix ]/f0.fpp:27.1
+  use z007 at [ local path prefix ]/f0.fpp:27.17 refers to definition z007 at [ local path prefix ]/f0.fpp:28.1
+  use z006 at [ local path prefix ]/f0.fpp:28.17 refers to definition z006 at [ local path prefix ]/f0.fpp:29.1
+  use z005 at [ local path prefix ]/f0.fpp:29.17 refers to definition z005 at [ local path prefix ]/f0.fpp:30.1
+  use z004 at [ local path prefix ]/f0.fpp:30.17 refers to definition z004 at [ local path prefix ]/f0.fpp:31.1
+  use z003 at [ local path prefix ]/f0.fpp:31.17 refers to definition z003 at [ local path prefix ]/f0.fpp:32.1
+  use z002 at [ local path prefix ]/f0.fpp:32.17 refers to definition z002 at [ local path prefix ]/f0.fpp:33.1
+  use z001 at [ local path prefix ]/f0.fpp:33.17 refers to definition z001 at [ local path prefix ]/f0.fpp:34.1
+  use z033 at [ local path prefix ]/f0.fpp:34.17 refers to definition z033 at [ local path prefix ]/f0.fpp:2.1

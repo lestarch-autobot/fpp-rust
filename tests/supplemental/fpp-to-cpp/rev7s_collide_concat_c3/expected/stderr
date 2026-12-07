@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/c3.fpp:2.16
+constant b = a.zzz
+               ^
+error: no member zzz in value of type [2] { s: Integer, t: Integer, u: Integer, q: Integer, p: Integer, r: Integer, AaBBBB: Integer, BBAaAa: Integer, BBAaBB: Integer, AaAaAa: Integer, AaAaBB: Integer, AaBBAa: Integer }

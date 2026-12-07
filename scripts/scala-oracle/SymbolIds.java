@@ -14,6 +14,7 @@ import fpp.compiler.util.File;
  *  java -cp target/reference/bin/fpp.jar:target/oracle SymbolIds <file.fpp ...> */
 public class SymbolIds {
   public static void main(String[] args) throws Exception {
+    Reference.dieOfExceptions();
     ArrayList<File> files = new ArrayList<>();
     for (String arg : args) files.add(File.fromString(arg));
     List<File> fl = CollectionConverters.asScala(files).toList();
@@ -25,9 +26,9 @@ public class SymbolIds {
     a[0] = fl.toSet();
     Analysis an = (Analysis) apply.invoke(comp, a);
     scala.util.Either<?, ?> tul = fpp.compiler.tools.ToolUtils$.MODULE$.parseFiles(fl);
-    if (tul.isLeft()) { System.out.println("error"); return; }
+    if (tul.isLeft()) Reference.rejected(tul.left().get());
     scala.util.Either<?, ?> checked = CheckSemantics$.MODULE$.tuList(an, (List) tul.toOption().get());
-    if (checked.isLeft()) { System.out.println("error"); return; }
+    if (checked.isLeft()) Reference.rejected(checked.left().get());
     an = (Analysis) ((scala.Tuple2<?, ?>) checked.toOption().get())._1();
     ArrayList<Object> symbols = new ArrayList<>();
     symbols.addAll(CollectionConverters.asJava(an.parentSymbolMap().keys().toList()));

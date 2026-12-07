@@ -20,6 +20,7 @@ import sys
 
 import ratchet
 import supplemental
+import vacuous
 
 TOOL = "fpp-check"
 TEST = "adv_semantic1_fpp"
@@ -90,6 +91,17 @@ def edit_expected_status():
 def list_reference_test():
     with ratchet.KNOWN_FAILURES.open("a") as known:
         known.write(REFERENCE_TEST + "\n")
+
+
+def unknown_base_reference_ends_the_run():
+    """The vacuous tests of a base whose reference commit the checkout does
+    not have cannot be measured: the run ends with an error that names it"""
+    commit = "0" * 40
+    try:
+        vacuous.measure_reference_at(commit)
+    except SystemExit as stop:
+        return isinstance(stop.code, str) and commit in stop.code
+    return False
 
 
 OTHER = "adv_semantic1"
@@ -225,6 +237,9 @@ def main():
     selected = run_one_supplemental_test()
     print(f"{'PASSED' if selected else 'FAILED'} supplemental.py runs one selected test")
     failures = frame_rule_failures + (0 if selected else 1)
+    unknown = unknown_base_reference_ends_the_run()
+    print(f"{'PASSED' if unknown else 'FAILED'} a base that pins an unknown reference commit ends the run")
+    failures += 0 if unknown else 1
     for name, mutate, message in MUTATIONS:
         shutil.rmtree(saved, ignore_errors=True)
         saved.mkdir()

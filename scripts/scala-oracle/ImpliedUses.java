@@ -11,10 +11,11 @@ import fpp.compiler.util.File;
  *  java -cp target/reference/bin/fpp.jar:target/oracle ImpliedUses <file.fpp ...> */
 public class ImpliedUses {
   static Object right(scala.util.Either<?, ?> e) {
-    if (e.isLeft()) throw new RuntimeException("error: " + e.left().get());
+    if (e.isLeft()) Reference.rejected(e.left().get());
     return e.toOption().get();
   }
   public static void main(String[] args) throws Exception {
+    Reference.dieOfExceptions();
     ArrayList<File> files = new ArrayList<>();
     for (int i = 0; i < args.length; i++) files.add(File.fromString(args[i]));
     List<File> fl = CollectionConverters.asScala(files).toList();

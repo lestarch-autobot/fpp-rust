@@ -497,17 +497,22 @@ Open:
   the reference up to four elements and on every valid model. The class is
   an error chosen by iterating a set of values that hold a `Location`; it
   shows in every tool that runs the analysis of topologies (`fpp-check`,
-  `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-layout`), not in one tool: with the
+  `fpp-locate-uses`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-layout`), not in
+  one tool: with the
   pattern `time connections instance clock { c0, ..., c16 }` over instances
   without a time get port, the reference names one instance and fpp-rust
   another (inputs `adv3/pt_*` of the fifth review of unit S). Tested by
   candidate set, not byte for byte (`fpp/tests/identity_hash_order.rs`):
   the status, the quoted line, the marker and the message must be those of
-  the reference for one of the candidates. Covered that way: the two
-  directed models, `pt_time17` and `pattern_missing_{9,17,33}` of the sixth
-  review. Still waived without a test: the same choice in `fpp-to-cpp`,
-  `fpp-to-dict` and `fpp-to-layout` (same analysis, other tool name), and
-  `fpp-to-layout` on the 32 random models of the fourth review.
+  the reference for one of the candidates, in each of the five tools. The
+  candidates are the targets that are in error and no other target: a
+  target that is a member of the topology is never named. Covered that way:
+  `pt_time17` and `pattern_missing_{9,17,33}` of the sixth review, and
+  `pattern_missing_port_{seq,rev,mixed,collide,unicode_free}_{5,9,17,33}` of
+  the seventh (with four targets the tools are byte-identical: supplemental
+  tests `rev7s_pattern_missing_port_*_4`). The two older directed models run
+  in `fpp-check` only. Still waived without a test: `fpp-to-layout` on the
+  32 random models of the fourth review.
 - **A signal type can appear twice in `SignalTypeUnion`** (matched; a bug of
   the reference, whose output does not compile). The reference collects the
   signal types of the state machines of a component in a `Set[Type]`

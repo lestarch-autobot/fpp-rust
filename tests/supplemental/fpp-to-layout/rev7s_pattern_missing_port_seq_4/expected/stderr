@@ -1,0 +1,5 @@
+fpp-to-layout
+[ local path prefix ]/f0.fpp:22.5
+    n0
+    ^
+error: instance n0 has no command reg port

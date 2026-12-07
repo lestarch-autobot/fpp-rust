@@ -21,10 +21,14 @@ the `fpp` crate that prints the same from fpp-rust:
                              their set, with their hashes
 
 The telemetry channel entries have their own script
-(scripts/differential-entry-hashes.py). A model that the reference rejects is
-skipped. The inputs that differ are printed; the exit status is 1 if there are
-any, or if an oracle compared no model with output. `--every N` takes one
-model in N.
+(scripts/differential-entry-hashes.py). A model that the reference rejects
+must be rejected by fpp-rust, and is counted as rejected (so is a model on
+which the reference throws an exception). A run of an oracle
+in which the Java runtime fails is run again and stops the script if it keeps
+failing: it is never a model to skip (scripts/scala_oracle.py). The inputs
+that differ are printed; the exit status is 1 if there are any, or if an
+oracle found fewer models the same than `--at-least Oracle=N,...` asks for
+(one, if it does not name the oracle). `--every N` takes one model in N.
 
 Environment: FPP_REFERENCE_BIN (default target/reference/bin) and FPP_REF_JAVA
 / JAVA_HOME for the JVM, as for scripts/differential.sh.
@@ -35,14 +39,11 @@ import concurrent.futures
 import os
 import pathlib
 import shlex
-import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
-ORACLE_SOURCES = ROOT / "scripts/scala-oracle"
-ORACLE_CLASSES = ROOT / "target/oracle"
-EXAMPLES = ROOT / "target/release/examples"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import scala_oracle
+from scala_oracle import DIED, EXAMPLES, REJECTED, run, run_oracle
 
 
 def exact(reference, ours):
@@ -68,28 +69,14 @@ PAIRS = [
     ("UsedSymbols", "used-symbols", without_kind),
 ]
 
-
-def java_tool(name):
-    """The path of a JDK tool: FPP_REF_JAVA, then JAVA_HOME, then PATH"""
-    java = os.environ.get("FPP_REF_JAVA")
-    if java:
-        return str(pathlib.Path(java).with_name(name))
-    home = os.environ.get("JAVA_HOME")
-    return str(pathlib.Path(home) / "bin" / name) if home else name
-
-
-def build():
-    """Compile the oracles and build the examples"""
-    jar = REFERENCE_BIN / "fpp.jar"
-    if not jar.exists():
-        sys.exit(f"{jar} not found: run scripts/fetch-reference.sh")
-    sources = sorted(str(p) for p in ORACLE_SOURCES.glob("*.java"))
-    subprocess.run(
-        [java_tool("javac"), "-nowarn", "-cp", str(jar), "-d", str(ORACLE_CLASSES), *sources],
-        check=True,
-    )
-    examples = [arg for _, example, _ in PAIRS for arg in ("--example", example)]
-    subprocess.run(["cargo", "build", "--release", "-p", "fpp", *examples], cwd=ROOT, check=True)
+# (oracle, test) that the oracle cannot run, with the reason: listed here, a
+# run that the Java runtime fails is not hidden among the rejected models
+OUT_OF_REACH = {
+    # 457 kB on one line: the oracle prints the location of each of its
+    # nodes, which the reference builds from a copy of the line
+    # (java.lang.OutOfMemoryError with a heap of 8 GB)
+    ("TreeIds", "fpp-check/rev5s_anon_big"),
+}
 
 
 def model_files(test):
@@ -101,29 +88,36 @@ def model_files(test):
     return imported + files
 
 
-def lines(command, cwd):
-    """The lines that a command prints, or None if it fails"""
-    env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
-    done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
-    return done.stdout.splitlines() if done.returncode == 0 else None
-
-
 def compare(test):
-    """For each oracle: same, differs, empty (nothing to compare) or skipped"""
+    """For each oracle: same, differs, empty (nothing to compare), rejected
+    (the reference rejects the model, and so must fpp-rust) or out of reach
+    (`OUT_OF_REACH`)"""
     files = model_files(test)
-    classpath = f"{REFERENCE_BIN / 'fpp.jar'}:{ORACLE_CLASSES}"
     results = {}
     for oracle, example, same in PAIRS:
-        reference = lines([java_tool("java"), "-cp", classpath, oracle, *files], test)
-        if reference is None:
-            # The reference rejects the model: so does every other oracle
-            return test, {oracle: "skipped" for oracle, _, _ in PAIRS}
-        ours = lines([str(EXAMPLES / example), *files], test)
-        if ours is None or not same(reference, ours):
+        if (oracle, f"{test.parent.name}/{test.name}") in OUT_OF_REACH:
+            results[oracle] = "out of reach"
+            continue
+        reference_run = run_oracle(oracle, files, test)
+        command = [str(EXAMPLES / example), *files]
+        ours_run = run(command, test)
+        reference, ours = reference_run.stdout.splitlines(), ours_run.stdout.splitlines()
+        if reference_run.returncode in (REJECTED, DIED):
+            rejected = ours_run.returncode != 0 or ours == ["error"]
+            results[oracle] = "rejected" if rejected else "differs"
+        elif ours_run.returncode != 0 or not same(reference, ours):
             results[oracle] = "differs"
         else:
             results[oracle] = "same" if reference else "empty"
+        if results[oracle] == "differs":
+            kept = scala_oracle.keep(oracle, command, test, {"reference": reference_run, "rust": ours_run})
+            print(f"{oracle}: both outputs kept in {kept}", file=sys.stderr)
     return test, results
+
+
+def floors(text):
+    """The least number of models that each oracle must find the same: `Oracle=N,...`"""
+    return {oracle: int(n) for oracle, n in (item.split("=") for item in text.split(","))}
 
 
 def main():
@@ -131,8 +125,9 @@ def main():
     parser.add_argument("paths", nargs="+", type=pathlib.Path)
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--every", type=int, default=1)
+    parser.add_argument("--at-least", type=floors, default={}, metavar="Oracle=N,...")
     args = parser.parse_args()
-    build()
+    scala_oracle.build([example for _, example, _ in PAIRS])
     tests = sorted(
         path.parent
         for directory in args.paths
@@ -150,9 +145,11 @@ def main():
     for oracle, count in counts.items():
         summary = ", ".join(f"{n} {result}" for result, n in sorted(count.items()))
         print(f"{oracle}: {len(tests)} models: {summary}")
-        if not count.get("same"):
-            print(f"{oracle}: no model was compared")
-        failed = failed or bool(count.get("differs")) or not count.get("same")
+        least = max(1, args.at_least.get(oracle, 1))
+        if count.get("same", 0) < least:
+            print(f"{oracle}: fewer than {least} models were compared and found the same")
+            failed = True
+        failed = failed or bool(count.get("differs"))
     sys.exit(1 if failed else 0)
 
 

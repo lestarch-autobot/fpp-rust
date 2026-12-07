@@ -162,8 +162,11 @@ the reference in CI.
   `ConnectionPattern.targets` hold source locations, whose hash is the
   identity hash of an object of the JVM: with five or more elements in
   error, the reference itself does not choose the same one in every
-  environment. fpp-rust reports a member of the set (`STATUS.md`,
-  `fpp/tests/identity_hash_order.rs`). A differential run on random models
+  environment, in any of the tools that run the analysis of topologies
+  (`fpp-check`, `fpp-locate-uses`, `fpp-to-cpp`, `fpp-to-dict`,
+  `fpp-to-layout`). fpp-rust reports one of the elements in error
+  (`STATUS.md`, `fpp/tests/identity_hash_order.rs`, which runs the five
+  tools). A differential run on random models
   shows these as differences of standard error, which hide any other
   difference in the same model: generate models without them to test another
   site.
@@ -178,7 +181,13 @@ the reference in CI.
   therefore compares the hashes with the reference itself on every pull
   request: syntax trees (`scripts/differential-node-ids.py`), telemetry
   entries (`scripts/differential-entry-hashes.py`), symbols, implied uses
-  and used symbols (`scripts/differential-semantic-oracles.py`).
+  and used symbols (`scripts/differential-semantic-oracles.py`). An oracle
+  ends with status 3 when the reference reports an error in the input and
+  with status 4 when the reference throws an exception on it; any other
+  failure is the Java runtime and is run again, then stops the script
+  (`scripts/scala_oracle.py`): it is never a skipped model. Each script
+  fails when it finds fewer models the same than the floor that
+  `scripts/ci-differential.sh` gives it.
 
 ## How the table is kept complete
 

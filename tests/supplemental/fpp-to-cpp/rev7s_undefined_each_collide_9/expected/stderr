@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/f0.fpp:2.22
+constant xAaAaAaAa = u_xAaAaAaAa + 1
+                     ^
+error: symbol u_xAaAaAaAa is not defined
+note: looking for a constant here

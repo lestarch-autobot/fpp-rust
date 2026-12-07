@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/f0.fpp:27.5
+    xAaAaAaAa.o[0] -> xBBAaAaAa.i
+    ^
+error: duplicate connection at output port 0
+previous occurrence is here:
+[ local path prefix ]/f0.fpp:26.5
+    xAaAaAaAa.o[0] -> xAaAaAaAa.i
+    ^

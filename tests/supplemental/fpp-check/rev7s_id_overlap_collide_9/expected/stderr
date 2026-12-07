@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 256 for instance xAaAaAaAa lies inside the ID range [256, 256] for instance xAaBBBBBB
+xAaAaAaAa is defined here
+[ local path prefix ]/f0.fpp:16.1
+instance xAaAaAaAa: C base id 0x100
+^
+xAaBBBBBB is defined here
+[ local path prefix ]/f0.fpp:23.1
+instance xAaBBBBBB: C base id 0x100
+^

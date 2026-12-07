@@ -1,0 +1,5 @@
+fpp-locate-uses
+[ local path prefix ]/f0.fpp:22.5
+    q1_long_name_for_ordering
+    ^
+error: instance q1_long_name_for_ordering has no command reg port

@@ -1,0 +1,9 @@
+fpp-locate-uses
+[ local path prefix ]/f0.fpp:4.3
+  xAaAaAaBB = 1
+  ^
+error: duplicate enum value 1
+previous occurrence is here:
+[ local path prefix ]/f0.fpp:3.3
+  xAaAaAaAa = 1
+  ^

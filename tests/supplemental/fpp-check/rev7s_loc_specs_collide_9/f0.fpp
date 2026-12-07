@@ -1,0 +1,55 @@
+# location specifiers for every name, one of each kind, conflicting pairs last
+locate constant xAaAaAaAa at "xAaAaAaAa.fpp"
+locate type TxAaAaAaAa at "xAaAaAaAa.fpp"
+locate instance ixAaAaAaAa at "xAaAaAaAa.fpp"
+locate component CxAaAaAaAa at "xAaAaAaAa.fpp"
+locate port PxAaAaAaAa at "xAaAaAaAa.fpp"
+locate constant xAaAaAaBB at "xAaAaAaBB.fpp"
+locate type TxAaAaAaBB at "xAaAaAaBB.fpp"
+locate instance ixAaAaAaBB at "xAaAaAaBB.fpp"
+locate component CxAaAaAaBB at "xAaAaAaBB.fpp"
+locate port PxAaAaAaBB at "xAaAaAaBB.fpp"
+locate constant xAaAaBBAa at "xAaAaBBAa.fpp"
+locate type TxAaAaBBAa at "xAaAaBBAa.fpp"
+locate instance ixAaAaBBAa at "xAaAaBBAa.fpp"
+locate component CxAaAaBBAa at "xAaAaBBAa.fpp"
+locate port PxAaAaBBAa at "xAaAaBBAa.fpp"
+locate constant xAaAaBBBB at "xAaAaBBBB.fpp"
+locate type TxAaAaBBBB at "xAaAaBBBB.fpp"
+locate instance ixAaAaBBBB at "xAaAaBBBB.fpp"
+locate component CxAaAaBBBB at "xAaAaBBBB.fpp"
+locate port PxAaAaBBBB at "xAaAaBBBB.fpp"
+locate constant xAaBBAaAa at "xAaBBAaAa.fpp"
+locate type TxAaBBAaAa at "xAaBBAaAa.fpp"
+locate instance ixAaBBAaAa at "xAaBBAaAa.fpp"
+locate component CxAaBBAaAa at "xAaBBAaAa.fpp"
+locate port PxAaBBAaAa at "xAaBBAaAa.fpp"
+locate constant xAaBBAaBB at "xAaBBAaBB.fpp"
+locate type TxAaBBAaBB at "xAaBBAaBB.fpp"
+locate instance ixAaBBAaBB at "xAaBBAaBB.fpp"
+locate component CxAaBBAaBB at "xAaBBAaBB.fpp"
+locate port PxAaBBAaBB at "xAaBBAaBB.fpp"
+locate constant xAaBBBBAa at "xAaBBBBAa.fpp"
+locate type TxAaBBBBAa at "xAaBBBBAa.fpp"
+locate instance ixAaBBBBAa at "xAaBBBBAa.fpp"
+locate component CxAaBBBBAa at "xAaBBBBAa.fpp"
+locate port PxAaBBBBAa at "xAaBBBBAa.fpp"
+locate constant xAaBBBBBB at "xAaBBBBBB.fpp"
+locate type TxAaBBBBBB at "xAaBBBBBB.fpp"
+locate instance ixAaBBBBBB at "xAaBBBBBB.fpp"
+locate component CxAaBBBBBB at "xAaBBBBBB.fpp"
+locate port PxAaBBBBBB at "xAaBBBBBB.fpp"
+locate constant xBBAaAaAa at "xBBAaAaAa.fpp"
+locate type TxBBAaAaAa at "xBBAaAaAa.fpp"
+locate instance ixBBAaAaAa at "xBBAaAaAa.fpp"
+locate component CxBBAaAaAa at "xBBAaAaAa.fpp"
+locate port PxBBAaAaAa at "xBBAaAaAa.fpp"
+constant uxBBAaAaAa = xBBAaAaAa
+constant uxAaBBBBBB = xAaBBBBBB
+constant uxAaBBBBAa = xAaBBBBAa
+constant uxAaBBAaBB = xAaBBAaBB
+constant uxAaBBAaAa = xAaBBAaAa
+constant uxAaAaBBBB = xAaAaBBBB
+constant uxAaAaBBAa = xAaAaBBAa
+constant uxAaAaAaBB = xAaAaAaBB
+constant uxAaAaAaAa = xAaAaAaAa

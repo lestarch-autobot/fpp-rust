@@ -9,7 +9,7 @@ import fpp.compiler.util.File;
 /** Prints the location of every AST node identifier that the Scala parser
  *  allocated for the files and the files they include, including those of
  *  abandoned parses. A model that is rejected prints the identifiers
- *  allocated up to the error, and the exit status is 1.
+ *  allocated up to the error, and the exit status is 3 (scripts/scala_oracle.py).
  *
  *  javac -cp target/reference/bin/fpp.jar -d target/oracle scripts/scala-oracle/*.java
  *  java -cp target/reference/bin/fpp.jar:target/oracle NodeIds <file.fpp ...> */
@@ -39,6 +39,6 @@ public class NodeIds {
       scala.Option<?> l = fpp.compiler.ast.Locations$.MODULE$.getOpt(i);
       System.out.println(i + " " + (l.isEmpty() ? "-" : l.get().toString().replace("\n", " ")));
     }
-    if (e.isLeft()) System.exit(1);
+    if (e.isLeft()) System.exit(3);
   }
 }
