@@ -117,3 +117,134 @@ def test_isolated_call_ends_at_the_memory_limit():
         fpp.isolated.diagnostics(source=SLOW, timeout=60.0, memory_limit=256 << 20)
     # This process is not affected
     assert fpp.parse(source="module M {}\n").diagnostics == []
+
+
+# Sixth review of unit F, findings 4, 5 and 10
+
+
+def diamond(levels):
+    """A struct of two members of one type, `levels` deep: 2**levels leaves"""
+    lines = [f"struct S{i} {{ a: S{i + 1}, b: S{i + 1} }}" for i in range(levels)]
+    return "\n".join(lines + [f"struct S{levels} {{ x: U32 }}", ""])
+
+
+def test_repr_and_str_of_a_shared_value_are_bounded():
+    model = fpp.analyze(source=diamond(30))
+    assert model.diagnostics == []
+    start = time.monotonic()
+    seen = 0
+    for ty in model.analysis.type_map.values():
+        for value in (ty, getattr(ty, "default", None), getattr(ty, "anon_struct", None)):
+            for text in (repr(value), str(value)):
+                assert len(text.encode()) <= 4096 + 64, len(text)
+                seen += text.endswith("...>") or text.endswith("...")
+    assert seen > 0, "no text was cut: the model is not the one meant"
+    assert time.monotonic() - start < 10
+
+
+def test_short_repr_is_whole():
+    model = fpp.analyze(source="struct S { x: U32 }\n")
+    (ty,) = [t for t in model.analysis.type_map.values() if type(t).__name__ == "Struct"]
+    assert repr(ty) == "<Type.Struct struct S>"
+    assert str(ty.default) == "{ x = 0: U32 }: S"
+
+
+def compiler_threads():
+    """The threads of this process, the compiler's among them"""
+    return len(os.listdir("/proc/self/task"))
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/task"), reason="no /proc")
+def test_timeout_leaves_no_thread_behind():
+    before = compiler_threads()
+    for _ in range(3):
+        with pytest.raises(TimeoutError):
+            fpp.analyze(source=SLOW, timeout=0.2)
+    assert compiler_threads() == before
+
+
+def test_timeout_reads_what_the_call_reads(tmp_path):
+    main = tmp_path / "main.fpp"
+    main.write_text("constant a = b\n")
+    lib = tmp_path / "lib.fpp"
+    lib.write_text("constant b = 1\n")
+    model = fpp.analyze(str(main), imports=[str(lib)], timeout=60)
+    assert model.diagnostics == []
+    assert len(fpp.analyze(str(main), timeout=60).diagnostics) == 1
+    assert len(fpp.parse([str(main), str(lib)], timeout=60)) == 2
+    with pytest.raises(OSError):
+        fpp.parse(str(tmp_path / "none.fpp"), timeout=60)
+    with pytest.raises(ValueError):
+        fpp.parse(timeout=60)
+
+
+@pytest.mark.parametrize("name, value, error", [
+    ("memory_limit", "x", TypeError),
+    ("memory_limit", None, TypeError),
+    ("memory_limit", 1.5, TypeError),
+    ("memory_limit", True, TypeError),
+    ("memory_limit", 2**70, ValueError),
+    ("memory_limit", 1, ValueError),
+    ("memory_limit", -1, ValueError),
+    ("timeout", float("nan"), ValueError),
+    ("timeout", float("inf"), ValueError),
+    ("timeout", -1, ValueError),
+    ("timeout", "1", TypeError),
+    ("timeout", None, TypeError),
+    ("uri", "\ud800", ValueError),
+    ("uri", 5, TypeError),
+    ("source", "\ud800", ValueError),
+    ("source", b"x", TypeError),
+    ("imports", ["\ud800"], ValueError),
+    ("imports", 5, ValueError),
+])
+def test_isolated_arguments_are_checked_in_this_process(name, value, error, monkeypatch):
+    import subprocess
+
+    import fpp.isolated
+
+    def no_child(*args, **kwargs):
+        raise AssertionError("a child process was started")
+
+    monkeypatch.setattr(subprocess, "run", no_child)
+    arguments = {"source": "module M {}\n", name: value}
+    with pytest.raises(error, match=name if error is ValueError and name != "imports" else None):
+        fpp.isolated.diagnostics(**arguments)
+    with pytest.raises((TypeError, ValueError)):
+        fpp.isolated.diagnostics(5)
+    with pytest.raises((TypeError, ValueError)):
+        fpp.isolated.diagnostics(["\ud800"])
+
+
+def test_repr_of_a_huge_integer_does_not_format_it():
+    # 2**(2**24): five million digits, seconds to format
+    squares = "".join(f"constant p{i + 1} = p{i} * p{i}\n" for i in range(24))
+    model = fpp.analyze(source="constant p0 = 2\n" + squares + "constant s = { a = p24 }\n")
+    assert model.diagnostics == []
+    start = time.monotonic()
+    texts = [repr(value) for value in model.analysis.value_map.values()]
+    assert time.monotonic() - start < 2
+    assert "<Value.Integer ...>" in texts and "<Value.AnonStruct ...>" in texts
+    assert "<Value.Integer 65536>" in texts
+
+
+def test_a_method_on_a_shared_value_too_large_to_visit_is_refused():
+    """Thirty constants that each name the last twice are a value of 2^30
+    members: its methods are refused, not run until the memory is used up."""
+    lines = ["constant c0 = { x = 1, y = 2 }"]
+    lines += [f"constant c{i} = {{ x = c{i - 1}, y = c{i - 1} }}" for i in range(1, 31)]
+    lines += ["constant small = { x = 1 }"]
+    model = fpp.analyze(source="\n".join(lines) + "\n")
+    start = time.monotonic()
+    values = list(model.analysis.value_map.values())
+    refused = 0
+    for value in values:
+        assert len(repr(value)) < 5000
+        try:
+            value.type, value.truncate, value.is_zero
+        except ValueError as error:
+            assert "more than 65536 parts" in str(error)
+            refused += 1
+    # c0 to c14 have fewer than 2^16 members, c15 to c30 more
+    assert 16 <= refused <= len(values) - 15
+    assert time.monotonic() - start < 10

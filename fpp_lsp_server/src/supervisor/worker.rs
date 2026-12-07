@@ -1,9 +1,11 @@
 //! The worker process: the language server proper, started by the supervisor
 
-use crossbeam_channel::Sender;
-use lsp_server::Message;
+use super::queue::ToWorker;
+use super::wire::FromWorker;
+use crossbeam_channel::{Receiver, Sender};
 use std::io::{self, BufReader};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 /// How the supervisor starts its workers
@@ -15,30 +17,42 @@ pub(crate) struct WorkerOptions {
     pub(crate) analysis: bool,
     /// The worker takes the fault requests of the tests (`--fault-injection`)
     pub(crate) fault_injection: bool,
+    /// The most memory the worker may hold, in bytes: the worker sets the
+    /// limit of the system from it, where there is one
+    pub(crate) memory: u64,
 }
 
-/// A message of the worker of `generation`, or the end of its output
-pub(crate) struct WorkerEvent {
-    pub(crate) generation: u64,
-    pub(crate) message: Option<Message>,
+/// The process identifier of the worker that runs, or zero: for the thread
+/// that ends the worker when a signal ends the supervisor.
+static RUNNING: AtomicU32 = AtomicU32::new(0);
+
+/// The process identifier of the worker that runs
+pub(crate) fn running() -> Option<u32> {
+    Some(RUNNING.load(Ordering::SeqCst)).filter(|process| *process != 0)
 }
 
 pub(crate) struct Worker {
     child: Child,
-    /// To the thread that writes to the worker. Writing blocks while the
-    /// worker does not read, and the supervisor never waits for the worker.
-    input: Sender<Message>,
+    /// To the thread that writes to the worker. The channel holds nothing:
+    /// what the worker has not taken waits in the queue of the supervisor,
+    /// which knows its weight.
+    input: Sender<ToWorker>,
+    /// From the thread that reads from the worker; it holds one message, and
+    /// the worker waits while the supervisor does not take it. It ends when
+    /// the output of the worker does.
+    output: Receiver<FromWorker>,
     memory: MemoryProbe,
 }
 
 impl Worker {
-    pub(crate) fn start(
-        options: &WorkerOptions,
-        generation: u64,
-        events: Sender<WorkerEvent>,
-    ) -> io::Result<Worker> {
+    pub(crate) fn start(options: &WorkerOptions) -> io::Result<Worker> {
         let mut command = Command::new(std::env::current_exe()?);
         command.arg("--worker");
+        // The worker ends when this process does (see `crate::parent`)
+        command.arg("--parent").arg(std::process::id().to_string());
+        command
+            .arg("--memory-limit")
+            .arg(options.memory.to_string());
         if let Some(level) = &options.log_level {
             command.arg("--log-level").arg(level);
         }
@@ -53,49 +67,53 @@ impl Worker {
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()?;
-        let (mut stdin, stdout) = match (child.stdin.take(), child.stdout.take()) {
-            (Some(stdin), Some(stdout)) => (stdin, stdout),
-            _ => return Err(io::Error::other("the worker has no pipes")),
+        RUNNING.store(child.id(), Ordering::SeqCst);
+        let memory = MemoryProbe::new(child.id());
+        let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
+        let (input, messages) = crossbeam_channel::bounded::<ToWorker>(0);
+        let (events, output) = crossbeam_channel::bounded::<FromWorker>(1);
+        // From here on the worker is stopped when this function fails
+        let worker = Worker {
+            child,
+            input,
+            output,
+            memory,
         };
-        let (input, messages) = crossbeam_channel::unbounded::<Message>();
-        std::thread::spawn(move || {
+        let (Some(mut stdin), Some(stdout)) = (stdin, stdout) else {
+            return Err(io::Error::other("the worker has no pipes"));
+        };
+        // Both threads end with the worker: its pipes close, and so do the
+        // channels when the supervisor drops it
+        std::thread::Builder::new().spawn(move || {
             for message in messages {
                 if message.write(&mut stdin).is_err() {
                     break;
                 }
             }
-        });
-        std::thread::spawn(move || {
+        })?;
+        std::thread::Builder::new().spawn(move || {
             let mut output = BufReader::new(stdout);
-            while let Ok(Some(message)) = Message::read(&mut output) {
-                let message = Some(message);
-                if events
-                    .send(WorkerEvent {
-                        generation,
-                        message,
-                    })
-                    .is_err()
-                {
+            loop {
+                let message = match crate::transport::read_from_worker(&mut output) {
+                    Ok(Some(Ok(content))) => FromWorker::read(content),
+                    Ok(Some(Err(problem))) => FromWorker::Problem(problem),
+                    Ok(None) | Err(_) => return,
+                };
+                let stop = matches!(message, FromWorker::Problem(_));
+                if events.send(message).is_err() || stop {
                     return;
                 }
             }
-            let message = None;
-            let _ = events.send(WorkerEvent {
-                generation,
-                message,
-            });
-        });
-        let memory = MemoryProbe::new(child.id());
-        Ok(Worker {
-            child,
-            input,
-            memory,
-        })
+        })?;
+        Ok(worker)
     }
 
-    pub(crate) fn send(&self, message: Message) {
-        // The writer has ended with the worker; the supervisor notices
-        let _ = self.input.send(message);
+    pub(crate) fn input(&self) -> &Sender<ToWorker> {
+        &self.input
+    }
+
+    pub(crate) fn output(&self) -> &Receiver<FromWorker> {
+        &self.output
     }
 
     /// The memory the worker holds, in bytes, if the system tells
@@ -103,23 +121,30 @@ impl Worker {
         self.memory.read()
     }
 
-    /// Waits up to `grace` for the worker to end by itself, then ends it
-    pub(crate) fn stop_after(&mut self, grace: Duration) {
+    /// Waits up to `grace` for the worker to end by itself, then ends it.
+    /// Returns how it ended, for a message.
+    pub(crate) fn stop_after(&mut self, grace: Duration) -> String {
         let until = Instant::now() + grace;
         while Instant::now() < until {
             if !matches!(self.child.try_wait(), Ok(None)) {
-                return;
+                break;
             }
             std::thread::sleep(Duration::from_millis(10));
         }
         let _ = self.child.kill();
-        let _ = self.child.wait();
+        let status = self.child.wait();
+        let _ = RUNNING.compare_exchange(self.child.id(), 0, Ordering::SeqCst, Ordering::SeqCst);
+        status.map_or_else(|error| error.to_string(), |status| status.to_string())
     }
 }
 
 impl Drop for Worker {
     fn drop(&mut self) {
-        // No worker outlives the supervisor
+        // Runs when the supervisor stops a worker or returns. When the
+        // supervisor is ended from outside, nothing runs here: the thread
+        // of `crate::parent::end_on_signals` ends the worker on a signal
+        // that can be caught, and the worker ends itself when it finds
+        // its parent gone (`crate::parent::end_with_parent`)
         self.stop_after(Duration::ZERO);
     }
 }
@@ -134,7 +159,7 @@ struct MemoryProbe {
 }
 
 /// How long an answer of `ps` is used
-const PS_INTERVAL: Duration = Duration::from_millis(500);
+const PS_INTERVAL: Duration = Duration::from_millis(100);
 
 impl MemoryProbe {
     fn new(process: u32) -> MemoryProbe {

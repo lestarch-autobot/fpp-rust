@@ -1,8 +1,21 @@
 # Robustness contract of the language server and the Python bindings
 
-No file, text or request makes `fpp_lsp_server` hang, grow without bound or
-exit. This holds whatever the analysis of a model costs: the contract is
-enforced around the analysis, not by it.
+This is what `fpp_lsp_server` and the Python package `fpp` guarantee on any
+file, text or request, and where each guarantee stops. The guarantees of the
+server are enforced around the analysis, by a process that does not run it,
+so they hold whatever the analysis of a model costs. The Python package runs
+the analysis in the calling process; what it guarantees there is narrower and
+is stated under "Python bindings".
+
+Known limits, each explained below:
+
+- The memory limit of the worker is a limit of the system on Linux only. On
+  macOS the supervisor measures the worker, and the worker can pass the
+  limit between two measurements.
+- A Python call without `timeout=` is not bounded in time or memory.
+- Four methods of the analysis that the Python package forwards cost
+  exponential time or memory on a type or value that is shared
+  ("Open", at the end).
 
 ## The contract
 
@@ -15,6 +28,10 @@ enforced around the analysis, not by it.
 | 5 | Only regular files are read, and at most 16 MiB of each | `fpp_fs::MAX_FILE_BYTES` |
 | 6 | A document over 16 MiB is not analysed; it has one diagnostic that says so | |
 | 7 | A parameter that is not valid (a range that ends before it starts) is `-32602` | |
+| 8 | A message with an `id` that is not a request, a notification or a response (an `id` that is `null`, a fraction, an object, an array, a boolean or out of range; no `method`) is answered `-32600` with the `id` `null` | |
+| 9 | Before the `initialized` of the client, only `initialize` and `shutdown` are served; other requests are `-32002`, and what is said of documents is kept for later | |
+| 10 | The memory of the supervisor is bounded, whatever the client and the worker do | below |
+| 11 | No worker outlives its supervisor, however that ends | 1 s |
 
 ## How it is enforced
 
@@ -43,34 +60,138 @@ within rule 2, when its memory passes rule 3, or when it exits. It then
 A thread instead of a process would not do: a thread cannot be stopped from
 outside, and a failed allocation ends the whole process.
 
+### The supervisor obeys the contract itself
+
+- **Its loop never waits** (rules 1 to 3). The loop that looks at the clock
+  and at the memory of the worker every 50 ms reads no file, applies no edit
+  and writes to no one (on macOS it runs `ps` once in 100 ms, the one call
+  it waits for). Threads read the client, apply its edits
+  (`supervisor/documents.rs`; a `didChange` costs the length of the document
+  plus the logarithm of it for each of its changes, not their product), and
+  write to the client and to the worker; the
+  loop hands each one message when it is ready for it.
+- **Back-pressure instead of queues without end** (rule 10). What the client
+  or the worker has not taken waits in a queue that knows its weight in bytes
+  (`supervisor/queue.rs`), with a budget of 64 MiB:
+
+  | Held by the supervisor | Bound | When it is reached |
+  | --- | --- | --- |
+  | Messages for the client | 64 MiB (128 MiB with the supervisor's own answers) | nothing more is read from the worker (then from the client) |
+  | Messages for the worker | 64 MiB | nothing more is read from the client |
+  | Requests the worker has not answered | 64 MiB | nothing more is read from the client |
+  | Requests of the worker the client has not answered | 1,024 | the worker's request is refused |
+  | Text of open documents | 128 MiB (8 times the largest file) | the document that does not fit is not analysed and has a diagnostic that says so |
+
+  Each bound can be passed by the one message that reaches it. A message of
+  the client is at most 64 MiB and 2^20 JSON values (a value costs memory
+  whatever the length of its text; the text of a document is one value); a
+  longer one is answered `-32600` and not read. A message of the worker is
+  at most 64 MiB and is passed on as the bytes the worker wrote
+  (`supervisor/wire.rs`): the supervisor reads its `id` and `method` and
+  never holds it as a JSON value, which would be many times its text. A
+  worker that writes a longer one, or something that is no message, is
+  stopped like one that ended.
+- **The clock is the worker's.** While the worker waits because the client
+  does not read, its clock stands still: a client that reads slowly does not
+  get its worker stopped, and a worker that is slow is stopped whether or
+  not the client reads.
+
+### Memory: a limit of the system on Linux, a measurement elsewhere
+
+| Platform | How rule 3 is enforced | How far a worker gets past the limit |
+| --- | --- | --- |
+| Linux | `RLIMIT_AS` on the worker: the memory limit plus 3 GiB of address space that the worker reserves and does not use (the 1 GiB stack of the analysis, allocator arenas). An allocation beyond it fails and the worker ends at once. In addition the supervisor reads the resident memory every 50 ms and stops the worker at the limit. | Resident memory: what it allocates in 50 ms, and never more than 3 GiB |
+| macOS | No limit of the system holds a process there (`RLIMIT_AS` is accepted and not enforced). The supervisor reads the resident memory with `ps` every 100 ms. | What it allocates in 100 ms plus the run of `ps`; not measured before this CI run. The soak prints the most it sees ("most memory seen") on every CI run and fails beyond 3 GiB over the limit. |
+
+### No worker outlives the supervisor (rule 11)
+
+| The supervisor ends by | What stops the worker |
+| --- | --- |
+| `exit`, the end of its input | the supervisor stops it before it leaves |
+| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`) |
+| SIGKILL, a crash | Linux: the kernel sends the worker SIGKILL (`PR_SET_PDEATHSIG`). Every platform: a thread of the worker looks every 200 ms whether its parent is still the supervisor and ends the process if not |
+
+`Drop` of the worker handle covers none of these: it runs only when the
+supervisor unwinds.
+
 ## Python bindings
 
 `fpp.parse` and `fpp.analyze` read regular files of at most 16 MiB and refuse
-a `source` larger than that (`ValueError`). The compiler runs on a thread of
-its own with the GIL released: Ctrl-C interrupts the call, `timeout=seconds`
-raises `TimeoutError`, and a panic is a Python exception. The thread itself
-cannot be stopped: after a timeout or an interrupt it runs to its end in the
-background. So a call that was given up still costs processor time and
-memory until its thread ends, and a failed allocation there ends the
-interpreter.
+a `source` larger than that (`ValueError`). A panic of the compiler is a
+Python exception, and Ctrl-C interrupts the call.
 
-For a model that is not trusted, `fpp.isolated.diagnostics` runs the same
-call in a child process with a memory limit (`RLIMIT_AS`, enforced on Linux)
-and kills it at the time limit: `TimeoutError` or `MemoryError`, nothing left
-behind. Only the rendered diagnostics come back; the syntax tree and the model
-cannot cross the process boundary, so the pattern is to ask there first and
-call `fpp.analyze` when the answer came in time.
+| Call | Time | Memory | What is left after it is given up |
+| --- | --- | --- | --- |
+| `fpp.analyze(...)`, `fpp.parse(...)` | not bounded | not bounded: a failed allocation ends the interpreter | after Ctrl-C the compiler thread runs to its end |
+| the same with `timeout=seconds` | `TimeoutError` at the timeout | 4 GiB in the child process on Linux (`MemoryError`); the time limit only on macOS | nothing |
+| `fpp.isolated.diagnostics(...)` | `timeout=` (30 s) | `memory_limit=` (4 GiB) on Linux | nothing |
+
+- **`timeout=` is the safe call.** The compiler first runs on the same input
+  in a child process (`fpp.isolated.diagnostics`), which is killed at the
+  timeout or ends at its memory limit; only an input the child has finished
+  is then compiled in the calling process. Nothing is left behind, at the
+  price of compiling twice. A thread cannot be stopped, so there is no way to
+  give up a compilation in the calling process itself. The second compilation
+  is not timed: it repeats one that ended in time. A file that changes
+  between the two is the one case where it can cost more.
+- **`fpp.isolated.diagnostics`** returns the rendered diagnostics only; the
+  syntax tree and the model cannot cross the process boundary. Its arguments
+  are checked in the calling process, as those of `fpp.analyze` are:
+  `TypeError` or `ValueError`, before any process starts.
+- **`repr` and `str`** of every object of the package are at most 4 KiB and
+  end in `...` when cut (`fpp_python/src/text.rs`). The formatting stops at
+  the cut, so a value that is shared (a struct of two members of one type,
+  thirty levels deep, is 2^30 values of text) costs what is shown. A value
+  of more than 4,096 values, or with an integer of more than 4,096 digits,
+  is `...` without being walked or formatted.
+- **Allocation failure.** Rust ends the process when an allocation fails,
+  and a library cannot turn that into `MemoryError`. So the guarantee is by
+  construction: no text is built without a bound, and input whose cost is
+  not known goes through `timeout=`, where the process that fails is the
+  child and the caller gets `MemoryError`.
 
 ## Tests
 
+- `fpp_lsp_server/tests/supervisor_states.rs`: the supervisor as a state
+  machine. Every kind of client message (14) in every state of the session
+  (before `initialize`, before `initialized`, serving, after a restart,
+  without a worker, shutting down) with every way a worker ends (none, hang,
+  grow, panic, exit, killed, stopped): each request has exactly one answer
+  in time, nothing but `initialize` reaches a worker before `initialized`,
+  and no process is left. And every signal that ends the supervisor, with a
+  worker that is idle, hangs or grows.
 - `fpp_lsp_server/tests/robustness.rs`: each rule on the inputs of the fifth
   external review (FIFO, `/dev/zero`, inverted ranges, choice chain, nested
   structure types) and on injected faults (`--fault-injection` and the
   request `$/fpp/fault`: hang, grow, panic, exit).
-- `fpp_python/tests/test_robustness.py`: the same for the bindings.
-- `scripts/robustness-soak.py` (CI, three platforms): every shape of
-  `scripts/robustness_shapes.py` (the reviewer's generator) at three sizes,
-  special files in every position a file name can take, and the faults,
-  under `ulimit -v` and small limits.
+- `fpp_python/tests/test_robustness.py`: the same for the bindings, the
+  bounded texts, the timeout that leaves no thread, and the arguments of
+  `fpp.isolated.diagnostics`.
+- `scripts/robustness-soak.py` (CI job `Developer tools`, three platforms):
+  the generators of the fifth and sixth review (`robustness_shapes.py`) at
+  several sizes through the server and through Python, where the result is
+  walked attribute by attribute; special files in every position a file name
+  can take; the faults; the signals; 60 s of random incremental edits; and
+  the documented default limits (30 s, 5 s, 4 GiB) on a server that is given
+  none. It reads the memory of the supervisor and of the workers and counts
+  the processes every 50 ms, and fails on a supervisor above 384 MiB, a
+  worker above its bound, a process left behind, or a supervisor that grows
+  during the edits.
+- `scripts/robustness-soak.py --self-test` (same job): the soak is run on a
+  server with a planted leak, a planted hang of the supervisor, a planted
+  orphan and a planted crash, and must fail on each for that reason.
 - `scripts/lsp-lifecycle-fuzz.py`: random ranges, inverted ones included, on
   every request that takes a range.
+
+## Open
+
+The methods of `fpp_analysis` that the Python package forwards on a type
+or a value (`Type.default_value`, `Type.serialized_size`,
+`Type.is_displayable`, `Value.type`, `Value.truncate` and the others) visit
+a shared type or value once per use: on a struct diamond thirty levels deep
+that is 2^30 visits, minutes or all memory. The bindings therefore count
+the parts of the type or value first, stopping at 65,536
+(`fpp_python/src/text.rs`, `within_reach`), and raise `ValueError` instead
+of calling the method on a larger one. The Python soak calls every
+attribute. What stays open is the cost in `fpp_analysis` itself: sharing
+the visits there would let the bound go.

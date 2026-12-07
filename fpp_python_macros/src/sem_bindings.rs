@@ -2142,6 +2142,9 @@ fn emit_union_methods(u: &UnionDecl, reg: &Registry) -> Vec<TokenStream> {
         // for the duration of the call/conversion; the conversion itself never
         // re-enters `run_ref` (spans resolve lazily), so nesting cannot occur.
         let body = quote! {
+            // A method of the analysis is not called on a value or type
+            // that is too large to visit (`crate::text::within_reach`)
+            crate::text::within_reach(&self.#accessor)?;
             ::fpp_core::run_ref(&#data.ctx, || {
                 #(#prelude)*
                 #call_stmt
@@ -2337,7 +2340,7 @@ fn repr_fill(
 ) -> Option<(&'static str, TokenStream)> {
     match repr {
         Repr::Plain => None,
-        Repr::Display => Some((" {}", quote!(#this.#handle))),
+        Repr::Display => Some((" {}", quote!(crate::text::shown(&#this.#handle)))),
         Repr::Name(m) => Some((" '{}'", quote!(#this.#handle.#m()))),
         Repr::AnalysisName(m) => Some((" '{}'", quote!(#this.data.analysis.#m(&#this.#handle)))),
         Repr::SymbolName(field, m) => Some((
@@ -2394,7 +2397,9 @@ fn emit_repr(class: &str, repr: &Repr, via_super: bool, handle: &Ident) -> Token
     dunder(
         format_ident!("__repr__"),
         via_super,
-        quote!(::fpp_core::run_ref(&#this.data.ctx, || format!(#fmt #args))),
+        quote!(::fpp_core::run_ref(&#this.data.ctx, || {
+            crate::text::bounded(::std::format_args!(#fmt #args))
+        })),
     )
 }
 
@@ -2411,7 +2416,9 @@ fn emit_str(repr: &Repr, via_super: bool, handle: &Ident) -> TokenStream {
     dunder(
         format_ident!("__str__"),
         via_super,
-        quote!(::fpp_core::run_ref(&#this.data.ctx, || format!("{}", #this.#handle))),
+        quote!(::fpp_core::run_ref(&#this.data.ctx, || {
+            crate::text::bounded(::std::format_args!("{}", crate::text::shown(&#this.#handle)))
+        })),
     )
 }
 

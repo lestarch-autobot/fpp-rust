@@ -91,6 +91,9 @@ jobs:
       - name: Hostile input under memory and time limits (language server and Python bindings)
         run: python3 scripts/robustness-soak.py
 
+      - name: The soak fails on a planted leak, hang, orphan and crash
+        run: python3 scripts/robustness-soak.py --self-test
+
       - name: Build the VS Code extension
         working-directory: editors/code
         run: |
