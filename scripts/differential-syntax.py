@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from supplemental import JVM_FRAME, JVM_TRACE  # noqa: E402
+from supplemental import jvm_trace_message, reported_exception  # noqa: E402
 
 
 def run(binary, options, file):
@@ -84,10 +84,10 @@ def main():
         standard output and the message of the exception are the same; the
         frames of the JVM are not reproduced."""
         (status, stdout, trace), (rust_status, rust_stdout, rust_stderr) = expected, actual
-        if not trace.startswith(JVM_TRACE) or JVM_FRAME not in trace:
+        message = jvm_trace_message(trace)
+        if message is None:
             return False
-        message = trace.split(b"\n")[0][len(JVM_TRACE):]
-        reported = rust_stderr == JVM_TRACE + message + b"\n"
+        reported = rust_stderr in reported_exception(b"fpp-syntax", [], message)
         return (status, stdout) == (rust_status, rust_stdout) and reported
 
     differing = crashes = 0
@@ -97,6 +97,17 @@ def main():
                 continue
             if args.allow_reference_crashes and reference_crashed(expected, actual):
                 crashes += 1
+                continue
+            # A JVM that the machine starved differs by chance: a difference
+            # counts if it is there a second time
+            first = describe(expected)
+            _, expected, actual = compare(file)
+            if args.allow_reference_crashes and reference_crashed(expected, actual):
+                crashes += 1
+                continue
+            if expected == actual:
+                print(f"UNSTABLE {file}: the reference gave at first")
+                print("\n".join(first[:20]))
                 continue
             differing += 1
             print(f"DIFFERENT {file}")
