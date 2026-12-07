@@ -151,6 +151,16 @@ impl Analysis {
                     "java.lang.OutOfMemoryError: Overflow: String length out of range",
                 );
             }
+            if matches!(e, MathError::IntegerOverflow) {
+                return SemanticError::InvalidType {
+                    loc: id.span(),
+                    msg: "integer out of range".to_string(),
+                    notes: vec![],
+                }
+                .reference_exception(
+                    "java.lang.ArithmeticException: BigInteger would overflow supported range",
+                );
+            }
             SemanticError::InvalidType {
                 loc: id.span(),
                 msg: failure.to_string(),

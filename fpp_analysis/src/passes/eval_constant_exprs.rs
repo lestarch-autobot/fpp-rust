@@ -344,12 +344,16 @@ impl<'ast> EvalConstantExprs<'ast> {
             _ => panic!("element type of array expression should be AnonArray or Array"),
         };
         let mut values = Vec::with_capacity(elts.len());
+        let mut shared = crate::semantics::SharedConversions::default();
         for elt in elts {
             // An element with no value failed to evaluate
             let Some(v) = a.value_map.get(&elt.node_id) else {
                 return ControlFlow::Continue(());
             };
-            match Analysis::convert_value_to_type(elt.span(), v, &elt_type) {
+            match shared.convert(v, &elt_type).map_or_else(
+                || Analysis::convert_value_to_type(elt.span(), v, &elt_type),
+                Ok,
+            ) {
                 Ok(v) => values.push(v),
                 Err(err) => {
                     err.emit();
@@ -576,7 +580,7 @@ impl<'ast> EvalConstantExprs<'ast> {
                 size: 0,
                 value: Arc::new(Value::Integer(IntegerValue(0.into()))),
             }));
-            if let Ok(length_size) = SerializedSize.ty(a, &empty) {
+            if let Ok(length_size) = SerializedSize::new().ty(a, &empty) {
                 let v = BigInt::from(length_size) + size_v;
                 a.assign_value(node.node_id, Value::Integer(IntegerValue(v)));
             }
@@ -588,7 +592,7 @@ impl<'ast> EvalConstantExprs<'ast> {
             _ => FinalizeType::get_finalized_type(a, &t),
         };
         // Use the finalized type to compute the size
-        match SerializedSize.ty(a, &t_fin) {
+        match SerializedSize::new().ty(a, &t_fin) {
             Ok(size) => {
                 a.assign_value(node.node_id, Value::Integer(IntegerValue(size.into())));
             }

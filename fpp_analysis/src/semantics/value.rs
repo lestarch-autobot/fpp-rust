@@ -36,7 +36,7 @@ impl Value {
     pub fn add(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| Ok(v1 + v2),
+                int_op: |v1, v2| numeric::in_java_range(v1 + v2),
                 double_op: |v1, v2| Ok(v1 + v2),
                 string_op_opt: Some(Text::concat),
             },
@@ -416,7 +416,7 @@ impl Value {
     pub fn mul(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| Ok(v1 * v2),
+                int_op: numeric::multiply,
                 double_op: |v1, v2| Ok(v1 * v2),
                 string_op_opt: None,
             },
@@ -512,7 +512,7 @@ impl Value {
     pub fn sub(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| Ok(v1 - v2),
+                int_op: |v1, v2| numeric::in_java_range(v1 - v2),
                 double_op: |v1, v2| Ok(v1 - v2),
                 string_op_opt: None,
             },
@@ -589,6 +589,9 @@ pub enum MathError {
     /// The string that an addition computes is longer than a string of the
     /// Java runtime can be
     StringOverflow,
+    /// The integer that the operation computes is larger than a `BigInteger`
+    /// of the Java runtime can be
+    IntegerOverflow,
 }
 
 /// The result of an operation on values
@@ -684,11 +687,12 @@ impl AnonStructValue {
         anon_struct_type: &AnonStructType,
     ) -> Option<AnonStructValue> {
         let mut members = IndexMap::new();
+        let mut shared = shared::SharedConversions::default();
         for (m, t) in &anon_struct_type.members {
             // If this value has member m, then convert its value to the
             // member type. Otherwise use the default value at the member type.
             let v = match self.members.get(m) {
-                Some(v) => v.convert(t)?,
+                Some(v) => shared.convert(v, t)?,
                 None => t.default_value()?,
             };
             members.insert(m.clone(), v);
@@ -757,5 +761,7 @@ type Op<T> = fn(&T, &T) -> Result<T, MathError>;
 /// A shift operation
 type IntShiftOp = fn(&BigInt, &BigInt) -> Result<BigInt, MathError>;
 
+pub(crate) mod shared;
+pub(crate) use shared::SharedConversions;
 #[cfg(test)]
 mod tests;

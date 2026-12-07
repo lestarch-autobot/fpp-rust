@@ -101,7 +101,11 @@ fn size_of_primitives() {
             (f64(), 8),
             (boolean(), 1),
         ] {
-            assert_eq!(SerializedSize.ty(&a, &ty), Ok(expected), "size of {ty}");
+            assert_eq!(
+                SerializedSize::new().ty(&a, &ty),
+                Ok(expected),
+                "size of {ty}"
+            );
         }
     });
 }
@@ -115,12 +119,12 @@ fn size_of_alias_types() {
             a,
             ..
         } = size_of();
-        assert_eq!(SerializedSize.ty(&a, &string_alias), Ok(102));
+        assert_eq!(SerializedSize::new().ty(&a, &string_alias), Ok(102));
         assert_eq!(
-            SerializedSize.ty(&a, &alias_type("StringDefaultAlias", string(None), 105)),
+            SerializedSize::new().ty(&a, &alias_type("StringDefaultAlias", string(None), 105)),
             Ok(258)
         );
-        assert_eq!(SerializedSize.ty(&a, &enum_alias), Ok(2));
+        assert_eq!(SerializedSize::new().ty(&a, &enum_alias), Ok(2));
     });
 }
 
@@ -130,8 +134,8 @@ fn size_of_arrays() {
         let SizeOf {
             array1, array2, a, ..
         } = size_of();
-        assert_eq!(SerializedSize.ty(&a, &array1), Ok(24));
-        assert_eq!(SerializedSize.ty(&a, &array2), Ok(48));
+        assert_eq!(SerializedSize::new().ty(&a, &array1), Ok(24));
+        assert_eq!(SerializedSize::new().ty(&a, &array2), Ok(48));
     });
 }
 
@@ -139,7 +143,7 @@ fn size_of_arrays() {
 fn size_of_enums() {
     with_test_ctx(|| {
         let SizeOf { enum1, a, .. } = size_of();
-        assert_eq!(SerializedSize.ty(&a, &enum1), Ok(2));
+        assert_eq!(SerializedSize::new().ty(&a, &enum1), Ok(2));
     });
 }
 
@@ -176,8 +180,8 @@ fn size_of_structs() {
             111,
             &[("m3", 2)],
         );
-        assert_eq!(SerializedSize.ty(&a, &struct1), Ok(94));
-        assert_eq!(SerializedSize.ty(&a, &struct2), Ok(338));
+        assert_eq!(SerializedSize::new().ty(&a, &struct1), Ok(94));
+        assert_eq!(SerializedSize::new().ty(&a, &struct2), Ok(338));
     });
 }
 
@@ -186,12 +190,12 @@ fn size_of_types_with_no_size() {
     with_test_ctx(|| {
         let SizeOf { a, .. } = size_of();
         assert_eq!(
-            SerializedSize.ty(&a, &default_abs_type()),
+            SerializedSize::new().ty(&a, &default_abs_type()),
             Err(SerializedSizeError::Unavailable)
         );
         let arr = array("A", anon_array(Some(3), default_abs_type()), 120);
         assert_eq!(
-            SerializedSize.ty(&a, &arr),
+            SerializedSize::new().ty(&a, &arr),
             Err(SerializedSizeError::Unavailable)
         );
         let s = struct_(
@@ -201,21 +205,21 @@ fn size_of_types_with_no_size() {
             &[],
         );
         assert_eq!(
-            SerializedSize.ty(&a, &s),
+            SerializedSize::new().ty(&a, &s),
             Err(SerializedSizeError::Unavailable)
         );
         let x = alias_type("X", default_abs_type(), 122);
         assert_eq!(
-            SerializedSize.ty(&a, &x),
+            SerializedSize::new().ty(&a, &x),
             Err(SerializedSizeError::Unavailable)
         );
         // An anonymous type is not displayable, so it has no serialized size
         assert_eq!(
-            SerializedSize.ty(&a, &anon_array(Some(3), i32())),
+            SerializedSize::new().ty(&a, &anon_array(Some(3), i32())),
             Err(SerializedSizeError::Unavailable)
         );
         assert_eq!(
-            SerializedSize.ty(&a, &anon_struct(&[("m1", i32())])),
+            SerializedSize::new().ty(&a, &anon_struct(&[("m1", i32())])),
             Err(SerializedSizeError::Unavailable)
         );
     });

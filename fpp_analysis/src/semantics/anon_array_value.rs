@@ -1,6 +1,7 @@
 //! Anonymous array values. A repeated default is stored as one element and a count.
 
 use super::value::anon_array_of_element;
+use super::value::shared::SharedConversions;
 use super::{ArrayValue, Value};
 use crate::semantics::{AnonArrayType, ArrayType};
 use std::sync::Arc;
@@ -22,8 +23,11 @@ pub struct AnonArrayValue {
 /// the size of an array may be as large as 2^31 - 1.
 #[derive(Debug, Clone)]
 enum Elements {
-    /// One value per element; shared, so that a copy of a nested value
-    /// does not copy what it contains
+    /// One value per element. Shared, as the values of the reference are: an
+    /// array expression whose elements name one constant holds references to
+    /// its value, so a chain of constants that are each `[c, c]` of the next
+    /// one is a graph of as many lists as there are constants, not a tree
+    /// of 2^n.
     List(Arc<[Value]>),
     /// `size` copies of one element
     Repeated { element: Arc<Value>, size: usize },
@@ -97,6 +101,45 @@ impl AnonArrayValue {
         }
     }
 
+    /// Whether this value and `other` are one value: the same elements in
+    /// storage, not merely equal ones
+    pub fn same_elements(&self, other: &AnonArrayValue) -> bool {
+        let same_scalar = match (&self.scalar, &other.scalar) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        same_scalar
+            && match (&self.elements, &other.elements) {
+                (Elements::List(a), Elements::List(b)) => Arc::ptr_eq(a, b),
+                (
+                    Elements::Repeated {
+                        element: a,
+                        size: m,
+                    },
+                    Elements::Repeated {
+                        element: b,
+                        size: n,
+                    },
+                ) => m == n && Arc::ptr_eq(a, b),
+                _ => false,
+            }
+    }
+
+    /// The address of the elements, which identifies them among the values
+    /// that are alive. `None` for an array that has none, is one repeated
+    /// element or was promoted from a scalar.
+    pub(super) fn storage(&self) -> Option<usize> {
+        match &self.elements {
+            _ if self.scalar.is_some() => None,
+            Elements::List(elements) if elements.is_empty() => None,
+            Elements::List(elements) => Some(elements.as_ptr() as usize),
+            // One element and a size: cheap to convert, and the element does
+            // not identify the array
+            Elements::Repeated { .. } => None,
+        }
+    }
+
     /// The element at `index`, which is in bounds
     fn element(&self, index: usize) -> &Value {
         match &self.elements {
@@ -123,8 +166,9 @@ impl AnonArrayValue {
                     // `convertElements` of the reference converts to the
                     // underlying type of the element type
                     let elt_type = crate::semantics::Type::underlying_type(elt_type);
+                    let mut shared = SharedConversions::default();
                     Some(AnonArrayValue {
-                        elements: self.try_map_elements(|e| e.convert(&elt_type))?,
+                        elements: self.try_map_elements(|e| shared.convert(e, &elt_type))?,
                         scalar: None,
                     })
                 } else {
@@ -147,7 +191,7 @@ impl AnonArrayValue {
     fn try_map_elements(&self, mut f: impl FnMut(&Value) -> Option<Value>) -> Option<Elements> {
         Some(match &self.elements {
             Elements::List(elements) => {
-                Elements::List(elements.iter().map(f).collect::<Option<_>>()?)
+                Elements::List(elements.iter().map(f).collect::<Option<Arc<[Value]>>>()?)
             }
             Elements::Repeated { element, size } => Elements::Repeated {
                 element: Arc::new(f(element)?),

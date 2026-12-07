@@ -125,6 +125,7 @@ supplemental/fpp-check/r6_anon_struct_enum_missing_c4
 supplemental/fpp-check/r6_anon_struct_enum_missing_c7
 supplemental/fpp-check/rev4e_393
 supplemental/fpp-check/rev4e_400
+supplemental/fpp-check/r6f_shift_like_31_integer_overflow
 supplemental/fpp-check/rev6s_anon_b1
 supplemental/fpp-check/rev6s_anon_b2
 supplemental/fpp-check/rev6s_anon_b4

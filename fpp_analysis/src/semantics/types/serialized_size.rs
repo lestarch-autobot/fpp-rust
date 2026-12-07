@@ -4,6 +4,8 @@ use super::{AliasType, ArrayType, EnumType, StringSize, StructType, Type};
 use crate::semantics::{SymbolInterface, TypeVisitor};
 use fpp_ast::{FloatKind, IntegerKind};
 use num_traits::ToPrimitive;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fmt::Debug;
 use std::sync::Arc;
 
@@ -31,10 +33,39 @@ pub enum SerializedSizeError {
 /// than any single array size: 128 levels of `array A = [2] B` reach 2^128
 /// bytes. Sizes are `i128` values, so a size that does not fit is reported as
 /// [`SerializedSizeError::TooLarge`] rather than wrapped.
-pub(crate) struct SerializedSize;
+///
+/// A type may use one member type many times (`struct S0 { a: S1, b: S1 }`,
+/// and so on down a chain of n structs): the size of each definition is
+/// computed once, not once for each of its 2^n uses.
+pub(crate) struct SerializedSize {
+    /// The sizes of the alias, array and struct types visited, by the
+    /// address of the type, which the type being visited keeps alive
+    sizes: RefCell<HashMap<usize, Result<i128, SerializedSizeError>>>,
+}
 
 impl SerializedSize {
+    /// A visitor that has computed no size yet
+    pub(crate) fn new() -> Self {
+        SerializedSize {
+            sizes: RefCell::new(HashMap::new()),
+        }
+    }
+
     /// `n * size`, or [`SerializedSizeError::TooLarge`]
+    /// The size of the definition at `key`, computed by `size` the first time
+    fn once(
+        &self,
+        key: usize,
+        size: impl FnOnce() -> Result<i128, SerializedSizeError>,
+    ) -> Result<i128, SerializedSizeError> {
+        if let Some(size) = self.sizes.borrow().get(&key) {
+            return *size;
+        }
+        let size = size();
+        self.sizes.borrow_mut().insert(key, size);
+        size
+    }
+
     fn scale(n: usize, size: i128) -> Result<i128, SerializedSizeError> {
         (n as i128)
             .checked_mul(size)
@@ -52,12 +83,16 @@ impl TypeVisitor for SerializedSize {
     }
 
     fn alias_type(&self, a: &crate::Analysis, t: &AliasType) -> Self::Out {
-        self.ty(a, &Type::underlying_type(&t.alias_type))
+        self.once(std::ptr::from_ref(t) as usize, || {
+            self.ty(a, &Type::underlying_type(&t.alias_type))
+        })
     }
 
     fn array(&self, a: &crate::Analysis, t: &Arc<ArrayType>) -> Self::Out {
-        let n = t.anon_array.size.ok_or(SerializedSizeError::Unavailable)?;
-        SerializedSize::scale(n, self.ty(a, &t.anon_array.elt_type)?)
+        self.once(Arc::as_ptr(t) as usize, || {
+            let n = t.anon_array.size.ok_or(SerializedSizeError::Unavailable)?;
+            SerializedSize::scale(n, self.ty(a, &t.anon_array.elt_type)?)
+        })
     }
 
     fn boolean(&self, _: &crate::Analysis) -> Self::Out {
@@ -119,14 +154,16 @@ impl TypeVisitor for SerializedSize {
     }
 
     fn struct_(&self, a: &crate::Analysis, t: &Arc<StructType>) -> Self::Out {
-        let mut size = 0i128;
-        for (m, t1) in &t.anon_struct.members {
-            let member_size = self.ty(a, t1)?;
-            let n = t.sizes.get(m).copied().unwrap_or(1);
-            size = size
-                .checked_add(SerializedSize::scale(n as usize, member_size)?)
-                .ok_or(SerializedSizeError::TooLarge)?;
-        }
-        Ok(size)
+        self.once(Arc::as_ptr(t) as usize, || {
+            let mut size = 0i128;
+            for (m, t1) in &t.anon_struct.members {
+                let member_size = self.ty(a, t1)?;
+                let n = t.sizes.get(m).copied().unwrap_or(1);
+                size = size
+                    .checked_add(SerializedSize::scale(n as usize, member_size)?)
+                    .ok_or(SerializedSizeError::TooLarge)?;
+            }
+            Ok(size)
+        })
     }
 }

@@ -76,3 +76,27 @@ pub(super) fn shift_left(value: &BigInt, amount: &BigInt) -> Result<BigInt, Math
 pub(super) fn shift_right(value: &BigInt, amount: &BigInt) -> Result<BigInt, MathError> {
     Ok(value >> shift_amount(amount)?)
 }
+
+/// The bits of the magnitude of the largest `java.math.BigInteger`: its
+/// magnitude is an array of at most 2^26 `int`s, the first of which is not
+/// negative (`BigInteger.checkRange`).
+const JAVA_MAX_BITS: u64 = i32::MAX as u64;
+
+/// `value`, unless the reference cannot represent it: an operation of
+/// `BigInteger` whose result is out of range ends with
+/// `java.lang.ArithmeticException`.
+pub(super) fn in_java_range(value: BigInt) -> Result<BigInt, MathError> {
+    if value.bits() > JAVA_MAX_BITS {
+        return Err(MathError::IntegerOverflow);
+    }
+    Ok(value)
+}
+
+/// `v1 * v2`. A product has as many bits as its factors together, or one
+/// less, so a product that is out of range by more than that is not computed.
+pub(super) fn multiply(v1: &BigInt, v2: &BigInt) -> Result<BigInt, MathError> {
+    if v1.bits() + v2.bits() > JAVA_MAX_BITS + 1 {
+        return Err(MathError::IntegerOverflow);
+    }
+    in_java_range(v1 * v2)
+}

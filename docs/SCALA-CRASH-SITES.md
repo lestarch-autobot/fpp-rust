@@ -350,6 +350,12 @@ tools, without building the string (`fpp/tests/default_value_memory.rs` runs
 it under 256 MB; it is not a supplemental test because the reference needs
 2.3 GB and several seconds to get there).
 
+A second such limit is the size of a `BigInteger`: an addition, subtraction
+or multiplication whose result has a magnitude of more than 2^31 - 1 bits
+ends the reference with `java.lang.ArithmeticException: BigInteger would
+overflow supported range`, status 1, and so do the compiler tools
+(`fpp-check/r6f_shift_like_31_integer_overflow`).
+
 The others are not matched, on purpose:
 
 | Input | Reference | fpp-rust |
