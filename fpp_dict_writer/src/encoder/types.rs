@@ -50,7 +50,7 @@ impl DictionaryJsonEncoder<'_> {
                 (
                     "size",
                     size.as_ref().map_or_else(
-                        || Json::int(self.fw_default_string_size()),
+                        || self.fw_default_string_size(),
                         |size| self.value_as_json(&size.value),
                     ),
                 ),
@@ -60,7 +60,7 @@ impl DictionaryJsonEncoder<'_> {
             Type::Struct(s) => self.qualified_identifier(Symbol::StructType(s.node.clone())),
             Type::Alias(alias) => self.qualified_identifier(Symbol::AliasType(alias.node.clone())),
             Type::Integer | Type::Abs(_) | Type::AnonArray(_) | Type::AnonStruct(_) => {
-                panic!("type not supported in JSON dictionary spec")
+                self.violated("a type of a dictionary is displayable")
             }
         }
     }

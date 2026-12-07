@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.28
+array AA = [2] string size "x"
+                           ^
+error: cannot convert string to a numeric type

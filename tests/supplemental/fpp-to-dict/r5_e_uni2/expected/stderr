@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.29
+dictionary constant K = "é" + 1
+                            ^
+error: cannot compute common type of string and Integer

@@ -20,6 +20,7 @@
 //! closest to breaking them; each is rejected by the checks.
 
 mod encoder;
+mod java_string_builder;
 mod json;
 mod json_hash;
 mod number;

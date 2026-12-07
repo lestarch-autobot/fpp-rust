@@ -592,6 +592,11 @@ supplemental/fpp-to-dict/r4_mod_as_time
 supplemental/fpp-to-dict/r4_pan_base_13
 supplemental/fpp-to-dict/r4_pan_base_14
 supplemental/fpp-to-dict/r4_str_one_9
+supplemental/fpp-to-dict/r5_oversized_utf16
+supplemental/fpp-to-dict/r5_s1
+supplemental/fpp-to-dict/r5_s13
+supplemental/fpp-to-dict/r5_s14
+supplemental/fpp-to-dict/r5_s2
 supplemental/fpp-to-dict/rev6s_anon_b1
 supplemental/fpp-to-dict/rev6s_anon_b2
 supplemental/fpp-to-dict/rev6s_anon_b4

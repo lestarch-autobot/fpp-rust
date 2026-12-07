@@ -5,7 +5,7 @@
 //! `ComputeDictionaryFiles.scala` and `DictionaryJsonEncoderState.scala` of
 //! the Scala implementation.
 
-use crate::encoder::{DictionaryJsonEncoder, DictionaryMetadata};
+use crate::encoder::{DictionaryJsonEncoder, DictionaryMetadata, EncodeError};
 use crate::json::{Json, OutOfMemoryError};
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::Symbol;
@@ -32,6 +32,9 @@ pub enum DictionaryError {
     /// ends with an exception of the Java runtime that nothing catches; this
     /// is the text after `Exception in thread "main" `.
     UncaughtException(String),
+    /// The analysis does not hold what it guarantees of a model that it
+    /// accepted; the text names the guarantee.
+    Internal(String),
 }
 
 /// A dictionary to generate.
@@ -85,15 +88,18 @@ fn compute_dictionary_files(
                 ModuleMember::DefTopology(node) if node.is_deployment => DictionaryFile {
                     name: topology_file_name(&node.name.data),
                     loc: node.span(),
-                    topology: definition_symbol(a, node),
+                    topology: definition_symbol(a, node)?,
                 },
                 ModuleMember::DefSystem(node) => {
-                    let symbol = definition_symbol(a, node);
+                    let symbol = definition_symbol(a, node)?;
                     let base_name = a.get_qualified_name(&symbol).replace('.', "_");
                     DictionaryFile {
                         name: system_file_name(&base_name),
                         loc: node.span(),
-                        topology: a.use_def_map[&node.topology.id()].clone(),
+                        topology: guaranteed(
+                            a.use_def_map.get(&node.topology.id()).cloned(),
+                            "the topology of a system is defined",
+                        )?,
                     }
                 }
                 _ => continue,
@@ -111,8 +117,13 @@ fn compute_dictionary_files(
     })
 }
 
-fn definition_symbol(a: &Analysis, node: &impl AstNode) -> Symbol {
-    a.get_symbol(node).expect("a definition has a symbol")
+fn definition_symbol(a: &Analysis, node: &impl AstNode) -> Result<Symbol, DictionaryError> {
+    guaranteed(a.get_symbol(node), "a definition has a symbol")
+}
+
+/// What the analysis guarantees to exist, or the error that it does not.
+fn guaranteed<T>(value: Option<T>, guarantee: &str) -> Result<T, DictionaryError> {
+    value.ok_or_else(|| DictionaryError::Internal(guarantee.to_string()))
 }
 
 /// The name of the JSON file generated for a topology definition.
@@ -135,13 +146,17 @@ fn write_dictionary(
         deployment_name: a.get_qualified_name(&file.topology),
         ..metadata.clone()
     };
-    let dictionary = &a.dictionary_map[&file.topology];
+    let dictionary = guaranteed(
+        a.dictionary_map.get(&file.topology),
+        "a topology has a dictionary",
+    )?;
     let json = DictionaryJsonEncoder::new(a, dictionary, &metadata).dictionary_as_json();
     let path = Path::new(dir).join(&file.name);
     let cannot_open = |_| DictionaryError::CannotOpenFile(fpp_core::normalize_path(&path));
     match json {
         Ok(json) => write_json_file(&path, &json).map_err(cannot_open),
-        Err(OutOfMemoryError(exception)) => {
+        Err(EncodeError::Internal(guarantee)) => Err(DictionaryError::Internal(guarantee)),
+        Err(EncodeError::TooLarge(OutOfMemoryError(exception))) => {
             // The reference opens the file, which empties it, and then
             // fails to print the dictionary
             std::fs::File::create(&path).map_err(cannot_open)?;

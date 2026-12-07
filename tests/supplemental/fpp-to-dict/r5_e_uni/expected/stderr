@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.10
+constant é = 1
+         ^
+error: invalid token: unicode value 233, hex 0xe9

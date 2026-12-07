@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.13
+array AA = [true] U8
+            ^
+error: cannot convert bool to a numeric type

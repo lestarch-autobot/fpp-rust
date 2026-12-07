@@ -62,13 +62,15 @@ impl DictionaryJsonEncoder<'_> {
         // The distinct values, in the order of their first occurrence; the
         // hash narrows the search for an equal value to a few candidates
         let mut elements: Vec<Json> = Vec::new();
-        let mut indices_by_hash: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut indices_by_hash: HashMap<Option<i32>, Vec<usize>> = HashMap::new();
         for (_, json) in selected {
             // Hashing takes a step for each element of an array, however
-            // the array is held, so a value that cannot be printed is
-            // rejected before it is hashed
-            json.printable()?;
-            let indices = indices_by_hash.entry(json_hash(&json)).or_default();
+            // the array is held. A value that cannot be printed even alone
+            // may have more elements than there is time for, and is found
+            // among the few of its kind by comparison, which takes a step
+            // for each run
+            let hash = json.printable().is_ok().then(|| json_hash(&json));
+            let indices = indices_by_hash.entry(hash).or_default();
             if !indices.iter().any(|index| elements[*index] == json) {
                 indices.push(elements.len());
                 elements.push(json);
@@ -78,8 +80,8 @@ impl DictionaryJsonEncoder<'_> {
     }
 
     fn array_as_json(&self, symbol: &Symbol, node: &DefArray) -> Json {
-        let Type::Array(array) = &*self.a.type_map[&node.id()] else {
-            panic!("an array definition has an array type")
+        let Some(Type::Array(array)) = self.type_of(node).map(|ty| &**ty) else {
+            return self.violated("an array definition has an array type");
         };
         let default = match &array.default {
             Some(default) => self.array_value_as_json(&default.anon_array),
@@ -101,8 +103,8 @@ impl DictionaryJsonEncoder<'_> {
     }
 
     fn enum_as_json(&self, symbol: &Symbol, node: &DefEnum) -> Json {
-        let Type::Enum(enum_type) = &*self.a.type_map[&node.id()] else {
-            panic!("an enum definition has an enum type")
+        let Some(Type::Enum(enum_type)) = self.type_of(node).map(|ty| &**ty) else {
+            return self.violated("an enum definition has an enum type");
         };
         let qualified_name = self.a.get_qualified_name(symbol);
         let default = match &enum_type.default {
@@ -110,8 +112,8 @@ impl DictionaryJsonEncoder<'_> {
             None => "",
         };
         let constants = node.constants.iter().map(|constant| {
-            let Value::EnumConstant(value) = &self.a.value_map[&constant.id()] else {
-                panic!("an enumerated constant has an enumerated constant value")
+            let Some(Value::EnumConstant(value)) = self.value_of(constant) else {
+                return self.violated("an enumerated constant has an enumerated constant value");
             };
             let json = Json::obj([
                 ("name", Json::string(&constant.name.data)),
@@ -136,15 +138,12 @@ impl DictionaryJsonEncoder<'_> {
     }
 
     fn struct_as_json(&self, symbol: &Symbol, node: &DefStruct) -> Json {
-        let Type::Struct(struct_type) = &*self.a.type_map[&node.id()] else {
-            panic!("a struct definition has a struct type")
+        let Some(Type::Struct(struct_type)) = self.type_of(node).map(|ty| &**ty) else {
+            return self.violated("a struct definition has a struct type");
         };
         let members = node.members.iter().enumerate().map(|(index, member)| {
             let json = Json::obj([
-                (
-                    "type",
-                    self.type_as_json(&self.a.type_map[&member.type_name.id()]),
-                ),
+                ("type", self.type_of_as_json(&member.type_name)),
                 ("index", Json::int(index as i128)),
             ]);
             let size = struct_type.sizes.get(&member.name.data);
@@ -173,9 +172,11 @@ impl DictionaryJsonEncoder<'_> {
     }
 
     fn alias_as_json(&self, symbol: &Symbol, node: &DefAliasType) -> Json {
-        let alias = &self.a.type_map[&node.id()];
+        let Some(alias) = self.type_of(node) else {
+            return Json::Null;
+        };
         let Type::Alias(alias_type) = &**alias else {
-            panic!("an alias type definition has an alias type")
+            return self.violated("an alias type definition has an alias type");
         };
         let json = Json::obj([
             ("kind", Json::string("alias")),
@@ -190,7 +191,9 @@ impl DictionaryJsonEncoder<'_> {
     }
 
     fn constant_as_json(&self, symbol: &Symbol, node: &DefConstant) -> Json {
-        let value = &self.a.value_map[&node.id()];
+        let Some(value) = self.value_of(node) else {
+            return Json::Null;
+        };
         let ty = match value {
             Value::Integer(v) if v.0.sign() == Sign::Minus => {
                 Type::PrimitiveInt(IntegerKind::I64).into()
@@ -210,8 +213,12 @@ impl DictionaryJsonEncoder<'_> {
     /// Whether the dictionary can represent a constant: its type is an
     /// integer or displayable.
     fn constant_is_representable(&self, node: &DefConstant) -> bool {
-        let ty = &self.a.type_map[&node.id()];
-        matches!(**ty, Type::Integer) || ty.is_displayable()
+        // A constant without a type is selected, and found to be an error
+        // where it is encoded
+        self.a
+            .type_map
+            .get(&node.id())
+            .is_none_or(|ty| matches!(**ty, Type::Integer) || ty.is_displayable())
     }
 
     fn qualified_name(&self, symbol: &Symbol) -> Json {

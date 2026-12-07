@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:12.28
+  telemetry T: string size true
+                           ^
+error: cannot convert bool to a numeric type

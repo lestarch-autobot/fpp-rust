@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/prelude.fpp:56.40
+constant FW_FIXED_LENGTH_STRING_SIZE = 4294967296
+                                       ^
+error: invalid string size 4294967296
+note: framework definition FW_FIXED_LENGTH_STRING_SIZE must be a string size constant

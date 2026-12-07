@@ -8,7 +8,7 @@ use fpp_analysis::semantics::{
     Command, CommandEntry, ContainerEntry, EventEntry, Limits, NonParamKind, ParamEntry, ParamKind,
     RecordEntry, Throttle, TlmChannelEntry, TlmPacketSet,
 };
-use fpp_ast::{AstNode, EventSeverity, FormalParam, FormalParamKind, TlmChannelLimit, TypeName};
+use fpp_ast::{EventSeverity, FormalParam, FormalParamKind, TlmChannelLimit, TypeName};
 use fpp_scala::collections::collection_order;
 use num_bigint::BigInt;
 
@@ -63,7 +63,7 @@ impl DictionaryJsonEncoder<'_> {
     fn param_set_command_params(&self, type_name: &TypeName) -> Json {
         Json::array([Json::obj([
             ("name", Json::string("val")),
-            ("type", self.type_as_json(&self.a.type_map[&type_name.id()])),
+            ("type", self.type_of_as_json(type_name)),
             ("ref", Json::Bool(false)),
         ])])
     }
@@ -72,10 +72,7 @@ impl DictionaryJsonEncoder<'_> {
         let params = params.iter().map(|param| {
             let json = Json::obj([
                 ("name", Json::string(&param.name.data)),
-                (
-                    "type",
-                    self.type_as_json(&self.a.type_map[&param.type_name.id()]),
-                ),
+                ("type", self.type_of_as_json(&param.type_name)),
                 (
                     "ref",
                     Json::Bool(matches!(param.kind, FormalParamKind::Ref)),
@@ -254,7 +251,10 @@ impl DictionaryJsonEncoder<'_> {
 
     /// The qualified name of the telemetry channel with the given identifier.
     fn channel_name(&self, id: &BigInt) -> String {
-        let entry = &self.dictionary.tlm_channel_entry_map[id];
+        let Some(entry) = self.dictionary.tlm_channel_entry_map.get(id) else {
+            self.violated("a member of a telemetry packet is a channel of the dictionary");
+            return String::new();
+        };
         format!(
             "{}.{}",
             entry.instance.qualified_name,
