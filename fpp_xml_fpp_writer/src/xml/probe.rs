@@ -49,6 +49,14 @@ fn bytes(hex: &str) -> Vec<u8> {
         .collect()
 }
 
+/// The decoder of the character set that the Java runtime has under `name`,
+/// its canonical name or an alias. A declaration of the name in a document
+/// may get another (`Encoding::from_name`): Xerces reads UTF-16BE as the
+/// UTF-16 of the runtime, which takes a byte order mark.
+fn of_runtime(name: &str) -> Option<Encoding> {
+    Encoding::of_charset(name).or_else(|| Encoding::from_name(name))
+}
+
 /// What `scripts/jdk-probe/DecodeProbe.java` prints for a case, a line
 /// `charset hex-bytes`: the case and the code units that a reader of the
 /// character set reads; `?` in their place for a character set that
@@ -61,14 +69,14 @@ pub fn decode(case: &str) -> String {
     let encoding = LAST.with_borrow_mut(|(last, encoding)| {
         if last != name {
             *last = name.to_string();
-            *encoding = Encoding::from_name(&name.to_ascii_uppercase());
+            *encoding = of_runtime(name);
         }
         *encoding
     });
     let Some(encoding) = encoding else {
         return format!("{case} ?\n");
     };
-    let CharReader::Java(mut reader) = encoding.reader(name) else {
+    let CharReader::Java(mut reader) = encoding.reader() else {
         return format!("{case} !\n");
     };
     let mut stream = Chunked {
@@ -109,13 +117,13 @@ pub fn reader_trace(case: &str) -> String {
         turn: 0,
         log: String::new(),
     };
-    let encoding = Encoding::from_name(fields[0]).expect("a character set of the Java runtime");
-    let CharReader::Java(mut plain) = encoding.reader(fields[0]) else {
+    let encoding = of_runtime(fields[0]).expect("a character set of the Java runtime");
+    let CharReader::Java(mut plain) = encoding.reader() else {
         panic!("{} is not left to the Java runtime", fields[0]);
     };
     let mut buffered = None;
     if fields[1] == "buffered" {
-        let CharReader::Java(reader) = encoding.reader(fields[0]) else {
+        let CharReader::Java(reader) = encoding.reader() else {
             unreachable!()
         };
         buffered = Some(BufferedReader::new(reader));

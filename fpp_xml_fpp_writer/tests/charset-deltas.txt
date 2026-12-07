@@ -2490,14 +2490,14 @@ KOI8-U: Python koi8-u; 256 byte strings, 0 deltas
 Shift_JIS: Python shift_jis; 65792 byte strings, 1 deltas
   815c 2015 2014
 TIS-620: no public table (Python tis-620 is another); 256 byte strings as the runtime
-US-ASCII: read by a reader of Xerces
+US-ASCII: Python ascii; 256 byte strings, 0 deltas
 UTF-16: no public table; 65792 byte strings as the runtime
 UTF-16BE: no public table; 65792 byte strings as the runtime
 UTF-16LE: no public table; 65792 byte strings as the runtime
 UTF-32: no public table; 65792 byte strings as the runtime
 UTF-32BE: no public table; 65792 byte strings as the runtime
 UTF-32LE: no public table; 65792 byte strings as the runtime
-UTF-8: read by a reader of Xerces
+UTF-8: no public table; 65792 byte strings as the runtime
 windows-1250: Python cp1250; 256 byte strings, 0 deltas
 windows-1251: Python cp1251; 256 byte strings, 0 deltas
 windows-1252: Python cp1252; 256 byte strings, 0 deltas
@@ -6975,7 +6975,7 @@ x-ISO-2022-CN-CNS: no public table; 65792 byte strings as the runtime
 x-ISO-2022-CN-GB: no public table; 65792 byte strings as the runtime
 x-iso-8859-11: Python iso8859-11; 256 byte strings, 0 deltas
 x-JIS0208: no public table; 65792 byte strings as the runtime
-x-JISAutoDetect: not in fpp-from-xml
+x-JISAutoDetect: no public table; 65792 byte strings as the runtime
 x-Johab: Python johab; 65792 byte strings, 17 deltas
   8441 3000 FFFD0041
   8442 3131 FFFD0042

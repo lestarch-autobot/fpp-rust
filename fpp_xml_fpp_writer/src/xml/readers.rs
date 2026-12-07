@@ -1,3 +1,26 @@
+// This file is derived from Apache Xerces-J as distributed with the JDK
+// (package com.sun.org.apache.xerces.internal of the module java.xml).
+//
+// Copyright (c) The Apache Software Foundation.
+// Copyright (c) Oracle and/or its affiliates. All rights reserved.
+//
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed with this
+// work for additional information regarding copyright ownership. The ASF
+// licenses this file to You under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance with the
+// License. You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+// WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+// License for the specific language governing permissions and limitations
+// under the License.
+//
+// Modifications: ported from Java to Rust by the fpp-rust contributors.
+
 //! The readers that turn the bytes of a document into the UTF-16 code units
 //! of the scanner's buffer: ports of `UTF8Reader`, `ASCIIReader`,
 //! `UTF16Reader` and `UCSReader` of Xerces (package `impl.io`), and the
@@ -350,5 +373,53 @@ impl Utf8Reader {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What `reader` reads from `bytes` in one call, as text, or its error.
+    fn read(mut reader: CharReader, bytes: &[u8]) -> std::result::Result<String, String> {
+        let mut stream = RewindableInputStream::new(bytes);
+        stream.may_read_chunks = true;
+        let mut ch = [0u16; 64];
+        let count = reader.read(&mut stream, &mut ch, 0, 64)?.unwrap_or(0);
+        Ok(String::from_utf16_lossy(&ch[..count]))
+    }
+
+    #[test]
+    fn utf8_is_read_and_a_malformed_byte_reported_with_its_place() {
+        assert_eq!(
+            read(CharReader::utf8(), "a\u{e9}\u{20ac}\u{1F600}".as_bytes()).unwrap(),
+            "a\u{e9}\u{20ac}\u{1F600}"
+        );
+        assert_eq!(
+            read(CharReader::utf8(), b"\xff").unwrap_err(),
+            "Invalid byte 1 of 1-byte UTF-8 sequence."
+        );
+        assert_eq!(
+            read(CharReader::utf8(), b"\xc3\x28").unwrap_err(),
+            "Invalid byte 2 of 2-byte UTF-8 sequence."
+        );
+    }
+
+    #[test]
+    fn ascii_rejects_a_byte_above_0x7f() {
+        assert_eq!(read(CharReader::ascii(), b"ab").unwrap(), "ab");
+        assert!(read(CharReader::ascii(), b"a\x80").is_err());
+    }
+
+    #[test]
+    fn utf16_is_read_in_the_given_byte_order() {
+        assert_eq!(
+            read(CharReader::utf16(true), b"\0a\x20\xac").unwrap(),
+            "a\u{20ac}"
+        );
+        assert_eq!(
+            read(CharReader::utf16(false), b"a\0\xac\x20").unwrap(),
+            "a\u{20ac}"
+        );
     }
 }

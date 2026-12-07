@@ -8,6 +8,7 @@ mod entity;
 mod entity_11;
 mod iscii91;
 mod iso2022cn;
+mod jis_auto_detect;
 mod jvm_reader;
 mod multibyte;
 pub mod node;

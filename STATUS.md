@@ -693,19 +693,46 @@ All 25 reference tests pass. The 928 distinct XML files of nasa/fprime at the
 tags NASA-v1.00, NASA-v1.3, NASA-v1.5.3, v2.1.0, v3.0.0 and v3.4.3 translate
 byte-identically (`scripts/differential-corpus.py --xml <dir>`).
 
-Of the 6203 supplemental tests of the tool (expected output from the Scala
-tool; the 1327 `rev_*`, the 2102 `rv2_*` and the 1948 `rv3_*` tests are the
-inputs of the three external adversarial reviews, the 172 `x11_*` tests
-exercise the scanner of XML 1.1), 418 do not pass,
-and one difference is not a test:
+Of the 14409 supplemental tests of the tool (expected output from the Scala
+tool; the 1327 `rev_*`, the 2102 `rv2_*`, the 1948 `rv3_*` and the 8202
+`rv4_*` tests are the inputs of the four external adversarial reviews, the
+172 `x11_*` tests exercise the scanner of XML 1.1), 418 differ only in the
+frames of a JVM stack trace, none is a known failure, and one difference
+is not a test:
 
+- The locale (all tools; `fpp/src/native_encoding.rs`). The Java runtime
+  decodes the arguments, encodes file names and writes the standard streams
+  in the character set of the locale. Where that is US-ASCII (the locale
+  `C` or `POSIX`: no locale set, or one that is not installed), the tools
+  do as the reference does on Linux: a byte above 0x7F of an argument is
+  U+FFFD, a file argument or a file of `--imports` with such a character is
+  an error of the option parser (`Error: Argument file ... failed when
+  given '??.xml'. Malformed input or input contains unmappable characters:
+  ??.xml`), and every character outside US-ASCII is `?` on standard output
+  and standard error (5 tests with `LC_ALL=C`: `rv4_cli_non_ascii_name_c_locale`
+  and `c_locale_*`; compared live with the runtime on 10 command lines of 5
+  tools in 11 settings of `LC_ALL`, `LC_CTYPE` and `LANG`, no difference).
+  The locale is asked for (`locale charmap`) only when an argument or the
+  output has a byte above 0x7F. The conformance scripts run the tools in a
+  locale of UTF-8 unless a test sets another. Not reproduced:
+  - a locale whose character set is neither UTF-8 nor US-ASCII (ISO-8859-1,
+    EUC-JP, ...): handled as UTF-8; the reference transcodes;
+  - in a locale of US-ASCII, a name that is not ASCII in an option that
+    becomes a file name later (`-n`, `-u`, `-d`) or in a model (a location
+    specifier, an include): the reference dies with the stack trace of
+    `java.nio.file.InvalidPathException`, fpp-rust uses the name;
+  - macOS, where the runtime decodes arguments as UTF-8 in every locale
+    (not verified here): fpp-rust does as on Linux.
 - The reference crashes with a JVM stack trace (418 tests, listed in
   `conformance/jvm-stack-traces.txt`). By decision of the program the frames
   are not reproduced. The rule, which the harness checks for each of them
   (`matches_jvm_trace` in `scripts/supplemental.py`; a listed test that stops
   meeting it is a regression, and they are counted apart from the failures):
   the exit status (1), the standard output and the files written are
-  identical, and the message of the exception is reported. The standard
+  identical, the expected standard error is the exception line followed by
+  frame lines (`\tat ...`) only, and ours is exactly the three lines of an
+  error with the message of the exception at an input file named in the
+  arguments; any other byte on either fails the test. The standard
   error differs from its first line on: the reference prints
   `Exception in thread "main" <message>` and 40 to 78 lines of frames of
   the Scala classes and of the JVM; fpp-rust prints `fpp-from-xml`,
@@ -759,11 +786,25 @@ bytes.
 `scripts/differential-xml-charsets.py` compares the tools on documents in 46
 charset names, with characters, escape sequences and arbitrary bytes
 anywhere in the buffers of the decoder and of the scanner (2,760 documents
-at seed 6: no difference); 138 of its documents are the `mb_*` tests. Not
-read, and rejected with `java.io.UnsupportedEncodingException: <name>` (the
-error of the reference for a charset that Java does not have), is
-x-JISAutoDetect, whose decoder guesses the charset from the input; no test
-uses it.
+at seed 6: no difference); 138 of its documents are the `mb_*` tests. The
+names are those of the runtime too: the generator writes every name and
+alias under which a declaration reaches a charset of the runtime
+(`RUNTIME_NAMES`: the names and aliases of `Charset.availableCharsets()`,
+overridden by the encoding map of Xerces), and `Encoding::from_name` looks
+names up there and nowhere else, so an alias cannot be missing (review 4
+found `utf16`, absent from a hand-written list). x-JISAutoDetect, which
+chooses between Shift_JIS, EUC-JP and ISO-2022-JP from the bytes that the
+reader has at hand when it meets the first byte that is not ASCII, is
+written from the answers of the runtime (`xml/jis_auto_detect.rs` states
+the rule; `scripts/check-jdk-probes.sh` compares it with the runtime on
+152,898 cases and on 60,000 more random ones for each run of CI). The
+choice is that of the runtime on Linux, where the expected output was
+generated.
+
+CI (job Differential) runs the buffer and charset differentials at seed 1
+and at a seed of the run (printed with the result), the charset-name sweep,
+and `scripts/bench-from-xml.py --max-ratio 1.0`: on the 50 MB document
+fpp-rust may need neither more time nor more memory than the reference.
 
 Matched behavior of the reference that looks wrong:
 

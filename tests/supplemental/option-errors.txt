@@ -64,6 +64,7 @@ fpp-filenames/advb3_l_loc1_52
 fpp-filenames/unknown_option
 fpp-from-xml/adv_x
 fpp-from-xml/adv_x_h
+fpp-from-xml/c_locale_option_not_ascii
 fpp-from-xml/opt_file_then_option
 fpp-from-xml/opt_unknown_short
 fpp-from-xml/rev_cli_bad_opt

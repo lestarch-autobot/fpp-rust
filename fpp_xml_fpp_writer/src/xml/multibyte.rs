@@ -188,7 +188,9 @@ impl Charset {
         })
     }
 
-    fn read(place: usize) -> Charset {
+    /// Read the tables of the character set at a place that `find`
+    /// returned.
+    pub(super) fn read(place: usize) -> Charset {
         let (entry, _) = read(|index, _| index == place);
         let (_, entry) = entry.expect("a place in the generated tables");
         // the pool follows the last character set

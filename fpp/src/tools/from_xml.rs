@@ -37,7 +37,7 @@ fn run(matches: &Matches) -> ToolResult {
 /// Write `lines` to standard output, in blocks: a translation may have
 /// hundreds of thousands of lines.
 fn write_stdout(lines: &[fpp_codegen::Line]) -> ToolResult {
-    let mut out = BufWriter::new(std::io::stdout().lock());
+    let mut out = BufWriter::new(crate::output::stdout());
     fpp_codegen::write_lines(&mut out, lines)
         .and_then(|()| out.flush())
         .map_err(|error| ToolError::Message(format!("cannot write standard output: {error}")))

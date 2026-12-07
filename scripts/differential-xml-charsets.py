@@ -50,6 +50,8 @@ CHARSETS = [
     ("x-IBM1381", "gb2312"), ("x-IBM1383", "gb2312"), ("x-IBM29626C", "euc_jp"),
     ("x-IBM33722", "euc_jp"), ("x-IBM834", None), ("x-IBM300", None), ("x-JIS0208", None),
     ("JIS_X0212-1990", None), ("ISO-2022-CN", None), ("x-ISCII91", None),
+    # decides between three character sets from the first bytes that it reads
+    ("x-JISAutoDetect", "shift_jis"), ("x-JISAutoDetect", "euc_jp"), ("x-JISAutoDetect", "iso2022_jp"),
 ]
 
 # Code points that the character sets have characters near

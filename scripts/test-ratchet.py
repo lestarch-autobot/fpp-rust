@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check that the conformance ratchet fails when it must, and that
+"""Check that the conformance ratchet fails when it must, that the rule for
+JVM stack traces accepts nothing but missing frames, and that
 `scripts/supplemental.py` runs a test named on its command line.
 
 Each mutation changes one supplemental test of the work tree (or lists a
@@ -62,12 +63,12 @@ def break_expected_output():
         stdout.write("not the output of the tool\n")
 
 
-def make_vacuous():
+def make_vacuous(directory=DIRECTORY):
     """A model without errors: the tool prints nothing and succeeds, as a tool
     that does nothing would."""
-    for path in DIRECTORY.glob("*.fpp"):
+    for path in directory.glob("*.fpp"):
         path.write_text("constant a = 1\n")
-    expected = DIRECTORY / "expected"
+    expected = directory / "expected"
     (expected / "stdout").write_text("")
     (expected / "stderr").write_text("")
     (expected / "status").write_text("0\n")
@@ -82,10 +83,6 @@ def rename_test():
     DIRECTORY.rename(DIRECTORY.with_name(TEST + "_renamed"))
 
 
-def restore_renamed_test():
-    shutil.rmtree(DIRECTORY.with_name(TEST + "_renamed"), ignore_errors=True)
-
-
 def edit_expected_status():
     (DIRECTORY / "expected" / "status").write_text("0\n")
 
@@ -93,6 +90,44 @@ def edit_expected_status():
 def list_reference_test():
     with ratchet.KNOWN_FAILURES.open("a") as known:
         known.write(REFERENCE_TEST + "\n")
+
+
+OTHER = "adv_semantic1"
+OTHER_ID = f"{ratchet.SUPPLEMENTAL}{TOOL}/{OTHER}"
+NEW = DIRECTORY.with_name(TEST + "_renamed")
+NEW_ID = TEST_ID + "_renamed"
+UNCHANGED = "a rename must move a test unchanged"
+
+
+def rename(*pairs):
+    with ratchet.RENAMES.open("a") as renames:
+        renames.writelines(f"{old} {new}\n" for old, new in pairs)
+
+
+def rename_to_existing_test():
+    """Delete the test and call it a rename to a test that passes already."""
+    shutil.rmtree(DIRECTORY)
+    rename((TEST_ID, OTHER_ID))
+
+
+def rename_two_tests_to_one():
+    shutil.move(DIRECTORY, NEW)
+    shutil.rmtree(DIRECTORY.with_name(OTHER))
+    rename((TEST_ID, NEW_ID), (OTHER_ID, NEW_ID))
+
+
+def rename_and_change_input():
+    """Rename the test and replace it with one that any tool passes."""
+    shutil.move(DIRECTORY, NEW)
+    make_vacuous(NEW)
+    rename((TEST_ID, NEW_ID))
+
+
+def rename_and_change_expected_output():
+    shutil.move(DIRECTORY, NEW)
+    with (NEW / "expected" / "stdout").open("a") as stdout:
+        stdout.write("not the output of the tool\n")
+    rename((TEST_ID, NEW_ID))
 
 
 MUTATIONS = [
@@ -112,31 +147,97 @@ MUTATIONS = [
      "REGRESSIONS: tests fail that are not known failures"),
     ("a passing reference test is listed as a known failure", list_reference_test,
      "known failures pass or do not exist"),
+    ("a passing test is deleted as a rename to an existing test", rename_to_existing_test,
+     UNCHANGED),
+    ("two passing tests are renamed to one", rename_two_tests_to_one, UNCHANGED),
+    ("a passing test is renamed and its input changed", rename_and_change_input, UNCHANGED),
+    ("a passing test is renamed and its expected output changed",
+     rename_and_change_expected_output, UNCHANGED),
 ]
+
+
+def copy(source, target):
+    """Copy a file or a directory."""
+    if source.is_dir():
+        shutil.copytree(source, target, symlinks=True)
+    else:
+        shutil.copy(source, target)
+
+
+def frame_rule_cases():
+    """The cases of the rule for a reference that dies with a JVM stack trace
+    (`supplemental.matches_jvm_trace`): (name, tool, standard error of the
+    reference, of our tool, whether the rule accepts it)."""
+    trace = b'Exception in thread "main" java.lang.Error: no\n\tat a.b(C.java:1)\n\tat d.e(F.java:2)\n'
+    line = b'Exception in thread "main" java.lang.Error: no\n'
+    report = b"fpp-from-xml\nfile: %s/a.xml\nerror: java.lang.Error: no\n" % supplemental.PATH_PREFIX.encode()
+    xml, check = "fpp-from-xml", "fpp-check"
+    return [
+        ("the exception without the frames, of fpp-from-xml", xml, trace, report, True),
+        ("the exception without the frames, of another tool", check, trace, line, True),
+        ("the frames themselves", check, trace, trace, False),
+        ("another message", check, trace, line.replace(b"no", b"yes"), False),
+        ("another class of exception", check, trace, line.replace(b"Error", b"Exception"), False),
+        ("a line before the exception", check, trace, b"warning\n" + line, False),
+        ("a line after the exception", check, trace, line + b"panicked\n", False),
+        ("a line before the report of fpp-from-xml", xml, trace, b"warning\n" + report, False),
+        ("the form of another tool from fpp-from-xml", xml, trace, line, False),
+        ("the form of fpp-from-xml from another tool", check, trace, report, False),
+        ("no standard error", check, trace, b"", False),
+        ("a reference that reports more than a trace", check, b"warning\n" + trace, line, False),
+        ("a reference with a line between the frames", check,
+         trace + b"Caused by: x\n", line, False),
+    ]
+
+
+def check_frame_rule():
+    """Run the cases of `frame_rule_cases`, then one where only the standard
+    output differs; return the number that the rule decides wrongly."""
+    failures = 0
+    cases = [(*case, b"") for case in frame_rule_cases()]
+    cases.append(("another standard output", "fpp-check", cases[1][2], cases[1][3], False, b"more\n"))
+    for name, tool, reference, ours, accepted, stdout in cases:
+        scratch = SCRATCH / "frame-rule"
+        shutil.rmtree(scratch, ignore_errors=True)
+        source, actual = scratch / tool / "case", scratch / "actual"
+        expected = source / "expected"
+        for directory, stderr, out in ((expected, reference, b""), (actual, ours, stdout)):
+            directory.mkdir(parents=True)
+            (directory / "stderr").write_bytes(stderr)
+            (directory / "stdout").write_bytes(out)
+            (directory / "status").write_text("1\n")
+        (source / "args").write_text("a.xml\n")
+        right = supplemental.matches_jvm_trace(source, expected, actual) == accepted
+        print(f"{'PASSED' if right else 'FAILED'} frame rule: {name}")
+        failures += not right
+    return failures
 
 
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
+    frame_rule_failures = check_frame_rule()
     status, output = conformance()
     if status != 0:
         sys.exit(f"error: the run without a mutation fails:\n{output}")
-    saved_test = SCRATCH / "saved-test"
-    saved_known = SCRATCH / "saved-known-failures.txt"
+    # What the mutations change: two tests and two lists
+    changed = [DIRECTORY, DIRECTORY.with_name(OTHER), ratchet.KNOWN_FAILURES, ratchet.RENAMES]
+    saved = SCRATCH / "saved"
     selected = run_one_supplemental_test()
     print(f"{'PASSED' if selected else 'FAILED'} supplemental.py runs one selected test")
-    failures = 0 if selected else 1
+    failures = frame_rule_failures + (0 if selected else 1)
     for name, mutate, message in MUTATIONS:
-        shutil.rmtree(saved_test, ignore_errors=True)
-        shutil.copytree(DIRECTORY, saved_test, symlinks=True)
-        shutil.copy(ratchet.KNOWN_FAILURES, saved_known)
+        shutil.rmtree(saved, ignore_errors=True)
+        saved.mkdir()
+        for path in changed:
+            copy(path, saved / path.name)
         try:
             mutate()
             status, output = conformance()
         finally:
-            restore_renamed_test()
-            shutil.rmtree(DIRECTORY, ignore_errors=True)
-            shutil.copytree(saved_test, DIRECTORY, symlinks=True)
-            shutil.copy(saved_known, ratchet.KNOWN_FAILURES)
+            for path in [*changed, NEW]:
+                shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
+            for path in changed:
+                copy(saved / path.name, path)
         test = REFERENCE_TEST if mutate is list_reference_test else TEST_ID
         caught = status != 0 and message in output and test in output
         print(f"{'PASSED' if caught else 'FAILED'} {name}")

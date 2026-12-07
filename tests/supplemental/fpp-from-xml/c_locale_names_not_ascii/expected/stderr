@@ -1,0 +1,4 @@
+Error: Argument file ... failed when given '??.xml'. Malformed input or input contains unmappable characters: ??.xml
+Error: Argument file ... failed when given 'x???'. Malformed input or input contains unmappable characters: x???
+Error: Argument file ... failed when given '-??'. Malformed input or input contains unmappable characters: -??
+Try --help for more information.

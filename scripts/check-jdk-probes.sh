@@ -49,10 +49,13 @@ for seed in ${FPP_PROBE_SEEDS:-2 3 4 5}; do
   "$probes/reader-cases.py" "$seed" "${FPP_PROBE_CASES:-5000}" > "$out/reader-$seed.cases"
   compare "reader-$seed" "$out/reader-$seed.cases"
 done
-for corpus in utf8 iso2022cn iscii91; do
+for corpus in utf8 iso2022cn iscii91 jisautodetect; do
   "$probes/reader-cases.py" "$corpus" > "$out/reader-$corpus.cases"
   compare "reader-$corpus" "$out/reader-$corpus.cases"
 done
+# x-JISAutoDetect again, on other random text for each run of CI
+"$probes/reader-cases.py" jisautodetect "${GITHUB_RUN_ID:-$$}" > "$out/reader-jisautodetect-run.cases"
+compare reader-jisautodetect-run "$out/reader-jisautodetect-run.cases"
 for seed in ${FPP_PROBE_SEEDS:-2 3 4 5}; do
   "$probes/collate-cases.py" "$seed" "${FPP_PROBE_COLLATIONS:-200000}" > "$out/collate-$seed.cases"
   compare "collate-$seed" "$out/collate-$seed.cases" CollateProbe collate

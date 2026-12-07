@@ -1,3 +1,26 @@
+// This file is derived from Apache Xerces-J as distributed with the JDK
+// (package com.sun.org.apache.xerces.internal of the module java.xml).
+//
+// Copyright (c) The Apache Software Foundation.
+// Copyright (c) Oracle and/or its affiliates. All rights reserved.
+//
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed with this
+// work for additional information regarding copyright ownership. The ASF
+// licenses this file to You under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance with the
+// License. You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+// WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+// License for the specific language governing permissions and limitations
+// under the License.
+//
+// Modifications: ported from Java to Rust by the fpp-rust contributors.
+
 //! The methods of the scanner for a document of XML 1.1: a port of
 //! `XML11EntityScanner` of Xerces. They differ from those of XML 1.0 in the
 //! line ends (NEL and LINE SEPARATOR), in the characters of names, which
@@ -12,6 +35,8 @@ fn is_line_end(c: u16) -> bool {
 }
 
 impl Scanner<'_> {
+    /// `peekChar`. Differs from `peek_char`: NEL and LINE SEPARATOR are line
+    /// ends too, and are returned as a line feed.
     pub(super) fn peek_char_11(&mut self) -> Scan<u16> {
         if self.position == self.count {
             self.load(0, true)?;
@@ -20,6 +45,9 @@ impl Scanner<'_> {
         Ok(if is_line_end(c) { NEWLINE } else { c })
     }
 
+    /// `scanChar`. Differs from `scan_char`: NEL and LINE SEPARATOR end a
+    /// line, and a carriage return takes a following NEL with it as it
+    /// takes a line feed.
     pub(super) fn scan_char_11(&mut self) -> Scan<u16> {
         if self.position == self.count {
             self.load(0, true)?;
@@ -91,6 +119,9 @@ impl Scanner<'_> {
         Ok(Ok(offset))
     }
 
+    /// `scanName`. Differs from `scan_name`: the name characters are those
+    /// of XML 1.1, and a character of a name may be a surrogate pair
+    /// (`name_start_11` for the first one), which is not split by a load.
     pub(super) fn scan_name_11(&mut self) -> Scan<Option<String>> {
         if self.position == self.count {
             self.load(0, true)?;
@@ -137,6 +168,9 @@ impl Scanner<'_> {
         self.finish_name(offset)
     }
 
+    /// `scanContent`. Differs from `scan_content`: the run of text also ends
+    /// at NEL and LINE SEPARATOR, which are returned as a line feed, and at
+    /// the characters that XML 1.1 restricts (`is_content_11`).
     pub(super) fn scan_content_11(&mut self) -> Scan<Option<u16>> {
         self.load_for_run()?;
         // the places are never cleared: the reader only asks whether one exists
@@ -162,6 +196,8 @@ impl Scanner<'_> {
         }))
     }
 
+    /// `scanLiteral`. Differs from `scan_literal` as `scan_content_11` does
+    /// from `scan_content`.
     pub(super) fn scan_literal_11(&mut self, quote: u16) -> Scan<Option<u16>> {
         self.load_for_run()?;
         // the places are never cleared: the reader only asks whether one exists
@@ -184,6 +220,10 @@ impl Scanner<'_> {
         Ok((self.position != self.count).then(|| self.ch[self.position]))
     }
 
+    /// `scanData`. Differs from `scan_data`: it asks for one code unit more
+    /// before it loads, the line ends and invalid characters are those of
+    /// XML 1.1, and after a delimiter that matches in part it goes on at
+    /// the code unit that did not match, not after the first one.
     pub(super) fn scan_data_11(&mut self, delimiter: &[u16], buffer: &mut Vec<u16>) -> Scan<bool> {
         loop {
             // one code unit more than the scanner of XML 1.0 asks for
@@ -229,6 +269,9 @@ impl Scanner<'_> {
         }
     }
 
+    /// `skipSpaces`. Differs from `skip_spaces`: the spaces are those of
+    /// XML 1.1 (NEL and LINE SEPARATOR are line ends), and a carriage
+    /// return takes a following NEL with it.
     pub(super) fn skip_spaces_11(&mut self) -> Scan<bool> {
         if self.position == self.count {
             self.load(0, true)?;
@@ -260,9 +303,13 @@ impl Scanner<'_> {
         Ok(true)
     }
 
-    pub(super) fn skip_string_11(&mut self, expected: &str) -> Scan<bool> {
-        if self.position == self.count {
-            self.load(0, true)?;
+    /// `skipString`. Differs from `skip_string_10`: with `stop_at_end`, the
+    /// end of the document where the string should start stops the scan
+    /// (the end of the entity is reported); without, the string is not
+    /// found, as in XML 1.0.
+    pub(super) fn skip_string_11(&mut self, expected: &str, stop_at_end: bool) -> Scan<bool> {
+        if self.position == self.count && self.load(0, stop_at_end)? {
+            return Ok(false);
         }
         let length = expected.encode_utf16().count();
         for (i, unit) in expected.encode_utf16().enumerate() {
@@ -289,4 +336,69 @@ impl Scanner<'_> {
 /// XML 1.1.
 fn supplemental_is(high: u16, low: u16, class: fn(char, bool) -> bool) -> bool {
     char::from_u32(chars::supplemental(high, low)).is_some_and(|c| class(c, true))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::entity::Stop;
+    use super::*;
+
+    fn scanner(text: &str) -> Scanner<'_> {
+        let mut scanner = Scanner::new(text.as_bytes()).unwrap();
+        scanner.xml11 = true;
+        scanner
+    }
+
+    #[test]
+    fn nel_and_line_separator_end_a_line() {
+        let mut scanner = scanner("a\u{85}\u{2028}\r\u{85}b");
+        assert_eq!(scanner.scan_char_11().unwrap(), u16::from(b'a'));
+        for line in 2..=4 {
+            assert_eq!(scanner.peek_char_11().unwrap(), NEWLINE);
+            assert_eq!(scanner.scan_char_11().unwrap(), NEWLINE);
+            assert_eq!((scanner.line, scanner.column), (line, 2));
+        }
+        assert_eq!(scanner.scan_char_11().unwrap(), u16::from(b'b'));
+    }
+
+    #[test]
+    fn spaces_include_the_line_ends_of_xml_11() {
+        let mut scanner = scanner(" \u{85}\t\u{2028}x");
+        assert!(scanner.skip_spaces_11().unwrap());
+        assert_eq!(scanner.line, 3);
+        assert!(!scanner.skip_spaces_11().unwrap());
+        assert_eq!(scanner.scan_name_11().unwrap().as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn a_name_may_have_characters_beyond_the_basic_plane() {
+        let mut scanner = scanner("a\u{10000}b c");
+        assert_eq!(
+            scanner.scan_name_11().unwrap().as_deref(),
+            Some("a\u{10000}b")
+        );
+    }
+
+    /// Finding 5 of the fourth review: `<!` at the end of a document.
+    #[test]
+    fn skip_string_at_the_end_of_the_document() {
+        let mut scanner = scanner("<!");
+        assert!(scanner.skip_string_11("<!", true).unwrap());
+        assert!(!scanner.skip_string_11("--", false).unwrap());
+        assert!(matches!(scanner.skip_string_11("--", true), Err(Stop::Eof)));
+        scanner.markup_depth = 1;
+        assert!(matches!(
+            scanner.skip_string_11("--", true),
+            Err(Stop::Error(_))
+        ));
+    }
+
+    #[test]
+    fn skip_string_leaves_a_string_that_differs() {
+        let mut scanner = scanner("<!-x");
+        assert!(!scanner.skip_string_11("<!--", true).unwrap());
+        assert_eq!(scanner.position, 0);
+        assert!(scanner.skip_string_11("<!-", true).unwrap());
+        assert_eq!(scanner.position, 3);
+    }
 }

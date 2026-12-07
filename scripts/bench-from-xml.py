@@ -2,12 +2,13 @@
 """Time and memory of `fpp-from-xml` on a large document, against the
 reference on the JVM.
 
-usage: scripts/bench-from-xml.py [--items N] [--runs N]
+usage: scripts/bench-from-xml.py [--items N] [--runs N] [--max-ratio R]
 
 Writes an XML enumeration of N constants (default 700,000, about 50 MB) to
 target/bench, translates it with both tools, checks that the outputs are
 identical, and prints the best wall-clock time and the peak resident memory
-of each. Needs the reference tools (scripts/fetch-reference.sh), a release
+of each. With --max-ratio R it fails unless the time and the memory of
+fpp-rust are both at most R times those of the reference. Needs the reference tools (scripts/fetch-reference.sh), a release
 build, and GNU time.
 """
 
@@ -51,22 +52,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--items", type=int, default=700_000)
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--max-ratio", type=float,
+                        help="fail if fpp-rust needs more than this share of the time or "
+                             "of the memory of the reference")
     args = parser.parse_args()
     SCRATCH.mkdir(parents=True, exist_ok=True)
     document = SCRATCH / "BigEnumAi.xml"
     write_enum(document, args.items)
     megabytes = document.stat().st_size / 1e6
     print(f"{args.items} constants, {megabytes:.1f} MB, best of {args.runs} runs")
-    results = {}
+    results, measured = {}, {}
     for name, tool in (("fpp-rust", RUST), ("reference (JVM)", SCALA)):
         output = SCRATCH / f"{name.split()[0]}.fpp"
-        seconds, peak = measure(tool, document, output, args.runs)
+        seconds, peak = measured[name] = measure(tool, document, output, args.runs)
         results[name] = output
         print(f"{name:<16}{seconds:>7.2f} s{peak:>8.0f} MB")
     rust, scala = (path.read_bytes() for path in results.values())
     if rust != scala:
         sys.exit("error: the outputs differ")
     print("outputs identical")
+    ratios = [ours / theirs for ours, theirs in zip(*measured.values())]
+    print("fpp-rust needs {:.2f} of the time and {:.2f} of the memory of the reference".format(*ratios))
+    if args.max_ratio is not None and max(ratios) > args.max_ratio:
+        sys.exit(f"error: more than {args.max_ratio} of the time or memory of the reference")
 
 
 if __name__ == "__main__":

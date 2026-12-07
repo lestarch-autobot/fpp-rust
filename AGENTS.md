@@ -45,7 +45,7 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | --- | --- | --- |
 | `manifest.txt` | every test of the reference suites | a test that reports no result (its suite died) has failed; regenerated from a run of the reference tools, which must pass all of them |
 | `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch, nor turn it into a vacuous pass |
-| `renamed-tests.txt` | `old-id new-id` of every renamed test | the new id must pass where the base branch required the old one |
+| `renamed-tests.txt` | `old-id new-id` of every renamed test | the new id must pass where the base branch required the old one, and the new test must be the old one, file for file |
 | `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list) |
 
 - **A PR that adds passing tests edits no file in `conformance/`**, so such
@@ -55,13 +55,18 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   and commit the shorter list. A new test that the Rust tools do not pass yet
   may be committed: the same command lists it. The command refuses to list a
   test that passes on `origin/main` (`--base REF` to name another commit).
-- A passing test is renamed, never deleted: move its directory and add the
-  line `old-id new-id` to `conformance/renamed-tests.txt`. The ratchet then
-  requires the new id to pass wherever the base branch required the old one.
-  Regenerate `expected/` with the Scala tools after the move.
-- Two paths may not differ only in case (macOS checkouts are
-  case-insensitive, so one of the two would vanish):
-  `scripts/check-case-collisions.py`, run by CI on every platform.
+- A passing test is renamed, never deleted: move its directory, unchanged,
+  and add the line `old-id new-id` to `conformance/renamed-tests.txt`. The
+  ratchet then requires the new id to pass wherever the base branch required
+  the old one, and it fails the run unless the rename is one: the new id is
+  not a test of the base, no other test is renamed to it, the old directory
+  is gone, and every file of the new test (inputs, `args`, `expected/`) is
+  byte for byte the file of the old test on the base. So the expected output
+  stays the one that Scala generated; change a test in a later PR.
+- Two paths may not differ only in case or in Unicode normalization (macOS
+  checkouts are case-insensitive and normalization-insensitive, so one of
+  the two would vanish): `scripts/check-case-collisions.py`, run by CI on
+  every platform with its self-test (`--self-test`).
 - Vacuous passes are measured, not listed: every run first runs the suites
   against two stub tool sets that do nothing (`scripts/vacuous.py`). A test
   that a stub passes is counted apart from the real passes; a test that both
@@ -110,6 +115,9 @@ tests/supplemental/<tool>/<test>/
               is the directory the tool runs in, `$F` the F Prime models of
               the reference tests of fpp-to-cpp
   stdin       standard input (optional)
+  env         environment variables to set, `NAME=value` per line (optional);
+              the tools run in a locale of UTF-8 unless it sets another
+              (`LC_ALL=C`: the Java runtime then writes `?` for non-ASCII)
   dirs        empty directories to make before the tool runs, one per line
               (optional; git does not track them)
   java-options  JVM options for the reference tool (optional); `-Xss1g` gives
@@ -168,7 +176,8 @@ scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and f
 scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded generated models
 scripts/differential-xml-buffers.py    # fpp-from-xml on generated documents around the buffer bounds of Xerces
 scripts/differential-xml-charsets.py   # fpp-from-xml on generated documents in the multi-byte charsets of Java
-scripts/bench-from-xml.py              # time and memory of fpp-from-xml on a 50 MB document
+scripts/differential-xml-charset-names.py   # fpp-from-xml on every charset name and alias that the Java runtime lists
+scripts/bench-from-xml.py --max-ratio 1.0   # time and memory of fpp-from-xml on a 50 MB document, at most those of the reference
 scripts/differential-corpus.py reference/fpp   # analysis tools and fpp-to-cpp on every .fpp below a directory
 scripts/differential-errors.sh         # error paths of fpp-check and fpp-to-cpp on seeded invalid models
 scripts/ci-differential.sh <part>      # one part of the Differential check of CI

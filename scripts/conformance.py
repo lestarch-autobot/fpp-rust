@@ -187,6 +187,7 @@ def update_known_failures(results, deviations, base):
 
 def main():
     args = parse_args()
+    supplemental.pin_locale()
     if args.update_manifest:
         update_manifest(args.jobs)
         return

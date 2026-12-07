@@ -2,7 +2,10 @@
 //!
 //! A write error (closed pipe, full device) is ignored, as the JVM of the
 //! reference tools ignores it: the tool keeps its exit status and never panics.
+//! The text is encoded as the JVM encodes it for the locale
+//! ([`crate::native_encoding`]).
 
+use crate::native_encoding::encode;
 use std::io::Write;
 
 /// Write `text` to standard output.
@@ -16,8 +19,27 @@ pub fn write_stderr(text: &str) {
 }
 
 fn write_ignoring_errors(mut stream: impl Write, text: &str) {
-    let _ = stream.write_all(text.as_bytes());
+    let _ = stream.write_all(&encode(text.as_bytes()));
     let _ = stream.flush();
+}
+
+/// Standard output, for UTF-8 text that is written in blocks.
+pub fn stdout() -> impl Write {
+    Encoded(std::io::stdout().lock())
+}
+
+/// A stream that encodes the UTF-8 text written to it for the locale.
+struct Encoded<W: Write>(W);
+
+impl<W: Write> Write for Encoded<W> {
+    fn write(&mut self, text: &[u8]) -> std::io::Result<usize> {
+        self.0.write_all(&encode(text))?;
+        Ok(text.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
 }
 
 #[cfg(test)]

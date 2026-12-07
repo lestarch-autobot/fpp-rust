@@ -99,8 +99,11 @@ jobs:
           . scripts/reference.sh
           test "$(git -C reference/fpp rev-parse HEAD)" = "$FPP_REFERENCE_COMMIT"
       # A case-insensitive checkout (macOS) keeps only one of two such paths.
-      - name: Check that no two paths differ only in case
-        run: python3 scripts/check-case-collisions.py
+      # So does one of two paths that differ only in Unicode normalization.
+      - name: Check that no two paths differ only in case or normalization
+        run: |
+          python3 scripts/check-case-collisions.py --self-test
+          python3 scripts/check-case-collisions.py
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
@@ -190,6 +193,7 @@ jobs:
           - oracles
           - audit
           - errors
+          - xml
           - dict-layout
           - cpp
           - jvm

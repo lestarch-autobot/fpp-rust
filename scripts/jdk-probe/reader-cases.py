@@ -5,6 +5,7 @@
     scripts/jdk-probe/reader-cases.py utf8
     scripts/jdk-probe/reader-cases.py iso2022cn
     scripts/jdk-probe/reader-cases.py iscii91
+    scripts/jdk-probe/reader-cases.py jisautodetect [seed]
 
 Each case is a line `charset plain|buffered hex-bytes chunks zero|real reads`:
 text in the character set, damaged in places, with random sizes of the blocks
@@ -23,6 +24,14 @@ uses and their neighbours.
 With `iscii91`, the cases are every byte of x-ISCII91 by itself, after a held
 character and after a halant, and every sequence of four of the bytes that
 depend on their neighbours.
+
+With `jisautodetect`, the cases are for x-JISAutoDetect, which decides from
+the bytes that the reader has at hand: every two bytes of which the first is
+above 0x7F, in one block and byte by byte; every character of EUC-JP twice,
+before a letter; every escape sequence of three bytes, alone and before a
+byte above 0x7F; and random text of the bytes that tell Shift_JIS, EUC-JP
+and ISO-2022-JP apart, of every length up to that of the buffer of the
+reader, in random blocks.
 """
 import itertools
 import random
@@ -128,7 +137,45 @@ def iscii91():
         case(bytes(sequence) + b"AB")
 
 
+def jisautodetect(seed):
+    case = lambda data, chunks=8192, kind="plain", reads=60000: print(
+        "x-JISAutoDetect", kind, data.hex(), chunks, "real", reads
+    )
+    for first in range(0x80, 0x100):
+        for second in range(0x100):
+            case(bytes([first, second]))
+            case(bytes([first, second, 0x41]), 1)
+    for first in [0x8E] + list(range(0xA1, 0xFF)):
+        for second in range(0xA1, 0xFF):
+            case(bytes([first, second, first, second, 0x41]))
+    for first in range(0x20, 0x80):
+        for second in range(0x20, 0x80):
+            case(bytes([0x1B, first, second, 0x24, 0x22]))
+            case(bytes([0x41, 0x1B, first, second, 0x24, 0x22, 0xB1]))
+    rng = random.Random(seed)
+    marks = bytes.fromhex("41410a1b1b24242842424049 4a220e0f 80828e8e8fa0a1a4a4a4a2a5abb1b5dfe0f3f4fdfeff")
+    kana = [bytes.fromhex(pair) for pair in "a4a2 a4f3 a1ab a1b5 8eb1 8edf 8ea1 a5a2 b1b1 e0a1 8fb0a1 41".split()]
+    for number in range(60000):
+        kind = number % 4
+        if kind == 3:
+            length = rng.choice([8180, 8190, 8192, 8200, 17000]) if number % 400 == 3 else rng.randrange(1, 12)
+            data = b"".join(rng.choice(kana) for _ in range(length))
+            if number % 400 == 3:
+                data = bytes([0xB1, 0xB1]) * (length // 2) + data[: rng.randrange(12)]
+        else:
+            data = bytes(
+                rng.randrange(256) if rng.random() < 0.2 else rng.choice(marks)
+                for _ in range(rng.randrange(1, 14))
+            )
+            if kind == 0:
+                data = bytes(byte & 0x7F for byte in data)
+        chunks = 8192 if rng.random() < 0.3 else lengths(rng, 1)
+        case(data, chunks, rng.choice(["plain", "buffered"]), lengths(rng, 0))
+
+
 def main():
+    if sys.argv[1:2] == ["jisautodetect"]:
+        return jisautodetect(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
     if sys.argv[1:] == ["iscii91"]:
         return iscii91()
     if sys.argv[1:] == ["utf8"]:
