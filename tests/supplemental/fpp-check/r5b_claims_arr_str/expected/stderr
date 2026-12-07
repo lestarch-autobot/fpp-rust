@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.12
+array A = ["x"] U32
+           ^
+error: cannot convert string to a numeric type

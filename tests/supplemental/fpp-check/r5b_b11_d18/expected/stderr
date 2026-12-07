@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.14
+instance T2: T base id 3
+             ^
+error: symbol T is not defined
+note: looking for a component here

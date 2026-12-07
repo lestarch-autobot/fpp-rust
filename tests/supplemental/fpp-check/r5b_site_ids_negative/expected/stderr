@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:5.22
+ telemetry X: U32 id -1 }
+                     ^
+error: invalid integer value -1
+value may not be negative

@@ -108,3 +108,52 @@ fn chains_of_definitions_stay_within_bounded_memory_and_time() {
         start.elapsed()
     );
 }
+
+/// A string that doubles `doublings` times, starting from `text`
+fn doubling_model(text: &str, doublings: usize) -> String {
+    let mut src = format!("constant c0 = \"{text}\"\n");
+    for i in 1..=doublings {
+        src.push_str(&format!("constant c{i} = c{} + c{}\n", i - 1, i - 1));
+    }
+    src
+}
+
+/// Fifth review of the analysis, finding 6: a string value is at most as
+/// long as a string of the Java runtime (2^31 - 1 code units when every
+/// character is below U+0100, 2^30 - 1 otherwise). The reference ends with
+/// an `OutOfMemoryError` at the addition that exceeds it; the tools grew
+/// without bound (30 GB at 34 doublings). A long string is kept as its two
+/// operands, so every case runs in 256 MB.
+#[test]
+fn string_values_end_at_the_limit_of_the_java_runtime() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("string_limit");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    // (text, doublings that still fit)
+    for (name, text, fits) in [("ascii", "aaaa", 28), ("wide", "€€€€", 27)] {
+        for (doublings, overflows) in [(fits, false), (fits + 1, true), (fits + 6, true)] {
+            let model = format!("{name}{doublings}.fpp");
+            std::fs::write(dir.join(&model), doubling_model(text, doublings))
+                .expect("the model is written");
+            let output = Command::new("sh")
+                .current_dir(&dir)
+                .arg("-c")
+                .arg(format!("ulimit -v {} && exec \"$0\" {model}", 256 * 1024))
+                .arg(env!("CARGO_BIN_EXE_fpp-check"))
+                .output()
+                .expect("the shell runs");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            if overflows {
+                assert_eq!(output.status.code(), Some(1), "{model}: {stderr}");
+                assert_eq!(
+                    stderr,
+                    "Exception in thread \"main\" java.lang.OutOfMemoryError: \
+                     Overflow: String length out of range\n",
+                    "{model}"
+                );
+            } else {
+                assert!(output.status.success(), "{model}: {stderr}");
+            }
+        }
+    }
+}

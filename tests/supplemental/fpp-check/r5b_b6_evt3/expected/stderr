@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.80
+passive component C { event E severity warning low format "x" throttle 1 every { seconds = 1, useconds = 1, extra = 2 } }
+                                                                               ^
+error: cannot convert { seconds: Integer, useconds: Integer, extra: Integer } to { seconds: U32, useconds: U32 }

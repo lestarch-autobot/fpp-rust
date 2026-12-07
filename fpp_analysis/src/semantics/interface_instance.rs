@@ -226,10 +226,10 @@ impl TopologyInstance {
         let interface_instance = InterfaceInstance::Topology(self.clone());
         let loc = interface_instance.get_loc();
         let port_instance = interface_instance.require_port_instance(a, name, loc)?;
-        Ok(PortInstanceIdentifier {
+        Ok(PortInstanceIdentifier::new(
             interface_instance,
             port_instance,
-        })
+        ))
     }
 }
 

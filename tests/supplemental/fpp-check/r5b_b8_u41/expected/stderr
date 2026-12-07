@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.30
+ health connections instance x
+                             ^
+  expanded at [ local path prefix ]/a.fpp:10.12
+error: instance c has no ping input port

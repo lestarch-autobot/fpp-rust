@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.30
+module M { expand T(constant M2.d) }
+                             ^
+error: encountered a use-def cycle:
+  use M2.d at [ local path prefix ]/a.fpp:3.30 refers to definition d at [ local path prefix ]/a.fpp:2.38
+  use a at [ local path prefix ]/a.fpp:2.51 refers to definition a at [ local path prefix ]/a.fpp:4.31
+  use M.c at [ local path prefix ]/a.fpp:4.31 refers to definition c at [ local path prefix ]/a.fpp:1.38
+  use a at [ local path prefix ]/a.fpp:1.51 refers to definition a at [ local path prefix ]/a.fpp:3.30

@@ -34,11 +34,8 @@ impl Interface {
     }
 
     /// Add a port instance
-    pub fn add_port_instance(&self, instance: PortInstance) -> SemanticResult<Interface> {
-        let pi = self.port_interface.add_port_instance(instance)?;
-        let mut result = self.clone();
-        result.port_interface = pi;
-        Ok(result)
+    pub fn insert_port_instance(&mut self, instance: PortInstance) -> SemanticResult {
+        self.port_interface.insert_port_instance(instance)
     }
 
     /// Add the ports of an imported interface. On failure `self` is left
@@ -48,18 +45,16 @@ impl Interface {
         interface: &Interface,
         import_node: Node,
     ) -> SemanticResult {
-        self.port_interface = self
-            .port_interface
-            .add_imported_interface(interface, import_node)?;
-        Ok(())
+        self.port_interface
+            .insert_imported_interface(interface, import_node)
     }
 
     /// Add the symbol of an imported interface
-    pub fn add_imported_interface_symbol(
-        &self,
+    pub fn insert_imported_interface_symbol(
+        &mut self,
         symbol: Symbol,
         import: &SpecInterfaceImport,
-    ) -> SemanticResult<Interface> {
+    ) -> SemanticResult {
         if let Some((_, prev_loc)) = self.import_map.get(&symbol) {
             return Err(SemanticError::DuplicateInterface {
                 name: symbol.name().data.clone(),
@@ -67,11 +62,9 @@ impl Interface {
                 prev_loc: *prev_loc,
             });
         }
-        let mut result = self.clone();
-        result
-            .import_map
+        self.import_map
             .insert(symbol, (import.node_id, import.span()));
-        Ok(result)
+        Ok(())
     }
 
     /// The interfaces imported by this one, as (symbol, import specifier node)

@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.22
+ connections K { x.o[5] -> x.i[7] } } }
+                     ^
+  expanded at [ local path prefix ]/a.fpp:9.12
+error: invalid port number 5 for port x.o (max is 0)
+port instance is specified here:
+[ local path prefix ]/a.fpp:3.2
+ output port o: P }
+ ^

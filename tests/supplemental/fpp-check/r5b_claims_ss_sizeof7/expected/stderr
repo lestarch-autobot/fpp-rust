@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.33
+constant e = sizeof(string size M)
+                                ^
+error: invalid use of symbol M: not a constant symbol
+symbol is defined here:
+[ local path prefix ]/a.fpp:2.1
+module M { }
+^

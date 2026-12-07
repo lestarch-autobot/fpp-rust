@@ -745,7 +745,9 @@ fn classify(ctx: &mut Ctx, t: &Type, enq: &mut Vec<Id>) -> Shape {
                     return Shape::Map(Box::new(k), Box::new(v));
                 }
             }
-            if last == "String" {
+            // `Text` is the text of a string value of the analysis: a string
+            // that is written out on demand
+            if last == "String" || last == "Text" {
                 return Shape::Str;
             }
             if last == "BigInt" {

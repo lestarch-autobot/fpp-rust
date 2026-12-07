@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.23
+passive component C { state machine instance m: M }
+                      ^
+error: passive component may not have a state machine instance

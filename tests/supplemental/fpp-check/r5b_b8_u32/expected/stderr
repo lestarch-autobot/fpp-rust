@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:10.23
+topology B implements A { }
+                      ^
+error: symbol A is not defined
+note: looking for a interface here

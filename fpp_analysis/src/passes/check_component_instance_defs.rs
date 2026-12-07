@@ -60,11 +60,12 @@ impl<'ast> Visitor<'ast> for CheckComponentInstanceDefs {
     }
 
     fn visit_spec_init(&self, a: &mut Self::State, node: &'ast SpecInit) -> ControlFlow<()> {
-        let Some(ci) = a.component_instance.take() else {
+        let Some(mut ci) = a.component_instance.take() else {
             return ControlFlow::Continue(());
         };
-        match InitSpecifier::from_node(a, node).and_then(|is| ci.add_init_specifier(is)) {
-            Ok(ci) => a.component_instance = Some(ci),
+        // An init specifier error drops the instance under construction
+        match InitSpecifier::from_node(a, node).and_then(|is| ci.insert_init_specifier(is)) {
+            Ok(()) => a.component_instance = Some(ci),
             Err(err) => err.emit(),
         }
         ControlFlow::Continue(())

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.19
+state machine M { state S { state U
+                  ^
+error: state with substates has 2 initial transitions; only one is allowed

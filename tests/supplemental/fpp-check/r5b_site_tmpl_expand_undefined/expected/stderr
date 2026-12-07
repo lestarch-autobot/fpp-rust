@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.19
+module M { expand T() }
+                  ^
+error: symbol T is not defined
+note: looking for a template here

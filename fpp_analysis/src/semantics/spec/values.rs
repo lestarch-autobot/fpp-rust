@@ -99,7 +99,7 @@ pub fn default_boolean() -> Value {
 }
 
 pub fn default_string() -> Value {
-    Value::String(StringValue("".to_string()))
+    Value::String(StringValue(Default::default()))
 }
 
 /// An anonymous array value of `size` copies of `v`, sharing the one element
@@ -176,7 +176,7 @@ pub fn create_boolean(v: bool) -> Value {
 
 /// A string value
 pub fn create_string(s: &str) -> Value {
-    Value::String(StringValue(s.to_string()))
+    Value::String(StringValue(s.into()))
 }
 
 /// An enum constant value of `default_enum()`

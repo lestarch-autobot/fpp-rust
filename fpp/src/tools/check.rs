@@ -2,8 +2,8 @@
 
 use super::HELP;
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult, check, create_file, parse_files};
-use fpp_analysis::{Analysis, CheckSemantics};
+use crate::tool::{Tool, ToolError, ToolResult, check_semantics, create_file, parse_files};
+use fpp_analysis::Analysis;
 use fpp_scala::collections::collection_order;
 use std::io::Write;
 
@@ -29,11 +29,7 @@ fn spec() -> Parser {
 fn run(matches: &Matches) -> ToolResult {
     let mut tul = parse_files(matches.arguments(), &[])?;
     let mut analysis = Analysis::new();
-    check(CheckSemantics::tu_list(
-        &mut analysis,
-        fpp_fs::FsReader {},
-        &mut tul,
-    ))?;
+    check_semantics(&mut analysis, &mut tul)?;
     match matches.value("unconnected") {
         Some(file) => write_unconnected_ports(&analysis, file),
         None => Ok(()),

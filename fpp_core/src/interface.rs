@@ -109,7 +109,10 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
     fn span_start(&self, s: &Span) -> Position {
         let ctx = self.ctx.borrow();
         let data = ctx.span_get(s);
-        data.file.upgrade().unwrap().position(data.start)
+        data.file
+            .upgrade()
+            .expect("the context keeps the file of a span alive")
+            .position(data.start)
     }
 
     fn span_end(&self, s: &Span) -> Position {
@@ -117,7 +120,7 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
         let data = ctx.span_get(s);
         data.file
             .upgrade()
-            .unwrap()
+            .expect("the context keeps the file of a span alive")
             .position(data.start + (data.length as BytePos))
     }
 
@@ -134,7 +137,12 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
     fn span_file(&self, s: &Span) -> SourceFile {
         let ctx = self.ctx.borrow();
         SourceFile {
-            handle: ctx.span_get(s).file.upgrade().unwrap().handle,
+            handle: ctx
+                .span_get(s)
+                .file
+                .upgrade()
+                .expect("the context keeps the file of a span alive")
+                .handle,
         }
     }
 
@@ -276,7 +284,10 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
     fn span_start(&self, s: &Span) -> Position {
         let ctx = self.ctx.borrow();
         let data = ctx.span_get(s);
-        data.file.upgrade().unwrap().position(data.start)
+        data.file
+            .upgrade()
+            .expect("the context keeps the file of a span alive")
+            .position(data.start)
     }
 
     fn span_end(&self, s: &Span) -> Position {
@@ -284,7 +295,7 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
         let data = ctx.span_get(s);
         data.file
             .upgrade()
-            .unwrap()
+            .expect("the context keeps the file of a span alive")
             .position(data.start + (data.length as BytePos))
     }
 
@@ -300,7 +311,12 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
     fn span_file(&self, s: &Span) -> SourceFile {
         let ctx = self.ctx.borrow();
         SourceFile {
-            handle: ctx.span_get(s).file.upgrade().unwrap().handle,
+            handle: ctx
+                .span_get(s)
+                .file
+                .upgrade()
+                .expect("the context keeps the file of a span alive")
+                .handle,
         }
     }
 

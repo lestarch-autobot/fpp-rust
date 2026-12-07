@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/a.fpp:14.30
+module O { expand T(instance z) }
+                             ^
+error: port interface not implemented
+fpp-check
+[ local path prefix ]/a.fpp:3.2
+ output port o: P }
+ ^
+error: port instance missing

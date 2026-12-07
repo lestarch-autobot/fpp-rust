@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.23
+passive component C { event E severity warning low format "x" throttle 0 }
+                      ^
+error: event throttle count must be greater than zero

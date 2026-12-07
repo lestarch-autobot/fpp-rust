@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.38
+module template T(constant a: U32) { enum E { X = a, Y } 
+                                     ^
+  expanded at [ local path prefix ]/a.fpp:3.12
+error: enum constants must be all explicit or all implied

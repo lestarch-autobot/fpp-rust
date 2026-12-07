@@ -201,6 +201,8 @@ pub mod semantics {
 
     mod port_instance;
     pub use port_instance::*;
+    mod import_node_ids;
+    pub use import_node_ids::ImportNodeIds;
     mod port_instance_kinds;
     pub use port_instance_kinds::*;
 

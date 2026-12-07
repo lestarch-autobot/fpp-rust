@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.49
+module template T(instance x: I) { constant q = x }
+                                                ^
+  expanded at [ local path prefix ]/a.fpp:8.12
+error: symbol x is not defined
+note: looking for a constant here

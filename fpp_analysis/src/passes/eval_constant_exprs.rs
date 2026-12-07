@@ -521,7 +521,7 @@ impl<'ast> EvalConstantExprs<'ast> {
         node: &'ast Expr,
         value: &str,
     ) -> ControlFlow<()> {
-        let v = Value::String(StringValue(value.to_string()));
+        let v = Value::String(StringValue(value.into()));
         a.assign_value(node.node_id, v);
         ControlFlow::Continue(())
     }

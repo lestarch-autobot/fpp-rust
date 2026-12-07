@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 mod display;
 mod numeric;
+mod text;
+pub use text::Text;
 
 /// An FPP value
 #[derive(Debug, Clone)]
@@ -36,7 +38,7 @@ impl Value {
             Binop {
                 int_op: |v1, v2| Ok(v1 + v2),
                 double_op: |v1, v2| Ok(v1 + v2),
-                string_op_opt: Some(|v1, v2| Ok(format!("{v1}{v2}"))),
+                string_op_opt: Some(Text::concat),
             },
             other,
         )
@@ -584,6 +586,9 @@ pub enum MathError {
     InvalidInputs,
     /// The divisor is zero
     DivByZero,
+    /// The string that an addition computes is longer than a string of the
+    /// Java runtime can be
+    StringOverflow,
 }
 
 /// The result of an operation on values
@@ -618,7 +623,7 @@ pub struct BooleanValue(pub bool);
 
 /// String values
 #[derive(Debug, Clone)]
-pub struct StringValue(pub String);
+pub struct StringValue(pub Text);
 
 /// Array values
 #[derive(Debug, Clone)]
@@ -740,8 +745,11 @@ struct Binop {
     /// The double-precision floating point operation
     double_op: Op<f64>,
     /// The optional string operation
-    string_op_opt: Option<Op<String>>,
+    string_op_opt: Option<StringOp>,
 }
+
+/// An operation on two strings
+type StringOp = fn(&Text, &Text) -> Result<Text, MathError>;
 
 /// A binary operation
 type Op<T> = fn(&T, &T) -> Result<T, MathError>;

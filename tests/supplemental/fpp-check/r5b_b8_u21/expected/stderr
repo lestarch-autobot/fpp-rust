@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:15.6
+ B.b[3] -> d.i } }
+     ^
+error: invalid port number 3 for port B.b (max is 0)
+port instance is specified here:
+[ local path prefix ]/a.fpp:10.2
+ port b = A.a }
+ ^

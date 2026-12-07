@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.26
+type T = string size 1 / 0
+                         ^
+error: division by zero

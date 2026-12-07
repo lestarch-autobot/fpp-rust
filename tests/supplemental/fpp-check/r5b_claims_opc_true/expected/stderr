@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.45
+passive component C { sync command X opcode true }
+                                            ^
+error: cannot convert bool to a numeric type

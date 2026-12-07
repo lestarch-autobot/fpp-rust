@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.11
+ packet B { c.T } } omit { c.T } } }
+          ^
+error: group expected

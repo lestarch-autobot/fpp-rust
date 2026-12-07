@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:10.1
+instance A: C base id 5
+^
+error: redefinition of symbol A
+previous definition is here:
+[ local path prefix ]/a.fpp:7.1
+topology A implements I { instance c
+^

@@ -796,14 +796,96 @@ Open:
   | unterminated `"""` string | | `NegativeArraySizeException` | `invalid token: unclosed multi-line string literal` |
   | line continuation at the end of the file | | `ArrayIndexOutOfBoundsException` | `invalid token: expected line continuation` |
 
-- **Large models.** A state machine with thousands of states or
-  transitions and a chain of thousands of topology imports are analyzed
-  faster than by the reference (8000 transitions in one state: 0.14 s, the
-  reference 27 s; a chain of 4000 imports: 7 s and 0.7 GB, the reference
-  13 s and 1.1 GB). The chain stays quadratic in both: each topology holds
-  the set of all topologies it imports transitively. A state machine whose
-  states form a chain thousands deep overflows the stack of the reference
-  (`StackOverflowError`); fpp-rust analyzes it.
+- **Large models.** No shape of the fifth review grows faster than in the
+  reference, and none takes more memory. The analysis changes its data in
+  place (`insert_*` on `&mut self`; the methods that returned a changed copy
+  are gone), a topology or interface shares what it imports (`Arc`,
+  `ImportNodeIds`), and the choice cycle check is one depth-first search
+  with on-path marks. `fpp-check`, time and peak memory, measured on one
+  machine (`perf/pg.py` of the review; "before" is `f6b4299c`,
+  as measured by the review or by us):
+
+  | Shape | n | Before | Now | Reference |
+  | --- | ---: | --- | --- | --- |
+  | `comp_ports` | 16000 | 59.8 s | 0.26 s, 113 MB | 1.7 s, 417 MB |
+  | `comp_match` | 16000 | 71.2 s | 0.48 s, 177 MB | 3.1 s, 1.0 GB |
+  | `iface_fan` | 16000 | 32.8 s | 0.31 s, 134 MB | 2.3 s, 721 MB |
+  | `iface_chain` | 1000 | 65.7 s, 1.4 GB | 0.21 s, 142 MB | 6.5 s, 5.0 GB |
+  | `topo_import_chain` | 2000 | not measured | 17.2 s, 2.1 GB | 78 s, 3.1 to 3.5 GB |
+  | `topo_import_diamond_ok` | 2000 | not measured | 25.2 s, 1.4 GB | 63 to 70 s, 2.8 GB |
+  | `topo_import_diamond` (an error in the first import) | 2000 | 64.5 s, 6.9 GB | 0.16 s, 49 MB | 2.1 s, 338 MB |
+  | `sm_choice_cycle` | 16000 | 197 s | 0.35 s, 132 MB | `StackOverflowError` from 2000 |
+
+  Chains of imports (`iface_chain`, `topo_import_*`) stay quadratic in both
+  tools: each interface or topology holds what it imports transitively.
+  `fpp/tests/growth_rate.rs` asserts the growth of each shape (linear shapes
+  at four times the size, quadratic ones at twice the size) under an
+  address space limit. A choice search that finds a cycle lists the arcs
+  the reference lists, so its cost is the length of that message. A state
+  machine whose states form a chain thousands deep overflows the stack of
+  the reference (`StackOverflowError`); fpp-rust analyzes it.
+- **A compiler tool stops the analysis at the first error.** The passes
+  carry on after an error for the editor. A compiler tool prints the first
+  error only, so it sets `Analysis::stop_after_error` and the analysis ends
+  after the pass, or the topology, that reported it. The renderer keeps one
+  block (`ReferenceEmitter::rendered`): a second diagnostic cannot be
+  printed. Where the reference looks a definition up unconditionally and
+  the analysis leaves out one that failed earlier, it records that
+  (`Analysis::skip`), and a tool that finds something left out and no error
+  reported ends with an internal error instead of succeeding
+  (`tool::check_semantics`).
+- **String values end at the limit of the JVM.** A string constant longer
+  than 2^31 - 1 bytes of Java storage (Latin-1 text one byte per character,
+  other text two per UTF-16 unit) ends the reference with
+  `java.lang.OutOfMemoryError: Overflow: String length out of range`;
+  fpp-rust prints that line with status 1. A concatenation is kept as its
+  two operands and written out only when a tool prints the value, so the
+  doubling chain of the review takes 6 MB (the reference 2.3 GB)
+  (`fpp/tests/default_value_memory.rs`, under a 256 MB limit).
+- **Panic sites of production code** (`scripts/panic-audit.py`; tests,
+  `#[cfg(test)]` items and modules excluded):
+
+  | Crate | `panic!` | `unreachable!` | `.expect(` | `.unwrap()` |
+  | --- | ---: | ---: | ---: | ---: |
+  | `fpp` | 1 | 0 | 0 | 0 |
+  | `fpp_analysis` | 31 | 8 | 83 | 0 |
+  | `fpp_core` | 15 | 0 | 18 | 0 |
+  | `fpp_cpp_writer` | 10 | 0 | 14 | 0 |
+
+  Every site carries a message that states the invariant
+  (`scripts/panic-audit.py --check` fails on one without; `--sites` lists
+  them). None is `.unwrap()`. The invariants, by group:
+  - *Established by an earlier pass* (`fpp_analysis`, most `expect`s): a use
+    was resolved by CheckUses, a definition was entered by EnterSymbols, a
+    type is in the type map after CheckExprTypes or FinalizeTypeDefs, a
+    topology was entered by CheckTopologyInstances. The pass that
+    establishes it either ran or stopped the analysis; where it reported an
+    error and carried on, the later pass skips the definition
+    (`Analysis::skip`) and does not reach the site.
+  - *The definition being visited* (`a topology is under construction`,
+    `dictionary under construction`, `empty scope stack`): set by the
+    visitor on entry and cleared on exit of the same function.
+  - *Kind of a symbol or node* (`expected state symbol`, `expected choice`,
+    the `unreachable!`s): the value was built by the arm of a match that
+    fixes its kind, or the parser gives the node that shape.
+  - *Graph of a state machine*: the transition graph has an initial node
+    after CheckInitialTransitions; a choice marked as reaching a cycle has a
+    path that returns to a choice on it.
+  - `fpp_core`: an operation that mutates the context under a read-only
+    context, a span whose file the context dropped, a map key that the map
+    did not issue: errors of the program, not of the input.
+  - `fpp_cpp_writer`: the type of a definition has the kind of the
+    definition, and a default value exists after analysis. The value of an
+    enum constant is written as a `BigInt` (an enum constant wider than 128
+    bits is written as the reference writes it,
+    `fpp-to-cpp/r5b_enumv_*`); no site narrows a value of the analysis.
+  - `fpp`: `fpp-locate-uses` asks for the location specifier of a module or
+    system symbol, which have none.
+
+  A site that an input reaches where the reference throws is not a panic:
+  it is a diagnostic with the exception line of the reference, or
+  `fpp_core::reference_crash` (a state with two entry specifiers in
+  `fpp-to-cpp`), and the tool prints that line with status 1.
 - **Default value of a very large array.** For a valid model with an array of
   about 2^31 elements (`array A = [2147483647] U32`, or a floating-point size
   such as `1e10`, which saturates to that) the reference runs out of Java

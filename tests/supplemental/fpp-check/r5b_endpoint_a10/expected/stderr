@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.19
+module template T(interface X) { passive component D { import X } 
+                  ^
+error: ) expected

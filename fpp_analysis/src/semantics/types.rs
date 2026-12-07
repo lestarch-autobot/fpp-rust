@@ -89,7 +89,7 @@ impl Type {
                 value: 0.0,
                 kind: *kind,
             })),
-            Type::String(_) => Some(Value::String(StringValue("".to_string()))),
+            Type::String(_) => Some(Value::String(StringValue(Default::default()))),
             Type::Boolean => Some(Value::Boolean(BooleanValue(false))),
             Type::Integer => Some(Value::Integer(IntegerValue(BigInt::ZERO))),
             Type::Alias(ty) => ty.alias_type.default_value(),

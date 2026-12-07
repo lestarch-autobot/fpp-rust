@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.80
+passive component C { event E severity warning low format "x" throttle 1 every { seconds = -1, useconds = 1.5 } }
+                                                                               ^
+error: invalid integer value -1
+seconds must be in the range [0, 4294967295]

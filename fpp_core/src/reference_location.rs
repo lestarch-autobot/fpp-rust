@@ -2,8 +2,9 @@
 //! (`Location.toString` in Scala), which the compiler tools print in errors.
 
 use crate::Span;
-use crate::context::SpanData;
+use crate::context::{SourceFileData, SpanData};
 use crate::interface::with;
+use line_index::{LineCol, LineIndex, TextSize};
 
 impl Span {
     /// See [`SpanData::reference_location`]
@@ -34,11 +35,13 @@ impl SpanData {
     pub fn reference_location(&self, is_low_surrogate: bool) -> String {
         let file = self.file.upgrade();
         let content = file.as_ref().map_or("", |file| file.content.as_str());
+        let index = file.as_ref().map(|file| Index::of(file));
         let start = (self.start as usize).min(content.len());
         let mut out = if self.length == 0 && start == content.len() {
             format!("{}: end of input", self.uri())
         } else {
-            let (line, column, text, padding) = position(content, start, is_low_surrogate);
+            let (line, column, text, padding) =
+                position(content, index.as_ref(), start, is_low_surrogate);
             format!("{}:{line}.{column}\n{text}\n{padding}^", self.uri())
         };
         self.push_includes_expands(&mut out);
@@ -50,8 +53,9 @@ impl SpanData {
     pub fn reference_position(&self) -> String {
         let file = self.file.upgrade();
         let content = file.as_ref().map_or("", |file| file.content.as_str());
+        let index = file.as_ref().map(|file| Index::of(file));
         let start = (self.start as usize).min(content.len());
-        let (line, column, _, _) = position(content, start, false);
+        let (line, column, _, _) = position(content, index.as_ref(), start, false);
         format!("{}:{line}.{column}", self.uri())
     }
 
@@ -83,8 +87,50 @@ pub fn reference_location_in(uri: &str, content: &str, start: usize, at_end: boo
     if at_end && start == content.len() {
         return format!("{uri}: end of input");
     }
-    let (line, column, text, padding) = position(content, start, false);
+    let (line, column, text, padding) = position(content, None, start, false);
     format!("{uri}:{line}.{column}\n{text}\n{padding}^")
+}
+
+/// The line ends of a file, found once when the file was read, so that a
+/// position costs a binary search instead of a scan of the file: an error
+/// that shows many positions of a large file is then linear, not quadratic.
+struct Index<'a> {
+    /// The lines that `\n` ends
+    lines: &'a LineIndex,
+    /// The byte offsets of the form feeds, in order
+    form_feeds: &'a [u32],
+}
+
+impl<'a> Index<'a> {
+    fn of(file: &'a SourceFileData) -> Index<'a> {
+        Index {
+            lines: &file.lines,
+            form_feeds: &file.form_feeds,
+        }
+    }
+
+    /// The number of line ends before the byte offset `start`
+    fn line_ends_before(&self, start: usize) -> usize {
+        let newlines = self.lines.line_col(TextSize::new(start as u32)).line as usize;
+        newlines + self.form_feeds.partition_point(|i| (*i as usize) < start)
+    }
+
+    /// The text of the line with the zero-based number `line` of the lines
+    /// that `\n` ends, or of the last line
+    fn text<'c>(&self, content: &'c str, line: usize) -> &'c str {
+        let line_col = LineCol {
+            line: line as u32,
+            col: 0,
+        };
+        let start = self
+            .lines
+            .offset(line_col)
+            .map(usize::from)
+            .filter(|start| *start <= content.len())
+            .unwrap_or_else(|| content.rfind('\n').map_or(0, |i| i + 1));
+        let rest = &content[start..];
+        rest.find('\n').map_or(rest, |end| &rest[..end])
+    }
 }
 
 /// The characters that start a new line for the line counter of the
@@ -106,22 +152,33 @@ const LINE_ENDS: [char; 2] = ['\n', '\u{c}'];
 /// from splitting the content at `\n` only (the text keeps a `\r`). After a
 /// form feed, the reference therefore shows the text of a later line, or of
 /// the last one.
-fn position(content: &str, start: usize, is_low_surrogate: bool) -> (usize, usize, &str, String) {
+fn position<'c>(
+    content: &'c str,
+    index: Option<&Index>,
+    start: usize,
+    is_low_surrogate: bool,
+) -> (usize, usize, &'c str, String) {
     let is_eol = content[start..].starts_with('\n');
     let start = if is_eol { start + 1 } else { start };
     let before = &content[..start];
     let line_start = before.rfind(LINE_ENDS).map_or(0, |i| i + 1);
-    let line = before.matches(LINE_ENDS).count() + 1;
+    let line = match index {
+        Some(index) => index.line_ends_before(start),
+        None => before.matches(LINE_ENDS).count(),
+    } + 1;
     let column = if is_eol {
         0
     } else {
         before[line_start..].encode_utf16().count() + 1 + usize::from(is_low_surrogate)
     };
-    let text = content
-        .split('\n')
-        .nth(line - 1)
-        .or_else(|| content.split('\n').next_back())
-        .unwrap_or_default();
+    let text = match index {
+        Some(index) => index.text(content, line - 1),
+        None => content
+            .split('\n')
+            .nth(line - 1)
+            .or_else(|| content.split('\n').next_back())
+            .unwrap_or_default(),
+    };
     let padding = text
         .encode_utf16()
         .take(column.saturating_sub(1))
@@ -139,7 +196,7 @@ mod tests {
         // The emoji is two UTF-16 code units, the accented letter one
         let content = "a\nx = \"h\u{e9}llo \u{1f600}\"; y\n";
         let start = content.find('y').unwrap();
-        let (line, column, text, padding) = position(content, start, false);
+        let (line, column, text, padding) = position(content, None, start, false);
         assert_eq!((line, column), (2, 17));
         assert_eq!(text, "x = \"h\u{e9}llo \u{1f600}\"; y");
         assert_eq!(padding, " ".repeat(16));
@@ -148,7 +205,8 @@ mod tests {
     #[test]
     fn position_keeps_carriage_return_and_tabs() {
         let content = "a\r\n\tb\r\n";
-        let (line, column, text, padding) = position(content, content.find('b').unwrap(), false);
+        let (line, column, text, padding) =
+            position(content, None, content.find('b').unwrap(), false);
         assert_eq!(
             (line, column, text, padding.as_str()),
             (2, 2, "\tb\r", "\t")
@@ -158,29 +216,66 @@ mod tests {
     #[test]
     fn position_on_a_newline_is_column_zero_of_the_next_line() {
         let content = "a\r\n\nb\n";
-        assert_eq!(position(content, 2, false), (2, 0, "", String::new()));
-        assert_eq!(position(content, 3, false), (3, 0, "b", String::new()));
-        assert_eq!(position(content, 5, false), (4, 0, "", String::new()));
+        assert_eq!(position(content, None, 2, false), (2, 0, "", String::new()));
+        assert_eq!(
+            position(content, None, 3, false),
+            (3, 0, "b", String::new())
+        );
+        assert_eq!(position(content, None, 5, false), (4, 0, "", String::new()));
     }
 
     #[test]
     fn position_counts_form_feeds_as_lines() {
         let content = "a\u{c}\u{c}bc\nd\n";
-        let (line, column, text, padding) = position(content, content.find('c').unwrap(), false);
+        let (line, column, text, padding) =
+            position(content, None, content.find('c').unwrap(), false);
         assert_eq!((line, column, text, padding.as_str()), (3, 2, "", ""));
-        let (line, column, text, _) = position(content, content.find('d').unwrap(), false);
+        let (line, column, text, _) = position(content, None, content.find('d').unwrap(), false);
         assert_eq!((line, column, text), (4, 1, ""));
     }
 
     #[test]
     fn position_of_low_surrogate_is_one_column_right() {
         let content = "x \u{1f600}";
-        let (_, column, _, padding) = position(content, 2, true);
+        let (_, column, _, padding) = position(content, None, 2, true);
         assert_eq!((column, padding.as_str()), (4, "   "));
     }
 
     #[test]
     fn position_on_last_line_without_newline() {
-        assert_eq!(position("ab", 1, false), (1, 2, "ab", " ".to_string()));
+        assert_eq!(
+            position("ab", None, 1, false),
+            (1, 2, "ab", " ".to_string())
+        );
+    }
+
+    /// The indexed position is the scanned one, at every offset
+    #[test]
+    fn indexed_position_is_the_scanned_one() {
+        for content in [
+            "",
+            "a",
+            "a\nb\u{c}c\n\u{c}\n\nd\r\ne\u{e9}\u{1f600} f",
+            "\n\n",
+            "\u{c}\u{c}a\nb\n",
+            "a\nb\n",
+        ] {
+            let lines = super::LineIndex::new(content);
+            let form_feeds: Vec<u32> = content
+                .match_indices('\u{c}')
+                .map(|(i, _)| i as u32)
+                .collect();
+            let index = super::Index {
+                lines: &lines,
+                form_feeds: &form_feeds,
+            };
+            for start in (0..=content.len()).filter(|i| content.is_char_boundary(*i)) {
+                assert_eq!(
+                    position(content, Some(&index), start, false),
+                    position(content, None, start, false),
+                    "{content:?} at {start}"
+                );
+            }
+        }
     }
 }

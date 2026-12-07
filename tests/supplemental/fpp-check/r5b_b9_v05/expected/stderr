@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.33
+ telemetry packets P { packet X { c.T } } omit { c.U c.T } }
+                                ^
+error: group expected

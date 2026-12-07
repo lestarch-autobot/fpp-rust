@@ -1,0 +1,11 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.23
+module template T() { constant a = 1 }
+                      ^
+  expanded at [ local path prefix ]/a.fpp:3.1
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/a.fpp:1.23
+module template T() { constant a = 1 }
+                      ^
+  expanded at [ local path prefix ]/a.fpp:2.1

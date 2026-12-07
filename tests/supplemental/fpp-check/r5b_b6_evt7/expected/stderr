@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.11
+constant t: S = { seconds = 1 }
+          ^
+error: = expected

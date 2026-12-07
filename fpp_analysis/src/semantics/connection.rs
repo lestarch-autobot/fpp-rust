@@ -7,6 +7,7 @@ use crate::semantics::{
 use fpp_ast as ast;
 use fpp_core::{Span, Spanned};
 use std::cmp::Ordering;
+use std::sync::Arc;
 
 /// A connection endpoint
 #[derive(Debug, Clone)]
@@ -43,7 +44,7 @@ impl PartialOrd for Endpoint {
 }
 impl Ord for Endpoint {
     fn cmp(&self, other: &Self) -> Ordering {
-        let name_cmp = self.port.qualified_name().cmp(&other.port.qualified_name());
+        let name_cmp = self.port.name().cmp(other.port.name());
         if name_cmp != Ordering::Equal {
             return name_cmp;
         }
@@ -86,44 +87,51 @@ impl Endpoint {
 
     /// Get underlying endpoint by stripping off topology port aliases
     /// and template interface parameters
-    pub fn get_underlying_endpoint(&self, a: &Analysis) -> Endpoint {
-        match &self.port.interface_instance {
+    ///
+    /// The reference looks the port up with `top.portMap(name)`
+    /// (`Connection.scala:223`), which throws when the topology has no port
+    /// of that name: a topology bound to an instance parameter of a template
+    /// that does not implement the interface of the parameter.
+    pub fn get_underlying_endpoint(&self, a: &Analysis) -> SemanticResult<Endpoint> {
+        match &*self.port.interface_instance {
             // This endpoint is already a component instance
-            InterfaceInstance::Component(_) => self.clone(),
+            InterfaceInstance::Component(_) => Ok(self.clone()),
             InterfaceInstance::Topology(_) => {
-                let Some(top) = self.port.interface_instance.as_topology(a) else {
-                    return self.clone();
-                };
                 // Look up the mapping for this port instance
                 let name = self.port.port_instance.get_unqualified_name();
-                match top.port_map.get(name) {
-                    Some(tp) => {
-                        let next = Endpoint {
-                            loc: self.loc,
-                            port: tp.pii.clone(),
-                            port_number: self.port_number,
-                            topology_port: Some(Box::new(self.clone())),
-                        };
-                        // Recursively resolve the endpoint to a component instance
-                        next.get_underlying_endpoint(a)
-                    }
-                    None => self.clone(),
-                }
+                let tp = self
+                    .port
+                    .interface_instance
+                    .as_topology(a)
+                    .and_then(|top| top.port_map.get(name))
+                    .ok_or_else(|| {
+                        SemanticError::PortInterfaceMissingPort { loc: self.loc }
+                            .reference_exception(format!(
+                                "java.util.NoSuchElementException: key not found: {name}"
+                            ))
+                    })?;
+                let next = Endpoint {
+                    loc: self.loc,
+                    port: tp.pii.clone(),
+                    port_number: self.port_number,
+                    topology_port: Some(Box::new(self.clone())),
+                };
+                // Recursively resolve the endpoint to a component instance
+                next.get_underlying_endpoint(a)
             }
             InterfaceInstance::TemplateArg(arg) => {
                 // Replace the bound parameter with the instance bound to it,
-                // taking the like-named port of that instance
+                // taking the like-named port of that instance. As in the
+                // reference (`portMap.getOrElse`), the port of the parameter
+                // stands in for a port that the bound instance lacks.
                 let bound = (*arg.instance).clone();
                 let name = self.port.port_instance.get_unqualified_name();
                 let port_instance = bound
                     .get_port_instance(a, name)
-                    .unwrap_or_else(|| self.port.port_instance.clone());
+                    .unwrap_or_else(|| (*self.port.port_instance).clone());
                 let next = Endpoint {
                     loc: self.loc,
-                    port: PortInstanceIdentifier {
-                        interface_instance: bound,
-                        port_instance,
-                    },
+                    port: PortInstanceIdentifier::new(bound, port_instance),
                     port_number: self.port_number,
                     topology_port: self.topology_port.clone(),
                 };
@@ -162,12 +170,16 @@ impl Endpoint {
 }
 
 /// An FPP connection
+///
+/// The connection is shared: a clone costs a reference count. A topology
+/// holds each of its connections in several maps, and a topology that imports
+/// another holds the connections of that one, so they all point at one copy.
 #[derive(Debug, Clone)]
 pub struct Connection {
     /// The from endpoint
-    pub from: Endpoint,
+    pub from: Arc<Endpoint>,
     /// The to endpoint
-    pub to: Endpoint,
+    pub to: Arc<Endpoint>,
     /// Whether the connection is marked `unmatched`
     pub is_unmatched: bool,
 }
@@ -192,6 +204,9 @@ impl PartialOrd for Connection {
 impl Ord for Connection {
     /// Compare two connections
     fn cmp(&self, other: &Self) -> Ordering {
+        if Arc::ptr_eq(&self.from, &other.from) && Arc::ptr_eq(&self.to, &other.to) {
+            return Ordering::Equal;
+        }
         self.from
             .cmp(&other.from)
             .then_with(|| self.to.cmp(&other.to))
@@ -300,29 +315,34 @@ impl Connection {
     /// Each endpoint is first resolved through any topology-port aliases, so a
     /// connection written against a topology port that aliases a matched
     /// component port is still recognized as match constrained.
-    pub(crate) fn is_match_constrained(&self, a: &Analysis) -> bool {
+    pub(crate) fn is_match_constrained(&self, a: &Analysis) -> SemanticResult<bool> {
         let port_matching_exists = |ci: &ComponentInstance, pi: &PortInstance| -> bool {
             ci.component(a)
                 .port_matching_list
                 .iter()
                 .any(|pm| pm.matches(pi))
         };
-        let is_constrained_at = |endpoint: &Endpoint| -> bool {
-            let port = endpoint.get_underlying_endpoint(a).port;
-            match &port.interface_instance {
+        let is_constrained_at = |endpoint: &Endpoint| -> SemanticResult<bool> {
+            let port = endpoint.get_underlying_endpoint(a)?.port;
+            Ok(match &*port.interface_instance {
                 InterfaceInstance::Component(ci) => port_matching_exists(ci, &port.port_instance),
                 _ => false,
-            }
+            })
         };
-        is_constrained_at(&self.from) || is_constrained_at(&self.to)
+        Ok(is_constrained_at(&self.from)? || is_constrained_at(&self.to)?)
     }
 
     /// Creates a connection that is not marked `unmatched`
     pub fn new(from: Endpoint, to: Endpoint) -> Connection {
+        Connection::with_unmatched(from, to, false)
+    }
+
+    /// Creates a connection
+    pub fn with_unmatched(from: Endpoint, to: Endpoint, is_unmatched: bool) -> Connection {
         Connection {
-            from,
-            to,
-            is_unmatched: false,
+            from: Arc::new(from),
+            to: Arc::new(to),
+            is_unmatched,
         }
     }
 
@@ -362,11 +382,7 @@ impl Connection {
         let Some(to) = Endpoint::from_ast(a, &connection.to_port, &connection.to_index)? else {
             return Ok(None);
         };
-        let connection = Connection {
-            from,
-            to,
-            is_unmatched: connection.is_unmatched,
-        };
+        let connection = Connection::with_unmatched(from, to, connection.is_unmatched);
         connection.check_directions()?;
         connection.check_types(a)?;
         connection.check_serial_with_typed_input(a)?;

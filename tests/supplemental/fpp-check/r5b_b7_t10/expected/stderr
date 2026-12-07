@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.61
+module template T(constant a: U32) { type S = string size a.x
+                                                            ^
+  expanded at [ local path prefix ]/a.fpp:4.12
+error: no member x in value of type U32

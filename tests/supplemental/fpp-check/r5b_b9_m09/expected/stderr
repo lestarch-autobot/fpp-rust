@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:12.14
+ port i = m.i[0]
+             ^
+error: } expected

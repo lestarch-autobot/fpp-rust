@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.38
+module template T(constant a: U32) { constant c = a + outer }
+                                     ^
+  expanded at [ local path prefix ]/a.fpp:1.12
+error: encountered a use-def cycle:
+  use outer at [ local path prefix ]/a.fpp:2.55 refers to definition outer at [ local path prefix ]/a.fpp:3.1
+  use M.c at [ local path prefix ]/a.fpp:3.18 refers to definition c at [ local path prefix ]/a.fpp:2.38

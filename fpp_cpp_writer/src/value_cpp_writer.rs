@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn strings_escape_backslashes_quotes_and_newlines() {
-        let string = Value::String(StringValue("a\\b\"c\nd".to_string()));
+        let string = Value::String(StringValue("a\\b\"c\nd".into()));
         assert_eq!(written(string), r#"Fw::String("a\\b\"c\nd")"#);
     }
 

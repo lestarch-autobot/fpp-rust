@@ -13,7 +13,7 @@ impl DictionaryJsonEncoder<'_> {
             Value::Integer(v) => Json::int(v.0.clone()),
             Value::Float(v) => Json::double(v.value),
             Value::Boolean(v) => Json::Bool(v.0),
-            Value::String(v) => Json::string(&v.0),
+            Value::String(v) => Json::string(&*v.0),
             Value::Array(v) => self.array_value_as_json(&v.anon_array),
             Value::EnumConstant(v) => {
                 let symbol = Symbol::EnumType(v.ty.node.clone());

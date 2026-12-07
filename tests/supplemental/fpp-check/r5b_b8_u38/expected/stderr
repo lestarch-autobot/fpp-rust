@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:13.43
+module O3 { expand T(instance d, instance nope) }
+                                          ^
+error: symbol nope is not defined
+note: looking for a component instance or topology here

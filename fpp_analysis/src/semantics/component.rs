@@ -275,8 +275,7 @@ impl Component {
 
     /// Add a port instance
     pub fn add_port_instance(&mut self, instance: PortInstance) -> SemanticResult {
-        self.port_interface = self.port_interface.add_port_instance(instance)?;
-        Ok(())
+        self.port_interface.insert_port_instance(instance)
     }
 
     /// Add the ports of an imported interface
@@ -285,10 +284,8 @@ impl Component {
         interface: &Interface,
         import_node_id: Node,
     ) -> SemanticResult {
-        self.port_interface = self
-            .port_interface
-            .add_imported_interface(interface, import_node_id)?;
-        Ok(())
+        self.port_interface
+            .insert_imported_interface(interface, import_node_id)
     }
 
     /// Add a data product record

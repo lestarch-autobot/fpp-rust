@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.21
+constant c = sizeof(T)
+                    ^
+error: size of type T is not known in the model
+
+[ local path prefix ]/a.fpp:1.1
+type T
+^
+Type is defined here

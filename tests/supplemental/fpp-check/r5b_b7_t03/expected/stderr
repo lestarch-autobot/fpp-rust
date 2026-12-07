@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.49
+module template T(constant a: U32) { array A = [a] U32 }
+                                                ^
+  expanded at [ local path prefix ]/a.fpp:2.12
+error: invalid array size -1
+note: size must be greater than zero

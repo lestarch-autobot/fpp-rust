@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.14
+constant s = S.a
+             ^
+error: symbol S is not defined
+note: looking for a constant here

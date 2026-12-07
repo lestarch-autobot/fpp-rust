@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.45
+passive component C { sync command X opcode -1
+                                            ^
+error: invalid integer value -1
+value may not be negative

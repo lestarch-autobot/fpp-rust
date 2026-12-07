@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.30
+module M { expand T(constant "x") }
+                             ^
+error: cannot convert string to U8

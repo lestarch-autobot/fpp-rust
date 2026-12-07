@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:6.2
+ match o with o }
+ ^
+error: repeated name o

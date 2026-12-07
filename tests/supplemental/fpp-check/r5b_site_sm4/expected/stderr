@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.2
+ state A { initial enter B
+ ^
+error: state with substates has 2 initial transitions; only one is allowed

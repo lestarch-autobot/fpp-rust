@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:11.14
+ port c2 = A.nope }
+             ^
+error: nope is not a port instance of topology A

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.44
+ event Ev severity warning low id a format "{}" throttle a } 
+                                           ^
+  expanded at [ local path prefix ]/a.fpp:4.12
+error: invalid format string: too many replacement fields

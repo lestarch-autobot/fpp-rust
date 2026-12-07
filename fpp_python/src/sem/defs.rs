@@ -15,6 +15,7 @@ fpp_python_macros::fpp_sem_bindings! {
 
     analysis native fpp_analysis::Analysis {
         fields {
+            stop_after_error: skip,
             include_context_map: skip,
             input_file_set: list(str),
             level: usize,
@@ -83,6 +84,7 @@ fpp_python_macros::fpp_sem_bindings! {
             included_file_set -> list(str),
             lookup_scope(symbol: ref union(Symbol)) -> opt(entity(Scope)),
             nested_scope_at(symbol: ref union(Symbol)) -> entity(NestedScope),
+            skipped -> opt(str),
             template_expansion_params(node: node) -> opt(list(union(Symbol))),
             tlm_channel_entry_scala_hash(entry: ref entity(TlmChannelEntry)) -> usize,
             type_scala_hash(ty: ref union(Type)) -> usize,
@@ -452,7 +454,6 @@ fpp_python_macros::fpp_sem_bindings! {
             init_specifier_map: map(i128, entity(InitSpecifier)),
         }
         methods {
-            add_init_specifier(spec: entity(InitSpecifier)) throws(SemanticError) -> rewrap(InterfaceInstance::Component),
             get_component(a: analysis) -> opt(entity(Component)),
             get_interface(a: analysis) -> opt(entity(PortInterface)),
             get_port_instance_identifier(a: analysis, name: str) throws(SemanticError) -> entity(PortInstanceIdentifier),
@@ -499,7 +500,6 @@ fpp_python_macros::fpp_sem_bindings! {
             kind: union(GeneralKind),
             size: i128,
             ty: union(PortInstanceType),
-            import_node_ids: list(node),
         }
         methods {
             get_array_size -> i128,
@@ -539,7 +539,6 @@ fpp_python_macros::fpp_sem_bindings! {
             def: astdef(DefPort),
             priority: opt(bigint),
             queue_full: opt(leaf(crate::ast::QueueFull)),
-            import_node_ids: list(node),
         }
         methods {
             get_direction -> leaf(crate::sem::Direction),
@@ -709,7 +708,7 @@ fpp_python_macros::fpp_sem_bindings! {
             topology_port: opt(entity(Endpoint)),
         }
         methods {
-            get_underlying_endpoint(a: analysis) -> entity(Endpoint),
+            get_underlying_endpoint(a: analysis) throws(SemanticError) -> entity(Endpoint),
         }
     }
 
@@ -795,8 +794,6 @@ fpp_python_macros::fpp_sem_bindings! {
             port_interface: entity(PortInterface),
         }
         methods {
-            add_imported_interface_symbol(symbol: union(Symbol), import: ref astnode(SpecInterfaceImport)) throws(SemanticError) -> entity(Interface),
-            add_port_instance(instance: union(PortInstance)) throws(SemanticError) -> entity(Interface),
             get_unqualified_name -> ref str,
             imports_in_map_order -> list(tuple(union(Symbol), node)),
         }
@@ -844,8 +841,6 @@ fpp_python_macros::fpp_sem_bindings! {
             special_port_map: map(leaf(crate::ast::SpecialPortInstanceKind), rewrap(PortInstance::Special)),
         }
         methods {
-            add_imported_interface(interface: ref entity(Interface), import_node: node) throws(SemanticError) -> entity(PortInterface),
-            add_port_instance(instance: union(PortInstance)) throws(SemanticError) -> entity(PortInterface),
             get_port_instance(name: str) -> opt(union(PortInstance)),
             implements(other: ref entity(PortInterface)) throws(SemanticError) -> unit,
         }
@@ -1123,9 +1118,6 @@ fpp_python_macros::fpp_sem_bindings! {
             arc_map: map(entity(TransitionGraphNode), list(union(TransitionGraphArc))),
         }
         methods {
-            add_arc(arc: union(TransitionGraphArc)) -> entity(TransitionGraph),
-            add_node(node: entity(TransitionGraphNode)) -> entity(TransitionGraph),
-            add_reverse_arc(arc: union(TransitionGraphArc)) -> entity(TransitionGraph),
             arcs(node: ref entity(TransitionGraphNode)) -> list(union(TransitionGraphArc)),
             get_reverse_graph -> entity(TransitionGraph),
             nodes -> list(entity(TransitionGraphNode)),

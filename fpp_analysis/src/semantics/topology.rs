@@ -154,7 +154,7 @@ impl Topology {
         let name = node.name.data.clone();
         let loc = node.span();
         // Check that the topology port for a general port
-        if matches!(underlying_port.port_instance, PortInstance::Internal(_)) {
+        if matches!(*underlying_port.port_instance, PortInstance::Internal(_)) {
             return Err(SemanticError::InvalidPortInstance {
                 loc,
                 msg: "topology port cannot point to an internal port".to_string(),
@@ -162,9 +162,10 @@ impl Topology {
             });
         }
         let topology_pi =
-            PortInstance::topology(node.clone(), underlying_port.port_instance.clone());
-        let pi = self.port_interface.add_port_instance(topology_pi)?;
-        if let Some(prev_port) = self.port_map.get(&name) {
+            PortInstance::topology(node.clone(), (*underlying_port.port_instance).clone());
+        if let Some(prev_port) = self.port_map.get(&name)
+            && !self.port_interface.port_map.contains_key(&name)
+        {
             return Err(SemanticError::DuplicatePortInstance {
                 name,
                 loc,
@@ -173,6 +174,7 @@ impl Topology {
                 prev_import_locs: vec![],
             });
         }
+        self.port_interface.insert_port_instance(topology_pi)?;
         self.port_map.insert(
             name,
             TopologyPort {
@@ -180,7 +182,6 @@ impl Topology {
                 pii: underlying_port,
             },
         );
-        self.port_interface = pi;
         Ok(())
     }
 
@@ -383,11 +384,32 @@ impl Topology {
             .collect()
     }
 
+    /// The component instances of the topology as shared interface instances,
+    /// in the order of [`Self::component_instance_map`]. No instance is
+    /// copied, unless it is in the topology through a template parameter.
+    pub(crate) fn component_interface_instances(&self) -> Vec<Arc<InterfaceInstance>> {
+        let mut map: BTreeMap<&ComponentInstance, Arc<InterfaceInstance>> = BTreeMap::new();
+        for ii in self.instance_map.keys() {
+            if let Some(ci) = ii.get_component_instance_opt() {
+                map.entry(ci).or_insert_with(|| match &**ii {
+                    InterfaceInstance::Component(_) => ii.clone(),
+                    _ => Arc::new(InterfaceInstance::from_component_instance(ci.clone())),
+                });
+            }
+        }
+        map.into_values().collect()
+    }
+
     /// Looks up the location where a component instance appears in this
     /// topology. The instance may appear directly or through a template
     /// interface parameter.
     pub fn look_up_component_instance_loc(&self, ci: &ComponentInstance) -> Option<Span> {
-        self.component_instance_map().get(ci).copied()
+        // The last of several entries, as in `component_instance_map`
+        self.instance_map
+            .iter()
+            .rev()
+            .find(|(ii, _)| ii.get_component_instance_opt() == Some(ci))
+            .map(|(_, loc)| *loc)
     }
 
     /// Look up a component instance used at a location. The instance may
@@ -435,10 +457,10 @@ impl Topology {
     pub fn resolve_numbers(&self, c: &Connection) -> Connection {
         let from_number = self.get_port_number(&c.from.port.port_instance, c);
         let to_number = self.get_port_number(&c.to.port.port_instance, c);
-        let mut resolved = c.clone();
-        resolved.from.port_number = from_number;
-        resolved.to.port_number = to_number;
-        resolved
+        let (mut from, mut to) = ((*c.from).clone(), (*c.to).clone());
+        from.port_number = from_number;
+        to.port_number = to_number;
+        Connection::with_unmatched(from, to, c.is_unmatched)
     }
 
     /// Sort connections
@@ -728,10 +750,7 @@ module M {
                 .port_interface
                 .get_port_instance("a")
                 .expect("the topology port was resolved");
-            let pii = PortInstanceIdentifier {
-                interface_instance,
-                port_instance,
-            };
+            let pii = PortInstanceIdentifier::new(interface_instance, port_instance);
             // The interface instance is the topology `M.A`, whose unqualified
             // name is `A`.
             assert_eq!(pii.qualified_name(), "M.A.a");

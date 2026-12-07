@@ -1,0 +1,195 @@
+//! Growth of the time `fpp-check` takes on the shapes of the fifth review of
+//! the analysis (findings 2 to 4, generators of `perf/pg.py`): a model of
+//! twice or four times the size may take at most the stated multiple of the
+//! time, and every run stays within an address space limit.
+//!
+//! The first four shapes were quadratic (each port or import copied the
+//! component, the interface or the path of the search) and are linear now.
+//! The last three are quadratic in the reference as well: an interface or a
+//! topology holds its own copy of everything it imports.
+#![cfg(target_os = "linux")]
+
+use std::fmt::Write;
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+const PORT: &str = "port P\n";
+
+fn comp_ports(n: usize) -> String {
+    let mut s = format!("{PORT}passive component C {{\n");
+    for k in 0..n {
+        writeln!(s, " sync input port i{k}: P\n output port o{k}: P").unwrap();
+    }
+    s + "}\n"
+}
+
+fn comp_match(n: usize) -> String {
+    let mut s = format!("{PORT}passive component C {{\n");
+    for k in 0..n {
+        writeln!(
+            s,
+            " sync input port i{k}: [2] P\n output port o{k}: [2] P\n match o{k} with i{k}"
+        )
+        .unwrap();
+    }
+    s + "}\n"
+}
+
+fn iface_fan(n: usize) -> String {
+    let mut s = PORT.to_string();
+    for k in 0..n {
+        writeln!(s, "interface IF{k} {{ sync input port p{k}: P }}").unwrap();
+    }
+    s += "passive component C {\n";
+    for k in 0..n {
+        writeln!(s, " import IF{k}").unwrap();
+    }
+    s + "}\n"
+}
+
+fn sm_choice_cycle(n: usize) -> String {
+    let mut s = "state machine M {\n guard g\n initial enter C0\n state A\n".to_string();
+    for i in 0..n {
+        let next = i + 1;
+        writeln!(
+            s,
+            " choice C{i} {{ if g enter C{next} else enter C{next} }}"
+        )
+        .unwrap();
+    }
+    s + &format!(" choice C{n} {{ if g enter C0 else enter A }}\n}}\n")
+}
+
+fn iface_chain(n: usize) -> String {
+    let mut s = format!("{PORT}interface IF0 {{ sync input port p0: P }}\n");
+    for k in 1..n {
+        let prev = k - 1;
+        writeln!(
+            s,
+            "interface IF{k} {{ import IF{prev}\n sync input port p{k}: P }}"
+        )
+        .unwrap();
+    }
+    s + &format!("passive component C {{ import IF{} }}\n", n - 1)
+}
+
+fn instances(n: usize) -> String {
+    let mut s =
+        format!("{PORT}passive component C {{ sync input port i: P\n output port o: P }}\n");
+    for k in 0..n {
+        writeln!(s, "instance i{k}: C base id {}", k * 16).unwrap();
+    }
+    s
+}
+
+fn topo_import_chain(n: usize) -> String {
+    let mut s = instances(n) + "topology T0 { instance i0 }\n";
+    for k in 1..n {
+        let prev = k - 1;
+        writeln!(
+            s,
+            "topology T{k} {{ import T{prev}\n instance i{k}\n \
+             connections C {{ i{k}.o -> i{prev}.i }} }}"
+        )
+        .unwrap();
+    }
+    s
+}
+
+fn topo_import_diamond(n: usize) -> String {
+    let mut s = instances(n)
+        + "topology T0 { instance i0 }\ntopology A1 { import T0\n instance i1 }\n\
+           topology B1 { import T0 }\n";
+    for k in 2..n {
+        let prev = k - 1;
+        writeln!(
+            s,
+            "topology A{k} {{ import A{prev}\n import B{prev}\n instance i{k} }}\n\
+             topology B{k} {{ import A{prev}\n import B{prev} }}"
+        )
+        .unwrap();
+    }
+    s
+}
+
+/// The time `fpp-check` takes on `model` within `limit_mb` of address space,
+/// the least of three runs, and its exit status
+fn time(dir: &std::path::Path, model: &str, limit_mb: usize) -> (Duration, Option<i32>) {
+    std::fs::write(dir.join("model.fpp"), model).expect("the model is written");
+    let mut best = Duration::MAX;
+    let mut status = None;
+    for _ in 0..3 {
+        let start = Instant::now();
+        let output = Command::new("sh")
+            .current_dir(dir)
+            .arg("-c")
+            .arg(format!(
+                "ulimit -v {} && exec \"$0\" model.fpp",
+                limit_mb * 1024
+            ))
+            .arg(env!("CARGO_BIN_EXE_fpp-check"))
+            .output()
+            .expect("the shell runs");
+        best = best.min(start.elapsed());
+        status = output.status.code();
+    }
+    (best, status)
+}
+
+/// A shape: its name, generator, the smaller size, the factor to the larger
+/// size, the greatest ratio of the two times, the address space in MB and the
+/// exit status
+type Shape = (
+    &'static str,
+    fn(usize) -> String,
+    usize,
+    usize,
+    f64,
+    usize,
+    i32,
+);
+
+/// Linear shapes run at four times the size and may take 10 times as long (a
+/// quadratic one takes 16 times); quadratic shapes run at twice the size and
+/// may take 6.5 times as long (a cubic one takes 8 times).
+const SHAPES: [Shape; 7] = [
+    ("comp_ports", comp_ports, 4000, 4, 10.0, 1024, 0),
+    ("comp_match", comp_match, 4000, 4, 10.0, 1024, 0),
+    ("iface_fan", iface_fan, 4000, 4, 10.0, 1024, 0),
+    ("sm_choice_cycle", sm_choice_cycle, 2000, 4, 10.0, 1024, 1),
+    ("iface_chain", iface_chain, 150, 2, 6.5, 1024, 0),
+    ("topo_import_chain", topo_import_chain, 200, 2, 6.5, 1024, 0),
+    (
+        "topo_import_diamond_ok",
+        topo_import_diamond,
+        150,
+        2,
+        6.5,
+        1024,
+        0,
+    ),
+];
+
+#[test]
+fn the_shapes_of_the_fifth_review_grow_no_faster_than_stated() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("growth_rate");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    for (name, generate, n, factor, max_ratio, limit_mb, expected) in SHAPES {
+        let (small, status) = time(&dir, &generate(n), limit_mb);
+        assert_eq!(status, Some(expected), "{name} at {n}");
+        let (large, status) = time(&dir, &generate(n * factor), limit_mb);
+        assert_eq!(status, Some(expected), "{name} at {}", n * factor);
+        // A run shorter than the start of a process says nothing
+        let ratio = large.as_secs_f64() / small.as_secs_f64().max(0.02);
+        eprintln!(
+            "{name}: {small:?} at {n}, {large:?} at {}: x{ratio:.1}",
+            n * factor
+        );
+        assert!(
+            ratio <= max_ratio,
+            "{name}: {small:?} at {n}, {large:?} at {}: x{ratio:.1} > x{max_ratio}",
+            n * factor
+        );
+    }
+}

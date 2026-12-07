@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.31
+module template T(instance x: C) { topology Top { instance x } }
+                              ^
+error: symbol C is not defined
+note: looking for a interface here

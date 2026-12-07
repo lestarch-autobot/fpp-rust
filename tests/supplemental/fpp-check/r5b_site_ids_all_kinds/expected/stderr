@@ -1,0 +1,10 @@
+fpp-check
+error: base ID 2 for instance d lies inside the ID range [1, 4294967296] for instance c
+d is defined here
+[ local path prefix ]/a.fpp:28.1
+instance d: C base id 2 queue size 1 stack size 1 priority 1
+^
+c is defined here
+[ local path prefix ]/a.fpp:27.1
+instance c: C base id 1 queue size 1 stack size 1 priority 1
+^

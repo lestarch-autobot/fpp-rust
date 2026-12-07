@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.20
+ connections Pat { health connections instance x
+                   ^
+error: } expected

@@ -206,7 +206,7 @@ impl State {
 pub fn apply(a: &Analysis, t: &mut Topology) -> SemanticResult {
     // Check for invalid 'unmatched' keywords
     for c in &t.unmatched_connection_set {
-        if !c.is_match_constrained(a) {
+        if !c.is_match_constrained(a)? {
             return Err(SemanticError::MissingPortMatching { loc: c.get_loc() });
         }
     }
@@ -287,10 +287,10 @@ fn compute_instance_connection_map(
     pi: &PortInstance,
     matching_loc: Span,
 ) -> SemanticResult<InstanceConnectionMap> {
-    let pii = PortInstanceIdentifier {
-        interface_instance: InterfaceInstance::from_component_instance(ci.clone()),
-        port_instance: pi.clone(),
-    };
+    let pii = PortInstanceIdentifier::new(
+        InterfaceInstance::from_component_instance(ci.clone()),
+        pi.clone(),
+    );
     let cs = t.get_connections_at(&pii);
     let mut m: InstanceConnectionMap = IndexMap::default();
     for c in cs {
@@ -336,10 +336,10 @@ fn compute_port_connection_map(
     pi: &PortInstance,
     matching_loc: Span,
 ) -> SemanticResult<PortConnectionMap> {
-    let pii = PortInstanceIdentifier {
-        interface_instance: InterfaceInstance::from_component_instance(ci.clone()),
-        port_instance: pi.clone(),
-    };
+    let pii = PortInstanceIdentifier::new(
+        InterfaceInstance::from_component_instance(ci.clone()),
+        pi.clone(),
+    );
     let cs = t.get_connections_at(&pii);
     let mut m: PortConnectionMap = HashMap::default();
     for c in cs {

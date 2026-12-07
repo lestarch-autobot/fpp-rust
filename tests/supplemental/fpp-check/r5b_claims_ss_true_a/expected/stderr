@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.27
+array A = [2] string size true
+                          ^
+error: cannot convert bool to a numeric type

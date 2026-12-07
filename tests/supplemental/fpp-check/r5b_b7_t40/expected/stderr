@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.54
+module template T(type X, constant a: X) { constant c: X = a
+                                                     ^
+error: = expected
