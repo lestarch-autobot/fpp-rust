@@ -11,8 +11,8 @@ cargo build --release -p fpp     # the compiler tools, in target/release
 ```
 
 Rust stable (edition 2024) is the only requirement for building. Python 3 runs
-the conformance harness. A Java runtime >= 23 is needed only to run the
-reference tools. The `fpp-to-dict` reference tests need the Python package
+the conformance harness. A Java runtime is needed only to run the
+reference tools: JDK 25.0.5.1 exactly (see "Differential testing"). The `fpp-to-dict` reference tests need the Python package
 `jsonschema` (`python3 -m pip install jsonschema`) to be counted.
 
 ## Checks (CI runs all of them)
@@ -199,6 +199,20 @@ asset of this repository, checksum-verified). To rebuild it from source instead
 rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 `FPP_SBT_FLAGS=-Dsbt.override.build.repos=true`. The wrappers pick the JVM from
 `FPP_REF_JAVA`, then `JAVA_HOME`, then `PATH`.
+
+The reference toolchain is pinned exactly, the JDK included: messages of the
+Java runtime are part of the output of the reference tools and change
+between patch releases (STATUS.md, "Huge arrays"). `FPP_REFERENCE_JDK` in
+`scripts/reference.sh` is the release (25.0.5.1). `fetch-reference.sh`,
+`build-reference.sh` and `supplemental.py --update` fail on any other
+(`scripts/check-reference-jdk.sh`; `FPP_REF_JAVA_UNPINNED=1` turns that into
+a warning, for which no expected output may be committed), the workflows
+install Temurin of that release, and the native image is built with GraalVM
+Community of that release (`scripts/fetch-reference-graalvm.sh`, by
+checksum). To move the pin, change `scripts/reference.sh` and the
+`java-version` of the workflows together, then regenerate the manifest and
+the supplemental expected output and re-measure
+`scripts/differential-oversized.sh`.
 
 To move the pin: update the submodule, `scripts/reference.sh`, rebuild and
 publish the jar as a new release, and re-measure the known failures. Then run

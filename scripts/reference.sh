@@ -10,6 +10,21 @@ FPP_REFERENCE_VERSION=v4.0.0a2-9-g55fe3cc69
 FPP_REFERENCE_RELEASE=reference-55fe3cc
 FPP_REFERENCE_JAR_URL="https://github.com/lestarch-autobot/fpp-rust/releases/download/$FPP_REFERENCE_RELEASE/fpp.jar"
 
+# The release of the JDK that runs the reference tools and builds their
+# native image, exactly: text that the tools print comes from the Java
+# runtime (the message of an OutOfMemoryError changed between 25.0.4 and
+# 25.0.5, see STATUS.md), so another release is another reference.
+# scripts/check-reference-jdk.sh fails for any other; the workflows install
+# this one (Temurin for the jar; `java-version` of actions/setup-java is its
+# version in the notation of that action).
+FPP_REFERENCE_JDK=25.0.5.1
+# GraalVM Community for that JDK, which builds the native image
+# (scripts/fetch-reference-graalvm.sh), and the SHA-256 of its archives.
+FPP_REFERENCE_GRAALVM_URL=https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1
+FPP_REFERENCE_GRAALVM_SHA256_linux_x64=d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0
+FPP_REFERENCE_GRAALVM_SHA256_linux_aarch64=d8e6edf0009bb5d70c6a670eb030d36aa804795427306434c0f7f63c01435307
+FPP_REFERENCE_GRAALVM_SHA256_macos_aarch64=19ef5175f18fe2a957a5ec4cc3dd263a164e88ae621cf80ee1c715ede72469f0
+
 # write_wrapper <path> <tool>: write a launcher script for the reference jar.
 # <tool> is the fpp sub-command ("" for the multi-tool itself).
 write_wrapper()

@@ -11,7 +11,8 @@
 # at run time instead of hard-coding the build machine's path.
 #
 # Requirements: a JDK >= 23 (FPP_JAVA_HOME, else JAVA_HOME, else `java` on
-# PATH) and `sbt` on PATH. Set FPP_SBT_FLAGS to pass flags to sbt, e.g.
+# PATH) and `sbt` on PATH; the tools then run on the pinned release of the
+# JDK only (scripts/check-reference-jdk.sh, which this script ends with). Set FPP_SBT_FLAGS to pass flags to sbt, e.g.
 # `-Dsbt.override.build.repos=true` together with a ~/.sbt/repositories
 # mirror when Maven Central rate-limits the machine.
 #
@@ -68,3 +69,4 @@ done
 
 echo "$FPP_REFERENCE_COMMIT" > "$dest/REFERENCE_COMMIT"
 echo "Reference tools installed at $dest"
+"$root/scripts/check-reference-jdk.sh"

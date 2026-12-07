@@ -275,6 +275,16 @@ Notes on the numbers:
       commit on GraalVM for JDK 25.0.5.1 have the new one. `fpp-to-dict` has
       the new one, so it differs from a reference built with an older JDK in
       that line (5 of the 13 models below against the 4.0.0a2 image).
+    - The pin. Because of that, the JDK of the reference is pinned to the
+      patch release: `FPP_REFERENCE_JDK=25.0.5.1` in `scripts/reference.sh`.
+      The workflows install Temurin 25.0.5.1+2 for the jar, the native
+      image is built with GraalVM Community for JDK 25.0.5.1 downloaded by
+      checksum (`scripts/fetch-reference-graalvm.sh`), and
+      `scripts/check-reference-jdk.sh` fails the scripts that install the
+      reference tools or generate expected output on any other release. A
+      later patch release of the JDK therefore cannot change expected
+      output without a change of the pin. Temurin 25.0.5.1 and the Java
+      runtime of that GraalVM agree on the builder measurements.
     - What `fpp-to-dict` does: it follows the native image.
       `fpp_dict_writer/src/java_string_builder.rs` keeps the capacity, the
       length and the width of the builder through the same appends as the

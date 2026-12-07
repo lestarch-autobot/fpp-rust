@@ -96,8 +96,6 @@ jobs:
       - name: Build F Prime with fpp-rust (tools version check on)
         run: |
           . venv/bin/activate
-          # $BUILDS is a list of words
-          # shellcheck disable=SC2086
           scripts/fprime/build.sh "$FPRIME" out/rust $BUILDS
 
       # The reference tools run on every platform (the jar on a JVM, the
@@ -120,7 +118,9 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           distribution: temurin
-          java-version: 25
+          # Temurin 25.0.5.1+2 in the notation of this action: the pinned
+          # release of the JDK (FPP_REFERENCE_JDK of scripts/reference.sh)
+          java-version: '25.0.5+100000002.0.LTS'
       - name: Build F Prime with the reference tools
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -129,8 +129,6 @@ jobs:
           export PATH="$PWD/target/reference/bin:$PATH"
           # The jar built from the pinned commit reports a git version.
           export FPRIME_GENERATE_ARGS=-DFPRIME_SKIP_TOOLS_VERSION_CHECK=ON
-          # $BUILDS is a list of words
-          # shellcheck disable=SC2086
           scripts/fprime/build.sh "$FPRIME" out/ref $BUILDS
       # The release of the nasa/fpp tools that F Prime pins: older than the
       # pinned commit, see docs/FPRIME.md.
@@ -140,19 +138,11 @@ jobs:
           . venv/bin/activate
           . scripts/fprime/pins.sh
           pip install -q --force-reinstall --no-deps "fprime-fpp==$FPRIME_FPP_VERSION"
-          # $RELEASE_BUILDS is a list of words
-          # shellcheck disable=SC2086
           scripts/fprime/build.sh "$FPRIME" out/release $RELEASE_BUILDS
       - name: Compare the generated files, byte for byte
-        run: |
-          # $BUILDS is a list of words
-          # shellcheck disable=SC2086
-          scripts/fprime/compare.sh out/ref out/rust $BUILDS
+        run: scripts/fprime/compare.sh out/ref out/rust $BUILDS
       - name: Differences from the fprime-fpp release are the named enumerations
-        run: |
-          # $RELEASE_BUILDS is a list of words
-          # shellcheck disable=SC2086
-          scripts/fprime/compare-release.py out/release out/rust $RELEASE_BUILDS
+        run: scripts/fprime/compare-release.py out/release out/rust $RELEASE_BUILDS
       - name: Upload the build logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -21,6 +21,11 @@ to its run. The native image of the 4.0.0a2 release, which F Prime pins, is
 review of this unit and in earlier versions of this document), so ratios
 against the release are smaller by that much.
 
+The numbers below were measured with GraalVM CE 25.0.1, before the reference
+toolchain was pinned to JDK 25.0.5.1 (`FPP_REFERENCE_JDK` of
+`scripts/reference.sh`, GraalVM by `scripts/fetch-reference-graalvm.sh`);
+the scripts now build the image with the pinned release only.
+
 ## Method
 
 ```sh
@@ -30,7 +35,7 @@ pip install -r ~/fprime/requirements.txt          # fprime-util, cmake, fprime-f
 scripts/fprime/wheel.sh && python3 -m venv ~/rust && ~/rust/bin/pip install target/wheels/*.whl
 mkdir ~/rust-tools && ln -s ~/rust/bin/fpp* ~/rust-tools   # the tools without the python of that environment
 scripts/fetch-reference.sh                        # target/reference/bin
-FPP_GRAALVM_JAVA_HOME=~/graalvm scripts/build-reference-native.sh   # target/reference/native
+FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh) scripts/build-reference-native.sh   # target/reference/native
 
 # Table 1: the tools alone, whole model in one process
 scripts/fprime/bench.py --markdown \

@@ -330,6 +330,9 @@ def update(selected):
     ).stdout.strip()
     if submodule and submodule != commit:
         sys.exit(f"error: reference tools are from {commit}, the pinned commit is {submodule}")
+    # Expected output comes from the pinned release of the JDK only
+    if subprocess.run([str(ROOT / "scripts" / "check-reference-jdk.sh")], check=False).returncode:
+        sys.exit("error: expected/ is unchanged")
     for test in find_tests(selected):
         result = run_tool(REFERENCE_BIN, test, "reference")
         if result is None:
