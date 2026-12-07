@@ -719,8 +719,18 @@ fn no_worker_outlives_the_supervisor() {
             session.reach(State::Serving);
             session.end_worker(end);
             std::thread::sleep(Duration::from_millis(100));
-            let workers = session.worker();
-            assert!(!workers.is_empty(), "{name} {end:?}: there is no worker");
+            // A worker that grew may just have been stopped: the next one
+            // is started at once, and is there a moment later
+            let since = Instant::now();
+            let workers = loop {
+                let workers = session.worker();
+                if !workers.is_empty() {
+                    break workers;
+                }
+                let late = since.elapsed() > Duration::from_secs(5);
+                assert!(!late, "{name} {end:?}: there is no worker");
+                std::thread::sleep(Duration::from_millis(5));
+            };
             signal(session.child.id(), name);
             let status = session.child.wait().unwrap();
             // As the signal ends a process that does not handle it
