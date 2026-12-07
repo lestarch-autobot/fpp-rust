@@ -63,9 +63,12 @@ outside, and a failed allocation ends the whole process.
 ### The supervisor obeys the contract itself
 
 - **Its loop never waits** (rules 1 to 3). The loop that looks at the clock
-  and at the memory of the worker every 50 ms reads no file, applies no edit
-  and writes to no one (on macOS it runs `ps` once in 100 ms, the one call
-  it waits for). Threads read the client, apply its edits
+  and at the memory of the worker every 50 ms reads no file, applies no edit,
+  writes to no one and starts no process: a thread starts the worker (the
+  system holds that thread until the worker runs its program, which a
+  process stopped just then never does), and on macOS another runs `ps`
+  once in 100 ms. A worker that does not start in time is one that does not
+  answer in time. Threads read the client, apply its edits
   (`supervisor/documents.rs`; a `didChange` costs the length of the document
   plus the logarithm of it for each of its changes, not their product), and
   write to the client and to the worker; the

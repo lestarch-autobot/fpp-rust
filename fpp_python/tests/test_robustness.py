@@ -156,11 +156,13 @@ def compiler_threads():
 
 @pytest.mark.skipif(not os.path.isdir("/proc/self/task"), reason="no /proc")
 def test_timeout_leaves_no_thread_behind():
+    # Threads of the tests before this one may still be ending, so the
+    # count may fall meanwhile: it must not be higher afterwards
     before = compiler_threads()
     for _ in range(3):
         with pytest.raises(TimeoutError):
             fpp.analyze(source=SLOW, timeout=0.2)
-    assert compiler_threads() == before
+    assert compiler_threads() <= before
 
 
 def test_timeout_reads_what_the_call_reads(tmp_path):

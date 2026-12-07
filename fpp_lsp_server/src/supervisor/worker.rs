@@ -4,8 +4,9 @@ use super::queue::ToWorker;
 use super::wire::FromWorker;
 use crossbeam_channel::{Receiver, Sender};
 use std::io::{self, BufReader};
-use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// How the supervisor starts its workers
@@ -31,8 +32,18 @@ pub(crate) fn running() -> Option<u32> {
     Some(RUNNING.load(Ordering::SeqCst)).filter(|process| *process != 0)
 }
 
+/// The process of a worker
+enum Process {
+    /// The system has not started it yet
+    Starting,
+    Running(Child),
+    /// The supervisor gave it up before it had started, or it cannot start
+    GivenUp,
+}
+
 pub(crate) struct Worker {
-    child: Child,
+    /// With the thread that starts the process
+    process: Arc<Mutex<Process>>,
     /// To the thread that writes to the worker. The channel holds nothing:
     /// what the worker has not taken waits in the queue of the supervisor,
     /// which knows its weight.
@@ -41,10 +52,22 @@ pub(crate) struct Worker {
     /// the worker waits while the supervisor does not take it. It ends when
     /// the output of the worker does.
     output: Receiver<FromWorker>,
-    memory: MemoryProbe,
+    memory: Option<MemoryProbe>,
+}
+
+fn locked(process: &Mutex<Process>) -> MutexGuard<'_, Process> {
+    // Nothing panics while it holds the lock
+    process
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl Worker {
+    /// Returns at once. The process is started on a thread of its own: the
+    /// system holds the thread that starts a process until the process runs
+    /// its program, which a process that is stopped just then (`SIGSTOP`)
+    /// does not do. The supervisor goes on meanwhile, and a worker that
+    /// does not start in time is one that does not answer in time.
     pub(crate) fn start(options: &WorkerOptions) -> io::Result<Worker> {
         let mut command = Command::new(std::env::current_exe()?);
         command.arg("--worker");
@@ -62,50 +85,46 @@ impl Worker {
         if options.fault_injection {
             command.arg("--fault-injection");
         }
-        let mut child = command
+        command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()?;
-        RUNNING.store(child.id(), Ordering::SeqCst);
-        let memory = MemoryProbe::new(child.id());
-        let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
+            .stderr(Stdio::inherit());
         let (input, messages) = crossbeam_channel::bounded::<ToWorker>(0);
         let (events, output) = crossbeam_channel::bounded::<FromWorker>(1);
-        // From here on the worker is stopped when this function fails
-        let worker = Worker {
-            child,
-            input,
-            output,
-            memory,
-        };
-        let (Some(mut stdin), Some(stdout)) = (stdin, stdout) else {
-            return Err(io::Error::other("the worker has no pipes"));
-        };
-        // Both threads end with the worker: its pipes close, and so do the
-        // channels when the supervisor drops it
+        let process = Arc::new(Mutex::new(Process::Starting));
+        let started = Arc::clone(&process);
+        // The channels end when this thread and the one it starts do: when
+        // the process cannot start, when its pipes close, or when the
+        // supervisor drops the worker
         std::thread::Builder::new().spawn(move || {
+            let pipes = match run(command, &started) {
+                Ok(Some(pipes)) => pipes,
+                Ok(None) => return,
+                Err(error) => {
+                    eprintln!("fpp_lsp_server: cannot start the worker: {error}");
+                    *locked(&started) = Process::GivenUp;
+                    return;
+                }
+            };
+            let (mut stdin, stdout) = pipes;
+            let reader = std::thread::Builder::new().spawn(move || read(stdout, &events));
+            if let Err(error) = reader {
+                // The output of the worker ends here; the supervisor stops it
+                eprintln!("fpp_lsp_server: cannot read from the worker: {error}");
+                return;
+            }
             for message in messages {
                 if message.write(&mut stdin).is_err() {
                     break;
                 }
             }
         })?;
-        std::thread::Builder::new().spawn(move || {
-            let mut output = BufReader::new(stdout);
-            loop {
-                let message = match crate::transport::read_from_worker(&mut output) {
-                    Ok(Some(Ok(content))) => FromWorker::read(content),
-                    Ok(Some(Err(problem))) => FromWorker::Problem(problem),
-                    Ok(None) | Err(_) => return,
-                };
-                let stop = matches!(message, FromWorker::Problem(_));
-                if events.send(message).is_err() || stop {
-                    return;
-                }
-            }
-        })?;
-        Ok(worker)
+        Ok(Worker {
+            process,
+            input,
+            output,
+            memory: None,
+        })
     }
 
     pub(crate) fn input(&self) -> &Sender<ToWorker> {
@@ -118,23 +137,72 @@ impl Worker {
 
     /// The memory the worker holds, in bytes, if the system tells
     pub(crate) fn memory(&mut self) -> Option<u64> {
-        self.memory.read()
+        if self.memory.is_none()
+            && let Process::Running(child) = &*locked(&self.process)
+        {
+            self.memory = Some(MemoryProbe::new(child.id()));
+        }
+        self.memory.as_mut()?.read()
     }
 
     /// Waits up to `grace` for the worker to end by itself, then ends it.
     /// Returns how it ended, for a message.
     pub(crate) fn stop_after(&mut self, grace: Duration) -> String {
+        let mut process = locked(&self.process);
+        let Process::Running(child) = &mut *process else {
+            // The thread that starts it ends it when it has started
+            *process = Process::GivenUp;
+            return "it did not start".to_string();
+        };
         let until = Instant::now() + grace;
         while Instant::now() < until {
-            if !matches!(self.child.try_wait(), Ok(None)) {
+            if !matches!(child.try_wait(), Ok(None)) {
                 break;
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        let _ = self.child.kill();
-        let status = self.child.wait();
-        let _ = RUNNING.compare_exchange(self.child.id(), 0, Ordering::SeqCst, Ordering::SeqCst);
+        let _ = child.kill();
+        let status = child.wait();
+        let _ = RUNNING.compare_exchange(child.id(), 0, Ordering::SeqCst, Ordering::SeqCst);
         status.map_or_else(|error| error.to_string(), |status| status.to_string())
+    }
+}
+
+/// Starts the process of a worker and returns its pipes, or nothing if the
+/// supervisor has given the worker up meanwhile
+fn run(
+    mut command: Command,
+    process: &Mutex<Process>,
+) -> io::Result<Option<(ChildStdin, ChildStdout)>> {
+    let mut child = command.spawn()?;
+    let pipes = (child.stdin.take(), child.stdout.take());
+    let mut process = locked(process);
+    let (Process::Starting, (Some(stdin), Some(stdout))) = (&*process, pipes) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return match &*process {
+            Process::Starting => Err(io::Error::other("the worker has no pipes")),
+            _ => Ok(None),
+        };
+    };
+    RUNNING.store(child.id(), Ordering::SeqCst);
+    *process = Process::Running(child);
+    Ok(Some((stdin, stdout)))
+}
+
+/// Passes on what the worker writes, until its output ends or is no message
+fn read(stdout: ChildStdout, events: &Sender<FromWorker>) {
+    let mut output = BufReader::new(stdout);
+    loop {
+        let message = match crate::transport::read_from_worker(&mut output) {
+            Ok(Some(Ok(content))) => FromWorker::read(content),
+            Ok(Some(Err(problem))) => FromWorker::Problem(problem),
+            Ok(None) | Err(_) => return,
+        };
+        let stop = matches!(message, FromWorker::Problem(_));
+        if events.send(message).is_err() || stop {
+            return;
+        }
     }
 }
 
@@ -150,12 +218,13 @@ impl Drop for Worker {
 }
 
 /// Reads the resident memory of a process: from `/proc` where there is one
-/// (Linux), from `ps` elsewhere (macOS), where it is asked less often.
+/// (Linux), from `ps` elsewhere (macOS), where it is asked less often and on
+/// a thread of its own: the supervisor does not wait for another program.
 struct MemoryProbe {
     process: u32,
     status: std::path::PathBuf,
-    /// Without `/proc`: the last answer of `ps` and when it was given
-    last: Option<(Instant, Option<u64>)>,
+    /// Without `/proc`: the last answer of `ps` in bytes, or zero
+    polled: Option<Arc<AtomicU64>>,
 }
 
 /// How long an answer of `ps` is used
@@ -166,7 +235,7 @@ impl MemoryProbe {
         MemoryProbe {
             process,
             status: format!("/proc/{process}/status").into(),
-            last: None,
+            polled: None,
         }
     }
 
@@ -174,20 +243,37 @@ impl MemoryProbe {
         if let Ok(status) = std::fs::read_to_string(&self.status) {
             return resident_of_status(&status);
         }
-        if let Some((at, memory)) = self.last
-            && at.elapsed() < PS_INTERVAL
-        {
-            return memory;
-        }
-        let memory = Command::new("ps")
-            .args(["-o", "rss=", "-p", &self.process.to_string()])
-            .stderr(Stdio::null())
-            .output()
-            .ok()
-            .and_then(|output| kilobytes(&String::from_utf8_lossy(&output.stdout)));
-        self.last = Some((Instant::now(), memory));
-        memory
+        let polled = match &self.polled {
+            Some(polled) => polled,
+            None => {
+                let polled = Arc::new(AtomicU64::new(0));
+                let (process, answer) = (self.process, Arc::downgrade(&polled));
+                // Ends with this probe, or with the process
+                std::thread::Builder::new()
+                    .spawn(move || {
+                        while let Some(answer) = answer.upgrade()
+                            && let Some(memory) = resident_of_ps(process)
+                        {
+                            answer.store(memory, Ordering::SeqCst);
+                            drop(answer);
+                            std::thread::sleep(PS_INTERVAL);
+                        }
+                    })
+                    .ok()?;
+                self.polled.insert(polled)
+            }
+        };
+        Some(polled.load(Ordering::SeqCst)).filter(|memory| *memory != 0)
     }
+}
+
+fn resident_of_ps(process: u32) -> Option<u64> {
+    let output = Command::new("ps")
+        .args(["-o", "rss=", "-p", &process.to_string()])
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    kilobytes(&String::from_utf8_lossy(&output.stdout))
 }
 
 /// The `VmRSS` line of `/proc/<pid>/status`, in bytes
@@ -214,7 +300,13 @@ mod tests {
         assert_eq!(kilobytes(" 512\n"), Some(512 * 1024));
         assert_eq!(kilobytes(""), None);
         // This process holds some memory, on every platform of the tools
-        let own = MemoryProbe::new(std::process::id()).read();
+        let mut probe = MemoryProbe::new(std::process::id());
+        let own = (0..100).find_map(|_| {
+            // Without `/proc` the first answer of `ps` takes a moment
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            probe.read()
+        });
         assert!(own.is_some_and(|bytes| bytes > 0), "{own:?}");
+        assert!(super::resident_of_ps(std::process::id()).is_some_and(|bytes| bytes > 0));
     }
 }

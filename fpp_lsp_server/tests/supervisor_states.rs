@@ -737,3 +737,49 @@ fn no_worker_outlives_the_supervisor() {
         }
     }
 }
+
+/// A process that is stopped before it runs the program of the worker holds
+/// the thread that started it. That thread is not the supervisor's: the
+/// `initialize` is answered by the worker after it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_worker_that_is_stopped_before_it_runs() {
+    use nix::sys::signal::{Signal, kill};
+    use nix::unistd::Pid;
+    let children = |process: u32| -> Vec<i32> {
+        let tasks = std::fs::read_dir(format!("/proc/{process}/task"));
+        let tasks = tasks.into_iter().flatten().flatten();
+        tasks
+            .filter_map(|task| std::fs::read_to_string(task.path().join("children")).ok())
+            .flat_map(|children| {
+                let children = children.split_whitespace();
+                children
+                    .filter_map(|child| child.parse().ok())
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    };
+    for trial in 0..200 {
+        let mut session = Session::start(format!("states_stopped_before_it_runs_{trial}"));
+        let since = Instant::now();
+        let stopped_before = loop {
+            if let Some(child) = children(session.child.id()).first() {
+                let _ = kill(Pid::from_raw(*child), Signal::SIGSTOP);
+                let command = std::fs::read(format!("/proc/{child}/cmdline")).unwrap_or_default();
+                break !String::from_utf8_lossy(&command).contains("--worker");
+            }
+            if since.elapsed() > Duration::from_secs(5) {
+                session.fail("no worker is started");
+            }
+        };
+        if stopped_before {
+            let id = session.initialize();
+            let answer = session.answer(id);
+            if answer.get("result").is_none() {
+                session.fail(&format!("initialize: {answer}"));
+            }
+            return;
+        }
+    }
+    panic!("no worker was stopped before it ran its program");
+}
