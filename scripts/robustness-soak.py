@@ -540,6 +540,9 @@ except (OSError, AttributeError):
 import fpp
 
 BOUND = 4096 + 256
+# The time for the calls of `pairs`: they are bounded in memory, their time
+# is what the analysis takes on up to 65,536 parts
+PAIRS = 10
 
 
 def walk(value, depth, room, seen):
@@ -582,11 +585,43 @@ def walk(value, depth, room, seen):
         walk(item, depth + 1, room, seen)
 
 
+def pairs(tree):
+    # The methods of a type or value that take another one, on some of the
+    # types and values of the model in every combination
+    analysis = getattr(tree, "analysis", None)
+    if analysis is None:
+        return
+    some = []
+    for found in (analysis.type_map, analysis.value_map):
+        found = list(found.values())
+        some += found[:6] + found[-6:]
+    for item in [item for item in some if isinstance(item, fpp.Value)]:
+        try:
+            some.append(item.type)
+        except ValueError:
+            pass
+    end = time.monotonic() + PAIRS
+    for this in some:
+        for name in dir(this):
+            method = None if name.startswith("__") else getattr(type(this), name, None)
+            if not callable(method):
+                continue
+            for other in some:
+                if time.monotonic() > end:
+                    return
+                try:
+                    item = method(this, other)
+                    repr(item), str(item)
+                except (AttributeError, ValueError, TypeError, RuntimeError, fpp.DiagnosticError):
+                    pass
+
+
 text = sys.stdin.read()
 try:
     tree = getattr(fpp, sys.argv[1])(source=text, timeout={timeout})
     count = len(tree.diagnostics)
     walk(tree, 0, [20000], set())
+    pairs(tree)
     print("ok", count)
 except TimeoutError:
     print("timeout")

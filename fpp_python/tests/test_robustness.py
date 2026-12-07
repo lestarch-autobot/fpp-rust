@@ -248,3 +248,57 @@ def test_a_method_on_a_shared_value_too_large_to_visit_is_refused():
     # c0 to c14 have fewer than 2^16 members, c15 to c30 more
     assert 16 <= refused <= len(values) - 15
     assert time.monotonic() - start < 10
+
+
+def test_the_elements_of_a_huge_array_default_are_not_listed():
+    model = fpp.analyze(source="array A = [2147483647] U8\n")
+    array = next(t for t in model.analysis.type_map.values() if "array A" in repr(t))
+    default = array.default_value.anon_array
+    assert default.len == 2147483647
+    assert default.get(2147483646) is not None and default.repeated_element is not None
+    with pytest.raises(ValueError, match="more than 65536 elements"):
+        default.elements
+
+
+def test_a_type_or_value_too_large_to_visit_is_not_passed_to_a_method():
+    lines = ["constant c0 = { x = 1, y = 2 }"]
+    lines += [f"constant c{i} = {{ x = c{i - 1}, y = c{i - 1} }}" for i in range(1, 31)]
+    model = fpp.analyze(source="\n".join(lines) + "\n")
+    values = list(model.analysis.value_map.values())
+    small = next(value for value in values if isinstance(value, fpp.Value.Integer))
+    refused = 0
+    for value in values:
+        try:
+            value.type
+        except ValueError:
+            refused += 1
+            with pytest.raises(ValueError, match="an argument of more than 65536 parts"):
+                small.add(value)
+    assert refused >= 16
+    assert small.add(small) is not None
+
+
+def test_the_text_of_a_refused_conversion_is_bounded():
+    lines = [f"array A{i} = [1] A{i + 1}" for i in range(24)] + ["array A24 = [1] U32"]
+    types = list(fpp.analyze(source="\n".join(lines) + "\n").analysis.type_map.values())
+    array = next(ty for ty in types if isinstance(ty, fpp.Type.Array))
+    integer = next(ty for ty in types if isinstance(ty, fpp.Type.Integer))
+    with pytest.raises(ValueError) as refused:
+        array.convert(integer)
+    assert len(str(refused.value)) <= 4096 + 3
+
+
+def test_arithmetic_on_an_integer_too_long_is_refused():
+    lines = ["constant a = 2"] + [f"constant p{i} = p{i - 1} * p{i - 1}".replace("p-1", "a") for i in range(24)]
+    values = list(fpp.analyze(source="\n".join(lines) + "\n").analysis.value_map.values())
+    small = values[0]
+    refused = 0
+    for value in values:
+        try:
+            small.add(value)
+            value.add(small)
+        except ValueError as error:
+            assert "more than 65536 parts" in str(error)
+            refused += 1
+    # 2^(2^i) is of 2^i bits: those from 2^20 bits on are refused
+    assert 0 < refused < len(values)

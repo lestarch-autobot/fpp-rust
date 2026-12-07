@@ -687,6 +687,16 @@ enum Arg {
 }
 
 impl Arg {
+    /// Whether this is a type or a value of the analysis, in an `Arc` or an
+    /// `Option` or not
+    fn is_type_or_value(&self) -> bool {
+        match self {
+            Arg::Union(name) => name == "Type" || name == "Value",
+            Arg::Arc(inner) | Arg::Opt(inner) => inner.is_type_or_value(),
+            _ => false,
+        }
+    }
+
     /// The Python-facing Rust type of the parameter.
     ///
     /// Wrapper-backed args take a `PyRef<'_, …>` of the *base* class, so any
@@ -2018,6 +2028,7 @@ fn method_arg_parts(
         has_py_param = true;
         let ty = arg.sig_ty();
         sig.push(quote!(#n: #ty));
+        let passed = call.len();
         match arg {
             // A scalar needs no native materialization: its pass form is the token.
             Arg::Scalar(_) => call.push(arg.native(&quote!(#n), data, false, reg)),
@@ -2038,6 +2049,12 @@ fn method_arg_parts(
                     quote!(#local)
                 });
             }
+        }
+        // A type or value that is passed is no larger than one a method is
+        // called on (`crate::text::within_reach`)
+        if arg.is_type_or_value() {
+            let passed = &call[passed];
+            prelude.push(quote!(crate::text::argument_within_reach(#passed)?;));
         }
     }
     MethodArgs {
@@ -2080,7 +2097,9 @@ fn native_call_stmt(call: &TokenStream, throws: &Option<Ident>, data: &TokenStre
         },
         Some(_) => quote! {
             let __r = #call.map_err(|__e| {
-                ::pyo3::exceptions::PyValueError::new_err(::std::format!("{:?}", __e))
+                ::pyo3::exceptions::PyValueError::new_err(
+                    crate::text::bounded(::std::format_args!("{:?}", __e)),
+                )
             })?;
         },
         None => quote!(let __r = #call;),
@@ -2301,9 +2320,14 @@ fn emit_subclass_getters(
                 let call_stmt = native_call_stmt(&call, &m.throws, &data);
                 // The native call may read the retained compiler context, so it
                 // runs under `run_ref` (see `emit_union_methods`).
+                // A list is not made of more elements than can be visited
+                // (`crate::text::within_reach_as_list`)
+                let listed = matches!(m.shape, Shape::List(_))
+                    .then(|| quote!(crate::text::within_reach_as_list(x)?;));
                 let body = quote! {
                     match #scrut {
                         #native::#variant(x) => ::fpp_core::run_ref(&#data.ctx, || {
+                            #listed
                             #(#prelude)*
                             #call_stmt
                             Ok(#expr)

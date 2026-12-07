@@ -134,6 +134,10 @@ Python exception, and Ctrl-C interrupts the call.
   give up a compilation in the calling process itself. The second compilation
   is not timed: it repeats one that ended in time. A file that changes
   between the two is the one case where it can cost more.
+  Measured on the model of the F Prime Ref deployment (225 files, 540 KB,
+  F Prime `83221ba82a`, Linux x86-64, median of 10): `fpp.analyze` takes
+  0.17 s, with `timeout=` 0.37 s. The difference is the second compilation
+  and the start of a Python process that imports the package.
 - **`fpp.isolated.diagnostics`** returns the rendered diagnostics only; the
   syntax tree and the model cannot cross the process boundary. Its arguments
   are checked in the calling process, as those of `fpp.analyze` are:
@@ -183,15 +187,35 @@ Python exception, and Ctrl-C interrupts the call.
 - `scripts/lsp-lifecycle-fuzz.py`: random ranges, inverted ones included, on
   every request that takes a range.
 
+## Methods of the analysis in Python
+
+The methods of `fpp_analysis` that the Python package forwards visit a
+shared type or value once per use: on a struct diamond thirty levels deep
+that is 2^30 visits, minutes or all memory. The bindings therefore refuse
+(`ValueError`) what is too large instead of calling the method
+(`fpp_python/src/text.rs`):
+
+| Rule | Bound | Applies to |
+| --- | --- | --- |
+| `within_reach` | 65,536 parts of the type or value the method is called on | all 35 methods of `Type` (23) and `Value` (12) |
+| `argument_within_reach` | the same, for each type or value that is passed | the 14 methods that take one: 11 of those 35, `type_scala_hash`, and two of `StateMachineAnalysis` |
+| `within_reach_as_list` | 65,536 elements | `AnonArrayValue.elements`: the default of `array A = [2147483647] U8` is one element and a size, and its list is not |
+| `bounded` | 4 KiB | the text of `TypeConversionError`, `SerializedSizeError`, `MathError` (their `Debug` form repeats shared types) |
+
+A part is a value or a type, counted as a tree, or a byte of an integer
+(arithmetic costs the product of the lengths). The count stops at the bound.
+The other 221 forwarded methods are accessors of the parts of an array
+value, a struct type or an enumeration constant (8), and methods of the
+entities of the model (components, topologies, state machines, ports),
+which read what the compiler has already built. The list of all 256 is the
+declaration file `fpp_python/src/sem/defs.rs`.
+
+The bound is on memory. The time of a call below it is what the analysis
+takes: `Value.convert` on a struct nested 5,000 deep (5,000 parts) takes
+2.5 s. The Python soak calls every attribute of every object it reaches,
+and every method that takes a type or value on pairs of them for 10 s.
+
 ## Open
 
-The methods of `fpp_analysis` that the Python package forwards on a type
-or a value (`Type.default_value`, `Type.serialized_size`,
-`Type.is_displayable`, `Value.type`, `Value.truncate` and the others) visit
-a shared type or value once per use: on a struct diamond thirty levels deep
-that is 2^30 visits, minutes or all memory. The bindings therefore count
-the parts of the type or value first, stopping at 65,536
-(`fpp_python/src/text.rs`, `within_reach`), and raise `ValueError` instead
-of calling the method on a larger one. The Python soak calls every
-attribute. What stays open is the cost in `fpp_analysis` itself: sharing
-the visits there would let the bound go.
+The cost in `fpp_analysis` itself: sharing the visits
+there would let the bound go.

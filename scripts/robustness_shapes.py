@@ -127,3 +127,5 @@ def cases6(n):
     yield "one_long_line", " ".join("constant c%d = %d;" % (i, i) for i in range(n)) + "\n"
     yield "dot_on_struct_values", "constant s = { " + ", ".join("m%d = %d" % (i, i) for i in range(n)) + " }\n" + j("constant d%d = s.m%d\n" % (i, i) for i in range(n))
     yield "enum_ref_fanout", "enum E { " + ", ".join("C%d" % i for i in range(n)) + " }\n" + "constant a = [" + ", ".join("E.C%d" % i for i in range(n)) + "]\n"
+    # Not of the review: defaults stored as one element and a size
+    yield "array_default_huge", "array A = [2147483647] U8\nstruct S { a: A, b: [%d] A }\n" % max(n, 1)

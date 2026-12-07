@@ -113,8 +113,8 @@ fn struct_written_out(members: &AnonStructValue, room: &mut usize) -> bool {
         .all(|member| written_out(member, room))
 }
 
-/// The most values of a value, or types of a type, that a method of the
-/// analysis is called on
+/// The most parts of a value or type that a method of the analysis is called
+/// on or takes: its values or types, and the bytes of its integers
 pub const MAX_PARTS: usize = 1 << 16;
 
 /// Refuses a method call on a value or a type of more than [`MAX_PARTS`]
@@ -148,6 +148,65 @@ pub fn within_reach<T: 'static>(this: &T) -> PyResult<()> {
     }
 }
 
+/// [`within_reach`] for a type or value that is passed to a method
+pub fn argument_within_reach(argument: impl Reach) -> PyResult<()> {
+    match argument.within(&mut { MAX_PARTS }) {
+        true => Ok(()),
+        false => Err(PyValueError::new_err(format!(
+            "an argument of more than {MAX_PARTS} parts: not computed"
+        ))),
+    }
+}
+
+/// A type or value whose parts can be counted
+pub trait Reach {
+    /// Whether this has at most `room` parts; visits no more than that
+    fn within(&self, room: &mut usize) -> bool;
+}
+
+impl Reach for Value {
+    fn within(&self, room: &mut usize) -> bool {
+        value_within(self, room)
+    }
+}
+
+impl Reach for Type {
+    fn within(&self, room: &mut usize) -> bool {
+        type_within(self, room)
+    }
+}
+
+impl<T: Reach> Reach for Arc<T> {
+    fn within(&self, room: &mut usize) -> bool {
+        (**self).within(room)
+    }
+}
+
+impl<T: Reach> Reach for Option<T> {
+    fn within(&self, room: &mut usize) -> bool {
+        self.as_ref().is_none_or(|this| this.within(room))
+    }
+}
+
+impl<T: Reach> Reach for &T {
+    fn within(&self, room: &mut usize) -> bool {
+        (**self).within(room)
+    }
+}
+
+/// Refuses to list the elements of an array value of more than
+/// [`MAX_PARTS`] elements: the default value of `array A = [2147483647] U8`
+/// is stored as one element and a size, and a list of it is 16 GiB.
+pub fn within_reach_as_list<T: 'static>(this: &T) -> PyResult<()> {
+    let array = (this as &dyn std::any::Any).downcast_ref::<AnonArrayValue>();
+    match array.is_some_and(|array| array.len() > MAX_PARTS) {
+        false => Ok(()),
+        true => Err(PyValueError::new_err(format!(
+            "more than {MAX_PARTS} elements: not listed"
+        ))),
+    }
+}
+
 fn value_within(value: &Value, room: &mut usize) -> bool {
     if *room == 0 {
         return false;
@@ -166,14 +225,23 @@ fn value_within(value: &Value, room: &mut usize) -> bool {
         Value::Array(value) => array(&value.anon_array, room),
         Value::AnonStruct(value) => members(value, room),
         Value::Struct(value) => members(&value.anon_struct, room),
-        Value::Integer(_)
-        | Value::PrimitiveInteger(_)
-        | Value::AbsType(_)
+        // Arithmetic on integers costs up to the product of their lengths
+        Value::Integer(integer) => integer_within(integer.0.bits(), room),
+        Value::PrimitiveInteger(integer) => integer_within(integer.value.bits(), room),
+        Value::AbsType(_)
         | Value::Float(_)
         | Value::Boolean(_)
         | Value::String(_)
         | Value::EnumConstant(_) => true,
     }
+}
+
+/// An integer is one part and one more for each byte of it
+fn integer_within(bits: u64, room: &mut usize) -> bool {
+    let bytes = usize::try_from(bits / 8).unwrap_or(usize::MAX);
+    let within = bytes <= *room;
+    *room = room.saturating_sub(bytes);
+    within
 }
 
 fn type_within(ty: &Type, room: &mut usize) -> bool {
