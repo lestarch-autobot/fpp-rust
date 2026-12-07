@@ -1,0 +1,7 @@
+ --> [ local path prefix ]/template/alias_param_binop_shift_error.fpp:7:16
+  |
+7 |   constant e = (q * q) >> 2
+  |                ^^^^^^^ A is not an integer or enum type
+  |
+  = note: expanded at [ local path prefix ]/template/alias_param_binop_shift_error.fpp:10:1
+

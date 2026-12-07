@@ -17,7 +17,11 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 
 /// Check component definitions
-pub struct CheckComponentDefs;
+#[derive(Default)]
+pub struct CheckComponentDefs<'ast> {
+    /// The module definitions, to print a module symbol as the reference does
+    pub modules: crate::semantics::ModuleDefs<'ast>,
+}
 
 /// Runs a builder that updates the component under construction. On error,
 /// emits it and drops the component, so the rest of its members are skipped
@@ -32,7 +36,7 @@ fn update(a: &mut Analysis, f: impl FnOnce(&Analysis, &mut Component) -> Semanti
     }
 }
 
-impl<'ast> Visitor<'ast> for CheckComponentDefs {
+impl<'ast> Visitor<'ast> for CheckComponentDefs<'ast> {
     type Break = ();
     type State = Analysis;
 
@@ -163,6 +167,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs {
         node: &'ast SpecSpecialPortInstance,
     ) -> ControlFlow<Self::Break> {
         update(a, |a, component| {
+            PortInstance::check_special_port_symbol(a, node, &self.modules)?;
             let instance =
                 PortInstance::from_spec_port_instance(a, &SpecPortInstance::Special(node.clone()))?;
             component.add_port_instance(instance)

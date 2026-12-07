@@ -158,8 +158,15 @@ impl Value {
 
     /// Convert this value to a type
     pub fn convert(&self, ty_a: &Arc<Type>) -> Option<Value> {
-        self.convert_to_distinct_type(ty_a)
-            .or_else(|| self.promote_to_aggregate(ty_a))
+        self.convert_to_distinct_type(ty_a).or_else(|| match self {
+            // `Value.Boolean.convertToDistinctType` and
+            // `Value.EnumConstant.convertToDistinctType` (through the value
+            // of the representation type) promote to the underlying type
+            Value::Boolean(_) | Value::EnumConstant(_) => {
+                self.promote_to_aggregate(&Type::underlying_type(ty_a))
+            }
+            _ => self.promote_to_aggregate(ty_a),
+        })
     }
 
     /// Divide one value by another
@@ -409,8 +416,11 @@ impl Value {
     /// Promote this value to an array, anonymous array, struct, or anonymous
     /// struct
     ///
-    /// Promotion is defined on the underlying type, so a value promotes to an
-    /// alias of an array or struct type as it does to the array or struct type.
+    /// As in the reference (`Value.promoteToAggregate`), `t` is matched as it
+    /// is: a number or a string does not promote to an alias of an array or
+    /// struct type, because the reference passes the alias type here and not
+    /// its underlying type. A boolean and an enumerated constant do (see
+    /// [`Value::convert`]).
     fn promote_to_aggregate(&self, t: &Arc<Type>) -> Option<Value> {
         let promote_to_anon_array = |anon_array: &AnonArrayType| {
             if self.get_type().is_promotable_to_array() {
@@ -432,7 +442,7 @@ impl Value {
                 for (name, member_type) in &anon_struct.members {
                     members.insert(name.clone(), self.convert(member_type)?);
                 }
-                Some(AnonStructValue { members })
+                Some(AnonStructValue::from(members))
             } else {
                 None
             }
@@ -443,7 +453,7 @@ impl Value {
                 ty: struct_type.clone(),
             })
         };
-        match Type::underlying_type(t).deref() {
+        match t.deref() {
             Type::AnonArray(anon_array) => promote_to_anon_array(anon_array).map(Value::AnonArray),
             Type::Array(array) => promote_to_array(array).map(Value::Array),
             Type::AnonStruct(anon_struct) => {
@@ -604,7 +614,20 @@ impl EnumConstantValue {
 #[derive(Debug, Clone)]
 pub struct AnonStructValue {
     /// The members, in insertion order
-    pub members: IndexMap<String, Value>,
+    ///
+    /// Shared, as the values of the reference are: the default value of a
+    /// struct type holds the default values of its member types, so a chain
+    /// of struct types that each have two members of the previous one is a
+    /// graph of as many maps as there are types, and not a tree of 2^n.
+    pub members: Arc<IndexMap<String, Value>>,
+}
+
+impl From<IndexMap<String, Value>> for AnonStructValue {
+    fn from(members: IndexMap<String, Value>) -> AnonStructValue {
+        AnonStructValue {
+            members: Arc::new(members),
+        }
+    }
 }
 
 impl AnonStructValue {
@@ -623,7 +646,7 @@ impl AnonStructValue {
             };
             members.insert(m.clone(), v);
         }
-        Some(AnonStructValue { members })
+        Some(AnonStructValue::from(members))
     }
 
     /// Convert this value to a struct type
@@ -636,13 +659,12 @@ impl AnonStructValue {
 
     /// Truncates each member
     fn truncate(&self) -> AnonStructValue {
-        AnonStructValue {
-            members: self
-                .members
+        AnonStructValue::from(
+            self.members
                 .iter()
                 .map(|(m, v)| (m.clone(), v.truncate()))
-                .collect(),
-        }
+                .collect::<IndexMap<_, _>>(),
+        )
     }
 }
 

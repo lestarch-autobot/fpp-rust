@@ -843,3 +843,74 @@ fn topology_import_chain_is_fast() {
     with_analysis(&src, |a| assert_eq!(a.topology_map.len(), LENGTH));
     assert!(start.elapsed() < std::time::Duration::from_secs(30));
 }
+
+/// Where the reference ends with a JVM exception the compiler tools print its
+/// first line, and the editor still needs an error at a location: every such
+/// diagnostic of an alias string size has a location in the source file
+/// (fourth review of unit B, finding 6).
+#[test]
+fn alias_string_size_crash_paths_keep_a_located_diagnostic() {
+    let prelude = "struct S { x: U32 }\nconstant s = { x = 1 }\nmodule M { }\nenum E { A }\n";
+    for size in [
+        "s.y", "s[0]", "M", "E", "\"a\".x", "true", "1 + true", "[1, 2]", "-\"a\"", "1 << 1.5",
+    ] {
+        let src = format!("{prelude}type T = string size {size}\n");
+        let mut diagnostics = vec![];
+        let mut ctx =
+            fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
+        fpp_core::run(&mut ctx, || {
+            let source = SourceFile::new("semantics_test.fpp", src.clone());
+            let mut ast = fpp_parser::parse(source, |p| p.trans_unit(), None);
+            let mut a = Analysis::new();
+            let _ = CheckSemantics::tu_list(
+                &mut a,
+                fpp_fs::FsReader {},
+                std::slice::from_mut(&mut ast),
+            );
+        });
+        let output = String::from_utf8(diagnostics).expect("diagnostics are UTF-8");
+        assert!(
+            output.contains("semantics_test.fpp:5"),
+            "no located diagnostic for `string size {size}`: {output:?}"
+        );
+    }
+}
+
+/// The default value of a struct type holds the default values of its member
+/// types. They are shared, as the objects of the reference are: a chain of
+/// struct types that each have two members of the previous one is one map of
+/// members per type, not a tree of 2^n values (fifth review of unit S,
+/// finding 5, input `perf_dag`).
+#[test]
+fn nested_struct_defaults_are_shared() {
+    const LENGTH: usize = 64;
+    let mut src = String::from("struct S0 { a: U32 }\n");
+    for i in 1..=LENGTH {
+        let member = format!("S{}", i - 1);
+        src.push_str(&format!(
+            "struct S{i} {{ a: {member}, b: {member}, c: [2] {member} }}\n"
+        ));
+    }
+    src.push_str(&format!("array A = [3] S{LENGTH}\n"));
+    let start = std::time::Instant::now();
+    with_analysis(&src, |a| {
+        let mut nested = 0;
+        for ty in a.type_map.values() {
+            let Some(Value::Struct(value)) = ty.default_value() else {
+                continue;
+            };
+            let members = &value.anon_struct.members;
+            if let (Some(Value::Struct(first)), Some(Value::Struct(second))) =
+                (members.get("a"), members.get("b"))
+            {
+                assert!(std::sync::Arc::ptr_eq(
+                    &first.anon_struct.members,
+                    &second.anon_struct.members
+                ));
+                nested += 1;
+            }
+        }
+        assert!(nested >= LENGTH - 1);
+    });
+    assert!(start.elapsed() < std::time::Duration::from_secs(30));
+}

@@ -1,0 +1,2 @@
+locate constant .a at "a.fpp"
+locate type .FwSizeStoreType at "a.fpp"

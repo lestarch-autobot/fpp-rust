@@ -1,0 +1,15 @@
+fpp-check
+[ local path prefix ]/a.fpp:10.14
+ event Ev(a: TT) severity activity high format "{}" }
+             ^
+error: type of event is not displayable
+
+[ local path prefix ]/a.fpp:6.11
+type TT = T
+          ^
+because this type is not displayable
+
+[ local path prefix ]/a.fpp:5.1
+type T
+^
+Type is defined here

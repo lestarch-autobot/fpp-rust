@@ -10,7 +10,7 @@ use crate::semantics::{
 use fpp_ast::{DefConstant, Expr, ExprKind, Node, Visitable, Visitor};
 use fpp_core::Spanned;
 use num_traits::{Signed, ToPrimitive};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::ops::{ControlFlow, Deref};
 use std::sync::Arc;
@@ -26,6 +26,12 @@ pub struct FinalizeConstantExprs<'ast> {
     /// visits its definition; without this set a chain of constants that
     /// each use the previous one takes quadratic time.
     finalized_constants: RefCell<HashSet<fpp_core::Node>>,
+    /// Set while visiting an alias type definition. The size expression of
+    /// `string size e` there is not checked for its type (see
+    /// `CheckExprTypes::visit_def_alias_type`), so its parts have a type only
+    /// where this pass assigns one, and the reference throws where it reads
+    /// the type of a part that has none.
+    in_alias: Cell<bool>,
 }
 
 impl<'ast> Default for FinalizeConstantExprs<'ast> {
@@ -39,7 +45,28 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         Self {
             super_: UseAnalyzer::new(),
             finalized_constants: RefCell::default(),
+            in_alias: Cell::new(false),
         }
+    }
+
+    /// `a.typeMap(node.id)` of the reference for a part of the size
+    /// expression of an alias type that has no type: the exception that
+    /// `Map.apply` throws
+    fn check_alias_type(&self, a: &Analysis, node: &Expr) -> ControlFlow<()> {
+        if !self.in_alias.get() || a.type_map.contains_key(&node.node_id) {
+            return ControlFlow::Continue(());
+        }
+        SemanticError::InvalidType {
+            loc: node.span(),
+            msg: "expression has no type".to_string(),
+            notes: vec![],
+        }
+        .reference_exception(format!(
+            "java.util.NoSuchElementException: key not found: {}",
+            fpp_ast::scala_hash::reference_id(node.node_id)
+        ))
+        .emit();
+        ControlFlow::Break(())
     }
 
     /// Recompute the type and value of an array expression
@@ -81,13 +108,15 @@ impl<'ast> FinalizeConstantExprs<'ast> {
 
         let mut values = Vec::with_capacity(elts.len());
         for elt in elts {
-            match a
-                .value_map
-                .get(&elt.node_id)
-                .and_then(|v| v.convert(&elt_type))
-            {
-                Some(v) => values.push(v),
-                None => return ControlFlow::Continue(()),
+            let Some(v) = a.value_map.get(&elt.node_id) else {
+                return ControlFlow::Continue(());
+            };
+            match Analysis::convert_value_to_type(elt.span(), v, &elt_type) {
+                Ok(v) => values.push(v),
+                Err(err) => {
+                    err.emit();
+                    return ControlFlow::Break(());
+                }
             }
         }
 
@@ -150,6 +179,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         };
         let element = element.clone();
 
+        self.check_alias_type(a, e1)?;
         // Update the element type, in case the type of the array was finalized
         let elt_type = match a.type_map.get(&e1.node_id).map(Type::underlying_type) {
             Some(ty) => match ty.deref() {
@@ -180,6 +210,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         if a.use_def_map.contains_key(&node.node_id) {
             return ControlFlow::Continue(());
         }
+        self.check_alias_type(a, e)?;
         let member_ty = a
             .type_map
             .get(&e.node_id)
@@ -190,8 +221,10 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             | Some(Value::AnonStruct(anon_struct)) => anon_struct.members.get(id).cloned(),
             _ => None,
         };
-        if let Some(ty) = member_ty {
-            a.assign_type(node.node_id, ty);
+        match member_ty {
+            Some(ty) => a.assign_type(node.node_id, ty),
+            // `tOpt.getOrElse(a.typeMap(node.id))`
+            None => self.check_alias_type(a, node)?,
         }
         if let Some(v) = member_value {
             a.assign_value(node.node_id, v);
@@ -209,6 +242,9 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         let mut type_members = Vec::with_capacity(members.len());
         let mut value_members = indexmap::IndexMap::new();
         for member in members {
+            self.check_alias_type(a, &member.value)?;
+        }
+        for member in members {
             if let Some(ty) = a.type_map.get(&member.value.node_id) {
                 type_members.push((member.name.data.clone(), ty.clone()));
             }
@@ -224,9 +260,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         );
         a.assign_value(
             node.node_id,
-            Value::AnonStruct(AnonStructValue {
-                members: value_members,
-            }),
+            Value::AnonStruct(AnonStructValue::from(value_members)),
         );
         ControlFlow::Continue(())
     }
@@ -293,6 +327,17 @@ impl<'ast> Visitor<'ast> for FinalizeConstantExprs<'ast> {
         }
     }
 
+    fn visit_def_alias_type(
+        &self,
+        a: &mut Analysis,
+        node: &'ast fpp_ast::DefAliasType,
+    ) -> ControlFlow<Self::Break> {
+        let in_alias = self.in_alias.replace(true);
+        let result = self.super_visit(a, Node::DefAliasType(node));
+        self.in_alias.set(in_alias);
+        result
+    }
+
     fn visit_def_constant(
         &self,
         a: &mut Analysis,
@@ -301,7 +346,12 @@ impl<'ast> Visitor<'ast> for FinalizeConstantExprs<'ast> {
         if !self.finalized_constants.borrow_mut().insert(node.node_id) {
             return ControlFlow::Continue(());
         }
-        self.super_visit(a, Node::DefConstant(node))?;
+        // The expression of a constant is checked for its type, also where
+        // the size of an alias type uses the constant
+        let in_alias = self.in_alias.replace(false);
+        let result = self.super_visit(a, Node::DefConstant(node));
+        self.in_alias.set(in_alias);
+        result?;
         if let Some(ty) = a.type_map.get(&node.value.node_id).cloned() {
             a.assign_type(node.node_id, ty);
         }

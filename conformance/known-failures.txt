@@ -2,5 +2,3 @@
 # passes (remove its line: scripts/conformance.py --update-known-failures),
 # and if a test that passes on the base branch is added, deleted or made
 # vacuous (passed by a tool that does nothing).
-supplemental/fpp-check/component_adv2_x01_alias_array_promotion
-supplemental/fpp-to-cpp/component_adv2_x01_alias_array_promotion

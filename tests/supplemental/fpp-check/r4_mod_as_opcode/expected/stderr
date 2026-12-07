@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.1
+passive component C { sync command X }
+^
+error: component with command specifiers must have command recv port

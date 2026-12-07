@@ -1,0 +1,20 @@
+fpp-check
+[ local path prefix ]/a.fpp:10.15
+ telemetry X: A }
+              ^
+error: type of telemetry channel is not displayable
+
+[ local path prefix ]/a.fpp:7.15
+array A = [2] S
+              ^
+because this type is not displayable
+
+[ local path prefix ]/a.fpp:6.15
+struct S { a: T }
+              ^
+because this type is not displayable
+
+[ local path prefix ]/a.fpp:5.1
+type T
+^
+Type is defined here

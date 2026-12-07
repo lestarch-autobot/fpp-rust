@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.1
+type FwSizeStoreType = F32
+^
+error: the F Prime framework type FwSizeStoreType must be an alias of an integer type

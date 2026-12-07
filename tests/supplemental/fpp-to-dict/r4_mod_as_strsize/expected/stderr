@@ -1,0 +1,11 @@
+fpp-to-dict
+[ local path prefix ]/a.fpp:3.21
+constant c = sizeof(string)
+                    ^
+error: invalid use of symbol FW_FIXED_LENGTH_STRING_SIZE: not a constant symbol
+symbol is defined here:
+[ local path prefix ]/a.fpp:1.1
+module FW_FIXED_LENGTH_STRING_SIZE { }
+^
+note: the symbol FW_FIXED_LENGTH_STRING_SIZE has an implied use at the point of the error
+note: use of a string type with default size requires this definition

@@ -140,12 +140,10 @@ pub fn enum_type() -> Arc<Type> {
 
 /// The anonymous struct value `{ a = 0: U32, b = "" }`
 pub fn anon_struct_value() -> Value {
-    Value::AnonStruct(AnonStructValue {
-        members: IndexMap::from([
-            ("a".to_string(), default_u32()),
-            ("b".to_string(), default_string()),
-        ]),
-    })
+    Value::AnonStruct(AnonStructValue::from(IndexMap::from([
+        ("a".to_string(), default_u32()),
+        ("b".to_string(), default_string()),
+    ])))
 }
 pub fn anon_struct_type() -> Arc<Type> {
     anon_struct(&[("a", u32()), ("b", string(None))])

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:6.27
+type T = string size 1 << 100000000000
+                          ^
+error: invalid shift amount
+note: shift amount must be a non-negative value that must be in the range [0,255]

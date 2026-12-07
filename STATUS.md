@@ -86,9 +86,10 @@ dependencies, base directories of the locate tools, the `-u` report, the
 orders of hashed collections, arbitrary-precision integers, and the order
 in which the input files are read and parsed (`advb3_o_order*`: the tools
 stop at the first file that cannot be read or parsed, before opening the
-next). The ones that fail are `fpp-check` inputs on which the reference ends
-with a JVM exception (see "Analysis" below) and
-`fpp-check/component_adv2_x01_alias_array_promotion` (not a unit B input).
+next). Inputs on which the reference ends with a JVM exception are listed in
+`conformance/jvm-stack-traces.txt`: status, standard output, files and the
+first line of standard error are those of the reference (see
+"Analysis" below and [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md)).
 
 Differential runs of the unit B tools against the reference, byte for byte on
 standard output, standard error, exit status and files written
@@ -522,13 +523,39 @@ Open:
   is defined in another file and was read before and after its definition
   was finalized; `fpp-to-cpp` then writes the member `size_of_<name>` twice
   (`fpp-to-cpp/rev5s_cism658_*`).
-- **The default value of a struct type is a tree, not a shared graph**
-  (open, unit B: `fpp_analysis/src/semantics/types.rs` `Type::default_value`
-  and the `AnonStructValue` of `value.rs`). A chain of 24 struct types, each
-  with two members of the previous one, is valid and needs 2^24 member
-  values: `fpp-check` aborts for lack of memory where the reference takes
-  4 s and 139 MB (input `adv/perf_dag/valid.fpp` of the fifth review of unit
-  S). Array defaults already share their element (`AnonArrayValue::repeated`).
+- **The default value of a struct type shares the values of its members**
+  (fixed, unit B). A chain of 24 struct types, each with two members of the
+  previous one, is valid; as a tree its default value has 2^24 member
+  values, and `fpp-check` aborted near 2.9 GB where the reference needs
+  139 MB (input `adv/perf_dag/valid.fpp` of the fifth review of unit S).
+  `AnonStructValue` now holds its members behind an `Arc`, as array defaults
+  share their element (`AnonArrayValue::repeated`), and the value comparison
+  of `fpp-to-cpp` takes one object as equal to itself, as the `equals` of a
+  Scala case class does. Tests: `fpp/tests/default_value_memory.rs` (a chain
+  of 40 under an address space of 256 MB, on Linux),
+  `nested_struct_defaults_are_shared` of `fpp_analysis/tests/semantics.rs`,
+  and `fpp-check/r5_perf_dag`, `fpp-to-cpp/r5_perf_dag`.
+- **Chains of definitions and of choices are linear** (fixed, unit B; fifth
+  review of the language server, findings 4 and 5). The reference finalizes
+  a used type definition again at every use, so `struct S0 { x: S1 }` ...
+  `struct Sn { x: U32 }` builds n^2 / 2 types: `fpp-check` needed 616 MB at
+  n = 200 and 9.3 GB at n = 500. `FinalizeTypeDefs` now keeps the type it
+  computed for a definition until the visited symbol set is emptied (33 MB
+  at n = 4000); the result is the same, since the pass changes nothing the
+  computation reads. The reference also takes every path through the
+  choices of a state machine, 2^n for a chain of n choices whose two
+  branches enter the next (n = 16: 21.9 s, the reference 1 s).
+  `CheckChoiceCycles` now runs that search only from the choices that reach
+  a cycle, which one linear search finds first, and adds an arc to the path
+  in constant time; `CheckInitialTransitions` copied the path of choices at
+  every choice, n^2 symbols (1.1 GB at n = 8000), and now keeps one path
+  (n = 8000: 0.14 s, 72 MB). A search that does find a cycle still
+  takes the paths the reference takes, because the error message lists the
+  arcs of the branches it finished first. The reference overflows its stack
+  on the struct chain from n = 200; fpp-rust analyzes it. Tests:
+  `chains_of_definitions_stay_within_bounded_memory_and_time` of
+  `fpp/tests/default_value_memory.rs` (chains of 600 structs, arrays,
+  aliases and choices under 256 MB) and `fpp-check/r5f_*`.
 - **Node identifiers of an input with a syntax error are not compared**
   (waiver). The two parsers do not abandon a failed parse at the same point,
   so the number of identifiers allocated before the error differs (on the
@@ -560,7 +587,12 @@ Open:
   supplemental tests of these inputs are not passes: they are listed in
   `conformance/jvm-stack-traces.txt`, and the harness checks that the status, the
   standard output, the files written and that first line are those of the
-  reference.
+  reference. Every site of the reference that
+  can throw is listed in [docs/SCALA-CRASH-SITES.md](docs/SCALA-CRASH-SITES.md),
+  with the alias string size classes (member selection, subscript, symbols
+  that are not constants), the `MatchError` of a special port whose implied
+  `Fw.*` name is not a port, and the resource exhaustion cases (JVM heap and
+  stack), which are not matched.
   The diagnostic keeps its location and message for the language server and
   the Python bindings, and carries the exception line as a child of kind
   `DiagnosticMessageKind::ReferenceException`, which only the reference
@@ -840,16 +872,14 @@ reference suite takes 7 ms, against 0.4 s for the reference.
   templates of four generated models, and `x01` for `fpp-to-cpp` and
   `fpp-check`. Not shipped: the other 256 generated models, which the
   reviewer's generator (not shipped either) reproduces. 38 pass.
-- Known failures, a deliberate difference (`component_adv2_x01_alias_array_promotion`
-  for `fpp-to-cpp` and `fpp-check`): the default value `{ a = 1 }` of a
-  parameter whose struct type has a member of an alias of an array type. The
-  reference accepts the same value for a constant, then ends with
-  `internal error: cannot convert value { a = 1 } to type struct St`, a JVM
-  stack trace and status 1 when it computes the parameter default
-  (`Analysis.convertValueToType` does not see through the alias). The Rust
-  analysis promotes the scalar to the array as the specification says and
-  generates code. Reproducing an internal error and its stack trace is not a
-  goal, so the tests are known failures.
+- `component_adv2_x01_alias_array_promotion` (`fpp-to-cpp` and `fpp-check`):
+  the default value `{ a = 1 }` of a parameter whose struct type has a member
+  of an alias of an array type. The reference accepts the same value for a
+  constant, then ends with `internal error: cannot convert value { a = 1 } to
+  type struct St` and status 1 when it computes the parameter default
+  (`Analysis.convertValueToType` does not see through the alias). The
+  behavior is deterministic, so the shared analysis matches it: same status,
+  same first line. Both tests are in `conformance/jvm-stack-traces.txt`.
 - The component tests take the F Prime models from the reference checkout
   (`$F` in `args`) instead of carrying copies.
 
@@ -941,7 +971,7 @@ the frames of a JVM stack trace (in `conformance/jvm-stack-traces.txt`):
   index that is not an integer (`a[1.5]`, `a[E.B]`). The reference ends with a
   JVM exception (`internal error: type of index should be an integer type` and
   a stack trace); fpp-rust prints the same first line. Exit status 1 and no
-  generated file on both sides; only the stack trace differs.
+  generated file on both sides; the stack trace is not reproduced.
 
 The size of a string type is written as the value of its size expression, as
 in the reference: `string size E.A` gives `BUFFER_SIZE(E::A)` and
@@ -1024,6 +1054,7 @@ depends on the stack size:
 | 3000 nested parentheses, `fpp-check` | status 1, `StackOverflowError` | status 1, `nesting too deep` |
 | a sum of 20,000 terms, `fpp-check` | status 1, `StackOverflowError` | status 0 |
 | 4000 constants, each defined by the one before, `fpp-check` and `fpp-to-cpp` | status 1, `StackOverflowError`, no files | status 0, writes `FppConstantsAc.{cpp,hpp}` |
+| 200 struct types, each with a member of the next, `fpp-check` | status 1, `StackOverflowError` | status 0 |
 
 The 129 `adv2_*` tests are the command lines of the second review that were
 not shipped yet (45 of its 178 were), again with expected output from the Scala

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.28
+array X = [2] bool default d
+                           ^
+error: cannot convert enum E to array X

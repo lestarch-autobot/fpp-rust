@@ -1,0 +1,12 @@
+fpp-check
+[ local path prefix ]/cyc_6_0_0.fpp:3.1
+choice C1 { if g enter C2 else enter C3 }
+^
+error: encountered a choice cycle:
+  choice transition at [ local path prefix ]/cyc_6_0_0.fpp:3.18 to choice C2
+  choice transition at [ local path prefix ]/cyc_6_0_0.fpp:4.18 to choice C3
+  choice transition at [ local path prefix ]/cyc_6_0_0.fpp:5.18 to choice C4
+  choice transition at [ local path prefix ]/cyc_6_0_0.fpp:6.18 to choice C5
+  choice transition at [ local path prefix ]/cyc_6_0_0.fpp:7.18 to choice C6
+  choice transition at [ local path prefix ]/cyc_6_0_0.fpp:10.31 to choice C0
+  choice transition at [ local path prefix ]/cyc_6_0_0.fpp:2.18 to choice C1

@@ -141,8 +141,8 @@ fn size_out_of_range_low() {
 
 /// A scalar default member value is promoted to an alias of an array type
 #[test]
-fn default_alias_promote_ok() {
-    run_test("struct/default_alias_promote_ok")
+fn default_alias_promote_error() {
+    run_test("struct/default_alias_promote_error")
 }
 
 /// Duplicate members are reported before member type errors

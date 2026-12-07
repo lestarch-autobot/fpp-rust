@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:6.29
+type T = string size sizeof(Zz)
+                            ^
+error: symbol Zz is not defined
+note: looking for a type here

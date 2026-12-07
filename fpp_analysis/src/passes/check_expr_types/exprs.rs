@@ -147,13 +147,15 @@ impl<'ast> CheckExprTypes<'ast> {
                         return ControlFlow::Break(());
                     }
                 };
-                // The type of the expression is the numeric type, or for
-                // addition the string type, that the common type converts to
-                // (spec, Type Checking, Arithmetic and Concatenation)
+                // The reference checks that the common type converts to a
+                // numeric type, or for addition to a string type, and gives
+                // the expression the common type itself: `E.A + E.B` has
+                // the type `E` (`CheckExprTypes.exprBinopNode`)
                 Self::emit_error(match op {
                     Binop::Add => Self::convert_to_numeric_or_string(loc, &t),
                     _ => Self::convert_to_numeric(loc, &t),
                 })
+                .map(|_| t)
             }
         };
         if let Some(t) = t {

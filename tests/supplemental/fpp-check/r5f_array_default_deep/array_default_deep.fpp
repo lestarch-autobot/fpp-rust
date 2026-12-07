@@ -1,0 +1,14 @@
+array A0 = [1] A1
+array A1 = [1] A2
+array A2 = [1] A3
+array A3 = [1] A4
+array A4 = [1] A5
+array A5 = [1] A6
+array A6 = [1] A7
+array A7 = [1] A8
+array A8 = [1] A9
+array A9 = [1] A10
+array A10 = [1] A11
+array A11 = [1] A12
+array A12 = [1] U32 default 1
+array B = [1] A0 default [[[[[[[[[[[[[1]]]]]]]]]]]]]

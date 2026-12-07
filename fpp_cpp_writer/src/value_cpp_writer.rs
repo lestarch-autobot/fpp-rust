@@ -7,6 +7,7 @@ use fpp_analysis::semantics::{
     EnumType, StructType, StructValue, Type as FppType, Value, java_double_to_string,
 };
 use fpp_ast::FloatKind;
+use std::sync::Arc;
 
 /// Write a value as a C++ expression.
 pub fn write(s: &CppWriterState, v: &Value) -> String {
@@ -71,6 +72,10 @@ pub fn write_struct_members(s: &CppWriterState, v: &StructValue) -> String {
 /// was finalized therefore differs from the same value computed after: for
 /// example, a struct `{ x = E.X }` written in the model differs from the
 /// default value of the struct type, although both print the same.
+///
+/// One object equals itself, as in Scala, without a comparison of its parts:
+/// default values share their members, so a comparison of the parts of a
+/// chain of nested struct types would visit 2^n values.
 pub fn equal(v1: &Value, v2: &Value) -> bool {
     match (v1, v2) {
         (Value::PrimitiveInteger(a), Value::PrimitiveInteger(b)) => {
@@ -113,10 +118,11 @@ fn equal_arrays(a: &ArrayValue, b: &ArrayValue) -> bool {
 }
 
 fn equal_anon_structs(a: &AnonStructValue, b: &AnonStructValue) -> bool {
-    a.members.len() == b.members.len()
-        && a.members
-            .iter()
-            .all(|(name, v)| b.members.get(name).is_some_and(|w| equal(v, w)))
+    Arc::ptr_eq(&a.members, &b.members)
+        || a.members.len() == b.members.len()
+            && a.members
+                .iter()
+                .all(|(name, v)| b.members.get(name).is_some_and(|w| equal(v, w)))
 }
 
 fn equal_structs(a: &StructValue, b: &StructValue) -> bool {
@@ -124,29 +130,32 @@ fn equal_structs(a: &StructValue, b: &StructValue) -> bool {
 }
 
 fn equal_enum_types(a: &EnumType, b: &EnumType) -> bool {
-    a.node.node_id == b.node.node_id
-        && a.rep_type == b.rep_type
-        && equal_options(&a.default, &b.default, equal_enum_constants)
+    std::ptr::eq(a, b)
+        || a.node.node_id == b.node.node_id
+            && a.rep_type == b.rep_type
+            && equal_options(&a.default, &b.default, equal_enum_constants)
 }
 
 // The format of an array and the formats of the members of a struct follow
 // from the definition, so two types of the same definition can only differ
 // in whether they have been computed yet.
 fn equal_array_types(a: &ArrayType, b: &ArrayType) -> bool {
-    a.node.node_id == b.node.node_id
-        && a.anon_array.size == b.anon_array.size
-        && equal_types(&a.anon_array.elt_type, &b.anon_array.elt_type)
-        && equal_options(&a.default, &b.default, equal_arrays)
-        && a.format.is_some() == b.format.is_some()
+    std::ptr::eq(a, b)
+        || a.node.node_id == b.node.node_id
+            && a.anon_array.size == b.anon_array.size
+            && equal_types(&a.anon_array.elt_type, &b.anon_array.elt_type)
+            && equal_options(&a.default, &b.default, equal_arrays)
+            && a.format.is_some() == b.format.is_some()
 }
 
 fn equal_struct_types(a: &StructType, b: &StructType) -> bool {
-    a.node.node_id == b.node.node_id
-        && equal_anon_struct_types(&a.anon_struct, &b.anon_struct)
-        && equal_options(&a.default, &b.default, equal_structs)
-        && a.sizes == b.sizes
-        && a.formats.len() == b.formats.len()
-        && a.formats.keys().all(|name| b.formats.contains_key(name))
+    std::ptr::eq(a, b)
+        || a.node.node_id == b.node.node_id
+            && equal_anon_struct_types(&a.anon_struct, &b.anon_struct)
+            && equal_options(&a.default, &b.default, equal_structs)
+            && a.sizes == b.sizes
+            && a.formats.len() == b.formats.len()
+            && a.formats.keys().all(|name| b.formats.contains_key(name))
 }
 
 fn equal_anon_struct_types(a: &AnonStructType, b: &AnonStructType) -> bool {
@@ -157,6 +166,10 @@ fn equal_anon_struct_types(a: &AnonStructType, b: &AnonStructType) -> bool {
 }
 
 fn equal_types(a: &FppType, b: &FppType) -> bool {
+    // As the `equals` of a Scala case class: one object equals itself
+    if std::ptr::eq(a, b) {
+        return true;
+    }
     match (a, b) {
         (FppType::PrimitiveInt(a), FppType::PrimitiveInt(b)) => a == b,
         (FppType::Float(a), FppType::Float(b)) => a == b,

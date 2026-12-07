@@ -210,8 +210,8 @@ fn format_multiline_bad_syntax() {
 
 /// A scalar default value is promoted to an alias of an array type
 #[test]
-fn default_alias_promote_ok() {
-    run_test("array/default_alias_promote_ok")
+fn default_alias_promote_error() {
+    run_test("array/default_alias_promote_error")
 }
 
 /// The format error of an array type in a sizeof operand is reported once

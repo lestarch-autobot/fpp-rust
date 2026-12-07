@@ -398,11 +398,12 @@ fn value_convert_to_type() {
     with_test_ctx(|| {
         // anon_struct_value() with the member c = default_i8() added
         let abc_struct = {
-            let Value::AnonStruct(AnonStructValue { mut members }) = anon_struct_value() else {
+            let Value::AnonStruct(AnonStructValue { members }) = anon_struct_value() else {
                 unreachable!("anon_struct_value is an anonymous struct value")
             };
+            let mut members = IndexMap::clone(&members);
             members.insert("c".to_string(), default_i8());
-            Value::AnonStruct(AnonStructValue { members })
+            Value::AnonStruct(AnonStructValue::from(members))
         };
         let cases: Vec<(Value, Arc<Type>, Option<Value>)> = vec![
             (create_i8(1), i8(), Some(create_i8(1))),
@@ -455,9 +456,9 @@ fn value_convert_to_type() {
             (
                 create_i32(0),
                 anon_struct(&[("a", u32())]),
-                Some(Value::AnonStruct(AnonStructValue {
-                    members: IndexMap::from([("a".to_string(), default_u32())]),
-                })),
+                Some(Value::AnonStruct(AnonStructValue::from(IndexMap::from([
+                    ("a".to_string(), default_u32()),
+                ])))),
             ),
         ];
         check_convert(cases);

@@ -481,7 +481,10 @@ stack sizes and CPUs. Their accessors are named as in the reference
 (`get_nonnegative_big_int_value`, `get_big_int_value_opt`). Port numbers,
 array sizes and phases stay machine integers, as in the reference. An
 `AnonArrayValue` no longer exposes a vector: use `len`, `iter`, `get` and
-`repeated_element`, because a default value is one element and a count.
+`repeated_element`, because a default value is one element and a count. The
+members of an `AnonStructValue` are an `Arc<IndexMap<..>>` (build one with
+`AnonStructValue::from`), because the default value of a struct type shares
+the default values of its member types.
 
 Names of generated files: `fpp_cpp_writer::computed_names`
 (`ComputeGeneratedFiles`, `ComputeCppFiles` and the file-name functions of

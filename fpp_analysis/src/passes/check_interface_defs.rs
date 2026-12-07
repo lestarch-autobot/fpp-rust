@@ -9,9 +9,13 @@ use fpp_ast::{
 use std::ops::ControlFlow;
 
 /// Check interface definitions
-pub struct CheckInterfaceDefs;
+#[derive(Default)]
+pub struct CheckInterfaceDefs<'ast> {
+    /// The module definitions, to print a module symbol as the reference does
+    pub modules: crate::semantics::ModuleDefs<'ast>,
+}
 
-impl CheckInterfaceDefs {
+impl<'ast> CheckInterfaceDefs<'ast> {
     /// Resolve an interface: collect its ports and imports, resolve the
     /// interfaces it directly imports, then merge them in. Results are
     /// memoized in `a.interface_map`.
@@ -52,7 +56,14 @@ impl CheckInterfaceDefs {
         let Some(interface) = a.interface.take() else {
             return;
         };
-        match PortInstance::from_spec_port_instance(a, node)
+        let checked = match node {
+            SpecPortInstance::Special(special) => {
+                PortInstance::check_special_port_symbol(a, special, &self.modules)
+            }
+            SpecPortInstance::General(_) => Ok(()),
+        };
+        match checked
+            .and_then(|()| PortInstance::from_spec_port_instance(a, node))
             .and_then(|instance| interface.add_port_instance(instance))
         {
             Ok(updated) => a.interface = Some(updated),
@@ -64,7 +75,7 @@ impl CheckInterfaceDefs {
     }
 }
 
-impl<'ast> Visitor<'ast> for CheckInterfaceDefs {
+impl<'ast> Visitor<'ast> for CheckInterfaceDefs<'ast> {
     type Break = ();
     type State = Analysis;
 

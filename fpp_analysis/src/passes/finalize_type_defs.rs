@@ -13,6 +13,8 @@ use fpp_ast::{
 };
 use fpp_core::Spanned;
 use num_traits::ToPrimitive;
+use rustc_hash::FxHashMap as HashMap;
+use std::cell::RefCell;
 use std::ops::{ControlFlow, Deref};
 use std::sync::Arc;
 
@@ -28,6 +30,18 @@ use std::sync::Arc;
 /// definition are reported the first time only.
 pub struct FinalizeTypeDefs<'ast> {
     super_: TypeExpressionAnalyzer<'ast, Self>,
+    /// The types that [`Self::finalized_def`] computed for definitions that
+    /// it left unvisited, by definition node, since the visited symbol set
+    /// was last emptied.
+    ///
+    /// The reference computes such a type again at every use. The result is
+    /// the same each time: it depends on the type the definition had before
+    /// and on the values of its expressions, which this pass does not change,
+    /// and on the types of the definitions it uses, which are either computed
+    /// the same way or, once visited, hold the type that the same computation
+    /// gave. Computing it once keeps a chain of n definitions that each use
+    /// the next (`struct S0 { x: S1 }` ...) at n types instead of n^2 / 2.
+    finalized: RefCell<HashMap<fpp_core::Node, Option<Arc<Type>>>>,
 }
 
 impl<'ast> Default for FinalizeTypeDefs<'ast> {
@@ -40,6 +54,7 @@ impl<'ast> FinalizeTypeDefs<'ast> {
     pub fn new() -> FinalizeTypeDefs<'ast> {
         Self {
             super_: TypeExpressionAnalyzer::new(),
+            finalized: RefCell::default(),
         }
     }
 }
@@ -67,6 +82,7 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
         node: &'ast fpp_ast::TransUnit,
     ) -> ControlFlow<Self::Break> {
         a.visited_symbol_set.clear();
+        self.finalized.borrow_mut().clear();
         fpp_ast::Walkable::walk(node, a, self)
     }
 
@@ -367,6 +383,9 @@ impl<'ast> FinalizeTypeDefs<'ast> {
             Some(symbol) if !a.visited_symbol_set.contains(&symbol) => symbol,
             _ => return ControlFlow::Continue(a.type_map.get(&id).cloned()),
         };
+        if let Some(finalized) = self.finalized.borrow().get(&id) {
+            return ControlFlow::Continue(finalized.clone());
+        }
         let before = a.type_map.get(&id).cloned();
         visit(a)?;
         a.visited_symbol_set.remove(&symbol);
@@ -374,6 +393,7 @@ impl<'ast> FinalizeTypeDefs<'ast> {
             Some(before) => a.type_map.insert(id, before),
             None => a.type_map.remove(&id),
         };
+        self.finalized.borrow_mut().insert(id, finalized.clone());
         ControlFlow::Continue(finalized)
     }
 
@@ -471,11 +491,21 @@ impl<'ast> FinalizeTypeDefs<'ast> {
             (Some(expr_ty), Some(def_ty)) => Type::convert(expr_ty, def_ty).is_ok(),
             _ => true,
         };
-        if checked && let Err(err) = Analysis::convert_types(default.span(), &v.get_type(), ty) {
+        if !checked {
+            // `CheckExprTypes` reported that the types do not convert
+            return ControlFlow::Continue(None);
+        }
+        if let Err(err) = Analysis::convert_types(default.span(), &v.get_type(), ty) {
             err.emit();
             return ControlFlow::Break(());
         }
-        ControlFlow::Continue(v.convert(ty))
+        match Analysis::convert_value_to_type(default.span(), v, ty) {
+            Ok(v) => ControlFlow::Continue(Some(v)),
+            Err(err) => {
+                err.emit();
+                ControlFlow::Break(())
+            }
+        }
     }
 
     /// Computes a format for the values of a type, reporting an invalid format
