@@ -342,7 +342,7 @@ def static_sites():
             names = [name for name in jar.namelist() if re.match(r"fpp/.*\.class$", name)]
             jar.extractall(scratch, names)
         listing = subprocess.run(
-            [java_tool("javap"), "-c", "-l", "-p", *names],
+            [java_tool("javap"), "-J-XX:-UsePerfData", "-c", "-l", "-p", *names],
             cwd=scratch,
             capture_output=True,
             text=True,
