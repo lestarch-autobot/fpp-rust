@@ -51,3 +51,60 @@ fn nested_struct_defaults_stay_within_the_memory_of_the_reference() {
     run_bounded(env!("CARGO_BIN_EXE_fpp-to-cpp"), "-d out model.fpp", &dir);
     assert!(dir.join("out/S40SerializableAc.cpp").exists());
 }
+
+/// The shapes of the fifth review of the language server (findings 4 and 5):
+/// chains of definitions that each use the next. The reference finalizes a
+/// used definition again at every use, which for a chain of n is n^2 / 2
+/// types (the tools needed 9.3 GB at 500 struct types), and takes every path
+/// through a chain of choices, which are 2^n.
+fn chain_models(length: usize) -> Vec<(&'static str, String)> {
+    let chain = |def: &dyn Fn(usize, String) -> String| {
+        let mut src = String::new();
+        for i in 0..length {
+            src.push_str(&def(i, format!("{}", i + 1)));
+        }
+        src
+    };
+    let structs = chain(&|i, next| format!("struct S{i} {{ x: S{next} }}\n"))
+        + &format!("struct S{length} {{ x: U32 }}\n");
+    let arrays = chain(&|i, next| format!("array A{i} = [1] A{next}\n"))
+        + &format!("array A{length} = [1] U32\n");
+    let aliases =
+        chain(&|i, next| format!("type T{i} = T{next}\n")) + &format!("type T{length} = U32\n");
+    let struct_default = format!(
+        "{structs}constant v = {}{{ x = 1 }}{}\n",
+        "{ x = ".repeat(length.min(100)),
+        " }".repeat(length.min(100))
+    );
+    let choices = format!(
+        "state machine M {{ initial enter C0\n{}guard g\nstate T\n\
+         choice C{length} {{ if g enter T else enter T }}\n}}\n",
+        chain(&|i, next| format!("choice C{i} {{ if g enter C{next} else enter C{next} }}\n"))
+    );
+    vec![
+        ("struct_type_chain", structs),
+        ("array_type_chain", arrays),
+        ("alias_chain", aliases),
+        ("struct_default_deep", struct_default),
+        ("choice_chain", choices),
+    ]
+}
+
+#[test]
+fn chains_of_definitions_stay_within_bounded_memory_and_time() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("chain_memory");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    let start = std::time::Instant::now();
+    for (name, model) in chain_models(600) {
+        let file = format!("{name}.fpp");
+        std::fs::write(dir.join(&file), model).expect("the model is written");
+        run_bounded(env!("CARGO_BIN_EXE_fpp-check"), &file, &dir);
+        run_bounded(env!("CARGO_BIN_EXE_fpp-depend"), &file, &dir);
+    }
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(60),
+        "the chains took {:?}",
+        start.elapsed()
+    );
+}

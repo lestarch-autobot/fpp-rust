@@ -62,7 +62,7 @@ impl StateMachineAnalysisVisitor for CheckInitialTransitions {
             sma,
             dest_symbol,
             &sma.parent_state,
-            Vec::new(),
+            &mut Vec::new(),
             HashSet::default(),
         ) {
             let loc = node.span();
@@ -165,11 +165,14 @@ impl CheckInitialTransitions {
 
     // Checks for a transition target outside the parent
     // Returns the symbol path (error) or the set of visited symbols
+    // `path` holds the choices that lead to `dest_symbol`, earliest first:
+    // the reverse of the `errorSymbols` of the reference, kept in one vector
+    // so that a chain of n choices does not copy n paths
     fn check_for_dest_outside_parent(
         sma: &StateMachineAnalysis,
         dest_symbol: StateMachineSymbol,
         parent_state: &Option<StateMachineSymbol>,
-        error_symbols: Vec<StateMachineSymbol>,
+        path: &mut Vec<StateMachineSymbol>,
         visited_symbols: HashSet<StateMachineSymbol>,
     ) -> Result<HashSet<StateMachineSymbol>, Vec<StateMachineSymbol>> {
         if visited_symbols.contains(&dest_symbol) {
@@ -184,15 +187,14 @@ impl CheckInitialTransitions {
             vs.insert(dest_symbol.clone());
             vs
         } else {
-            let mut es = error_symbols.clone();
-            es.insert(0, dest_symbol.clone());
+            let mut es = vec![dest_symbol];
+            es.extend(path.iter().rev().cloned());
             return Err(es);
         };
         // Recursively check choice targets
         if let StateMachineSymbol::Choice(a_node) = &dest_symbol {
             // Choice: check it
-            let mut next_error_symbols = error_symbols.clone();
-            next_error_symbols.insert(0, dest_symbol.clone());
+            path.push(dest_symbol.clone());
             // Recursively check the if transition
             let if_dest = &a_node.if_transition.target;
             let if_dest_symbol = sma.use_def_map[&if_dest.id()].clone();
@@ -200,7 +202,7 @@ impl CheckInitialTransitions {
                 sma,
                 if_dest_symbol,
                 parent_state,
-                next_error_symbols.clone(),
+                path,
                 visited_symbols,
             )?;
             // Recursively check the else transition
@@ -210,9 +212,10 @@ impl CheckInitialTransitions {
                 sma,
                 else_dest_symbol,
                 parent_state,
-                next_error_symbols,
+                path,
                 visited_symbols,
             )?;
+            path.pop();
         }
         // Not a choice: nothing to do
         Ok(visited_symbols)

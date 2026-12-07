@@ -535,6 +535,27 @@ Open:
   of 40 under an address space of 256 MB, on Linux),
   `nested_struct_defaults_are_shared` of `fpp_analysis/tests/semantics.rs`,
   and `fpp-check/r5_perf_dag`, `fpp-to-cpp/r5_perf_dag`.
+- **Chains of definitions and of choices are linear** (fixed, unit B; fifth
+  review of the language server, findings 4 and 5). The reference finalizes
+  a used type definition again at every use, so `struct S0 { x: S1 }` ...
+  `struct Sn { x: U32 }` builds n^2 / 2 types: `fpp-check` needed 616 MB at
+  n = 200 and 9.3 GB at n = 500. `FinalizeTypeDefs` now keeps the type it
+  computed for a definition until the visited symbol set is emptied (33 MB
+  at n = 4000); the result is the same, since the pass changes nothing the
+  computation reads. The reference also takes every path through the
+  choices of a state machine, 2^n for a chain of n choices whose two
+  branches enter the next (n = 16: 21.9 s, the reference 1 s).
+  `CheckChoiceCycles` now runs that search only from the choices that reach
+  a cycle, which one linear search finds first, and adds an arc to the path
+  in constant time; `CheckInitialTransitions` copied the path of choices at
+  every choice, n^2 symbols (1.1 GB at n = 8000), and now keeps one path
+  (n = 8000: 0.14 s, 72 MB). A search that does find a cycle still
+  takes the paths the reference takes, because the error message lists the
+  arcs of the branches it finished first. The reference overflows its stack
+  on the struct chain from n = 200; fpp-rust analyzes it. Tests:
+  `chains_of_definitions_stay_within_bounded_memory_and_time` of
+  `fpp/tests/default_value_memory.rs` (chains of 600 structs, arrays,
+  aliases and choices under 256 MB) and `fpp-check/r5f_*`.
 - **Node identifiers of an input with a syntax error are not compared**
   (waiver). The two parsers do not abandon a failed parse at the same point,
   so the number of identifiers allocated before the error differs (on the
@@ -1033,6 +1054,7 @@ depends on the stack size:
 | 3000 nested parentheses, `fpp-check` | status 1, `StackOverflowError` | status 1, `nesting too deep` |
 | a sum of 20,000 terms, `fpp-check` | status 1, `StackOverflowError` | status 0 |
 | 4000 constants, each defined by the one before, `fpp-check` and `fpp-to-cpp` | status 1, `StackOverflowError`, no files | status 0, writes `FppConstantsAc.{cpp,hpp}` |
+| 200 struct types, each with a member of the next, `fpp-check` | status 1, `StackOverflowError` | status 0 |
 
 The 129 `adv2_*` tests are the command lines of the second review that were
 not shipped yet (45 of its 178 were), again with expected output from the Scala
