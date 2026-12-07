@@ -1,0 +1,16 @@
+fpp-check
+[ local path prefix ]/f0.fpp:51.3
+  telemetry packets Pk {
+  ^
+error: invalid telemetry packet set Pk
+telemetry channel xAaBBBB.Tq4_long_name_for_ordering is neither used nor marked as omitted
+
+component instance is specified here:
+[ local path prefix ]/f0.fpp:49.3
+  instance xAaBBBB
+  ^
+
+telemetry channel is specified here:
+[ local path prefix ]/f0.fpp:13.3
+  telemetry Tq4_long_name_for_ordering: U32
+  ^

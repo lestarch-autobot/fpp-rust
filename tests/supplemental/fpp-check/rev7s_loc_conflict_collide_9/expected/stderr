@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/f0.fpp:11.30
+locate constant xBBAaAaAa at "b.fpp"
+                             ^
+error: inconsistent location path [ local path prefix ]/b.fpp
+previous occurrence is here:
+[ local path prefix ]/f0.fpp:10.30
+locate constant xBBAaAaAa at "a.fpp"
+                             ^
+previous path is [ local path prefix ]/a.fpp

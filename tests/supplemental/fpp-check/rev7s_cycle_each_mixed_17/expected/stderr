@@ -1,0 +1,22 @@
+fpp-check
+[ local path prefix ]/f0.fpp:2.1
+constant xAaAaAa = q4_long_name_for_ordering + 1
+^
+error: encountered a use-def cycle:
+  use q4_long_name_for_ordering at [ local path prefix ]/f0.fpp:2.20 refers to definition q4_long_name_for_ordering at [ local path prefix ]/f0.fpp:3.1
+  use q6_long_name_for_ordering at [ local path prefix ]/f0.fpp:3.38 refers to definition q6_long_name_for_ordering at [ local path prefix ]/f0.fpp:4.1
+  use q7_long_name_for_ordering at [ local path prefix ]/f0.fpp:4.38 refers to definition q7_long_name_for_ordering at [ local path prefix ]/f0.fpp:5.1
+  use q3_long_name_for_ordering at [ local path prefix ]/f0.fpp:5.38 refers to definition q3_long_name_for_ordering at [ local path prefix ]/f0.fpp:6.1
+  use xBBAaAa at [ local path prefix ]/f0.fpp:6.38 refers to definition xBBAaAa at [ local path prefix ]/f0.fpp:7.1
+  use xBBAaBB at [ local path prefix ]/f0.fpp:7.20 refers to definition xBBAaBB at [ local path prefix ]/f0.fpp:8.1
+  use q5_long_name_for_ordering at [ local path prefix ]/f0.fpp:8.20 refers to definition q5_long_name_for_ordering at [ local path prefix ]/f0.fpp:9.1
+  use xBBBBAa at [ local path prefix ]/f0.fpp:9.38 refers to definition xBBBBAa at [ local path prefix ]/f0.fpp:10.1
+  use xBBBBBB at [ local path prefix ]/f0.fpp:10.20 refers to definition xBBBBBB at [ local path prefix ]/f0.fpp:11.1
+  use q2_long_name_for_ordering at [ local path prefix ]/f0.fpp:11.20 refers to definition q2_long_name_for_ordering at [ local path prefix ]/f0.fpp:12.1
+  use q0_long_name_for_ordering at [ local path prefix ]/f0.fpp:12.38 refers to definition q0_long_name_for_ordering at [ local path prefix ]/f0.fpp:13.1
+  use q1_long_name_for_ordering at [ local path prefix ]/f0.fpp:13.38 refers to definition q1_long_name_for_ordering at [ local path prefix ]/f0.fpp:14.1
+  use q8_long_name_for_ordering at [ local path prefix ]/f0.fpp:14.38 refers to definition q8_long_name_for_ordering at [ local path prefix ]/f0.fpp:15.1
+  use xAaAaBB at [ local path prefix ]/f0.fpp:15.38 refers to definition xAaAaBB at [ local path prefix ]/f0.fpp:16.1
+  use xAaBBBB at [ local path prefix ]/f0.fpp:16.20 refers to definition xAaBBBB at [ local path prefix ]/f0.fpp:17.1
+  use xAaBBAa at [ local path prefix ]/f0.fpp:17.20 refers to definition xAaBBAa at [ local path prefix ]/f0.fpp:18.1
+  use xAaAaAa at [ local path prefix ]/f0.fpp:18.20 refers to definition xAaAaAa at [ local path prefix ]/f0.fpp:2.1

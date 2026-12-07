@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/f0.fpp:5.3
+  state q4_long_name_for_ordering
+  ^
+error: state q4_long_name_for_ordering is unreachable

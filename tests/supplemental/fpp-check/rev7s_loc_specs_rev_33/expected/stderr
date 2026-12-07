@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/f0.fpp:167.18
+constant uz001 = z001
+                 ^
+error: symbol z001 is not defined
+note: looking for a constant here

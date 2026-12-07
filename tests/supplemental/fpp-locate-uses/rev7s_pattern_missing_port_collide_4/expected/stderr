@@ -1,0 +1,5 @@
+fpp-locate-uses
+[ local path prefix ]/f0.fpp:22.5
+    xAaAa
+    ^
+error: instance xAaAa has no command reg port

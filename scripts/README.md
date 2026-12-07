@@ -34,6 +34,7 @@ describes the workflows that use them.
 | --- | --- |
 | `differential.sh` | one command line through both implementations, everything compared |
 | `test-differential.sh` | tests of `differential.sh` itself |
+| `test-differential-corpus.sh` | tests of `differential-corpus.py` itself |
 | `differential-cli.sh` | usage text and option errors of every tool |
 | `ci-differential.sh` | one part of the Differential check of CI: which of these scripts it runs, on what |
 | `differential-errors.sh` | the error paths of `fpp-check` and `fpp-to-cpp` on generated invalid models |
@@ -41,6 +42,7 @@ describes the workflows that use them.
 | `differential-corpus.py`, `differential-syntax.py`, `differential-cpp-corpus.py` | the analysis tools, the syntax tools and `fpp-to-cpp` on every file of a corpus |
 | `differential-supplemental.sh`, `differential-generated.sh` | `fpp-to-dict` and `fpp-to-layout` on the supplemental tests and on generated models |
 | `differential-node-ids.py`, `differential-entry-hashes.py`, `differential-semantic-oracles.py` | the Scala hash codes that decide the order of output (`scala-oracle/`) |
+| `scala_oracle.py` | what these share: running an oracle, telling a rejected model from a failed run, retrying and keeping the evidence |
 | `fuzz-syntax.py` | syntax errors on mutated sources |
 | `audit-scala-collections.py` | the hashed collections of the reference against `docs/SCALA-COLLECTIONS.md` (`scala-audit/`) |
 

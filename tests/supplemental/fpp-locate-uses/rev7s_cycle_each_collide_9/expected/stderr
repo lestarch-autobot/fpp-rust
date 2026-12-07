@@ -1,0 +1,14 @@
+fpp-locate-uses
+[ local path prefix ]/f0.fpp:2.1
+constant xAaAaAaAa = xAaAaAaBB + 1
+^
+error: encountered a use-def cycle:
+  use xAaAaAaBB at [ local path prefix ]/f0.fpp:2.22 refers to definition xAaAaAaBB at [ local path prefix ]/f0.fpp:3.1
+  use xAaAaBBAa at [ local path prefix ]/f0.fpp:3.22 refers to definition xAaAaBBAa at [ local path prefix ]/f0.fpp:4.1
+  use xAaAaBBBB at [ local path prefix ]/f0.fpp:4.22 refers to definition xAaAaBBBB at [ local path prefix ]/f0.fpp:5.1
+  use xAaBBAaAa at [ local path prefix ]/f0.fpp:5.22 refers to definition xAaBBAaAa at [ local path prefix ]/f0.fpp:6.1
+  use xAaBBAaBB at [ local path prefix ]/f0.fpp:6.22 refers to definition xAaBBAaBB at [ local path prefix ]/f0.fpp:7.1
+  use xAaBBBBAa at [ local path prefix ]/f0.fpp:7.22 refers to definition xAaBBBBAa at [ local path prefix ]/f0.fpp:8.1
+  use xAaBBBBBB at [ local path prefix ]/f0.fpp:8.22 refers to definition xAaBBBBBB at [ local path prefix ]/f0.fpp:9.1
+  use xBBAaAaAa at [ local path prefix ]/f0.fpp:9.22 refers to definition xBBAaAaAa at [ local path prefix ]/f0.fpp:10.1
+  use xAaAaAaAa at [ local path prefix ]/f0.fpp:10.22 refers to definition xAaAaAaAa at [ local path prefix ]/f0.fpp:2.1

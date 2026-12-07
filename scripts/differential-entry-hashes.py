@@ -12,9 +12,13 @@ fpp_analysis/src/semantics/scala_hash.rs). The files are given in the order of
 `args`, with the imported files (`-i`) first: the hash of a type depends on
 the files that define and use it and on their order (FinalizeTypeDefs.scala).
 
-A model that the reference rejects, or that has no telemetry channel entry,
-is skipped. The inputs that differ are printed; the exit status is 1 if there
-are any, or if no model was compared.
+A model that the reference rejects (or on which it throws an exception)
+must be rejected by fpp-rust; it and a
+model without a telemetry channel entry are counted apart. A run of the oracle
+in which the Java runtime fails is run again and stops the script if it keeps
+failing: it is never a model to skip (scripts/scala_oracle.py). The inputs
+that differ are printed; the exit status is 1 if there are any, or if fewer
+than `--at-least N` models (default 1) were compared and found the same.
 
 Environment: FPP_REFERENCE_BIN (default target/reference/bin) and FPP_REF_JAVA
 / JAVA_HOME for the JVM, as for scripts/differential.sh.
@@ -25,40 +29,11 @@ import concurrent.futures
 import os
 import pathlib
 import shlex
-import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
-ORACLE_SOURCES = ROOT / "scripts/scala-oracle"
-ORACLE_CLASSES = ROOT / "target/oracle"
-EXAMPLE = ROOT / "target/release/examples/entry-hashes"
-
-
-def java_tool(name):
-    """The path of a JDK tool: FPP_REF_JAVA, then JAVA_HOME, then PATH"""
-    java = os.environ.get("FPP_REF_JAVA")
-    if java:
-        return str(pathlib.Path(java).with_name(name))
-    home = os.environ.get("JAVA_HOME")
-    return str(pathlib.Path(home) / "bin" / name) if home else name
-
-
-def build():
-    """Compile the oracles and build the example"""
-    jar = REFERENCE_BIN / "fpp.jar"
-    if not jar.exists():
-        sys.exit(f"{jar} not found: run scripts/fetch-reference.sh")
-    sources = sorted(str(p) for p in ORACLE_SOURCES.glob("*.java"))
-    subprocess.run(
-        [java_tool("javac"), "-nowarn", "-cp", str(jar), "-d", str(ORACLE_CLASSES), *sources],
-        check=True,
-    )
-    subprocess.run(
-        ["cargo", "build", "--release", "-p", "fpp", "--example", "entry-hashes"],
-        cwd=ROOT,
-        check=True,
-    )
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import scala_oracle
+from scala_oracle import DIED, EXAMPLES, REJECTED, run, run_oracle
 
 
 def model_files(test):
@@ -70,30 +45,40 @@ def model_files(test):
     return imported + files
 
 
-def entries(command, cwd):
-    """The identifier and hash of each entry that a command prints, sorted"""
-    env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
-    done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
+def entries(done):
+    """The identifier and hash of each entry that a finished command printed, sorted"""
     lines = [line.split() for line in done.stdout.splitlines() if line.startswith("ENTRY ")]
     return sorted((line[1], line[-1]) for line in lines)
 
 
 def compare(test):
-    """same, differs or skipped for the model of a test"""
+    """same, differs, rejected (by the reference, and so it must be by
+    fpp-rust) or empty (no telemetry channel entry) for the model of a test"""
     files = model_files(test)
-    classpath = f"{REFERENCE_BIN / 'fpp.jar'}:{ORACLE_CLASSES}"
-    reference = entries([java_tool("java"), "-cp", classpath, "HashTree", "0", "", *files], test)
-    if not reference:
-        return test, "skipped"
-    return test, "same" if reference == entries([str(EXAMPLE), *files], test) else "differs"
+    reference_run = run_oracle("HashTree", ["0", "", *files], test)
+    command = [str(EXAMPLES / "entry-hashes"), *files]
+    ours_run = run(command, test)
+    reference, ours = entries(reference_run), entries(ours_run)
+    if reference_run.returncode in (REJECTED, DIED):
+        rejected = ours_run.returncode != 0 or ours_run.stdout.splitlines() == ["error"]
+        result = "rejected" if rejected else "differs"
+    elif ours_run.returncode != 0 or reference != ours:
+        result = "differs"
+    else:
+        result = "same" if reference else "empty"
+    if result == "differs":
+        kept = scala_oracle.keep("entry-hashes", command, test, {"reference": reference_run, "rust": ours_run})
+        print(f"entry-hashes: both outputs kept in {kept}", file=sys.stderr)
+    return test, result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("paths", nargs="+", type=pathlib.Path)
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    parser.add_argument("--at-least", type=int, default=1)
     args = parser.parse_args()
-    build()
+    scala_oracle.build(["entry-hashes"])
     tests = sorted(
         path.parent
         for directory in args.paths
@@ -108,9 +93,10 @@ def main():
                 print(f"differs: {test}")
     summary = ", ".join(f"{n} {result}" for result, n in sorted(counts.items()))
     print(f"entry-hashes: {len(tests)} models: {summary}")
-    if not counts.get("same"):
-        print("entry-hashes: no model was compared")
-    sys.exit(1 if counts.get("differs") or not counts.get("same") else 0)
+    few = counts.get("same", 0) < max(1, args.at_least)
+    if few:
+        print(f"entry-hashes: fewer than {max(1, args.at_least)} models were compared and found the same")
+    sys.exit(1 if counts.get("differs") or few else 0)
 
 
 if __name__ == "__main__":

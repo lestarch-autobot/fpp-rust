@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/f0.fpp:7.8
+    on s enter xAaAaAa
+       ^
+error: duplicate use of signal s in state xAaAaAa
+previous use is here:
+[ local path prefix ]/f0.fpp:6.8
+    on s enter q4_long_name_for_ordering
+       ^

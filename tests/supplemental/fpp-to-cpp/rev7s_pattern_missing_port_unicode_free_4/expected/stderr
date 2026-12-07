@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/f0.fpp:22.5
+    ca
+    ^
+error: instance ca has no command reg port

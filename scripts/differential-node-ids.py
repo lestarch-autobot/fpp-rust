@@ -31,95 +31,36 @@ starting at the input `--offset K`: each costs two starts of the JVM, and a
 caller that varies the offset covers every input over N runs.
 
 The oracles are compiled into target/oracle with `javac` and the examples are
-built with cargo. Environment: FPP_REFERENCE_BIN (default target/reference/bin)
-and FPP_REF_JAVA / JAVA_HOME for the JVM, as for scripts/differential.sh.
+built with cargo. A run of an oracle in which the Java runtime fails is run
+again and is never taken for a rejected input, and what both sides printed
+for an input that differs is kept (scripts/scala_oracle.py). Environment:
+FPP_REFERENCE_BIN (default target/reference/bin) and FPP_REF_JAVA / JAVA_HOME
+for the JVM, as for scripts/differential.sh.
 """
 
 import argparse
 import concurrent.futures
 import os
 import pathlib
-import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
-ORACLE_SOURCES = ROOT / "scripts/scala-oracle"
-ORACLE_CLASSES = ROOT / "target/oracle"
-EXAMPLES = ROOT / "target/release/examples"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import scala_oracle
+from scala_oracle import EXAMPLES, run, run_oracle
+
 # Example of the fpp crate -> oracle class that prints the same
 COMPARISONS = {"node-ids": "NodeIds", "ast-hashes": "AstHashes"}
-ORACLE_ATTEMPTS = 3
-KEPT = ROOT / "target/differential-corpus"
-
-
-def java_tool(name):
-    """The path of a JDK tool: FPP_REF_JAVA, then JAVA_HOME, then PATH"""
-    java = os.environ.get("FPP_REF_JAVA")
-    if java:
-        return str(pathlib.Path(java).with_name(name))
-    home = os.environ.get("JAVA_HOME")
-    return str(pathlib.Path(home) / "bin" / name) if home else name
-
-
-def build():
-    """Compile the oracles and build the examples"""
-    jar = REFERENCE_BIN / "fpp.jar"
-    if not jar.exists():
-        sys.exit(f"{jar} not found: run scripts/fetch-reference.sh")
-    sources = sorted(str(p) for p in ORACLE_SOURCES.glob("*.java"))
-    subprocess.run(
-        [java_tool("javac"), "-nowarn", "-cp", str(jar), "-d", str(ORACLE_CLASSES), *sources],
-        check=True,
-    )
-    examples = [arg for name in COMPARISONS for arg in ("--example", name)]
-    subprocess.run(["cargo", "build", "--release", "-p", "fpp", *examples], cwd=ROOT, check=True)
-
-
-def run(command, cwd):
-    """A command that was run: its status, sorted output lines and standard error"""
-    env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
-    return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
-
-
-def run_oracle(command, cwd):
-    """Run an oracle of the reference. It ends with status 0, or with status 1
-    and nothing on standard error when the reference rejects the input.
-    Anything else is the Java runtime failing (killed, out of memory, an
-    exception of the oracle), which says nothing about the input: it is run
-    again, and reported with its standard error if it fails three times."""
-    for _ in range(ORACLE_ATTEMPTS):
-        done = run(command, cwd)
-        if done.returncode == 0 or (done.returncode == 1 and not done.stderr):
-            return done
-        print(
-            f"oracle failed with status {done.returncode}, run again: {' '.join(command)}\n"
-            f"{done.stderr}",
-            file=sys.stderr,
-        )
-    sys.exit(f"the oracle failed {ORACLE_ATTEMPTS} times: {' '.join(command)}")
-
-
-def keep(example, files, reference, rust):
-    """Leave what both sides printed for an input that differs in
-    target/differential-corpus/<example>/<file name>"""
-    directory = KEPT / example / files[0].name
-    directory.mkdir(parents=True, exist_ok=True)
-    for side, done in (("reference", reference), ("rust", rust)):
-        (directory / f"{side}.stdout").write_text(done.stdout)
-        (directory / f"{side}.stderr").write_text(done.stderr)
-        (directory / f"{side}.status").write_text(f"{done.returncode}\n")
 
 
 def compare(files):
     """The result of each comparison on the files of one command line: same,
     rejected, locations or differs"""
-    classpath = f"{REFERENCE_BIN / 'fpp.jar'}:{ORACLE_CLASSES}"
     cwd, names = files[0].parent, [path.name for path in files]
     results = {}
     for example, oracle in COMPARISONS.items():
-        reference_run = run_oracle([java_tool("java"), "-cp", classpath, oracle, *names], cwd)
-        rust_run = run([str(EXAMPLES / example), *names], cwd)
+        reference_run = run_oracle(oracle, names, cwd)
+        command = [str(EXAMPLES / example), *names]
+        rust_run = run(command, cwd)
         accepted, reference = reference_run.returncode == 0, sorted(reference_run.stdout.splitlines())
         rust_accepted, rust = rust_run.returncode == 0, sorted(rust_run.stdout.splitlines())
         same = "same" if accepted else "rejected"
@@ -152,7 +93,8 @@ def compare(files):
             else:
                 results[example] = "differs"
         if results[example] in ("differs", "locations"):
-            keep(example, files, reference_run, rust_run)
+            kept = scala_oracle.keep(example, command, cwd, {"reference": reference_run, "rust": rust_run})
+            print(f"{example}: {results[example]}: both outputs kept in {kept}", file=sys.stderr)
     return files, results
 
 
@@ -180,7 +122,7 @@ def main():
     parser.add_argument("--every", type=int, default=1)
     parser.add_argument("--offset", type=int, default=0)
     args = parser.parse_args()
-    build()
+    scala_oracle.build(COMPARISONS)
     lines = inputs(args.paths)[args.offset % args.every :: args.every]
     counts = {example: {} for example in COMPARISONS}
     failed = False

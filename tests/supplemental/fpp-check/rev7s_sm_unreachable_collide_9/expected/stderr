@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/f0.fpp:7.3
+  state xAaAaBBBB
+  ^
+error: state xAaAaBBBB is unreachable

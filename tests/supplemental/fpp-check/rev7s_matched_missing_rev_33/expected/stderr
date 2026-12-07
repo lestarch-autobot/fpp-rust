@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/f0.fpp:107.5
+    z001.o -> z033.i
+    ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/f0.fpp:5.3
+  match o with i
+  ^

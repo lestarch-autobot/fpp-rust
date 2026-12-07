@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/f0.fpp:2.20
+constant xAaAaAa = u_xAaAaAa + 1
+                   ^
+error: symbol u_xAaAaAa is not defined
+note: looking for a constant here

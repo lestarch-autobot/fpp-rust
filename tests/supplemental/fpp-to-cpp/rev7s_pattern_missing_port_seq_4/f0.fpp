@@ -1,0 +1,27 @@
+# a command pattern whose explicit targets all lack the port
+passive component C {
+  sync input port i: P
+}
+passive component S {
+  sync input port regIn: [50] Fw.CmdReg
+  output port cmdOut: [50] Fw.Cmd
+  sync input port respIn: [50] Fw.CmdResponse
+}
+instance s: S base id 0x10
+instance n0: C base id 256
+instance n1: C base id 512
+instance n2: C base id 768
+instance n3: C base id 1024
+topology T {
+  instance s
+  instance n0
+  instance n1
+  instance n2
+  instance n3
+  command connections instance s {
+    n0
+    n1
+    n2
+    n3
+  }
+}

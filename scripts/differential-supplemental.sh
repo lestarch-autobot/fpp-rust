@@ -12,25 +12,31 @@
 # so it also guards against expected output that went stale.
 #
 # A test that differs fails the run unless conformance/known-failures.txt
-# or conformance/jvm-stack-traces.txt (only the frames of a JVM stack trace
-# differ) lists it; those differences (known deviations, see STATUS.md) are only
-# reported. A test whose arguments leave its directory (-d a/../..,
-# -d /dev/null) is refused by differential.sh (status 2); it runs here
-# instead, each implementation in a copy of the test two levels below a
-# throw-away root, and the whole root is compared. Such a test must not
-# climb further, and the only absolute path it may name is /dev/null.
+# lists it; that difference (a known deviation, see STATUS.md) is only
+# reported. A test that conformance/jvm-stack-traces.txt lists is compared
+# without the frames of the JVM stack trace of the reference
+# (differential.sh -f) and must be identical in everything else: the list
+# does not excuse any other difference. A test whose arguments leave its
+# directory (-d a/../.., -d /dev/null) is refused by differential.sh
+# (status 2); it runs here instead, each implementation in a copy of the
+# test two levels below a throw-away root, and the whole root is compared.
+# Such a test must not climb further, and the only absolute path it may
+# name is /dev/null.
 # ----------------------------------------------------------------------
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 tests=$root/tests/supplemental
 known_failures=$root/conformance/known-failures.txt
+jvm_stack_traces=$root/conformance/jvm-stack-traces.txt
 test $# -gt 0 || set -- fpp-to-dict fpp-to-layout
 
 reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
 rust_bin=${FPP_RUST_BIN:-$root/target/release}
 
-# compare_in_root <tool> <test directory> <arguments> <stdin>: status 0 if
-# the implementations agree, 1 if they differ (the differences are printed)
+# compare_in_root <tool> <test directory> <arguments> <stdin> <option>:
+# status 0 if the implementations agree, 1 if they differ (the differences
+# are printed). With the option -f the frames of the JVM stack trace of the
+# reference are left out, as differential.sh -f does.
 compare_in_root() {
   base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-root.XXXXXX")
   for side in reference rust
@@ -45,6 +51,12 @@ compare_in_root() {
       echo $? > "$base/$side/status")
     mv "$base/root" "$base/$side/root"
   done
+  if test "$5" = -f
+  then
+    tab=$(printf '\t')
+    grep -v -e "^${tab}at " -e "^${tab}\.\.\. [0-9][0-9]* more\$" "$base/reference/stderr" > "$base/stderr"
+    mv "$base/stderr" "$base/reference/stderr"
+  fi
   diff -r --no-dereference "$base/reference" "$base/rust"
   result=$?
   rm -rf "$base"
@@ -52,6 +64,7 @@ compare_in_root() {
 }
 
 identical=0
+frames=0
 known=0
 failed=0
 for tool in "$@"
@@ -65,17 +78,29 @@ do
     args=$(cat "$dir/args" 2> /dev/null)
     stdin=/dev/null
     if test -f "$dir/stdin"; then stdin=$dir/stdin; fi
-    (cd "$work" && eval "\"$root/scripts/differential.sh\" $tool $args" < "$stdin" > "$work.log" 2>&1)
+    option=
+    if grep -q -x "supplemental/$name" "$jvm_stack_traces"; then option=-f; fi
+    (cd "$work" && eval "\"$root/scripts/differential.sh\" $option $tool $args" < "$stdin" > "$work.log" 2>&1)
     status=$?
-    if test $status -eq 0
+    if test $status -eq 0 && test -n "$option"
+    then
+      frames=$((frames + 1))
+      echo "IDENTICAL but for the frames of a JVM stack trace: $name"
+    elif test $status -eq 0
     then
       identical=$((identical + 1))
     elif test $status -eq 2 && grep -q 'the files written there cannot be compared$' "$work.log" &&
-      compare_in_root "$tool" "$dir" "$args" "$stdin" > "$work.log" 2>&1
+      compare_in_root "$tool" "$dir" "$args" "$stdin" "$option" > "$work.log" 2>&1
     then
-      identical=$((identical + 1))
-      echo "identical in a throw-away root: $name"
-    elif grep -q -x "supplemental/$name" "$known_failures" "$root/conformance/jvm-stack-traces.txt"
+      if test -n "$option"
+      then
+        frames=$((frames + 1))
+        echo "IDENTICAL in a throw-away root but for the frames of a JVM stack trace: $name"
+      else
+        identical=$((identical + 1))
+        echo "identical in a throw-away root: $name"
+      fi
+    elif grep -q -x "supplemental/$name" "$known_failures"
     then
       known=$((known + 1))
       echo "DIFFERENT (a known failure): $name"
@@ -88,5 +113,5 @@ do
   done
 done
 
-echo "$identical identical, $known different and known failures, $failed different"
+echo "$identical identical, $frames identical but for JVM stack frames, $known different and known failures, $failed different"
 test $failed -eq 0

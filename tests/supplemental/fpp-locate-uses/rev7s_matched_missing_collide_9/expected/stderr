@@ -1,0 +1,9 @@
+fpp-locate-uses
+[ local path prefix ]/f0.fpp:27.5
+    xAaAaAaAa.o -> xAaAaAaBB.i
+    ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/f0.fpp:5.3
+  match o with i
+  ^

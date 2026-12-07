@@ -171,7 +171,8 @@ scripts/fetch-reference.sh       # pre-built fpp.jar -> target/reference/bin
 scripts/differential.sh fpp-check model.fpp
 scripts/differential.sh fpp-to-cpp -d out model.fpp
 scripts/differential-cli.sh      # usage text and option errors of every tool
-scripts/test-differential.sh     # differential.sh itself: paths with spaces, paths it refuses
+scripts/test-differential.sh     # differential.sh itself: paths with spaces, paths it refuses, -f
+scripts/test-differential-corpus.sh   # differential-corpus.py itself: only the frames of the reference are ignored
 scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and fpp-to-layout, live
 scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded generated models
 scripts/differential-xml-buffers.py    # fpp-from-xml on generated documents around the buffer bounds of Xerces
