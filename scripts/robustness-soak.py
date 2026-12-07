@@ -40,7 +40,7 @@ left when it has stopped.
             status 0, never on a signal, and leaves no thread behind.
 
 `--plant FAULT` runs the soak on a server with a planted fault: `leak` (keeps
-30 MiB per client message), `hang` (stops reading the client), `orphan`
+128 MiB per client message), `hang` (stops reading the client), `orphan`
 (leaves a process behind), `panic` (dies), or `none` (the wrapper alone).
 `--self-test` runs each and fails unless the soak fails on every fault for
 the reason planted, and passes on `none`.
@@ -132,7 +132,7 @@ class Watch:
         self.supervisor_mb = self.worker_mb = 0.0
         self.started, self.samples, self.broken = set(), [], None
         self.crowded = 0
-        self.done = threading.Event()
+        self.done, self.looking = threading.Event(), threading.Lock()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
@@ -146,9 +146,15 @@ class Watch:
 
     def _run(self):
         while not self.done.wait(WATCH):
+            self.look()
+
+    def look(self):
+        """One look at the server. The soak takes one itself before it lets
+        a server stop: a run may be over before the thread has looked."""
+        with self.looking:
             table = processes()
             if self.root not in table:
-                continue
+                return
             below = self._below(table)
             self.started |= below
             supervisor = table[self.root][1]
@@ -330,6 +336,7 @@ def with_server(binary, flags, body, limits=(TIME_MS, EDIT_MS, MEMORY_MB), stop=
         server = Server(binary, root, *flags, limits=limits, plant=PLANT)
         try:
             run(server)
+            server.watch.look()
             if stop:
                 server.stop()
         except Failure:
@@ -687,7 +694,7 @@ def planted(fault, command):
             if count:
                 messages[0] += data.count(b"Content-Length")
                 if fault == "leak":
-                    kept.extend(bytearray(os.urandom(1 << 20) * 30) for _ in range(data.count(b"Content-Length")))
+                    kept.extend(bytearray(os.urandom(1 << 20) * 128) for _ in range(data.count(b"Content-Length")))
                 if fault == "hang" and messages[0] > 3:
                     time.sleep(3600)
                 if fault == "panic" and messages[0] > 3:

@@ -104,7 +104,7 @@ outside, and a failed allocation ends the whole process.
 | Platform | How rule 3 is enforced | How far a worker gets past the limit |
 | --- | --- | --- |
 | Linux | `RLIMIT_AS` on the worker: the memory limit plus 3 GiB of address space that the worker reserves and does not use (the 1 GiB stack of the analysis, allocator arenas). An allocation beyond it fails and the worker ends at once. In addition the supervisor reads the resident memory every 50 ms and stops the worker at the limit. | Resident memory: what it allocates in 50 ms, and never more than 3 GiB |
-| macOS | No limit of the system holds a process there (`RLIMIT_AS` is accepted and not enforced). The supervisor reads the resident memory with `ps` every 100 ms. | What it allocates in 100 ms plus the run of `ps`; The error of the refused requests says what the supervisor read when it stopped the worker ("it held 4173 MiB, more than the memory limit of 4096 MiB"); the soak prints that reading for a worker that grows 30 MiB per message on every CI run and fails beyond 3 GiB over the limit. |
+| macOS | No limit of the system holds a process there (`RLIMIT_AS` is accepted and not enforced). The supervisor reads the resident memory with `ps` every 100 ms. | What it allocates in 100 ms plus the run of `ps`. The error of the refused requests says what the supervisor read when it stopped the worker ("it held 4173 MiB, more than the memory limit of 4096 MiB"); the soak prints that reading for a worker that grows 30 MiB per message on every CI run and fails beyond 3 GiB over the limit. |
 
 ### No worker outlives the supervisor (rule 11)
 
