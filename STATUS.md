@@ -704,17 +704,16 @@ Known differences, all of them inputs on which the reference crashes:
   is expected to fail.
 - **Deeply nested input.** See "Deep nesting" below.
 - **Standard input opened on the null device for reading and writing**
-  (`fpp-check 0<>/dev/null`). The reference reads an empty input and exits
-  with status 0; fpp-rust reports `cannot open file stdin`, status 1, as
-  both do when standard input is closed (`fpp-check <&-`). The two cases
-  cannot be told apart after the Rust runtime has started: it replaces a
-  closed standard input by `open("/dev/null", O_RDWR)` before `main`, which
-  is the descriptor the shell makes for `0<>/dev/null` (`strace` shows the
-  same call; the flags, the device and the inode are equal, and
-  `/proc/self/fdinfo/0` is identical). Telling them apart needs code that
-  runs before the runtime, which is `unsafe` (a function in `.init_array`).
-  Closed standard input is the case that occurs (daemons, `cron`), so that
-  one matches. `</dev/null`, which opens for reading only, matches too.
+  (`fpp-check 0<>/dev/null`) is read as the empty input it is, as the
+  reference does; closed standard input (`fpp-check <&-`) is `cannot open
+  file stdin`. The Rust runtime replaces a closed standard input by
+  `open("/dev/null", O_RDWR)` before `main`, after which the two cannot be
+  told apart, so the tool asks before the runtime starts: a constructor of
+  the executable (crate `ctor`, with `rustix` for the `fcntl`), which keeps
+  `fpp` under `#![forbid(unsafe_code)]`. A process that starts the tool in
+  its own place (the launchers of the wheel, the restart without
+  `RUST_BACKTRACE`) passes what it saw in `FPP_LAUNCHER_STDIN_CLOSED`.
+  Supplemental tests `rev5a_null_stdin` (Scala-generated).
 - **Large inputs to `fpp-to-fpp`.** `FppWriter` and `ExpandTemplates` of the
   reference recurse over lists and operator chains and overflow the JVM stack
   (observed with 20000 definitions in a file and with a chain of 3000 `+`);
@@ -724,6 +723,62 @@ Open:
 
 - None: the lossless tree of the developer tools is recorded by `fpp_parser`
   itself (see ARCHITECTURE.md), so its errors are those of the compiler tools.
+
+#### Known deviations of unit A
+
+Every place where a syntax tool is known to differ from the reference
+native image, and nothing else: a difference not in this table is a defect.
+
+| Input | Reference | fpp-rust | Why it stays |
+| --- | --- | --- | --- |
+| Unterminated multi-line string at the end of input | dies, `NegativeArraySizeException`, after about 8 s and 4.3 GB | lexer error, status 1 | the reference crashes; test `fpp-syntax/unterminated_multiline_string` is a known failure |
+| Nesting beyond the JVM stack (modules, expressions; see "Deep nesting") | `StackOverflowError` | accepted | the reference crashes |
+| `fpp-to-fpp` on 20,000 definitions or a chain of 3,000 `+` | `StackOverflowError` | output written | the reference crashes |
+| Out of memory | `OutOfMemoryError` and a JVM trace, or `Failed to create the main Isolate` | `memory allocation of N bytes failed`, a `note:` line, status 1 | the two lines are those of the Rust runtime; replacing them needs `unsafe` |
+| Input of more than 2,147,483,639 UTF-16 units, or that never ends (`/dev/zero`) | `cannot open file`, status 1, after 107 s and 4.2 GB | the same output and status, after 2.3 s and 2.1 GB | same result; only time and memory differ |
+| Writer indentation and array nesting of quadratic cost (fourth review, 6) | as slow | as slow | documented with measurements under "Deep nesting", not fixed |
+
+#### Fifth review of unit A: root causes
+
+1. *Errors of a later included file were printed.* `ReferenceEmitter` kept
+   one state, "the last error was an invalid token", and its arm for every
+   other combination did nothing, so invalid tokens of a second file were
+   appended to those of the first. The reference lexes a file completely
+   (`Lexer.list`), reports all its invalid tokens and stops; an included
+   file is lexed when its specifier is resolved, after the including file
+   has parsed. The state is now `Progress` (`NoError`, `InvalidTokens` of
+   one file, `Stopped`) with every transition named. 100 Scala-generated
+   tests `rev5a_inc_*` over the eight tools; `fuzz-syntax.py
+   --lexer-includes` (two includes, nested, in modules) with a planted
+   defect.
+2. *`1.0` followed by U+0558.* The lexer asked `unicode-ident` and a list of
+   ranges written by hand; Scala asks `Character.isUnicodeIdentifierPart`
+   of one UTF-16 unit. The table is now generated from the pinned Java
+   runtime (`scripts/java-identifier-part.py`, checked in CI), and
+   `fuzz-syntax.py --code-points` runs every character of the Basic
+   Multilingual Plane and one in 257 of the others.
+3. *`0<>/dev/null`.* Fixed with a constructor; see the known differences
+   above. Verified on Linux x86-64 only until CI has run on macOS.
+4. *Memory per diagnostic.* Each diagnostic was rendered when it was
+   emitted, with its source line, into one string: 20,000 errors on one
+   line of 20,000 characters took 1.18 GB. Diagnostics are now kept as
+   they are (a span, no text) and rendered one at a time into standard
+   error: 15 MB and 0.9 s on that input (native image: 75 MB, 2.5 s),
+   byte-identical. They are still held until the tool ends, because a later
+   error can replace them. Input is read through `fpp_fs::reference`, which
+   stops at the largest text the reference can hold; the bound was measured
+   on the native image (2,147,483,639 bytes accepted, one more refused).
+   FIFOs and standard input are read as before.
+5. *Out of memory with `RUST_BACKTRACE`; thread of the language server.* See
+   "Deep nesting". The message is two lines, not one.
+6. *A commit after `(` was not observable.* No source of the production
+   coverage held an error inside parentheses inside a subscript.
+   `tests/corpus/syntax-productions/review5-parens.fpp` does, the self-test
+   plants that commit, and `conformance/unobservable-commits.txt` states the
+   rule for its list.
+7. *Speed floors* came from runs against the 4.0.0a2 wheel. Those of Linux
+   are now set from native-image medians (`conformance/speed-floors.txt`);
+   macOS has three such runs and keeps its floors until there are five.
 
 ### Analysis (unit B)
 
@@ -1693,13 +1748,20 @@ largest depth accepted):
   and `fpp-diagram` included), whether the heap or a segment of the stack
   was refused: the message of the Rust runtime on standard error,
   `memory allocation of N bytes failed` and a `note:` line about
-  backtraces, and status 1 (where `RUST_BACKTRACE` is set, the runtime adds
-  a `stack backtrace:` line). (They used to abort with status 134, to report
+  backtraces, and status 1. Where `RUST_BACKTRACE` is set, the runtime
+  would follow the first line by a stack trace, for which it maps the debug
+  information of the program; the tools therefore start themselves again
+  without the variable before they do anything else
+  (`fpp_core::stack::restart_without_backtrace`), and the output is the same
+  two lines. (They used to abort with status 134, to report
   an assertion of the stack library as an internal error, or to panic with
   status 101, depending on the tool and the limit.) The message cannot be
-  ours without `unsafe`: the runtime writes it before it aborts, and
-  replacing it needs an allocator or a hook that only `unsafe` code or a
-  nightly compiler can install. The tests `out_of_memory` of `fpp` and
+  ours, nor one line, without `unsafe`: the runtime writes both lines before
+  it aborts, and replacing them needs an allocator or a hook that only
+  `unsafe` code or a nightly compiler can install. The language server
+  starts its threads with `Builder::spawn` and reports a refused thread as
+  `fpp_lsp_server: out of memory`, status 1 (it used to panic, status 101).
+  The tests `out_of_memory` of `fpp` and
   `fpp_format` run the tools on 3,000 nested modules and module templates
   with 60, 100 and 150 MB. The
   reference does not run at all under such a limit: the native image fails

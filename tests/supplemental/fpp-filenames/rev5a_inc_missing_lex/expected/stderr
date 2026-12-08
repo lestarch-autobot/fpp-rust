@@ -1,0 +1,5 @@
+fpp-filenames
+[ local path prefix ]/missing_then_lex2.fpp:1.9
+include "nonexistent.fpp"
+        ^
+error: cannot open file [ local path prefix ]/nonexistent.fpp

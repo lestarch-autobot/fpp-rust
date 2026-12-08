@@ -6,6 +6,8 @@
 //! output match the reference tools byte for byte. See `ARCHITECTURE.md` at
 //! the root of the repository.
 
+#![forbid(unsafe_code)]
+
 pub mod implementation;
 #[cfg(all(feature = "multicall", unix))]
 mod multicall;
@@ -52,6 +54,13 @@ pub fn fpp_main() -> ! {
 fn main(name: &'static str) -> ! {
     std::process::exit(status_of(name, move || {
         native_encoding::install();
+        // The new process cannot see that standard input was closed: the
+        // runtime of this one has opened the null device in its place
+        fpp_core::stack::restart_without_backtrace(|command| {
+            if tool::stdin_was_closed() {
+                command.env(tool::LAUNCHER_STDIN_CLOSED, "1");
+            }
+        });
         // after the panic hook of `status_of`, which it wraps
         fpp_core::stack::exit_when_out_of_memory();
         run(name, &arguments())

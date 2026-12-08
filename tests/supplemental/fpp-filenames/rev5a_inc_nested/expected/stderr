@@ -1,0 +1,14 @@
+fpp-filenames
+[ local path prefix ]/x_2_g.fpp:1.1
+~ ~
+^
+  included at [ local path prefix ]/nest_inner.fpp:1.9
+  included at [ local path prefix ]/nest_outer.fpp:2.11
+error: invalid token: unicode value 126, hex 0x7e
+fpp-filenames
+[ local path prefix ]/x_2_g.fpp:1.3
+~ ~
+  ^
+  included at [ local path prefix ]/nest_inner.fpp:1.9
+  included at [ local path prefix ]/nest_outer.fpp:2.11
+error: invalid token: unicode value 126, hex 0x7e

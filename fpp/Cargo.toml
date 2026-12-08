@@ -36,7 +36,8 @@ fpp_xml_fpp_writer = { path = "../fpp_xml_fpp_writer", version = "=0.0.0" }
 fpp_parser = { path = "../fpp_parser", version = "=0.0.0" }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+ctor = "0.2"
+rustix = { version = "1", default-features = false, features = ["std", "fs", "stdio"] }
 
 [target.'cfg(unix)'.dev-dependencies]
 nix = { version = "0.29", default-features = false, features = ["user"] }

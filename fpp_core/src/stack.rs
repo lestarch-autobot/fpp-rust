@@ -102,6 +102,7 @@ thread_local! {
 /// that the message of the runtime is the only output and the status is
 /// that of any other error.
 pub fn exit_when_out_of_memory() {
+    restart_without_backtrace(|_| ());
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if !MAPPING_A_SEGMENT.get() {
@@ -113,6 +114,39 @@ pub fn exit_when_out_of_memory() {
     // install it is not reported
     let _ =
         signal_hook::flag::register_conditional_shutdown(signal_hook::consts::SIGABRT, 1, always);
+}
+
+/// The variable that makes the Rust runtime print a stack trace
+const BACKTRACE: &str = "RUST_BACKTRACE";
+
+/// Replace this process by the same program without `RUST_BACKTRACE`, if it
+/// is set; `prepare` may add to the environment of the new process.
+///
+/// With that variable the runtime follows `memory allocation of N bytes
+/// failed` by a stack trace, for which it maps the debug information of the
+/// program: lines and memory that a process out of memory should not need.
+/// Safe code can neither remove the variable from this process nor tell the
+/// runtime to ignore it, so the process starts again without it. The tools
+/// report their own panics without a trace, so nothing else is lost. Where
+/// the program cannot be started again, it goes on as it is.
+pub fn restart_without_backtrace(prepare: impl FnOnce(&mut std::process::Command)) {
+    #[cfg(unix)]
+    if std::env::var_os(BACKTRACE).is_some()
+        && let Ok(program) = std::env::current_exe()
+    {
+        use std::os::unix::process::CommandExt;
+        let mut arguments = std::env::args_os();
+        let mut command = std::process::Command::new(program);
+        if let Some(name) = arguments.next() {
+            command.arg0(name);
+        }
+        command.args(arguments).env_remove(BACKTRACE);
+        prepare(&mut command);
+        // `exec` returns only when it failed
+        let _ = command.exec();
+    }
+    #[cfg(not(unix))]
+    let _ = prepare;
 }
 
 /// Run `work` on a thread with a large stack and return its result, or the

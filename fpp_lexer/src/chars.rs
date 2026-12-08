@@ -1,5 +1,7 @@
 //! Constants and classifier methods for characters
 
+use crate::identifier_part::IDENTIFIER_PART;
+
 /// Line feed
 pub const LF: char = '\u{000A}';
 
@@ -28,63 +30,15 @@ pub fn digit2int(ch: char, base: u32) -> Option<u32> {
 
 /// Whether `c` may be part of a Unicode identifier.
 ///
-/// The test is the one Java's `Character.isUnicodeIdentifierPart` makes for
-/// a single UTF-16 code unit: an identifier-continue character or an
-/// identifier-ignorable character of the Basic Multilingual Plane. A
-/// character outside that plane is two surrogate code units, neither of which
-/// is part of an identifier.
+/// The test is the one of the reference (`Chars.isIdentifierPart`), Java's
+/// `Character.isUnicodeIdentifierPart` of a single UTF-16 code unit, with the
+/// Unicode version of the pinned Java runtime. A character outside the Basic
+/// Multilingual Plane is two surrogate code units, neither of which is part
+/// of an identifier.
 pub fn is_identifier_part(c: char) -> bool {
-    c <= '\u{FFFF}'
-        && (unicode_ident::is_xid_continue(c)
-            || is_identifier_continue_only(c)
-            || is_identifier_ignorable(c))
-}
-
-/// Whether `c` is a character that Java takes as part of an identifier and
-/// that `XID_Continue` leaves out: the characters of `ID_Continue` that
-/// normalization removes from `XID_Continue`, and the one letter that is
-/// pattern syntax
-fn is_identifier_continue_only(c: char) -> bool {
-    matches!(
-        c,
-        '\u{037A}'
-            | '\u{2E2F}'
-            | '\u{309B}'..='\u{309C}'
-            | '\u{FC5E}'..='\u{FC63}'
-            | '\u{FDFA}'..='\u{FDFB}'
-            | '\u{FE70}'
-            | '\u{FE72}'
-            | '\u{FE74}'
-            | '\u{FE76}'
-            | '\u{FE78}'
-            | '\u{FE7A}'
-            | '\u{FE7C}'
-            | '\u{FE7E}'
-    )
-}
-
-/// Whether `c` is ignorable in an identifier: a control character that is not
-/// whitespace, or a format character of the Basic Multilingual Plane
-fn is_identifier_ignorable(c: char) -> bool {
-    matches!(
-        c,
-        '\u{0000}'..='\u{0008}'
-            | '\u{000E}'..='\u{001B}'
-            | '\u{007F}'..='\u{009F}'
-            // Format characters
-            | '\u{00AD}'
-            | '\u{0600}'..='\u{0605}'
-            | '\u{061C}'
-            | '\u{06DD}'
-            | '\u{070F}'
-            | '\u{0890}'..='\u{0891}'
-            | '\u{08E2}'
-            | '\u{180E}'
-            | '\u{200B}'..='\u{200F}'
-            | '\u{202A}'..='\u{202E}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{206F}'
-            | '\u{FEFF}'
-            | '\u{FFF9}'..='\u{FFFB}'
-    )
+    let Ok(unit) = u16::try_from(u32::from(c)) else {
+        return false;
+    };
+    let after = IDENTIFIER_PART.partition_point(|(first, _)| *first <= unit);
+    after > 0 && unit <= IDENTIFIER_PART[after - 1].1
 }

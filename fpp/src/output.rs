@@ -23,6 +23,23 @@ fn write_ignoring_errors(mut stream: impl Write, text: &str) {
     let _ = stream.flush();
 }
 
+/// Standard error, for text that is written in parts: each part is whole
+/// characters, and is written when it is given.
+pub fn stderr() -> Stderr {
+    Stderr(std::io::stderr().lock(), Encoder::default())
+}
+
+/// See [`stderr`]
+pub struct Stderr(std::io::StderrLock<'static>, Encoder);
+
+impl Stderr {
+    /// Write `text`, ignoring a write error.
+    pub fn write(&mut self, text: &str) {
+        let _ = self.0.write_all(&self.1.encode(text.as_bytes()));
+        let _ = self.0.flush();
+    }
+}
+
 /// Standard output, for UTF-8 text that is written in blocks.
 pub fn stdout() -> impl Write {
     Encoded(std::io::stdout().lock(), Encoder::default())

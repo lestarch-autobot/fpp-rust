@@ -3,16 +3,23 @@
 #
 #   platform  per-process-floor  x20-floor  # medians the floors come from
 #
-# Each floor is half the median that the Conformance job of that platform
-# measured, so the margin for a slow or noisy runner is a factor of 2, and a
-# tool three times slower (a third of the median) fails. x20 is the lexer and
-# the parser; per process is dominated by process start-up.
+# The x20 floor is 0.65 of the median that the Conformance job of that
+# platform measured against the native image of the pinned commit
+# (`reference native build:` in its log), so a lexer and parser that became
+# 1.54 times slower (1 / 0.65) fails. The per-process floor is 0.6 of its
+# median, so a start-up 1.67 times slower fails: that workload is dominated
+# by process start-up and one run in six measured two thirds of the median
+# (1.9x on linux-x86_64, 2.0x on linux-aarch64), which 0.65 would fail.
 #
-# The medians are those of the nine CI runs on `main` from 3f3bd735 to
-# 04787ed3, which measured against the fprime-fpp 4.0.0a2 wheel. The jobs now
-# measure against the native image of the pinned commit and print its name;
-# set the floors again from their medians when the list of runs is long
-# enough (the log line of each workload is `<workload> <ms> <ms> <N>x`).
-linux-x86_64   1.4  3.3   # per file 2.8x, x20 6.7x
-linux-aarch64  1.3  4.1   # per file 2.6x, x20 8.3x
-darwin-arm64   1.3  4.2   # per file 2.7x, x20 8.5x
+# The medians are those of the CI runs from dd70d69f to cab8f635 that
+# measured against the native image: five on linux-x86_64 (per file 1.9 2.9
+# 3.0 3.0 3.0; x20 6.9 7.1 7.2 7.5 7.7), six on linux-aarch64 (per file 2.0
+# 2.7 2.7 2.7 2.7 2.9; x20 8.9 9.1 9.1 9.2 9.2 9.4). darwin-arm64 has three
+# such runs (per file 2.2 2.4 2.8; x20 7.2 7.7 8.9), too few for a median:
+# its floors are still half the medians of the nine runs from 3f3bd735 to
+# 04787ed3 against the fprime-fpp 4.0.0a2 wheel, and are set from five
+# native runs when there are five (the log line of each workload is
+# `<workload> <ms> <ms> <N>x`).
+linux-x86_64   1.8  4.7   # native medians: per file 3.0x, x20 7.2x
+linux-aarch64  1.6  5.9   # native medians: per file 2.7x, x20 9.15x
+darwin-arm64   1.3  4.2   # wheel medians: per file 2.7x, x20 8.5x

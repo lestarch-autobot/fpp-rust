@@ -485,13 +485,34 @@ fn end_of_input_character_in_annotation_and_string() {
     );
 }
 
-/// The characters Java takes as part of an identifier that are not in
-/// `XID_Continue`
+/// Characters on which Java and `XID_Continue` of a later Unicode version
+/// disagree
 #[test]
-fn identifier_part_outside_xid_continue() {
-    for ch in ['\u{37a}', '\u{2e2f}', '\u{309b}', '\u{fe7e}'] {
+fn identifier_part_is_the_one_of_java() {
+    for ch in [
+        '\u{37a}', '\u{2e2f}', '\u{309b}', '\u{fe7e}', '\u{0}', '\u{ad}',
+    ] {
         assert!(crate::chars::is_identifier_part(ch), "{ch:?}");
     }
+    for ch in ['\u{558}', '\u{1acf}', '\u{a7ce}', '\t', ' ', '\u{10000}'] {
+        assert!(!crate::chars::is_identifier_part(ch), "{ch:?}");
+    }
+}
+
+/// No letter may follow a number; a character that Java does not take as
+/// part of an identifier is an invalid token of its own
+#[test]
+fn number_followed_by_a_character_that_is_no_identifier_part() {
+    let errors = |text: &str| -> Vec<String> {
+        let mut lexer = crate::Lexer::new(text);
+        lexer.by_ref().for_each(drop);
+        lexer
+            .errors()
+            .map(|crate::LexerError::InvalidToken { msg, .. }| msg.clone())
+            .collect()
+    };
+    assert_eq!(errors("1.0a"), ["Invalid literal number"]);
+    assert_eq!(errors("1.0\u{558}"), ["unicode value 1368, hex 0x558"]);
 }
 
 #[test]

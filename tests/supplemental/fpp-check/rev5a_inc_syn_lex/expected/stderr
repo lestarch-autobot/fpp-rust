@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/syn1.fpp:1.10
+constant = 1
+         ^
+  included at [ local path prefix ]/syn_then_lex2.fpp:1.9
+error: identifier expected

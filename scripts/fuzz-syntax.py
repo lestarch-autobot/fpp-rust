@@ -2,7 +2,7 @@
 """Compare the syntax errors of fpp-rust with the ones of the reference
 (Scala) implementation on mutated FPP sources.
 
-usage: scripts/fuzz-syntax.py [--seed S] [--count N] [--deletions | --truncations | --changes | --lexer-errors] [-j N] [-v] [--productions] [<file or directory> ...]
+usage: scripts/fuzz-syntax.py [--seed S] [--count N] [--deletions | --truncations | --changes | --lexer-errors | --lexer-includes | --code-points] [-j N] [-v] [--productions] [<file or directory> ...]
 
 Each mutant is a source file of the corpus with one token deleted, replaced,
 duplicated or inserted, or with the file cut off at a token. The mutants are
@@ -27,6 +27,20 @@ sequence of up to three of the pieces of text that the lexer treats apart
 continuation), and --count longer sequences chosen by the seed. The lexer of
 the reference stops at some errors when it has read no token yet, so which
 errors it reports depends on the pieces before them.
+
+With --lexer-includes each input includes two files, and the tool is
+fpp-check: every pair of the pieces and of a few longer texts (two errors of
+the lexer, an error of the parser, a definition), included one after the
+other, the first inside a module, and the first through a third file. The
+reference stops at the first file that fails, so no error of the second file
+is reported after one of the first. The included files are *.fppi, which
+scripts/differential-syntax.py does not run on.
+
+With --code-points the inputs hold every character of the Basic Multilingual
+Plane, and one in 257 of the others, after a floating-point, an integer and
+a hexadecimal number, inside an identifier and in place of one: the
+character classes of the Java runtime, which the lexer of the reference asks
+for the parts of an identifier (fpp_lexer/src/identifier_part.rs).
 
 scripts/production-coverage.py checks that these three sets of mutants of
 the sources named in scripts/syntax-productions.txt (--productions) exercise
@@ -147,6 +161,42 @@ def lexer_errors(rng, count):
         yield "".join(rng.choices(PIECES + MORE_PIECES, k=rng.randint(4, 8)))
 
 
+# The texts of an included file: the pieces, two errors of the lexer, an
+# error of the parser, and a definition
+INCLUDED = PIECES + ["~ ~", "a <", "<\n~", "constant = 1", "constant a = 1", ""]
+
+
+def lexer_includes(out):
+    """Write the included files to `out` and return the inputs: each pair
+    of them included in three ways"""
+    for i, text in enumerate(INCLUDED):
+        (out / f"{i:02}.fppi").write_text(text, newline="")
+        (out / f"{i:02}-nested.fppi").write_text(f'include "{i:02}.fppi"\n', newline="")
+    for first, second in itertools.product(range(len(INCLUDED)), repeat=2):
+        a, b = f'include "{first:02}.fppi"', f'include "{second:02}.fppi"'
+        yield f"{a}\n{b}\n"
+        yield f"module M {{\n  {a}\n}}\n{b}\n"
+        yield f'include "{first:02}-nested.fppi"\n{b}\n'
+
+
+def code_points():
+    """One input for every 256 characters of the Basic Multilingual Plane
+    (but the surrogates), and for one in 257 of the other planes"""
+    def lines(points):
+        return "".join(
+            f"constant a = 1.0{c}\nconstant a = 1{c}\nconstant a = 0x1{c}\n"
+            f"constant a{c} = 1\nconstant {c} = 1\n"
+            for c in map(chr, points)
+        )
+
+    for block in range(0, 0x10000, 0x100):
+        if not 0xD800 <= block < 0xE000:
+            yield lines(range(block, block + 0x100))
+    others = list(range(0x10000, 0x110000, 257))
+    for i in range(0, len(others), 0x100):
+        yield lines(others[i : i + 0x100])
+
+
 def corpus_mutants(texts):
     """The inputs of --deletions, --truncations and --changes (seed 0), and
     the texts themselves."""
@@ -165,6 +215,8 @@ def main():
     parser.add_argument("--truncations", action="store_true")
     parser.add_argument("--changes", action="store_true")
     parser.add_argument("--lexer-errors", action="store_true")
+    parser.add_argument("--lexer-includes", action="store_true")
+    parser.add_argument("--code-points", action="store_true")
     parser.add_argument("-j", type=int)
     parser.add_argument("-v", action="store_true")
     parser.add_argument(
@@ -185,7 +237,7 @@ def main():
         files.extend(sorted(path.rglob("*.fpp")) if path.is_dir() else [path])
     texts = [file.read_text(errors="replace") for file in files]
     texts = [text for text in texts if text.strip()]
-    if not texts and not args.lexer_errors:
+    if not texts and not (args.lexer_errors or args.lexer_includes or args.code_points):
         sys.exit("no FPP source in the corpus")
     pool = token_pool(texts)
 
@@ -194,7 +246,11 @@ def main():
     OUT.mkdir(parents=True)
     if args.deletions or args.truncations or args.changes:
         texts = unannotated(texts)
-    if args.lexer_errors:
+    if args.code_points:
+        mutants = code_points()
+    elif args.lexer_includes:
+        mutants = lexer_includes(OUT)
+    elif args.lexer_errors:
         mutants = lexer_errors(rng, args.count)
     elif args.deletions:
         mutants = deletions(texts)
@@ -205,7 +261,7 @@ def main():
     else:
         mutants = (mutate(rng, rng.choice(texts), pool) for _ in range(args.count))
     for i, mutant in enumerate(dict.fromkeys(mutants)):
-        (OUT / f"{args.seed}-{i:05}.fpp").write_text(mutant, newline="")
+        (OUT / f"{args.seed}-{i:05}.fpp").write_text(mutant, encoding="utf-8", newline="")
 
     command = [sys.executable, str(ROOT / "scripts" / "differential-syntax.py")]
     if args.j:
@@ -214,7 +270,7 @@ def main():
         command.append("-v")
     if args.allow_reference_crashes:
         command.append("--allow-reference-crashes")
-    command += ["fpp-syntax", "--", str(OUT)]
+    command += ["fpp-check" if args.lexer_includes else "fpp-syntax", "--", str(OUT)]
     sys.exit(subprocess.run(command, check=False).returncode)
 
 
