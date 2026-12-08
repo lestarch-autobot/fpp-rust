@@ -10,10 +10,14 @@ tests start with `supplemental/`.
                       but the frames (scripts/supplemental.py:
                       matches_jvm_trace); they are neither passes nor known
                       failures, and must keep meeting that rule
+                      (a test listed on the base branch may not be deleted)
   renamed-tests.txt   `old-id new-id` per line: a test that passes on the base
                       branch under the old id is required to pass under the new
                       one (the only way to rename a passing test). The new test
                       must be the old one, file for file (`check_renames`)
+
+A test that passes or is a deviation on the base branch keeps its inputs:
+with other inputs it is another test (`changed_tests`).
 
 A pull request that adds passing tests changes neither file, so such pull
 requests do not conflict. The tests that a tool doing nothing passes
@@ -162,6 +166,34 @@ def check_renames(git_ref, base_tests):
         sys.exit(f"error: {RENAMES.relative_to(ROOT)}: a rename must move a test unchanged:\n  "
                  + "\n  ".join(problems))
     return dict(applying)
+
+
+def changed_tests(git_ref):
+    """(inputs, expected): the supplemental tests of the commit `git_ref` that
+    still exist and differ from it in the work tree, by what differs: a file
+    of the test itself (its arguments, its standard input, an input file), or
+    a file of `expected/` only. A test whose inputs changed is another test
+    under the same id: that is how a test is deleted without deleting it."""
+    def paths(*arguments):
+        listed = subprocess.run(["git", "-C", str(ROOT), *arguments, "--", SUPPLEMENTAL_TESTS],
+                                capture_output=True, check=False)
+        if listed.returncode != 0:
+            sys.exit(f"error: cannot compare the tests with {git_ref}: "
+                     f"{os.fsdecode(listed.stderr).strip()}")
+        return [os.fsdecode(path) for path in filter(None, listed.stdout.split(b"\0"))]
+
+    base = paths("ls-tree", "-r", "-z", "--name-only", git_ref)
+    base_tests = {"/".join(path.removeprefix(SUPPLEMENTAL_TESTS).split("/")[:2]) for path in base}
+    # Tracked files that differ from the commit, and files that git does not track
+    differing = (paths("diff", "--no-renames", "--name-only", "-z", git_ref)
+                 + paths("ls-files", "--others", "-z"))
+    inputs, expected = set(), set()
+    for path in differing:
+        parts = path.removeprefix(SUPPLEMENTAL_TESTS).split("/")
+        test = "/".join(parts[:2])
+        if len(parts) > 2 and test in base_tests and (ROOT / SUPPLEMENTAL_TESTS / test).is_dir():
+            (expected if parts[2] == "expected" else inputs).add(SUPPLEMENTAL + test)
+    return inputs, expected - inputs
 
 
 def test_path(test):

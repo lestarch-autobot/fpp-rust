@@ -26,6 +26,7 @@ Usage:
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -39,6 +40,7 @@ REFERENCE_BIN = ROOT / "target" / "reference" / "bin"
 
 
 NEW_KNOWN_FAILURES = ratchet.ROOT / "target" / "conformance" / "new-known-failures.txt"
+CHANGED_EXPECTED = ratchet.ROOT / "target" / "conformance" / "changed-expected.txt"
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -150,15 +152,33 @@ def check(results, deviations, stale, known_vacuous, args):
     base = args.base or ratchet.default_base()
     required = ratchet.must_pass_at(base) if base else None
     if required is None:
-        print(f"No base commit with a list of known failures ({base or 'no origin/main'}): "
-              "deleted tests and passes that became vacuous are not detected.")
+        unchecked = (f"No base commit with a list of known failures ({base or 'no origin/main'}): "
+                     "deleted tests, changed tests and passes that became vacuous are not detected")
+        if os.environ.get("GITHUB_ACTIONS"):
+            # In CI the base is known: without it the rules below are off
+            problems.append(f"{unchecked}. CI must name a usable base (--base)")
+        else:
+            print(unchecked + ".")
     else:
         required = selected(required, args.tool)
+        base_deviations = selected(ratchet.deviations_at(base), args.tool)
+        changed_inputs, changed_expected = ratchet.changed_tests(base)
+        report(f"tests that pass or are JVM stack-trace deviations at {base} have other "
+               "inputs or arguments now: that is another test, add it under a new id and "
+               "keep this one", (required | base_deviations) & changed_inputs)
+        changed_expected = sorted(selected(changed_expected, args.tool))
+        CHANGED_EXPECTED.parent.mkdir(parents=True, exist_ok=True)
+        CHANGED_EXPECTED.write_text("".join(test + "\n" for test in changed_expected))
+        if changed_expected:
+            # Allowed (the pin moves, a known failure is corrected), but never
+            # silent; the Differential check regenerates them from the reference.
+            print(f"{len(changed_expected)} tests have another expected output than at {base}:\n  "
+                  + "\n  ".join(changed_expected))
         report(f"tests that pass at {base} were deleted or made known failures",
                required - (results.keys() - failing) - stale)
         report(f"tests that are JVM stack-trace deviations at {base} were deleted or made "
                "known failures",
-               selected(ratchet.deviations_at(base), args.tool) - (results.keys() - failing))
+               base_deviations - (results.keys() - failing))
         added = sorted(known - ratchet.known_failures_at(base))
         NEW_KNOWN_FAILURES.parent.mkdir(parents=True, exist_ok=True)
         NEW_KNOWN_FAILURES.write_text("".join(test + "\n" for test in added))

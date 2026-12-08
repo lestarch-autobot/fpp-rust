@@ -48,6 +48,18 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | `renamed-tests.txt` | `old-id new-id` of every renamed test | the new id must pass where the base branch required the old one, and the new test must be the old one, file for file |
 | `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list); a PR may not delete a test that is listed on the base branch nor make it a known failure: it must still exist, listed or passing |
 
+- A test that passes or is a deviation on the base branch **keeps its
+  inputs and arguments**: with others it is another test under the same id,
+  which deletes the old one. Add the new test under a new id. Its
+  `expected/` may change (a moved pin); the run prints such tests, the
+  Conformance job shows them in its summary, and the Differential check
+  regenerates every `expected/` from the reference.
+- In CI (`GITHUB_ACTIONS` set) a base commit that cannot be used is a
+  failure, not a notice: without it these rules are off. `main` requires
+  the Conformance and Differential checks, for administrators too. There is
+  no `CODEOWNERS` file: the branch requires no review, and every pull
+  request is opened and merged by the same account, so it would have no
+  effect.
 - **A PR that adds passing tests edits no file in `conformance/`**, so such
   PRs do not conflict with each other. (The earlier list of passing tests
   conflicted on every merge: GitHub does not apply `merge=union`.)
@@ -263,13 +275,11 @@ with `SHELLCHECK_OPTS='-S warning' actionlint` before pushing.
   cite the Scala site; add the site to
   [docs/SCALA-COLLECTIONS.md](docs/SCALA-COLLECTIONS.md), which lists them all.
 - Small focused modules, doc comments on public items, no dead code, no
-  `unsafe`, tests next to the code (`#[cfg(test)]`). There are two exceptions
-  to "no `unsafe`". `fpp_python` (`noderef.rs`, `ir_core.rs`): a Python object
+  `unsafe`, tests next to the code (`#[cfg(test)]`). The one exception to "no
+  `unsafe`" is `fpp_python` (`noderef.rs`, `ir_core.rs`): a Python object
   holds a pointer into the immutable AST that it keeps alive, which PyO3
-  cannot express as a borrow. `fpp_core/src/interface.rs` (`with`, one use):
-  the compiler context of the running tool is reached through a scoped
-  thread-local, which cannot hold a reference with a lifetime. Each use has a
-  `SAFETY` comment; do not add `unsafe` anywhere else.
+  cannot express as a borrow. Each use there has a `SAFETY` comment; do not
+  add `unsafe` anywhere else.
 - Stay inside the files of your unit (ownership map in ARCHITECTURE.md). A
   change to a shared file goes in a small PR of its own.
 - Synchronize with fpp-tools by merging (`scripts/sync-fpp-tools.sh`), and land

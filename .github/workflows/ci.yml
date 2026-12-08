@@ -150,6 +150,13 @@ jobs:
               cat target/conformance/new-known-failures.txt
               echo '```'
             fi
+            if test -s target/conformance/changed-expected.txt
+            then
+              echo "### Tests whose expected output this change edits: $(wc -l < target/conformance/changed-expected.txt)"
+              echo '```'
+              cat target/conformance/changed-expected.txt
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
       # Two guards (docs/PERFORMANCE.md has the measured numbers; the log has
       # those of this platform). Against the reference: per process a coarse
