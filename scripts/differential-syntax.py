@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from supplemental import jvm_trace_message, reported_exception  # noqa: E402
+from supplemental import JVM_TRACE, jvm_trace_message  # noqa: E402
 
 
 def run(binary, options, file):
@@ -87,7 +87,7 @@ def main():
         message = jvm_trace_message(trace)
         if message is None:
             return False
-        reported = rust_stderr in reported_exception(b"fpp-syntax", [], message)
+        reported = rust_stderr == JVM_TRACE + message + b"\n"
         return (status, stdout) == (rust_status, rust_stdout) and reported
 
     differing = crashes = 0
