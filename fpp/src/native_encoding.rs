@@ -26,8 +26,19 @@
 //! are compared in such locales by `scripts/differential-locales.py`). With
 //! any other name the runtime starts with UTF-8.
 //!
-//! This module follows the runtime on Linux, where the expected output of
-//! the tests is generated, on every platform.
+//! That is the runtime on Linux, where the expected output of the tests is
+//! generated. On macOS the runtime differs in two things
+//! (`scripts/differential-locales.py --system` compares the tools there in
+//! the locales `C`, none, `en_US.UTF-8` and `en_US.ISO8859-1`):
+//!
+//! - arguments and file names are UTF-8 in every locale, so no file name is
+//!   refused; only the standard streams have the character set of the
+//!   locale;
+//! - where no variable names a locale, the standard streams are UTF-8.
+//!
+//! The C library of macOS writes `ISO8859-N` for `ISO-8859-N`; its other
+//! names that differ from those of the GNU C library are not recorded, and
+//! the tools write UTF-8 in such a locale.
 //!
 //! Provenance: written from the documented behaviour of the Java runtime
 //! (the system properties above, `java.lang.String`, `java.nio.file.Path`)
@@ -53,9 +64,10 @@ enum Native {
     Other(Box<NativeCharset>),
 }
 
-/// The character set of the locale. The locale is asked for once, and only
-/// when there is something outside US-ASCII to handle.
-fn native() -> &'static Native {
+/// The character set in which the runtime writes to the standard streams.
+/// The locale is asked for once, and only when there is something outside
+/// US-ASCII to handle.
+fn streams() -> &'static Native {
     static NATIVE: OnceLock<Native> = OnceLock::new();
     NATIVE.get_or_init(|| {
         if !cfg!(unix) {
@@ -63,17 +75,42 @@ fn native() -> &'static Native {
         }
         let variable = |name| std::env::var_os(name).filter(|value| !value.is_empty());
         // the first that is set names the locale of characters
-        match ["LC_ALL", "LC_CTYPE", "LANG"]
+        let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
             .into_iter()
-            .find_map(variable)
-        {
-            None => Native::Ascii,
-            Some(name) if name == "C" || name == "POSIX" => Native::Ascii,
-            // the C library knows whether the locale is installed and which
-            // character set it has
-            Some(name) => of_codeset(&character_map(&name)),
-        }
+            .find_map(variable);
+        of_locale(locale.as_deref(), cfg!(target_os = "macos"), character_map)
     })
+}
+
+/// The character set of the standard streams in the locale named `locale`
+/// (`None`: no variable names one), on macOS or not. `character_map` asks
+/// the C library for the character set of a locale that is not `C`.
+fn of_locale(
+    locale: Option<&OsStr>,
+    macos: bool,
+    character_map: impl FnOnce(&OsStr) -> String,
+) -> Native {
+    match locale {
+        // the runtime on macOS takes the locale from the settings of the
+        // user then, and with it UTF-8
+        None if macos => Native::Utf8,
+        None => Native::Ascii,
+        Some(name) if name == "C" || name == "POSIX" => Native::Ascii,
+        // the C library knows whether the locale is installed and which
+        // character set it has
+        Some(name) => of_codeset(&character_map(name)),
+    }
+}
+
+/// The character set in which the runtime decodes the arguments of the
+/// process and encodes and decodes file names: that of the standard
+/// streams, but on macOS UTF-8 in every locale.
+fn paths() -> &'static Native {
+    if cfg!(target_os = "macos") {
+        &Native::Utf8
+    } else {
+        streams()
+    }
 }
 
 /// The utility of the C library that prints facts about the locale, by its
@@ -250,6 +287,11 @@ fn of_codeset(codeset: &str) -> Native {
     if is_ascii_name(codeset) {
         return Native::Ascii;
     }
+    // the C library of macOS writes ISO8859-1 for ISO-8859-1
+    let codeset = match codeset.strip_prefix("ISO8859-") {
+        Some(part) => format!("ISO-8859-{part}"),
+        None => codeset.to_string(),
+    };
     let mut known = CODESETS.lines().filter_map(|line| line.split_once(' '));
     known
         .find(|(name, _)| *name == codeset)
@@ -268,7 +310,7 @@ fn decode(bytes: &[u8]) -> String {
     if bytes.is_ascii() {
         return String::from_utf8_lossy(bytes).into_owned();
     }
-    match native() {
+    match paths() {
         Native::Utf8 => String::from_utf8_lossy(bytes).into_owned(),
         Native::Ascii => decode_ascii(bytes),
         Native::Other(charset) => charset.decode(bytes),
@@ -292,7 +334,7 @@ fn encode_file_name(name: &str) -> Option<Vec<u8>> {
     if name.is_ascii() {
         return Some(name.into());
     }
-    match native() {
+    match paths() {
         Native::Utf8 => Some(name.into()),
         Native::Ascii => None,
         Native::Other(charset) => charset.encode(name),
@@ -304,13 +346,24 @@ pub fn is_file_name(name: &str) -> bool {
     encode_file_name(name).is_some()
 }
 
-/// The bytes that the Java runtime writes for `text`: `?` for a character
-/// that the character set of the locale does not have.
+/// The bytes that the Java runtime writes to a standard stream for
+/// `text`: `?` for a character that the character set of the locale does
+/// not have.
 fn encode_lossy(text: &str) -> Vec<u8> {
+    encode_lossy_in(streams(), text)
+}
+
+/// The bytes of the file name `name` for the operating system, `?` for a
+/// character that the Java runtime cannot encode (`java.io.File`).
+fn encode_file_name_lossy(name: &str) -> Vec<u8> {
+    encode_lossy_in(paths(), name)
+}
+
+fn encode_lossy_in(native: &Native, text: &str) -> Vec<u8> {
     if text.is_ascii() {
         return text.into();
     }
-    match native() {
+    match native {
         Native::Utf8 => text.into(),
         Native::Ascii => encode_ascii(text),
         Native::Other(charset) => charset.encode_lossy(text),
@@ -333,7 +386,7 @@ fn encode_ascii(text: &str) -> Vec<u8> {
 pub fn install() {
     fpp_core::set_native_paths(fpp_core::NativePaths {
         encode: encode_file_name,
-        encode_lossy,
+        encode_lossy: encode_file_name_lossy,
         decode,
     });
 }
@@ -406,6 +459,23 @@ mod tests {
         assert_eq!(codeset_of_ctype(&file[..70]), None);
         assert_eq!(codeset_of_ctype(&file[4..]), None);
         assert_eq!(codeset_of_ctype(b""), None);
+    }
+
+    #[test]
+    fn the_streams_of_macos_have_utf8_where_no_locale_is_named() {
+        let asked = |_: &OsStr| -> String { panic!("the C library is not asked") };
+        assert!(matches!(of_locale(None, true, asked), Native::Utf8));
+        assert!(matches!(of_locale(None, false, asked), Native::Ascii));
+        for macos in [true, false] {
+            let c = Some(OsStr::new("C"));
+            assert!(matches!(of_locale(c, macos, asked), Native::Ascii));
+            let latin1 = Some(OsStr::new("en_US.ISO8859-1"));
+            let native = of_locale(latin1, macos, |_| "ISO8859-1".to_string());
+            let Native::Other(charset) = native else {
+                panic!("ISO8859-1 is ISO-8859-1")
+            };
+            assert_eq!(charset.encode_lossy("caf\u{E9} \u{65E5}"), b"caf\xE9 ?");
+        }
     }
 
     #[test]

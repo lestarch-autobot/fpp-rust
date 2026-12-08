@@ -886,7 +886,14 @@ is not a test:
     parser" below);
   - macOS: the job `Locales (macos)` of CI compares the tools with the
     reference in the locales that macOS ships (`C`, none, `en_US.UTF-8`,
-    `en_US.ISO8859-1`; `scripts/differential-locales.py --system`).
+    `en_US.ISO8859-1`; `scripts/differential-locales.py --system`). Its
+    first run showed that the runtime differs there, and the tools follow
+    it: arguments and file names are UTF-8 in every locale (no
+    `InvalidPathException`), only the standard streams have the character
+    set of the locale, and they are UTF-8 where no variable names a
+    locale. Not measured: other locales of macOS. Of the names of its C
+    library that differ from those of the GNU C library only `ISO8859-N`
+    is known; in a locale of another such name the tools write UTF-8.
 - The reference crashes with a JVM stack trace (422 tests, listed in
   `conformance/jvm-stack-traces.txt`, which holds 650 tests of all tools
   and 4 comment lines). By decision of the program the frames
