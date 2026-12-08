@@ -228,6 +228,12 @@ that is 2^30 visits, minutes or all memory. The bindings therefore refuse
 
 A part is a value or a type, counted as a tree, or a byte of an integer
 (arithmetic costs the product of the lengths). The count stops at the bound.
+The methods recurse once per level of nesting, and the thread of the
+interpreter has a stack of 8 MiB or less (`common_type` on structs nested
+4,000 deep ended it with a segmentation fault). A method on a type or value
+of more than 64 parts, and every method that takes a type or value, therefore
+runs on a stack of its own (`with_stack`): 8 KiB per part, at most 512 MiB
+of address space, which is memory only where it is used.
 The other 221 forwarded methods are accessors of the parts of an array
 value, a struct type or an enumeration constant (8), and methods of the
 entities of the model (components, topologies, state machines, ports),

@@ -2155,6 +2155,9 @@ fn emit_union_methods(u: &UnionDecl, reg: &Registry) -> Vec<TokenStream> {
         let expr = m.shape.expr(&vref, &model, &data, reg);
         let ty = m.shape.ty(reg);
         let prelude = &args.prelude;
+        let takes_type_or_value = m.params.iter().any(
+            |param| matches!(&param.kind, ArgKind::Value { arg, .. } if arg.is_type_or_value()),
+        );
         let call_stmt = native_call_stmt(&call, &m.throws, &data);
         // The native call may read the retained compiler context (annotations,
         // `Node::span`), so it runs under `run_ref`. This enters the context only
@@ -2164,10 +2167,14 @@ fn emit_union_methods(u: &UnionDecl, reg: &Registry) -> Vec<TokenStream> {
             // A method of the analysis is not called on a value or type
             // that is too large to visit (`crate::text::within_reach`)
             crate::text::within_reach(&self.#accessor)?;
-            ::fpp_core::run_ref(&#data.ctx, || {
-                #(#prelude)*
-                #call_stmt
-                Ok(#expr)
+            // With stack for the nesting of the receiver, and for that of
+            // any type or value that is passed
+            crate::text::with_stack(#takes_type_or_value, || {
+                ::fpp_core::run_ref(&#data.ctx, || {
+                    #(#prelude)*
+                    #call_stmt
+                    Ok(#expr)
+                })
             })
         };
         // `node() -> Node` on a symbol-like union yields an AST node *id*, so it is

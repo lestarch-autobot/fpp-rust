@@ -153,17 +153,41 @@ def test_short_repr_is_whole():
 # In a process of its own: in this one, the compiler thread of a call that
 # an earlier test interrupted may still run, and starts and ends threads
 NO_THREAD_BEHIND = """
-import os, fpp
+import faulthandler, os, sys, fpp
 source = "".join(f"constant c{i} = {i}\\n" for i in range(300_000))
-threads = lambda: len(os.listdir("/proc/self/task"))
-before = threads()
-for _ in range(3):
+tasks = lambda: sorted(os.listdir("/proc/self/task"))
+
+
+def read(task, name):
+    try:
+        with open(f"/proc/self/task/{task}/{name}") as file:
+            return file.read().strip()
+    except OSError as error:
+        return f"({error})"
+
+
+def describe(task):
+    # Name, state and the system call the thread waits in: a thread of the
+    # compiler has no Python stack
+    state = read(task, "stat").rpartition(")")[2].split()[:1]
+    return f"thread {task}: name {read(task, 'comm')!r}, state {state}, syscall {read(task, 'syscall')}"
+
+
+before = tasks()
+for round in range(3):
     try:
         fpp.analyze(source=source, timeout=0.2)
     except TimeoutError:
+        after = tasks()
+        if after != before:
+            print(f"after call {round}: threads {before} became {after}", file=sys.stderr)
+            for task in after:
+                new = "" if task in before else " (new)"
+                print(describe(task) + new, file=sys.stderr)
+            faulthandler.dump_traceback(all_threads=True)
+            raise SystemExit(1)
         continue
     raise SystemExit("the call was not given up")
-assert threads() == before, (before, threads())
 """
 
 
@@ -312,3 +336,26 @@ def test_arithmetic_on_an_integer_too_long_is_refused():
             refused += 1
     # 2^(2^i) is of 2^i bits: those from 2^20 bits on are refused
     assert 0 < refused < len(values)
+
+
+DEEP_STRUCTS = """
+import fpp
+n = 20_000
+source = "".join(f"struct S{i} {{ x: S{i + 1} }}\\n" for i in range(n)) + f"struct S{n} {{ x: U32 }}\\n"
+types = list(fpp.analyze(source=source).analysis.type_map.values())
+some = types[:4] + types[-4:]
+for this in some:
+    for other in some:
+        try:
+            this.common_type(other), this.is_convertible_to(other)
+            this.default_value, this.serialized_size
+        except ValueError:
+            pass
+"""
+
+
+def test_a_method_on_deeply_nested_structs_has_the_stack_it_needs():
+    """`common_type` recurses once per level: on the stack of the interpreter,
+    structs nested 4,000 deep ended it with a segmentation fault."""
+    done = subprocess.run([sys.executable, "-c", DEEP_STRUCTS], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

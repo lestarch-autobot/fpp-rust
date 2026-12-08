@@ -1260,6 +1260,30 @@ reference suite takes 7 ms, against 0.4 s for the reference.
 
 ### Developer tools (unit F)
 
+Open:
+
+- **A macOS test run that lost its machine, cause unknown.** On head
+  `f596d2b0` of #123, `Build & Test (macos)` lost its runner 47 minutes into
+  the Test step, which takes 5; there is no log. The re-run of the same
+  commit passed in 7 minutes, and eight local runs of `cargo test --workspace`
+  with 3 GiB of memory, no swap and 3 CPUs (Linux) found no hang. Neither
+  clears it: a hang or memory starvation of the supervisor tests on macOS is
+  not excluded. Since then the Test step has a time limit, and a test server
+  that is there for more than 300 s ends the test program with the name of
+  the test (`fpp_lsp_server/tests/support/mod.rs`), so a next time has a log.
+- **A Python call that is interrupted leaves its compiler thread running.**
+  `KeyboardInterrupt` ends the call; the thread (`fpp-compiler`) cannot be
+  stopped and runs to the end of the compilation, then drops its model on a
+  second thread that it joins. Nothing but the input bounds how long that
+  is; only `timeout=` (a child process that is killed) leaves nothing
+  behind. This is what `test_timeout_leaves_no_thread_behind` counted once
+  in CI on Python 3.10 (3 threads after, 2 before): the thread of
+  `test_a_call_can_be_interrupted` before it was still running and ended
+  meanwhile. Reproduced outside the tests: 2 threads after the interrupt, 3
+  for 0.65 s when the compilation ends 3.6 s later, then 1. The test now
+  runs in a process of its own and prints the name, state and system call of
+  every thread when it fails.
+
 - One parser. `fpp_lsp_parser` no longer has a grammar: `fpp_parser` records
   the lossless syntax tree while it parses, with error recovery, when asked
   to (`parse_syntax`); the compiler tools do not ask, and their output, error

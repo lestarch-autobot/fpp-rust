@@ -295,7 +295,10 @@ fn run_off_gil(
                 let _ = sender.send(outcome);
             }
         };
-        let builder = std::thread::Builder::new().stack_size(*stack_bytes);
+        // The name tells the thread apart in a listing of the process
+        let builder = std::thread::Builder::new()
+            .name("fpp-compiler".to_string())
+            .stack_size(*stack_bytes);
         builder.spawn(run).ok()
     });
     let Some(thread) = started else {

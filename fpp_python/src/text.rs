@@ -128,6 +128,7 @@ pub const MAX_PARTS: usize = 1 << 16;
 /// count stops at the bound, so it costs no more than that.
 pub fn within_reach<T: 'static>(this: &T) -> PyResult<()> {
     let this = this as &dyn std::any::Any;
+    DEEPEST.set(0);
     let mut room = MAX_PARTS;
     let within = if let Some(value) = this.downcast_ref::<Value>() {
         value_within(value, &mut room)
@@ -140,11 +141,45 @@ pub fn within_reach<T: 'static>(this: &T) -> PyResult<()> {
     } else {
         true
     };
+    DEEPEST.set(MAX_PARTS - room);
     match within {
         true => Ok(()),
         false => Err(PyValueError::new_err(format!(
             "more than {MAX_PARTS} parts: not computed"
         ))),
+    }
+}
+
+thread_local! {
+    /// The parts of the receiver of the method that is about to be called,
+    /// counted up to the bound: no nesting in it is deeper
+    static DEEPEST: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The parts up to which a method runs on the stack of the caller
+const SHALLOW_PARTS: usize = 64;
+
+/// The stack that a method gets for each part beyond [`SHALLOW_PARTS`]. The
+/// deepest recursion of the analysis (`common_type` on structs) takes a
+/// quarter of it per level.
+const STACK_BYTES_PER_PART: usize = 8 << 10;
+
+/// Calls a method of the analysis after [`within_reach`] has counted what it
+/// is called on, with stack for a recursion as deep as that count, or as
+/// deep as the largest argument that is not refused (`deep_argument`).
+///
+/// The methods of the analysis recurse over a type or value, and the thread
+/// of the interpreter has a stack of 8 MiB or less: `common_type` on structs
+/// nested 4,000 deep ends the interpreter with a segmentation fault. The
+/// stack is address space until it is used.
+pub fn with_stack<T>(deep_argument: bool, call: impl FnOnce() -> T) -> T {
+    let parts = match deep_argument {
+        true => MAX_PARTS,
+        false => DEEPEST.get(),
+    };
+    match parts <= SHALLOW_PARTS {
+        true => call(),
+        false => stacker::grow(parts * STACK_BYTES_PER_PART, call),
     }
 }
 
@@ -208,6 +243,10 @@ pub fn within_reach_as_list<T: 'static>(this: &T) -> PyResult<()> {
 }
 
 fn value_within(value: &Value, room: &mut usize) -> bool {
+    fpp_core::stack::grow(|| value_parts_within(value, room))
+}
+
+fn value_parts_within(value: &Value, room: &mut usize) -> bool {
     if *room == 0 {
         return false;
     }
@@ -245,6 +284,10 @@ fn integer_within(bits: u64, room: &mut usize) -> bool {
 }
 
 fn type_within(ty: &Type, room: &mut usize) -> bool {
+    fpp_core::stack::grow(|| type_parts_within(ty, room))
+}
+
+fn type_parts_within(ty: &Type, room: &mut usize) -> bool {
     if *room == 0 {
         return false;
     }
