@@ -168,9 +168,10 @@ jobs:
       # lexer or a parser three times slower fails.
       - name: Build the native image of the pinned reference
         run: |
-          scripts/fetch-reference.sh
           FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
           export FPP_GRAALVM_JAVA_HOME
+          # The jar is checked with the pinned release of the JDK
+          FPP_REF_JAVA=$FPP_GRAALVM_JAVA_HOME/bin/java scripts/fetch-reference.sh
           scripts/build-reference-native.sh
       - name: Check that lexing and parsing are faster than the reference native build
         run: |

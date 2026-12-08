@@ -1325,7 +1325,8 @@ largest depth accepted):
   and `fpp-diagram` included), whether the heap or a segment of the stack
   was refused: the message of the Rust runtime on standard error,
   `memory allocation of N bytes failed` and a `note:` line about
-  backtraces, and status 1. (They used to abort with status 134, to report
+  backtraces, and status 1 (where `RUST_BACKTRACE` is set, the runtime adds
+  a `stack backtrace:` line). (They used to abort with status 134, to report
   an assertion of the stack library as an internal error, or to panic with
   status 101, depending on the tool and the limit.) The message cannot be
   ours without `unsafe`: the runtime writes it before it aborts, and

@@ -28,6 +28,9 @@ fn running_out_of_memory_is_reported_once_with_status_1() {
         std::fs::write(dir.join(file), nested(open, 3000)).expect("the model is written");
         for limit in LIMITS_KB {
             let output = Command::new("sh")
+                // A backtrace is not part of the message: the runtime adds one
+                // where the variable asks for it (CI sets it)
+                .env_remove("RUST_BACKTRACE")
                 .current_dir(&dir)
                 .arg("-c")
                 .arg(format!("ulimit -v {limit} && exec \"$0\" --check {file}"))
