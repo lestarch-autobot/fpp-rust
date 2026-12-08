@@ -7,6 +7,7 @@ use indexmap::IndexMap;
 use num_bigint::BigInt;
 use num_traits::Zero;
 use numeric::{float_to_int, int_to_double, int_to_float, shift_left, shift_right, truncate_int};
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -162,7 +163,7 @@ impl Value {
     pub fn convert(&self, ty_a: &Arc<Type>) -> Option<Value> {
         // As in the reference, a value that has the type already is not
         // rebuilt; nested aggregates then share what they contain
-        if self.is_aggregate_of_type(&Type::underlying_type(ty_a)) {
+        if self.is_aggregate_of_type(&Type::underlying_type(ty_a), &mut HashSet::new()) {
             return Some(self.clone());
         }
         fpp_core::stack::grow(|| {
@@ -179,15 +180,17 @@ impl Value {
     }
 
     /// Whether this is an anonymous array or struct value of exactly the
-    /// type `ty`
-    fn is_aggregate_of_type(&self, ty: &Type) -> bool {
+    /// type `ty`. `seen` holds the shared values found to have a type: a
+    /// value that is used twice at every level is looked at once, not 2^n
+    /// times.
+    fn is_aggregate_of_type(&self, ty: &Type, seen: &mut HashSet<(usize, usize, usize)>) -> bool {
         match (self, ty) {
             (Value::AnonArray(array), Type::AnonArray(array_type)) => {
                 array.scalar.is_none()
                     && array.repeated_element().is_none()
                     && !array.is_empty()
                     && array_type.size == Some(array.len())
-                    && array.iter().all(|e| e.has_type(&array_type.elt_type))
+                    && array.iter().all(|e| e.has_type(&array_type.elt_type, seen))
             }
             (Value::AnonStruct(anon_struct), Type::AnonStruct(struct_type)) => {
                 anon_struct.members.len() == struct_type.members.len()
@@ -195,7 +198,7 @@ impl Value {
                         .members
                         .iter()
                         .zip(&struct_type.members)
-                        .all(|((name, v), (type_name, t))| name == type_name && v.has_type(t))
+                        .all(|((name, v), (type_name, t))| name == type_name && v.has_type(t, seen))
             }
             _ => false,
         }
@@ -203,13 +206,25 @@ impl Value {
 
     /// Whether this value has exactly the type `ty`, for the values where
     /// that is told without building the type
-    fn has_type(&self, ty: &Type) -> bool {
+    fn has_type(&self, ty: &Type, seen: &mut HashSet<(usize, usize, usize)>) -> bool {
         match (self, ty) {
             (Value::PrimitiveInteger(v), Type::PrimitiveInt(kind)) => v.kind == *kind,
             (Value::Integer(_), Type::Integer) => true,
             (Value::Float(v), Type::Float(kind)) => v.kind == *kind,
             (Value::Boolean(_), Type::Boolean) => true,
-            _ => fpp_core::stack::grow(|| self.is_aggregate_of_type(ty)),
+            _ => {
+                let key = self
+                    .storage_key()
+                    .map(|(storage, def)| (storage, def, std::ptr::from_ref(ty) as usize));
+                if key.is_some_and(|key| seen.contains(&key)) {
+                    return true;
+                }
+                let has_type = fpp_core::stack::grow(|| self.is_aggregate_of_type(ty, seen));
+                if let (true, Some(key)) = (has_type, key) {
+                    seen.insert(key);
+                }
+                has_type
+            }
         }
     }
 

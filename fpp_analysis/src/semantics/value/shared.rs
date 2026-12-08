@@ -9,7 +9,7 @@ impl Value {
     /// What identifies the shared storage of an aggregate value: two values
     /// with the same key are the same value. `None` for a value that shares
     /// nothing.
-    fn storage_key(&self) -> Option<(usize, usize)> {
+    pub(super) fn storage_key(&self) -> Option<(usize, usize)> {
         match self {
             Value::AnonArray(array) => Some((array.storage()?, 0)),
             Value::Array(array) => {
