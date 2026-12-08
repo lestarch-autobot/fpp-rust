@@ -12,7 +12,8 @@ reproduce:
 
 ```sh
 git clone -b devel https://github.com/nasa/fprime ~/fprime
-pip install fprime-fpp==4.0.0a2            # the native-image `fpp` of nasa/fpp
+scripts/fetch-reference.sh                 # the jar of the pinned nasa/fpp commit
+FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh) scripts/build-reference-native.sh
 cargo build --release -p fpp
 scripts/bench-syntax.py --runs 5 ~/fprime  # --markdown prints the table below
 ```
@@ -22,14 +23,16 @@ directories, virtual environments and cookiecutter templates (which are not
 FPP), and checks that both tools accept every file.
 
 Measured on nasa/fprime `devel` at `83221ba82a`: 342 model files, 0.53 MB.
-Linux x86-64, 8 cores (Intel Xeon), reference `fprime-fpp` 4.0.0a2, best of 5
-runs:
+Linux x86-64, 8 cores (Intel Xeon), best of 5 runs. The reference is the native
+image of the pinned commit `55fe3cc` (`fpp v4.0.0a2-9-g55fe3cc69`), built with
+the command line of the release script of nasa/fpp; the script prints which
+build it measured against:
 
 | Workload | Reference native (ms) | fpp-rust (ms) | Speed-up |
 | --- | ---: | ---: | ---: |
-| per file: one process per model file, as a build runs the tool | 1774.1 | 407.4 | 4.4x |
-| all files: one process for all model files | 398.5 | 35.3 | 11.3x |
-| x20: one process, every model file twenty times | 9569.1 | 738.1 | 13.0x |
+| per file: one process per model file, as a build runs the tool | 1887.4 | 450.0 | 4.2x |
+| all files: one process for all model files | 469.0 | 38.8 | 12.1x |
+| x20: one process, every model file twenty times | 12434.7 | 922.4 | 13.5x |
 
 The first row is dominated by process start-up (about 1 ms per process for
 fpp-rust, about 5 ms for the native image); the last row is the lexer and
@@ -46,15 +49,18 @@ fpp-rust was measured between 749 ms and 960 ms), so read the ratios as
 
 Limits of these numbers:
 
-- The reference is the native image of `fprime-fpp` 4.0.0a2, the newest one
-  published; it is nine commits older than the pinned reference commit, whose
-  lexer and parser differ from it by three keywords only. No native image of
-  the pinned commit itself was built.
-- CI guards the ratio, coarsely: the job "Conformance" runs
-  `scripts/bench-syntax.py --min-speedup 2` on the models of the reference
-  tests of `fpp-to-cpp` on Linux x86-64, Linux aarch64 and macOS, and fails
-  if a workload is less than twice as fast as the native image. Its log has
-  the numbers of each platform.
+- Earlier versions of this table measured against the native image of the
+  `fprime-fpp` 4.0.0a2 package, which is nine commits older than the pinned
+  commit (4.4x, 11.3x and 13.0x on the same files).
+- CI guards the ratio on Linux x86-64, Linux aarch64 and macOS: the job
+  "Conformance" builds the native image of the pinned commit and runs
+  `scripts/bench-syntax.py --floors conformance/speed-floors.txt` on the
+  models of the reference tests of `fpp-to-cpp`. That file has a floor per
+  platform and says which medians of CI they come from and with what
+  margin. The log has the numbers of each platform. Two more guards do not
+  depend on the reference (`fpp_lsp_parser/tests/speed.rs`): lexing takes
+  at most 35 times as long as a scan of the same bytes (16 measured), and
+  parsing at most 30 times as long as lexing (15 measured).
 - The speed-up is not uniform (measured by the external review of unit A,
   not by the script). On a file that is mostly annotations the two
   tools take about the same time, since process start-up dominates.

@@ -4,9 +4,10 @@ native-image build of the Scala tools.
 
 usage: scripts/bench-syntax.py [--runs N] [--native FPP] [--markdown]
            [--accepted-only] [--min-speedup X] [--min-parser-speedup Y]
-           <directory> ...
+           [--floors FILE] <directory> ...
 
-  pip install fprime-fpp==4.0.0a2          # the native-image `fpp` of nasa/fpp
+  scripts/fetch-reference.sh               # the jar of the pinned commit
+  FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh) scripts/build-reference-native.sh
   scripts/bench-syntax.py ~/fprime         # nasa/fprime, branch devel
 
 A directory stands for every *.fpp file below it (build directories,
@@ -26,18 +27,22 @@ slow moment of the machine meets both.
 the reference per file and on all files; process start-up dominates those, so
 X is a coarse floor. --min-parser-speedup Y is the floor of x20, where the
 time is that of the lexer and the parser: CI sets it so that a parser three
-times slower fails on each platform. The test `speed` of fpp_lsp_parser is
-the guard that does not depend on the reference.
+times slower fails on each platform. --floors FILE takes both floors from
+the line of FILE for this platform (conformance/speed-floors.txt, which says
+how they were set). The tests of `speed` in fpp_lsp_parser are the guards
+that do not depend on the reference.
 
-The reference native build is the `fpp` executable of the `fprime-fpp` Python
-package (found next to the `fprime_fpp` module), or the one given by --native
-or FPP_NATIVE. The Rust tools are those in FPP_RUST_BIN (default
-target/release).
+The reference native build is the native image of the pinned commit of
+nasa/fpp, target/reference/native/fpp (scripts/build-reference-native.sh), or
+the one given by --native or FPP_NATIVE. A release of the `fprime-fpp` Python
+package is another commit, so it is not looked for. The first line of the
+output names the build measured against. The Rust tools are those in
+FPP_RUST_BIN (default target/release).
 """
 
 import argparse
-import importlib.util
 import os
+import platform
 import subprocess
 import sys
 import time
@@ -58,14 +63,30 @@ def models(directories):
 
 
 def native_tool(given):
-    """The command line of the reference native-image `fpp syntax`."""
+    """The command line of the reference native-image `fpp syntax`, and what
+    build it is."""
     path = given or os.environ.get("FPP_NATIVE")
-    if not path:
-        spec = importlib.util.find_spec("fprime_fpp")
-        if spec is None:
-            sys.exit("no native fpp: install fprime-fpp or pass --native")
-        path = Path(spec.origin).parent / "fpp"
-    return [str(path), "syntax"]
+    path = Path(path) if path else ROOT / "target" / "reference" / "native" / "fpp"
+    if not path.is_file():
+        sys.exit(f"no native fpp at {path}: run scripts/build-reference-native.sh or pass --native")
+    version = subprocess.run([str(path), "--version"], capture_output=True, text=True, check=False)
+    commit = path.parent / "REFERENCE_COMMIT"
+    commit = f"commit {commit.read_text().strip()}" if commit.is_file() else "of an unrecorded commit"
+    return [str(path), "syntax"], f"{path} ({version.stdout.strip()}, {commit})"
+
+
+def this_platform():
+    """The name of this platform in the file of floors."""
+    return f"{platform.system().lower()}-{platform.machine().lower()}"
+
+
+def floors_of(file):
+    """The floors (per process, x20) of this platform in `file`."""
+    for line in Path(file).read_text().splitlines():
+        fields = line.split("#")[0].split()
+        if fields and fields[0] == this_platform():
+            return float(fields[1]), float(fields[2])
+    sys.exit(f"{file} has no floors for {this_platform()}")
 
 
 def run(command, files):
@@ -94,22 +115,27 @@ def main():
     parser.add_argument("--accepted-only", action="store_true")
     parser.add_argument("--min-speedup", type=float)
     parser.add_argument("--min-parser-speedup", type=float)
+    parser.add_argument("--floors")
     parser.add_argument("directories", nargs="+")
     args = parser.parse_args()
+    if args.floors:
+        args.min_speedup, args.min_parser_speedup = floors_of(args.floors)
 
     files = models(args.directories)
     rust_bin = Path(os.environ.get("FPP_RUST_BIN", ROOT / "target" / "release"))
     if args.accepted_only:
         files = [file for file in files if accepts(str(rust_bin / "fpp-syntax"), file)]
     size = sum(os.path.getsize(file) for file in files)
-    tools = {"reference": native_tool(args.native), "fpp-rust": [str(rust_bin / "fpp-syntax")]}
+    reference, build = native_tool(args.native)
+    tools = {"reference": reference, "fpp-rust": [str(rust_bin / "fpp-syntax")]}
     workloads = {
         "per file": lambda tool: sum(run(tool, [file]) for file in files),
         "all files": lambda tool: run(tool, files),
         "x20": lambda tool: run(tool, files * 20),
     }
 
-    print(f"{len(files)} files, {size / 1e6:.2f} MB, best of {args.runs} runs\n")
+    print(f"reference native build: {build}")
+    print(f"{this_platform()}: {len(files)} files, {size / 1e6:.2f} MB, best of {args.runs} runs\n")
     rows = []
     for name, workload in workloads.items():
         # The tools are run in turn, so that a slow moment of the machine

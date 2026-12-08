@@ -1,0 +1,12 @@
+def constant
+  ident _
+  literal int 1
+def constant
+  ident _1
+  literal int 2
+def constant
+  ident a_b9
+  literal int 3
+def constant
+  ident A
+  ident __

@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.14
+constant a = 
+             ^
+error: invalid token: unicode value 127, hex 0x7f

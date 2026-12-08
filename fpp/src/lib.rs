@@ -60,6 +60,7 @@ fn main(name: &'static str) -> ! {
         output::write_stderr(&message);
     }));
     native_encoding::install();
+    fpp_core::stack::exit_when_out_of_memory();
     let run_tool = move || run(name, &arguments());
     // A tool that panicked has reported it through the panic hook
     let status = fpp_core::stack::with_large_stack(run_tool).unwrap_or(1);

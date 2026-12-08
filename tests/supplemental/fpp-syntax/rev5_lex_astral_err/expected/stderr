@@ -1,0 +1,10 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.14
+constant a = 😀
+             ^
+error: invalid token: unicode value 55357, hex 0xd83d
+fpp-syntax
+[ local path prefix ]/model.fpp:1.15
+constant a = 😀
+              ^
+error: invalid token: unicode value 56832, hex 0xde00

@@ -10,6 +10,8 @@ pub use add_state_enums::*;
 pub use cursor::GrammarToken;
 pub use cursor::INVALID_TOKEN_PREFIX;
 pub use parser::Parser;
+#[cfg(feature = "production-coverage")]
+pub use parser::coverage;
 pub use parser::parse;
 pub use parser::{Syntax, SyntaxEvent, parse_syntax};
 pub use resolve_spec_include::*;

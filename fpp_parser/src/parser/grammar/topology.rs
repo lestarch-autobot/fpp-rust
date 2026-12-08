@@ -17,7 +17,7 @@ impl<'a> Parser<'a> {
             /// `node(portInstanceIdentifier) ~! opt(index)`
             fn connection_port(p: &mut P) -> ParseResult<(PortInstanceIdentifier, Option<Expr>)> {
                 let port = p.port_instance_identifier()?;
-                let index = p.opt(P::index).commit(p)?;
+                let index = p.opt(P::index)?;
                 Ok((port, index))
             }
 
@@ -74,23 +74,17 @@ impl<'a> Parser<'a> {
                     p.expr_node().commit(p)
                 })
                 .commit(p)?;
-            let impl_type = p
-                .opt_clause(COMPONENT_INSTANCE_TYPE, Type, P::literal_string)
-                .commit(p)?;
-            let file = p
-                .opt_clause(COMPONENT_INSTANCE_FILE, At, P::literal_string)
-                .commit(p)?;
-            let queue_size = opt_size(p, QUEUE_SIZE, Queue).commit(p)?;
-            let stack_size = opt_size(p, STACK_SIZE, Stack).commit(p)?;
-            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
-            let cpu = p.opt_clause(CPU, Cpu, P::expr_node).commit(p)?;
-            let init_specs = p
-                .opt(|p| {
-                    p.list(INIT_SPEC_LIST, LeftCurly, RightCurly, |p| {
-                        p.annotated_element_sequence(P::spec_init, Semi)
-                    })
+            let impl_type = p.opt_clause(COMPONENT_INSTANCE_TYPE, Type, P::literal_string)?;
+            let file = p.opt_clause(COMPONENT_INSTANCE_FILE, At, P::literal_string)?;
+            let queue_size = opt_size(p, QUEUE_SIZE, Queue)?;
+            let stack_size = opt_size(p, STACK_SIZE, Stack)?;
+            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node)?;
+            let cpu = p.opt_clause(CPU, Cpu, P::expr_node)?;
+            let init_specs = p.opt(|p| {
+                p.list(INIT_SPEC_LIST, LeftCurly, RightCurly, |p| {
+                    p.annotated_element_sequence(P::spec_init, Semi)
                 })
-                .commit(p)?;
+            })?;
             Ok(DefComponentInstance {
                 node_id: p.node(start),
                 name,
@@ -117,9 +111,7 @@ impl<'a> Parser<'a> {
                         p.keyword(Omit)?;
                         p.syntax(TLM_PACKET_OMIT_MEMBER_LIST, |p| {
                             p.accept(LeftCurly).commit(p)?;
-                            let omitted = p
-                                .element_sequence(P::tlm_channel_identifier, Comma)
-                                .commit(p)?;
+                            let omitted = p.element_sequence(P::tlm_channel_identifier, Comma)?;
                             p.accept(RightCurly).commit(p)?;
                             Ok(omitted)
                         })
@@ -140,7 +132,7 @@ impl<'a> Parser<'a> {
                     P::tlm_packet_set_members_production,
                 )
                 .commit(p)?;
-            let omitted = omitted(p).commit(p)?;
+            let omitted = omitted(p)?;
             Ok(SpecTlmPacketSet {
                 node_id: p.node(start),
                 name,
@@ -160,11 +152,9 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             let deployment = p.opt(|p| p.keyword(Deployment))?;
             let name = p.name_after(Topology)?;
-            let implements = p
-                .opt_clause(IMPLEMENTS_CLAUSE, Implements, |p| {
-                    p.element_sequence(P::qual_ident, Comma)
-                })
-                .commit(p)?;
+            let implements = p.opt_clause(IMPLEMENTS_CLAUSE, Implements, |p| {
+                p.element_sequence(P::qual_ident, Comma)
+            })?;
             let members = p
                 .list(
                     TOPOLOGY_MEMBER_LIST,
@@ -263,13 +253,11 @@ impl<'a> Parser<'a> {
                 p.keyword(Connections)?;
                 p.keyword(Instance).commit(p)?;
                 let source = p.qual_ident().commit(p)?;
-                let targets = p
-                    .opt(|p| {
-                        p.list(PATTERN_TARGET_MEMBER_LIST, LeftCurly, RightCurly, |p| {
-                            p.element_sequence(P::qual_ident, Comma)
-                        })
+                let targets = p.opt(|p| {
+                    p.list(PATTERN_TARGET_MEMBER_LIST, LeftCurly, RightCurly, |p| {
+                        p.element_sequence(P::qual_ident, Comma)
                     })
-                    .commit(p)?;
+                })?;
                 Ok(SpecPatternConnectionGraph {
                     node_id: p.node(start),
                     kind,
@@ -312,7 +300,7 @@ impl<'a> Parser<'a> {
         self.syntax_scope(SPEC_TLM_PACKET, |p| {
             let start = p.pos;
             let name = p.name_after(Packet)?;
-            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node)?;
             let group = p
                 .syntax_scope(GROUP, |p| {
                     p.keyword(Group)?;

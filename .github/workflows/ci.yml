@@ -158,16 +158,24 @@ jobs:
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-      # Two guards (docs/PERFORMANCE.md has the measured numbers; the log has
-      # those of this platform). Against the reference: per process a coarse
-      # floor, since start-up dominates; parsing in one process (x20) at
-      # least 4 times as fast, where 6 to 10 is measured. Against itself:
-      # parsing takes a bounded multiple of lexing, whatever the machine and
-      # the reference do. A parser three times slower fails both.
+      # Three guards (docs/PERFORMANCE.md has the measured numbers; the log
+      # has those of this platform). Against the reference, which is the
+      # native image of the pinned commit, built here (the script prints its
+      # version): the floors of this platform in conformance/speed-floors.txt,
+      # each half of the median that CI measured. Against itself, whatever
+      # the machine and the reference do: lexing takes a bounded multiple of
+      # a scan of the bytes, and parsing a bounded multiple of lexing. A
+      # lexer or a parser three times slower fails.
+      - name: Build the native image of the pinned reference
+        run: |
+          FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+          export FPP_GRAALVM_JAVA_HOME
+          # The jar is checked with the pinned release of the JDK
+          FPP_REF_JAVA=$FPP_GRAALVM_JAVA_HOME/bin/java scripts/fetch-reference.sh
+          scripts/build-reference-native.sh
       - name: Check that lexing and parsing are faster than the reference native build
         run: |
-          python3 -m pip install fprime-fpp==4.0.0a2
-          python3 scripts/bench-syntax.py --runs 7 --accepted-only --min-speedup 1.5 --min-parser-speedup 4 reference/fpp/compiler/tools/fpp-to-cpp/test
+          python3 scripts/bench-syntax.py --runs 7 --accepted-only --floors conformance/speed-floors.txt reference/fpp/compiler/tools/fpp-to-cpp/test
           cargo test --release -p fpp_lsp_parser --test speed -- --ignored --nocapture
       - name: "Self-test: the harness must reject tools that do nothing"
         run: |

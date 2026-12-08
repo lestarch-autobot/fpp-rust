@@ -1,0 +1,5 @@
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.15
+constant a = 1constant b = 2
+              ^
+error: invalid token: unicode value 11, hex 0xb

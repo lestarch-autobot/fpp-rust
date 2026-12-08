@@ -58,8 +58,61 @@ const SEGMENT_BYTES: usize = 16 << 20;
 /// productions of the parser, the walks over the syntax tree) calls this once
 /// per level, so that the depth it accepts is limited by memory, as the depth
 /// that the reference accepts is limited by the stack of its JVM.
+///
+/// Where there is no memory for more stack, this is a failed allocation like
+/// any other ([`std::alloc::handle_alloc_error`]): see
+/// [`exit_when_out_of_memory`].
 pub fn grow<T>(work: impl FnOnce() -> T) -> T {
-    stacker::maybe_grow(RED_ZONE_BYTES, SEGMENT_BYTES, work)
+    if stacker::remaining_stack().is_some_and(|free| free >= RED_ZONE_BYTES) {
+        return work();
+    }
+    // `stacker` panics where the system has no memory for the segment. That
+    // panic is told from one of `work` by where it happens: before `work`
+    // starts. The hook of `exit_when_out_of_memory` keeps it quiet.
+    MAPPING_A_SEGMENT.set(true);
+    let mut work = Some(work);
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        stacker::grow(SEGMENT_BYTES, || {
+            MAPPING_A_SEGMENT.set(false);
+            work.take().map(|work| work())
+        })
+    }));
+    match result {
+        Ok(Some(value)) => value,
+        Ok(None) => unreachable!("the work runs once"),
+        Err(_) if MAPPING_A_SEGMENT.replace(false) => {
+            std::alloc::handle_alloc_error(std::alloc::Layout::new::<[u8; SEGMENT_BYTES]>())
+        }
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+thread_local! {
+    /// Whether this thread is in [`grow`], asking the system for a segment
+    static MAPPING_A_SEGMENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Make the process end with one message and status 1 where it is out of
+/// memory, whether for the heap or for the stack.
+///
+/// An allocation that fails ends the process: the runtime writes
+/// `memory allocation of N bytes failed` to standard error and aborts, which
+/// a shell reports as a crash (status 134 and a core file). A command-line
+/// tool calls this once it has installed its panic hook, if it has one, so
+/// that the message of the runtime is the only output and the status is
+/// that of any other error.
+pub fn exit_when_out_of_memory() {
+    let report = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if !MAPPING_A_SEGMENT.get() {
+            report(info);
+        }
+    }));
+    let always = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    // Without the handler the process aborts as before, so a failure to
+    // install it is not reported
+    let _ =
+        signal_hook::flag::register_conditional_shutdown(signal_hook::consts::SIGABRT, 1, always);
 }
 
 /// Run `work` on a thread with a large stack and return its result, or the

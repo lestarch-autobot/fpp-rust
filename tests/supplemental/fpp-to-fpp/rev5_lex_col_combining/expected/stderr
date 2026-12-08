@@ -1,0 +1,5 @@
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.19
+constant a = "é" `
+                  ^
+error: invalid token: unicode value 96, hex 0x60

@@ -102,6 +102,8 @@ impl Tool {
 /// input and not an error. That replacement is recognized here: standard
 /// input is the null device, open for writing too. A shell that redirects
 /// input from `/dev/null` opens it for reading only.
+/// `fpp-check 0<>/dev/null` makes the same descriptor as the runtime does
+/// and is taken for closed input, unlike the reference (see STATUS.md).
 #[cfg(unix)]
 fn stdin_was_closed() -> bool {
     use rustix::fs::{OFlags, fcntl_getfl, fstat};

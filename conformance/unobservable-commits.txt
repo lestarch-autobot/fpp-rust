@@ -1,0 +1,52 @@
+# The commits of the grammar that no input of the check tells from their
+# absence (scripts/production-coverage.py): `<file>:<production> <text of the
+# line>`. Each is a commit of Parser.scala (`~!`, `~>!`, `<~!`) and is kept
+# so that the port can be read next to it; the reason why it cannot be
+# observed is above each group. The check fails if a listed commit becomes
+# observable, so a reason that stops holding is noticed.
+#
+# A commit turns a failure into an error, which stops the enclosing choices
+# from trying their other alternatives. Without it the choices go on, and the
+# failure that reached furthest into the input is reported.
+#
+# The check finds no difference on the sources of
+# scripts/syntax-productions.txt, with and without their annotations, with a
+# token deleted, duplicated, replaced, inserted or swapped, or cut off at a
+# token; neither did the 15,108 mutated inputs of the fourth review
+# (tests/corpus/syntax-review4-mutations.tar.xz).
+
+# The commit is the last parser of a group that the production commits to as
+# a whole (`a ~! (b ~>! c)`): the failure of the group becomes the same error
+# one step later.
+component.rs:spec_event severity_level(p).commit(p)
+component.rs:spec_event p.literal_string().commit(p)
+component.rs:spec_port_matching p.syntax(NAME_REF, P::ident).commit(p)
+definition.rs:spec_loc p.literal_string().commit(p)
+topology.rs:connection p.syntax(CONNECTION_TO, connection_port).commit(p)
+topology.rs:def_component_instance p.keyword(Id).commit(p)?;
+topology.rs:def_component_instance#2 p.expr_node().commit(p)
+topology.rs:spec_tlm_packet p.expr_node().commit(p)
+
+# The commit is in the last alternative of a choice that reaches the token;
+# the alternatives after it fail before that token, so its failure is the one
+# that reached furthest, and the production commits to the choice.
+component.rs:spec_tlm_channel p.keyword(Change).commit(p)
+definition.rs:spec_loc p.keyword(Machine).commit(p)
+
+# The closing brace of a list of members. The members are a repetition, which
+# ends at the token that is not a member; the closing brace fails there, and
+# no alternative of the enclosing definitions reaches that token.
+component.rs:def_component .list( closing
+definition.rs:def_interface .list( closing
+definition.rs:def_enum .list(ENUM_MEMBER_LIST, LeftCurly, RightCurly, |p| { closing
+definition.rs:def_module .list( closing
+definition.rs:def_struct .list(STRUCT_MEMBER_LIST, LeftCurly, RightCurly, |p| { closing
+template.rs:def_module_template .list( closing
+topology.rs:spec_tlm_packet_set .list( closing
+topology.rs:def_topology .list( closing
+topology.rs:spec_connection_graph .list(CONNECTION_MEMBER_LIST, LeftCurly, RightCurly, |p| { closing
+topology.rs:spec_tlm_packet .list( closing
+
+# The commit never fails: what follows the keyword is a sequence of elements,
+# which matches the empty sequence.
+topology.rs:def_topology let implements = p.opt_clause(IMPLEMENTS_CLAUSE, Implements, |p| {

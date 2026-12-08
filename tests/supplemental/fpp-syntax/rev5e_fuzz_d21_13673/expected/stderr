@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/struct_undef_type.fpp:1.1
+<passive component C {
+^
+error: invalid token: '<'

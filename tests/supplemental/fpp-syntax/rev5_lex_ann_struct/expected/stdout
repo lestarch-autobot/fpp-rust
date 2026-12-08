@@ -1,0 +1,11 @@
+def struct
+  ident S
+  @ a
+  struct type member
+    ident x
+    type name U32
+  @< b
+  struct type member
+    ident y
+    type name F32
+  @< c

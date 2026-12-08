@@ -20,6 +20,10 @@ pub struct SpanData {
     pub include_span: Option<Arc<SpanData>>,
     /// Span of the template expansion specifier that copied this span here
     pub expand_span: Option<Arc<SpanData>>,
+    /// Handle of the location in the translation unit: where the chain of
+    /// expansions, then of includes, of this location ends. Kept here so that
+    /// asking for it does not walk the chain.
+    pub tu_location: usize,
 }
 
 impl SpanData {
@@ -414,8 +418,13 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         let file = self.files.get(file.handle);
         let include_span = include_span.map(|s| Arc::new(self.span_get(&s).clone()));
         let expand_span = expand_span.map(|s| Arc::new(self.span_get(&s).clone()));
+        let tu_location = expand_span
+            .as_ref()
+            .or(include_span.as_ref())
+            .map(|s| s.tu_location);
         let handle = self.spans.push_with(|handle| SpanData {
             handle,
+            tu_location: tu_location.unwrap_or(handle),
             file: Arc::downgrade(file),
             start,
             length,

@@ -1,0 +1,10 @@
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.14
+constant a = 'x'
+             ^
+error: invalid token: unicode value 39, hex 0x27
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.16
+constant a = 'x'
+               ^
+error: invalid token: unicode value 39, hex 0x27

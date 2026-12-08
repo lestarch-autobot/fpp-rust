@@ -53,8 +53,9 @@ describes the workflows that use them.
 | `differential-oversized.sh` | `fpp-to-dict` at the lengths where the reference cannot print a dictionary (needs 26 GB; not run by CI) |
 | `differential-node-ids.py`, `differential-entry-hashes.py`, `differential-semantic-oracles.py` | the Scala hash codes that decide the order of output (`scala-oracle/`) |
 | `scala_oracle.py` | what these share: running an oracle, telling a rejected model from a failed run, retrying and keeping the evidence |
-| `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token |
-| `test-syntax-differential.sh` | plant a defect in the error selection of the parser and require that the check above reports it |
+| `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token, each token changed, sequences of lexer errors (`--lexer-errors`); `--productions` takes the sources of `syntax-productions.txt` |
+| `production-coverage.py` | those sources and their mutants run every call of the grammar and tell every commit from its absence, but those of `conformance/unobservable-commits.txt` |
+| `test-syntax-differential.sh` | plant a defect in the error selection of the parser, in each grammar area, and require that the check above reports it |
 | `audit-scala-collections.py` | the hashed collections of the reference against `docs/SCALA-COLLECTIONS.md` (`scala-audit/`) |
 
 ## F Prime (`fprime/`, see [docs/FPRIME.md](../docs/FPRIME.md))

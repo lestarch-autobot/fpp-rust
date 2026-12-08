@@ -1,0 +1,345 @@
+def constant
+  ident F32
+  literal int 1
+def constant
+  ident F64
+  literal int 1
+def constant
+  ident I16
+  literal int 1
+def constant
+  ident I32
+  literal int 1
+def constant
+  ident I64
+  literal int 1
+def constant
+  ident I8
+  literal int 1
+def constant
+  ident U16
+  literal int 1
+def constant
+  ident U32
+  literal int 1
+def constant
+  ident U64
+  literal int 1
+def constant
+  ident U8
+  literal int 1
+def constant
+  ident action
+  literal int 1
+def constant
+  ident active
+  literal int 1
+def constant
+  ident activity
+  literal int 1
+def constant
+  ident always
+  literal int 1
+def constant
+  ident array
+  literal int 1
+def constant
+  ident assert
+  literal int 1
+def constant
+  ident async
+  literal int 1
+def constant
+  ident at
+  literal int 1
+def constant
+  ident base
+  literal int 1
+def constant
+  ident block
+  literal int 1
+def constant
+  ident bool
+  literal int 1
+def constant
+  ident change
+  literal int 1
+def constant
+  ident choice
+  literal int 1
+def constant
+  ident command
+  literal int 1
+def constant
+  ident component
+  literal int 1
+def constant
+  ident connections
+  literal int 1
+def constant
+  ident constant
+  literal int 1
+def constant
+  ident container
+  literal int 1
+def constant
+  ident cpu
+  literal int 1
+def constant
+  ident default
+  literal int 1
+def constant
+  ident diagnostic
+  literal int 1
+def constant
+  ident do
+  literal int 1
+def constant
+  ident drop
+  literal int 1
+def constant
+  ident else
+  literal int 1
+def constant
+  ident enter
+  literal int 1
+def constant
+  ident entry
+  literal int 1
+def constant
+  ident enum
+  literal int 1
+def constant
+  ident event
+  literal int 1
+def constant
+  ident every
+  literal int 1
+def constant
+  ident exit
+  literal int 1
+def constant
+  ident external
+  literal int 1
+def constant
+  ident false
+  literal int 1
+def constant
+  ident fatal
+  literal int 1
+def constant
+  ident format
+  literal int 1
+def constant
+  ident get
+  literal int 1
+def constant
+  ident group
+  literal int 1
+def constant
+  ident guard
+  literal int 1
+def constant
+  ident guarded
+  literal int 1
+def constant
+  ident health
+  literal int 1
+def constant
+  ident high
+  literal int 1
+def constant
+  ident hook
+  literal int 1
+def constant
+  ident id
+  literal int 1
+def constant
+  ident if
+  literal int 1
+def constant
+  ident import
+  literal int 1
+def constant
+  ident include
+  literal int 1
+def constant
+  ident initial
+  literal int 1
+def constant
+  ident input
+  literal int 1
+def constant
+  ident instance
+  literal int 1
+def constant
+  ident interface
+  literal int 1
+def constant
+  ident internal
+  literal int 1
+def constant
+  ident locate
+  literal int 1
+def constant
+  ident low
+  literal int 1
+def constant
+  ident machine
+  literal int 1
+def constant
+  ident match
+  literal int 1
+def constant
+  ident module
+  literal int 1
+def constant
+  ident omit
+  literal int 1
+def constant
+  ident on
+  literal int 1
+def constant
+  ident opcode
+  literal int 1
+def constant
+  ident orange
+  literal int 1
+def constant
+  ident output
+  literal int 1
+def constant
+  ident packet
+  literal int 1
+def constant
+  ident packets
+  literal int 1
+def constant
+  ident param
+  literal int 1
+def constant
+  ident passive
+  literal int 1
+def constant
+  ident phase
+  literal int 1
+def constant
+  ident port
+  literal int 1
+def constant
+  ident priority
+  literal int 1
+def constant
+  ident private
+  literal int 1
+def constant
+  ident product
+  literal int 1
+def constant
+  ident queue
+  literal int 1
+def constant
+  ident queued
+  literal int 1
+def constant
+  ident record
+  literal int 1
+def constant
+  ident recv
+  literal int 1
+def constant
+  ident red
+  literal int 1
+def constant
+  ident ref
+  literal int 1
+def constant
+  ident reg
+  literal int 1
+def constant
+  ident request
+  literal int 1
+def constant
+  ident resp
+  literal int 1
+def constant
+  ident save
+  literal int 1
+def constant
+  ident send
+  literal int 1
+def constant
+  ident serial
+  literal int 1
+def constant
+  ident set
+  literal int 1
+def constant
+  ident severity
+  literal int 1
+def constant
+  ident signal
+  literal int 1
+def constant
+  ident size
+  literal int 1
+def constant
+  ident stack
+  literal int 1
+def constant
+  ident state
+  literal int 1
+def constant
+  ident string
+  literal int 1
+def constant
+  ident struct
+  literal int 1
+def constant
+  ident sync
+  literal int 1
+def constant
+  ident telemetry
+  literal int 1
+def constant
+  ident text
+  literal int 1
+def constant
+  ident throttle
+  literal int 1
+def constant
+  ident time
+  literal int 1
+def constant
+  ident topology
+  literal int 1
+def constant
+  ident true
+  literal int 1
+def constant
+  ident type
+  literal int 1
+def constant
+  ident unmatched
+  literal int 1
+def constant
+  ident update
+  literal int 1
+def constant
+  ident warning
+  literal int 1
+def constant
+  ident with
+  literal int 1
+def constant
+  ident yellow
+  literal int 1
+def constant
+  ident template
+  literal int 1
+def constant
+  ident expand
+  literal int 1
+def constant
+  ident dictionary
+  literal int 1

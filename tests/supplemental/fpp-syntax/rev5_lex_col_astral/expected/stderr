@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.21
+constant a = "😀😀" `
+                    ^
+error: invalid token: unicode value 96, hex 0x60

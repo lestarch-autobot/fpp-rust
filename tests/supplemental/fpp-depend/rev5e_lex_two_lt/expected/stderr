@@ -1,0 +1,5 @@
+fpp-depend
+[ local path prefix ]/two_lt.fpp:1.1
+<
+^
+error: invalid token: '<'

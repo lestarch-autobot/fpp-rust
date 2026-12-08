@@ -20,6 +20,9 @@ pub enum LexerError {
         /// the reference ends with on this input, if it does not report an
         /// error
         reference_exception: Option<String>,
+        /// Whether the lexer of the reference reports the error: it stops
+        /// reading the text at some errors (see `Lexer::error_without_token`)
+        reference_reports: bool,
     },
 }
 
@@ -51,6 +54,12 @@ pub struct Lexer<'a> {
 
     /// The errors found so far
     errors: Vec<LexerError>,
+
+    /// Whether the lexer of the reference has a token at this point of the
+    /// text: a token of the grammar, a newline or a comment was read
+    reference_has_token: bool,
+    /// Whether the lexer of the reference stopped reading the text
+    reference_stopped: bool,
 }
 
 /// The character returned when looking past the end of the input
@@ -81,6 +90,7 @@ impl<'a> Iterator for Lexer<'a> {
         match self.fetch_token() {
             EOF => None,
             raw_kind => {
+                self.reference_has_token |= !matches!(raw_kind, Whitespace | Unknown);
                 let kind = match raw_kind {
                     Identifier => self.finish_ident(),
                     _ => raw_kind,
@@ -107,6 +117,8 @@ impl<'a> Lexer<'a> {
             chars,
             reserved_word: false,
             errors: vec![],
+            reference_has_token: false,
+            reference_stopped: false,
         }
     }
 
@@ -120,6 +132,18 @@ impl<'a> Lexer<'a> {
         self.error_at(self.offset, self.pos - self.offset, msg, vec![])
     }
 
+    /// Generate an error at the current token, where the lexer of the
+    /// reference reports the error and sets no token (`Lexer.scala`: a lone
+    /// `<` or `>`, a string without its closing quote). Its caller gets the
+    /// token before the error again. At the start of the text that is the
+    /// end of the input, which ends the list of tokens, so it reports no
+    /// later error of the text. After a token, it goes on (and the
+    /// repeated token is not seen, since the errors end the tool).
+    fn error_without_token<T: Into<String>>(&mut self, msg: T) {
+        self.error(msg);
+        self.reference_stopped |= !self.reference_has_token;
+    }
+
     /// Generate an error covering `len` bytes at `pos`
     fn error_at<T: Into<String>>(&mut self, pos: usize, len: usize, msg: T, notes: Vec<String>) {
         self.errors.push(LexerError::InvalidToken {
@@ -128,6 +152,7 @@ impl<'a> Lexer<'a> {
             msg: msg.into(),
             notes,
             reference_exception: None,
+            reference_reports: !self.reference_stopped,
         })
     }
 
@@ -208,6 +233,8 @@ impl<'a> Lexer<'a> {
                     // A prefix without digits is not a number: no later
                     // stage sees it
                     self.error("invalid literal number");
+                    // The reference goes on to read a number without digits
+                    self.reference_has_token = true;
                     return Unknown;
                 }
 
@@ -330,7 +357,7 @@ impl<'a> Lexer<'a> {
                     self.bump();
                     ShiftLeft
                 } else {
-                    self.error("'<'");
+                    self.error_without_token("'<'");
                     Unknown
                 }
             }
@@ -340,7 +367,7 @@ impl<'a> Lexer<'a> {
                     self.bump();
                     ShiftRight
                 } else {
-                    self.error("'>'");
+                    self.error_without_token("'>'");
                     Unknown
                 }
             }
@@ -458,7 +485,7 @@ impl<'a> Lexer<'a> {
             // A single-line string ends at a newline or an end-of-input
             // character, unless a backslash escapes it
             if matches!(self.first(), LF | SU) || self.is_at_end() {
-                self.error("missing string double quote closure");
+                self.error_without_token("missing string double quote closure");
                 // The end-of-input character belongs to the literal it ends
                 if self.first() == SU {
                     self.bump();

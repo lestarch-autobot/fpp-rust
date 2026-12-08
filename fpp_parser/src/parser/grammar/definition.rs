@@ -50,7 +50,7 @@ impl<'a> Parser<'a> {
         self.scope(|p| {
             p.keyword(keyword)?;
             let name = p.name()?;
-            let type_name = p.opt_after(Colon, P::type_name).commit(p)?;
+            let type_name = p.opt_after(Colon, P::type_name)?;
             Ok((name, type_name))
         })
     }
@@ -68,8 +68,8 @@ impl<'a> Parser<'a> {
             p.accept(Equals).commit(p)?;
             let size = p.index().commit(p)?;
             let elt_type = p.type_name().commit(p)?;
-            let default = p.opt_clause(DEFAULT, Default, P::expr_node).commit(p)?;
-            let format = p.opt_clause(FORMAT, Format, P::literal_string).commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node)?;
+            let format = p.opt_clause(FORMAT, Format, P::literal_string)?;
             Ok(DefArray {
                 node_id: p.node(start),
                 name,
@@ -144,13 +144,13 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             let dictionary = p.opt(|p| p.keyword(Dictionary))?;
             let name = p.name_after(Enum)?;
-            let type_name = p.opt_after(Colon, P::type_name).commit(p)?;
+            let type_name = p.opt_after(Colon, P::type_name)?;
             let constants = p
                 .list(ENUM_MEMBER_LIST, LeftCurly, RightCurly, |p| {
                     p.annotated_element_sequence(P::def_enum_constant, Comma)
                 })
                 .commit(p)?;
-            let default = p.opt_clause(DEFAULT, Default, P::expr_node).commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node)?;
             Ok(DefEnum {
                 node_id: p.node(start),
                 name,
@@ -167,7 +167,7 @@ impl<'a> Parser<'a> {
         self.syntax_scope(DEF_ENUM_CONSTANT, |p| {
             let start = p.pos;
             let name = p.name()?;
-            let value = p.opt_after(Equals, P::expr_node).commit(p)?;
+            let value = p.opt_after(Equals, P::expr_node)?;
             Ok(DefEnumConstant {
                 node_id: p.node(start),
                 name,
@@ -202,8 +202,8 @@ impl<'a> Parser<'a> {
         self.syntax_scope(DEF_PORT, |p| {
             let start = p.pos;
             let name = p.name_after(Port)?;
-            let params = p.formal_param_list().commit(p)?;
-            let return_type = p.opt_after(RightArrow, P::type_name).commit(p)?;
+            let params = p.formal_param_list()?;
+            let return_type = p.opt_after(RightArrow, P::type_name)?;
             Ok(DefPort {
                 node_id: p.node(start),
                 name,
@@ -227,7 +227,7 @@ impl<'a> Parser<'a> {
                     p.annotated_element_sequence(P::struct_type_member, Comma)
                 })
                 .commit(p)?;
-            let default = p.opt_clause(DEFAULT, Default, P::expr_node).commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node)?;
             Ok(DefStruct {
                 node_id: p.node(start),
                 name,
@@ -432,7 +432,7 @@ impl<'a> Parser<'a> {
             let name = p.name()?;
             let size = p.after(Colon, |p| p.opt(P::index)).commit(p)?;
             let type_name = p.type_name().commit(p)?;
-            let format = p.opt_clause(FORMAT, Format, P::literal_string).commit(p)?;
+            let format = p.opt_clause(FORMAT, Format, P::literal_string)?;
             Ok(StructTypeMember {
                 node_id: p.node(start),
                 name,

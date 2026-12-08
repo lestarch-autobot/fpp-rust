@@ -1,0 +1,7 @@
+def constant
+  ident a
+  expr dot
+    expr dot
+      ident M
+      ident constant
+    ident x
