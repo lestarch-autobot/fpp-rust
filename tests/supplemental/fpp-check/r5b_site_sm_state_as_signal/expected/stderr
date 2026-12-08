@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.32
+state machine M { state S { on S enter S }
+                               ^
+error: symbol S is not defined
+note: looking for a signal here

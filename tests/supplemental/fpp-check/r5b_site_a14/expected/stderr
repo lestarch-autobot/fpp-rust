@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.2
+ telemetry packets P { packet A id 0 group 0 { x.t } } } }
+ ^
+  expanded at [ local path prefix ]/a.fpp:11.12
+error: invalid telemetry packet set P
+only a deployment topology may specify a telemetry packet set

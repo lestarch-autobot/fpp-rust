@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.34
+constant c = 9223372036854775808 % 3
+                                 ^
+error: invalid token: unicode value 37, hex 0x25

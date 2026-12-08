@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.31
+module template T(constant a: [2] U32) { constant c = a[0]
+                              ^
+error: type name expected

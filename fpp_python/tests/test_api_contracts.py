@@ -284,7 +284,7 @@ def test_the_unions_are_discoverable():
         "TransitionOrDo",
         "TemplateArgKind",
     }
-    assert len(_union_bases()) == 17, sorted(_union_bases())
+    assert len(_union_bases()) == 18, sorted(_union_bases())
 
 
 def test_a_kind_enum_is_answerable_with_isinstance():

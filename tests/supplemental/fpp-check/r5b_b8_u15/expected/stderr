@@ -1,0 +1,14 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.18
+ connections K { x.i -> x.o } } }
+                 ^
+  expanded at [ local path prefix ]/a.fpp:9.12
+error: invalid directions input -> output (should be output -> input)
+from port is specified here:
+[ local path prefix ]/a.fpp:2.15
+interface I { sync input port i: P
+              ^
+to port is specified here:
+[ local path prefix ]/a.fpp:3.2
+ output port o: P }
+ ^

@@ -67,7 +67,9 @@ impl<V> IdMap<V> {
     }
 
     pub fn get(&self, key: usize) -> &V {
-        self.store.get(&key).unwrap()
+        self.store
+            .get(&key)
+            .expect("the key was issued by this map")
     }
 
     /// Fallible variant of [`IdMap::get`] that returns `None` when the key is
@@ -84,7 +86,9 @@ impl<V> IdMap<V> {
     }
 
     pub fn get_mut(&mut self, key: usize) -> &mut V {
-        self.store.get_mut(&key).unwrap()
+        self.store
+            .get_mut(&key)
+            .expect("the key was issued by this map")
     }
 
     /// Retains only the elements specified by the predicate.

@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.59
+ event F severity warning low format "x" throttle 1 every { useconds = 1000000 } }
+                                                          ^
+error: invalid integer value 1000000
+useconds must be in the range [0, 999999]

@@ -28,7 +28,10 @@ pub struct SpanData {
 
 impl SpanData {
     pub fn snippet(&self) -> DiagnosticDataSnippet {
-        self.file.upgrade().unwrap().snippet(self)
+        self.file
+            .upgrade()
+            .expect("the context keeps the file of a span alive")
+            .snippet(self)
     }
 }
 
@@ -73,6 +76,9 @@ pub struct SourceFileData {
     /// Shared, so that a reader keeps the text without borrowing the context
     pub content: Arc<String>,
     pub lines: Arc<LineIndex>,
+    /// The byte offsets of the form feeds of the content, in order: the
+    /// reference lexer counts them as line ends
+    pub form_feeds: Vec<u32>,
     pub parent: Option<SourceFile>,
     /// The excerpt of the last snippet and the bytes it covers. Diagnostics on
     /// the same lines share one copy: a file of one long line with an error
@@ -88,12 +94,17 @@ impl SourceFileData {
         parent: Option<SourceFile>,
     ) -> SourceFileData {
         let lines = Arc::new(LineIndex::new(&content));
+        let form_feeds = content
+            .match_indices('\u{c}')
+            .map(|(i, _)| i as u32)
+            .collect();
 
         SourceFileData {
             handle,
             uri,
             content: Arc::new(content),
             lines,
+            form_feeds,
             parent,
             excerpt: Mutex::new(None),
         }
@@ -112,7 +123,10 @@ impl SourceFileData {
     }
 
     pub fn offset_of(&self, pos: LineCol) -> BytePos {
-        self.lines.offset(pos).unwrap().into()
+        self.lines
+            .offset(pos)
+            .expect("the position is inside the file")
+            .into()
     }
 
     pub fn include_loc(&self, span: &SpanData) -> DiagnosticDataIncludeLocation {
@@ -147,8 +161,14 @@ impl SourceFileData {
         let first_line_i = self.lines.line_col(span.start.into()).line;
         let last_line_i = self.lines.line_col((span.start + span.length).into()).line;
 
-        let first_line = self.lines.line(first_line_i).unwrap();
-        let last_line = self.lines.line(last_line_i).unwrap();
+        let first_line = self
+            .lines
+            .line(first_line_i)
+            .expect("the span starts on a line of the file");
+        let last_line = self
+            .lines
+            .line(last_line_i)
+            .expect("the span ends on a line of the file");
         let full_range = first_line.cover(last_line);
 
         let first: BytePos = first_line.start().into();
@@ -161,7 +181,12 @@ impl SourceFileData {
             match loc {
                 None => {}
                 Some(loc) => {
-                    out.push(loc.file.upgrade().unwrap().include_loc(loc));
+                    out.push(
+                        loc.file
+                            .upgrade()
+                            .expect("the context keeps the file of a span alive")
+                            .include_loc(loc),
+                    );
                     collect_include_locs(&loc.include_span, out)
                 }
             }
@@ -175,7 +200,12 @@ impl SourceFileData {
             match loc {
                 None => {}
                 Some(loc) => {
-                    out.push(loc.file.upgrade().unwrap().include_loc(loc));
+                    out.push(
+                        loc.file
+                            .upgrade()
+                            .expect("the context keeps the file of a span alive")
+                            .include_loc(loc),
+                    );
                     collect_expand_locs(&loc.expand_span, out)
                 }
             }
@@ -193,14 +223,22 @@ impl SourceFileData {
             if let Some(loc) = include_loc {
                 out.push(DiagnosticDataChainLocation {
                     kind: DiagnosticDataChainKind::Included,
-                    loc: loc.file.upgrade().unwrap().include_loc(loc),
+                    loc: loc
+                        .file
+                        .upgrade()
+                        .expect("the context keeps the file of a span alive")
+                        .include_loc(loc),
                 });
                 collect_includes_expands(&loc.include_span, &loc.expand_span, out);
             }
             if let Some(loc) = expand_loc {
                 out.push(DiagnosticDataChainLocation {
                     kind: DiagnosticDataChainKind::Expanded,
-                    loc: loc.file.upgrade().unwrap().include_loc(loc),
+                    loc: loc
+                        .file
+                        .upgrade()
+                        .expect("the context keeps the file of a span alive")
+                        .include_loc(loc),
                 });
                 collect_includes_expands(&loc.include_span, &loc.expand_span, out);
             }

@@ -100,76 +100,55 @@ impl PortInterface {
             })
     }
 
-    /// Add a port instance
-    pub fn add_port_instance(&self, instance: PortInstance) -> SemanticResult<PortInterface> {
-        let mut result = self.update_port_map(instance.clone())?;
-        if let PortInstance::Special(special) = instance {
-            result = result.update_special_port_map(special)?;
-        }
-        Ok(result)
-    }
-
-    /// Add the ports of an imported interface, marking each as imported through
-    /// `import_node`
-    pub fn add_imported_interface(
-        &self,
-        interface: &Interface,
-        import_node: Node,
-    ) -> SemanticResult<PortInterface> {
-        let mut result = self.clone();
-        // PortInterface.scala, `addImportedInterface`
-        for pi in string_map_values(&interface.port_interface.port_map) {
-            result = match result.add_port_instance(pi.with_import_specifier(import_node)) {
-                Ok(c) => c,
-                Err(err) => {
-                    return Err(SemanticError::InterfaceImport {
-                        import_loc: import_node.span(),
-                        err: Box::new(err),
-                    });
-                }
-            };
-        }
-        Ok(result)
-    }
-
-    /// Add a port instance to the port map
-    fn update_port_map(&self, instance: PortInstance) -> SemanticResult<PortInterface> {
+    /// Add a port instance. On failure `self` is unchanged.
+    pub fn insert_port_instance(&mut self, instance: PortInstance) -> SemanticResult {
         let name = instance.get_unqualified_name().to_string();
-        match self.port_map.get(&name) {
-            Some(prev_instance) => Err(SemanticError::DuplicatePortInstance {
+        if let Some(prev_instance) = self.port_map.get(&name) {
+            return Err(SemanticError::DuplicatePortInstance {
                 name,
                 loc: instance.get_loc(),
                 import_locs: instance.get_import_locs(),
                 prev_loc: prev_instance.get_loc(),
                 prev_import_locs: prev_instance.get_import_locs(),
-            }),
-            None => {
-                let mut result = self.clone();
-                result.port_map.insert(name, instance);
-                Ok(result)
-            }
+            });
         }
+        if let PortInstance::Special(special) = &instance {
+            let kind = special.get_special_kind();
+            if let Some(prev_instance) = self.special_port_map.get(&kind) {
+                return Err(SemanticError::DuplicatePortInstance {
+                    name: kind.to_string(),
+                    loc: special.get_loc(),
+                    import_locs: special.get_import_locs(),
+                    prev_loc: prev_instance.get_loc(),
+                    prev_import_locs: prev_instance.get_import_locs(),
+                });
+            }
+            self.special_port_map.insert(kind, special.clone());
+        }
+        self.port_map.insert(name, instance);
+        Ok(())
     }
 
-    /// Add a port instance to the special port map
-    fn update_special_port_map(
-        &self,
-        instance: SpecialPortInstance,
-    ) -> SemanticResult<PortInterface> {
-        let kind = instance.get_special_kind();
-        match self.special_port_map.get(&kind) {
-            Some(prev_instance) => Err(SemanticError::DuplicatePortInstance {
-                name: kind.to_string(),
-                loc: instance.get_loc(),
-                import_locs: instance.get_import_locs(),
-                prev_loc: prev_instance.get_loc(),
-                prev_import_locs: prev_instance.get_import_locs(),
-            }),
-            None => {
-                let mut result = self.clone();
-                result.special_port_map.insert(kind, instance);
-                Ok(result)
+    /// Add the ports of an imported interface, marking each as imported through
+    /// `import_node`. On failure `self` is unchanged: the ports already merged
+    /// from `interface` are removed again (both maps only grow at the end).
+    pub fn insert_imported_interface(
+        &mut self,
+        interface: &Interface,
+        import_node: Node,
+    ) -> SemanticResult {
+        let (ports, special_ports) = (self.port_map.len(), self.special_port_map.len());
+        // PortInterface.scala, `addImportedInterface`
+        for pi in string_map_values(&interface.port_interface.port_map) {
+            if let Err(err) = self.insert_port_instance(pi.with_import_specifier(import_node)) {
+                self.port_map.truncate(ports);
+                self.special_port_map.truncate(special_ports);
+                return Err(SemanticError::InterfaceImport {
+                    import_loc: import_node.span(),
+                    err: Box::new(err),
+                });
             }
         }
+        Ok(())
     }
 }

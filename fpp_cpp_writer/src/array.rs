@@ -245,11 +245,10 @@ impl<'a> ArrayCppWriter<'a> {
         let Value::Array(default) = self.default_value() else {
             panic!("internal error: the default value of an array type is an array value")
         };
-        let mut elements = default.anon_array.iter();
-        match (self.elt_type.default_value(), elements.next()) {
+        match (self.elt_type.default_value(), default.anon_array.get(0)) {
             (Some(elt_default), Some(head)) => {
                 value_cpp_writer::equal(head, &elt_default)
-                    && elements.all(|element| value_cpp_writer::equal(element, head))
+                    && value_cpp_writer::all_elements_equal(&default.anon_array)
             }
             _ => false,
         }

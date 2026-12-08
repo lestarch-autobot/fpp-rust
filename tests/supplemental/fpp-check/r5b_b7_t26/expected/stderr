@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.42
+module M { expand T(constant 1, constant 2) }
+                                         ^
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/a.fpp:3.30
+module M { expand T(constant 1, constant 2) }
+                             ^

@@ -107,11 +107,15 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         }
 
         let mut values = Vec::with_capacity(elts.len());
+        let mut shared = crate::semantics::SharedConversions::default();
         for elt in elts {
             let Some(v) = a.value_map.get(&elt.node_id) else {
                 return ControlFlow::Continue(());
             };
-            match Analysis::convert_value_to_type(elt.span(), v, &elt_type) {
+            match shared.convert(v, &elt_type).map_or_else(
+                || Analysis::convert_value_to_type(elt.span(), v, &elt_type),
+                Ok,
+            ) {
                 Ok(v) => values.push(v),
                 Err(err) => {
                     err.emit();

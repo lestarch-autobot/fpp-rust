@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.38
+module template T(constant a: U32) { module template U(constant b: U32) { constant c = a + b } }
+                                     ^
+error: module template definitions cannot be nested
+enclosing template is defined here:
+[ local path prefix ]/a.fpp:1.1
+module template T(constant a: U32) { module template U(constant b: U32) { constant c = a + b } }
+^

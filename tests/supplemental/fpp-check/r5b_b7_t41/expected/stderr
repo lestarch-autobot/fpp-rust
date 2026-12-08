@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.26
+module M { expand T(type M.Y) }
+                         ^
+error: encountered a use-def cycle:
+  use M.Y at [ local path prefix ]/a.fpp:3.26 refers to definition Y at [ local path prefix ]/a.fpp:1.29
+  use X at [ local path prefix ]/a.fpp:1.38 refers to definition X at [ local path prefix ]/a.fpp:3.26

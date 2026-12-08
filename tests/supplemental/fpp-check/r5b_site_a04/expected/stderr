@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.20
+ connections K { x.zz -> d.i } } }
+                   ^
+  expanded at [ local path prefix ]/a.fpp:11.12
+error: zz is not a port instance of interface I

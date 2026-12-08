@@ -1,0 +1,13 @@
+constant a = 2
+constant p0 = a * a
+constant p1 = p0 * p0
+constant p2 = p1 * p1
+constant p3 = p2 * p2
+constant p4 = p3 * p3
+constant p5 = p4 * p4
+constant p6 = p5 * p5
+constant p7 = p6 * p6
+constant p8 = p7 * p7
+constant p9 = p8 * p8
+constant p10 = p9 * p9
+constant p11 = p10 * p10

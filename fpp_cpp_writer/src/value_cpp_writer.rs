@@ -15,10 +15,12 @@ pub fn write(s: &CppWriterState, v: &Value) -> String {
     match v {
         Value::AbsType(_) => format!("{}()", type_name()),
         Value::Array(array) => {
-            let mut elements = array.anon_array.iter();
-            let first = elements.next().expect("an array value has an element");
+            let first = array
+                .anon_array
+                .get(0)
+                .expect("an array value has an element");
             // An array of equal elements is constructed from one element
-            let args = if elements.all(|element| equal(element, first)) {
+            let args = if all_elements_equal(&array.anon_array) {
                 write(s, first)
             } else {
                 let elements: Vec<String> = array.anon_array.iter().map(|e| write(s, e)).collect();
@@ -107,9 +109,29 @@ fn equal_enum_constants(a: &EnumConstantValue, b: &EnumConstantValue) -> bool {
     a.value == b.value && equal_enum_types(&a.ty, &b.ty)
 }
 
+/// Whether the elements of an array value are all equal. An array that is
+/// one repeated element (the default value of an array type) is not
+/// compared element by element: nested, that is the product of the sizes.
+pub fn all_elements_equal(array: &AnonArrayValue) -> bool {
+    if array.repeated_element().is_some() {
+        return true;
+    }
+    let mut elements = array.iter();
+    match elements.next() {
+        Some(first) => elements.all(|element| equal(element, first)),
+        None => true,
+    }
+}
+
 fn equal_anon_arrays(a: &AnonArrayValue, b: &AnonArrayValue) -> bool {
+    if a.same_elements(b) {
+        return true;
+    }
     a.len() == b.len()
-        && a.iter().zip(b.iter()).all(|(a, b)| equal(a, b))
+        && match (a.repeated_element(), b.repeated_element()) {
+            (Some(x), Some(y)) => equal(x, y),
+            _ => a.iter().zip(b.iter()).all(|(a, b)| equal(a, b)),
+        }
         && equal_options(&a.scalar, &b.scalar, |a, b| equal(a, b))
 }
 
@@ -229,7 +251,7 @@ mod tests {
 
     #[test]
     fn strings_escape_backslashes_quotes_and_newlines() {
-        let string = Value::String(StringValue("a\\b\"c\nd".to_string()));
+        let string = Value::String(StringValue("a\\b\"c\nd".into()));
         assert_eq!(written(string), r#"Fw::String("a\\b\"c\nd")"#);
     }
 

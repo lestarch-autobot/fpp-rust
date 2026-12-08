@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/a.fpp:13.18
+ connections K { x.o -> d.i } } }
+                 ^
+  expanded at [ local path prefix ]/a.fpp:17.12
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/a.fpp:4.2
+ match o with i }
+ ^

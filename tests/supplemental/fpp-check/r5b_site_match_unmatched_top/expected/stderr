@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:14.18
+ connections K { c.o -> S.pi } }
+                 ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/a.fpp:4.2
+ match o with i }
+ ^

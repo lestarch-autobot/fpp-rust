@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.25
+ connections K { x.o -> d.i } } }
+                        ^
+  expanded at [ local path prefix ]/a.fpp:12.12
+error: instance d is not a member of topology Top

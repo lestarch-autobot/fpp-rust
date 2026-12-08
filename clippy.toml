@@ -1,0 +1,7 @@
+# Both hold a value that is written once, on first use (the text of a
+# concatenation, the slice of a shared list); it does not take part in
+# equality, order or hashing.
+ignore-interior-mutability = [
+    "fpp_analysis::semantics::value::text::Text",
+    "fpp_analysis::semantics::import_node_ids::ImportNodeIds",
+]

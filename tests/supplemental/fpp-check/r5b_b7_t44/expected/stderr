@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.29
+module M { expand T(constant) }
+                            ^
+error: expression expected

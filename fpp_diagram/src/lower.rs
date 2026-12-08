@@ -311,15 +311,15 @@ fn connection_edge(
     connection: &Connection,
     seq: usize,
 ) -> Option<Edge> {
-    let from_ep = connection.from.get_underlying_endpoint(a);
-    let to_ep = connection.to.get_underlying_endpoint(a);
+    let from_ep = connection.from.get_underlying_endpoint(a).ok()?;
+    let to_ep = connection.to.get_underlying_endpoint(a).ok()?;
 
     // Only connections between component instances render as port-to-port edges.
     if !matches!(
-        from_ep.port.interface_instance,
+        *from_ep.port.interface_instance,
         InterfaceInstance::Component(_)
     ) || !matches!(
-        to_ep.port.interface_instance,
+        *to_ep.port.interface_instance,
         InterfaceInstance::Component(_)
     ) {
         return None;

@@ -285,3 +285,22 @@ fn symbols_share_def(a: &crate::semantics::Symbol, b: &crate::semantics::Symbol)
         _ => false,
     }
 }
+
+/// A member type used twice at each of 100 levels has 2^100 uses: its size
+/// is computed once for each definition.
+#[test]
+fn size_of_shared_member_types() {
+    with_test_ctx(|| {
+        let SizeOf { a, .. } = size_of();
+        let mut ty = boolean();
+        for id in 0..100 {
+            ty = struct_(
+                "S",
+                anon_struct(&[("a", ty.clone()), ("b", ty)]),
+                500 + id,
+                &[],
+            );
+        }
+        assert_eq!(ty.serialized_size(&a), Ok(1i128 << 100));
+    });
+}

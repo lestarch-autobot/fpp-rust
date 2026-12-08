@@ -59,8 +59,8 @@ impl std::hash::Hash for ComponentInstance {
 }
 
 impl ComponentInstance {
-    /// Adds an init specifier
-    pub fn add_init_specifier(&self, spec: InitSpecifier) -> SemanticResult<ComponentInstance> {
+    /// Add an init specifier. On failure `self` is unchanged.
+    pub fn insert_init_specifier(&mut self, spec: InitSpecifier) -> SemanticResult {
         if let Some(prev) = self.init_specifier_map.get(&spec.phase) {
             return Err(SemanticError::DuplicateInitSpecifier {
                 phase: spec.phase,
@@ -68,9 +68,8 @@ impl ComponentInstance {
                 prev_loc: prev.get_loc(),
             });
         }
-        let mut ci = self.clone();
-        ci.init_specifier_map.insert(spec.phase, spec);
-        Ok(ci)
+        self.init_specifier_map.insert(spec.phase, spec);
+        Ok(())
     }
 
     /// Gets the qualified name of the component instance
@@ -117,10 +116,10 @@ impl ComponentInstance {
     ) -> SemanticResult<PortInstanceIdentifier> {
         let interface_instance = InterfaceInstance::Component(self.clone());
         let port_instance = interface_instance.require_port_instance(a, name, self.get_loc())?;
-        Ok(PortInstanceIdentifier {
+        Ok(PortInstanceIdentifier::new(
             interface_instance,
             port_instance,
-        })
+        ))
     }
 
     /// Creates a component instance from a component instance definition.

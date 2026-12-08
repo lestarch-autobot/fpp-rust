@@ -1,0 +1,13 @@
+constant c0 = c1 + c1
+constant c1 = c2 + c2
+constant c2 = c3 + c3
+constant c3 = c4 + c4
+constant c4 = c5 + c5
+constant c5 = c6 + c6
+constant c6 = c7 + c7
+constant c7 = c8 + c8
+constant c8 = c9 + c9
+constant c9 = c10 + c10
+constant c10 = c11 + c11
+constant c11 = c12 + c12
+constant c12 = 1

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.10
+ include "nope.fppi" }
+         ^
+error: cannot open file [ local path prefix ]/nope.fppi

@@ -7,7 +7,11 @@ fn list_to_opt<T>(mut list: Vec<T>, item_kind: &str) -> Option<T> {
     match list.len() {
         0 => None,
         1 => Some(list.remove(0)),
-        _ => panic!("state should have at most one {}", item_kind),
+        // The reference checks neither: a second specifier is found by the
+        // generator that asks for the one (State.scala, `listToOpt`)
+        _ => fpp_core::reference_crash(format!(
+            "internal error: state should have at most one {item_kind}"
+        )),
     }
 }
 

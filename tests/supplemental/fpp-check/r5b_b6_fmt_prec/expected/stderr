@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.67
+passive component C { event E(x: F32) severity warning low format "{.99999999999999999999f}" }
+                                                                  ^
+error: invalid format string: precision value 99999999999999999999 is out of range

@@ -81,10 +81,10 @@ trait PatternResolver {
             *loc,
             ci.get_unqualified_name(),
         )?;
-        Ok(PortInstanceIdentifier {
-            interface_instance: InterfaceInstance::from_component_instance(ci.clone()),
-            port_instance: pii,
-        })
+        Ok(PortInstanceIdentifier::new(
+            InterfaceInstance::from_component_instance(ci.clone()),
+            pii,
+        ))
     }
 
     /// Resolve the targets: the explicit targets if there are any, otherwise
@@ -178,10 +178,10 @@ fn get_special_port(
 ) -> SemanticResult<PortInstanceIdentifier> {
     let (ci, loc) = ci_use;
     match ci.component(a).special_port_map().get(&kind) {
-        Some(pi) => Ok(PortInstanceIdentifier {
-            interface_instance: InterfaceInstance::from_component_instance(ci.clone()),
-            port_instance: PortInstance::Special(pi.clone()),
-        }),
+        Some(pi) => Ok(PortInstanceIdentifier::new(
+            InterfaceInstance::from_component_instance(ci.clone()),
+            PortInstance::Special(pi.clone()),
+        )),
         None => missing_port(*loc, &kind.to_string(), ci.get_unqualified_name()),
     }
 }

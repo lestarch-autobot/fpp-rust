@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.60
+ event E severity activity low format "x" throttle 1 every { seconds = "a" } }
+                                                           ^
+error: cannot convert { seconds: string } to { seconds: U32, useconds: U32 }

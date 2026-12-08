@@ -56,6 +56,7 @@ impl CheckTopologyDefs {
             .expect("the topology under construction is set");
         a.topology = prev;
         result?;
+        a.stop_after_error()?;
 
         // Use the updated analysis to resolve top
         let mut top = top;
@@ -63,6 +64,7 @@ impl CheckTopologyDefs {
             err.emit();
         }
         a.topology_map.insert(symbol, top);
+        a.stop_after_error()?;
         ControlFlow::Continue(())
     }
 }

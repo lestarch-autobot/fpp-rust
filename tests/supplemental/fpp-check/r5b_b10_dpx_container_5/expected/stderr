@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:20.2
+ product container R2 id 0x37c000
+ ^
+error: component that specifies containers must specify at least one record

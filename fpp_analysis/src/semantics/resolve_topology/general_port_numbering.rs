@@ -2,7 +2,7 @@
 
 use super::port_numbering_state::PortNumberingState;
 use crate::Analysis;
-use crate::semantics::{Direction, InterfaceInstance, PortInstanceIdentifier, Topology};
+use crate::semantics::{Direction, PortInstanceIdentifier, Topology};
 
 // Number an input port array
 fn number_input_port_array(t: &mut Topology, pii: &PortInstanceIdentifier) {
@@ -36,12 +36,12 @@ fn number_output_port_array(t: &mut Topology, pii: &PortInstanceIdentifier) {
 /// Apply general numbering
 pub fn apply(a: &Analysis, t: &mut Topology) {
     // Fold over instances and ports
-    for ci in t.component_instance_map().into_keys() {
+    for ii in t.component_interface_instances() {
+        let Some(ci) = ii.get_component_instance_opt() else {
+            continue;
+        };
         for pi in ci.component(a).port_interface.port_map.values() {
-            let pii = PortInstanceIdentifier {
-                interface_instance: InterfaceInstance::from_component_instance(ci.clone()),
-                port_instance: pi.clone(),
-            };
+            let pii = PortInstanceIdentifier::shared(a, &ii, pi);
             match pi.get_direction() {
                 Some(Direction::Input) => number_input_port_array(t, &pii),
                 Some(Direction::Output) => number_output_port_array(t, &pii),

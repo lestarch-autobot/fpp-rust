@@ -1,0 +1,6 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.19
+enum E { A = 1 >> 4294967296 }
+                  ^
+error: invalid shift amount
+note: shift amount must be a non-negative value that must be in the range [0,255]

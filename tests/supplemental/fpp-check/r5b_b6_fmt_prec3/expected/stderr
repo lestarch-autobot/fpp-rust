@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.67
+passive component C { event E(x: F32) severity warning low format "{.f}" }
+                                                                  ^
+error: invalid format string: 
+{.f}
+  ^
+string matching regex '[0-9]+' expected but 'f' found

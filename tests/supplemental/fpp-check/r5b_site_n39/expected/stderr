@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.18
+constant s = "a" - "a"
+                 ^
+error: cannot convert string to a numeric type

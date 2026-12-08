@@ -4,9 +4,9 @@
 
 use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolResult, check, parse_files, sorted_lines};
+use crate::tool::{Tool, ToolResult, check_semantics, parse_files, sorted_lines};
 use fpp_analysis::semantics::{Symbol, SymbolInterface};
-use fpp_analysis::{Analysis, CheckSemantics, UsedSymbols};
+use fpp_analysis::{Analysis, UsedSymbols};
 use fpp_ast::SpecLocKind;
 use fpp_codegen::Line;
 use fpp_core::Spanned;
@@ -32,11 +32,7 @@ fn run(matches: &Matches) -> ToolResult {
     let files = matches.arguments();
     let mut tul = parse_files(files, &matches.values("imports"))?;
     let mut a = Analysis::new();
-    check(CheckSemantics::tu_list(
-        &mut a,
-        fpp_fs::FsReader {},
-        &mut tul,
-    ))?;
+    check_semantics(&mut a, &mut tul)?;
     // No file argument means standard input, which is one translation unit
     let tul_files = &tul[..files.len().max(1)];
     let used_symbols = UsedSymbols::tu_list(&mut a, tul_files.iter());

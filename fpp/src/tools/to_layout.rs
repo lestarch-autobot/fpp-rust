@@ -2,8 +2,8 @@
 
 use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult, check, parse_files};
-use fpp_analysis::{Analysis, CheckSemantics};
+use crate::tool::{Tool, ToolError, ToolResult, check_semantics, parse_files};
+use fpp_analysis::Analysis;
 use fpp_layout_writer::LayoutError;
 
 /// The `fpp-to-layout` tool.
@@ -25,11 +25,7 @@ fn run(matches: &Matches) -> ToolResult {
     let files = matches.arguments();
     let mut tul = parse_files(files, &matches.values("imports"))?;
     let mut analysis = Analysis::new();
-    check(CheckSemantics::tu_list(
-        &mut analysis,
-        fpp_fs::FsReader {},
-        &mut tul,
-    ))?;
+    check_semantics(&mut analysis, &mut tul)?;
     let dir = matches.value("directory").unwrap_or(".");
     let input_tul = &tul[..files.len().max(1)];
     fpp_layout_writer::write_layouts(&analysis, dir, input_tul).map_err(|error| match error {

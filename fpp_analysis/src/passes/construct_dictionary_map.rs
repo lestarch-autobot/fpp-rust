@@ -83,6 +83,7 @@ impl<'ast> Visitor<'ast> for ConstructDictionaryMap {
         };
         // A topology that failed to resolve has no entry
         let Some(t) = a.topology_map.get(&symbol).cloned() else {
+            a.skip("the dictionary of a topology");
             return ControlFlow::Continue(());
         };
         let d = {

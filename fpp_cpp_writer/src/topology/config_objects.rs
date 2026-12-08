@@ -114,10 +114,10 @@ fn get_health_code(
     let ping_out_port = fpp_scala::collections::string_map_values(c.component(ci).port_map())
         .into_iter()
         .find(|pi| a.is_general_port(pi, Direction::Output, "Svc.Ping"))?;
-    let pii = PortInstanceIdentifier {
-        interface_instance: InterfaceInstance::from_component_instance(ci.clone()),
-        port_instance: ping_out_port.clone(),
-    };
+    let pii = PortInstanceIdentifier::new(
+        InterfaceInstance::from_component_instance(ci.clone()),
+        ping_out_port.clone(),
+    );
     let mut map = PingMap::new();
     let mut max_num = 0;
     for connection in c.t.get_connections_from(&pii) {

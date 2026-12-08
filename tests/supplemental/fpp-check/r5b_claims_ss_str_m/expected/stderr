@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.27
+struct S { m: string size "x" }
+                          ^
+error: cannot convert string to a numeric type

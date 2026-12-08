@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.13
+ port r = x.zz } }
+            ^
+  expanded at [ local path prefix ]/a.fpp:10.12
+error: zz is not a port instance of interface I

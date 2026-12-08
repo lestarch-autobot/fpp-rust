@@ -136,27 +136,34 @@ fn resolve_imported_connections(a: &Analysis, t: &mut Topology) {
 }
 
 /// Resolve connections to interface instances of t to component instances
-fn resolve_interfaces_to_component_instances(a: &Analysis, t: &mut Topology) {
-    fn visit_connection(a: &Analysis, tt: &mut Topology, graph_name: &str, c: &Connection) {
+fn resolve_interfaces_to_component_instances(a: &Analysis, t: &mut Topology) -> SemanticResult {
+    fn visit_connection(
+        a: &Analysis,
+        tt: &mut Topology,
+        graph_name: &str,
+        c: &Connection,
+    ) -> SemanticResult {
         tt.add_local_connection(
             graph_name,
-            Connection {
-                from: c.from.get_underlying_endpoint(a),
-                to: c.to.get_underlying_endpoint(a),
-                is_unmatched: c.is_unmatched,
-            },
+            Connection::with_unmatched(
+                c.from.get_underlying_endpoint(a)?,
+                c.to.get_underlying_endpoint(a)?,
+                c.is_unmatched,
+            ),
         );
+        Ok(())
     }
 
     fn visit_connection_graph(
         a: &Analysis,
         tt: &mut Topology,
         graph: (&String, &VecDeque<Connection>),
-    ) {
+    ) -> SemanticResult {
         let (graph_name, connections) = graph;
         for c in connections {
-            visit_connection(a, tt, graph_name, c);
+            visit_connection(a, tt, graph_name, c)?;
         }
+        Ok(())
     }
 
     // Clear out connections of T and reprocess them
@@ -169,8 +176,9 @@ fn resolve_interfaces_to_component_instances(a: &Analysis, t: &mut Topology) {
     t.from_port_number_map = BTreeMap::new();
     t.to_port_number_map = BTreeMap::new();
     for graph in &local_connection_map {
-        visit_connection_graph(a, t, graph);
+        visit_connection_graph(a, t, graph)?;
     }
+    Ok(())
 }
 
 /// Resolve the instances of t
@@ -195,7 +203,7 @@ pub fn resolve(a: &Analysis, t: &mut Topology) -> SemanticResult {
     resolve_instances(a, t);
     check_port_instances(t)?;
     check_connection_instances(t)?;
-    resolve_interfaces_to_component_instances(a, t);
+    resolve_interfaces_to_component_instances(a, t)?;
     resolve_imported_connections(a, t);
     resolve_patterns(a, t)?;
     Ok(())

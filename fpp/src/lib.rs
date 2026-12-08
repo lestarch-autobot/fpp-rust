@@ -55,6 +55,10 @@ fn main(name: &'static str) -> ! {
             let line = format!("Exception in thread \"main\" {}\n", exception.0);
             return output::write_stderr(&line);
         }
+        if let Some(crash) = info.payload().downcast_ref::<fpp_core::ReferenceCrash>() {
+            let message = format!("Exception in thread \"main\" {}\n", crash.0);
+            return output::write_stderr(&message);
+        }
         let location = info.location().map(|l| (l.file(), l.line()));
         let message = internal_error_message(name, info.payload_as_str(), location);
         output::write_stderr(&message);
