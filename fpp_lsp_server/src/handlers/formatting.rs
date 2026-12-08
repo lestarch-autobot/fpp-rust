@@ -22,7 +22,7 @@ use lsp_types::{
 /// yields defaults; a malformed config is logged and defaults are used (a
 /// format-on-save must not fail the editor over a bad config file).
 fn resolve_format_options(uri: &lsp_types::Uri) -> fpp_format::FormatOptions {
-    let path = std::path::Path::new(uri.path().as_str());
+    let path = crate::uri::disk_path(uri);
     let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     match fpp_format::load_config(dir) {
         Ok(config) => config.into_options(),

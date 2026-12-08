@@ -442,6 +442,11 @@ impl Client {
         assert!(status.success(), "the server exited with {status}");
     }
 
+    /// The worker processes of the server.
+    pub fn workers(&self) -> Vec<u32> {
+        children(self.child.id())
+    }
+
     /// The resident memory of the server in kilobytes (Linux only).
     pub fn rss_kb(&self) -> Option<u64> {
         let status = std::fs::read_to_string(format!("/proc/{}/status", self.child.id())).ok()?;

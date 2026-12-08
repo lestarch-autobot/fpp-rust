@@ -118,9 +118,9 @@ the default limit of 4096 MiB) on the CI machines, not a bound:
 
 | Platform | Reading every 50 ms | Every 5 ms above half of the limit |
 | --- | --- | --- |
-| Linux x86_64 | 77 to 86 MiB over | 2 to 6 MiB over (development machine); the soak prints the CI figure |
-| Linux aarch64 | 55 to 162 MiB over | the soak prints it |
-| macOS (arm64) | 300 MiB over (footprint 4396 MiB, resident 2641 MiB) | the soak prints it |
+| Linux x86_64 | 77 to 86 MiB over | 3 MiB over in CI (2 to 6 MiB on the development machine) |
+| Linux aarch64 | 55 to 162 MiB over | 11 MiB over |
+| macOS (arm64) | 300 MiB over (footprint 4396 MiB, resident 2641 MiB) | 5 MiB over |
 
 On Linux the address-space limit is the guarantee behind the measurement; on
 macOS there is none, and a machine that is too busy to run the supervisor
