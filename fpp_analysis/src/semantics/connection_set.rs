@@ -14,8 +14,14 @@ const SMALL: usize = 8;
 /// A set of connections, iterated in order
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectionSet {
-    /// One connection, the usual case: no list is allocated
-    One(Connection),
+    /// One connection, the usual case: no list is allocated. The field is
+    /// named so that the bindings generated from the public types keep
+    /// `Connection` as a type of its own (a struct that is the one unnamed
+    /// field of a variant becomes that variant there).
+    One {
+        /// The connection
+        connection: Connection,
+    },
     /// At most `SMALL` connections, sorted
     Small(Vec<Connection>),
     /// More connections
@@ -32,7 +38,7 @@ impl ConnectionSet {
     /// Adds a connection, unless the set holds it
     pub fn insert(&mut self, connection: Connection) {
         match self {
-            ConnectionSet::One(first) => {
+            ConnectionSet::One { connection: first } => {
                 if *first != connection {
                     let mut list = vec![first.clone(), connection];
                     list.sort();
@@ -40,7 +46,7 @@ impl ConnectionSet {
                 }
             }
             ConnectionSet::Small(list) if list.is_empty() => {
-                *self = ConnectionSet::One(connection);
+                *self = ConnectionSet::One { connection };
             }
             ConnectionSet::Small(list) => {
                 if let Err(at) = list.binary_search(&connection) {
@@ -63,7 +69,7 @@ impl ConnectionSet {
     /// The number of connections
     pub fn len(&self) -> usize {
         match self {
-            ConnectionSet::One(_) => 1,
+            ConnectionSet::One { connection: _ } => 1,
             ConnectionSet::Small(list) => list.len(),
             ConnectionSet::Large(set) => set.len(),
         }
@@ -77,7 +83,7 @@ impl ConnectionSet {
     /// The connections, in order
     pub fn iter(&self) -> Box<dyn Iterator<Item = &Connection> + '_> {
         match self {
-            ConnectionSet::One(connection) => Box::new(std::iter::once(connection)),
+            ConnectionSet::One { connection } => Box::new(std::iter::once(connection)),
             ConnectionSet::Small(list) => Box::new(list.iter()),
             ConnectionSet::Large(set) => Box::new(set.iter()),
         }

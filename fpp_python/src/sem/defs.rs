@@ -102,6 +102,18 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
+    union ConnectionSet native fpp_analysis::semantics::ConnectionSet handle clone alias "ConnectionSet" accessor native {
+        variants {
+            One => OneConnectionSet : struct { connection: entity(Connection) },
+            Small => SmallConnectionSet : list(entity(Connection)),
+            Large => LargeConnectionSet : list(entity(Connection)),
+        }
+        methods {
+            is_empty -> bool,
+            len -> usize,
+        }
+    }
+
     union FormatPart native fpp_analysis::semantics::FormatPart handle clone alias "FormatPart" accessor native {
         variants {
             Literal => LiteralFormatPart : str,
@@ -1076,8 +1088,8 @@ fpp_python_macros::fpp_sem_bindings! {
             connection_map: map(str, list(entity(Connection))),
             unmatched_connection_set: list(entity(Connection)),
             local_connection_map: map(str, list(entity(Connection))),
-            output_connection_map: map(entity(PortInstanceIdentifier), list(entity(Connection))),
-            input_connection_map: map(entity(PortInstanceIdentifier), list(entity(Connection))),
+            output_connection_map: map(entity(PortInstanceIdentifier), union(ConnectionSet)),
+            input_connection_map: map(entity(PortInstanceIdentifier), union(ConnectionSet)),
             from_port_number_map: map(entity(Connection), i128),
             to_port_number_map: map(entity(Connection), i128),
             unconnected_port_set: list(entity(PortInstanceIdentifier)),
