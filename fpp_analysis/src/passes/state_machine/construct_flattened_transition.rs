@@ -76,7 +76,7 @@ impl<'a> ConstructFlattenedTransition<'a> {
             _ => panic!("expected state symbol"),
         };
         let mut result = Vec::new();
-        for member in &node.members {
+        for member in node.members.iter() {
             if let StateMember::SpecStateEntry(spec) = member {
                 for action in &spec.actions.actions {
                     result.push(self.sma.get_action_symbol(action));
@@ -93,7 +93,7 @@ impl<'a> ConstructFlattenedTransition<'a> {
             _ => panic!("expected state symbol"),
         };
         let mut result = Vec::new();
-        for member in &node.members {
+        for member in node.members.iter() {
             if let StateMember::SpecStateExit(spec) = member {
                 for action in &spec.actions.actions {
                     result.push(self.sma.get_action_symbol(action));

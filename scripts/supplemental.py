@@ -13,6 +13,8 @@ A test is a directory `tests/supplemental/<tool>/<test>/` with
               the F Prime configuration models of the reference test suite of
               fpp-to-cpp (reference/fpp/compiler/tools/fpp-to-cpp/test/fprime)
   stdin       the standard input of the tool (may be absent)
+  closed-stdin  if present, the tool starts with its standard input closed
+              (`tool <&-`)
   java-options  options of the JVM that runs the reference tool (may be
               absent): `-Xss1g` gives it the stack that the native image of
               the reference has, which input nested hundreds deep needs
@@ -68,7 +70,7 @@ AUTHOR = rb"// \\author [user name]"
 JDK_FRAME = re.compile(rb"^(\tat java\.base/[^(\n]*)\([^)\n]*\)$", re.MULTILINE)
 JDK_FRAME_LOCATION = rb"\1([ location ])"
 FPRIME = ROOT / "reference" / "fpp" / "compiler" / "tools" / "fpp-to-cpp" / "test" / "fprime"
-RESERVED = {"args", "stdin", "env", "dirs", "java-options", "expected"}
+RESERVED = {"args", "stdin", "closed-stdin", "env", "dirs", "java-options", "expected"}
 TIMEOUT_SECONDS = 300
 # The tests that are about an unknown option, and how the reference reports one
 OPTION_ERRORS_FILE = TESTS / "option-errors.txt"
@@ -117,7 +119,7 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
         if directory.exists():
             shutil.rmtree(directory)
     result.mkdir(parents=True)
-    shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options"))
+    shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin"))
     if (source / "dirs").exists():
         # Empty directories, which git does not track
         for directory in (source / "dirs").read_text().split():
@@ -133,10 +135,16 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
         environment.update(line.split("=", 1) for line in (source / "env").read_text().splitlines())
     before = stamp_inputs(work)
     try:
-        process = subprocess.run(
-            [str(bin_dir / tool), *args], cwd=work, input=stdin,
-            capture_output=True, timeout=TIMEOUT_SECONDS, env=environment,
-        )
+        if (source / "closed-stdin").exists():
+            process = subprocess.run(
+                [str(bin_dir / tool), *args], cwd=work, preexec_fn=lambda: os.close(0),
+                capture_output=True, timeout=TIMEOUT_SECONDS, env=environment,
+            )
+        else:
+            process = subprocess.run(
+                [str(bin_dir / tool), *args], cwd=work, input=stdin,
+                capture_output=True, timeout=TIMEOUT_SECONDS, env=environment,
+            )
     except (OSError, subprocess.TimeoutExpired) as error:
         print(f"error: {test}: {type(error).__name__}: {error}", file=sys.stderr)
         return None

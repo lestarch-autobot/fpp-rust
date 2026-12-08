@@ -1,0 +1,9 @@
+fpp-syntax
+[ local path prefix ]/sub/i.fppi:1.9
+include "../inc.fpp"
+        ^
+  included at [ local path prefix ]/inc.fpp:1.9
+error: include cycle:
+  [ local path prefix ]/inc.fpp includes
+  [ local path prefix ]/sub/i.fppi includes
+  [ local path prefix ]/inc.fpp

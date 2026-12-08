@@ -1270,50 +1270,24 @@ const NESTING_EXPRESSIONS: [(&str, &str, usize); 4] = [
     ("[{ x = ", " }]", 2),
 ];
 
+/// The reference has no limit on nesting but the stack of its JVM; neither
+/// has this parser, which takes more stack as it goes deeper. These depths
+/// are above what the native image of the reference accepts (4,866
+/// parentheses, 3,254 states).
 #[test]
-fn nesting_up_to_the_limit_ok() {
-    on_deep_stack(nesting_up_to_the_limit);
+fn deep_nesting_ok() {
+    on_deep_stack(deep_nesting);
 }
 
-fn nesting_up_to_the_limit() {
+fn deep_nesting() {
     for (open, close, levels) in NESTING_EXPRESSIONS {
-        let depth = (crate::parser::MAX_EXPRESSION_NESTING - 1) / levels;
+        let depth = 20_000 / levels;
         parse_all_ok(|p| p.expr_node(), &[&nested_input(open, "1", close, depth)]);
     }
-    let depth = crate::parser::MAX_DEFINITION_NESTING - 1;
+    let depth = 20_000;
     parse_all_ok(trans_unit, &[&nested_input("module M {", "", "}", depth)]);
     parse_all_ok(
         |p| p.def_state(),
         &[&nested_input("state S {", "", "}", depth)],
     );
-}
-
-#[test]
-fn nesting_beyond_the_limit_error() {
-    on_deep_stack(nesting_beyond_the_limit);
-}
-
-fn nesting_beyond_the_limit() {
-    let too_deep = |result: Result<(), String>| {
-        let message = result.expect_err("parsed input nested beyond the limit");
-        // The error of a nonterminal, or the diagnostic of an element sequence
-        let reported = message.contains("nesting too deep");
-        assert!(reported, "{message}");
-    };
-    for (open, close, levels) in NESTING_EXPRESSIONS {
-        let depth = crate::parser::MAX_EXPRESSION_NESTING / levels + 1;
-        too_deep(parse_string(
-            |p| p.expr_node(),
-            &nested_input(open, "1", close, depth),
-        ));
-    }
-    let depth = crate::parser::MAX_DEFINITION_NESTING + 1;
-    too_deep(parse_string(
-        trans_unit,
-        &nested_input("module M {", "", "}", depth),
-    ));
-    too_deep(parse_string(
-        |p| p.def_state(),
-        &nested_input("state S {", "", "}", depth),
-    ));
 }

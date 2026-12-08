@@ -1,0 +1,2 @@
+éconstant a = 1
+(

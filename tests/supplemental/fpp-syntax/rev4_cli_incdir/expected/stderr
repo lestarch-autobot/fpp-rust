@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/incdir.fpp:1.9
+include "dir"
+        ^
+error: cannot open file [ local path prefix ]/dir

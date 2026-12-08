@@ -659,7 +659,7 @@ fn inner_generic(ty: &Type) -> Option<Type> {
 
 fn peel_box(ty: &Type) -> Type {
     if let Some(name) = type_last_ident(ty)
-        && name == "Box"
+        && (name == "Box" || name == "Arc")
         && let Some(inner) = inner_generic(ty)
     {
         return peel_box(&inner);
@@ -667,7 +667,7 @@ fn peel_box(ty: &Type) -> Type {
     ty.clone()
 }
 
-/// Determine cardinality + the innermost payload type (Box is transparent).
+/// Determine cardinality + the innermost payload type (Box and Arc are transparent).
 fn container(ty: &Type) -> (Card, Type) {
     let ty = peel_box(ty);
     let name = type_last_ident(&ty).unwrap_or_default();

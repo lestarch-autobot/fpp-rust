@@ -22,8 +22,9 @@ pub struct AnonArrayValue {
 /// the size of an array may be as large as 2^31 - 1.
 #[derive(Debug, Clone)]
 enum Elements {
-    /// One value per element
-    List(Vec<Value>),
+    /// One value per element; shared, so that a copy of a nested value
+    /// does not copy what it contains
+    List(Arc<[Value]>),
     /// `size` copies of one element
     Repeated { element: Arc<Value>, size: usize },
 }
@@ -32,7 +33,7 @@ impl AnonArrayValue {
     /// An anonymous array value with the given elements
     pub fn new(elements: Vec<Value>) -> AnonArrayValue {
         AnonArrayValue {
-            elements: Elements::List(elements),
+            elements: Elements::List(elements.into()),
             scalar: None,
         }
     }
@@ -52,7 +53,7 @@ impl AnonArrayValue {
     /// the element is recorded as the array's scalar and there are no elements
     pub fn promoted(elt: Value) -> AnonArrayValue {
         AnonArrayValue {
-            elements: Elements::List(vec![]),
+            elements: Elements::List(Arc::new([])),
             scalar: Some(Arc::new(elt)),
         }
     }

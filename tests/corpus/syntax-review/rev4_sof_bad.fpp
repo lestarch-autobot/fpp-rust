@@ -1,0 +1,2 @@
+ÿconstant a = 1
+(

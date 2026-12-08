@@ -53,45 +53,23 @@ fn nested(depth: usize) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// With and without the lossless tree the same depths are accepted, and the tree reports
-/// the first depth that is too deep as one error.
+/// With and without the lossless tree, nesting has no limit: these depths are above what
+/// the native image of the reference accepts (4,866 parentheses, 3,254 states).
 #[test]
-fn both_parsers_have_the_same_nesting_limit() {
+fn deep_nesting_is_accepted_with_and_without_the_tree() {
     fpp_core::stack::with_large_stack(|| {
-        // Around the limit of definitions and around the one of expressions
-        for range in [250..260, 8188..8196] {
-            let mut rejected = 0;
-            for depth in range.clone() {
-                for (construct, text) in nested(depth) {
-                    let errors = lossless_parser_errors(&text);
-                    assert_eq!(
-                        compiler_parser_accepts(&text),
-                        errors.is_empty(),
-                        "{construct} nested {depth} deep: {errors:?}"
-                    );
-                    if !errors.is_empty() {
-                        assert_eq!(errors, ["nesting too deep"], "{construct} at {depth}");
-                        rejected += 1;
-                    }
-                }
+        for depth in [255, 256, 257, 8_191, 8_192, 8_193, 20_000] {
+            for (construct, text) in nested(depth) {
+                let errors = lossless_parser_errors(&text);
+                assert!(
+                    errors.is_empty(),
+                    "{construct} nested {depth} deep: {errors:?}"
+                );
+                assert!(
+                    compiler_parser_accepts(&text),
+                    "{construct} nested {depth} deep"
+                );
             }
-            assert!(rejected > 0, "no limit in {range:?}");
-        }
-    })
-    .unwrap();
-}
-
-/// Input far beyond the limit is rejected, not a stack overflow.
-#[test]
-fn very_deep_input_is_one_error() {
-    fpp_core::stack::with_large_stack(|| {
-        for (construct, text) in nested(20_000) {
-            assert_eq!(
-                lossless_parser_errors(&text),
-                ["nesting too deep"],
-                "{construct}"
-            );
-            assert!(!compiler_parser_accepts(&text), "{construct}");
         }
     })
     .unwrap();

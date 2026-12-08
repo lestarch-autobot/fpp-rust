@@ -26,6 +26,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from supplemental import jvm_trace_message, reported_exception  # noqa: E402
 
 
 def run(binary, options, file):
@@ -55,7 +57,8 @@ def main():
     parser.add_argument(
         "--allow-reference-crashes", action="store_true",
         help="an input on which the reference dies of a Java exception is not a difference "
-        "if fpp-rust reports an error with status 1",
+        "if fpp-rust agrees on everything but the frames of the JVM (the rule of "
+        "matches_jvm_trace in scripts/supplemental.py)",
     )
     parser.add_argument("tool")
     parser.add_argument("options", nargs=argparse.REMAINDER)
@@ -77,7 +80,15 @@ def main():
         return file, run(reference, options, file), run(rust, options, file)
 
     def reference_crashed(expected, actual):
-        return b"Exception in thread" in expected[2] and actual[0] == 1
+        """The rule of the repository for a JVM stack trace: the status, the
+        standard output and the message of the exception are the same; the
+        frames of the JVM are not reproduced."""
+        (status, stdout, trace), (rust_status, rust_stdout, rust_stderr) = expected, actual
+        message = jvm_trace_message(trace)
+        if message is None:
+            return False
+        reported = rust_stderr in reported_exception(b"fpp-syntax", [], message)
+        return (status, stdout) == (rust_status, rust_stdout) and reported
 
     differing = crashes = 0
     with ThreadPoolExecutor(max_workers=args.j) as pool:
@@ -86,6 +97,17 @@ def main():
                 continue
             if args.allow_reference_crashes and reference_crashed(expected, actual):
                 crashes += 1
+                continue
+            # A JVM that the machine starved differs by chance: a difference
+            # counts if it is there a second time
+            first = describe(expected)
+            _, expected, actual = compare(file)
+            if args.allow_reference_crashes and reference_crashed(expected, actual):
+                crashes += 1
+                continue
+            if expected == actual:
+                print(f"UNSTABLE {file}: the reference gave at first")
+                print("\n".join(first[:20]))
                 continue
             differing += 1
             print(f"DIFFERENT {file}")

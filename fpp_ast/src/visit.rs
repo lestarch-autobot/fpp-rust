@@ -420,16 +420,31 @@ impl<V: MutVisitor, T: MutVisitable<V>> MutWalkable<V> for Box<T> {
     }
 }
 
-/// Visitable for `Box<T>`
+/// Visitable for `Box<T>`. A type of node that contains itself does so in a
+/// box or in a vector, so that these take more stack for a deep tree.
 impl<'a, V: Visitor<'a>, T: Visitable<'a, V>> Visitable<'a, V> for Box<T> {
     fn visit(&'a self, a: &mut V::State, visitor: &V) -> ControlFlow<V::Break> {
-        self.deref().visit(a, visitor)
+        fpp_core::stack::grow(|| self.deref().visit(a, visitor))
     }
 }
 
 impl<V: MutVisitor, T: MutVisitable<V>> MutVisitable<V> for Box<T> {
     fn visit_mut(&mut self, a: &mut V::State, visitor: &V) -> ControlFlow<V::Break> {
-        self.deref_mut().visit_mut(a, visitor)
+        fpp_core::stack::grow(|| self.deref_mut().visit_mut(a, visitor))
+    }
+}
+
+/// Visitable for `Arc<T>` by visiting the inner object
+impl<'a, V: Visitor<'a>, T: Visitable<'a, V>> Visitable<'a, V> for std::sync::Arc<T> {
+    fn visit(&'a self, a: &mut V::State, visitor: &V) -> ControlFlow<V::Break> {
+        self.deref().visit(a, visitor)
+    }
+}
+
+/// A shared object is copied before it is changed.
+impl<V: MutVisitor, T: MutVisitable<V> + Clone> MutVisitable<V> for std::sync::Arc<T> {
+    fn visit_mut(&mut self, a: &mut V::State, visitor: &V) -> ControlFlow<V::Break> {
+        std::sync::Arc::make_mut(self).visit_mut(a, visitor)
     }
 }
 
@@ -457,12 +472,12 @@ impl<V: MutVisitor, T: MutVisitable<V>> MutWalkable<V> for Vec<T> {
 /// Visitable for `Vec<T>` by walking all the elements in the vec
 impl<'a, V: Visitor<'a>, T: Visitable<'a, V>> Visitable<'a, V> for Vec<T> {
     fn visit(&'a self, a: &mut V::State, visitor: &V) -> ControlFlow<V::Break> {
-        self.walk(a, visitor)
+        fpp_core::stack::grow(|| self.walk(a, visitor))
     }
 }
 
 impl<V: MutVisitor, T: MutVisitable<V>> MutVisitable<V> for Vec<T> {
     fn visit_mut(&mut self, a: &mut V::State, visitor: &V) -> ControlFlow<V::Break> {
-        self.walk_mut(a, visitor)
+        fpp_core::stack::grow(|| self.walk_mut(a, visitor))
     }
 }

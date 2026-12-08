@@ -1,0 +1,6 @@
+fpp-to-fpp
+[ local path prefix ]/comp.fppi:1.1
+constant q = 1
+^
+  included at [ local path prefix ]/inctop.fpp:1.22
+error: unexpected token

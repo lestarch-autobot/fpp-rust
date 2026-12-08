@@ -15,10 +15,11 @@ pub struct SpanData {
     pub file: Weak<SourceFileData>,
     pub start: BytePos,
     pub length: BytePos,
-    /// Location where this location is included
-    pub include_span: Option<Box<SpanData>>,
+    /// Location where this location is included. Shared, so that a span in a
+    /// chain of includes does not copy the chain.
+    pub include_span: Option<Arc<SpanData>>,
     /// Span of the template expansion specifier that copied this span here
-    pub expand_span: Option<Box<SpanData>>,
+    pub expand_span: Option<Arc<SpanData>>,
 }
 
 impl SpanData {
@@ -149,7 +150,7 @@ impl SourceFileData {
 
         // Collect all the include locations
         fn collect_include_locs(
-            loc: &Option<Box<SpanData>>,
+            loc: &Option<Arc<SpanData>>,
             out: &mut Vec<DiagnosticDataIncludeLocation>,
         ) {
             match loc {
@@ -163,7 +164,7 @@ impl SourceFileData {
 
         // Collect all the template expansion locations
         fn collect_expand_locs(
-            loc: &Option<Box<SpanData>>,
+            loc: &Option<Arc<SpanData>>,
             out: &mut Vec<DiagnosticDataIncludeLocation>,
         ) {
             match loc {
@@ -180,8 +181,8 @@ impl SourceFileData {
         // expand it, then each expanding location followed by the locations that
         // include and expand it
         fn collect_includes_expands(
-            include_loc: &Option<Box<SpanData>>,
-            expand_loc: &Option<Box<SpanData>>,
+            include_loc: &Option<Arc<SpanData>>,
+            expand_loc: &Option<Arc<SpanData>>,
             out: &mut Vec<DiagnosticDataChainLocation>,
         ) {
             if let Some(loc) = include_loc {
@@ -410,8 +411,8 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         expand_span: Option<Span>,
     ) -> Span {
         let file = self.files.get(file.handle);
-        let include_span = include_span.map(|s| Box::new(self.span_get(&s).clone()));
-        let expand_span = expand_span.map(|s| Box::new(self.span_get(&s).clone()));
+        let include_span = include_span.map(|s| Arc::new(self.span_get(&s).clone()));
+        let expand_span = expand_span.map(|s| Arc::new(self.span_get(&s).clone()));
         let handle = self.spans.push_with(|handle| SpanData {
             handle,
             file: Arc::downgrade(file),

@@ -57,7 +57,18 @@ def build(examples):
 def run(command, cwd):
     """Run a command without the options that the environment gives the JVM"""
     env = {k: v for k, v in os.environ.items() if k != "JDK_JAVA_OPTIONS"}
-    return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
+    done = subprocess.run(command, cwd=cwd, env=env, capture_output=True)
+    # Not text=True, which makes a line feed of each carriage return
+    done.stdout, done.stderr = (out.decode(errors="replace") for out in (done.stdout, done.stderr))
+    return done
+
+
+def lines(output):
+    """The lines of the output of a tool: a line ends at a line feed and may
+    contain carriage returns"""
+    parts = output.split("\n")
+    # What follows the last line feed is a line only if there is anything
+    return parts if parts[-1] else parts[:-1]
 
 
 def keep(kind, command, cwd, runs):
@@ -78,7 +89,11 @@ def keep(kind, command, cwd, runs):
 def run_oracle(oracle, arguments, cwd):
     """Run an oracle; its status is 0, `REJECTED` or `DIED`. See the module comment."""
     classpath = f"{REFERENCE_BIN / 'fpp.jar'}:{CLASSES}"
-    command = [java_tool("java"), "-cp", classpath, oracle, *arguments]
+    # A supplemental test names the options of the JVM that its input needs
+    # (a deeper stack), as for the reference tool (scripts/supplemental.py)
+    options = pathlib.Path(cwd) / "java-options"
+    options = options.read_text().split() if options.is_file() else []
+    command = [java_tool("java"), *options, "-cp", classpath, oracle, *arguments]
     failures = {}
     for attempt in range(1, ATTEMPTS + 1):
         done = run(command, cwd)

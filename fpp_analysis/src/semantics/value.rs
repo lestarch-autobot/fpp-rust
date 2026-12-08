@@ -158,15 +158,57 @@ impl Value {
 
     /// Convert this value to a type
     pub fn convert(&self, ty_a: &Arc<Type>) -> Option<Value> {
-        self.convert_to_distinct_type(ty_a).or_else(|| match self {
-            // `Value.Boolean.convertToDistinctType` and
-            // `Value.EnumConstant.convertToDistinctType` (through the value
-            // of the representation type) promote to the underlying type
-            Value::Boolean(_) | Value::EnumConstant(_) => {
-                self.promote_to_aggregate(&Type::underlying_type(ty_a))
-            }
-            _ => self.promote_to_aggregate(ty_a),
+        // As in the reference, a value that has the type already is not
+        // rebuilt; nested aggregates then share what they contain
+        if self.is_aggregate_of_type(&Type::underlying_type(ty_a)) {
+            return Some(self.clone());
+        }
+        fpp_core::stack::grow(|| {
+            self.convert_to_distinct_type(ty_a).or_else(|| match self {
+                // `Value.Boolean.convertToDistinctType` and
+                // `Value.EnumConstant.convertToDistinctType` (through the value
+                // of the representation type) promote to the underlying type
+                Value::Boolean(_) | Value::EnumConstant(_) => {
+                    self.promote_to_aggregate(&Type::underlying_type(ty_a))
+                }
+                _ => self.promote_to_aggregate(ty_a),
+            })
         })
+    }
+
+    /// Whether this is an anonymous array or struct value of exactly the
+    /// type `ty`
+    fn is_aggregate_of_type(&self, ty: &Type) -> bool {
+        match (self, ty) {
+            (Value::AnonArray(array), Type::AnonArray(array_type)) => {
+                array.scalar.is_none()
+                    && array.repeated_element().is_none()
+                    && !array.is_empty()
+                    && array_type.size == Some(array.len())
+                    && array.iter().all(|e| e.has_type(&array_type.elt_type))
+            }
+            (Value::AnonStruct(anon_struct), Type::AnonStruct(struct_type)) => {
+                anon_struct.members.len() == struct_type.members.len()
+                    && anon_struct
+                        .members
+                        .iter()
+                        .zip(&struct_type.members)
+                        .all(|((name, v), (type_name, t))| name == type_name && v.has_type(t))
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether this value has exactly the type `ty`, for the values where
+    /// that is told without building the type
+    fn has_type(&self, ty: &Type) -> bool {
+        match (self, ty) {
+            (Value::PrimitiveInteger(v), Type::PrimitiveInt(kind)) => v.kind == *kind,
+            (Value::Integer(_), Type::Integer) => true,
+            (Value::Float(v), Type::Float(kind)) => v.kind == *kind,
+            (Value::Boolean(_), Type::Boolean) => true,
+            _ => fpp_core::stack::grow(|| self.is_aggregate_of_type(ty)),
+        }
     }
 
     /// Divide one value by another

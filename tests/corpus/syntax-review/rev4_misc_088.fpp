@@ -1,0 +1,3 @@
+type
+T
+constant b = (

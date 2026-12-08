@@ -3,7 +3,8 @@
 native-image build of the Scala tools.
 
 usage: scripts/bench-syntax.py [--runs N] [--native FPP] [--markdown]
-           [--accepted-only] [--min-speedup X] <directory> ...
+           [--accepted-only] [--min-speedup X] [--min-parser-speedup Y]
+           <directory> ...
 
   pip install fprime-fpp==4.0.0a2          # the native-image `fpp` of nasa/fpp
   scripts/bench-syntax.py ~/fprime         # nasa/fprime, branch devel
@@ -18,9 +19,15 @@ best wall-clock time of N runs:
              process start-up no longer matters
 
 --accepted-only leaves out the files that fpp-rust rejects (a tree of tests
-has files with errors). --min-speedup X fails the run unless fpp-rust is at
-least X times as fast as the reference on every workload; CI uses it as a
-coarse guard on each platform.
+has files with errors). The tools are timed in turn, run after run, so that a
+slow moment of the machine meets both.
+
+--min-speedup X fails the run unless fpp-rust is at least X times as fast as
+the reference per file and on all files; process start-up dominates those, so
+X is a coarse floor. --min-parser-speedup Y is the floor of x20, where the
+time is that of the lexer and the parser: CI sets it so that a parser three
+times slower fails on each platform. The test `speed` of fpp_lsp_parser is
+the guard that does not depend on the reference.
 
 The reference native build is the `fpp` executable of the `fprime-fpp` Python
 package (found next to the `fprime_fpp` module), or the one given by --native
@@ -79,11 +86,6 @@ def accepts(tool, file):
     return done.returncode == 0
 
 
-def best(runs, workload):
-    """The best time of `runs` executions of `workload`."""
-    return min(workload() for _ in range(runs))
-
-
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument("--runs", type=int, default=5)
@@ -91,6 +93,7 @@ def main():
     parser.add_argument("--markdown", action="store_true")
     parser.add_argument("--accepted-only", action="store_true")
     parser.add_argument("--min-speedup", type=float)
+    parser.add_argument("--min-parser-speedup", type=float)
     parser.add_argument("directories", nargs="+")
     args = parser.parse_args()
 
@@ -109,7 +112,12 @@ def main():
     print(f"{len(files)} files, {size / 1e6:.2f} MB, best of {args.runs} runs\n")
     rows = []
     for name, workload in workloads.items():
-        times = {tool: best(args.runs, lambda: workload(command)) for tool, command in tools.items()}
+        # The tools are run in turn, so that a slow moment of the machine
+        # meets both; the best time of each is the one least disturbed
+        times = dict.fromkeys(tools, float("inf"))
+        for _ in range(args.runs):
+            for tool, command in tools.items():
+                times[tool] = min(times[tool], workload(command))
         rows.append((name, times["reference"], times["fpp-rust"]))
     if args.markdown:
         print("| Workload | Reference native (ms) | fpp-rust (ms) | Speed-up |")
@@ -120,10 +128,14 @@ def main():
         row = "{:<10} {:>13.1f} {:>12.1f} {:>8.1f}x"
     for name, reference, rust in rows:
         print(row.format(name, reference * 1e3, rust * 1e3, reference / rust))
-    if args.min_speedup is not None:
-        slow = [name for name, reference, rust in rows if reference / rust < args.min_speedup]
-        if slow:
-            sys.exit(f"speed-up below {args.min_speedup}x: {', '.join(slow)}")
+    floors = {"per file": args.min_speedup, "all files": args.min_speedup, "x20": args.min_parser_speedup}
+    slow = [
+        f"{name} (below {floors[name]}x)"
+        for name, reference, rust in rows
+        if floors[name] is not None and reference / rust < floors[name]
+    ]
+    if slow:
+        sys.exit(f"speed-up too small: {', '.join(slow)}")
 
 
 if __name__ == "__main__":

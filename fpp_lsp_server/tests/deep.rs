@@ -31,22 +31,33 @@ fn long_sum() {
     );
 }
 
-/// Nesting beyond the limit of the parsers is one syntax error.
+/// Nesting has no limit, as in the reference: the analysis reaches the
+/// innermost expression.
 #[test]
 fn deep_parentheses() {
     let text = format!(
-        "constant a = {}1{}\n",
+        "constant a = {}nosuch{}\n",
         "(".repeat(20_000),
         ")".repeat(20_000)
     );
-    assert_eq!(messages("deep_parentheses", &text), ["nesting too deep"]);
+    assert_eq!(
+        messages("deep_parentheses", &text),
+        ["symbol nosuch is not defined"]
+    );
 }
 
-/// So are modules nested beyond it.
+/// So does it reach the innermost of nested modules.
 #[test]
 fn deep_modules() {
-    let text = format!("{}{}", "module M {\n".repeat(2_000), "}\n".repeat(2_000));
-    assert_eq!(messages("deep_modules", &text), ["nesting too deep"]);
+    let text = format!(
+        "{}constant a = nosuch\n{}",
+        "module M {\n".repeat(2_000),
+        "}\n".repeat(2_000)
+    );
+    assert_eq!(
+        messages("deep_modules", &text),
+        ["symbol nosuch is not defined"]
+    );
 }
 
 /// The long chains of the re-review of unit F (finding 3,

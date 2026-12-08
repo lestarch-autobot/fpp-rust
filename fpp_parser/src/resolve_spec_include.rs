@@ -3,6 +3,7 @@ use crate::{Parser, parse};
 use fpp_ast::*;
 use fpp_core::{File, FileReader, SourceFile, Span, Spanned};
 use rustc_hash::FxHashMap;
+use std::cell::RefCell;
 use std::ops::ControlFlow;
 
 /// The kind of member list that an included file is spliced into, which is
@@ -25,11 +26,68 @@ type State = FxHashMap<SourceFile, IncludeParentKind>;
 /// Resolve include specifiers
 pub struct ResolveIncludes<Reader: FileReader> {
     reader: Reader,
+    /// The files that include the specifier being resolved
+    including: RefCell<IncludingFiles>,
+}
+
+/// A file and the files that include it, outermost first, with the path of
+/// each. The reference walks the including locations of every include
+/// specifier to find a cycle; with this, a chain of includes is not walked
+/// again for each of its files.
+#[derive(Default)]
+struct IncludingFiles {
+    files: Vec<(SourceFile, File)>,
+    /// How many of the files have each path
+    paths: FxHashMap<File, usize>,
+}
+
+impl IncludingFiles {
+    /// Make this the chain that ends in the file of `including_loc`. The
+    /// includes are resolved depth first, so that the chain is the one of the
+    /// specifier before with files removed at its end, or one file added.
+    fn enter(&mut self, including_loc: Span) {
+        let file = including_loc.file();
+        let parent = including_loc.including_span().map(|loc| loc.file());
+        loop {
+            match self.files.last() {
+                Some((last, _)) if *last == file => return,
+                Some((last, _)) if Some(*last) == parent => return self.push(file),
+                Some(_) => self.pop(),
+                None => break,
+            }
+        }
+        let mut chain: Vec<SourceFile> =
+            std::iter::successors(Some(including_loc), Span::including_span)
+                .map(|loc| loc.file())
+                .collect();
+        chain.reverse();
+        chain.into_iter().for_each(|file| self.push(file));
+    }
+
+    fn push(&mut self, file: SourceFile) {
+        let path = File::from_string(&file.uri());
+        *self.paths.entry(path.clone()).or_default() += 1;
+        self.files.push((file, path));
+    }
+
+    fn pop(&mut self) {
+        if let Some((_, path)) = self.files.pop()
+            && let Some(count) = self.paths.get_mut(&path)
+        {
+            *count -= 1;
+            if *count == 0 {
+                self.paths.remove(&path);
+            }
+        }
+    }
 }
 
 impl<Reader: FileReader> ResolveIncludes<Reader> {
     pub fn new(reader: Reader) -> ResolveIncludes<Reader> {
-        ResolveIncludes { reader }
+        ResolveIncludes {
+            reader,
+            including: RefCell::default(),
+        }
     }
 
     /// Resolve the include specifiers of a list of translation units
@@ -63,7 +121,7 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
     }
 
     fn module_member(&self, a: &mut State, mut member: ModuleMember, out: &mut Vec<ModuleMember>) {
-        match &mut member {
+        fpp_core::stack::grow(|| match &mut member {
             ModuleMember::SpecInclude(spec_include) => {
                 self.resolve_spec_include(
                     a,
@@ -78,7 +136,7 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
                 let _ = member.visit_mut(a, self);
                 out.push(member)
             }
-        }
+        })
     }
 
     /// All include specifiers are resolved, even ones that occur inside or
@@ -117,7 +175,7 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
     }
 
     fn state_member(&self, a: &mut State, mut member: StateMember, out: &mut Vec<StateMember>) {
-        match &mut member {
+        fpp_core::stack::grow(|| match &mut member {
             StateMember::SpecInclude(spec_include) => {
                 self.resolve_spec_include(
                     a,
@@ -132,7 +190,7 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
                 let _ = member.visit_mut(a, self);
                 out.push(member)
             }
-        }
+        })
     }
 
     fn tlm_packet_member(
@@ -213,45 +271,35 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
 
     /// Check that including the file at `included_path` from the location
     /// `including_loc` does not close a cycle of includes
-    fn check_for_cycle(including_loc: Span, included_path: &str) -> Result<(), IncludeError> {
-        fn check_loc(
-            including_loc: Span,
-            included_file: &File,
-            loc_opt: Option<Span>,
-            mut visited_paths: Vec<String>,
-        ) -> Result<(), IncludeError> {
-            match loc_opt {
-                Some(loc) => {
-                    let path = loc.file().uri();
-                    let is_cycle = File::from_string(&path) == *included_file;
-                    visited_paths.insert(0, path);
-                    if is_cycle {
-                        Err(IncludeError::Cycle {
-                            loc: including_loc,
-                            paths: visited_paths,
-                        })
-                    } else {
-                        check_loc(
-                            including_loc,
-                            included_file,
-                            loc.including_span(),
-                            visited_paths,
-                        )
-                    }
-                }
-                None => Ok(()),
-            }
-        }
-
+    fn check_for_cycle(
+        &self,
+        including_loc: Span,
+        included_path: &str,
+    ) -> Result<(), IncludeError> {
         if including_loc.file().uri() == "<stdin>" {
             return Ok(());
         }
-        check_loc(
-            including_loc,
-            &File::from_string(included_path),
-            Some(including_loc),
-            vec![included_path.to_string()],
-        )
+        let included_file = File::from_string(included_path);
+        let mut including = self.including.borrow_mut();
+        including.enter(including_loc);
+        if !including.paths.contains_key(&included_file) {
+            return Ok(());
+        }
+        // The files from the included one down to the including one
+        let first = including
+            .files
+            .iter()
+            .rposition(|(_, path)| *path == included_file)
+            .unwrap_or(0);
+        let mut paths: Vec<String> = including.files[first..]
+            .iter()
+            .map(|(file, _)| file.uri())
+            .collect();
+        paths.push(included_path.to_string());
+        Err(IncludeError::Cycle {
+            loc: including_loc,
+            paths,
+        })
     }
 
     /// Parse the file that the include specifier `node` names with `parser`,
@@ -279,7 +327,7 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
             }
         };
 
-        if let Err(err) = Self::check_for_cycle(including_loc, &path) {
+        if let Err(err) = self.check_for_cycle(including_loc, &path) {
             fpp_core::Diagnostic::from(err).emit();
             return;
         }
@@ -302,9 +350,11 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
 
         // Parse the file
         let members = parse(included_file, parser, Some(including_loc));
-        for member in members {
-            transformer(self, a, member, out);
-        }
+        fpp_core::stack::grow(|| {
+            for member in members {
+                transformer(self, a, member, out);
+            }
+        })
     }
 }
 
@@ -385,10 +435,12 @@ impl<Reader: FileReader> MutVisitor for ResolveIncludes<Reader> {
         a: &mut Self::State,
         node: &mut DefState,
     ) -> ControlFlow<Self::Break> {
-        let old_members = std::mem::take(&mut node.members);
+        let old_members = std::mem::take(std::sync::Arc::make_mut(&mut node.members));
+        let mut members = Vec::with_capacity(old_members.len());
         for member in old_members.into_iter() {
-            self.state_member(a, member, &mut node.members)
+            self.state_member(a, member, &mut members)
         }
+        node.members = members.into();
 
         ControlFlow::Continue(())
     }

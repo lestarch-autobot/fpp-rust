@@ -1311,7 +1311,7 @@ pub(crate) fn completion_items_for_sm_state(
             };
             current = Some(next?);
         }
-        for member in &current?.members {
+        for member in current?.members.iter() {
             match member {
                 StateMember::DefState(st) => items.push(state_item(st)),
                 StateMember::DefChoice(ch) => items.push(choice_item(ch)),

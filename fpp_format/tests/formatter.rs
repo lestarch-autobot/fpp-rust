@@ -182,21 +182,19 @@ fn long_sum() {
     assert!(started.elapsed() < std::time::Duration::from_secs(60));
 }
 
-/// Input nested deeper than the parsers accept is a syntax error.
+/// Nesting has no limit: 20,000 nested parentheses are formatted as they are.
 #[test]
-fn deep_nesting_is_a_syntax_error() {
+fn deep_nesting_is_formatted() {
     let text = format!(
         "constant a = {}1{}\n",
         "(".repeat(20_000),
         ")".repeat(20_000)
     );
-    let error = fpp_core::stack::with_large_stack(|| {
-        format_src(&text, TopEntryPoint::Module, FormatOptions::default())
-            .unwrap_err()
-            .to_string()
+    let formatted = fpp_core::stack::with_large_stack(|| {
+        format_src(&text, TopEntryPoint::Module, FormatOptions::default()).unwrap()
     })
     .unwrap();
-    assert!(error.ends_with("^\nerror: nesting too deep"), "{error}");
+    assert_eq!(formatted, text);
 }
 
 /// A syntax error is reported once, where `fpp-check` reports it and in its
