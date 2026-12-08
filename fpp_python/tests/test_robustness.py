@@ -5,6 +5,7 @@ takes long can be given up."""
 
 import os
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -149,20 +150,27 @@ def test_short_repr_is_whole():
     assert str(ty.default) == "{ x = 0: U32 }: S"
 
 
-def compiler_threads():
-    """The threads of this process, the compiler's among them"""
-    return len(os.listdir("/proc/self/task"))
+# In a process of its own: in this one, the compiler thread of a call that
+# an earlier test interrupted may still run, and starts and ends threads
+NO_THREAD_BEHIND = """
+import os, fpp
+source = "".join(f"constant c{i} = {i}\\n" for i in range(300_000))
+threads = lambda: len(os.listdir("/proc/self/task"))
+before = threads()
+for _ in range(3):
+    try:
+        fpp.analyze(source=source, timeout=0.2)
+    except TimeoutError:
+        continue
+    raise SystemExit("the call was not given up")
+assert threads() == before, (before, threads())
+"""
 
 
 @pytest.mark.skipif(not os.path.isdir("/proc/self/task"), reason="no /proc")
 def test_timeout_leaves_no_thread_behind():
-    # Threads of the tests before this one may still be ending, so the
-    # count may fall meanwhile: it must not be higher afterwards
-    before = compiler_threads()
-    for _ in range(3):
-        with pytest.raises(TimeoutError):
-            fpp.analyze(source=SLOW, timeout=0.2)
-    assert compiler_threads() <= before
+    done = subprocess.run([sys.executable, "-c", NO_THREAD_BEHIND], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
 
 
 def test_timeout_reads_what_the_call_reads(tmp_path):
