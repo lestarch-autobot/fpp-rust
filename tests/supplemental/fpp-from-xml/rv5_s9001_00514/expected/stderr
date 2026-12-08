@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/iports1.xml
+error: invalid value  for node <item name="&lt;" value=""/>

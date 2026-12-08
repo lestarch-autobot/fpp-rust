@@ -1,0 +1,4 @@
+
+param $F32: I64 default { id x \
+  set opcode 0x \
+  save opcode 

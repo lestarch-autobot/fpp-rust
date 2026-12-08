@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface namespace="A:B"><comment>@ x</comment>
+  <args><arg name="a::b" type="NATIVE_INT_TYPE"><enum name="A.B"><item name=" "/></enum></arg></args>
+  <include_header>x</include_header></interface>

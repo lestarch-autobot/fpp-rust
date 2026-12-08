@@ -1,0 +1,5 @@
+<component name="1a" modeler="x"><import_port_type></import_port_type>
+  <import_port_type></import_port_type>
+  <commands></commands>
+  <events event_base="-1" id_base="state"></events>
+  <internal_interfaces><internal_interface full="x" name="true" level="1 "></internal_interface></internal_interfaces></component>

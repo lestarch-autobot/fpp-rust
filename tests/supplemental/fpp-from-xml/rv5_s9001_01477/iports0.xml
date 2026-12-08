@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="module" priority="٣"><args></args></internal_interface>
+  <internal_interface xmlns:a="A::B"><args><arg name="a-b" type="U32 " comment="é"><ignore/></arg><arg name="a-b" type=" U32" size="-0x10" pass_by="pointer"><comment></comment></arg></args>
+  <comment/></internal_interface></internal_interfaces>

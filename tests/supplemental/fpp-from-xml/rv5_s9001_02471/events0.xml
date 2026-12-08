@@ -1,0 +1,2 @@
+<events event_base="1 "><event id="" name="x_1" severity="X" format_string="%lx" throttle="a-b"><args><arg type="Fw::String" name="state"><enum name="A.B"><item name=" " comment="a	b"/><item name="a::b" value="0x"/></enum></arg>
+<arg name="x_1" type="char"><ports/></arg></args><comment>a&#xD;b</comment></event> <event id="1 " name="a-b" severity="ACTIVITY_HI" format_string="%p"></event> <event id="" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="FATAL" format_string="%lu" update=""><args></args></event></events>

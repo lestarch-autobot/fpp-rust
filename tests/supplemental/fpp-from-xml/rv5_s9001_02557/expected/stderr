@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing attribute name for node <array namespace="module"><format>%d</format>
+<type>unsigned int</type>
+<size>1e3</size>
+<format>{</format>
+<default><value>::</value></default></array>

@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: invalid attribute pass_by in node <arg name="a::b" comment="/*" pass_by="Value"><enum name="_"/>
+<comment>a b</comment></arg>

@@ -1,0 +1,5 @@
+<interface name="module" namespace="A::B"><args><arg name="&amp;" type="type"><enum name="a::b"><item name=" " value="+1" comment="\"/></enum></arg> <arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="A::B" a:name="a::b"><enum name="state"><item name="&lt;" value=" 1" comment="/*"/> <!-- c --></enum></arg> <arg name="_" type="::A" pass_by="Value"><enum name=" "><item name="1a"/>
+<item name="A" value="－1" comment="&#x85;"/>
+<item name="state" value="0x10" comment="&#x85;"/></enum></arg></args>
+  <return type="unsigned int"><parameters/>
+<enum name="é"><item comment="/*" name="type" value="1 "/></enum></return></interface>

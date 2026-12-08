@@ -1,0 +1,5 @@
+<assembly name="&lt;"><comment>a	b</comment>
+<import_component_type>&quot;q&quot;</import_component_type>
+<connection><source component="&lt;" port="true" type="char" num="0"/>
+  <target component="constant" type="FwOpcodeType" num="－1"/>
+  <target component="constant" type="FwOpcodeType" num="－1"/></connection></assembly>

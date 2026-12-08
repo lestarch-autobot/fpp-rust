@@ -1,0 +1,2 @@
+<commands><command kind="async_input" opcode="00" full="block"><args><arg name="constant" type="char"/></args></command>
+  <command opcode="+1" mnemonic="A.B" full="drop"><args></args></command></commands>

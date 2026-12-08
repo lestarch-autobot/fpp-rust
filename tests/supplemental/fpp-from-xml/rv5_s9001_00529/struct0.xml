@@ -1,0 +1,4 @@
+<serializable name="constant" namespace="A::::B"><comment>@ x</comment>
+  <include_header>&amp;</include_header>
+  <import_serializable_type>x</import_serializable_type>
+  <members><member name="é" size=""><![CDATA[<x>]]></member> <member name=" " type="ENUM" throttle="5."/> <member name="_" type="é" format="{"/></members></serializable>

@@ -13,8 +13,8 @@
 //! (`tests/files-probe`; `scripts/check-jdk-probes.sh` records them again
 //! and compares). No source of the runtime is ported (docs/PROVENANCE.md).
 
+use fpp_core::os_path;
 use std::io;
-use std::path::Path;
 
 /// An exception of the Java runtime that the reference does not catch: its
 /// class and message, as `Throwable.toString` gives them.
@@ -103,9 +103,9 @@ fn is_absent(error: &io::Error) -> bool {
 /// Create one directory. `Ok(false)` says that something has the name
 /// already, and that it is not a directory, or is a link to nothing.
 fn create_directory(path: &str) -> io::Result<bool> {
-    match std::fs::create_dir(path) {
+    match std::fs::create_dir(os_path(path)) {
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            match std::fs::metadata(path) {
+            match std::fs::metadata(os_path(path)) {
                 Ok(metadata) => Ok(metadata.is_dir()),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
                 Err(error) => Err(error),
@@ -146,10 +146,10 @@ fn normalized<'a>(names: &[&'a str]) -> Vec<&'a str> {
 ///    cannot be created, or that exists and is not a directory, is the
 ///    exception, and what was created before it stays.
 pub fn create_directories(dir: &str) -> Result<(), JavaException> {
-    match std::fs::create_dir(dir) {
+    match std::fs::create_dir(os_path(dir)) {
         Ok(()) => return Ok(()),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            return if Path::new(dir).is_dir() {
+            return if os_path(dir).is_dir() {
                 Ok(())
             } else {
                 Err(JavaException::already_exists(dir))
@@ -161,7 +161,7 @@ pub fn create_directories(dir: &str) -> Result<(), JavaException> {
         dir.to_string()
     } else {
         let working = std::env::current_dir().unwrap_or_default();
-        path_of(&[&working.to_string_lossy(), dir])
+        path_of(&[&fpp_core::native_name(working.as_os_str()), dir])
     };
     let names: Vec<&str> = absolute
         .split('/')
@@ -170,7 +170,7 @@ pub fn create_directories(dir: &str) -> Result<(), JavaException> {
     let path_to = |count: usize| format!("/{}", names[..count].join("/"));
     let mut existing = names.len().saturating_sub(1);
     while existing > 0 {
-        match std::fs::metadata(path_to(existing)) {
+        match std::fs::metadata(os_path(path_to(existing))) {
             Ok(_) => break,
             Err(error) if is_absent(&error) => existing -= 1,
             Err(error) => return Err(JavaException::of(&error, &path_to(existing))),
@@ -189,128 +189,6 @@ pub fn create_directories(dir: &str) -> Result<(), JavaException> {
         }
     }
     Ok(())
-}
-
-/// The character set in which the Java runtime reads and writes the names
-/// of files (`sun.jnu.encoding`), as far as it matters to the reference: a
-/// name that it cannot read is not a file to the reference, and a name that
-/// it cannot write is an exception.
-///
-/// Measured on the runtime that the reference tools are tested with (the
-/// cases are those of `scripts/differential-layout-locale.sh`): on Linux
-/// the runtime takes the character set of the locale of the environment,
-/// and that of the locale `C` (US-ASCII) if the environment names none or
-/// one that is not installed. On macOS it is UTF-8 whatever the locale.
-/// Character sets other than US-ASCII and UTF-8 are taken to hold every
-/// name, which is true of the one-byte sets and was not measured for the
-/// others.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PathCharset {
-    /// US-ASCII: a byte above 127 is not a character.
-    Ascii,
-    /// UTF-8: the names that are not UTF-8 have no characters.
-    Utf8,
-    /// A character set in which every sequence of bytes is taken to be a
-    /// name.
-    Other,
-}
-
-impl PathCharset {
-    /// The character set of the runtime in the environment of the tool.
-    /// Names of ASCII characters are the same in every character set, so
-    /// callers ask only when a name has other bytes.
-    pub fn of_environment() -> PathCharset {
-        static CHARSET: std::sync::OnceLock<PathCharset> = std::sync::OnceLock::new();
-        *CHARSET.get_or_init(|| {
-            if cfg!(target_os = "macos") {
-                return PathCharset::Utf8;
-            }
-            let variable = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
-            let locale = variable("LC_ALL")
-                .or_else(|| variable("LC_CTYPE"))
-                .or_else(|| variable("LANG"));
-            // What the C library answers for the locale of the environment,
-            // which is what the runtime asks it: `locale charmap` prints it
-            let charmap = std::process::Command::new("locale")
-                .arg("charmap")
-                .stderr(std::process::Stdio::null())
-                .output()
-                .ok()
-                .filter(|output| output.status.success())
-                .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string());
-            PathCharset::of_locale(locale.as_deref(), charmap.as_deref())
-        })
-    }
-
-    /// The character set for the `locale` that the environment names and
-    /// the `charmap` that the C library reports for it, if it could be
-    /// asked. Without an answer, the locale is taken to be installed.
-    fn of_locale(locale: Option<&str>, charmap: Option<&str>) -> PathCharset {
-        let is_utf8 = |name: &str| {
-            let name = name.to_ascii_lowercase();
-            name == "utf-8" || name == "utf8"
-        };
-        match (locale, charmap) {
-            (None | Some("C" | "POSIX"), _) => PathCharset::Ascii,
-            (_, Some("ANSI_X3.4-1968" | "US-ASCII" | "")) => PathCharset::Ascii,
-            (_, Some(charmap)) if is_utf8(charmap) => PathCharset::Utf8,
-            (_, Some(_)) => PathCharset::Other,
-            (Some(locale), None) => {
-                let codeset = locale.split_once('.').map_or("", |(_, codeset)| codeset);
-                let codeset = codeset.split('@').next().unwrap_or_default();
-                if is_utf8(codeset) {
-                    PathCharset::Utf8
-                } else {
-                    PathCharset::Other
-                }
-            }
-        }
-    }
-
-    /// Whether the runtime can read the name of a directory entry. The
-    /// reference does not see a file under a name that it cannot read: the
-    /// file is not deleted with the layout directory.
-    pub fn reads(self, name: &[u8]) -> bool {
-        match self {
-            PathCharset::Ascii => name.is_ascii(),
-            PathCharset::Utf8 => std::str::from_utf8(name).is_ok(),
-            PathCharset::Other => true,
-        }
-    }
-
-    /// The path that `java.io.File` uses for `path`: a character that the
-    /// character set does not have is a question mark. In US-ASCII that is
-    /// one for each byte of the argument that the runtime could not read
-    /// as a character: the tool has read each such byte as U+FFFD, like
-    /// the runtime (`native_encoding` of the `fpp` crate).
-    pub fn file_path(self, path: &str) -> String {
-        match self {
-            PathCharset::Ascii => path
-                .chars()
-                .map(|c| if c.is_ascii() { c } else { '?' })
-                .collect(),
-            PathCharset::Utf8 | PathCharset::Other => path.to_string(),
-        }
-    }
-}
-
-/// `java.nio.file.Paths.get(parts[0], parts[1..])`, which unlike
-/// `java.io.File` refuses a path with a character that the character set of
-/// file names does not have.
-pub fn checked_path_of(parts: &[&str]) -> Result<String, JavaException> {
-    let path = path_of(parts);
-    if path.is_ascii() {
-        return Ok(path);
-    }
-    let charset = PathCharset::of_environment();
-    if charset.reads(path.as_bytes()) {
-        return Ok(path);
-    }
-    Err(JavaException(format!(
-        "java.nio.file.InvalidPathException: Malformed input or input contains unmappable \
-         characters: {}",
-        charset.file_path(&path)
-    )))
 }
 
 /// The exception of the reference on a layout directory that exists and
@@ -334,6 +212,7 @@ mod probe_tests {
     use super::*;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
 
     /// The scratch directory of the probe, relative to the directory of the
     /// crate, where the tests run: the same as in `check-jdk-probes.sh`.
@@ -473,43 +352,5 @@ mod tests {
         assert_eq!(path_of(&["/", ""]), "/");
         assert_eq!(path_of(&["//a//", "/b/"]), "/a/b");
         assert_eq!(path_of(&[".", "T"]), "./T");
-    }
-}
-
-#[cfg(test)]
-mod charset_tests {
-    use super::PathCharset::{self, *};
-
-    #[test]
-    fn the_character_set_is_that_of_the_locale_if_it_is_installed() {
-        for (locale, charmap, charset) in [
-            (None, Some("ANSI_X3.4-1968"), Ascii),
-            (None, None, Ascii),
-            (Some("C"), Some("ANSI_X3.4-1968"), Ascii),
-            (Some("POSIX"), None, Ascii),
-            (Some("C.UTF-8"), Some("UTF-8"), Utf8),
-            (Some("en_US.utf8"), Some("UTF-8"), Utf8),
-            // Not installed: the C library falls back to the locale C
-            (Some("xx_YY.UTF-8"), Some("ANSI_X3.4-1968"), Ascii),
-            (Some("en_US.ISO-8859-1"), Some("ISO-8859-1"), Other),
-            // The C library could not be asked
-            (Some("en_US.UTF-8"), None, Utf8),
-            (Some("en_US.utf8@euro"), None, Utf8),
-            (Some("de_DE"), None, Other),
-        ] {
-            let found = PathCharset::of_locale(locale, charmap);
-            assert_eq!(found, charset, "{locale:?} {charmap:?}");
-        }
-    }
-
-    #[test]
-    fn a_name_outside_the_character_set_is_not_read_and_not_written() {
-        assert!(Ascii.reads(b"a.txt"));
-        assert!(!Ascii.reads("\u{e9}.txt".as_bytes()));
-        assert!(Utf8.reads("\u{e9}.txt".as_bytes()));
-        assert!(!Utf8.reads(b"\xff.txt"));
-        assert!(Other.reads(b"\xff.txt"));
-        assert_eq!(Ascii.file_path("\u{fffd}\u{fffd}/\u{fffd}/x"), "??/?/x");
-        assert_eq!(Utf8.file_path("\u{e9}/x"), "\u{e9}/x");
     }
 }

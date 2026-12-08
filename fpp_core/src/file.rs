@@ -30,6 +30,8 @@ impl File {
     /// The string is a file path or a `file://` URI. A URI is associated with
     /// the path it names.
     pub fn get_path(s: &str) -> PathBuf {
+        // `Paths.get(s)` of the reference
+        crate::require_native_path(s);
         let path = match s.strip_prefix(FILE_URI_SCHEME) {
             Some(uri) => file_uri_path(uri),
             None => PathBuf::from(s),
@@ -38,7 +40,7 @@ impl File {
             path
         } else {
             match std::env::current_dir() {
-                Ok(cwd) => cwd.join(path),
+                Ok(cwd) => PathBuf::from(crate::native_name(cwd.as_os_str())).join(path),
                 Err(_) => path,
             }
         };
@@ -222,6 +224,8 @@ impl SourceFile {
     ///
     /// The result is normalized lexically, without reading the file system.
     pub fn get_relative_path(&self, path: &str) -> PathBuf {
+        // `getDirPath.resolve(path)` of the reference
+        crate::require_native_path(path);
         normalize_path(&self.get_dir_path().join(path))
     }
 

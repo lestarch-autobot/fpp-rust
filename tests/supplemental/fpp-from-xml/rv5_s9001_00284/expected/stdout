@@ -1,0 +1,6 @@
+telemetry packets x_1 {
+
+  packet &lt; id 99999999999999999999999 group 0 {
+  }
+
+}

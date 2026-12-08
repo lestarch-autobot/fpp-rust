@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: multiple child nodes comment for node <event id="1e3" format_string="%ld" name="é" throttle="1.5"><comment>ab</comment>
+<comment>ab</comment></event>

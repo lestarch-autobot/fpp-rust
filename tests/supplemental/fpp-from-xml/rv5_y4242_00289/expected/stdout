@@ -1,0 +1,11 @@
+instance i: N.C base id 0x100
+
+topology T {
+
+  instance i
+
+  connections XML {
+    i.o[0] -> i.p[1]
+  }
+
+}

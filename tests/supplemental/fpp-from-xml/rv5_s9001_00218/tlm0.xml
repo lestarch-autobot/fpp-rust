@@ -1,0 +1,4 @@
+<telemetry><channel id="0b1" data_type="int" update="on_change" high_orange="1"><comment>a&#xD;b</comment>
+  <enum name="a b"></enum></channel>
+  <channel id="" name=" " data_type="A::" abbrev="A" high_orange="TRUE"></channel>
+  <channel data_type="é" abbrev="A.B" id="0b1" low_yellow="0x10" name="A"></channel></telemetry>

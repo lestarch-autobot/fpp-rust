@@ -1,0 +1,1 @@
+<events><type>U8</type> <event id="+1" name="state" severity="COMMAND" format_string="%.f"><args><arg type="string"/></args></event></events>

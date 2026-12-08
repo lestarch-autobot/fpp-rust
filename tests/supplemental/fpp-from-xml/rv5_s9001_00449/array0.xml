@@ -1,0 +1,6 @@
+<array name="1a" namespace="A::B" namespace="A::B"><default><value>%</value>
+<value>0x10</value>
+<value>&#13;</value></default>
+  <format>%p</format>
+  <size>99999999999999999999999</size>
+  <type>F32[3]</type></array>

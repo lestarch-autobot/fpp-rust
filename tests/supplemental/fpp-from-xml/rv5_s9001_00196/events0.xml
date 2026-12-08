@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event name="port" severity="ACTIVITY_LO" throttle="0"></event> <event name="a b" severity="FATAL" format_string="\\"><args><arg name="a::b" type="unsigned int" pass_by="Value"/></args></event> <event id="010" name="module" severity="FATAL" format_string="%.3d"><comment>@ x</comment>
+<args><arg type="U32" size="1.5" comment="@ x"><enum name="F32"></enum></arg>
+  <arg type="U32" size="1.5" comment="@ x"><enum name="F32"></enum></arg>
+  <arg name="a b" type="U32" size="1_0"><comment>a&#13;&#10;b</comment></arg></args></event></events>

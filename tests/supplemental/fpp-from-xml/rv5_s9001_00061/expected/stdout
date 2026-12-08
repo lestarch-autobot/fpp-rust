@@ -1,0 +1,15 @@
+module N {
+
+  instance a-b: A.B.$type base id x
+
+  topology very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx {
+
+    instance a-b
+
+    connections XML {
+      $type.$true[08] -> very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.&lt;[－1]
+    }
+
+  }
+
+}

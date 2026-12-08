@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/enum0.xml
+error: missing attribute name for node <enum><item name="_" value="1e3"/>
+<item name="_" value="－1"/>
+<item name="1a" value="010" comment="
+" high_yellow="é"/></enum>

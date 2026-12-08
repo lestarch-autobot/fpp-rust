@@ -1,0 +1,1 @@
+<?xml version="1.0" standalone="maybe"?><?pi?><!DOCTYPE enum [<!ENTITY e "v"><!ENTITY e "w">]><?pi?><serializable name="S"><members><member name="m" type="U32" format="%d" comment="q"/><member name="e" type="ENUM"><enum name="X"><item name="a"/></enum></member></memberserializable><a/>

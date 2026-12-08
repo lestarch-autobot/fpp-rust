@@ -3,13 +3,22 @@
 reference on the JVM.
 
 usage: scripts/bench-from-xml.py [--items N] [--runs N] [--max-ratio R]
+           [--native DIR] [--max-native-ratio R]
 
 Writes an XML enumeration of N constants (default 700,000, about 50 MB) to
 target/bench, translates it with both tools, checks that the outputs are
 identical, and prints the best wall-clock time and the peak resident memory
 of each. With --max-ratio R it fails unless the time and the memory of
-fpp-rust are both at most R times those of the reference. Needs the reference tools (scripts/fetch-reference.sh), a release
-build, and GNU time.
+fpp-rust are both at most R times those of the reference on the JVM. The
+memory is the peak resident set size of the process (`%M` of GNU time): the
+most memory that it held at any moment, not an average.
+
+With --native DIR the native image of the reference in DIR
+(scripts/build-reference-native.sh) is measured too, and --max-native-ratio R
+fails unless fpp-rust needs at most R times its time and its memory.
+
+Needs the reference tools (scripts/fetch-reference.sh), a release build, and
+GNU time.
 """
 
 import argparse
@@ -55,6 +64,11 @@ def main():
     parser.add_argument("--max-ratio", type=float,
                         help="fail if fpp-rust needs more than this share of the time or "
                              "of the memory of the reference")
+    parser.add_argument("--native", type=Path,
+                        help="directory of the native image of the reference, to measure as well")
+    parser.add_argument("--max-native-ratio", type=float,
+                        help="fail if fpp-rust needs more than this share of the time or of "
+                             "the memory of the native image")
     args = parser.parse_args()
     SCRATCH.mkdir(parents=True, exist_ok=True)
     document = SCRATCH / "BigEnumAi.xml"
@@ -62,20 +76,31 @@ def main():
     megabytes = document.stat().st_size / 1e6
     print(f"{args.items} constants, {megabytes:.1f} MB, best of {args.runs} runs")
     results, measured = {}, {}
-    for name, tool in (("fpp-rust", RUST), ("reference (JVM)", SCALA)):
-        output = SCRATCH / f"{name.split()[0]}.fpp"
+    tools = [("fpp-rust", RUST), ("reference (JVM)", SCALA)]
+    if args.native:
+        tools.append(("reference (native)", args.native / "fpp-from-xml"))
+    for name, tool in tools:
+        output = SCRATCH / f"{name.replace(' ', '-')}.fpp"
         seconds, peak = measured[name] = measure(tool, document, output, args.runs)
         results[name] = output
         print(f"{name:<16}{seconds:>7.2f} s{peak:>8.0f} MB")
-    rust, scala = (path.read_bytes() for path in results.values())
-    if rust != scala:
+    outputs = [path.read_bytes() for path in results.values()]
+    if any(output != outputs[0] for output in outputs):
         sys.exit("error: the outputs differ")
     print("outputs identical")
-    ratios = [ours / theirs for ours, theirs in zip(*measured.values())]
-    print("fpp-rust needs {:.2f} of the time and {:.2f} of the memory of the reference".format(*ratios))
-    if args.max_ratio is not None and max(ratios) > args.max_ratio:
-        sys.exit(f"error: more than {args.max_ratio} of the time or memory of the reference")
-
+    ours = measured["fpp-rust"]
+    limits = {"reference (JVM)": args.max_ratio, "reference (native)": args.max_native_ratio}
+    failed = False
+    for name, limit in limits.items():
+        if name not in measured:
+            continue
+        ratios = [mine / theirs for mine, theirs in zip(ours, measured[name])]
+        print("fpp-rust needs {:.2f} of the time and {:.2f} of the peak memory of the {}".format(*ratios, name))
+        if limit is not None and max(ratios) > limit:
+            print(f"error: more than {limit} of the time or memory of the {name}", file=sys.stderr)
+            failed = True
+    if failed:
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()

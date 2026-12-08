@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing attribute name for node <array namespace="A::"><type>F32[3]</type><size>1</size><format>}</format><default><value>1</value>
+<value>1u</value></default><type>F32[3]</type></array>

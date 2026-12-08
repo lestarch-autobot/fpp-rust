@@ -1,0 +1,8 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: multiple child nodes enum for node <channel id="0x" name="F32" size="0x" update="" array_size="1a"><enum name="A.B"><item name="1a" value="08"/>
+<item name="&amp;" comment=" a 
+ b " level="::A"/></enum>
+  <enum name="A.B"><item name="1a" value="08"/>
+<item name="&amp;" comment=" a 
+ b " level="::A"/></enum></channel>

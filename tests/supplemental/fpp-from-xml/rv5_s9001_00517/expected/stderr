@@ -1,0 +1,11 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes enum for node <arg name="é" type="string" size="－1"><enum name=""><item name="A"/>
+  <item name="é" type="'x'"/>
+  <item name="a-b" value="٣"/></enum>
+  <enum name=""><item name="A"/>
+  <item name="é" type="'x'"/>
+  <item name="a-b" value="٣"/></enum>
+  <comment> a 
+ b </comment>
+  <commands/></arg>

@@ -1,0 +1,4 @@
+<serializable name="&lt;" namespace="::A"><comment>a	b</comment>
+<connection name="c"/>
+<include_header>true</include_header>
+<members><member name="a" default="&quot;"></member></members></serializable>

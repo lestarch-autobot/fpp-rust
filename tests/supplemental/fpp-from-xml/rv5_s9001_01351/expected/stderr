@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/params2.xml
+error: missing attribute name for node <parameter id="0x" data_type="A.B" default="::" save_opcode="1e3"/>

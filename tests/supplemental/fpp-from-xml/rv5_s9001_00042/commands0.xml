@@ -1,0 +1,4 @@
+<commands><command kind="output" opcode="0b1" mnemonic=" " full=""><comment>/*</comment>
+<args><arg name="a" type="NATIVE_INT_TYPE" pass_by="value"></arg> <arg type="A:B" name="x_1"></arg> <arg name="F32"><enum name="F32"><enum name="X"><item name="a"/></enum>
+  <item name="module" value="-1"/></enum></arg></args></command>
+  <command opcode="0b1" mnemonic="_" priority="0b1"><comment>a&#13;&#10;b</comment></command></commands>

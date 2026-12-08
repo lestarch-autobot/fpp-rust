@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes comment for node <arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="u8"><comment>é</comment>
+  <comment>é</comment></arg>

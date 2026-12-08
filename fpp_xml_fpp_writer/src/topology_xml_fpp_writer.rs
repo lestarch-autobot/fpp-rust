@@ -62,7 +62,7 @@ fn spec_comp_instance(file: &File, node: &Node) -> Result<SpecInstance> {
     let name = file.get_attribute(node, "name")?;
     Ok(SpecInstance {
         node_id: fpp_builder::node(),
-        instance: fpp_builder::translate_qual_ident(file, &name)?,
+        instance: fpp_builder::translate_qual_ident(&name)?,
     })
 }
 
@@ -73,7 +73,7 @@ fn endpoint(file: &File, node: &Node) -> Result<(PortInstanceIdentifier, Option<
     let port_number = file.get_attribute(node, "num")?;
     let pii = PortInstanceIdentifier {
         node_id: fpp_builder::node(),
-        interface_instance: fpp_builder::translate_qual_ident(file, &xml_instance)?,
+        interface_instance: fpp_builder::translate_qual_ident(&xml_instance)?,
         port_name: fpp_builder::ident(port),
     };
     Ok((pii, Some(fpp_builder::literal_int(port_number))))

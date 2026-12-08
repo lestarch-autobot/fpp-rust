@@ -1,0 +1,3 @@
+<serializable name="é" namespace="::"><comment>&#x85;</comment>
+<members><member name="constant" type="A::" array_size="1_0"/>
+<member name="_" type="U32" comment="a&#xD;b"><enum name=" "><item name="1a" value="1" comment="a	b"/></enum> <return type="U32"/></member></members></serializable>

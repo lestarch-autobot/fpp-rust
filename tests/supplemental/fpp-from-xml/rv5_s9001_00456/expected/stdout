@@ -1,0 +1,19 @@
+module A {
+
+  module B {
+
+    @ a
+    passive component é {
+
+      @ FPP from XML: could not translate format string "%08x"
+      @ a
+      event _ \
+        severity warning low \
+        id -0x10 \
+        format "{}"
+
+    }
+
+  }
+
+}

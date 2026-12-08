@@ -1,0 +1,4 @@
+<ports><port name="type" data_type="Fw::Com" kind="guarded_input" priority="+1" full="assert" role="ProductRecv"></port>
+<port name="true" data_type=" U32" kind="sync" priority="1e3"><comment>a&#10;</comment></port>
+<port name="true" data_type=" U32" kind="sync" priority="1e3"><comment>a&#10;</comment></port>
+<port name="x_1" data_type="NATIVE_INT_TYPE" kind="model"></port></ports>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters parameter_base="0X1f" opcode_base="1.5"><parameter id="-0x10" name="" data_type="std::string" size="+1" set_opcode="1e3"><comment></comment></parameter> <parameter id="٣" name="&amp;" default="0X1F" set_opcode="08" save_opcode="1.5"></parameter></parameters>

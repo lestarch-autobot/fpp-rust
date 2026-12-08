@@ -1,0 +1,4 @@
+<serializable opcode="F32"><members><member type="F32" default="&quot;"/><member name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" format="%.3g" type="U16"><enum name=" "><item comment="&#10;a" name="A" value="1.5"/>
+<item/>
+<item name="A.B"/></enum>
+<comment>&quot;</comment></member></members></serializable>

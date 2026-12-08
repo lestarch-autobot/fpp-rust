@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/enum1.xml
+error: missing attribute name for node <enum namespace="A::" default="	"><item name="type" comment="&quot;" a:name="TRUE"/>
+<item name="constant" comment="#"/>
+<item name="F32" value="08" comment="a
+b"/></enum>

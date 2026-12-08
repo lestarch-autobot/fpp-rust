@@ -190,7 +190,10 @@ scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded
 scripts/differential-xml-buffers.py    # fpp-from-xml on generated documents around the buffer bounds of Xerces
 scripts/differential-xml-charsets.py   # fpp-from-xml on generated documents in the multi-byte charsets of Java
 scripts/differential-xml-charset-names.py   # fpp-from-xml on every charset name and alias that the Java runtime lists
-scripts/bench-from-xml.py --max-ratio 1.0   # time and memory of fpp-from-xml on a 50 MB document, at most those of the reference
+scripts/differential-xml-generated.py       # fpp-from-xml on the seeded documents of scripts/xml-generators
+scripts/test-differential-xml.sh            # the scripts of the xml part fail on a planted defect
+scripts/differential-locales.py             # every tool in ISO-8859-1, EUC-JP and C locales made with localedef
+scripts/bench-from-xml.py --max-ratio 0.75  # time and peak memory of fpp-from-xml on a 50 MB document, at most 0.75 of the reference on the JVM
 scripts/differential-corpus.py reference/fpp   # analysis tools and fpp-to-cpp on every .fpp below a directory
 scripts/differential-errors.sh         # error paths of fpp-check and fpp-to-cpp on seeded invalid models
 scripts/ci-differential.sh <part>      # one part of the Differential check of CI

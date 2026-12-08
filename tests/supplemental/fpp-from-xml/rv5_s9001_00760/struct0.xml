@@ -1,0 +1,1 @@
+<serializable namespace="A::B"><members><member size="0" type="A::" format="%.3g" name="port" default="-1"></member></members></serializable>

@@ -1,0 +1,3 @@
+<ports><port name="a" data_type="Fw::Cmd" kind="" max_number="+1" role="LogTextEvent"></port>
+  <port min_number="08" data_type="Cmd" name="" kind="output" priority="+1"></port>
+  <port name="&lt;" data_type="Fw::Log" kind="" full="Drop" role="LogEvent"></port></ports>

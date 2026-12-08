@@ -1,0 +1,1 @@
+<enum serialize_type="Serial" namespace="::A"><item comment="a b" value="0x"/><comment> a &#10; b </comment><item name="A" value="1.5"/><item name="_" value="010"/><item name="A" value="010"/></enum>

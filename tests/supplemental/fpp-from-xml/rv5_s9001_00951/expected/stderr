@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute name for node <interface namespace="A:B"><comment>@ x</comment>
+  <args><arg name="a::b" type="NATIVE_INT_TYPE"><enum name="A.B"><item name=" "/></enum></arg></args>
+  <include_header>x</include_header></interface>

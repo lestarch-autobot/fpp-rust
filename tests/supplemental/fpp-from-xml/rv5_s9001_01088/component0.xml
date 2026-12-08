@@ -1,0 +1,5 @@
+<component name="&lt;" kind="active"><import_port_type>1a</import_port_type>
+<import_port_type>module</import_port_type>
+<ports><port name="a-b" data_type="U32" kind="input" priority="0x"></port><port name="module" data_type="Fw::CmdReg" kind="output" min_number="08" throttle="é"></port></ports>
+<commands></commands>
+<parameters></parameters></component>

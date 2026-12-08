@@ -1,0 +1,3 @@
+<serializable name="F32" namespace="A::"><comment>a&#10;</comment> <members><member name="module" type="Fw::String" format="%lf" default=""><telemetry/></member>
+  <member type="A::"/>
+  <member name="A" type="int" default="é" array_size="0xG"/></members></serializable>

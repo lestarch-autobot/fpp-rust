@@ -1,0 +1,10 @@
+# Generated files: not written by hand, and collapsed in diffs. Each names
+# its generator (docs/PROVENANCE.md has the list).
+fpp_xml_fpp_writer/src/xml/charsets.rs linguist-generated=true
+fpp_xml_fpp_writer/src/xml/multibyte.bin linguist-generated=true binary
+fpp_xml_fpp_writer/src/collation.bin linguist-generated=true binary
+fpp_xml_fpp_writer/src/xml/native_deltas.txt linguist-generated=true
+fpp_xml_fpp_writer/tests/charset-deltas.txt linguist-generated=true
+fpp/src/native_codesets.txt linguist-generated=true
+tests/supplemental/*/*/expected/** linguist-generated=true
+conformance/manifest.txt linguist-generated=true

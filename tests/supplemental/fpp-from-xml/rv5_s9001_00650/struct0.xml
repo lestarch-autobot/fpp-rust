@@ -1,0 +1,2 @@
+<serializable name="é" namespace="A::"><comment>a&#13;&#10;b</comment>
+  <members><member name=" " type="é" default="NaN"></member><member type="bool" size="0x" comment="a&#13;&#10;b"/></members></serializable>

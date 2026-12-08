@@ -1,0 +1,4 @@
+<commands><command kind="model" opcode="1_0" mnemonic="constant"><args><arg name="&amp;" type="U64" comment="a&#13;&#10;b"/>
+  <arg name="&quot;q&quot;" type="F32[3]"><?pi x?><enum name="F32"><item/><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="010" comment="a&#10;"/></enum></arg>
+  <arg name="&quot;q&quot;" type="F32[3]"><?pi x?><enum name="F32"><item/><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="010" comment="a&#10;"/></enum></arg>
+  <parameters/></args></command></commands>

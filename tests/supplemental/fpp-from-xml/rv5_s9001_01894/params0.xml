@@ -1,0 +1,1 @@
+<parameters><parameter id="00" name="A.B" default="\" set_opcode="08" save_opcode="0x"><comment>a&#10;&#10;b</comment></parameter></parameters>

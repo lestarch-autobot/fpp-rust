@@ -1,0 +1,2 @@
+<telemetry><channel id="0" data_type="A:B" format_string="$" abbrev="1a" high_orange="&#9;" name="a"></channel>
+<channel id="010" name="module" data_type="A::"><enum name="a" NAME="0"><item value="1.5"/></enum></channel></telemetry>

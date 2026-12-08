@@ -1,0 +1,2 @@
+<assembly name="type" namespace="A::::B"><import_component_type>port</import_component_type><instance name="a::b" namespace="é" type="constant" base_id="1_0" base_id_window="0x"/><instance name="" type="F32" base_id="010"/><connection name="A.B"><source component="A" num="٣" type="U16"/>
+  <target component="a b" port="true" type="A.B" num="1_0"/></connection></assembly>

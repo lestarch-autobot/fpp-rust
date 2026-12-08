@@ -1,0 +1,2 @@
+<assembly name="constant"><instance type="A.B" base_id="-0x10" base_id_window="0"/> <connection><source port="true" type="NATIVE_INT_TYPE" num="0X1f"/>
+  <target num="010" type="U64" port="a" component="a"/></connection> <connection name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><source port="constant" num="99999999999999999999999" component="a" type="FwOpcodeType"/><target component="true" port="a" num="0x10"/></connection></assembly>

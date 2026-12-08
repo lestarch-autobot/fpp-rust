@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: invalid attribute pass_by in node <arg name="F32" type="I8" pass_by="pointer" size=""/>

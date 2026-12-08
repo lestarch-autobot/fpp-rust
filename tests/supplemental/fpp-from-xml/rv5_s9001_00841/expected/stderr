@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing child target for node <connection name="port"><source component="module" port="module" num="1_0"/></connection>

@@ -1,0 +1,5 @@
+<array name="A.B" namespace="::"><type>F64</type>
+  <size>0b1</size>
+  <format>%D</format>
+  <size>1</size>
+  <default></default></array>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="&lt;" namespace="module" port="}"><args><arg type="u8" pass_by=""><comment>a&#10;&#10;b</comment></arg> <arg name="a::b" type="bool" size="0x10"/></args> <include_header>x</include_header></interface>

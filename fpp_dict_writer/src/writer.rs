@@ -152,6 +152,8 @@ fn write_dictionary(
     )?;
     let json = DictionaryJsonEncoder::new(a, dictionary, &metadata).dictionary_as_json();
     let path = Path::new(dir).join(&file.name);
+    // `Paths.get(dir, fileName)` of the reference
+    fpp_core::require_native_path(&path.to_string_lossy());
     let cannot_open = |_| DictionaryError::CannotOpenFile(fpp_core::normalize_path(&path));
     match json {
         Ok(json) => write_json_file(&path, &json).map_err(cannot_open),
@@ -159,7 +161,7 @@ fn write_dictionary(
         Err(EncodeError::TooLarge(OutOfMemoryError(exception))) => {
             // The reference opens the file, which empties it, and then
             // fails to print the dictionary
-            std::fs::File::create(&path).map_err(cannot_open)?;
+            std::fs::File::create(fpp_core::os_path(&path)).map_err(cannot_open)?;
             Err(DictionaryError::UncaughtException(exception))
         }
     }
@@ -167,7 +169,7 @@ fn write_dictionary(
 
 /// Write a JSON value and a line break to a file.
 fn write_json_file(path: &Path, json: &Json) -> std::io::Result<()> {
-    let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+    let mut out = std::io::BufWriter::new(std::fs::File::create(fpp_core::os_path(path))?);
     json.write(&mut out)?;
     out.write_all(b"\n")?;
     out.flush()

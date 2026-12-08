@@ -1,0 +1,10 @@
+fpp-from-xml
+file: [ local path prefix ]/array1.xml
+error: multiple child nodes size for node <array name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" namespace="é" modeler=""><comment></comment>
+  <type>std::string</type>
+  <size>010</size>
+  <format>%lld%llu%llx</format>
+  <size>010</size>
+  <default><value>::</value>
+  <value>.5</value>
+  <value>1_000</value></default></array>

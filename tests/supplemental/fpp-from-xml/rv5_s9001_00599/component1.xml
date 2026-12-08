@@ -1,0 +1,2 @@
+<component name=" " namespace="module" kind="queued"><ports><port name="" data_type="FwOpcodeType" kind="output" max_number="08" full="assert"><comment>a b</comment></port>
+  <port name=" " data_type="Fw::PrmSet" role="CmdRegistration" kind="Sync_Input"><enum name="X"><item name="a"/></enum></port></ports></component>

@@ -1,0 +1,11 @@
+instance $state: very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx base id －1
+
+topology $module {
+
+  instance $state
+
+  connections XML {
+    $constant.[0xG] -> $type.&amp;[1e3]
+  }
+
+}

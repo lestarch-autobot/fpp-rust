@@ -1,0 +1,1 @@
+<serializable name="type" namespace="module"><members><member name="constant" type="NATIVE_INT_TYPE"/><member type="std::string" comment="" default="1.0f"><enum name="module"><item name="A.B" value="1" full="A B"/><internal_interfaces/></enum></member></members></serializable>

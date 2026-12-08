@@ -1,0 +1,4 @@
+<internal_interfaces><internal_interface name="a::b" priority="1_0" full="assert"><args><arg name="x_1" type="unsigned int"></arg></args> <args><arg name="x_1" type="unsigned int"></arg></args></internal_interface>
+<internal_interface name="true" priority="－1"><args><arg name="F32" type="F32[3]"><enum name="é"><item name="state"/><item name="state"/></enum>
+  <comment>c</comment>
+  <default/></arg><arg name="&lt;"><comment>@</comment></arg></args></internal_interface></internal_interfaces>

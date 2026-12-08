@@ -1,0 +1,5 @@
+<array name="constant"><comment>/*</comment>
+  <type>ENUM</type>
+  <size>1e3</size>
+  <format>%.3d</format>
+  <default><value>1.0f</value></default></array>

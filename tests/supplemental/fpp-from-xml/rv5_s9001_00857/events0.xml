@@ -1,0 +1,4 @@
+<events><event format_string="é%d" name="A.B" throttle="010" id="0" severity="WARNING_HI"><args><arg name="constant" type="T" comment="a&#10;b" telemetry_id_base="port"><enum name="state"><item name="a-b"/><item name="q" value="3"/><item name="A"/><item name="_"/></enum>
+<comment>&#x85;</comment></arg>
+  <arg size="+1" pass_by="pointer" name="&quot;q&quot;" comment="@< y" type="std::string"/>
+  <arg name=" " type=" U32" size="1 " comment="a&#10;&#10;b"><enum name="constant"><item name="module" comment="a b"/> <item/> <item value="0b1" comment="&#x85;"/></enum></arg></args></event></events>

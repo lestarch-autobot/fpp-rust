@@ -1,0 +1,4 @@
+<events><event id="-1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="DIAGNOSTIC" format_string="{" throttle="08"><args></args></event>
+  <event id="1_0" name="port" format_string="%%">&amp; <comment>&quot;</comment> <comment>&quot;</comment> <args><arg name="&quot;q&quot;" type="I16" size="1_0"><import_port_type>p</import_port_type></arg></args></event>
+  <event name="state" severity="fatal" format_string="%zu" throttle="0xG"><comment>a&#10;b</comment></event>
+  <event id="-1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="DIAGNOSTIC" format_string="{" throttle="08"><args></args></event></events>

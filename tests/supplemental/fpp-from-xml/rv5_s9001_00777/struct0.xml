@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="F32" namespace="A::B::C" typeid="99999999999999999999999"><members><member name="type" comment="@ x"></member><member name="state" type="Serial" size="1_0" format="\&quot;"/></members></serializable>

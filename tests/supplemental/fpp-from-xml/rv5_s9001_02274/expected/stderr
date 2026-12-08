@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: missing attribute name for node <internal_interface><comment>a
+
+b</comment></internal_interface>

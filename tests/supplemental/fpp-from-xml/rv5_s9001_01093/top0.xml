@@ -1,0 +1,1 @@
+<assembly name="a::b" namespace=""><comment>a&#10;b</comment> <item name="q" value="3"/> <instance name="state" type=" " base_id="-1"/> <connection><target port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" num="0x10"/> <target port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" num="0x10"/></connection></assembly>

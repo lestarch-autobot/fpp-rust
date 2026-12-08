@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="&lt;" full="x"></internal_interface> <internal_interface name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" full="x"><comment>c</comment><args></args></internal_interface> <internal_interface name="a-b"><args><arg name="a" type="I8" min_number="1L"></arg></args>
+<enum name="X"><item name="a"/></enum>
+<args><arg name="a" type="I8" min_number="1L"></arg></args></internal_interface></internal_interfaces>

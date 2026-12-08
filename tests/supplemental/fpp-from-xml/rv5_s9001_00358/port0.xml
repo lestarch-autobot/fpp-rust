@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="_" namespace="module"><comment> a &#10; b </comment>
+  <args><arg name="A.B" comment="" type="A::B"><comment>a&#13;&#10;b</comment></arg></args>
+  <return></return></interface>

@@ -1,0 +1,5 @@
+<packets name="_" namespace="a b" size="0x"><packet level="99999999999999999999999"><channel name="a."/>
+  <channel name="a."/></packet>
+  <packet name="_" id="08"><channel name="A"/>
+  <channel name="a"/></packet>
+  <ignore><channel name="a::b.c"/> <channel name=".a"/></ignore></packets>

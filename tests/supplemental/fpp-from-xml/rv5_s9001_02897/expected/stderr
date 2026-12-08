@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="F32"><ports><port name="a b" kind="sync" data_type="Serial" role="CmdRegistration"/> <port name="module" data_type="F64" kind="async_input" min_number="0xG" role="LogTextEvent"><comment>a	b</comment></port> <port name="type" data_type="string" priority="1_0"/></ports>
+<internal_interfaces><size>1</size></internal_interfaces></component>

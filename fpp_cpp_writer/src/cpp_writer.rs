@@ -247,8 +247,11 @@ pub fn write_hpp_file(s: &CppWriterState, cpp_doc: &CppDoc) -> CppWriterResult {
 
 fn write_lines_to_file(s: &CppWriterState, file_name: &str, lines: &[Line]) -> CppWriterResult {
     let path = Path::new(&s.dir).join(file_name);
+    // `Paths.get(dir, fileName)` of the reference
+    fpp_core::require_native_path(&path.to_string_lossy());
     let cannot_open = |_| CppWriterError::CannotOpen(path.to_string_lossy().into_owned());
-    let mut writer = BufWriter::new(std::fs::File::create(&path).map_err(cannot_open)?);
+    let mut writer =
+        BufWriter::new(std::fs::File::create(fpp_core::os_path(&path)).map_err(cannot_open)?);
     write_lines(&mut writer, lines).map_err(cannot_open)?;
     writer.flush().map_err(cannot_open)
 }

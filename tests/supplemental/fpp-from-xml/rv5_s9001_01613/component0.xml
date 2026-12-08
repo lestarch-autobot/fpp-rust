@@ -1,0 +1,5 @@
+<component name="type" size="-1.5e3"><comment>a&#xD;b</comment> <ports><port name="type" kind="async_input" max_number="99999999999999999999999" priority="010" role="CmdRegistration"><comment>  c  </comment></port></ports> <commands opcode_base="-0x10" format_string="F32"><command kind="guarded" opcode="08" mnemonic="state" full=""><comment>&quot;</comment>
+  <args><arg name="x_1" type="A:B"></arg>
+  <arg name="module" type="I16"></arg>
+  <arg name="a" type="é" comment="&#10;a" size="1e3" pass_by="value"></arg></args></command>
+<command kind="model" opcode="0x" mnemonic="&amp;"><args><arg type="T" comment="c"></arg> <members/></args></command></commands></component>

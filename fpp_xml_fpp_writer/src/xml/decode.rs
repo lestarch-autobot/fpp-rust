@@ -105,29 +105,35 @@ impl Encoding {
 
     /// The reader that Xerces makes for the encoding.
     pub fn reader(self) -> CharReader {
-        let java = |decoder: Box<dyn Decoder>| CharReader::Java(StreamDecoder::new(decoder));
         match self {
             Encoding::Utf8 => CharReader::utf8(),
             Encoding::Ascii => CharReader::ascii(),
-            Encoding::Utf8Lossy => java(Box::new(Utf8Decoder)),
-            Encoding::AsciiLossy => java(Box::new(AsciiDecoder)),
-            Encoding::Utf16Lossy { big_endian, marked } => java(Box::new(Utf16Decoder {
+            _ => CharReader::Java(StreamDecoder::new(self.decoder())),
+        }
+    }
+
+    /// The decoder of the Java runtime for the encoding.
+    pub(super) fn decoder(self) -> Box<dyn Decoder> {
+        match self {
+            Encoding::Utf8 | Encoding::Utf8Lossy => Box::new(Utf8Decoder),
+            Encoding::Ascii | Encoding::AsciiLossy => Box::new(AsciiDecoder),
+            Encoding::Utf16Lossy { big_endian, marked } => Box::new(Utf16Decoder {
                 big_endian,
                 marked,
                 started: false,
-            })),
-            Encoding::Utf32Lossy { big_endian, marked } => java(Box::new(Utf32Decoder {
+            }),
+            Encoding::Utf32Lossy { big_endian, marked } => Box::new(Utf32Decoder {
                 big_endian,
                 marked,
                 started: false,
-            })),
-            Encoding::Cesu8 => java(Box::new(Cesu8Decoder)),
-            Encoding::Latin1 => java(Box::new(Latin1Decoder)),
-            Encoding::SingleByte(charset) => java(Box::new(SingleByteDecoder::new(charset))),
-            Encoding::Iso2022Cn => java(Box::new(iso2022cn::Iso2022CnDecoder::new())),
-            Encoding::Iscii91 => java(Box::new(iscii91::Iscii91Decoder::new())),
-            Encoding::JisAutoDetect => java(Box::new(jis_auto_detect::JisAutoDetectDecoder::new())),
-            Encoding::MultiByte(place) => java(Box::new(multibyte::Charset::at(place).decoder())),
+            }),
+            Encoding::Cesu8 => Box::new(Cesu8Decoder),
+            Encoding::Latin1 => Box::new(Latin1Decoder),
+            Encoding::SingleByte(charset) => Box::new(SingleByteDecoder::new(charset)),
+            Encoding::Iso2022Cn => Box::new(iso2022cn::Iso2022CnDecoder::new()),
+            Encoding::Iscii91 => Box::new(iscii91::Iscii91Decoder::new()),
+            Encoding::JisAutoDetect => Box::new(jis_auto_detect::JisAutoDetectDecoder::new()),
+            Encoding::MultiByte(place) => Box::new(multibyte::Charset::at(place).decoder()),
         }
     }
 }

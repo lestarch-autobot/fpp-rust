@@ -1,0 +1,1 @@
+<serializable name="A.B" namespace="A::B"><members><member name=" " type="type" size="+1" format="%.e"><comment>  c  </comment></member><member name="A" type="U32" comment="a&#10;"></member></members></serializable>

@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute name for node <component kind="passive"><parameters><parameter set_opcode="-1" name="port" save_opcode="0X1f" default="-1" size="－1" data_type="char" id="－1"><enum name="A.B" telemetry_id_base="a b"/></parameter>
+  <parameter default="" name="F32" data_type="A.B" set_opcode="08" parameter_id_base=""/></parameters></component>

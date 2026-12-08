@@ -1,0 +1,7 @@
+enum a-b {
+  $constant = 0
+  1a = 0
+}
+
+param _: int id 0b1 \
+  save opcode 1e3

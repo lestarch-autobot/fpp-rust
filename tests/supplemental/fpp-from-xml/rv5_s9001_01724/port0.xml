@@ -1,0 +1,2 @@
+<interface name="type" namespace="N"><args><arg name="module" type="type"><enum name="module"><item name="state" comment="@"/>
+  <item name=" " value="1.5" comment="a&#xD;b"/></enum><comment>&quot;</comment></arg></args></interface>

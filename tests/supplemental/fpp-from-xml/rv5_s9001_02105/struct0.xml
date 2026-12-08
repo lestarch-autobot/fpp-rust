@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="a"><members><member name="é" type="U32"/> <member type="I16" format="%.3"></member> <member name="1a" type="U32 " default="1_000"><comment>&#10;</comment></member></members></serializable>

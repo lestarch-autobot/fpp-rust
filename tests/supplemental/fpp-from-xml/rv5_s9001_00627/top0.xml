@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="&lt;"><instance name="a::b" type="_" base_id="00"/> <instance name="&quot;q&quot;" namespace="A::::B" type="port" base_id=""/> <connection><source component="true" port="a-b" type="char" num="1_0"/> <target component="" port="x_1" type="" num="00"/></connection> <events/></assembly>

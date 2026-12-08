@@ -1,0 +1,3 @@
+<interface name="a::b" namespace="A::B::C"><args></args>
+<return type="int" comment="a&#xD;b"><enum name="true"></enum></return>
+<return type="int" comment="a&#xD;b"><enum name="true"></enum></return></interface>

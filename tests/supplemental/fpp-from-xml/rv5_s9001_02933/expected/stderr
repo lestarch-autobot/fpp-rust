@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/packets0.xml
+error: missing attribute name for node <packets><packet name="&lt;" id="0" level="0"><channel/></packet>
+  <ignore><channel name="&quot;q&quot;"/>
+<channel name="&quot;q&quot;"/></ignore></packets>

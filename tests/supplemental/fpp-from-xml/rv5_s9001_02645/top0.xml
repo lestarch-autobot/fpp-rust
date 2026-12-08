@@ -1,0 +1,5 @@
+<assembly name="a b"><instance namespace=" N " type="é" base_id="08" base_id_window="010" kind="output"/>
+  <instance namespace="A::B" type="_" base_id="1e3" kind="async_input"/>
+  <connection name="&quot;q&quot;"><source component="_" port="a-b" type="::A" bogus="T()"/>
+  <target num="٣" component="a::b" type="bool" port="type"/></connection>
+  <connection><source component="a" port="1a" type="string" num=" 1"/><target component="&lt;" port="é" type="Serial" num="1_0"/></connection></assembly>

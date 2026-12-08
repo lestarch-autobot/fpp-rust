@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="type"><comment>/*</comment>
+  <args><arg name="port" type="A::" pass_by="reference"><comment>a&#xD;b</comment></arg>
+  <arg pass_by="reference" high_yellow="'x'"><args/></arg></args></interface>

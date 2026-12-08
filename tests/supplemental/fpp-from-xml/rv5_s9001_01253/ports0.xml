@@ -1,0 +1,3 @@
+<ports><!-- c -->
+<port name="&amp;" data_type="Serial" kind="model" max_number="0b1" min_number="" full="Drop"></port>
+<port name="a" data_type="A::B" kind="async" full="Drop"></port></ports>

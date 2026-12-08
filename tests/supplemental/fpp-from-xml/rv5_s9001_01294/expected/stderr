@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: missing attribute type for node <member name="state" comment="ab" format="%.0f%%"><enum name="_"><comment>late</comment>
+<item name=" "/>
+<item name=" " value="0"/></enum></member>

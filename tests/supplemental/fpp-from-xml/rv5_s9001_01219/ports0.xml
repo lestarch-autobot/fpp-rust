@@ -1,0 +1,1 @@
+<ports><port name="A.B" data_type="Fw::Time" kind="sync" full="hook"></port> <port name="A" data_type="::A" kind="sync_input" priority="٣" full="block"></port></ports>

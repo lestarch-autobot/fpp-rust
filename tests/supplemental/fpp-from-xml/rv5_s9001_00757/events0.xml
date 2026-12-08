@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event id="00" format_string="%.10f"></event>
+<event id="1e3" name="x_1" severity="X" format_string="%.3f"><args><arg name="type" type="A.B"></arg> <arg name="a::b" type="U8" pass_by=""><comment>&quot;</comment></arg> <arg name="F32" type="A::B::C" comment="&#10;a"><enum name="&quot;q&quot;"></enum></arg></args></event>
+<event id="1_0" name="&amp;" severity="ACTIVITY_LO" format_string="%s"><args><arg type="U16" name="a::b"><comment>\</comment></arg> <arg name="A.B" type="U32 "></arg> <arg comment="a&#10;b" type="FwOpcodeType" name="a::b"/></args>
+<commands/></event></events>

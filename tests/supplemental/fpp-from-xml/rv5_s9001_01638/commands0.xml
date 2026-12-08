@@ -1,0 +1,4 @@
+<commands><command kind="async" opcode="99999999999999999999999" mnemonic="a::b" full="assert"><comment>/*</comment>
+  <args><arg name="&quot;q&quot;" type="U8" pass_by="value"></arg> <arg name="module" type="A:B" size="0x10"><enum name="A"><bogus/></enum></arg></args></command>
+<command kind="sync" opcode="+1" mnemonic="a-b" full="block"><comment>&#10;</comment>
+  <args><arg name="é" type="ENUM" size="1.5"></arg><arg name="a-b" pass_by="pointer"><comment>@ x</comment></arg><arg type="" pass_by="" name="é"/></args></command></commands>

@@ -1,0 +1,9 @@
+enum a b {
+   = 0
+}
+
+struct $F32 {
+  $state: F32[3]
+  &lt;: $type
+  &lt;: U8
+}

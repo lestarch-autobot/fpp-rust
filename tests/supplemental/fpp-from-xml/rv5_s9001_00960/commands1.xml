@@ -1,0 +1,3 @@
+<commands id_base="T()"><command kind="guarded" opcode="٣"><comment>@ x</comment></command>
+<command kind="sync" opcode="1" mnemonic="A" priority="0xG" full="x"><comment>&#10;</comment>
+<args><arg name="" type="U16" size="99999999999999999999999" comment="/*"><comment></comment></arg></args></command></commands>

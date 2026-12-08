@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="_" namespace=" N "><comment>a	b</comment>
+  <include_header> </include_header>
+  <import_serializable_type>x</import_serializable_type>
+  <members><member name="type" type="U8" size="08" comment="a b" format="%g"><enum name="constant"></enum></member></members></serializable>

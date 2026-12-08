@@ -1,0 +1,3 @@
+<telemetry><channel id="08" name="module" data_type="I32" format_string="%D" high_yellow="'x'" high_red="inf"><comment>  c  </comment>
+<enum name="type"></enum></channel>
+<channel id="1e3" name="a b" data_type="U8" low_orange=".5"></channel></telemetry>

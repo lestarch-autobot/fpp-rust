@@ -1,0 +1,10 @@
+<internal_interfaces><internal_interface name=" "><comment>&#10;a</comment>
+  <args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="Fw::String"><enum name=""><item name="state" value="010" comment="/*"/>
+  <item name="&lt;"/>
+  <item name="a::b"/></enum></arg>
+<arg name="1a" type="u8" comment="&quot;"><connection name="c"/></arg></args></internal_interface>
+<internal_interface name="constant"><!-- c --> <args><arg type="Fw::String" size="-1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><comment>a&#13;&#10;b</comment></arg> <arg name="a b" type=" U32"><enum name="constant"></enum></arg> <arg name="a b" type=" U32"><enum name="constant"></enum></arg></args> <args><arg type="Fw::String" size="-1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><comment>a&#13;&#10;b</comment></arg> <arg name="a b" type=" U32"><enum name="constant"></enum></arg> <arg name="a b" type=" U32"><enum name="constant"></enum></arg></args></internal_interface>
+<internal_interface name="F32"><comment>&#10;a</comment>
+  <args><arg name="port" type="bool" comment="a&#10;"><comment>é</comment></arg>
+<arg type="NATIVE_INT_TYPE"></arg>
+<arg name="A.B" type="A.B" comment="&#10;"></arg></args></internal_interface></internal_interfaces>

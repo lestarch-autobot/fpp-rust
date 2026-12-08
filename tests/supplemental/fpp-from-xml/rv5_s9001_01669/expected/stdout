@@ -1,0 +1,10 @@
+module a b {
+
+  array $module = [-1]  U32 default [
+                                      1e
+                                      1
+                                    ] format "{} {}"
+
+}
+
+port $state -> U32

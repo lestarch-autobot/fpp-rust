@@ -1,0 +1,4 @@
+<packets name="a" namespace="A::B" size="1_0"><packet id="x" level="00"><channel name=""/><channel name=".a"/></packet>
+<ignore><channel name="a b"/>
+  <channel name="1a"/></ignore>
+<packet id="010" level="00"><channel name="&amp;"/> <channel name=" "/></packet></packets>

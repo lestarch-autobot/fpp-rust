@@ -1,0 +1,11 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes args for node <internal_interface name="&amp;" full="drop"><args><arg comment="a
+" type="string" opcode_base="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/><instance name="i" type="T" base_id="1"/><arg comment="&quot;"><enum name="F32"><item value="－1"/></enum> <comment>a
+</comment></arg><arg comment="&quot;"><enum name="F32"><item value="－1"/></enum> <comment>a
+</comment></arg><arg name="a-b" type="A::" pass_by="Value"/></args>
+<item name="q" value="3"/>
+<args><arg comment="a
+" type="string" opcode_base="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/><instance name="i" type="T" base_id="1"/><arg comment="&quot;"><enum name="F32"><item value="－1"/></enum> <comment>a
+</comment></arg><arg comment="&quot;"><enum name="F32"><item value="－1"/></enum> <comment>a
+</comment></arg><arg name="a-b" type="A::" pass_by="Value"/></args></internal_interface>

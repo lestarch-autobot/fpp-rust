@@ -1,0 +1,3 @@
+<commands pass_by="inf"><command kind="async" opcode="010" mnemonic="&lt;" full="drop"></command>
+  <command kind="guarded_input" opcode="0b1" mnemonic="a b"><args><arg name="a-b" type="I8" size="00"></arg></args>
+<comment/></command></commands>

@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: invalid value 1.5 for node <item comment="
+a" name="A" value="1.5"/>

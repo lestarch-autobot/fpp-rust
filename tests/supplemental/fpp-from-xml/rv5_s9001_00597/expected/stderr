@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: invalid value -0x10 for node <item name="&quot;q&quot;" value="-0x10" comment="a
+b"/>

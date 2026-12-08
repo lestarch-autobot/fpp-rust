@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="state"><comment>#</comment>
+  <type>U64</type>
+  <default><value>&#10;</value>
+<value>&#9;</value>
+<value>&#9;</value></default>
+  <size>1_0</size>
+  <format>%.3g</format></array>

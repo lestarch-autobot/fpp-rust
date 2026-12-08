@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="euc_kr"?><?pi?><!DOCTYPE enum SYSTEM "x.dtd"><?pi?><array name="A"><type>string</type><size>2</size><format>%s</format><default><value>"a"</value><value>"b"</value></default></array>

@@ -1,0 +1,10 @@
+<component name=" " namespace="é" kind="active"><import_port_type>a::b</import_port_type><import_port_type>a-b</import_port_type><events><event id="x" name="a" severity="DIAGNOSTIC" format_string="\n"></event><event severity="ACTIVITY_LO" format_string="\}"></event><event id="+1" name=" " severity="" format_string="%d"><comment><b>x</b>y</comment></event></events><internal_interfaces><internal_interface name="constant" priority="0x"><comment>@ x</comment> <args><arg name="F32" type="F32" comment=" a &#10; b "><enum></enum></arg></args></internal_interface> <internal_interface name="a b"><comment>  c  </comment>
+<args><arg name="&quot;q&quot;" type="I32"></arg>
+  <arg name="F32" type="A.B" pass_by="pointer">&amp; <comment>@ x</comment></arg>
+  <arg name="&quot;q&quot;" type="I32"></arg></args></internal_interface> <internal_interface priority=" 1" full="block" xml:lang=""><args><arg name="&lt;" type="I8" size="0" telemetry_id_base="a\nb"><comment>late</comment></arg>
+<arg name="A" type="std::string" comment="#"><comment>&quot;</comment></arg>
+<arg name="F32" type="u8" comment="a&#10;b"><size>1</size></arg>
+<arg name="F32" type="u8" comment="a&#10;b"><size>1</size></arg></args></internal_interface> <internal_interface priority=" 1" full="block" xml:lang=""><args><arg name="&lt;" type="I8" size="0" telemetry_id_base="a\nb"><comment>late</comment></arg>
+<arg name="A" type="std::string" comment="#"><comment>&quot;</comment></arg>
+<arg name="F32" type="u8" comment="a&#10;b"><size>1</size></arg>
+<arg name="F32" type="u8" comment="a&#10;b"><size>1</size></arg></args></internal_interface></internal_interfaces></component>

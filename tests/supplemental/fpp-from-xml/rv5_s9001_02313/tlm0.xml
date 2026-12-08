@@ -1,0 +1,3 @@
+<telemetry><channel id="0x10" name=" " data_type="::A" format_string="%%"><comment>a&#10;</comment></channel><channel id="－1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="char"><comment>@</comment>
+<comment>@</comment></channel><channel id="-0x10" data_type="A:B" size="٣" high_red="A B"><comment>@ x</comment>
+  <enum name=" "><item name="&lt;" value="1e3" comment="  c  "/></enum></channel></telemetry>

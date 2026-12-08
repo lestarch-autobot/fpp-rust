@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="ascii"?>
+<packets name="P" namespace="N" size="100"><packet name="a" id="1" level="2"><channel name="i.c"/></packet><ignore><channel name="i.d"/></ignore></packets><![CDATA[]]>

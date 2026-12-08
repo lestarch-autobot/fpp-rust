@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface namespace="é"><!-- c -->
+  <comment>é</comment>
+  <return type="U16"></return></interface>

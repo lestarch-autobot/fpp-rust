@@ -1,0 +1,6 @@
+<telemetry telemetry_base=" 1"><channel id="x" name="é" data_type=" U32" abbrev="a" format_string="%d"><comment>a	b</comment></channel><channel id="0b1" name="a::b" data_type="A::B" abbrev="true" update="x" low_red="&amp;" high_yellow="1_000"><enum name="A.B"><item name="&amp;" comment="a&#10;b"/>
+  <item name="a::b" value="0"/>
+  <item name="a-b"/></enum>
+<enum name="A.B"><item name="&amp;" comment="a&#10;b"/>
+  <item name="a::b" value="0"/>
+  <item name="a-b"/></enum></channel><channel id="٣" name="_" data_type="ENUM" update="" format_string="%.f"><comment>/*</comment></channel><format>%d</format></telemetry>

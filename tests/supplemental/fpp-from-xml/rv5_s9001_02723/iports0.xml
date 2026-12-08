@@ -1,0 +1,5 @@
+<internal_interfaces><internal_interface priority="1.5" name="&lt;"><args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="u8"><comment>é</comment>
+  <comment>é</comment></arg></args></internal_interface><internal_interfaces/><internal_interface name="state" priority="0xG"><comment>@</comment>
+<args><arg name="x_1" type="int" size="0x" pass_by="reference"></arg>
+  <arg name="port" type="std::string" size=" 1" comment="a	b"><enum name="A.B"><item value="1"/> <item name="1a" value="99999999999999999999999"/> <item name="module"/></enum>
+<?pi x?></arg></args></internal_interface></internal_interfaces>

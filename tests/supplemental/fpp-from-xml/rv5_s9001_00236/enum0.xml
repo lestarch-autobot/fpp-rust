@@ -1,0 +1,3 @@
+<enum><comment> a &#10; b </comment>
+  <item name="&amp;" value="+1"/>
+  <item value="0X1f"/></enum>

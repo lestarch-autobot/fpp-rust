@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="true"><args><arg type="int" size="0xG" comment="  c  "><enum name="type"><item name="module" value="+1"/><item name="true" value="0xG" comment="&quot;"/><item name="a b"/></enum></arg></args></interface>

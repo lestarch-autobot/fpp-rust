@@ -1,0 +1,1 @@
+<assembly name="a b"><import_component_type>a</import_component_type><import_component_type>a</import_component_type><connection name="a b"><source component="a-b" port="port" type="::A" num=""/> <source component="a-b" port="port" type="::A" num=""/> <target component="&lt;" port="a" type="Serial" num=""/></connection></assembly>

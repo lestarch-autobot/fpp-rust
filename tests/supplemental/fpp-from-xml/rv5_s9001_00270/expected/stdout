@@ -1,0 +1,14 @@
+internal port $constant \
+  priority 99999999999999999999999 \
+  assert
+
+module N {
+
+  @ a
+  @ 
+  @ b
+  array a = [] U16 default [
+                             T()
+                           ] format "{o}"
+
+}

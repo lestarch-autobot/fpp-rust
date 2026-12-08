@@ -1,0 +1,15 @@
+@ FPP from XML: could not translate format string "%%d"
+@ a	b
+telemetry $true: NATIVE_INT_TYPE id +1
+
+@ FPP from XML: could not translate format string "%.3d"
+telemetry a: A:B \
+  low {
+    yellow 
+  }
+
+enum $type {
+}
+
+telemetry &lt;: A.B id  1 \
+  format ""

@@ -1,0 +1,2 @@
+<assembly name="_" namespace=" N "><instance name="port" type="F32" base_id="0x"/><instance name="a-b" type="1a" base_id="0b1" base_id_window="+1"/><size>1</size><connection><source component="module" port="F32" type="A.B"/>
+<target num="1" type="I16" component="_" full="0x10"/></connection><connection name="F32"><source component="&amp;" port="" type="A::B::C" num="1_0" mnemonic="99999999999999999999999999"/> <target component="_" port="constant" num="00" id_base="A.B"/></connection></assembly>

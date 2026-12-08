@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes return for node <interface name="constant"><return pass_by="reference" type="I8"/>
+  <comment>a	b</comment>
+  <return pass_by="reference" type="I8"/></interface>

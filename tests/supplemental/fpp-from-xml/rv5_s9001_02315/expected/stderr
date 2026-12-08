@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute name for node <interface><args><arg name="a" type="Fw::String" pass_by="pointer"/><arg name="F32" type="int"/><arg comment="
+a" name="F32" type="I64"><comment>a
+
+b</comment></arg></args></interface>

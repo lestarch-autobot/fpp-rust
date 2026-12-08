@@ -1,0 +1,4 @@
+<serializable name="1a" namespace="é"><members><comment>late</comment>
+  <member name=" " type="FwOpcodeType" format="%o"><comment/></member>
+  <member name="type" size="٣" format="%.3d" default=""></member>
+  <member name="A" type="U32 " port="NaN"/></members></serializable>

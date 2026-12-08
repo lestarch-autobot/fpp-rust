@@ -1,0 +1,5 @@
+<internal_interfaces size="1L"><internal_interface name="&amp;" full="block"><comment>#</comment>
+  <args></args></internal_interface>
+<internal_interface name="&lt;" priority="1_0"></internal_interface>
+<internal_interface priority="-1" full=""><comment>a	b</comment>
+<comment>a	b</comment></internal_interface></internal_interfaces>

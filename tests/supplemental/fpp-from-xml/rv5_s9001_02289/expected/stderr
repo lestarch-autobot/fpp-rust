@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: missing attribute name for node <parameter data_type="U64" set_opcode="1" id="1" save_opcode="x"><comment>  c  </comment></parameter>

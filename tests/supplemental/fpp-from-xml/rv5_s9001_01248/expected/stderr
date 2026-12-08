@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes comment for node <interface name="state" save_opcode="1e"><comment>  c  </comment><!-- c --><comment>  c  </comment></interface>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute type for node <instance name="_" namespace="a b" kind="Sync_Input"/>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enum0.xml
+error: missing attribute name for node <enum namespace="module"><comment>ab</comment><item name="constant" value="1.5"/></enum>

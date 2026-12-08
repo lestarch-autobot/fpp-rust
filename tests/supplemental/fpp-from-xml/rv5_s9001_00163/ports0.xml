@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ports><port name="1a" data_type="I16" kind="async"></port> <port name=" " kind="sync" role="CmdResponse"></port></ports>

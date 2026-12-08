@@ -1,0 +1,2 @@
+<packets name="a::b"><import_topology> </import_topology><packet name="&lt;" id="0b1"><channel name="module"/><channel name="a.b.c"/></packet><packet name="&lt;" id="0b1"><channel name="module"/><channel name="a.b.c"/></packet><ignore><channel name="a-b"/>
+<channel name="true"/></ignore></packets>

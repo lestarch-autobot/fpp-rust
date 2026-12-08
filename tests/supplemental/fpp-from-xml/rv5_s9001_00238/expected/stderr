@@ -1,0 +1,8 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: invalid attribute pass_by in node <arg name="&quot;q&quot;" type="F32" comment="a
+
+b" pass_by="pointer"><comment>a
+b</comment>
+<comment>a
+b</comment></arg>

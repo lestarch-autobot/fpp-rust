@@ -1,0 +1,12 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes args for node <interface name="é"><args><arg name="F32" pass_by="reference"><comment>a
+</comment></arg>
+<arg type="int"><enum name="&lt;"><item value="-0x10" name="x_1"/></enum></arg>
+<arg name="F32" pass_by="reference"><comment>a
+</comment></arg></args>
+<args><arg name="F32" pass_by="reference"><comment>a
+</comment></arg>
+<arg type="int"><enum name="&lt;"><item value="-0x10" name="x_1"/></enum></arg>
+<arg name="F32" pass_by="reference"><comment>a
+</comment></arg></args></interface>

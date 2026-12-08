@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: missing attribute data_type for node <parameter id="" name="_" save_opcode="" xmlns="1"/>

@@ -1,0 +1,4 @@
+<commands><command opcode="-1" mnemonic="&lt;" priority="1"><args><arg type="F32[3]" pass_by="reference"><comment>a&#xD;b</comment></arg>
+<arg name="x_1" size="010"></arg></args></command>
+  <command opcode="-1" mnemonic="&lt;" priority="1"><args><arg type="F32[3]" pass_by="reference"><comment>a&#xD;b</comment></arg>
+<arg name="x_1" size="010"></arg></args></command></commands>

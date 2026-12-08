@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: multiple child nodes comment for node <channel id="08" name="state" size="010"><comment>a
+b</comment> <comment>a
+b</comment></channel>

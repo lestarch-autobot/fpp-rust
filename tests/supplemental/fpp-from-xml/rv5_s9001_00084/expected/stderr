@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/commands0.xml
+error: invalid value -0x10 for node <item name="a-b" value="-0x10" xmlns="""/>

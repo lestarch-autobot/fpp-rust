@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="type"><comment></comment><import_port_type/><commands><command kind="guarded" opcode="08" mnemonic="A.B"><comment>
+</comment></command>
+<command kind="async" priority="-0x10"><comment>@ x</comment></command></commands><telemetry/><internal_interfaces><internal_interface><comment>é</comment></internal_interface>
+  <internal_interface name="true"/>
+  <internal_interface name="state" priority="0b1"/></internal_interfaces></component>

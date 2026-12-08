@@ -1,0 +1,3 @@
+<serializable name="1a" namespace="A::"><members><member name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="unsigned int" size="0x" format="%g"><comment>a&#xD;b</comment></member>
+  <member type="unsigned int" format="\\" array_size=" 1" default="&quot;a&quot;b&quot;" min_number="99999999999999999999999999"></member>
+  <member name="type" type="" comment="" format="&quot;"><enum></enum> <enum></enum></member></members></serializable>

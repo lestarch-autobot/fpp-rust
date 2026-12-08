@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="é"><args><arg name="a b" type="I8" size="08"><events/></arg>
+<arg name="&amp;" type="é" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></arg>
+<arg comment="#" type="U8" name="&quot;q&quot;" pass_by="Value"></arg></args></internal_interface></internal_interfaces>

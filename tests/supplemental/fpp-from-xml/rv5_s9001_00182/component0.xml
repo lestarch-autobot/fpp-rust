@@ -1,0 +1,4 @@
+<component name="type" kind=""><comment>a&#13;&#10;b</comment> <instance name="i" type="T" base_id="1"/> <ports></ports> <telemetry><channel id="1_0" data_type="unsigned int" size="1.5" update="" low_orange="0x10" low_yellow="&#9;" high_orange="::A"><comment>@< y</comment></channel><channel id="1e3" name="module" data_type="U64" abbrev="F32" update="x"><enum name="type"><item value="0x10" comment="&#10;"/>
+<item name="" value="0xG"/>
+<item name="F32"/></enum>
+<default/></channel></telemetry> <internal_interfaces><internal_interface name="constant"><args><arg type="A::B" name="type"/></args> <ports/></internal_interface></internal_interfaces></component>

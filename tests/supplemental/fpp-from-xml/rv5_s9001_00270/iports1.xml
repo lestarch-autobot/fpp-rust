@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<internal_interfaces name="a"><internal_interface name="constant" priority="99999999999999999999999" full="assert"><args><?pi x?></args></internal_interface></internal_interfaces>

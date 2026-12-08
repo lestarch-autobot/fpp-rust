@@ -1,0 +1,8 @@
+<commands><command kind="sync" opcode="1_0" mnemonic="" priority="08"><comment>#</comment>
+  <args><arg type="NATIVE_UINT_TYPE"><enum name="&lt;"><item name="true" value="00" comment="/*"/>
+<item name="state"/>
+<item name="x_1" comment=""/></enum></arg><arg name="é" type="I16"><comment>&#10;a</comment>
+<comment>&#10;a</comment></arg></args></command>
+<command kind="model" opcode="00" mnemonic="&amp;" priority="1.5"></command>
+<command kind="guarded" opcode="0xG" mnemonic="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><args><arg name="F32" type="I32"></arg>
+<arg name="type" comment="" type="F32[3]"/></args></command></commands>

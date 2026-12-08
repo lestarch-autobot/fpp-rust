@@ -1,0 +1,2 @@
+<enum name="A.B" default="true"><item name="a-b" value="1e3"/>
+<item value="+1" format_string="  "/></enum>

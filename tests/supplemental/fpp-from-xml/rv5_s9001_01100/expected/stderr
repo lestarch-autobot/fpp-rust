@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: missing attribute name for node <channel low_red="0b11" update="x" data_type=" U32" format_string="$"/>

@@ -1,0 +1,9 @@
+telemetry packets P {
+
+  packet a id 1 group 2 {
+    i.c
+  }
+
+} omit {
+  i.d
+}

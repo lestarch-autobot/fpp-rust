@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="type" typeid="x"><comment>\</comment>
+  <members><member type="u8" format="%x" default="{"><enum name="module"></enum> <enum name="module"></enum></member>
+  <member name="A.B" type="NATIVE_INT_TYPE" size="1.5"><comment>a&#xD;b</comment> <import_port_type>p</import_port_type></member></members></serializable>

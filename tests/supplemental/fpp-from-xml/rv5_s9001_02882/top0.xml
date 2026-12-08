@@ -1,0 +1,4 @@
+<assembly name="&quot;q&quot;" namespace="A::B"><comment>@</comment>
+  <import_component_type>a b</import_component_type>
+  <instance type="" base_id="1e3"/>
+  <instance name="&lt;" type="1a" base_id="010" namespace="1a"/></assembly>

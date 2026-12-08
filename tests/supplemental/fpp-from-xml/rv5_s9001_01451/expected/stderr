@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/commands2.xml
+error: missing attribute kind for node <command mnemonic="a::b" priority="－1"/>

@@ -1,0 +1,6 @@
+<interface name="a b" namespace="::A"><args><arg name="a-b" type="FwOpcodeType" size="010"><enum name="X"><item name="a"/></enum>
+<enum name="&amp;"><item name="a b" value="-0x10"/>
+<item name="q" value="3"/></enum>
+<comment>a&#13;&#10;b</comment></arg>
+  <arg name="&quot;q&quot;" type="ENUM"></arg></args> <return type="bool" comment="a&#10;&#10;b"><enum name="é"><commands/><item name="a-b" value="1.5"/><item name="constant" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></enum>
+  <comment>c</comment></return></interface>

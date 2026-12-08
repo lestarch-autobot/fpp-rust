@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute severity for node <event format_string="{}" name="F32"><comment>a
+b</comment> <args><arg size="00" type="NATIVE_INT_TYPE" name="type" abbrev="\"/></args></event>

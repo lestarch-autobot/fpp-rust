@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute type for node <return comment="a
+"><comment>
+</comment>
+<comment>
+</comment></return>

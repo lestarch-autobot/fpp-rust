@@ -1,0 +1,7 @@
+module é {
+
+  array &amp; = [0X1f] I32 default [
+                                   ]
+
+}
+

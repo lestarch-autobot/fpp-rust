@@ -1,0 +1,5 @@
+
+<interface name="P"><comment>
+  multi
+  line
+</comment><args><arg name="a" type="U8" pass_by="reference"><<:a/>comment>a&e;</comment></arg></args><return type="bool"/></interface>

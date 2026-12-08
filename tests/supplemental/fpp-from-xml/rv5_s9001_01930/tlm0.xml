@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry telemetry_base=" 1"><channel id="+1" name="true" data_type="NATIVE_INT_TYPE" format_string="%%d"><comment>a	b</comment>
+<?pi x?></channel>
+  <channel name="a" data_type="A:B" format_string="%.3d" low_yellow=""><packet name="p" id="1" level="1"/></channel>
+  <channel name="&lt;" data_type="A::B" id=" 1" format_string=""><enum name="type"></enum></channel></telemetry>

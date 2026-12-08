@@ -1,0 +1,7 @@
+<commands><command kind="async_input" opcode="0X1f" mnemonic="a::b"><comment></comment>
+<args><arg name="F32" type="U8"><comment>&quot;</comment></arg><arg size="1 " name="true" type="U8"/><arg name="&amp;" type="string" pass_by="Value"/></args></command>
+<command kind="model" opcode="-1" mnemonic="" priority="0"><comment></comment><args><arg name="state" comment="&#x85;" pass_by="reference"/>
+  <arg name=" " type="F64"></arg>
+  <arg name="a::b" type="F64"><enum name="&amp;"><item value="0x"/>
+<item value="0x"/>
+<?pi x?></enum></arg></args></command></commands>

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="a::b" base_id="0X1f" deployment="_"><instance name="&amp;" type="&amp;" base_id="0x10"/> <instance name="a b" type="é" base_id="1"/> <connection name="type"><source component="x_1" port="A"/><target component="x_1" port="F32" type="char"/></connection> <connection type="module"><source component="a::b" type="I64" num="0x"/>
+  <target component="_" num="0X1f"/></connection></assembly>

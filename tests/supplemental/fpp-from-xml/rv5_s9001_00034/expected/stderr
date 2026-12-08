@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/other0.xml
+error: invalid element type ARRAY

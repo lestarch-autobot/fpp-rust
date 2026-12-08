@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<internal_interfaces><internal_interface name="state" full="block"><comment>a&#10;</comment></internal_interface> <ports/> <internal_interface name="&lt;" priority="0b1" full="drop"><comment>  c  </comment> <args><arg name="&amp;" type="A::B::C" base_id="F32"></arg>
+<arg pass_by="Value" name="module" type="int"></arg>
+<arg type="int" comment="a&#10;" pass_by="pointer" name="é" size="x"><enum name="state"></enum></arg></args></internal_interface></internal_interfaces>

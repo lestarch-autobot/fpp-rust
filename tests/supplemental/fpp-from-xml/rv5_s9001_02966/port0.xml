@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface name="port"><args><arg name="type" type="unsigned int" comment="&quot;"><enum name="module"></enum></arg>
+<arg name="type" type="unsigned int" comment="&quot;"><enum name="module"></enum></arg></args></interface>

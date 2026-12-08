@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: missing attribute name for node <parameter id="00" data_type="NATIVE_UINT_TYPE" size="٣" default="TRUE" save_opcode="0x10"><enum name="_"><item name=" "/></enum></parameter>

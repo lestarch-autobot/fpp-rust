@@ -1,0 +1,3 @@
+<serializable name="" namespace="A::B::C"><comment>&#10;a</comment><members><member name="_" type="NATIVE_INT_TYPE" array_size="0"/>
+<member type="bool" size="0x" comment="#" format="\n"/>
+<member name="a b" type="Serial"><default/></member></members></serializable>

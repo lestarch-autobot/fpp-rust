@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="A" kind="active" namespace="module"><import_port_type>port</import_port_type>
+<ports><port data_type="Serial" kind="sync_input" full=""><comment>@ x</comment></port></ports>
+<commands><command kind="Sync_Input" opcode="0X1f" mnemonic="&lt;"><comment>@ x</comment></command></commands>
+<events event_base="0x"><event name="1a" format_string="%.10f" id="1_0" severity="X"><comment></comment>
+<args></args></event>
+<event id="1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="COMMAND" format_string="&quot;"><args><arg comment="@ x" type="U8" name="true" throttle="F32"/>
+<arg name="x_1" type="NATIVE_INT_TYPE" size="+1"></arg></args></event>
+<event name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="X" format_string="{"><comment>/*</comment>
+  <connection name="c"/></event></events>
+<parameters><parameter id="1e3" name="&quot;q&quot;" data_type="::A" default="  " save_opcode="-0x10"><comment>a b</comment><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></enum></parameter> <parameter id="1 " name="&lt;" data_type="A:B" set_opcode="1_0"></parameter> <parameter id="1e3" name="&quot;q&quot;" data_type="::A" default="  " save_opcode="-0x10"><comment>a b</comment><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></enum></parameter></parameters>
+<internal_interfaces><internal_interface name="é" full="drop"><comment>&quot;</comment>
+  <args><arg type="" size="x" pass_by=""><enum name="a-b"><item name="1a" comment="c"/><item name="a-b" value="0b1" comment="/*"/><item name="a b"/></enum></arg> <arg name="A" type="NATIVE_UINT_TYPE" size="+1" pass_by=""/> <arg name="_" type="std::string"><enum name="true"><item name="x_1" value="" comment="@ x"/></enum></arg></args></internal_interface> <internal_interface name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><args><arg type="Fw::String" name="port"></arg></args>
+<comment>&quot;</comment></internal_interface></internal_interfaces></component>

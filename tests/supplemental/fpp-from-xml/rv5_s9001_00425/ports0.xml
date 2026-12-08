@@ -1,0 +1,2 @@
+<ports><port name="A.B" data_type="U32 " kind="model" full="hook"></port>
+  <connection name="c"/></ports>

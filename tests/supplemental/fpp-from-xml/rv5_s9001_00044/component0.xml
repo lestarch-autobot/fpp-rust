@@ -1,0 +1,6 @@
+<component namespace="A:B" name="a-b" kind="queued"><comment>&quot;</comment>
+<import_port_type>constant</import_port_type>
+<import_port_type>é</import_port_type>
+<ports><port name="a-b" data_type="int" kind="sync_input"><!-- c --></port></ports>
+<commands><command kind="" opcode="－1" mnemonic="state" namespace=" "><args><arg name="&quot;q&quot;" type="I16"></arg></args></command>
+<command kind="" opcode="1.5" mnemonic="a::b"><args><arg name="a-b" NAME="-"></arg></args></command></commands></component>

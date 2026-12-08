@@ -1,0 +1,9 @@
+@ FPP from XML: could not translate format string "%i"
+array $port = [0] U64 default [
+                                false
+                                
+                                1,2
+                              ]
+
+internal port _ \
+  priority +1

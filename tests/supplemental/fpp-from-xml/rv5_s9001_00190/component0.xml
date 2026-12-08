@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="port" kind="active"><comment>@</comment> <import_port_type>A.B</import_port_type> <import_port_type>é</import_port_type> <ports><port name="module" kind="sync" role="bogus"></port>
+<port name="A.B" data_type="I32" kind="guarded_input" max_number="٣" priority="1e3" role="TimeGet"><comment>@ x</comment>
+  &amp;</port></ports> <commands><command kind="async_input" opcode="99999999999999999999999" mnemonic="A"><args><arg size="" type="Fw::String" comment="@ x" name="constant"/>
+  <arg name="port" type=" U32"/></args></command> <command kind="sync_input" opcode="+1" mnemonic="true"><comment>/*</comment>
+  <args><arg name="A" type="unsigned int"><telemetry/></arg></args>
+  <args><arg name="A" type="unsigned int"><telemetry/></arg></args></command></commands> <internal_interfaces><internal_interface name="a::b" full=""><comment></comment><args></args><args></args></internal_interface></internal_interfaces></component>

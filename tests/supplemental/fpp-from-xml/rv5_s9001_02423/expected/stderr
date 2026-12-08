@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes args for node <interface name="&lt;" namespace="module"><args/>
+  <args/></interface>

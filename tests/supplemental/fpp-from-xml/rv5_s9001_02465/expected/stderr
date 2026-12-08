@@ -1,0 +1,8 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: multiple child nodes comment for node <array name="&amp;" namespace=""><comment></comment>
+  <size>٣</size>
+  <format>%.e</format>
+  <default><value>&quot;</value></default>
+  <comment/>
+  <type>A::B::C</type></array>

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: missing attribute name for node <internal_interface priority="08" full="x"><bogus/> <args><arg name="" type="type" pass_by="value"/><item name="q" value="3"/></args></internal_interface>

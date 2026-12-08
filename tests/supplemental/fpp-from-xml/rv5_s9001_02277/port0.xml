@@ -1,0 +1,1 @@
+<interface name="true"><args><arg name="type" type="F32[3]" size="+1" pass_by=""><members/></arg> <arg name="a" type="I32"><a:b xmlns:a="u"/></arg> <arg name="a" type="I32"><a:b xmlns:a="u"/></arg> <arg name="constant" type="A::"/></args><commands/><return type="int" pass_by="value"><comment/></return></interface>

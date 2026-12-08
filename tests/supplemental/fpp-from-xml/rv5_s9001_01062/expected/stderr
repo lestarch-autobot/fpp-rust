@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: missing attribute name for node <parameter id="0xG" data_type="FwOpcodeType" size="1.5" default="&amp;" set_opcode="-1" save_opcode="08"/>

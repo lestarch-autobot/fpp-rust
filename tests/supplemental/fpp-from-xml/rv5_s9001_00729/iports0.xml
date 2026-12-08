@@ -1,0 +1,3 @@
+<internal_interfaces><internal_interface name="a b" priority="0X1f"><comment>c</comment>
+<comment>c</comment></internal_interface>
+<internal_interface name="&amp;"><comment>a&#10;&#10;b</comment></internal_interface></internal_interfaces>

@@ -1,0 +1,6 @@
+<array name="A"><type>NATIVE_UINT_TYPE</type>
+<format>%zu</format>
+<default><value>1.0f</value></default>
+<comment>@ x</comment>
+<default><value>1.0f</value></default>
+<size>0b1</size></array>

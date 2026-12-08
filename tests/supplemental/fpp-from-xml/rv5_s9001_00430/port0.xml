@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface><comment> a &#10; b </comment>
+<args><arg size="+1" name="constant" type="unsigned int">&amp;</arg></args>
+<args><arg size="+1" name="constant" type="unsigned int">&amp;</arg></args>
+<return type="string" size=" 1"/></interface>

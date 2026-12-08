@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<internal_interfaces><internal_interface name="F32" full="x"><args><arg name="A.B" type="é" comment="a&#10;b"><comment></comment></arg>
+  <arg name="module" type="unsigned int" pass_by="Value"><comment>@ x</comment><comment>@ x</comment></arg></args></internal_interface><internal_interface name="F32" full="x"><args><arg name="A.B" type="é" comment="a&#10;b"><comment></comment></arg>
+  <arg name="module" type="unsigned int" pass_by="Value"><comment>@ x</comment><comment>@ x</comment></arg></args></internal_interface><internal_interface name="A.B" priority="00" full="block"><comment>a&#10;&#10;b</comment>
+<comment>a&#10;&#10;b</comment>
+<args><arg name="&lt;" type="I64"></arg>
+<arg name="port" type="Serial"></arg>
+<arg name="&lt;" type="I64"></arg>
+<arg name="A.B" type="F64" size="1.5" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></args></internal_interface></internal_interfaces>

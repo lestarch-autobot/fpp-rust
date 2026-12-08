@@ -1,0 +1,1 @@
+<parameters><parameter id="08" size="1.5" set_opcode="1e3" save_opcode="1 "></parameter><parameter id="1" name="" data_type="U16" size="0b1" default="\" set_opcode="99999999999999999999999" len="&quot;q&quot;"><format>%d</format><comment>#</comment></parameter></parameters>

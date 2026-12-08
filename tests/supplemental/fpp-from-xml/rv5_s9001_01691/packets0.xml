@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name=" " namespace="A::B::C"><ignore><channel name="." default="&amp;"/>
+<channel name="&lt;"/></ignore></packets>

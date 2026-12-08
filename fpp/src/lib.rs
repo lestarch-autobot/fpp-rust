@@ -50,10 +50,16 @@ pub fn fpp_main() -> ! {
 /// its status.
 fn main(name: &'static str) -> ! {
     std::panic::set_hook(Box::new(move |info| {
+        // the reference ends here with an exception that nothing catches
+        if let Some(exception) = info.payload().downcast_ref::<fpp_core::UncaughtException>() {
+            let line = format!("Exception in thread \"main\" {}\n", exception.0);
+            return output::write_stderr(&line);
+        }
         let location = info.location().map(|l| (l.file(), l.line()));
         let message = internal_error_message(name, info.payload_as_str(), location);
         output::write_stderr(&message);
     }));
+    native_encoding::install();
     let run_tool = move || run(name, &arguments());
     // A tool that panicked has reported it through the panic hook
     let status = fpp_core::stack::with_large_stack(run_tool).unwrap_or(1);

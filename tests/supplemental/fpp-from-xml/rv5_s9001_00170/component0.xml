@@ -1,0 +1,6 @@
+<component name="A" namespace="::" kind="passive"><import_port_type>a</import_port_type><import_port_type>A.B</import_port_type><ports base_id="&amp;"></ports><internal_interfaces parameter_id_base="&quot;"><internal_interface name="1a"><comment>a&#10;</comment></internal_interface>
+<internal_interface name="module" priority="-0x10"><comment>#</comment>
+<args><arg name="state" type="::A" comment=""><comment>c</comment></arg>
+  <arg name="&quot;q&quot;" type="F32[3]"/>
+  <arg name="&quot;q&quot;" type="F32[3]"/></args></internal_interface>
+<internal_interface priority="010" name="&lt;" full="drop"><comment>&#10;a</comment></internal_interface></internal_interfaces></component>

@@ -236,33 +236,18 @@ def is_jvm_trace(expected):
     return stderr.is_file() and jvm_trace_message(stderr.read_bytes()) is not None
 
 
-def reported_exception(tool, files, message):
-    """What our tool `tool` writes to standard error where the reference ends
-    with the JVM exception `message`, and not a byte more: fpp-from-xml
-    reports an error with that message at one of its input files `files`;
-    every other tool prints the line of the Java runtime without the frames."""
-    if tool == b"fpp-from-xml":
-        return {b"%s\nfile: %s\nerror: %s\n" % (tool, file, message) for file in files}
-    return {JVM_TRACE + message + b"\n"}
-
-
 def matches_jvm_trace(source, expected, actual):
     """The rule for the test in the directory `source` whose expected output
     is a JVM stack trace (see "Known deviations" in STATUS.md): the frames of
     the JVM are not reproduced. Everything else must be: the status, the
     standard output, the files written, and the message of the exception (the
     first line of the expected standard error after `Exception in thread
-    "main" `). Our tool reports it in the one way of the tool
-    (`reported_exception`). Any other byte on its standard error fails the
-    test."""
+    "main" `). Our tool prints that line as the Java runtime does and not a
+    byte more, whatever the tool."""
     if not is_jvm_trace(expected):
         return False
     message = jvm_trace_message((expected / "stderr").read_bytes())
-    args = source / "args"
-    files = [f"{PATH_PREFIX}/{arg}".encode()
-             for arg in (shlex.split(args.read_text()) if args.exists() else [])]
-    tool = source.parent.name.encode()
-    if (actual / "stderr").read_bytes() not in reported_exception(tool, files, message):
+    if (actual / "stderr").read_bytes() != JVM_TRACE + message + b"\n":
         return False
     scratch = SCRATCH / "trace"
     for side, source in (("expected", expected), ("actual", actual)):

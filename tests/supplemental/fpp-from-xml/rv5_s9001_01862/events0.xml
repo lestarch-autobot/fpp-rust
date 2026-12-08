@@ -1,0 +1,4 @@
+<events><event id="٣" name="_" severity="WARNING_HI"><args><arg name="" type="u8"><enum name="&lt;"><item name="1a"/></enum>
+  <comment>/*</comment></arg></args></event><event severity="ACTIVITY_HI" format_string="%lu" id="-0x10" name=""><bogus/>
+<args></args></event><event id="٣" name="_" severity="WARNING_HI"><args><arg name="" type="u8"><enum name="&lt;"><item name="1a"/></enum>
+  <comment>/*</comment></arg></args></event></events>

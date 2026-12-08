@@ -1,0 +1,8 @@
+<serializable name=" "><members><member name="a::b" type="std::string" format="%d" default="s"/>
+<member name="A.B" type="U64" size="010" default=".5"><enum name="_"><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="1e3"/>
+<item name="a-b" value="0x"/>
+<item name="a"/></enum>
+  <comment>a&#10;&#10;b</comment></member>
+<member name="state" type=" U32"><enum name="state"><item value="0xG" name="F32" comment=""/>
+  <item/>
+  <item name="type" value="010"/></enum></member></members></serializable>

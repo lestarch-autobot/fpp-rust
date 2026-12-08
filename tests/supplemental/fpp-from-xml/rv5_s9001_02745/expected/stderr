@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: multiple child nodes enum for node <member name="A" type="I16" format="\{"><enum name=""><item name="A.B" value=" 1"/>
+<item name=" " value="٣"/>
+<item name="A.B" value=" 1"/></enum><enum name=""><item name="A.B" value=" 1"/>
+<item name=" " value="٣"/>
+<item name="A.B" value=" 1"/></enum></member>

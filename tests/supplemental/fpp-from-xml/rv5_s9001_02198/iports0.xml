@@ -1,0 +1,4 @@
+<internal_interfaces><internal_interface name="1a" priority="－1"><comment>a b</comment></internal_interface>
+<internal_interface name="1a" priority=" 1" full="assert"><comment>#</comment><args><arg name="constant" type="U8"/><arg name="&amp;" pass_by=""/><arg name="a" type="F64" pass_by="pointer"><enum name="&amp;"><item name="A.B" value="1"/></enum></arg></args><args><arg name="constant" type="U8"/><arg name="&amp;" pass_by=""/><arg name="a" type="F64" pass_by="pointer"><enum name="&amp;"><item name="A.B" value="1"/></enum></arg></args></internal_interface>
+<internal_interface name=" " full="drop"><comment>a	b</comment></internal_interface>
+<internal_interface name="1a" priority="－1"><comment>a b</comment></internal_interface></internal_interfaces>

@@ -1,0 +1,4 @@
+<ports><port name="A" data_type="U16" max_number="010" priority="08"></port>
+<commands/>
+<port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="type" kind="input" Name="-0"></port>
+<port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="type" kind="input" Name="-0"></port></ports>

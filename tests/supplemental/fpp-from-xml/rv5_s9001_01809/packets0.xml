@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace="A::B::C" size="08"><import_topology>1a</import_topology>
+  <ignore></ignore></packets>

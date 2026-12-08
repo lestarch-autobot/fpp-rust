@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute name for node <arg type="ENUM" size="－1" comment="\"><comment></comment><comment></comment></arg>

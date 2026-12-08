@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a" namespace=""><comment>&#10;</comment><ports><events/>
+  <port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="Fw::String" kind="input" full=""></port>
+  <port full="Drop" data_type="F32[3]" name="a b" role="LogTextEvent"></port>
+  <port role="ParamGet" max_number="+1" kind="async" data_type="I16" name="x_1"></port></ports><events></events><ports><events/>
+  <port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="Fw::String" kind="input" full=""></port>
+  <port full="Drop" data_type="F32[3]" name="a b" role="LogTextEvent"></port>
+  <port role="ParamGet" max_number="+1" kind="async" data_type="I16" name="x_1"></port></ports><telemetry><channel name="é" data_type="NATIVE_UINT_TYPE" format_string="%i"><enum name="é"></enum></channel></telemetry><parameters></parameters><internal_interfaces pass_by="a"><commands/>
+<internal_interface name="a-b" priority="٣"><args><arg><comment>a&#10;&#10;b</comment></arg></args></internal_interface>
+<internal_interface name="&quot;q&quot;" priority="0b1" full="x"><args></args></internal_interface>
+<internal_interface name="1a"><comment>a&#10;</comment>
+<args><arg name="a" type="I64" comment="a b" pass_by="reference"></arg>
+<arg name="A.B" type="Serial" size="-1"/></args></internal_interface></internal_interfaces></component>

@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/ports0.xml
+error: multiple child nodes comment for node <port priority="٣" role="LogEvent" data_type="::A" name="" kind="output" max_number="0X1f"><comment>c</comment>
+  <comment>c</comment></port>

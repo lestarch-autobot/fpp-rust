@@ -1,0 +1,2 @@
+<events><event id="010" name="&lt;" severity="WARNING_HI" format_string="%.3"></event> <event id="1e3" format_string="%ld" name="é" throttle="1.5"><comment>a&#xD;b</comment>
+<comment>a&#xD;b</comment></event> <event id="1e3" name="" severity="COMMAND" format_string="%c" throttle="1_0"><comment>c</comment></event></events>

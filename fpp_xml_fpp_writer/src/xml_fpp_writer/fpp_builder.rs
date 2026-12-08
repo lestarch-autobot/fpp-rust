@@ -1,7 +1,9 @@
 //! Utilities for constructing FPP ASTs: `XmlFppWriter.FppBuilder` of
 //! `codegen/XmlFppWriter/XmlFppWriter.scala`.
 
-use super::{Annotations, File, Result, construct_note, get_attribute_comment, get_attribute_opt};
+use super::{
+    Annotations, Error, File, Result, construct_note, get_attribute_comment, get_attribute_opt,
+};
 use crate::java;
 use crate::xml::Node;
 use fpp_ast::{
@@ -98,21 +100,22 @@ pub fn def_module(module_name: &str, members: Vec<ModuleMember>) -> DefModule {
 }
 
 /// Translates a qualified identifier type.
-pub fn translate_qual_ident_type(file: &File, xml_type: &str) -> Result<TypeName> {
-    let qual_ident = translate_qual_ident(file, xml_type)?;
+pub fn translate_qual_ident_type(xml_type: &str) -> Result<TypeName> {
+    let qual_ident = translate_qual_ident(xml_type)?;
     Ok(type_name(TypeNameKind::QualIdent(qual_ident)))
 }
 
 /// Translates a qualified identifier.
-pub fn translate_qual_ident(file: &File, xml_qid: &str) -> Result<QualIdent> {
-    qual_ident(file, java::split(xml_qid, "::"))
+pub fn translate_qual_ident(xml_qid: &str) -> Result<QualIdent> {
+    qual_ident(java::split(xml_qid, "::"))
 }
 
 /// The qualified identifier that has the given names. The reference fails
 /// with an internal error if there is none.
-pub fn qual_ident(file: &File, names: Vec<&str>) -> Result<QualIdent> {
-    QualIdent::from_idents(names.into_iter().map(ident), false)
-        .ok_or_else(|| file.semantic_error("internal error: node list should not be empty".into()))
+pub fn qual_ident(names: Vec<&str>) -> Result<QualIdent> {
+    QualIdent::from_idents(names.into_iter().map(ident), false).ok_or_else(|| {
+        Error::UncaughtException("internal error: node list should not be empty".into())
+    })
 }
 
 /// The conversions of a printf format, in the order in which the reference
@@ -206,7 +209,7 @@ pub fn translate_integer_opt(xml_node: &Node, name: &str) -> Option<Expr> {
 }
 
 /// Translates a value from XML to FPP.
-pub fn translate_value(file: &File, xml_value: &str, tn: &TypeName) -> Result<Option<Expr>> {
+pub fn translate_value(xml_value: &str, tn: &TypeName) -> Result<Option<Expr>> {
     let kind = match (&tn.kind, xml_value) {
         (TypeNameKind::Integer(_), _) => ExprKind::LiteralInt(xml_value.to_string()),
         (TypeNameKind::Floating(_), _) => ExprKind::LiteralFloat(xml_value.to_string()),
@@ -223,7 +226,7 @@ pub fn translate_value(file: &File, xml_value: &str, tn: &TypeName) -> Result<Op
             let mut names = java::split(xml_value, "::").into_iter();
             // The reference fails to match a value that has only separators
             let Some(head) = names.next() else {
-                return Err(file.semantic_error(
+                return Err(Error::UncaughtException(
                     "scala.MatchError: List() (of class scala.collection.immutable.Nil$)".into(),
                 ));
             };

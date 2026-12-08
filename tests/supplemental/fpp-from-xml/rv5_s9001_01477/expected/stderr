@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: missing attribute name for node <internal_interface xmlns:a="A::B"><args><arg name="a-b" type="U32 " comment="é"><ignore/></arg><arg name="a-b" type=" U32" size="-0x10" pass_by="pointer"><comment></comment></arg></args>
+  <comment/></internal_interface>

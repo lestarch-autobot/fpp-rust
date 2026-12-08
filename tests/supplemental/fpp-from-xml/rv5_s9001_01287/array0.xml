@@ -1,0 +1,4 @@
+<array name="constant" namespace="N"><type>char</type><format>%lu</format><default><value>0b11</value>
+<value>inf</value>
+<value>A::</value>
+<value>A::</value></default></array>

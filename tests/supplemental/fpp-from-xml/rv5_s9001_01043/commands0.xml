@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command kind="guarded" mnemonic="a" full="x"></command><command kind="output" opcode=" 1" mnemonic="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><comment>c</comment><args><arg name="state" type="" pass_by="pointer"><enum name=""><item name="&quot;q&quot;" value="99999999999999999999999" comment="#"/></enum></arg>
+  <arg name="" type=" U32" size="x" pass_by=""></arg></args><comment>c</comment></command></commands>

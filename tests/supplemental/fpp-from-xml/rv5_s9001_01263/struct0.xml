@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name=" " namespace="é"><comment>\</comment><ports/><include_header></include_header><members><member name="&amp;" type="ENUM" size="0xG" format="{"/>
+  <member name="port" type="NATIVE_INT_TYPE" format="%llx" default="0X1F"><enum name="é"><item name="é" value="0x10" comment="a b"/></enum><enum name="é"><item name="é" value="0x10" comment="a b"/></enum></member></members></serializable>

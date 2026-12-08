@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum namespace="module"><comment>a&#13;&#10;b</comment>
+<item name="x_1" value=""/>
+<a:b xmlns:a="u"/>
+<item name="1a" value="0X1f" comment="a&#13;&#10;b"/></enum>

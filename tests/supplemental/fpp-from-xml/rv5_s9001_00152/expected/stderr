@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/ports2.xml
+error: invalid port kind 

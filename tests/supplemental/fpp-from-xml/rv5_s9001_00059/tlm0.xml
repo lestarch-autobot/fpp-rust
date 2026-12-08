@@ -1,0 +1,6 @@
+<telemetry telemetry_base="0"><channel id="1_0" name="_" data_type=" U32" update="" format_string="%.3" low_orange="A B"><enum name="&lt;"><item name="constant" comment=""/><item name="module" comment="@< y"/></enum></channel>
+<channel id="1 " name="A" data_type="F64" high_red="-1.5e3"><enum name=""><item/>
+<item name="&lt;"/></enum>
+<enum name=""><item/>
+<item name="&lt;"/></enum></channel>
+<channel id="1_0" name="module" data_type="u8"></channel></telemetry>

@@ -1,0 +1,4 @@
+<internal_interfaces><enum name="X"><item name="a"/></enum>
+  <internal_interface name="&lt;" full="drop"><args><arg name="port" type="U8"><parameters/></arg></args></internal_interface>
+  <internal_interface name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" priority="-0x10" full="block"><comment></comment>
+<comment></comment></internal_interface></internal_interfaces>

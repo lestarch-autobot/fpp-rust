@@ -1,0 +1,2 @@
+<packets name="a::b" namespace=" N "><import_topology>1a</import_topology><packet name="A.B"></packet><ignore><channel name=".a"/></ignore><packet name="x_1" id="－1" level="99999999999999999999999"><!-- c -->
+<channel name="a-b"/></packet></packets>

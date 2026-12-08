@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/packets0.xml
+error: missing child ignore for node <packets name="A" size="-1"><import_topology>1a</import_topology> <packet name="type" id="٣" level="1.5" min_number="&quot;"/></packets>

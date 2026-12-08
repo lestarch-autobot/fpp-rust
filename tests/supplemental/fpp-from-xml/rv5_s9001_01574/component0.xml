@@ -1,0 +1,13 @@
+<component name="&amp;" namespace="a b" severity="A.B"><import_port_type>1a</import_port_type>
+  <import_port_type>1a</import_port_type>
+  <ports><port name="&lt;" data_type="FwOpcodeType" kind="async"></port>
+  <port name="é" data_type="Serial" kind="sync_input" save_opcode="::A"></port>
+  <port name="&lt;" data_type="FwOpcodeType" kind="async"></port></ports>
+  <commands opcode_base="99999999999999999999999"><command kind="output" opcode="99999999999999999999999" mnemonic=""><comment>a&#10;</comment>
+  <args><commands/></args>
+  <args><commands/></args></command> <command kind="sync_input" opcode="٣" mnemonic="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" priority=" 1"><args><arg name="A" type="A::B::C"><comment>a&#13;&#10;b</comment></arg>
+  <arg pass_by="Value" name="A.B"><telemetry/></arg>
+  <arg name="a::b"><enum name="1a"><item name="constant" value="1 "/> <item value="08"/> <item name="constant" value="1 "/></enum>
+  <comment></comment></arg></args></command> <command kind="output" opcode="99999999999999999999999" mnemonic=""><comment>a&#10;</comment>
+  <args><commands/></args>
+  <args><commands/></args></command></commands></component>

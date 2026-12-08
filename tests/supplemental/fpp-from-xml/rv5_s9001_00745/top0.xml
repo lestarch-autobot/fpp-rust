@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="module"><import_component_type>a::b</import_component_type> <instance name="state" type="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" base_id="－1" default=""/> <connection><source component="constant" port="" num="0xG"/><target component="type" port="&amp;" type="F32[3]" num="1e3"/></connection></assembly>

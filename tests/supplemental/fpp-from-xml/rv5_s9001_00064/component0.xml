@@ -1,0 +1,5 @@
+<component name="state" kind="x" role="{"><import_port_type>p</import_port_type> <parameters><parameter default="&quot;" save_opcode="0x10" name="constant" data_type="I32" id="1_0"></parameter>
+<parameter id="00" name="é" data_type="F32[3]" size="1" set_opcode="٣" save_opcode="0b1"><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment></parameter></parameters> <events><event id="-0x10" name="_" severity="FATAL" format_string="%s" throttle="00" type="&quot;"><args><arg name="type" type="unsigned int" pass_by="pointer"></arg>
+<arg name="port" type="string" pass_by="value"><enum name="port"></enum></arg></args></event>
+<event id="1" severity="COMMAND"><args></args></event>
+<event id="0x" name="state"></event></events> <telemetry base_id="type"><channel id="0" name="1a" data_type="A.B" low_orange="{"></channel></telemetry></component>

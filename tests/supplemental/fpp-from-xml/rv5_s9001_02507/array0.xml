@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="module" namespace="A::::B"><item name="q" value="3"/> <type>U64</type> <size>－1</size> <format>%zu</format> <default></default> <format>%zu</format></array>

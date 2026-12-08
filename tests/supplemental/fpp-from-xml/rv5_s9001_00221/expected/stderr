@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes enum for node <return type="::A" comment=" a 
+ b "><enum name="true"/><comment>a	b</comment><enum name="true"/></return>

@@ -1,0 +1,4 @@
+<parameters opcode_base="x"><parameter id="0x" name="" default="\" set_opcode="0xG" save_opcode="-0x10"><comment>é</comment></parameter>
+  <parameter id="0" name="true" data_type="string" default="99999999999999999999999999" set_opcode="1" save_opcode="1_0"><enum name="x_1"><item comment="&#10;"/></enum></parameter>
+  <parameter id="0" name="F32" data_type="U16" save_opcode="0"></parameter>
+  <events/></parameters>

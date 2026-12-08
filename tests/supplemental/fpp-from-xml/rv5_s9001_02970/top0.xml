@@ -1,0 +1,2 @@
+<assembly name="x_1" namespace="é" deployment="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><import_component_type>a::b</import_component_type>
+  <instance namespace="A::::B" type=" " base_id="0b1"/></assembly>

@@ -1,0 +1,4 @@
+<internal_interfaces><internal_interface name="&lt;" priority="1e3" full="block"><args><arg name="_" type="A.B" size="1e3" comment="&#10;a" pass_by="value"/></args></internal_interface> <internal_interface name="&amp;" priority="－1"><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment>
+  <args><arg name="module" type="I64" size="99999999999999999999999"><comment>&#x85;</comment></arg>
+  <arg name="_" type="I16" size="0x" pass_by="Value"><comment>#</comment></arg></args></internal_interface> <internal_interface name="port" full="x"><args></args>
+<args></args></internal_interface></internal_interfaces>

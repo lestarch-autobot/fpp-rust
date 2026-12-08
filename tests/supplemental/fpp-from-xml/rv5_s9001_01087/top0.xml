@@ -1,0 +1,1 @@
+<assembly namespace="::A" name="A"><instance namespace="::A" type="true" base_id="0xG" base_id_window="0X1f"/><instance name="_" namespace="A::B" type="&amp;" base_id="08" base_id_window="" kind=""/></assembly>

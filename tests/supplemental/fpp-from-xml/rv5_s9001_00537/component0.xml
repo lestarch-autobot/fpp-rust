@@ -1,0 +1,7 @@
+<component name="true"><comment>&quot;</comment>
+<commands></commands>
+<events></events>
+<parameters><parameter id="99999999999999999999999" data_type="::A" set_opcode="08" save_opcode="1_0"></parameter>
+<parameter id="1e3" name="type" data_type="U16" size="0x" default="%" set_opcode="1.5" save_opcode="0xG"></parameter>
+<parameters/></parameters>
+<internal_interfaces></internal_interfaces></component>

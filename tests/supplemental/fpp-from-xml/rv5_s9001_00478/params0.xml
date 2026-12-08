@@ -1,0 +1,6 @@
+<parameters><parameter name="type" data_type="U64" set_opcode="-0x10" save_opcode="0x10"><parameters/> <enum name="state"><item name="&lt;" value="1e3"/>
+  <item name="é" value=""/>
+  <item name="a b" value="1" comment=""/></enum></parameter>
+  <parameter id="010" name="&amp;" default="0x" set_opcode="0xG" save_opcode="1"><comment>a b</comment></parameter>
+  <parameter id="1.5" name="true" data_type="I16" default="A::B" save_opcode="1 "><default/>
+  <enum name="a-b">text <item name="&amp;" value="0x" comment="a&#10;"/></enum></parameter></parameters>

@@ -1,0 +1,18 @@
+module  N  {
+
+  instance  : A.B.$constant base id 1 
+
+  instance a: N.a base id 1_0
+
+  topology x_1 {
+
+    instance  
+
+    instance a
+
+    connections XML {
+    }
+
+  }
+
+}

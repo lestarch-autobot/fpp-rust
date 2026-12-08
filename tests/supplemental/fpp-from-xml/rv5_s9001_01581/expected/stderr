@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/commands1.xml
+error: missing attribute kind for node <command opcode="x" mnemonic="_" type=".5"><comment> a 
+ b </comment>
+<args><arg name="a" type="A::B::C" pass_by="value"><instance name="i" type="T" base_id="1"/> <comment>a
+b</comment></arg></args></command>

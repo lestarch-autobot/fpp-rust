@@ -1,0 +1,7 @@
+<events><parameters/> <event id="+1" name="a" severity="X" format_string="%.e"><args><arg type="I8" size=" 1" pass_by="pointer"/>
+<arg name="&quot;q&quot;" type="bool" size="1.5" comment="a	b"><enum name="state"><item name="a b" value="－1"/></enum><comment>&#10;a</comment><comment>&#10;a</comment></arg></args>
+  <comment>a	b</comment></event> <event id="1e3" name="1a" format_string="%llx" severity=""><args><arg name="type" type="NATIVE_INT_TYPE"><enum name="state"><item name="a b" abbrev="&quot;a&quot;b&quot;"/><item name="state" value="08"/><item name="state" value="1 "/></enum></arg>
+  <arg name="state" type="char"><enum name="port"><item name="a"/><internal_interfaces/><item value="99999999999999999999999"/></enum>
+  <enum name="port"><item name="a"/><internal_interfaces/><item value="99999999999999999999999"/></enum></arg></args></event> <event id="1e3" name="1a" format_string="%llx" severity=""><args><arg name="type" type="NATIVE_INT_TYPE"><enum name="state"><item name="a b" abbrev="&quot;a&quot;b&quot;"/><item name="state" value="08"/><item name="state" value="1 "/></enum></arg>
+  <arg name="state" type="char"><enum name="port"><item name="a"/><internal_interfaces/><item value="99999999999999999999999"/></enum>
+  <enum name="port"><item name="a"/><internal_interfaces/><item value="99999999999999999999999"/></enum></arg></args></event></events>

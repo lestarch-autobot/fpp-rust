@@ -1,0 +1,4 @@
+<interface name="" namespace="A::B::C"><comment>a&#xD;b</comment><args><arg name="true" type="Fw::String" comment="@< y"><connection name="c"/>
+<enum name="&quot;q&quot;"></enum>
+<comment>a&#10;&#10;b</comment></arg>
+<arg name="F32" type="FwOpcodeType" size="x"><comment>late</comment></arg></args><commands/></interface>

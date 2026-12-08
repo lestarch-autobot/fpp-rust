@@ -1,0 +1,3 @@
+<telemetry><channel id="1 " name="module" data_type="U32 " update="always" low_red="&#13;"><comment>/*</comment></channel>
+  <channel name="a b" high_yellow="&quot;" data_type="u8"><enum name="&quot;q&quot;"><item name="é" value="0b1" comment="@"/></enum></channel>
+  <channel id="٣" name="module" data_type="F32" format_string="é%d" low_red="A::" low_yellow="1.5" high_red="%"><format>%d</format></channel></telemetry>

@@ -1,0 +1,2 @@
+<parameters parameter_base="0xG"><parameter id="0xG" data_type="FwOpcodeType" size="1.5" default="&amp;" set_opcode="-1" save_opcode="08"></parameter>
+<parameter id="010" default="NaN" set_opcode="0xG" data_type="A::B" size="0X1f" save_opcode="+1" name="A.B"><comment>/*</comment></parameter></parameters>

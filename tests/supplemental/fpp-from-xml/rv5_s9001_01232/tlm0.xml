@@ -1,0 +1,4 @@
+<telemetry level="&quot;s&quot;"><channel id="-1" name="1a" size="x" format_string="%s" high_orange="1L"></channel>
+<channel low_red="1.0f" id="1 " name="state" update="always" data_type="F32" high_orange="0"><comment> a &#10; b </comment>
+<enum name="true"><item name="A" comment=""/></enum></channel>
+<channel id="1" data_type="NATIVE_UINT_TYPE" update="x" format_string="%.3f"></channel></telemetry>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ports><port name="true" priority="0b1"></port>
+  <events/>
+  <port data_type="Fw::Com" kind="output" name="é"></port></ports>

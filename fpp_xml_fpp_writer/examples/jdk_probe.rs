@@ -1,9 +1,10 @@
 //! Prints what a probe of `scripts/jdk-probe` prints for the cases on the
 //! standard input, from this crate in the place of the Java runtime:
 //!
-//!     cargo run --release -p fpp_xml_fpp_writer --example jdk_probe -- reader < cases
-//!     cargo run --release -p fpp_xml_fpp_writer --example jdk_probe -- decode < cases
-//!     cargo run --release -p fpp_xml_fpp_writer --example jdk_probe -- collate < cases
+//!     cargo run --release -p fpp_xml_fpp_writer --features probe --example jdk_probe -- reader < cases
+//!     cargo run --release -p fpp_xml_fpp_writer --features probe --example jdk_probe -- decode < cases
+//!     cargo run --release -p fpp_xml_fpp_writer --features probe --example jdk_probe -- native < cases
+//!     cargo run --release -p fpp_xml_fpp_writer --features probe --example jdk_probe -- collate < cases
 //!
 //! `scripts/check-jdk-probes.sh` compares the output with that of the probe.
 
@@ -17,9 +18,10 @@ fn main() -> io::Result<()> {
     let run: Box<dyn Fn(&str) -> String> = match name.as_str() {
         "reader" => Box::new(probe::reader_trace),
         "decode" => Box::new(probe::decode),
+        "native" => Box::new(probe::native),
         "collate" => Box::new(move |case| collate(&collator, case)),
         _ => {
-            eprintln!("usage: jdk_probe reader|decode|collate < cases");
+            eprintln!("usage: jdk_probe reader|decode|native|collate < cases");
             std::process::exit(2);
         }
     };

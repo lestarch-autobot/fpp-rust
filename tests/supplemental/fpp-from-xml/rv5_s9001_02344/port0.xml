@@ -1,0 +1,6 @@
+<interface name="é"><args><arg name="F32" pass_by="reference"><comment>a&#10;</comment></arg>
+<arg type="int"><enum name="&lt;"><item value="-0x10" name="x_1"/></enum></arg>
+<arg name="F32" pass_by="reference"><comment>a&#10;</comment></arg></args>
+<args><arg name="F32" pass_by="reference"><comment>a&#10;</comment></arg>
+<arg type="int"><enum name="&lt;"><item value="-0x10" name="x_1"/></enum></arg>
+<arg name="F32" pass_by="reference"><comment>a&#10;</comment></arg></args></interface>

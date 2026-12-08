@@ -1,0 +1,6 @@
+enum very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx {
+}
+
+@ <b>x</b>
+@ y
+port a -> F64

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array namespace="::A" name="&amp;"><type>A:B</type> <size>+1</size> <a:b xmlns:a="u"/> <format>%5d</format> <default><value>A::B::C</value></default> <enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><item name="a-b" comment="@< y"/></enum></array>

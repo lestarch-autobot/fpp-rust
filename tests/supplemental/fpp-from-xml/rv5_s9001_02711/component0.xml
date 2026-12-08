@@ -1,0 +1,10 @@
+<component name="1a" modeler="true"><comment>a&#10;&#10;b</comment>
+  <import_port_type></import_port_type>
+  <import_port_type>A</import_port_type>
+  <events><event id=" 1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" severity="X"><comment>a&#10;&#10;b</comment>
+<args></args></event>
+  <event name="port" severity="ACTIVITY_HI" format_string="%e"><args></args></event></events>
+  <parameters><parameter id="0x10" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="U64" default="&quot;" set_opcode="00" save_opcode="－1"></parameter>
+  <parameter id="1.5" name="type" data_type="ENUM" default="T()" set_opcode="0xG" save_opcode="－1"><enum name="_"><item name="" comment="#"/></enum>
+  <comment>@ x</comment></parameter></parameters>
+  <internal_interfaces><internal_interface name="A" priority=" 1"><comment>\</comment></internal_interface></internal_interfaces></component>

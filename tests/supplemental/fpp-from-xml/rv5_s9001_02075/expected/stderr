@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/enum0.xml
+error: missing attribute value for node <item name="constant" comment=" a 
+ b "/>

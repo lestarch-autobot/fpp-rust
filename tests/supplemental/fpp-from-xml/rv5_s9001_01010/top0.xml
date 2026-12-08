@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="x_1" namespace=" N " base_id="0X1f" base_id_window="-1"><instance name=" " namespace="A::B" type="constant" base_id="1 " base_id_window="-0x10"/><instance name="a" namespace="N" type="a" base_id="1_0"/></assembly>

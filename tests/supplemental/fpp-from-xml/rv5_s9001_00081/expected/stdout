@@ -1,0 +1,6 @@
+enum _ {
+  $true = 1
+  very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx = -0x10
+  $module = －1
+  a-b = －1 @< é
+}

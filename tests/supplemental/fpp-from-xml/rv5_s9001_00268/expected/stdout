@@ -1,0 +1,27 @@
+module A {
+
+  module B {
+
+    enum $F32 {
+      a::b = 0xG @< a
+                 @< b
+      a::b = 0x10 @< 
+                  @< a
+    }
+
+  }
+
+}
+
+@ a b
+param a b: string size 99999999999999999999999 id 1e3 \
+  set opcode 
+
+enum _ {
+}
+
+@ FPP from XML: could not translate default value &quot;a&quot;b&quot;
+@ &quot;
+param é: é \
+  set opcode 1_0 \
+  save opcode x

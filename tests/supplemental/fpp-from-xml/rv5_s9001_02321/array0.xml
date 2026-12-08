@@ -1,0 +1,1 @@
+<array name="&amp;" namespace="A::::B"><comment>a&#10;</comment> <type size=" 1">ENUM</type> <size>0</size> <format>$1</format> <default><value>::A</value><format>%d</format></default></array>

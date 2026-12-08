@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event id="0b1" name="module" severity="DIAGNOSTIC" format_string="%lu" throttle="0X1f"><args><arg name="_" type="NATIVE_UINT_TYPE" size="00"><enum name=" "><item name="a-b" value="0xG" comment="a&#xD;b"/><item name="_" comment="a b"/><item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="1"/></enum>
+<comment>&#10;a</comment></arg><arg name="true" type="F64"><enum name="a-b"><item value=" 1" name="a b"/> <item value="0b1"/> <item name="x_1"/></enum></arg></args></event></events>

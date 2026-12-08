@@ -1,0 +1,3 @@
+<component name="&lt;" kind="queued"><commands><command kind="guarded" opcode="08" mnemonic="_"><comment>&quot;</comment>
+  <args></args></command><command opcode="010" mnemonic="module" priority="1.5" full="x"><comment>a&#10;</comment>
+<args><arg type="Serial" name="state"/><arg comment="" type="A::" pass_by="reference" name="a-b"></arg><arg name="port" type="A::B" size="0"></arg></args></command></commands><events></events></component>

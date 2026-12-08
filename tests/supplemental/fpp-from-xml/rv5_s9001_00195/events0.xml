@@ -1,0 +1,2 @@
+<events><bogus/> <event id="0" name="a" severity="FATAL" format_string="%lo"><comment>@< y</comment>
+  <args><arg name="&amp;" type="A:B"></arg><arg name="a b" type="string" pass_by="value"><enum name="A.B"><comment>late</comment><item name="true" value="0" comment="@ x"/><item name="true" value="-0x10" comment="a b"/><item name="state" value="1"/></enum></arg></args></event> <event name="1a" severity="ACTIVITY_LO" format_string="%.3e" throttle="0xG"></event></events>

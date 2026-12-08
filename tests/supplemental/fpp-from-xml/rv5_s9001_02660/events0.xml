@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event id="" severity="WARNING_LO" name="a::b" format_string="%.3e"><args><arg name="&lt;" type="U16" comment="/*"><internal_interfaces/></arg>
+  <arg name="state" type="T" xmlns:a="1 "><enum name="A.B"><item name="_"/></enum><enum name="A.B"><item name="_"/></enum></arg>
+  text</args></event></events>

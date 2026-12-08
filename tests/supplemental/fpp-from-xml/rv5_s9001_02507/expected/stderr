@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: multiple child nodes format for node <array name="module" namespace="A::::B"><item name="q" value="3"/> <type>U64</type> <size>－1</size> <format>%zu</format> <default/> <format>%zu</format></array>

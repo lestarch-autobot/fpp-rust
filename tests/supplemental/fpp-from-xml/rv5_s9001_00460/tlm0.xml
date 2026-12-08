@@ -1,0 +1,3 @@
+<telemetry telemetry_base="1e3"><channel data_type="u8" low_orange="1" id="00" name="a-b" update="always" abbrev="A.B"><ignore/>
+<comment>&#x85;</comment>
+<enum name="x_1"><item name="&quot;q&quot;" value="1"/> <item name="1a"/> <item name="a" comment="@< y"/></enum></channel> <channel name="A.B" data_type="std::string" update="on_change" low_red="1u" low_red="1u"></channel></telemetry>

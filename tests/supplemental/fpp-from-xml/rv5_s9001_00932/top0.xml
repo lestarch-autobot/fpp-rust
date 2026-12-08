@@ -1,0 +1,2 @@
+<assembly base_id="99999999999999999999999"><import_component_type>x_1</import_component_type> <instance name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" base_id="010" kind=""/> <instance name="" namespace="é" type="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" base_id="0x10"/> <connection name="type"><target component="type" port="é" type="NATIVE_UINT_TYPE" num="99999999999999999999999"/></connection> <connection><source num="" component="&lt;" port="a"/>
+<target component="A" num="－1"/></connection></assembly>

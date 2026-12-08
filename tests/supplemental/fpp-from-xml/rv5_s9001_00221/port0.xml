@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface><args><comment/><arg name="&amp;" type="FwOpcodeType"><comment>@</comment></arg><arg name="&amp;" type="FwOpcodeType"><comment>@</comment></arg></args><return type="::A" comment=" a &#10; b "><enum name="true"></enum><comment>a	b</comment><enum name="true"></enum></return></interface>

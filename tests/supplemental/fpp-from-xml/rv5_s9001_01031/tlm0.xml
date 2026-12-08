@@ -1,0 +1,5 @@
+<telemetry><channel name="a::b" data_type="U16" update="on_change" high_red="false"><comment>&#x85;</comment></channel>
+<channel id="-1" name="&quot;q&quot;" size="0b1" update="always" format_string="{}" low_orange="A::B::C" high_orange="&amp;"><comment> a &#10; b </comment>
+<enum name="A.B"><item comment="&#x85;"/>
+<item name="&lt;" value="0xG" comment="\"/>
+<item name="x_1" comment=""/></enum></channel></telemetry>

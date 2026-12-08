@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: multiple child nodes comment for node <parameter id="٣" name="1a" data_type="bool" set_opcode="1e3" save_opcode="1.5"><comment> a 
+ b </comment>
+  <comment> a 
+ b </comment></parameter>

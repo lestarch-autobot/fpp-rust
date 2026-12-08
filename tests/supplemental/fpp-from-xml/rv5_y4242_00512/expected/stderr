@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/a.xml
+error: missing attribute name for node <enum ame="E" namespace="A::B"><comment>c</comment><item name="a" value="1" comment="x"/><item name="b" value="2"/></enum>

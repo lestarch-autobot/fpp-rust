@@ -1,0 +1,5 @@
+<internal_interfaces><internal_interface full="assert" priority="0x10" name="F32"><![CDATA[<x>]]>
+  <args><arg type="::A">text</arg>
+  <arg name="a" type="ENUM" pass_by="pointer"><comment>&#10;</comment></arg></args></internal_interface> <internal_interface name="_" priority="－1" full="x"><args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" comment=" a &#10; b " type=""><enum name="type"></enum>
+<enum name="type"></enum></arg>
+<arg name="module" type="ENUM"/></args></internal_interface> <packet name="p" id="1" level="1"/></internal_interfaces>

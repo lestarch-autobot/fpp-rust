@@ -1,0 +1,1 @@
+<interface name="true" namespace="::"><args><arg name="a b" type="A::B"><comment>&quot;</comment><comment>&quot;</comment></arg><connection name="c"/></args><bogus/></interface>

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ports><port name="é" data_type="bool" max_number="0X1f" priority="1 "></port> <port name="state" data_type="Fw::String" role="TimeGet" num=".5"><comment>&#x85;</comment>
+  <comment>&#x85;</comment></port></ports>

@@ -1,0 +1,1 @@
+<interface name="port" namespace="a b"><return type="A::B"><connection name="c"/></return></interface>

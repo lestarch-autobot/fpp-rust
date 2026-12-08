@@ -344,7 +344,7 @@ Notes on the numbers:
   Differential check (`scripts/ci-differential.sh`): `actionlint` with
   `shellcheck` and `pyflakes` on the scripts of the steps.
 - File names outside the character set of the locale
-  (`fpp_layout_writer/src/java_files.rs`, `PathCharset`). The Java runtime
+  (`fpp_core/src/native_path.rs`, `os_path` and `native_name`). The Java runtime
   names files in the character set of `LC_ALL`, `LC_CTYPE` or `LANG` (on
   Linux; UTF-8 on macOS): `fpp-to-layout` leaves a stale file whose name
   that character set cannot read in the layout directory, as the
@@ -819,53 +819,70 @@ All 25 reference tests pass. The 928 distinct XML files of nasa/fprime at the
 tags NASA-v1.00, NASA-v1.3, NASA-v1.5.3, v2.1.0, v3.0.0 and v3.4.3 translate
 byte-identically (`scripts/differential-corpus.py --xml <dir>`).
 
-Of the 14409 supplemental tests of the tool (expected output from the Scala
+Of the 15610 supplemental tests of the tool (expected output from the Scala
 tool; the 1327 `rev_*`, the 2102 `rv2_*`, the 1948 `rv3_*` and the 8202
 `rv4_*` tests are the inputs of the four external adversarial reviews, the
-172 `x11_*` tests exercise the scanner of XML 1.1), 418 differ only in the
+172 `x11_*` tests exercise the scanner of XML 1.1), 422 differ only in the
 frames of a JVM stack trace, none is a known failure, and one difference
 is not a test:
 
-- The locale (all tools; `fpp/src/native_encoding.rs`). The Java runtime
-  decodes the arguments, encodes file names and writes the standard streams
-  in the character set of the locale. Where that is US-ASCII (the locale
-  `C` or `POSIX`: no locale set, or one that is not installed), the tools
-  do as the reference does on Linux: a byte above 0x7F of an argument is
-  U+FFFD, a file argument or a file of `--imports` with such a character is
-  an error of the option parser (`Error: Argument file ... failed when
-  given '??.xml'. Malformed input or input contains unmappable characters:
-  ??.xml`), and every character outside US-ASCII is `?` on standard output
-  and standard error (5 tests with `LC_ALL=C`: `rv4_cli_non_ascii_name_c_locale`
-  and `c_locale_*`; compared live with the runtime on 10 command lines of 5
-  tools in 11 settings of `LC_ALL`, `LC_CTYPE` and `LANG`, no difference).
-  The locale is asked for (`locale charmap`) only when an argument or the
-  output has a byte above 0x7F. The conformance scripts run the tools in a
+- The locale (all tools; `fpp/src/native_encoding.rs`,
+  `fpp_core/src/native_path.rs`). The Java runtime decodes the arguments,
+  encodes and decodes file names and writes the standard streams in the
+  character set of the locale, and the tools do the same, as the runtime
+  does on Linux:
+  - US-ASCII (the locale `C` or `POSIX`: no locale set, or one that is not
+    installed): a byte above 0x7F of an argument is U+FFFD, and every
+    character outside US-ASCII is `?` on standard output and standard
+    error;
+  - any other character set that the runtime knows for a codeset of the C
+    library (ISO-8859-1, EUC-JP, ...; 46 are compared with the runtime
+    character by character by `scripts/check-native-encodings.sh`):
+    arguments and the names of a directory listing are decoded from it,
+    output is encoded in it (`?` for a character that it lacks), and file
+    names are encoded in it;
+  - a name that the character set cannot encode: a file argument or a
+    file of `--imports` is an error of the option parser (`Error: Argument
+    file ... failed when given '??.xml'. Malformed input or input contains
+    unmappable characters: ??.xml`); where the reference makes a
+    `java.nio.file.Path` of the name later (`-d`, `-p`, the paths of a
+    location specifier or an include, the generated files) it ends with
+    `Exception in thread "main" java.nio.file.InvalidPathException:
+    Malformed input or input contains unmappable characters: <name>` and
+    status 1, and so do the tools; where it uses `java.io.File` (the
+    directory that `fpp-to-layout` deletes) the name has `?`.
+  `scripts/differential-locales.py` (part `locales` of the Differential
+  check) makes locales of ISO-8859-1 and EUC-JP with `localedef` and
+  compares every tool with the reference on 29 command lines in them and
+  in `C`: 87 cases, no difference. 5 supplemental tests run with
+  `LC_ALL=C` (`rv4_cli_non_ascii_name_c_locale` and `c_locale_*`). The
+  locale is asked for (`locale charmap`; where that utility may not read
+  a locale of `LOCPATH` that the runtime finds, as on Ubuntu 26.04, whose
+  AppArmor profile `/etc/apparmor.d/locale` confines it to the locales of
+  the system, the file `LC_CTYPE` of the locale is read) only when an
+  argument or the output has a byte above 0x7F. The conformance scripts run the tools in a
   locale of UTF-8 unless a test sets another. Not reproduced:
-  - a locale whose character set is neither UTF-8 nor US-ASCII (ISO-8859-1,
-    EUC-JP, ...): handled as UTF-8; the reference transcodes;
-  - in a locale of US-ASCII, a name that is not ASCII in an option that
-    becomes a file name later (`-n`, `-u`, `-d`) or in a model (a location
-    specifier, an include): the reference dies with the stack trace of
-    `java.nio.file.InvalidPathException`, fpp-rust uses the name;
+  - a locale whose codeset the runtime does not know: both use UTF-8, by
+    the table `fpp/src/native_codesets.txt`, which records the runtime on
+    Linux with the GNU C library for the codesets that `localedef` makes;
+    a codeset outside the table is not verified;
   - macOS, where the runtime decodes arguments as UTF-8 in every locale
     (not verified here): fpp-rust does as on Linux.
-- The reference crashes with a JVM stack trace (418 tests, listed in
-  `conformance/jvm-stack-traces.txt`). By decision of the program the frames
+- The reference crashes with a JVM stack trace (422 tests, listed in
+  `conformance/jvm-stack-traces.txt`, which holds 640 tests of all tools
+  and 4 comment lines). By decision of the program the frames
   are not reproduced. The rule, which the harness checks for each of them
   (`matches_jvm_trace` in `scripts/supplemental.py`; a listed test that stops
   meeting it is a regression, and they are counted apart from the failures):
   the exit status (1), the standard output and the files written are
   identical, the expected standard error is the exception line followed by
-  frame lines (`\tat ...`) only, and ours is exactly the three lines of an
-  error with the message of the exception at an input file named in the
-  arguments; any other byte on either fails the test. The standard
-  error differs from its first line on: the reference prints
-  `Exception in thread "main" <message>` and 40 to 78 lines of frames of
-  the Scala classes and of the JVM; fpp-rust prints `fpp-from-xml`,
-  `file: <path>` and `error: <message>`. (The other tools print the first
-  line of the reference and nothing else; 60 tests of theirs are in the same
-  list under the same rule.) The 13 named here, and 405 `rv2_*`
-  tests, most of them generated documents with an empty channel name in a
+  frame lines (`\tat ...`) only, and ours is exactly that exception line
+  (`Exception in thread "main" <class and message>`) and nothing else; any
+  other byte on either fails the test. This is the one rule of every tool:
+  fpp-from-xml prints the line of the reference as the other tools do (60
+  tests of theirs are in the same list). The reference follows the line
+  with 40 to 78 lines of frames of the Scala classes and of the JVM. The 13 named here, 4 `rv5_*`
+  tests and 405 `rv2_*` tests, most of them generated documents with an empty channel name in a
   packet:
   - an empty qualified name (`""`, `"::"`, `"."`) as a type, a port type, an
     instance or a channel name: `internal error: node list should not be
@@ -929,8 +946,12 @@ generated.
 
 CI (job Differential) runs the buffer and charset differentials at seed 1
 and at a seed of the run (printed with the result), the charset-name sweep,
-and `scripts/bench-from-xml.py --max-ratio 1.0`: on the 50 MB document
-fpp-rust may need neither more time nor more memory than the reference.
+the generators of the fifth review (`scripts/differential-xml-generated.py`,
+652 documents for each seed), and `scripts/bench-from-xml.py --max-ratio
+0.75`: on the 50 MB document fpp-rust may need at most 0.75 of the time and
+of the peak memory of the reference on the JVM (measured: about 0.6 and
+0.55). Before them `scripts/test-differential-xml.sh` shows that each of
+these scripts fails on a defective tool.
 
 Matched behavior of the reference that looks wrong:
 
@@ -989,16 +1010,36 @@ reference on Linux. Of the second review: the 11 inputs above 300 kB, and
 the 8 `tgt_file_*` cases whose arguments are absolute paths, directories or
 a symbolic link loop; all match the reference on Linux.
 
+Inputs of the fifth review: its three generators are in
+`scripts/xml-generators` (syntax, semantics and character sets; seeded), and
+`scripts/differential-xml-generated.py` runs them against the reference in
+CI at seed 1 and at a seed of the run. Of the 9,000 and more documents that
+the reviewer generated, 1,165 are shipped as tests (`rv5_*`), chosen so that
+each distinct outcome of the reference (status, and the message with
+numbers and names removed) is kept, with up to two of each; the 19 cases of
+UCS-4 in unusual byte orders are `ucs4_*`. The rest repeat those outcomes
+and are reproduced by the generators.
+
 Review inputs of the third review not shipped as tests: the 7,022 `sem*`
 and `sv_*` documents (random mutations, 90 MB), on which the reviewer found
 no difference outside the stack traces.
 
-Large input (`scripts/bench-from-xml.py`): an enumeration of
-700,000 constants (54 MB) takes 3.2 s and 0.9 GB of memory; the reference on
-the JVM takes 6.5 s and 1.7 GB, and fpp-rust before the reader read in blocks
-and the syntax tree shared one location took 10.8 s and 1.8 GB (same
-machine, best of 3). The document is still held as a tree, then as FPP
-syntax, then as lines: about 1.3 kB per constant. The largest file of the
+Large input (`scripts/bench-from-xml.py --native DIR`): an enumeration of
+700,000 constants (54 MB), best of 5 runs on one machine, time and peak
+resident memory:
+
+| Tool | Time | Peak memory |
+| --- | --- | --- |
+| fpp-rust | 3.6 s | 918 MB |
+| reference on the JVM (JDK 25.0.4.1) | 6.1 s | 1684 MB |
+| reference as a native image (`55fe3cc`, GraalVM CE 25.0.5.1, `scripts/build-reference-native.sh`) | 11.7 s | 821 MB |
+
+fpp-rust needs 0.59 of the time and 0.55 of the peak memory of the JVM, and
+0.31 of the time but 1.12 of the peak memory of the native image: the
+document is still held as a tree, then as FPP syntax, then as lines, about
+1.3 kB per constant. That it holds more than the native image at the peak
+is open. Before the reader read in blocks and the syntax tree shared one
+location fpp-rust took 10.8 s and 1.8 GB. The largest file of the
 reference suite takes 7 ms, against 0.4 s for the reference.
 
 ### Components (unit C2)

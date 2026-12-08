@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/enum2.xml
+error: missing attribute name for node <enum default="0x"><comment>#</comment></enum>

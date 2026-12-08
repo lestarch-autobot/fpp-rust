@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<array name="a b" namespace="A::"><type>NATIVE_UINT_TYPE</type><size> 1</size><default><value>TRUE</value></default><enum name="1a"><item name="a" value="010"/></enum></array>

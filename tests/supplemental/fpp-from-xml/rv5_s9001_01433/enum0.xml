@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="a" namespace="A::B" default="A::B::C"><item name="&lt;" value="0x"/></enum>

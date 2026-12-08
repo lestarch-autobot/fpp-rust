@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel id=" 1" name="x_1" data_type="A.B" size="0b1"></channel>
+<channel id="1_0" name="&amp;" data_type="A::B" format_string="%d" high_orange="}"><enum name="a b"><item name="&amp;" queued="T()"/> <item name="state" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/> <item name="type"/></enum></channel>
+<channel id="1_0" name="a::b" data_type="::A" size="0b1" low_red="TRUE" low_yellow="false"><comment>é</comment></channel></telemetry>

@@ -1,0 +1,3 @@
+<events><event id="0x" name="A" severity="COMMAND" format_string="%p"><args></args></event> <event name="A" format_string="%.3g" id="08" severity="X"><args><arg name="&lt;" type=""></arg>
+  <arg name="A" size="1_0" type="NATIVE_INT_TYPE"><comment>#</comment></arg>
+  <arg name="1a" type="std::string" size="99999999999999999999999"><comment>a&#10;</comment></arg></args></event> <event id="0x" name="A" severity="COMMAND" format_string="%p"><args></args></event></events>

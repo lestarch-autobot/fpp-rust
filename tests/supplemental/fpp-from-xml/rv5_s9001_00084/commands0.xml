@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands opcode_base="－1"><command kind="sync" opcode="٣" mnemonic="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><args><arg name="" size="-0x10"><enum name="port"><item name="a-b" value="-0x10" xmlns="&quot;"/><item name="_"/><item name="port" value="010"/></enum><comment>@ x</comment></arg> <arg name="_" type="A::B" size="00"/></args></command>
+<command opcode="00" mnemonic="state" priority="08" full="block" kind="async_input"></command></commands>

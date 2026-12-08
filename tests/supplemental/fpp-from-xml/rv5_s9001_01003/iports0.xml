@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<internal_interfaces><internal_interface name="module" priority="0x"><return type="U32"/>
+  <args><arg name="" type="F64" NAME="%"><default/><comment>@< y</comment><comment>@< y</comment></arg><packet name="p" id="1" level="1"/><arg size="0x" name="true" pass_by="reference" type="I16"><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></enum></arg><arg type="::A" name="&amp;" size="0X1f"><comment>@< y</comment></arg></args></internal_interface>
+  <internal_interface name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" full="block"><args><arg comment="c" type="NATIVE_INT_TYPE"/> <arg name="module" type="bool" pass_by="reference"><comment>&quot;</comment><return type="U32"/></arg></args></internal_interface></internal_interfaces>

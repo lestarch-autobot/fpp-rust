@@ -1,0 +1,4 @@
+<parameters><parameter set_opcode="08" data_type="Fw::String" name="&quot;q&quot;" size="0b1" id="1.5" save_opcode="－1"><enum name="F32"><item name="&quot;q&quot;"/></enum></parameter>
+<parameter id=" 1" set_opcode="1" save_opcode="1_0"></parameter>
+<parameter id="0x10" name="A.B" data_type="ENUM" default="1u" save_opcode="1.5"></parameter>
+<enum name="X"><item name="a"/></enum></parameters>

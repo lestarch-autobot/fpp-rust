@@ -1,0 +1,4 @@
+<interface name="module"><comment>a&#13;&#10;b</comment>
+<args/>
+<args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="I32" size="1" size="1"/></args>
+<return type="Fw::String" pass_by="reference"/></interface>

@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: multiple child nodes format for node <array name="a b"><comment></comment><format>%lld</format><type>A.B</type><size>0X1f</size><format>%lld</format><default><value>&quot;</value>
+  <value>1L</value></default></array>

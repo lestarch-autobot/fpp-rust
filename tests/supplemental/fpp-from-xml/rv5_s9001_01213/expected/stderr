@@ -1,0 +1,18 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="a" namespace=""><comment>
+</comment><ports><events/>
+  <port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="Fw::String" kind="input" full=""/>
+  <port full="Drop" data_type="F32[3]" name="a b" role="LogTextEvent"/>
+  <port role="ParamGet" max_number="+1" kind="async" data_type="I16" name="x_1"/></ports><events/><ports><events/>
+  <port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="Fw::String" kind="input" full=""/>
+  <port full="Drop" data_type="F32[3]" name="a b" role="LogTextEvent"/>
+  <port role="ParamGet" max_number="+1" kind="async" data_type="I16" name="x_1"/></ports><telemetry><channel name="é" data_type="NATIVE_UINT_TYPE" format_string="%i"><enum name="é"/></channel></telemetry><parameters/><internal_interfaces pass_by="a"><commands/>
+<internal_interface name="a-b" priority="٣"><args><arg><comment>a
+
+b</comment></arg></args></internal_interface>
+<internal_interface name="&quot;q&quot;" priority="0b1" full="x"><args/></internal_interface>
+<internal_interface name="1a"><comment>a
+</comment>
+<args><arg name="a" type="I64" comment="a b" pass_by="reference"/>
+<arg name="A.B" type="Serial" size="-1"/></args></internal_interface></internal_interfaces></component>

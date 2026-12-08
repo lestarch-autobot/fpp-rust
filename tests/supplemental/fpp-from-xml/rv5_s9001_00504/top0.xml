@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="a::b" namespace="A::::B" base_id="99999999999999999999999"><import_component_type>x_1</import_component_type>
+  <instance name="1a" namespace="N" type="true" base_id="0xG" kind="sync_input"/>
+  <comment/>
+  <connection name="a::b"><source component="é" type="Fw::String" num="－1"/>
+  <target num="" type="A.B" port="state"/></connection>
+  <connection><source component="port" port="A" num="1"/><target num="0x10" type="Fw::String" port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></connection></assembly>

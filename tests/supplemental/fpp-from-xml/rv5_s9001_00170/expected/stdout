@@ -1,0 +1,19 @@
+passive component A {
+
+  @ a
+  internal port 1a
+
+  @ #
+  internal port $module(
+                         $state: .A @< c
+                         &quot;q&quot;: F32[3]
+                         &quot;q&quot;: F32[3]
+                       ) \
+    priority -0x10
+
+  @ a
+  internal port &lt; \
+    priority 010 \
+    drop
+
+}

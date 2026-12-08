@@ -1,0 +1,9 @@
+enum   {
+  1a = 1 @< a b
+}
+
+@ 
+struct é {
+  $constant: [1_0] A
+  _: U32 @< ab
+}

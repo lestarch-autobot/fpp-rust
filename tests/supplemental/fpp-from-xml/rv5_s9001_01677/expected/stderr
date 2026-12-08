@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child format for node <array name="constant" namespace="é"><type> U32</type>
+  <size>0x</size>
+  <default><value>%</value>
+  <value>%</value>
+  <value>1,2</value></default></array>

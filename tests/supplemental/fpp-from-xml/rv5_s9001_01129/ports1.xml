@@ -1,0 +1,3 @@
+<ports><bogus/>
+  <port name="a" data_type="Serial" kind=""><comment>a&#10;&#10;b</comment><comment>a&#10;&#10;b</comment></port>
+  <port data_type="string" kind="Sync_Input" max_number="-1" min_number="1_0" priority="0x10" full="assert" role="bogus"></port></ports>

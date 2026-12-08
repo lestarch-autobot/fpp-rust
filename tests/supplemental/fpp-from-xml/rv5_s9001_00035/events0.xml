@@ -1,0 +1,3 @@
+<events><event id="08" name="a b" severity="DIAGNOSTIC" format_string="%llu"><comment>  c  </comment></event> <event name="a" id="010" throttle="1 " format_string="%s" severity="X"><comment>a&#xD;b</comment> <args><arg name="module" type="u8" size="00" pass_by="pointer"/>
+<arg name="&amp;" type="U64" pass_by="pointer"><enum name="state"><item name="module" value="99999999999999999999999"/>
+  <item name="module" value="99999999999999999999999"/></enum> <comment><b>x</b>y</comment></arg></args></event></events>

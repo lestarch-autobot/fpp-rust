@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child size for node <array name="state"><type size="－1">string</type> <format>%#x</format> <default><value>false</value>
+  <value>&amp;</value>
+  <value>	</value></default></array>

@@ -1,0 +1,5 @@
+<commands><command opcode="1 " mnemonic="module"><comment> a &#10; b </comment></command>
+  <command kind="guarded" opcode="00" mnemonic="A.B"><commands/></command>
+  <command kind="" mnemonic="&amp;" priority="0xG"><args><arg name="a::b" type="A.B" comment="&#x85;"><return type="U32"/>
+  <comment>a b</comment></arg>
+<arg name="&lt;" type="F32[3]" pass_by="Value" kind="{"></arg></args></command></commands>

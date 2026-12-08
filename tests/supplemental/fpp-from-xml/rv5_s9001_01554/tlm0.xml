@@ -1,0 +1,1 @@
+<telemetry telemetry_base="1e3"><channel id="1_0" data_type="F64" size="" format_string="%s" low_yellow="&#9;"></channel> <channel id="" data_type="A::B::C" format_string="%ld" low_yellow="::"></channel></telemetry>

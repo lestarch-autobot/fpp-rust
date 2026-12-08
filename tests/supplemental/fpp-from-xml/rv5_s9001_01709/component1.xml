@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a b" kind="passive"><import_port_type>type</import_port_type>
+  <commands></commands>
+  <ports><port name="&amp;" kind="guarded_input"></port>
+  <port name="a b" data_type="Cmd" kind="model" full="assert" role="Cmd" opcode="0b11"></port>
+  <port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" kind="guarded" max_number="0X1f" full="assert" role="LogEvent"></port></ports>
+  <events event_base="0x10"></events>
+  <comment>a&#10;&#10;b</comment>
+  <internal_interfaces><internal_interface name="a" full="drop"></internal_interface> <internal_interface name="a" full="drop"></internal_interface></internal_interfaces>
+  <telemetry telemetry_base="x"></telemetry>
+  <parameters opcode_base="0b1"></parameters>
+  <ports><port name="&amp;" kind="guarded_input"></port>
+  <port name="a b" data_type="Cmd" kind="model" full="assert" role="Cmd" opcode="0b11"></port>
+  <port name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" kind="guarded" max_number="0X1f" full="assert" role="LogEvent"></port></ports></component>

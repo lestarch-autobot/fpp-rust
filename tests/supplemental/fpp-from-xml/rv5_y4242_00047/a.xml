@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-7"?>
+<!DOCTYPE enum [<!ELEMENT enum (item*)>]>
+<enum name="E" namespace="A::B"><comment>c</comment><item name="a" value="1" comment="x"/><item name="b" value="2"/></enum>x

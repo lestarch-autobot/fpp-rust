@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <command mnemonic="state" priority="x"><comment>@</comment></command>

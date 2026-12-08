@@ -1,0 +1,5 @@
+<assembly name="1a" namespace="::"><import_component_type>&lt;</import_component_type>
+  <instance type="x_1" base_id=" 1" kind="sync"/>
+  <connection name="module"><source port="x_1" num="-0x10"/> <target component="é" port="A" type="U32" num="0"/></connection>
+  <connection><source port="module" base_id_window="&quot;"/>
+  <target component="a" type="A::B::C" num="1.5"/></connection></assembly>

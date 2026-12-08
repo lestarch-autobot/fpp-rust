@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters parameter_base="0b1"><parameter id="+1" name="x_1" data_type="int" default="T()" save_opcode="00"><enum name="A"><item name="true"/>
+<item name="&lt;" value="٣" comment="/*"/>
+<item name="module" value="0b1" comment="a&#10;&#10;b"/></enum></parameter></parameters>

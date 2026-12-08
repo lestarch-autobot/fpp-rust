@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="F32" namespace="A::B::C" kind="passive"><commands opcode_base="0" xmlns:a="state"><command opcode="1_0" mnemonic="port" full="x"><args></args></command>
+  <command opcode="-0x10" priority="" mnemonic="a" kind=""></command>
+  <command kind="output" mnemonic="true"><args><arg name="a b" type="I64" size="1.5" comment="a	b"><comment>a&#13;&#10;b</comment></arg>
+<arg name="a-b" type="int" comment=" a &#10; b "><comment>a&#xD;b</comment></arg>
+<arg type="string" name="a::b"></arg></args></command></commands>
+<telemetry></telemetry>
+<telemetry></telemetry></component>

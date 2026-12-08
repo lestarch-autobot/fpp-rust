@@ -1,0 +1,9 @@
+<parameters><a:b xmlns:a="u"/>
+<parameter data_type="string" set_opcode="-0x10" save_opcode="1_0"><comment></comment>
+<enum name="A"><item name="a" comment="@ x"/>
+<item name="a" comment="@ x"/>
+<item/></enum></parameter>
+<parameter data_type="string" set_opcode="-0x10" save_opcode="1_0"><comment></comment>
+<enum name="A"><item name="a" comment="@ x"/>
+<item name="a" comment="@ x"/>
+<item/></enum></parameter></parameters>

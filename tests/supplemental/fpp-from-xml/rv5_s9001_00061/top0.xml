@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" namespace="N"><comment>@ x</comment><import_component_type>module</import_component_type><instance name="a-b" namespace="A::B" type="type" base_id="x"/><connection><source component="type" port="true" type="U16" num="08"/> <target type="char" num="－1" port="&lt;" component="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></connection></assembly>

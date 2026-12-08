@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a-b"><import_port_type>&amp;</import_port_type> <ports></ports> <parameters></parameters> <internal_interfaces><internal_interface full="block" name="_"><args><arg name="&lt;" type=" U32" pass_by="reference"><telemetry/></arg>
+  <arg name="&quot;q&quot;" type="type" comment="  c  "><enum name="module"></enum>
+  <enum name="module"></enum></arg></args></internal_interface></internal_interfaces></component>

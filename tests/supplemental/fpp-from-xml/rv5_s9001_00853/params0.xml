@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters><parameter id="0" name="1a" data_type="Fw::String" default="-0" save_opcode="1e3"><enum name="x_1"><item name="module" value="x"/>
+<item name="module" value="0x10" comment=""/></enum></parameter>
+<parameter id="-1" name="1a" data_type="F32" set_opcode="-1" save_opcode="0x"><comment></comment></parameter>
+<parameter id="1.5" name="a" data_type="A:B" default="-1"></parameter></parameters>

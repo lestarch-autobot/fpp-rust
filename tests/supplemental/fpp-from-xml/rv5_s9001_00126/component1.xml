@@ -1,0 +1,1 @@
+<component kind="active" name="true"><comment>&#10;a</comment> <import_port_type>A</import_port_type> <commands opcode_base="1_0"><parameters/></commands> <parameters><parameter id="99999999999999999999999" name="a-b" data_type="bool" set_opcode="+1"></parameter></parameters></component>

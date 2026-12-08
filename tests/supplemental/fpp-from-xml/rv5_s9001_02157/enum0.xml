@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="" namespace="N"><item name="constant" value="1.5"/>
+<item name="&quot;q&quot;" comment="a&#xD;b"/>
+<item name="type" value="0xG"/>
+<comment>late</comment></enum>

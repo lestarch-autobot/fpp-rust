@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets name="port" namespace="::A" size="+1"><ignore><channel name="1a"/> <channel name="é"/></ignore>
+<packet name="a b" id="0X1f" level="+1"><channel name="A.B"/></packet>
+<ignore><channel name="1a"/> <channel name="é"/></ignore></packets>

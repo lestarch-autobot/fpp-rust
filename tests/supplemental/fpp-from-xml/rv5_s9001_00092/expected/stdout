@@ -1,0 +1,2 @@
+array x_1 = [－1] U32 default [
+                             ] format "\\}}"

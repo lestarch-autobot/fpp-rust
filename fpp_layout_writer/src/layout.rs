@@ -3,14 +3,13 @@
 //! Ports `codegen/LayoutWriter/LayoutWriter.scala` and
 //! `LayoutWriterState.scala` of the Scala implementation.
 
-use crate::java_files::{self, JavaException, PathCharset};
+use crate::java_files::{self, JavaException};
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::{Connection, Topology};
 use fpp_ast::{DefTopology, ModuleMember, TransUnit};
 use fpp_codegen::{Line, line, write_lines};
 use fpp_scala::collections::collection_order;
 use fpp_scala::hash::string_hash;
-use std::path::Path;
 
 /// Why the layouts could not be written.
 #[derive(Debug, PartialEq, Eq)]
@@ -106,28 +105,24 @@ fn connection_graph_file_name(base_name: &str) -> String {
 /// and cannot be listed ends the reference with an exception.
 ///
 /// The reference does this through `java.io.File`, which names files in the
-/// character set of the Java runtime ([`PathCharset`]): a character of
+/// character set of the Java runtime (`fpp_core::os_path`): a character of
 /// `directory` that the set does not have is a question mark, and a file
-/// whose name the runtime cannot read stays, and the directory with it.
-fn delete_layout_directory(directory: &str) -> Result<(), LayoutError> {
-    let charset = |bytes: &[u8]| (!bytes.is_ascii()).then(PathCharset::of_environment);
-    let directory = match charset(directory.as_bytes()) {
-        Some(charset) => charset.file_path(directory),
-        None => directory.to_string(),
-    };
-    let directory = Path::new(&directory);
+/// whose name the runtime cannot read is to the runtime a file of another
+/// name, which does not exist: it stays, and the directory with it.
+fn delete_layout_directory(directory_name: &str) -> Result<(), LayoutError> {
+    let directory = &fpp_core::os_path(directory_name);
     if !directory.is_dir() {
         return Ok(());
     }
     let entries = std::fs::read_dir(directory).map_err(|_| java_files::list_files_is_null())?;
     for entry in entries.flatten() {
-        let name = entry.file_name();
-        let name = name.as_encoded_bytes();
-        let readable = charset(name).is_none_or(|charset| charset.reads(name));
-        if readable && entry.path().is_file() {
+        // `File.listFiles`: the name as the runtime reads it, in the directory
+        let name = fpp_core::native_name(&entry.file_name());
+        let file = fpp_core::os_path(format!("{directory_name}/{name}"));
+        if file.is_file() {
             // `File.delete` reports a failure by returning false, which
             // the reference ignores: the file stays
-            let _ = std::fs::remove_file(entry.path());
+            let _ = std::fs::remove_file(file);
         }
     }
     // Ignored like the result of `File.delete` in the reference: a directory
@@ -174,9 +169,12 @@ fn write_lines_to_file(
     file_name: &str,
     lines: &[Line],
 ) -> Result<(), LayoutError> {
-    java_files::create_directories(&java_files::checked_path_of(&[dir, directory_name])?)?;
+    let directory = java_files::path_of(&[dir, directory_name]);
+    // `Paths.get(dir, directoryName)` of the reference
+    fpp_core::require_native_path(&directory);
+    java_files::create_directories(&directory)?;
     let path = java_files::path_of(&[dir, directory_name, file_name]);
-    if let Ok(file) = std::fs::File::create(path) {
+    if let Ok(file) = std::fs::File::create(fpp_core::os_path(path)) {
         // The reference writes through a `PrintWriter`, which records an
         // error instead of throwing it, and never asks for it
         let _ = write_lines(&mut std::io::BufWriter::new(file), lines);

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="A.B" kind="queued"><commands><command kind="output" opcode="99999999999999999999999" mnemonic="a::b"><comment>a&#10;</comment></command>
+  <command kind="sync_input" opcode="x" mnemonic="&lt;"><comment>late</comment></command>
+  <command kind="model" mnemonic="a b"></command></commands><events><event id="0x" name="a" severity="fatal" format_string="%llx"><args></args></event>
+  <event id="0x" name="a" severity="fatal" format_string="%llx"><args></args></event>
+  <event name="a" severity="DIAGNOSTIC" format_string="%-d" mnemonic="-1"><comment>a&#10;&#10;b</comment>
+<args></args></event></events></component>

@@ -11,20 +11,13 @@ pub fn write_file(file: &File) -> Result<Vec<ModuleMember>> {
 }
 
 /// Translates a block of default values from XML to FPP.
-fn translate_defaults(
-    file: &File,
-    node: &Node,
-    tn: &TypeName,
-) -> Result<(Option<Expr>, Vec<String>)> {
+fn translate_defaults(node: &Node, tn: &TypeName) -> Result<(Option<Expr>, Vec<String>)> {
     let values: Vec<String> = node.children_named("value").map(Node::text).collect();
     // The reference translates the values from the last one to the first one
     // and stops at one that it cannot translate
     let mut elements = Some(Vec::new());
     for value in values.iter().rev() {
-        match (
-            fpp_builder::translate_value(file, value, tn)?,
-            &mut elements,
-        ) {
+        match (fpp_builder::translate_value(value, tn)?, &mut elements) {
             (Some(element), Some(elements)) => elements.push(element),
             _ => {
                 elements = None;
@@ -54,7 +47,7 @@ fn def_array(file: &File) -> Result<DefArray> {
     let elt_type = file.translate_type(&xml_elt_type.text(), xml_elt_type)?;
     let xml_default = file.get_single_child(&file.elem, "default")?;
     let xml_format = file.get_single_child(&file.elem, "format")?;
-    let (default, mut note) = translate_defaults(file, xml_default, &elt_type)?;
+    let (default, mut note) = translate_defaults(xml_default, &elt_type)?;
     let (format, note2) = fpp_builder::translate_format_opt(Some(&xml_format.text()));
     note.extend(note2);
     note.extend(comment);

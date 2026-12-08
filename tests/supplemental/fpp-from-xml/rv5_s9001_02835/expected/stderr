@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes comment for node <arg name="a b" type="A::B"><comment>&quot;</comment><comment>&quot;</comment></arg>

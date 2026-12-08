@@ -1,0 +1,2 @@
+<ports><port name="a::b" data_type="Fw::PrmGet" kind="async" role="ParamGet" update="TRUE"><format>%d</format></port>
+  <port name="constant" data_type="Fw::Time" kind="async" priority="1"><comment>@< y</comment></port></ports>

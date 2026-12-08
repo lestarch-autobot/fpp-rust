@@ -1,0 +1,8 @@
+<events><event name="&lt;" format_string="%s" severity="ACTIVITY_HI" id=" 1"><args><arg name="state" type="ENUM" type="ENUM" pass_by=""></arg>
+<arg name=" " type="NATIVE_UINT_TYPE" pass_by=""></arg></args></event>
+  <event id="٣" name="1a" severity="ACTIVITY_HI"><args><arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="std::string" comment=""><comment>@</comment></arg><arg name=" " type="I32"></arg><arg name="&quot;q&quot;" name="&quot;q&quot;" type="U32"><return type="U32"/>
+<comment>a&#xD;b</comment></arg><arg name="&quot;q&quot;" name="&quot;q&quot;" type="U32"><return type="U32"/>
+<comment>a&#xD;b</comment></arg></args></event>
+  <event id="-0x10" name="A" format_string="%lx"><args><arg size=" 1" comment="\" name="A" type="U32"></arg> <arg name="type" type="Fw::String" size="x"><enum name="true"><item/> <item name="F32"/> <item/> <item name="true" value="+1"/></enum></arg></args>
+  <commands/>
+  <args><arg size=" 1" comment="\" name="A" type="U32"></arg> <arg name="type" type="Fw::String" size="x"><enum name="true"><item/> <item name="F32"/> <item/> <item name="true" value="+1"/></enum></arg></args></event></events>

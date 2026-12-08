@@ -1,0 +1,4 @@
+﻿ <component name="C" kind="active" namespace="M">
+<ports><port name="p" data_type="Fw::Cmd" kind="input" max_number="2"/></ports>
+<events><event id="1" name=<é/>"e" severity="FAT<!--AL" format_string="x %d"><args><arg name="a" type="U32"/></args></event></events>
+</componen<!-- a --->t>&amp;

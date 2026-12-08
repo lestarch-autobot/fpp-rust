@@ -1,0 +1,11 @@
+module  {
+
+  module A {
+
+    @ FPP from XML: could not translate array value [ -0, 1.0f, false ]
+    @ FPP from XML: could not translate format string "%.3"
+    array   = [00] A
+
+  }
+
+}

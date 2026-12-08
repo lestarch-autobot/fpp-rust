@@ -1,0 +1,5 @@
+<internal_interfaces><internal_interface name="&lt;" priority="1 "><comment>&#10;</comment></internal_interface>
+<internal_interface priority="00"><args><arg name="state" type="FwOpcodeType"><enum name=""><type>U8</type></enum></arg></args></internal_interface>
+<internal_interface name="x_1" modeler="true"><comment>\</comment>
+<ports/>
+<args><arg type="F64" pass_by="" xmlns="_"><comment></comment></arg></args></internal_interface></internal_interfaces>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="module" namespace="N" base_id="1_0"><import_component_type>F32</import_component_type> <connection name="constant"><source component="_" port="state" type="I64"/> <target component="&quot;q&quot;" port="state" type="string" num="08"/></connection> <internal_interfaces/></assembly>

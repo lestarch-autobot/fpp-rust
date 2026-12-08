@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing attribute name for node <array><type size="1">A::B</type>
+<size>0x</size>
+<format>{}</format>
+<default><value>\</value></default>
+<type size="1">A::B</type></array>

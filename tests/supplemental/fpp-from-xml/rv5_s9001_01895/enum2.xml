@@ -1,0 +1,4 @@
+<enum name="x_1" default="}"><comment>/*</comment>
+<item comment="\" name="x_1" value="08"/>
+<item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value=" 1"/>
+<item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="0" kind="1u"/></enum>

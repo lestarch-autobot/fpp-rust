@@ -1,0 +1,3 @@
+<commands value="-1.5e3"><command kind="model" opcode="99999999999999999999999" mnemonic="&amp;"><comment>&quot;</comment>
+  <args><arg name="a::b" comment="&#x85;"></arg></args></command>
+  <command kind="guarded_input" opcode="08" mnemonic="x_1" full="drop"></command></commands>

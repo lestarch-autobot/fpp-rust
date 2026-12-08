@@ -1,0 +1,4 @@
+<commands><command kind="Sync_Input" opcode="1" mnemonic="_" priority="0"><comment>&quot;</comment>
+<args></args></command>
+  <command opcode="1e3" mnemonic="state" priority="99999999999999999999999"><args></args></command>
+  <command kind="sync_input" opcode="0X1f" mnemonic="a"><comment>a&#13;&#10;b</comment><telemetry/><args><arg type="type" pass_by="pointer"/></args></command></commands>

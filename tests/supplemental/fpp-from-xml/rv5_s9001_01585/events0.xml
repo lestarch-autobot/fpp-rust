@@ -1,0 +1,2 @@
+<events><event id="-1" name="&lt;" severity="COMMAND" format_string="%08x"><comment>#</comment> <args><arg type="string" size="－1"/></args></event>
+  <event id="99999999999999999999999" name="a b" format_string="%lu"><args><arg name="&amp;" type="I8"><enum name="&lt;"><item name="é" value="00"/></enum></arg></args></event></events>

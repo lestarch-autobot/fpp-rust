@@ -1,0 +1,4 @@
+<interface name="" namespace="A::"><args><arg pass_by="reference" type="std::string" name="constant"><enum name="_"><item value="08"/></enum></arg> <arg name="type" format_string="&amp;"><comment>&#10;</comment></arg></args>
+  <return type="U32 " pass_by="reference"><enum name="&lt;"><item name="A" comment=""/>
+  <item name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" value="1_0"/></enum>
+  <comment>&#10;</comment></return></interface>

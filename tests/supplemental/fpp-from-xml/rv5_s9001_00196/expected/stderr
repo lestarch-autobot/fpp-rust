@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute format_string for node <event name="port" severity="ACTIVITY_LO" throttle="0"/>

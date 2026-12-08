@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: multiple child nodes args for node <internal_interface name="constant"><!-- c --> <args><arg type="Fw::String" size="-1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><comment>a
+b</comment></arg> <arg name="a b" type=" U32"><enum name="constant"/></arg> <arg name="a b" type=" U32"><enum name="constant"/></arg></args> <args><arg type="Fw::String" size="-1" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><comment>a
+b</comment></arg> <arg name="a b" type=" U32"><enum name="constant"/></arg> <arg name="a b" type=" U32"><enum name="constant"/></arg></args></internal_interface>

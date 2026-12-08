@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name=" " kind="Active"><commands><command priority="1 " mnemonic="a::b" kind="" xmlns:a="-0"><comment>a b</comment></command>
+<command kind="guarded" opcode="1e3" mnemonic="&lt;" priority="٣"></command>
+<command kind="guarded" opcode="+1" mnemonic="A.B"><comment>&#10;</comment></command></commands><events></events><parameters><parameter default="" name="true" data_type=" U32" id="-0x10" size="1 "></parameter><parameter size="1 " set_opcode="08" save_opcode="08" id="-1" name="&quot;q&quot;" data_type="A:B"></parameter></parameters><internal_interfaces mnemonic="type"><internal_interface name="a-b"></internal_interface> <internal_interface name="&quot;q&quot;"></internal_interface></internal_interfaces></component>

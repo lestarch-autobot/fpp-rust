@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="Big5"?><interface name="P"><comment>
+  multi
+  line
+</comment><args><arg name="a" type="U8" pass_by="reference"><comment>ac</comment></arg></args><return type="bool"/></interface><?pi?>

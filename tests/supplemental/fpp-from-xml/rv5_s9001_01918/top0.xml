@@ -1,0 +1,1 @@
+<assembly name="constant" namespace="::A" base_id="1_0"><comment>c</comment><instance namespace="A::B::C" type="true" base_id="1e3" kind="model"/><connection><source component="&quot;q&quot;" port="port" num="1"/><target component="a.b" port="type" type="::A" num="0x10"/></connection></assembly>

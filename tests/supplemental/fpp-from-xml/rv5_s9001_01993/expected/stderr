@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top2.xml
+error: missing attribute name for node <assembly format_string="state"><import_component_type>&lt;</import_component_type></assembly>

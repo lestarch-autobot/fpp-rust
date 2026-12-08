@@ -1,0 +1,2 @@
+<assembly name="_"><connection><source component="a b" type="A.B" num=" 1"/>
+<target port="A.B" type="I16" num="0"/></connection></assembly>

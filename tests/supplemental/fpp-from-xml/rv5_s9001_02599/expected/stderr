@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing child enum for node <arg name="1a" type="ENUM" size="00" pass_by="value"><comment>
+</comment></arg>

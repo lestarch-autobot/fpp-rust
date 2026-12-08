@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters><parameter id="٣" name="A" data_type="T" set_opcode="1e3" save_opcode="x"><comment>&#10;</comment>
+<enum name="&amp;"><item/>
+<item name="_"/>
+<enum name="X"><item name="a"/></enum></enum>
+<enum name="&amp;"><item/>
+<item name="_"/>
+<enum name="X"><item name="a"/></enum></enum></parameter> <parameter id="-0x10" name="" data_type="" size="1e3"><comment>&#10;</comment></parameter> <parameter id="-0x10" name="" data_type="" size="1e3"><comment>&#10;</comment></parameter></parameters>

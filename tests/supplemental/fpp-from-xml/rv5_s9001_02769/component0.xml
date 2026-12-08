@@ -1,0 +1,7 @@
+<component name="constant" namespace="a b" modeler="x"><comment>&#10;</comment>
+<import_port_type>true</import_port_type>
+<import_port_type>&quot;q&quot;</import_port_type>
+<import_port_type>true</import_port_type>
+<ports><port name="é" data_type="u8" kind="sync_input"></port></ports>
+<commands></commands>
+<parameters></parameters></component>

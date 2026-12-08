@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command kind="model" opcode="0x" mnemonic="_"><args><arg name="_" name="_" type="F32[3]" comment="/*"><enum name="1a"><item value="0X1f" comment="@ x"/>
+<bogus/></enum>
+  <comment>@</comment></arg><arg name=" " type="U32 " size="00"/></args></command><command kind="output" opcode="－1" mnemonic="&quot;q&quot;"><args><arg name="_" type="I16" type="I16"><enum name="1a"><item name="&amp;" comment="#"/></enum></arg>
+<arg name="a-b" type="FwOpcodeType"><enum name="é"><members/>
+  <item name="1a"/>
+  <item name="é"/></enum><comment>a&#10;b</comment></arg></args><parameters/><comment>a	b</comment></command><command kind="" opcode="－1" mnemonic="_" full="assert"></command></commands>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event id="1 " name="state" severity="FATAL" format_string="%.3d"><args><arg name="é" type="u8" size="08" comment="  c  " pass_by=""/></args></event></events>

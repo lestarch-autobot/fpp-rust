@@ -1,0 +1,3 @@
+<interface name="a"><args></args>
+  <comment><b>x</b>y</comment>
+  <return type="F64"><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></enum><ignore/></return></interface>

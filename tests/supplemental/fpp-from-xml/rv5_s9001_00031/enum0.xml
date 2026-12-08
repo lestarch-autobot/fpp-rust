@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><comment>a b</comment>
+<item name="module" name="module" value="010"/>
+<item name="a b"/>
+<item name="a-b" comment="a&#10;b" value="1.5"/></enum>

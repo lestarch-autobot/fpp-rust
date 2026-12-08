@@ -1,0 +1,8 @@
+
+@ \
+internal port $module \
+  assert
+
+@ \
+internal port $module \
+  assert

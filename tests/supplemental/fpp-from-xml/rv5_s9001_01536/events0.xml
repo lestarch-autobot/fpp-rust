@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events event_base="08"><event id="٣" name="a" severity="DIAGNOSTIC" format_string="%.3d" component="-"><comment>a&#10;</comment><args></args></event>
+  <event id="0xG" name="&quot;q&quot;" severity="DIAGNOSTIC" format_string="%o" throttle="08"><args><arg name="&quot;q&quot;" type="F32[3]" comment=""><enum><item name="_"/> <item name="constant" value="x"/></enum></arg></args></event>
+  <event id="1.5" format_string="%x" throttle="0xG"><args></args></event></events>

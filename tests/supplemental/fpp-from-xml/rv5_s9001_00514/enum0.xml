@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="&amp;"><comment>&#10;</comment><item name="a" value="+1"/><item name="&quot;q&quot;" value="+1" comment="@ x"/><item name="a" value="1e3" comment=" a &#10; b "/></enum>

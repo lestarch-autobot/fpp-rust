@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name=" "><members><member name="a b" type="I16"><enum name="type"><item name="&quot;q&quot;" value="-0x10" comment="a&#13;&#10;b"/> <item name="a::b" value="0b1"/> <item name="&quot;q&quot;" value="-0x10" comment="a&#13;&#10;b"/></enum></member>
+<member name="a::b" type="F32" size="-1" comment="a&#10;" default="A B"><comment></comment></member>
+<member name="module" type=" U32" format="%.3e"></member></members></serializable>

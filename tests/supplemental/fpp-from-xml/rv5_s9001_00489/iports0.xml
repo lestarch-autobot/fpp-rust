@@ -1,0 +1,4 @@
+<internal_interfaces><internal_interface><args><arg name="a::b" type="NATIVE_INT_TYPE" comment="#"></arg>
+<arg pass_by="" type="F64" name="constant" default="1_000"></arg></args></internal_interface>
+<internal_interface name="a b"></internal_interface>
+<internal_interface name="constant"><args><ports/></args></internal_interface></internal_interfaces>

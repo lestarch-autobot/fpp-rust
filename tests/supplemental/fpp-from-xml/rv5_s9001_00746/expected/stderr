@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: invalid attribute pass_by in node <arg name="&amp;" type="bool" comment="a
+" pass_by="Value" parameter_id_base="1a"><enum name="é"/></arg>

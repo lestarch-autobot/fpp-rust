@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: invalid attribute pass_by in node <arg name="_" type="std::string" pass_by=""/>

@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/commands0.xml
+error: missing attribute kind for node <command opcode="1 " mnemonic="module"><comment> a 
+ b </comment></command>

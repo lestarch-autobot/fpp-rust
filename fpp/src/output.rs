@@ -5,7 +5,7 @@
 //! The text is encoded as the JVM encodes it for the locale
 //! ([`crate::native_encoding`]).
 
-use crate::native_encoding::encode;
+use crate::native_encoding::Encoder;
 use std::io::Write;
 
 /// Write `text` to standard output.
@@ -19,21 +19,21 @@ pub fn write_stderr(text: &str) {
 }
 
 fn write_ignoring_errors(mut stream: impl Write, text: &str) {
-    let _ = stream.write_all(&encode(text.as_bytes()));
+    let _ = stream.write_all(&Encoder::default().encode(text.as_bytes()));
     let _ = stream.flush();
 }
 
 /// Standard output, for UTF-8 text that is written in blocks.
 pub fn stdout() -> impl Write {
-    Encoded(std::io::stdout().lock())
+    Encoded(std::io::stdout().lock(), Encoder::default())
 }
 
 /// A stream that encodes the UTF-8 text written to it for the locale.
-struct Encoded<W: Write>(W);
+struct Encoded<W: Write>(W, Encoder);
 
 impl<W: Write> Write for Encoded<W> {
     fn write(&mut self, text: &[u8]) -> std::io::Result<usize> {
-        self.0.write_all(&encode(text))?;
+        self.0.write_all(&self.1.encode(text))?;
         Ok(text.len())
     }
 

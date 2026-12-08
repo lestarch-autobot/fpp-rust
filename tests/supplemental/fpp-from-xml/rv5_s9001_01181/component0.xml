@@ -1,0 +1,6 @@
+<component name="a-b" namespace="A::::B" kind="active"><import_port_type>_</import_port_type>
+<events><bogus/>
+  <event id="0xG" name="&amp;" severity="ACTIVITY_LO" format_string="%5d"><args></args></event></events>
+<parameters><parameter id="-0x10" data_type="A::" default="0X1F" set_opcode="010" save_opcode=""></parameter><parameter id="1.5" name="module" data_type="F32[3]" default="0b11" set_opcode="1e3"><comment>a&#xD;b</comment></parameter><parameter id="1_0" name="type" data_type="bool" default="&amp;" set_opcode="08" save_opcode="-0x10"><comment>&#10;</comment>
+  <enum name="1a" opcode="-0"></enum></parameter></parameters>
+<internal_interfaces><internal_interface name="&amp;" priority="0" full=""><args><arg name="a-b"><comment>&#x85;</comment></arg></args></internal_interface></internal_interfaces></component>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly><instance namespace="" type="&lt;"/>
+<connection name="&amp;"><source port="a-b" component="A.B" num="+1"/> <target component="_" port="_" num="+1"/></connection>
+<connection><source component="a.b" port="&lt;" type="Serial" num=""/> <target component="_" port="state" type="é" num="010"/></connection></assembly>

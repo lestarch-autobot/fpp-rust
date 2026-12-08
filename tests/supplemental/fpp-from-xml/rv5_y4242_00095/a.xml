@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UCS-2"?>
+<!DOCTYPE enum [<!ENTITY e "&#x26;lt;">]>
+<assembly name="T"><instance name="i" namespace="N" type="C" base_id="0x100"/><connection name="c"><source component="i" port="o" type="P" num="0"/><target component="i" port="p" type="P" num="1"/></connection></assembly> 

@@ -1,0 +1,1 @@
+<enum namespace="A::B::C" serialize_type="int"><comment>  c  </comment> <return type="U32"/> <item name="constant" value="－1"/></enum>

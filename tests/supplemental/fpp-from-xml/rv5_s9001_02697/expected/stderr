@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: missing attribute name for node <parameter id="+1" data_type="string" size="+1" set_opcode="0" save_opcode="0b1"><comment>  c  </comment>
+  <enum name="a b"><item name="é" value="0"/>
+<item name="a-b"/>
+<item name="constant"/>
+&amp;</enum></parameter>

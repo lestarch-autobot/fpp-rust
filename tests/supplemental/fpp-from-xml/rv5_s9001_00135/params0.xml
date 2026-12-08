@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<parameters><parameter id="0b1" name="a::b" data_type="A::B::C" default="1_000" save_opcode="1e3"><enum name="module"></enum>
+  <comment> a &#10; b </comment></parameter></parameters>

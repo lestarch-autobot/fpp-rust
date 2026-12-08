@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: multiple child nodes size for node <array name="A.B" namespace="::"><type>F64</type>
+  <size>0b1</size>
+  <format>%D</format>
+  <size>1</size>
+  <default/></array>

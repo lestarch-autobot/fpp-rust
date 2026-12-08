@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute name for node <instance namespace="é" type="constant" base_id="99999999999999999999999" base_id_window="0"/>

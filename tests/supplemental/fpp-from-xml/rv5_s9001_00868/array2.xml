@@ -1,0 +1,4 @@
+<array name="é" namespace="N" xml:lang="  "><type> U32</type>
+<size>+1</size>
+<format>%5d</format>
+<default><value>::A</value> <value>1u</value> <value>E.A</value></default></array>

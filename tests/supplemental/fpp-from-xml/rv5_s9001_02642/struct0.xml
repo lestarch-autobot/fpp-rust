@@ -1,0 +1,4 @@
+<serializable namespace="A::B::C"><comment>/*</comment>
+  <members><member name="A"><comment>a&#13;&#10;b</comment>
+  <internal_interfaces/></member>
+<member format="%.3d" type="U64" name="true"><enum name="true"><item name="&lt;"/></enum></member></members></serializable>

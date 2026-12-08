@@ -1,0 +1,2 @@
+<events><instance name="i" type="T" base_id="1"/>
+  <event id="0x10" name="type" severity="COMMAND" throttle="0" comment="A B"><args><arg name=" " pass_by="reference" comment="\"><comment>a&#13;&#10;b</comment> <comment>a&#13;&#10;b</comment></arg></args></event></events>

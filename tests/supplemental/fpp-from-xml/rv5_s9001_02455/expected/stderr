@@ -1,0 +1,11 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: multiple child nodes internal_interfaces for node <component name="A" namespace="N" kind="active"><internal_interfaces/>
+  <comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment>
+  &amp;
+  <telemetry><channel id="-0x10" name="a-b" data_type="char" format_string="%d" high_yellow="A B"><enum name="module"><item name="&quot;q&quot;" comment="a
+"/><item name=""/></enum>
+  <type>U8</type></channel>
+  <channel id="" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" size="0" update="on_change" format_string="é%d" low_red="0" high_orange="1,2"><comment>a
+b</comment></channel></telemetry>
+  <internal_interfaces/></component>

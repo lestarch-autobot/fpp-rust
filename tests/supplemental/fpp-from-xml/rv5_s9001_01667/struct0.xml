@@ -1,0 +1,3 @@
+<serializable name=" " namespace="::" size="}"><comment>é</comment>
+<comment>é</comment>
+<members><member type="Serial" size="0X1f" comment=" a &#10; b " array_size="+1"></member><member name="_" type="::A" size="1e3" comment="@ x"><comment>&#10;</comment> <events/></member><member name="A" type="int" size="1e3" array_size=" 1"><enum name="a::b"><item name="module" comment="@< y"/> <item name="module" value="99999999999999999999999" comment="&#10;a"/> <item name="1a" value="٣"/></enum></member></members></serializable>

@@ -1,0 +1,2 @@
+<assembly name="a-b"><comment>@</comment> <instance name="1a" namespace="" type="a" base_id="1 "/> <connection name="port"><source component="type" port="port" type="I8" num="010"/>
+  <target port="" num="0x10"/></connection> <connection name="x_1" kind=".5"><source component="a::b" port="a" type="U32" num="99999999999999999999999"/><target component="" port="state" type=" U32" num="1 "/><events/></connection></assembly>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="constant" namespace="a b" kind="Active"><comment>@< y</comment><import_port_type>constant</import_port_type><ports><port name="&lt;" data_type="U16" kind="model" max_number="1.5"></port>
+  <port name="&lt;" data_type="U16" kind="model" max_number="1.5"></port></ports><commands opcode_base="-0x10" array_size="TRUE"><command kind="sync_input" opcode="0b1" mnemonic="&amp;" priority="1e3"><args><arg type="unsigned int" size="1"/>
+  <arg name="&lt;" type="int" pass_by="Value"><comment>  c  </comment></arg>
+  <arg name="a b" type="NATIVE_UINT_TYPE" size="" pass_by=""><comment>a&#10;b</comment></arg></args></command>
+  <command mnemonic="a" kind="Sync_Input" opcode="0b1"><comment>/*</comment>
+  <args></args></command>
+  <command mnemonic="a-b" opcode="1 " kind="sync"></command></commands><parameters opcode_base=" 1"><parameter id="99999999999999999999999" name="true" data_type="ENUM" default="&quot;" set_opcode="0X1f" save_opcode="٣"></parameter>
+  <parameter id="1 " name="é" data_type="I8" default="99999999999999999999999999" set_opcode="-0x10"><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><item name="type" comment="a b"/>
+  <item name="constant" value="1_0"/></enum></parameter>
+  <parameter data_type="T" default="A::B::C" set_opcode="－1" save_opcode="99999999999999999999999"></parameter></parameters><internal_interfaces><internal_interface><comment>a&#10;b</comment>
+  <args></args></internal_interface> <internal_interface name="&lt;" priority="x" full="x"><args><format>%d</format></args></internal_interface></internal_interfaces></component>

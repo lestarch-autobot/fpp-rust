@@ -1,0 +1,3 @@
+<interface name="constant" namespace="A::::B"><comment>a&#10;</comment> <args><arg name="é" type="U16"/>
+  <arg type="A:B" comment="&quot;"/>
+  <![CDATA[<x>]]></args> <include_header>x</include_header></interface>

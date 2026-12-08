@@ -97,10 +97,8 @@ def compare(case):
     rust, scala = run(RUST, directory), run(SCALA, directory)
     message = supplemental.jvm_trace_message(scala[2])
     if message is not None:
-        # The decision on JVM stack traces: the message is reported as an error
-        file = os.fsencode(directory.resolve() / "a.xml")
-        reported = supplemental.reported_exception(b"fpp-from-xml", [file], message)
-        if rust[:2] == scala[:2] and rust[2] in reported:
+        # The decision on JVM stack traces: the exception without its frames
+        if rust[:2] == scala[:2] and rust[2] == supplemental.JVM_TRACE + message + b"\n":
             return None
     if rust == scala:
         return None

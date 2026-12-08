@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><comment><b>x</b>y</comment>
+  <event severity="X" format_string="%i" parameter_id_base="1a"><comment></comment><args><connection name="c"/> <arg name="type" size="0x10" comment="@"></arg> <arg name="&lt;" type="é" comment="a&#10;"></arg> <arg name="a-b" type="NATIVE_UINT_TYPE"></arg></args></event></events>

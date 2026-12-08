@@ -1,0 +1,10 @@
+module N {
+
+  topology $constant {
+
+    connections XML {
+    }
+
+  }
+
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component namespace="::A" name="&amp;"><ports><port name="A.B" data_type="::A" kind="guarded_input" full="Drop"></port> <port name="1a" data_type="A:B" max_number="1e3" full="block" role="ParamGet"></port> <port name="A.B" data_type="u8" kind="input" max_number="x" min_number="010" priority="0X1f"><comment>&#10;</comment>
+  <ports/></port></ports><commands opcode_base="99999999999999999999999"><command kind="" opcode="0x" mnemonic="type" priority="99999999999999999999999"><bogus/> <args><arg name="true"></arg>
+  <arg type="::A" size="x"></arg>
+  <arg name="a b" type="bool" size="+1" pass_by="reference"></arg></args></command></commands></component>

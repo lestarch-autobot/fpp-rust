@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="A"><comment>c</comment><item name="a-b" value="0b1"/><item name="module" value="00" comment="#"/><item value="0x10" comment="  c  " port="%"/></enum>

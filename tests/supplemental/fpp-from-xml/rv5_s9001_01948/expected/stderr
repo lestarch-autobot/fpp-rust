@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: multiple child nodes members for node <serializable name="type"><members><member name="1a" type="::A" format="%.10f"/><member name="&quot;q&quot;" type="U32 " array_size="1"><enum name="true"/><comment></comment><enum name="true"/></member><member name="a::b" type="U32" array_size="1_0">text</member></members>
+  <members><member name="1a" type="::A" format="%.10f"/><member name="&quot;q&quot;" type="U32 " array_size="1"><enum name="true"/><comment></comment><enum name="true"/></member><member name="a::b" type="U32" array_size="1_0">text</member></members>
+  <import_port_type>p</import_port_type>
+  <comment>a
+b</comment></serializable>

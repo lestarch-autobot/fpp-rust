@@ -1,0 +1,2 @@
+<array name="module" namespace="a b"><type> U32</type> <size>-1</size> <format>%d %s</format> <default><value>1e</value>
+  <value>1</value></default></array>

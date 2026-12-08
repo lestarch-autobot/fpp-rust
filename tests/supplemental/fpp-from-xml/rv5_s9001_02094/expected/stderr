@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: multiple child nodes args for node <event id="0" name="true" severity="ACTIVITY_HI" format_string="%X"><args><arg name="type" comment="a b"/><arg type="é" size="1" pass_by="Value" name="&quot;q&quot;" comment=""/></args>
+  <args><arg name="type" comment="a b"/><arg type="é" size="1" pass_by="Value" name="&quot;q&quot;" comment=""/></args></event>

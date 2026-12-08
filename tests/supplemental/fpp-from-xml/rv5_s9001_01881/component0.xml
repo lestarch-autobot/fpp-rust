@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="module" kind="queued"><import_port_type>true</import_port_type> <ports></ports> <commands><command mnemonic="state" priority="x"><comment>@</comment></command> <command full="" opcode="+1" mnemonic="x_1" kind="async_input"><args></args></command></commands> <telemetry telemetry_base="0X1f"><channel id="08" name="module" data_type="F32[3]" size="+1"><enum name="&quot;q&quot;"><item name="&lt;" value="0b1" comment="a	b"/>
+  <return type="U32"/></enum></channel><channel id="08" name="module" data_type="F32[3]" size="+1"><enum name="&quot;q&quot;"><item name="&lt;" value="0b1" comment="a	b"/>
+  <return type="U32"/></enum></channel></telemetry></component>

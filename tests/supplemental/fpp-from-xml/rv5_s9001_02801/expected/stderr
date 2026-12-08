@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes args for node <interface name="F32"><args><arg name="module" type="F64" pass_by="Value"><comment>é</comment></arg>
+  <arg name="true" type="A::B" comment="@"/></args>
+<comment>@ x</comment>
+<args><arg name="module" type="F64" pass_by="Value"><comment>é</comment></arg>
+  <arg name="true" type="A::B" comment="@"/></args></interface>

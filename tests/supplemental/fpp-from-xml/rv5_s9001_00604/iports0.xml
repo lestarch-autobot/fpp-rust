@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<internal_interfaces><internal_interface name="_" priority="1_0" full=""><comment>  c  </comment><args></args></internal_interface>
+<internal_interface name="A" priority="99999999999999999999999"></internal_interface>
+<internal_interface name="1a" priority="1.5" full=""><args><arg name="true" type=" U32" size="1 "></arg><arg name="F32" type="" comment="&quot;"><enum name="type"></enum><comment>/*</comment></arg></args></internal_interface></internal_interfaces>

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ports><port name="F32" data_type="Fw::String" kind="sync_input" min_number="99999999999999999999999" role="CmdResponse"></port><port name="F32" data_type="Fw::String" kind="sync_input" min_number="99999999999999999999999" role="CmdResponse"></port><port name="A" data_type="NATIVE_INT_TYPE" kind="input" priority="-1"></port><size>1</size><port data_type="é" kind="Sync_Input" full="block"><comment></comment></port></ports>

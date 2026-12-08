@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/port1.xml
+error: missing attribute name for node <interface><args><arg comment="\" type="U32 " name="&amp;" pass_by="reference"><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment></arg></args></interface>

@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child format for node <array name="" save_opcode="0X1F"><type>Serial</type> <size>1 </size> <default><value>-</value>
+<value>5.</value>
+<value>0x10</value></default></array>

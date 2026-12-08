@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute name for node <interface><comment/>
+  <include_header>x</include_header></interface>

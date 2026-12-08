@@ -1,0 +1,6 @@
+<packets namespace="A::::B" size="0x"><import_topology>&amp;</import_topology>
+  <import_topology>&amp;</import_topology>
+  <packet name="state" id="-0x10" level="0X1f"><channel name="x_1"/></packet>
+  <ignore><channel name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" array_size="&quot;"/>
+<channel name="true"/>
+<internal_interfaces/></ignore></packets>

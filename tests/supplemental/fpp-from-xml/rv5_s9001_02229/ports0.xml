@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ports><port name="a-b" data_type="U32" kind="" role="Cmd"></port>
+  <port kind="sync_input"></port></ports>

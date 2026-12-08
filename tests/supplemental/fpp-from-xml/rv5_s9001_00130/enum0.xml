@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<enum name="type" namespace="A::"><item name=" "/>
+<comment>a b</comment>
+<item name="port" value="٣" comment="a&#10;"/>
+<item name="" value="0b1"/>
+<item name=" "/></enum>

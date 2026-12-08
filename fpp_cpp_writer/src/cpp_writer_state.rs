@@ -293,6 +293,8 @@ fn path_string(path: &Path) -> String {
 fn remove_longest_prefix(prefixes: &[String], path: &Path) -> PathBuf {
     prefixes
         .iter()
+        // `Paths.get(s)` of the reference
+        .inspect(|prefix| fpp_core::require_native_path(prefix))
         .map(|prefix| match path.strip_prefix(prefix) {
             // As in Java, no path starts with the empty path
             Ok(rest) if !prefix.is_empty() => rest.to_path_buf(),

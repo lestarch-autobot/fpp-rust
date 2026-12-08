@@ -1,0 +1,2 @@
+<parameters><parameter id="0xG" name="F32" data_type="U64" set_opcode="0x" save_opcode="010"></parameter>
+<parameter id="1.5" name="constant" data_type="U8" size="0xG" set_opcode="-0x10" save_opcode="99999999999999999999999"><enum name="a b"><item name="a b" comment="a b"/><item value="1e3" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></enum></parameter></parameters>

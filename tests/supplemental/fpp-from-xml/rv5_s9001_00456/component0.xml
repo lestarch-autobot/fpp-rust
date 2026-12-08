@@ -1,0 +1,4 @@
+<component name="é" namespace="A::B" kind="passive"><comment>a&#10;</comment>
+  <import_port_type>module</import_port_type>
+  <events event_base="－1"><event id="-0x10" name="_" severity="WARNING_LO" format_string="%08x"><comment>&#10;a</comment></event></events>
+  <internal_interfaces></internal_interfaces></component>

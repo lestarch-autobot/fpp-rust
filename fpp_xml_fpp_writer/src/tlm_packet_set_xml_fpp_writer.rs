@@ -42,7 +42,7 @@ fn tlm_channel_identifier(file: &File, name: &str) -> Result<TlmChannelIdentifie
     };
     Ok(TlmChannelIdentifier {
         node_id: fpp_builder::node(),
-        component_instance: fpp_builder::qual_ident(file, names)?,
+        component_instance: fpp_builder::qual_ident(names)?,
         channel_name: fpp_builder::ident(channel),
     })
 }

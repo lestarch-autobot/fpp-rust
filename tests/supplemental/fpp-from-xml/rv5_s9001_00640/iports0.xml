@@ -1,0 +1,9 @@
+<internal_interfaces max_number="A::B"><internal_interface name="1a" priority="1 "><args><arg name="&lt;" type="U32" pass_by="Value"><enum name="constant"><item name="module" value="0x10"/></enum></arg> <arg name="x_1" type="bool" pass_by=""><comment>a&#10;</comment>
+  <telemetry/></arg></args></internal_interface> <internal_interface name="module" priority="08" full="block"><comment>a&#10;&#10;b</comment> <args><arg name="&amp;" pass_by="" type="F64"></arg></args></internal_interface> <internal_interface name="&lt;" priority="－1"><comment>#</comment>
+<telemetry/>
+<args><arg name="é" type="NATIVE_INT_TYPE"><enum name="x_1"><item name=" "/>
+<item name="&quot;q&quot;" value="0x"/></enum></arg>
+  <arg name="a-b" type="U16" pass_by="value" throttle="0X1F"/>
+  <arg type="F32[3]" name="a" size="1.5"><comment></comment>
+<comment></comment></arg>
+  <enum name="X"><item name="a"/></enum></args></internal_interface></internal_interfaces>

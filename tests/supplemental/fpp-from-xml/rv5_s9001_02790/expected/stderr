@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/commands0.xml
+error: multiple child nodes enum for node <arg name="&amp;" type="F32" size="0x10"><enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><item value="00" name="constant"/></enum>
+<enum name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"><item value="00" name="constant"/></enum></arg>

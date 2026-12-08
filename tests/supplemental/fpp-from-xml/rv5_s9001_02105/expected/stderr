@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/struct0.xml
+error: missing attribute name for node <member type="I16" format="%.3"/>

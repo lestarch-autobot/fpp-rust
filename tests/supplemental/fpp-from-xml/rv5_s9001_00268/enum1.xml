@@ -1,0 +1,2 @@
+<enum name="F32" namespace="A::B"><item name="a::b" value="0xG" comment="a&#10;b"/>
+<item value="0x10" name="a::b" comment="&#10;a" opcode_base="&#9;"/></enum>

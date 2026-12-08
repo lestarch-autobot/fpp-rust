@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/top0.xml
+error: missing attribute name for node <assembly><import_component_type>a::b</import_component_type>
+<instance base_id="0x" type="&lt;" namespace="é" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" abbrev="state"/>
+<connection name="a-b"><source component="1a" port="a" num="٣"/>
+  <target port="a b" type="A:B" num="1e3"/></connection></assembly>

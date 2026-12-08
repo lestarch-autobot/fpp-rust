@@ -1,0 +1,5 @@
+<component name="A" kind="active"><telemetry><channel id="1 " name="state" data_type="A::" format_string="%08x" low_orange="%" high_orange="&#13;"></channel></telemetry> <events><event id="0x" name="A.B" severity="X" format_string="%i" throttle="1_0"><![CDATA[<x>]]> <comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment> <args><arg name="&amp;" type="u8"><import_port_type>p</import_port_type></arg>
+<arg name="1a" type="I64" size="+1"><enum name="type"><item name="F32" value="0b1" comment="#"/><comment>late</comment></enum></arg></args></event>
+<event id="+1" name="" format_string="&#10;%d" throttle="٣"><parameters/></event>
+<event id="0x" name="port" severity="COMMAND" format_string="%g"></event></events> <internal_interfaces><internal_interface name="é" priority="+1" full="drop"></internal_interface>
+  <enum name="X"><item name="a"/></enum></internal_interfaces></component>

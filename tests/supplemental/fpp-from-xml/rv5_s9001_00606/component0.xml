@@ -1,0 +1,7 @@
+<component name="_" namespace=""><comment>a&#10;&#10;b</comment>
+  <ports></ports>
+  <commands><command kind="async" opcode="08" mnemonic="module" priority="0b1" full="block"></command>
+  <command kind="Sync_Input" opcode="99999999999999999999999" mnemonic="A" full=""><comment>c</comment></command></commands>
+  <telemetry><channel format_string="%lf" low_red="1L" name="state" data_type="NATIVE_UINT_TYPE" id="-0x10"></channel>
+<channel name="&lt;" low_red="-" data_type=" U32" low_yellow="}" id="0b1" size="٣"></channel></telemetry>
+  <parameters telemetry_id_base="&lt;"></parameters></component>

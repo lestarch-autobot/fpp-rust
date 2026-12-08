@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializable name="constant"><members><member type="U32" format="%08x" default="NaN"><enum name="a b"></enum></member> <member name="true" type="FwOpcodeType" comment=" a &#10; b " array_size="-0x10" id="é"/> <member name=" " format="%o"></member></members> <members><member type="U32" format="%08x" default="NaN"><enum name="a b"></enum></member> <member name="true" type="FwOpcodeType" comment=" a &#10; b " array_size="-0x10" id="é"/> <member name=" " format="%o"></member></members></serializable>

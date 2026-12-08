@@ -1,0 +1,2 @@
+<serializable name="type" typeid="08"><comment>@< y</comment>
+<members><member name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="F32" size="-0x10"><comment>@</comment></member> <member name="module" type="bool" size="99999999999999999999999"><packet name="p" id="1" level="1"/></member></members></serializable>

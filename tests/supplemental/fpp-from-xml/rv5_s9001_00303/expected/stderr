@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/packets0.xml
+error: missing attribute level for node <packet name="1a" id="٣"><channel name="true" comment="0X1F"/> <channel name="state"/></packet>

@@ -4,7 +4,7 @@ Copyright the fpp-rust contributors
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 It includes or derives from the following works, all under the Apache
-License, Version 2.0 (items 1 to 3):
+License, Version 2.0 (items 1 to 7):
 
 1. FPP (F Prime Prime), https://github.com/nasa/fpp
    Copyright California Institute of Technology and the FPP contributors.
@@ -38,8 +38,9 @@ License, Version 2.0 (items 1 to 3):
    The XML reader of fpp_xml_fpp_writer is a port to Rust of parts of the
    scanner of Xerces, so that fpp-from-xml accepts and rejects documents,
    and reports errors, as the reference tool does: the files chars.rs,
-   declaration.rs, entity.rs, entity_11.rs, reader.rs, readers.rs and
-   stream.rs of fpp_xml_fpp_writer/src/xml, each of which carries the
+   chars/names.rs, declaration.rs, entity.rs, entity/scan.rs,
+   entity_11.rs, reader.rs, reader/content.rs, reader/tags.rs, readers.rs
+   and stream.rs of fpp_xml_fpp_writer/src/xml, each of which carries the
    licence header of the original. The NOTICE of Xerces-J reads:
 
      Apache Xerces Java
@@ -55,9 +56,37 @@ License, Version 2.0 (items 1 to 3):
          Apache Software Foundation that were originally developed at
          iClick, Inc., software copyright (c) 1999.
 
+5. scopt 4.1.0, https://github.com/scopt/scopt
+   Copyright Eugene Yokota and the scopt contributors.
+   fpp/src/scopt.rs is written in Rust to behave as the part of scopt that
+   the reference tools use (option syntax, the order of checks, the layout
+   of the usage text). It is not a translation of the source of scopt, but
+   it reproduces the texts of its usage and error messages, and it was
+   written with that source at hand: it is attributed as a derived work.
+
+6. scala-xml, https://github.com/scala/scala-xml
+   Copyright EPFL and Lightbend, Inc. dba Akka.
+   fpp_xml_fpp_writer/src/xml/node.rs is written in Rust to behave as the
+   tree of scala.xml that the reference reads (Node.label, attribute,
+   child, text, the projection `\` and toString, whose text reaches the
+   output). It follows the serialization rules of that library and is
+   attributed as a derived work.
+
+7. circe, https://github.com/circe/circe
+   Copyright circe contributors.
+   fpp_dict_writer/src/json.rs is a JSON value and printer of this
+   project that is written to behave as io.circe.Json where the reference
+   uses it (the order of fields, Json.deepMerge, the layout of
+   Printer.spaces2, the form of numbers). It is written from the
+   documented and observed behaviour of circe; no source is translated.
+
 fpp_xml_fpp_writer behaves as the Java runtime (OpenJDK, GNU General Public
 License version 2 with the Classpath exception) where the reference depends
-on it: its readers, character sets and collator. None of its source is
+on it: its readers, character sets and collator. So do, in smaller ways,
+fpp (the character set of the locale, the URI of a file), fpp_core and
+fpp_fpp_writer (paths), fpp_layout_writer (files and directories),
+fpp_dict_writer (the limits of a string) and fpp_xml_fpp_writer/src/java.rs
+(operations on strings). None of its source is
 included or ported. That code is written from public specifications and
 from the answers of a running Java runtime to calls of its public API, and
 the tables (src/xml/charsets.rs, src/xml/multibyte.bin, src/collation.bin)

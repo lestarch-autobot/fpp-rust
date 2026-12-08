@@ -1,0 +1,10 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="true" namespace="a b" modeler="x"><import_port_type>A.B</import_port_type>
+  <import_port_type>&amp;</import_port_type>
+  <telemetry/>
+  <parameters len="
+"><parameter size="" default="  " id="08" name="A" save_opcode="0x10"/>
+<parameter id="－1" name="state" data_type="::A" default="&quot;a&quot;b&quot;" save_opcode=" 1"><comment></comment></parameter>
+<parameter id="x" name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data_type="Fw::String" set_opcode="08" save_opcode="0X1f"><enum name="a::b"/></parameter></parameters>
+  text</component>

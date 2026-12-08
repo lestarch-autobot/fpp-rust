@@ -1,0 +1,3 @@
+<interface name="constant"><return pass_by="reference" type="I8"></return>
+  <comment>a	b</comment>
+  <return pass_by="reference" type="I8"></return></interface>

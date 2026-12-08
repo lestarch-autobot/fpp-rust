@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <component name="_" namespace=""><members/><import_port_type/><import_port_type>type</import_port_type><telemetry telemetry_base="010"/><internal_interfaces/></component>

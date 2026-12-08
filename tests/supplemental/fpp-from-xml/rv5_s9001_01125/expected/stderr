@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/iports0.xml
+error: missing attribute name for node <arg type="u8" size=" 1" pass_by=""><comment>\</comment></arg>

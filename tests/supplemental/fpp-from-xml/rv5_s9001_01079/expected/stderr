@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: missing child enum for node <parameter name="true" data_type="ENUM" set_opcode="0xG" save_opcode="00"><packet name="p" id="1" level="1"/><comment>a
+</comment></parameter>

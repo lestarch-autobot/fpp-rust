@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel id="010" name="state" data_type="U16" size="0b1" low_orange="1 "></channel><channel id="0" name="a b" data_type="std::string" low_yellow="::" high_orange="&quot;a&quot;b&quot;"><size>1</size></channel><channel id="99999999999999999999999" name="1a" data_type="U32" high_orange="T()"><enum name="constant"><item value="0X1f" name="&lt;"/> <item comment="&quot;" value="-0x10" name="_"/> <item name="x_1" value="-1"/> <item name="x_1" value="-1"/></enum></channel></telemetry>

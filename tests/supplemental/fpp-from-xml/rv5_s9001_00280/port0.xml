@@ -1,0 +1,2 @@
+<interface name="a"><args><arg size="010" comment="@< y" name=" " type="U64" pass_by=""><comment>a&#10;b</comment></arg>
+<arg pass_by="Value" type="F64" size="00" name="A"><comment>late</comment></arg></args></interface>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="port" kind="active"><comment>é</comment>
+  <ports></ports>
+  <commands><command kind="async" opcode="00" mnemonic="type"></command><events/></commands>
+  <telemetry a:name=" "></telemetry>
+  <parameters parameter_base="0X1f"><parameter id="0" name="a-b" data_type="Fw::String" size="99999999999999999999999" default=" " set_opcode="00" save_opcode="٣"><comment>&quot;</comment></parameter></parameters></component>

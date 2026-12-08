@@ -1,0 +1,4 @@
+<component name="constant" namespace=" N " kind="active"><import_port_type>_</import_port_type>
+  <ports><size>1</size></ports>
+  <events event_base="010"><event format_string="{}" name="F32"><comment>a&#10;b</comment> <args><arg size="00" type="NATIVE_INT_TYPE" name="type" abbrev="\"></arg></args></event></events>
+  <parameters parameter_base="1"><parameter name="1a" data_type="Fw::String" set_opcode="+1" save_opcode=" 1"><comment>a b</comment></parameter></parameters></component>

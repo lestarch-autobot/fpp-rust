@@ -1,0 +1,1 @@
+<events><event id="0X1f" name=" " severity="DIAGNOSTIC" throttle="0xG"><comment>/*</comment></event><event severity="WARNING_HI" id="1e3" format_string="$1" throttle="99999999999999999999999" name="A.B"></event></events>

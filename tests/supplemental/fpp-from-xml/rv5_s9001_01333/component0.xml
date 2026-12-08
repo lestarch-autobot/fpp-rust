@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="a" namespace="::A" kind="active"><import_port_type>a::b</import_port_type><ports></ports><events><event id="-0x10" name="_" severity="ACTIVITY_LO" format_string="%llx"></event>
+<event id="0xG" name="a::b" format_string="$" throttle="٣"><comment>a&#10;b</comment>
+<args><arg name="&lt;" type="type"><comment>&#x85;</comment>
+  <comment>&#x85;</comment></arg></args>
+<args><arg name="&lt;" type="type"><comment>&#x85;</comment>
+  <comment>&#x85;</comment></arg></args></event></events></component>

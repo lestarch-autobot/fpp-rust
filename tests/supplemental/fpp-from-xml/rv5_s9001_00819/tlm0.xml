@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<telemetry><channel id="+1" name="é" data_type="U32 " abbrev="_" format_string="%.3g" low_yellow="A B"></channel> <![CDATA[<x>]]> <channel name="&amp;" data_type="U8" size="1 " update="" format_string="%ld"><comment>a&#13;&#10;b</comment></channel> <channel id="٣" name="é" data_type="U8" low_yellow="1L" high_yellow="1.5" high_red="1_000"><comment>a&#10;</comment>
+  <enum name="type" base_id="NaN"><ports/></enum></channel></telemetry>

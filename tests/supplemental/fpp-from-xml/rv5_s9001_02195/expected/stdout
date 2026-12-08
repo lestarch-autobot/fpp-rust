@@ -1,0 +1,22 @@
+module  {
+
+  module A {
+
+    @ FPP from XML: could not translate array value [  , 1_000, 1_000 ]
+    @ FPP from XML: could not translate format string "%p"
+    array &amp; = [ 1] A.B
+
+  }
+
+}
+
+module  N  {
+
+  @ FPP from XML: could not translate format string "%"
+  array $module = [1 ]  U32 default [
+                                    ]
+
+}
+
+@ a	b
+event port 1a

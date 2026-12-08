@@ -1,0 +1,2 @@
+<interface name="A"><comment>#</comment> <args><members/>
+  <arg type="F32[3]"><comment>a&#10;&#10;b</comment></arg></args></interface>

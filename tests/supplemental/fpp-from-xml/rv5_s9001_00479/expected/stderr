@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: multiple child nodes args for node <internal_interface priority="x"><args/>
+  <args/></internal_interface>

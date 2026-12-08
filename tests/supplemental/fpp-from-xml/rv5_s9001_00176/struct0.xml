@@ -1,0 +1,2 @@
+<serializable><members><member name="&amp;" type="::A" size="08"></member><member name="type" type="std::string" size="0xG"><enum name="constant"><item name="é" value="0x10" comment="c"/><item name="a-b" value="1" comment="a&#10;&#10;b"/><item name="module" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></enum>
+<comment>#</comment></member></members></serializable>

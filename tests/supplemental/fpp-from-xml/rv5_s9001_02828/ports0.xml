@@ -1,0 +1,1 @@
+<ports comment="010"><port name="" data_type="F32[3]" priority="-0x10" full="hook"></port><port name="A.B" data_type="Cmd" kind="output" role="ProductRecv"></port></ports>

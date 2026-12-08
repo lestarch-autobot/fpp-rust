@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<events><event id="1e3" name="&quot;q&quot;" severity="WARNING_LO" format_string="%"><comment>a b</comment><args><arg name="A" type="F32" pass_by="pointer"/>
+  <arg name="&amp;"><enum name="a::b"><item name="&lt;"/>
+<item name="a b" value="08" comment="@< y"/></enum></arg>
+  <arg name="a::b" comment="&#10;a" pass_by="reference"></arg></args></event><event name="_" severity="ACTIVITY_LO" format_string="%.3"><comment>a&#10;</comment>
+  <args><arg name="state" type="ENUM" comment="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></arg><arg name="x_1" type="Fw::String" pass_by="Value"><bogus/></arg></args></event><event id="010" name="type" name="type" severity="DIAGNOSTIC" format_string="%X"><comment>@< y</comment>
+<args></args></event></events>

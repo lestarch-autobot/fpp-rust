@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: multiple child nodes type for node <array name=""><type size="1 ">char</type><size>010</size><format>%f</format><type size="1 ">char</type><default><value>false</value>
+<value/>
+<value>1_000</value></default></array>

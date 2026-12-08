@@ -1,0 +1,2 @@
+<parameters parameter_base="1.5" opcode_base="010"><ignore/>
+  <parameter id="0x" data_type="ENUM" size="00" default="&quot;s&quot;" set_opcode="0x" save_opcode="-0x10"></parameter></parameters>

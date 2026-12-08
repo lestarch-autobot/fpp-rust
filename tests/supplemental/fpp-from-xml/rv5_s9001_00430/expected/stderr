@@ -1,0 +1,7 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes args for node <interface><comment> a 
+ b </comment>
+<args><arg size="+1" name="constant" type="unsigned int">&amp;</arg></args>
+<args><arg size="+1" name="constant" type="unsigned int">&amp;</arg></args>
+<return type="string" size=" 1"/></interface>

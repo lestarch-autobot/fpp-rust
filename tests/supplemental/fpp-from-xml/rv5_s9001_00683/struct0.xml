@@ -1,0 +1,1 @@
+<serializable name="true" namespace=""><import_serializable_type>x</import_serializable_type> <members><member name="state" array_size="1 " default=".5"><comment> a &#10; b </comment></member></members></serializable>

@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child default for node <array name="é"><type>FwOpcodeType</type>
+<size>0x10</size>
+<format>%d %s</format></array>

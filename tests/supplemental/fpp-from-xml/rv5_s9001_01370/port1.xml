@@ -1,0 +1,6 @@
+<interface name="x_1" namespace="A::B"><comment>a&#xD;b</comment> <commands/> <args><arg type="U16" comment="&quot;" pass_by="Value"><enum name="é"><item name="a::b" value="-1" comment="@ x"/>
+<item name="port" value="0x"/></enum>
+  <comment>a&#10;b</comment></arg>
+  <arg name="_" type="NATIVE_INT_TYPE" size="0xG" pass_by="Value"><enum name="a-b"><item name="a::b"/></enum></arg>
+  <arg name="&amp;" type="A:B" pass_by=""><enum name="true"><item name="a-b"/>
+<item comment="@ x" value="0x10"/></enum></arg></args></interface>

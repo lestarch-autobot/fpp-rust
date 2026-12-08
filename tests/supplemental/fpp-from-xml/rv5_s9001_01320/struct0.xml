@@ -1,0 +1,1 @@
+<serializable name="&quot;q&quot;" namespace="module"><members><member type="A::B" comment="" array_size="1e3"/><member name="é" type="u8" format="{}" id="1u"><enum name="a-b"><item name="a-b"/></enum></member><member name="module" type="char"><comment>é</comment></member></members></serializable>

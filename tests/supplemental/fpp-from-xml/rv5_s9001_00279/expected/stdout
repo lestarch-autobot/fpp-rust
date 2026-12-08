@@ -1,0 +1,11 @@
+module  {
+
+  enum é {
+  }
+
+  @ a	b
+  struct _ {
+    A.B: $type
+  }
+
+}

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packets namespace="é" size="0xG"><packet name="a b" id="1e3" level="99999999999999999999999"><channel name="A.B" num="0"/>
+<channel name="a"/></packet><packet name="constant" id="٣" level="0b1"><channel name="A"/></packet><ignore><enum name="X"><item name="a"/></enum></ignore></packets>

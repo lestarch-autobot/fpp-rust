@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/commands1.xml
+error: missing attribute mnemonic for node <command kind="guarded" opcode="٣"><comment>@ x</comment></command>

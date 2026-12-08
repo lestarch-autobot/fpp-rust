@@ -1,0 +1,1 @@
+<internal_interfaces><internal_interface name="&amp;" priority="0x10"><comment>a	b</comment></internal_interface> <internal_interface priority="99999999999999999999999"><comment>a&#13;&#10;b</comment></internal_interface> <internal_interface name="a::b"><args><format>%d</format></args></internal_interface></internal_interfaces>

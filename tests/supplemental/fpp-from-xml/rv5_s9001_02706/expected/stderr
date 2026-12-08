@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: multiple child nodes comment for node <channel update="on_change" id="0b1" size="-1" data_type="std::string" format_string="%lld%llu%llx" name="a-b"><comment/> <comment/></channel>

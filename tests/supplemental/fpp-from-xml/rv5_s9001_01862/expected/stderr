@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/events0.xml
+error: missing attribute format_string for node <event id="٣" name="_" severity="WARNING_HI"><args><arg name="" type="u8"><enum name="&lt;"><item name="1a"/></enum>
+  <comment>/*</comment></arg></args></event>

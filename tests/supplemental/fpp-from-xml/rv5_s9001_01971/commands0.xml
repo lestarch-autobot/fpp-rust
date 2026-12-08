@@ -1,0 +1,8 @@
+<commands><command kind="sync" opcode="00" full="assert"><comment> a &#10; b </comment> <item name="q" value="3"/> <args><arg size="1_0" name="state" type="U32" default="NaN"/>
+<arg name="x_1" type="F32" pass_by=""></arg>
+<arg name="&amp;" pass_by="value"><format>%d</format>
+  <comment>a&#13;&#10;b</comment></arg></args></command>
+<command mnemonic="&lt;" kind="sync" opcode="08"><comment>@ x</comment></command>
+<command opcode="－1" priority=" 1" full="drop" role="state"><args><arg pass_by="Value" name="&quot;q&quot;"/> <arg name="a b" type="NATIVE_UINT_TYPE" comment="a&#xD;b"></arg> <arg type="I32"><enum name="port"><item modeler="a::b"/>
+<item name=" "/></enum><enum name="port"><item modeler="a::b"/>
+<item name=" "/></enum></arg></args></command></commands>

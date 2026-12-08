@@ -1,0 +1,1 @@
+<telemetry><channel id=" 1" data_type="U32" abbrev="&lt;" format_string="%lld" high_orange="&quot;s&quot;"></channel><channel id="0xG" name="a b" data_type="Serial" update="on_change" format_string="%.3" format="0x10"><enum name="module"></enum> <comment>é</comment></channel></telemetry>

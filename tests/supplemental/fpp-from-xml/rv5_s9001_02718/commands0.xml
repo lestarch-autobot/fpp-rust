@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<commands><command kind="sync" opcode="" mnemonic="a::b" priority="－1"><comment>&#x85;</comment>
+  <parameters/>
+  <args><arg name="type" type="unsigned int" comment="#"></arg></args></command> <command></command> <command opcode="0b1" mnemonic="constant"><args><arg name=" " type="F64" comment="c" pass_by="value"></arg>
+<arg name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" comment=""><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment></arg>
+<arg name="type" type="I8" size="1 "></arg>
+<connection name="c"/></args></command></commands>

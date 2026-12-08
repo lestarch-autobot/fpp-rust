@@ -1,0 +1,5 @@
+<array name="&amp;" namespace="::A"><type>A::B</type>
+  <members/>
+  <size> 1</size>
+  <format>%p</format>
+  <default><value> </value> <value>1_000</value> <value>1_000</value></default></array>

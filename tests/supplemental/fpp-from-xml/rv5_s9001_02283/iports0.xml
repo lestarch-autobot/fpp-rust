@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<internal_interfaces><internal_interface name="&amp;"></internal_interface>
+  <internal_interface name="&lt;"><packet name="p" id="1" level="1"/>
+<args><arg name="_"><![CDATA[<x>]]></arg><arg pass_by="Value" type="FwOpcodeType" name="A.B"></arg><arg name="_" type="u8" pass_by="value"></arg></args></internal_interface>
+  <internal_interface name="a b" full="drop"></internal_interface></internal_interfaces>

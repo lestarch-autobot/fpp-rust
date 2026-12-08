@@ -1,0 +1,2 @@
+<packets name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" namespace="module"><packet level="0x" name="A"></packet> <packet name=" " id="" level="1e3"><channel name="&amp;"/>
+  <channel name="a"/></packet> <ignore><channel name="type"/><channel name=""/></ignore></packets>

@@ -1,0 +1,1 @@
+<serializable name="A.B" namespace=" N "><comment>a&#10;b</comment><members><member name="" type="FwOpcodeType" default="TRUE"></member><member name="constant" type="I32" size="0b1" comment="a&#10;&#10;b" default="'x'"/></members></serializable>

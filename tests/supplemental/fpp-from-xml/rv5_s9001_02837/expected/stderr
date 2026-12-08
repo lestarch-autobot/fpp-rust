@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/tlm0.xml
+error: missing attribute name for node <enum><item name="true" value="010"/> <item name="F32"/></enum>

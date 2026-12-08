@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: missing attribute name for node <arg type="F32[3]"><comment>a
+
+b</comment></arg>

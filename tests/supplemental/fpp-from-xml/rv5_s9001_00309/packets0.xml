@@ -1,0 +1,4 @@
+<packets name="A.B" value=" "><packet name="a" id="0xG"></packet>
+<packet name="A" level="0x"></packet>
+<ignore><channel name="&lt;"/>
+<channel name="F32" save_opcode="module"/></ignore></packets>

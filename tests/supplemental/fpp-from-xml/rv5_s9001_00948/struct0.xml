@@ -1,0 +1,1 @@
+<serializable name="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" namespace="A::B"><members><member name="module" type="U32 " comment="a b" format="%g" array_size="0b1" default="0"/></members><members><member name="module" type="U32 " comment="a b" format="%g" array_size="0b1" default="0"/></members></serializable>

@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/ports0.xml
+error: missing attribute data_type for node <port name="type" kind="guarded_input" max_number="－1"><comment>a
+b</comment></port>

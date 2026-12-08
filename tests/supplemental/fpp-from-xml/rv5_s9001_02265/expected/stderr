@@ -1,0 +1,8 @@
+fpp-from-xml
+file: [ local path prefix ]/params0.xml
+error: multiple child nodes comment for node <parameter id="1" name=" " data_type="U64" save_opcode="0b1"><comment>a
+
+b</comment>
+  <comment>a
+
+b</comment></parameter>

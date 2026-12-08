@@ -1,0 +1,1 @@
+<ports><port name="_" kind="Sync_Input"></port> <port name="A.B" data_type="unsigned int" kind="guarded" priority="010" role="TimeGet"></port> <port name="type" data_type=" U32" kind="input" role="ParamGet"></port></ports>

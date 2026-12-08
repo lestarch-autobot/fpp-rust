@@ -1,0 +1,2 @@
+<assembly name=" " base_id="-0x10"><instance type="é" base_id="0x" base_id_window="99999999999999999999999"/> <connection name="constant" name="constant"><target component="x_1" port="A.B" type="unsigned int" num="0xG"/>
+<target component="x_1" port="A.B" type="unsigned int" num="0xG"/></connection> <connection><source component="1a" port="&quot;q&quot;" type="A::B" data_type="1,2"/><target component="é" port="very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" type="A::B" num="0"/></connection></assembly>

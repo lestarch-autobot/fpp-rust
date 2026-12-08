@@ -1,0 +1,4 @@
+<assembly name="F32"><connection name="port" type="A"><source port="A" num="0b1" component="port" type="char"/>
+<source port="A" num="0b1" component="port" type="char"/>
+<target component=" " port="&amp;" type="F32[3]" num="+1"/></connection>
+  <connection name="true"><source port="&amp;" num="-1" type="I32" component="&lt;"/> <target component="x_1" port="A" num="010"/></connection></assembly>

@@ -1,0 +1,6 @@
+fpp-from-xml
+file: [ local path prefix ]/array0.xml
+error: missing child format for node <array name="port"><type>::A</type>
+<size>1e3</size>
+<default><value>1,2</value>
+<value>1,2</value></default></array>

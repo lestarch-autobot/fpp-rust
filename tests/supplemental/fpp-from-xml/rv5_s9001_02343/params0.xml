@@ -1,0 +1,5 @@
+<parameters opcode_base="x"><parameter name="state" save_opcode="1_0" id="" size="1.5" default="1" data_type="F32"><enum name="&amp;"><item name="&lt;"/>
+  <item name="A" value="" comment="&#10;"/>
+  <item name="F32"/></enum><comment>@</comment></parameter>
+<parameter id="1.5" data_type="string" default="NaN" save_opcode="x"><comment>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</comment></parameter>
+<parameter id="1.5" name="module" data_type="I32" set_opcode="0" save_opcode="1.5"><comment>\</comment></parameter></parameters>

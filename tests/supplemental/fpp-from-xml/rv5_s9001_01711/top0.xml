@@ -1,0 +1,5 @@
+<assembly name="true"><comment>&#10;a</comment>
+<import_component_type>very_long_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</import_component_type>
+<connection name="a-b"><source component="A.B" port="type" type="FwOpcodeType" num="0x10"/>
+<target component="A.B" port="é" type="Serial"/>
+<!-- c --></connection></assembly>

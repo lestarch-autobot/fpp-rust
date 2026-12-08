@@ -1,0 +1,4 @@
+fpp-from-xml
+file: [ local path prefix ]/port0.xml
+error: multiple child nodes enum for node <return type="int"><enum name="a-b"/>
+<enum name="X"><item name="a"/></enum></return>

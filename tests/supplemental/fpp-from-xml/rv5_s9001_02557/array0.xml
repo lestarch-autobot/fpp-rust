@@ -1,0 +1,5 @@
+<array namespace="module"><format>%d</format>
+<type>unsigned int</type>
+<size>1e3</size>
+<format>{</format>
+<default><value>::</value></default></array>

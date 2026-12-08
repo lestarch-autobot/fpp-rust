@@ -1,0 +1,4 @@
+<enum name="module" default="1L" xmlns:a="A::B::C"><comment></comment>
+  <item name="a::b" value="1_0"/>
+  <item value="08"/>
+  <item name="_" value=""/></enum>

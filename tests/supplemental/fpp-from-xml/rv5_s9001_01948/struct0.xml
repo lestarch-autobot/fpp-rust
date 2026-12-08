@@ -1,0 +1,4 @@
+<serializable name="type"><members><member name="1a" type="::A" format="%.10f"></member><member name="&quot;q&quot;" type="U32 " array_size="1"><enum name="true"></enum><comment>&#x85;</comment><enum name="true"></enum></member><member name="a::b" type="U32" array_size="1_0">text</member></members>
+  <members><member name="1a" type="::A" format="%.10f"></member><member name="&quot;q&quot;" type="U32 " array_size="1"><enum name="true"></enum><comment>&#x85;</comment><enum name="true"></enum></member><member name="a::b" type="U32" array_size="1_0">text</member></members>
+  <import_port_type>p</import_port_type>
+  <comment>a&#13;&#10;b</comment></serializable>

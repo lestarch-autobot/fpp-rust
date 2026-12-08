@@ -1,0 +1,1 @@
+<interface namespace=" N " opcode_base="1_000"><return type="U8" size="0x10" comment="a&#10;&#10;b"><enum name="F32"><instance name="i" type="T" base_id="1"/></enum></return><return type="U32"/></interface>

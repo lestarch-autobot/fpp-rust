@@ -1,0 +1,3 @@
+<serializable name="é" namespace="A::B"><members><member name="state" comment="a&#xD;b" format="%.0f%%"><enum name="_"><comment>late</comment>
+<item name=" "/>
+<item name=" " value="0"/></enum></member></members></serializable>

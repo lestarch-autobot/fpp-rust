@@ -1,0 +1,5 @@
+fpp-from-xml
+file: [ local path prefix ]/component0.xml
+error: missing attribute kind for node <command opcode="010" mnemonic="module" priority="1.5" full="x"><comment>a
+</comment>
+<args><arg type="Serial" name="state"/><arg comment="" type="A::" pass_by="reference" name="a-b"/><arg name="port" type="A::B" size="0"/></args></command>

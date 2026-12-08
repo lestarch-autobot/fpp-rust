@@ -1,0 +1,5 @@
+<commands><command kind="sync_input" opcode="1 " mnemonic="a b"><comment>&quot;</comment><args><arg name="_" type="::A" comment="a&#10;"></arg> <arg name="a::b" type="::A" size="1_0" comment="#" pass_by=""/></args></command>
+<command kind="Sync_Input" opcode="x" mnemonic="x_1"><comment>@</comment>
+<args><arg name="true" type="type"/>
+  <arg name="a-b" comment="a&#10;" pass_by="value"/>
+  <arg type="NATIVE_INT_TYPE" name="A.B"></arg></args></command></commands>

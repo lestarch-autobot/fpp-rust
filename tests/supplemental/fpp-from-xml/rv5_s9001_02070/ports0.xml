@@ -1,0 +1,3 @@
+<ports><port name="1a" data_type="Fw::Time" max_number="1" priority="+1" full="hook"></port>
+  <port name="module" data_type="Fw::Cmd" kind="input" max_number="0x10" full="Drop" role="LogEvent"></port>
+  <port name="a" data_type="Fw::Log" kind="guarded_input" max_number="" priority="0b1"></port></ports>
