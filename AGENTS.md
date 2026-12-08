@@ -47,6 +47,7 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch, nor turn it into a vacuous pass |
 | `renamed-tests.txt` | `old-id new-id` of every renamed test | the new id must pass where the base branch required the old one, and the new test must be the old one, file for file |
 | `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list); a PR may not delete a test that is listed on the base branch nor make it a known failure: it must still exist, listed or passing |
+| `platform-differentials.txt` | `test-id platform script` of every supplemental test whose `expected/` is not for a platform (its file `platforms`) | Linux is never left out; a test that leaves out another platform without a line fails the run, and so does a line whose script is not one that runs the listed tests against the reference in a job of CI on that platform (`scripts/differential-locales.py`) |
 
 - A test that passes or is a deviation on the base branch **keeps its
   inputs and arguments**: with others it is another test under the same id,
@@ -132,6 +133,11 @@ tests/supplemental/<tool>/<test>/
               (`LC_ALL=C`: the Java runtime then writes `?` for non-ASCII)
   dirs        empty directories to make before the tool runs, one per line
               (optional; git does not track them)
+  platforms     the platforms on which `expected/` holds, one per line (`linux`,
+              `macos`; optional: every platform). Elsewhere the test is not
+              run and is counted apart, never as passed. For a test on which
+              the Java runtime differs between platforms only; see
+              `conformance/platform-differentials.txt`
   java-options  JVM options for the reference tool (optional); `-Xss1g` gives
               it the stack of the reference's native image, for deep nesting
   *.fpp ...   input files

@@ -894,6 +894,15 @@ is not a test:
     locale. Not measured: other locales of macOS. Of the names of its C
     library that differ from those of the GNU C library only `ISO8859-N`
     is known; in a locale of another such name the tools write UTF-8.
+    Three supplemental tests pass arguments that are not ASCII in the
+    locale `C` (`c_locale_names_not_ascii`, `c_locale_option_not_ascii`,
+    `rv4_cli_non_ascii_name_c_locale` of `fpp-from-xml`). Their expected
+    output is that of the reference on Linux and does not hold on macOS,
+    so their file `platforms` names Linux only and the Conformance check
+    of macOS does not run them (it counts them apart). No expected output
+    of macOS is shipped: the job `Locales (macos)` runs the reference on
+    the inputs of these tests there and compares
+    (`conformance/platform-differentials.txt`).
 - The reference crashes with a JVM stack trace (422 tests, listed in
   `conformance/jvm-stack-traces.txt`, which holds 650 tests of all tools
   and 4 comment lines). By decision of the program the frames

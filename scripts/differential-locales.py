@@ -27,6 +27,13 @@ the locale does) must be reported as different.
 C library (macOS): the same cases in the environments of SYSTEM, whose
 locales the system ships, with no LOCPATH.
 
+Both forms then run the supplemental tests of
+conformance/platform-differentials.txt: tests whose expected output, which
+the reference generated on Linux, does not hold on another platform. Here
+the reference runs on their inputs on this platform, and the result must be
+identical (of a JVM stack trace, all but the frames). That is the check of
+such a test where the Conformance check does not run it.
+
 Needs the reference tools (scripts/fetch-reference.sh), a release build, and
 `localedef` with the character maps of the C library (the package `locales`
 of Debian and Ubuntu). Exit status: 0 if every case agrees, 1 otherwise.
@@ -38,6 +45,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import ratchet
 import supplemental
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -118,6 +126,13 @@ CASES = [
     ("fpp-to-dict", ["-d", "made", "dict.fpp"]),
     ("fpp-to-layout", ["-d", "d" + E_ACUTE, "layout.fpp"]),
     ("fpp-to-layout", ["-d", "made", "layout.fpp"]),
+    # a model whose name is not ASCII, and one that does not exist
+    ("fpp-to-cpp", [UTF8_NAME + b".fpp"]),
+    ("fpp-to-cpp", ["none" + E_ACUTE + ".fpp"]),
+    ("fpp-to-dict", [UTF8_NAME + b".fpp"]),
+    ("fpp-to-dict", ["none" + E_ACUTE + ".fpp"]),
+    ("fpp-to-layout", [UTF8_NAME + b".fpp"]),
+    ("fpp-to-layout", ["none" + E_ACUTE + ".fpp"]),
 ]
 
 
@@ -240,7 +255,34 @@ def differences(environments):
     return count
 
 
+def listed_tests():
+    """The supplemental tests that a line of
+    conformance/platform-differentials.txt names with this script."""
+    script = Path(__file__).resolve().relative_to(ROOT).as_posix()
+    return sorted({test.removeprefix(ratchet.SUPPLEMENTAL)
+                   for test, _, named in ratchet.platform_differentials() if named == script})
+
+
+def listed_differences(tests, ours=RUST):
+    """The number of `tests` on which the tools of `ours` and the reference
+    differ on this platform, by the rules of the supplemental tests."""
+    count = 0
+    for test in tests:
+        scala = supplemental.run_tool(SCALA, test, "locales-reference")
+        rust = supplemental.run_tool(ours, test, "locales-ours")
+        if scala and rust and (supplemental.same_tree(scala, rust)
+                               or supplemental.matches_jvm_trace(supplemental.TESTS / test, scala, rust)):
+            continue
+        count += 1
+        print(f"DIFFERENT supplemental test {test}: compare {scala} and {rust}")
+        for directory in filter(None, (scala, rust)):
+            for name in ("status", "stdout", "stderr"):
+                print(f"  {directory.parent.parent.name} {name}: {(directory / name).read_bytes()[:300]!r}")
+    return count
+
+
 def main():
+    supplemental.pin_locale()
     if sys.argv[1:] == ["--system"]:
         if LOCALES.is_dir():
             sys.exit(f"error: {LOCALES} exists: --system uses the locales of the system only")
@@ -271,11 +313,25 @@ def main():
                 or only_message_differs(german, (*english[:2], english[2].replace(b"47", b"48"), english[3])):
             sys.exit("error: the declared deviation admits more than the text of the message")
         print("self-test: the declared deviation is the text of the message and nothing else")
+        tests = listed_tests()
+        # a tool that prints nothing and succeeds must differ on every listed test
+        stub = WORK / "stub"
+        stub.mkdir(parents=True, exist_ok=True)
+        for tool in {test.split("/")[0] for test in tests}:
+            (stub / tool).write_text("#!/bin/sh\n")
+            (stub / tool).chmod(0o755)
+        if not tests or listed_differences(tests, stub) != len(tests):
+            sys.exit("error: the listed supplemental tests do not see a tool that does nothing")
+        print("self-test: a tool that does nothing is reported on every listed supplemental test")
         return
     report_locales(environments)
     count = differences(environments)
     print(f"{len(environments) * len(CASES)} cases in {len(environments)} environments, {count} differences")
-    sys.exit(1 if count else 0)
+    tests = listed_tests()
+    listed = listed_differences(tests)
+    print(f"{len(tests)} supplemental tests of {ratchet.PLATFORM_DIFFERENTIALS.relative_to(ROOT)} "
+          f"on {supplemental.this_platform()}, {listed} differences")
+    sys.exit(1 if count or listed else 0)
 
 
 main()
