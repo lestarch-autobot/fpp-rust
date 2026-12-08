@@ -131,22 +131,48 @@ const BACKTRACE: &str = "RUST_BACKTRACE";
 /// the program cannot be started again, it goes on as it is.
 pub fn restart_without_backtrace(prepare: impl FnOnce(&mut std::process::Command)) {
     #[cfg(unix)]
-    if std::env::var_os(BACKTRACE).is_some()
-        && let Ok(program) = std::env::current_exe()
-    {
-        use std::os::unix::process::CommandExt;
-        let mut arguments = std::env::args_os();
-        let mut command = std::process::Command::new(program);
-        if let Some(name) = arguments.next() {
-            command.arg0(name);
-        }
-        command.args(arguments).env_remove(BACKTRACE);
+    if let Some(mut command) = restart_command(
+        std::env::var_os(BACKTRACE).is_some(),
+        std::env::current_exe(),
+        std::env::args_os(),
+    ) {
         prepare(&mut command);
-        // `exec` returns only when it failed
-        let _ = command.exec();
+        replace_process(command);
     }
     #[cfg(not(unix))]
     let _ = prepare;
+}
+
+/// The command that starts `program` again with the same name and
+/// `arguments` (the first of which is the name), in the same environment
+/// but for `RUST_BACKTRACE`; none where the variable is not set or the
+/// program is not known. Standard input, output and error, the working
+/// directory, the limits and the handling of signals are those of this
+/// process: the new program takes its place.
+#[cfg(unix)]
+fn restart_command(
+    backtrace_is_set: bool,
+    program: std::io::Result<std::path::PathBuf>,
+    mut arguments: impl Iterator<Item = std::ffi::OsString>,
+) -> Option<std::process::Command> {
+    use std::os::unix::process::CommandExt;
+    if !backtrace_is_set {
+        return None;
+    }
+    let mut command = std::process::Command::new(program.ok()?);
+    if let Some(name) = arguments.next() {
+        command.arg0(name);
+    }
+    command.args(arguments).env_remove(BACKTRACE);
+    Some(command)
+}
+
+/// Run `command` in place of this process. This returns only where the
+/// program could not be started, and the process then goes on as it is.
+#[cfg(unix)]
+fn replace_process(mut command: std::process::Command) {
+    use std::os::unix::process::CommandExt;
+    let _ = command.exec();
 }
 
 /// Run `work` on a thread with a large stack and return its result, or the
@@ -176,6 +202,54 @@ pub fn with_large_stack<T: Send>(work: impl FnOnce() -> T + Send) -> std::thread
 #[cfg(test)]
 mod tests {
     use super::{grow, with_large_stack};
+
+    #[cfg(unix)]
+    mod restart {
+        use super::super::{BACKTRACE, replace_process, restart_command};
+        use std::ffi::{OsStr, OsString};
+
+        fn arguments(list: &[&str]) -> impl Iterator<Item = OsString> {
+            list.iter()
+                .map(OsString::from)
+                .collect::<Vec<_>>()
+                .into_iter()
+        }
+
+        #[test]
+        fn nothing_is_restarted_where_the_variable_is_not_set() {
+            let command = restart_command(false, Ok("/bin/tool".into()), arguments(&["tool"]));
+            assert!(command.is_none());
+        }
+
+        #[test]
+        fn nothing_is_restarted_where_the_program_is_not_known() {
+            let unknown = Err(std::io::Error::other("no path"));
+            assert!(restart_command(true, unknown, arguments(&["tool"])).is_none());
+        }
+
+        #[test]
+        fn the_program_is_started_with_its_arguments_and_without_the_variable() {
+            let command = restart_command(
+                true,
+                Ok("/bin/tool".into()),
+                arguments(&["name", "-a", "b c", ""]),
+            )
+            .expect("there is a command");
+            assert_eq!(command.get_program(), "/bin/tool");
+            let passed: Vec<_> = command.get_args().collect();
+            assert_eq!(passed, ["-a", "b c", ""]);
+            // The only change to the environment, which is otherwise inherited
+            let changes: Vec<_> = command.get_envs().collect();
+            assert_eq!(changes, [(OsStr::new(BACKTRACE), None)]);
+        }
+
+        #[test]
+        fn the_process_goes_on_where_the_program_cannot_be_started() {
+            let missing = std::process::Command::new("/nonexistent/fpp-restart-test");
+            replace_process(missing);
+            // Reached: the process was not replaced and did not end
+        }
+    }
 
     fn depth(n: u64) -> u64 {
         // The buffer keeps the frame from being optimized away

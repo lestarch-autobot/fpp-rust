@@ -768,6 +768,13 @@ native image, and nothing else: a difference not in this table is a defect.
    error can replace them. Input is read through `fpp_fs::reference`, which
    stops at the largest text the reference can hold; the bound was measured
    on the native image (2,147,483,639 bytes accepted, one more refused).
+   `/dev/zero` therefore still takes 2.1 GB before it is refused, and no
+   smaller bound gives the same results: the reference parses an input of
+   exactly 2,147,483,639 line feeds (status 0, after 204 s and 21.8 GB; `fpp-syntax` of this
+   repository: 14 s and 12.6 GB), so
+   an input that has not ended may still be one that the reference accepts
+   until that many code units are read, and what was read must be kept
+   for the parser. An endless input cannot be told from a long one before.
    FIFOs and standard input are read as before.
 5. *Out of memory with `RUST_BACKTRACE`; thread of the language server.* See
    "Deep nesting". The message is two lines, not one.
@@ -778,7 +785,11 @@ native image, and nothing else: a difference not in this table is a defect.
    rule for its list.
 7. *Speed floors* came from runs against the 4.0.0a2 wheel. Those of Linux
    are now set from native-image medians (`conformance/speed-floors.txt`);
-   macOS has three such runs and keeps its floors until there are five.
+   macOS has three such runs (in the CI runs of dd70d69f, 2d8c3ca8 and
+   d251bd09) and keeps its floors until there are five: two more successful
+   `Conformance (macos)` jobs whose log says `reference native build:`.
+   Then set `darwin-arm64` to 0.6 of the per-file median and 0.65 of the
+   x20 median, as for Linux.
 
 ### Analysis (unit B)
 
@@ -1753,7 +1764,16 @@ largest depth accepted):
   information of the program; the tools therefore start themselves again
   without the variable before they do anything else
   (`fpp_core::stack::restart_without_backtrace`), and the output is the same
-  two lines. (They used to abort with status 134, to report
+  two lines. The restart happens only where the variable is set
+  (any value), costs 0.7 ms (a start of `fpp-syntax` takes 1.2 ms without
+  the variable and 1.9 ms with it, medians of 400 runs on Linux x86-64),
+  and replaces the program in the same process, so the name, the
+  arguments, the standard streams, the status and the effect of signals
+  are unchanged; where the program cannot be started again, the tool goes
+  on in the process it has (tests `restart_without_backtrace` of `fpp` and
+  `stack::tests::restart` of `fpp_core`). One case is not handled: a tool
+  started through the dynamic loader by hand (`ld-linux.so fpp-check ...`)
+  with the variable set restarts the loader, not the tool. (They used to abort with status 134, to report
   an assertion of the stack library as an internal error, or to panic with
   status 101, depending on the tool and the limit.) The message cannot be
   ours, nor one line, without `unsafe`: the runtime writes both lines before
