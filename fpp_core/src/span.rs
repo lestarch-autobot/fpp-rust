@@ -98,11 +98,7 @@ impl Span {
     /// expansion specifier, so the expansion chain is followed before the include
     /// chain.
     pub fn tu_location(&self) -> Span {
-        match (self.expanding_span(), self.including_span()) {
-            (None, None) => *self,
-            (Some(span), _) => span.tu_location(),
-            (_, Some(span)) => span.tu_location(),
-        }
+        with(|w| w.span_tu_location(self))
     }
 
     /// Get the directory path associated with the location

@@ -1,0 +1,10 @@
+fpp-to-cpp
+[ local path prefix ]/dollar_gt_tilde.fpp:1.1
+$>
+^
+error: invalid token: invalid usage of '$', expected identifier
+fpp-to-cpp
+[ local path prefix ]/dollar_gt_tilde.fpp:1.2
+$>
+ ^
+error: invalid token: '>'

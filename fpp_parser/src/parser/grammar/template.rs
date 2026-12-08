@@ -64,9 +64,7 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             p.keywords(Module, Template)?;
             let name = p.name().commit(p)?;
-            let params = p
-                .param_list(TEMPLATE_PARAM_LIST, P::template_param)
-                .commit(p)?;
+            let params = p.param_list(TEMPLATE_PARAM_LIST, P::template_param)?;
             let members = p
                 .list(
                     MODULE_MEMBER_LIST,
@@ -125,17 +123,15 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             p.keyword(Expand)?;
             let template = p.qual_ident().commit(p)?;
-            let args = p.template_arg_list().commit(p)?;
-            let members = p
-                .opt(|p| {
-                    p.list(
-                        MODULE_MEMBER_LIST,
-                        LeftCurly,
-                        RightCurly,
-                        P::module_members_production,
-                    )
-                })
-                .commit(p)?;
+            let args = p.template_arg_list()?;
+            let members = p.opt(|p| {
+                p.list(
+                    MODULE_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::module_members_production,
+                )
+            })?;
             Ok(SpecTemplateExpand {
                 node_id: p.node(start),
                 template,

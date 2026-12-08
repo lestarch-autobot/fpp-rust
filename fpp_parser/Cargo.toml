@@ -14,6 +14,14 @@ fpp_core = { path = "../fpp_core", version = "=0.0.0" }
 fpp_ast = { path = "../fpp_ast", version = "=0.0.0" }
 rustc-hash = "2.1.1"
 
+[features]
+# Record which calls in the grammar a parse runs (scripts/production-coverage.py)
+production-coverage = []
+
+[[example]]
+name = "production_coverage"
+required-features = ["production-coverage"]
+
 [dev-dependencies]
 fpp_errors = { path = "../fpp_errors" }
 fpp_fs = { path = "../fpp_fs" }

@@ -174,6 +174,7 @@ impl From<fpp_core::DiagnosticMessageKind> for DiagnosticMessageKind {
             | fpp_core::DiagnosticMessageKind::EditorNote
             | fpp_core::DiagnosticMessageKind::ReferenceLine
             | fpp_core::DiagnosticMessageKind::ReferenceException
+            | fpp_core::DiagnosticMessageKind::ReferenceUnreported
             | fpp_core::DiagnosticMessageKind::Cause => DiagnosticMessageKind::Note,
         }
     }

@@ -1,0 +1,34 @@
+def constant
+  ident a
+  expr binop
+    expr binop
+      literal int 1
+      binop +
+      expr binop
+        expr binop
+          literal int 2
+          binop *
+          literal int 3
+        binop /
+        literal int 4
+    binop -
+    literal int 5
+def constant
+  ident b
+  expr binop
+    literal int 1
+    binop -
+    expr unop
+      unop -
+      literal int 2
+def constant
+  ident c
+  expr dot
+    expr dot
+      ident a
+      ident b
+    ident c
+def constant
+  ident d
+  expr paren
+    literal int 1

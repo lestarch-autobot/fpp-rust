@@ -587,3 +587,35 @@ fn remaining_text() {
     lexer.next();
     assert_eq!(lexer.as_str(), " b");
 }
+
+/// Which errors the lexer of the reference reports (`Lexer.scala`): a lone
+/// `<` or `>` and a string without its closing quote leave it without a
+/// token, which ends its reading where no token came before. The expected
+/// values are those of the Scala tools (supplemental tests `rev5e_lex_*`).
+#[test]
+fn errors_that_the_reference_reports() {
+    let reported = |content: &str| -> Vec<bool> {
+        let mut lexer = crate::Lexer::new(content);
+        lexer.by_ref().for_each(drop);
+        lexer
+            .errors()
+            .map(
+                |crate::LexerError::InvalidToken {
+                     reference_reports, ..
+                 }| *reference_reports,
+            )
+            .collect()
+    };
+    // No token yet: the first of these errors is the last
+    assert_eq!(reported("<\n<\n"), [true, false]);
+    assert_eq!(reported(">\n>\n"), [true, false]);
+    assert_eq!(reported("\"a\n\"b\n"), [true, false]);
+    assert_eq!(reported("$>\n~\n"), [true, true, false]);
+    assert_eq!(reported(" \\\n<\n~"), [true, false]);
+    // A token, a newline or a comment came before
+    assert_eq!(reported("~\n<\n~\n"), [true, true, true]);
+    assert_eq!(reported("\n<\n<\n"), [true, true]);
+    assert_eq!(reported("# c\n<\n<\n"), [true, true]);
+    assert_eq!(reported("a <\n<\n"), [true, true]);
+    assert_eq!(reported("0x <\n<\n"), [true, true, true]);
+}

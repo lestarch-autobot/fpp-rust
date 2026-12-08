@@ -152,6 +152,12 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
         })
     }
 
+    fn span_tu_location(&self, s: &Span) -> Span {
+        Span {
+            handle: self.ctx.borrow().span_get(s).tu_location,
+        }
+    }
+
     fn diagnostic_emit(&self, diag: Diagnostic) {
         self.ctx.borrow_mut().diagnostic_emit(diag)
     }
@@ -312,6 +318,12 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
         })
     }
 
+    fn span_tu_location(&self, s: &Span) -> Span {
+        Span {
+            handle: self.ctx.borrow().span_get(s).tu_location,
+        }
+    }
+
     fn diagnostic_emit(&self, _diag: Diagnostic) {
         panic!("cannot emit a diagnostic under a read-only compiler context")
     }
@@ -367,6 +379,7 @@ pub(crate) trait CompilerInterface {
     fn span_file(&self, s: &Span) -> SourceFile;
     fn span_include_span(&self, s: &Span) -> Option<Span>;
     fn span_expand_span(&self, s: &Span) -> Option<Span>;
+    fn span_tu_location(&self, s: &Span) -> Span;
 
     /// Diagnostic related functions
     fn diagnostic_emit(&self, diag: Diagnostic);

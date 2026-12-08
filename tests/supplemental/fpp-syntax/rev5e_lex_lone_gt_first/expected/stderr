@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/lone_gt_first.fpp:1.1
+> constant a = 1
+^
+error: invalid token: '>'

@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/struct_parameter_bad_concat.fpp:1.1
+"rray A = [1] U32
+^
+error: invalid token: missing string double quote closure

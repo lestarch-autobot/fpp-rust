@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/embedded-tab.fpp:1.1
+$>top!ol:gy,	
+^
+error: invalid token: invalid usage of '$', expected identifier
+fpp-check
+[ local path prefix ]/embedded-tab.fpp:1.2
+$>top!ol:gy,	
+ ^
+error: invalid token: '>'

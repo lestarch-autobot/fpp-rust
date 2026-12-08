@@ -149,13 +149,38 @@ syntax)
     # the inputs of the reviews, and the lossless syntax tree against the
     # compiler tools
     scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp/compiler/tools
-    # Every token of the reference syntax test deleted in turn: the error
-    # selection of every production. The self-test plants a defect in it
-    # and requires this check to report it
-    scripts/fuzz-syntax.py --deletions --allow-reference-crashes reference/fpp/compiler/tools/fpp-syntax/test/syntax.fpp
-    scripts/test-syntax-differential.sh
-    # The reference syntax test cut off before and after each token
-    scripts/fuzz-syntax.py --truncations --allow-reference-crashes reference/fpp/compiler/tools/fpp-syntax/test/syntax.fpp
+    # The sources of scripts/syntax-productions.txt with each token deleted,
+    # cut off at each token, and with each token changed: the error
+    # selection of every production. The coverage check requires that these
+    # inputs run every call of the grammar and tell every commit from its
+    # absence; the self-test plants such defects and requires these checks
+    # to report them. These are some 41,000 inputs, so the reference here is
+    # its native image (built from the jar; the Reference workflow checks
+    # that the two print the same): a JVM per input would take hours
+    scripts/production-coverage.py
+    if ! [ -x target/reference/native/fpp-syntax ]; then
+        FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+        export FPP_GRAALVM_JAVA_HOME
+        scripts/build-reference-native.sh
+    fi
+    (
+        FPP_REFERENCE_BIN=$PWD/target/reference/native
+        export FPP_REFERENCE_BIN
+        scripts/fuzz-syntax.py --deletions --allow-reference-crashes --productions
+        scripts/fuzz-syntax.py --truncations --allow-reference-crashes --productions
+        scripts/fuzz-syntax.py --changes --allow-reference-crashes --productions
+    # The errors of the lexer, and which of them the reference reports
+    scripts/fuzz-syntax.py --lexer-errors --allow-reference-crashes
+        scripts/test-syntax-differential.sh
+        # The mutated sources of the fourth review (15,108 files: every
+        # token of the reference test sources of the state machines, the
+        # topologies, the components and the definitions deleted, doubled,
+        # replaced, swapped, or cut off)
+        rm -rf target/syntax-review4-mutations
+        mkdir -p target/syntax-review4-mutations
+        tar -xJf tests/corpus/syntax-review4-mutations.tar.xz -C target/syntax-review4-mutations
+        scripts/differential-syntax.py --allow-reference-crashes fpp-syntax -- target/syntax-review4-mutations
+    )
     scripts/differential-syntax.py --allow-reference-crashes fpp-syntax -a -- tests/corpus/syntax-review
     scripts/differential-syntax.py --allow-reference-crashes fpp-to-fpp -- tests/corpus/syntax-review
     cargo test --release -p fpp_lsp_parser --test corpus -- --ignored --nocapture

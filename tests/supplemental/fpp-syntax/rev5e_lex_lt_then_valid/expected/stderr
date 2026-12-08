@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/lt_then_valid.fpp:1.1
+<
+^
+error: invalid token: '<'

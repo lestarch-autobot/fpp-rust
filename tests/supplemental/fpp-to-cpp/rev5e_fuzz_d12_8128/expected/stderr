@@ -1,0 +1,10 @@
+fpp-to-cpp
+[ local path prefix ]/illegal-character.fpp:1.1
+%<
+^
+error: invalid token: unicode value 37, hex 0x25
+fpp-to-cpp
+[ local path prefix ]/illegal-character.fpp:1.2
+%<
+ ^
+error: invalid token: '<'

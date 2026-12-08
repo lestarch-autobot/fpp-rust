@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/BasicSelf.fpp:1.1
+<module FppTest {
+^
+error: invalid token: '<'

@@ -1,0 +1,18 @@
+# Floors of the speed-up of fpp-syntax over the reference native build, per
+# platform (scripts/bench-syntax.py --floors, run by the Conformance jobs).
+#
+#   platform  per-process-floor  x20-floor  # medians the floors come from
+#
+# Each floor is half the median that the Conformance job of that platform
+# measured, so the margin for a slow or noisy runner is a factor of 2, and a
+# tool three times slower (a third of the median) fails. x20 is the lexer and
+# the parser; per process is dominated by process start-up.
+#
+# The medians are those of the nine CI runs on `main` from 3f3bd735 to
+# 04787ed3, which measured against the fprime-fpp 4.0.0a2 wheel. The jobs now
+# measure against the native image of the pinned commit and print its name;
+# set the floors again from their medians when the list of runs is long
+# enough (the log line of each workload is `<workload> <ms> <ms> <N>x`).
+linux-x86_64   1.4  3.3   # per file 2.8x, x20 6.7x
+linux-aarch64  1.3  4.1   # per file 2.6x, x20 8.3x
+darwin-arm64   1.3  4.2   # per file 2.7x, x20 8.5x

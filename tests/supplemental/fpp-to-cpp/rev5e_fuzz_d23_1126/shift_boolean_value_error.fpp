@@ -1,0 +1,1 @@
+ >on&stant b =( &true >> 1

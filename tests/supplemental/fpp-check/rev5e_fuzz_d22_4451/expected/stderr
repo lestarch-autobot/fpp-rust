@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/undef_instance.fpp:1.1
+" T {at 
+^
+error: invalid token: missing string double quote closure

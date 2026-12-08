@@ -2,7 +2,17 @@
 //! literals and the clauses of a specifier (`Parser.scala`: `ident`,
 //! `qualIdent`, `literalString`, `index`, and the `~>` and `opt` idioms).
 
-use super::super::{Commit, ParseResult, Parser};
+//!
+//! A commit of `Parser.scala` (`~!`, `~>!`, `<~!`) is a `.commit(p)` here,
+//! except before a parser that cannot fail: an optional one (`opt`), a
+//! repetition or a sequence of elements, or a production that is one of
+//! these. Such a parser succeeds or reports an error of its own, so a commit
+//! there does nothing, and no input could show that it is needed.
+//! `scripts/production-coverage.py` checks that each commit that is written
+//! fails in some input of the syntax differential, and that the input
+//! tells.
+
+use super::super::{Commit, ParseResult, Parser, coverage};
 use crate::SyntaxKind::{self, *};
 use crate::token::Token;
 use fpp_ast::*;
@@ -62,16 +72,28 @@ impl<'a> Parser<'a> {
     }
 
     /// `first ~>! p`
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     pub(super) fn after<T>(
         &mut self,
         first: TokenKind,
         p: impl FnOnce(&mut Self) -> ParseResult<T>,
     ) -> ParseResult<T> {
-        self.accept(first)?;
-        self.scope(p).commit(self)
+        self.after_at(coverage::here(), first, p)
+    }
+
+    /// [`Parser::after`] on behalf of the call at `site` in the grammar
+    fn after_at<T>(
+        &mut self,
+        site: coverage::Site,
+        first: TokenKind,
+        p: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        self.accept_at(site, first)?;
+        self.scope(p).commit_at(site, self)
     }
 
     /// `first ~>! p`, for a keyword
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     pub(super) fn after_keyword<T>(
         &mut self,
         first: KeywordKind,
@@ -81,15 +103,18 @@ impl<'a> Parser<'a> {
     }
 
     /// `opt(first ~>! p)`
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     pub(super) fn opt_after<T>(
         &mut self,
         first: TokenKind,
         p: impl FnOnce(&mut Self) -> ParseResult<T>,
     ) -> ParseResult<Option<T>> {
-        self.opt(|parser| parser.after(first, p))
+        let site = coverage::here();
+        self.opt(|parser| parser.after_at(site, first, p))
     }
 
     /// `opt(first ~>! p)`, for a keyword
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     pub(super) fn opt_after_keyword<T>(
         &mut self,
         first: KeywordKind,
@@ -99,16 +124,19 @@ impl<'a> Parser<'a> {
     }
 
     /// `opt(first ~>! p)`, for a keyword: a node of the lossless syntax tree
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     pub(super) fn opt_clause<T>(
         &mut self,
         kind: SyntaxKind,
         first: KeywordKind,
         p: impl FnOnce(&mut Self) -> ParseResult<T>,
     ) -> ParseResult<Option<T>> {
-        self.opt(|parser| parser.syntax(kind, |parser| parser.after(Keyword(first), p)))
+        let site = coverage::here();
+        self.opt(|parser| parser.syntax(kind, |parser| parser.after_at(site, Keyword(first), p)))
     }
 
     /// [`Parser::enclosed`]: a node of the lossless syntax tree
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     pub(super) fn list<T>(
         &mut self,
         kind: SyntaxKind,
@@ -116,12 +144,15 @@ impl<'a> Parser<'a> {
         close: TokenKind,
         p: impl FnOnce(&mut Self) -> ParseResult<T>,
     ) -> ParseResult<T> {
-        self.syntax(kind, |parser| parser.enclosed(open, close, p))
+        let site = coverage::here();
+        self.syntax(kind, |parser| parser.enclosed_at(site, open, close, p))
     }
 
     /// `first ~>! ident`: the name of a definition after its keyword
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     pub(super) fn name_after(&mut self, first: KeywordKind) -> ParseResult<Name> {
-        self.scope(|p| p.after_keyword(first, P::name))
+        let site = coverage::here();
+        self.scope(|p| p.after_at(site, Keyword(first), P::name))
     }
 
     /// `dot ~> node(ident)`

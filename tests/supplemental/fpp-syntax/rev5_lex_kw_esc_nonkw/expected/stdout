@@ -1,0 +1,3 @@
+def constant
+  ident foo
+  literal int 1

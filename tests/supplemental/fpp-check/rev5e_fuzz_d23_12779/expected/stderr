@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/invalid_nonnegative_integer_constant.fpp:1.1
+>onstat FW_ASSERTCO'NT_MAX constant= -1
+^
+error: invalid token: '>'

@@ -45,6 +45,11 @@ pub enum DiagnosticMessageKind {
     /// it in the reference. Editors leave the child out and show the
     /// diagnostic.
     ReferenceException,
+    /// The reference implementation does not report this diagnostic: its
+    /// lexer stopped reading the file at an earlier error. The reference
+    /// format prints nothing for the diagnostic; editors leave the child
+    /// out and show the diagnostic.
+    ReferenceUnreported,
 }
 
 #[derive(Clone, Debug)]
@@ -131,6 +136,17 @@ impl Diagnostic {
         self.children.push(DiagnosticMessage {
             kind: DiagnosticMessageKind::ReferenceException,
             message: exception.into(),
+            span: None,
+        });
+        self
+    }
+
+    /// Record that the reference does not report this diagnostic.
+    /// See [`DiagnosticMessageKind::ReferenceUnreported`].
+    pub fn unreported_by_reference(mut self) -> Diagnostic {
+        self.children.push(DiagnosticMessage {
+            kind: DiagnosticMessageKind::ReferenceUnreported,
+            message: String::new(),
             span: None,
         });
         self

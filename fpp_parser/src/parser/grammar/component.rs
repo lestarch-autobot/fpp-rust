@@ -129,10 +129,10 @@ impl<'a> Parser<'a> {
             let kind = alt!(p, p.input_port_kind(), p.failure("command kind expected"),)?;
             p.keyword(Command)?;
             let name = p.name()?;
-            let params = p.formal_param_list().commit(p)?;
-            let opcode = p.opt_clause(OPCODE, Opcode, P::expr_node).commit(p)?;
-            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
-            let queue_full = p.opt(P::queue_full_node).commit(p)?;
+            let params = p.formal_param_list()?;
+            let opcode = p.opt_clause(OPCODE, Opcode, P::expr_node)?;
+            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node)?;
+            let queue_full = p.opt(P::queue_full_node)?;
             Ok(SpecCommand {
                 node_id: p.node(start),
                 kind,
@@ -154,13 +154,11 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             p.keywords(Product, Container)?;
             let name = p.name().commit(p)?;
-            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
-            let default_priority = p
-                .opt(|p| {
-                    p.keywords(Default, Priority)?;
-                    p.syntax(DEFAULT_PRIORITY, P::expr_node).commit(p)
-                })
-                .commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node)?;
+            let default_priority = p.opt(|p| {
+                p.keywords(Default, Priority)?;
+                p.syntax(DEFAULT_PRIORITY, P::expr_node).commit(p)
+            })?;
             Ok(SpecContainer {
                 node_id: p.node(start),
                 name,
@@ -197,7 +195,7 @@ impl<'a> Parser<'a> {
                     let start = p.pos;
                     p.keyword(Throttle)?;
                     let count = p.expr_node().commit(p)?;
-                    let every = p.opt_clause(EVERY, Every, P::expr_node).commit(p)?;
+                    let every = p.opt_clause(EVERY, Every, P::expr_node)?;
                     Ok(EventThrottle {
                         node_id: p.node(start),
                         count,
@@ -209,21 +207,21 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             p.keyword(Event)?;
             let name = p.name()?;
-            let params = p.formal_param_list().commit(p)?;
+            let params = p.formal_param_list()?;
             let severity = p
                 .syntax_scope(EVENT_SEVERITY, |p| {
                     p.keyword(Severity)?;
                     severity_level(p).commit(p)
                 })
                 .commit(p)?;
-            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node)?;
             let format = p
                 .syntax_scope(FORMAT, |p| {
                     p.keyword(Format)?;
                     p.literal_string().commit(p)
                 })
                 .commit(p)?;
-            let throttle = p.opt(throttle_clause).commit(p)?;
+            let throttle = p.opt(throttle_clause)?;
             Ok(SpecEvent {
                 node_id: p.node(start),
                 name,
@@ -246,9 +244,9 @@ impl<'a> Parser<'a> {
             p.keyword(Internal)?;
             p.keyword(Port).commit(p)?;
             let name = p.name().commit(p)?;
-            let params = p.formal_param_list().commit(p)?;
-            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
-            let queue_full = p.opt(|p| p.syntax(QUEUE_FULL, P::queue_full)).commit(p)?;
+            let params = p.formal_param_list()?;
+            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node)?;
+            let queue_full = p.opt(|p| p.syntax(QUEUE_FULL, P::queue_full))?;
             Ok(SpecInternalPort {
                 node_id: p.node(start),
                 name,
@@ -283,10 +281,10 @@ impl<'a> Parser<'a> {
             let external = p.opt(|p| p.keyword(External))?;
             let name = p.name_after(Param)?;
             let type_name = p.after(Colon, P::type_name)?;
-            let default = p.opt_clause(DEFAULT, Default, P::expr_node).commit(p)?;
-            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
-            let set_opcode = opt_opcode(p, SET_OPCODE, Set).commit(p)?;
-            let save_opcode = opt_opcode(p, SAVE_OPCODE, Save).commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node)?;
+            let id = p.opt_clause(ID, Id, P::expr_node)?;
+            let set_opcode = opt_opcode(p, SET_OPCODE, Set)?;
+            let save_opcode = opt_opcode(p, SAVE_OPCODE, Save)?;
             Ok(SpecParam {
                 node_id: p.node(start),
                 name,
@@ -356,8 +354,8 @@ impl<'a> Parser<'a> {
                 let name = p.name_after(Port).commit(p)?;
                 let size = p.after(Colon, |p| p.opt(P::index)).commit(p)?;
                 let port = instance_type(p).commit(p)?;
-                let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
-                let queue_full = p.opt(P::queue_full_node).commit(p)?;
+                let priority = p.opt_clause(PRIORITY, Priority, P::expr_node)?;
+                let queue_full = p.opt(P::queue_full_node)?;
                 Ok(SpecGeneralPortInstance {
                     node_id: p.node(start),
                     kind,
@@ -378,8 +376,8 @@ impl<'a> Parser<'a> {
                 let input_kind = p.opt(P::input_port_kind)?;
                 let kind = special_kind(p)?;
                 let name = p.name_after(Port)?;
-                let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
-                let queue_full = p.opt(P::queue_full_node).commit(p)?;
+                let priority = p.opt_clause(PRIORITY, Priority, P::expr_node)?;
+                let queue_full = p.opt(P::queue_full_node)?;
                 Ok(SpecSpecialPortInstance {
                     node_id: p.node(start),
                     input_kind,
@@ -430,8 +428,8 @@ impl<'a> Parser<'a> {
             p.keywords(Product, Record)?;
             let name = p.name().commit(p)?;
             let record_type = p.after(Colon, P::type_name).commit(p)?;
-            let array = p.opt(|p| p.keyword(Array)).commit(p)?;
-            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
+            let array = p.opt(|p| p.keyword(Array))?;
+            let id = p.opt_clause(ID, Id, P::expr_node)?;
             Ok(SpecRecord {
                 node_id: p.node(start),
                 name,
@@ -452,8 +450,8 @@ impl<'a> Parser<'a> {
             p.keywords(State, Machine)?;
             let name = p.name_after(Instance)?;
             let state_machine = p.after(Colon, P::qual_ident).commit(p)?;
-            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node).commit(p)?;
-            let queue_full = p.opt(|p| p.syntax(QUEUE_FULL, P::queue_full)).commit(p)?;
+            let priority = p.opt_clause(PRIORITY, Priority, P::expr_node)?;
+            let queue_full = p.opt(|p| p.syntax(QUEUE_FULL, P::queue_full))?;
             Ok(SpecStateMachineInstance {
                 node_id: p.node(start),
                 name,
@@ -516,7 +514,7 @@ impl<'a> Parser<'a> {
                     p.keyword(first)?;
                     p.syntax(LIMIT_SEQUENCE, |p| {
                         p.accept(LeftCurly).commit(p)?;
-                        let limits = p.element_sequence(limit_node, Comma).commit(p)?;
+                        let limits = p.element_sequence(limit_node, Comma)?;
                         p.accept(RightCurly).commit(p)?;
                         Ok(limits)
                     })
@@ -528,11 +526,11 @@ impl<'a> Parser<'a> {
             p.keyword(Telemetry)?;
             let name = p.name()?;
             let type_name = p.after(Colon, P::type_name).commit(p)?;
-            let id = p.opt_clause(ID, Id, P::expr_node).commit(p)?;
-            let update = p.opt_after_keyword(Update, update_setting).commit(p)?;
-            let format = p.opt_clause(FORMAT, Format, P::literal_string).commit(p)?;
-            let low = limit_sequence(p, Low).commit(p)?;
-            let high = limit_sequence(p, High).commit(p)?;
+            let id = p.opt_clause(ID, Id, P::expr_node)?;
+            let update = p.opt_after_keyword(Update, update_setting)?;
+            let format = p.opt_clause(FORMAT, Format, P::literal_string)?;
+            let low = limit_sequence(p, Low)?;
+            let high = limit_sequence(p, High)?;
             Ok(SpecTlmChannel {
                 node_id: p.node(start),
                 name,

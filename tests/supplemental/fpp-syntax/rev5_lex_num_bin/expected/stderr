@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.15
+constant a = 0b101
+              ^
+error: unexpected token

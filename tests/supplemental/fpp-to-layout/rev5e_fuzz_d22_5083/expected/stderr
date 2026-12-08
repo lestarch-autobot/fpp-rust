@@ -1,0 +1,5 @@
+fpp-to-layout
+[ local path prefix ]/illegal-character.fpp:1.1
+<%
+^
+error: invalid token: '<'

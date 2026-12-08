@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/abs_type.fpp:1.1
+<type T
+^
+error: invalid token: '<'

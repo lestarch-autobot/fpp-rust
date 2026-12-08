@@ -1,11 +1,16 @@
-//! A guard on the speed of the parser that does not depend on the machine
-//! or on the reference: the time to parse the reference test sources
-//! against the time to only lex them.
+//! Guards on the speed of the lexer and of the parser that do not depend on
+//! the machine or on the reference.
 //!
-//! Lexing does the same reading of the text on every machine, so the ratio
-//! moves little between runners; a parser that becomes three times slower
-//! triples it. `scripts/bench-syntax.py` compares with the reference native
-//! build as well.
+//! - The parser: the time to parse the reference test sources against the
+//!   time to only lex them. Lexing does the same reading of the text on every
+//!   machine, so the ratio moves little between runners; a parser that
+//!   becomes three times slower triples it.
+//! - The lexer, which that ratio cannot see (a slower lexer improves it): the
+//!   time to lex the sources against the time of a fixed scan of the same
+//!   bytes, which looks at every byte once as a lexer must.
+//!
+//! `scripts/bench-syntax.py` compares with the reference native build as
+//! well.
 //!
 //! Run in release mode: `cargo test --release -p fpp_lsp_parser --test speed -- --ignored --nocapture`
 
@@ -16,6 +21,11 @@ use std::time::{Duration, Instant};
 /// machine it runs on. The bound lets a parser lose half its speed and
 /// fails one that is three times slower.
 const MAX_PARSE_TIME_PER_LEX_TIME: f64 = 30.0;
+
+/// The ratio measured on Linux x86-64 is 16; the test prints the one of
+/// the machine it runs on. The bound lets a lexer lose half its speed and
+/// fails one that is three times slower.
+const MAX_LEX_TIME_PER_SCAN_TIME: f64 = 35.0;
 
 struct Ignore;
 
@@ -45,6 +55,16 @@ fn lex(texts: &[String]) -> usize {
         .sum()
 }
 
+/// The fixed scan: a sum over the bytes that depends on each of them and on
+/// their order, so that it cannot be done on several bytes at once. Its time
+/// per byte is that of the machine and nothing else.
+fn scan(texts: &[String]) -> u32 {
+    texts
+        .iter()
+        .flat_map(|text| text.bytes())
+        .fold(0u32, |sum, byte| sum.rotate_left(5) ^ u32::from(byte))
+}
+
 fn parse(texts: &[String]) {
     let mut ctx = fpp_core::CompilerContext::new(Ignore);
     fpp_core::run(&mut ctx, || {
@@ -61,9 +81,7 @@ fn time(work: impl FnOnce()) -> Duration {
     start.elapsed()
 }
 
-#[test]
-#[ignore = "a timing: run it in release mode"]
-fn parsing_takes_a_bounded_multiple_of_lexing() {
+fn reference_sources() -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../reference/fpp/compiler/tools");
     let mut files = vec![];
     sources(&root, &mut files);
@@ -72,6 +90,38 @@ fn parsing_takes_a_bounded_multiple_of_lexing() {
         .filter_map(|file| std::fs::read_to_string(file).ok())
         .collect();
     assert!(texts.len() > 1000, "the reference sources are missing");
+    texts
+}
+
+#[test]
+#[ignore = "a timing: run it in release mode"]
+fn lexing_takes_a_bounded_multiple_of_a_scan_of_the_bytes() {
+    let texts = reference_sources();
+    let bytes: usize = texts.iter().map(String::len).sum();
+    let (mut scanning, mut lexing) = (Duration::MAX, Duration::MAX);
+    for _ in 0..25 {
+        scanning = scanning.min(time(|| {
+            std::hint::black_box(scan(std::hint::black_box(&texts)));
+        }));
+        lexing = lexing.min(time(|| {
+            std::hint::black_box(lex(std::hint::black_box(&texts)));
+        }));
+    }
+    let ratio = lexing.as_secs_f64() / scanning.as_secs_f64();
+    let rate = bytes as f64 / 1e6 / lexing.as_secs_f64();
+    println!(
+        "{bytes} bytes: scanning {scanning:.1?}, lexing {lexing:.1?} ({rate:.0} MB/s), ratio {ratio:.1}"
+    );
+    assert!(
+        ratio <= MAX_LEX_TIME_PER_SCAN_TIME,
+        "lexing takes {ratio:.1} times as long as scanning; the bound is {MAX_LEX_TIME_PER_SCAN_TIME}"
+    );
+}
+
+#[test]
+#[ignore = "a timing: run it in release mode"]
+fn parsing_takes_a_bounded_multiple_of_lexing() {
+    let texts = reference_sources();
 
     // The two are measured in turn, so that a slow moment of the machine
     // meets both; the best time of each is the one least disturbed

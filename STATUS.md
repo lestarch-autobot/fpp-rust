@@ -543,11 +543,44 @@ it). `scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp/compiler/tools`
 mutates those files (a token deleted, replaced, duplicated or inserted, or the
 file cut off) and compares the diagnostics of `fpp-syntax`: 600 of 600
 identical. CI runs it on every pull request (job "Differential"), together
-with the 1,792 distinct inputs of the generators of the third review
+with three checks on the sources of `scripts/syntax-productions.txt`, which
+are the reference test sources of the syntax, the state machines, the
+topologies, the components and the definitions, plus
+`tests/corpus/syntax-productions` for what those lack. (1) Each source with
+every token deleted, cut off at every token, and with every token doubled,
+replaced, preceded by another and swapped with the next, with and without
+its annotations, against the native image of the reference: some 41,000
+inputs. (2) `scripts/production-coverage.py`: those inputs run every call of
+the grammar (402), on success and on failure, and 139 of its 160 commits
+change a diagnostic when removed; the other 21 are listed with the reason in
+`conformance/unobservable-commits.txt`, and the check fails when the list
+is wrong either way. (3) `scripts/test-syntax-differential.sh` plants a
+missing commit in each grammar area (topology, state machine, expression,
+definition, template) and requires check 1 to report it. The 15,108 mutated
+sources of the fourth review (`tests/corpus/syntax-review4-mutations.tar.xz`)
+are compared the same way. It also runs
+the 1,792 distinct inputs of the generators of the third review
 (`tests/corpus/syntax-review`: numbers, strings, line continuations,
 annotations, control characters, invalid UTF-8, keywords as identifiers,
 separators), compared live with the jar for `fpp-syntax -a` and `fpp-to-fpp`:
 1,785 identical, 7 on which the reference dies of a Java exception (below).
+
+**Lexer errors that end the reading of the reference** (fifth integration
+review). In `Lexer.scala` a lone `<`, a lone `>` and a string without its
+closing quote report an error without setting a token, so the caller gets
+the token before the error again. Where no token, newline or comment came
+before, that is the initial end-of-input token: `list()` ends there and the
+later lexer errors of the file are never reported (`<\n<\n`: one error).
+After a token the stale token is returned once more and the lexer goes on;
+the repeated token is never parsed, because any lexer error fails `list()`
+before the parser runs. The shared lexer records for each error whether the
+reference reports it (`LexerError::reference_reports`); the compiler tools
+leave the others out, the LSP and Python diagnostics keep all of them
+(`fpp_lsp_server/tests/line_ends.rs`). `scripts/fuzz-syntax.py
+--lexer-errors` compares every sequence of up to three lexer-relevant pieces
+and 500 longer ones with the jar in the `syntax` Differential part, the
+self-test plants a lexer that goes on, and 46 `rev5e_*` supplemental tests
+hold the inputs of the review.
 
 Known differences, all of them inputs on which the reference crashes:
 
@@ -565,6 +598,18 @@ Known differences, all of them inputs on which the reference crashes:
   `fpp-syntax/unterminated_multiline_string` records the reference output and
   is expected to fail.
 - **Deeply nested input.** See "Deep nesting" below.
+- **Standard input opened on the null device for reading and writing**
+  (`fpp-check 0<>/dev/null`). The reference reads an empty input and exits
+  with status 0; fpp-rust reports `cannot open file stdin`, status 1, as
+  both do when standard input is closed (`fpp-check <&-`). The two cases
+  cannot be told apart after the Rust runtime has started: it replaces a
+  closed standard input by `open("/dev/null", O_RDWR)` before `main`, which
+  is the descriptor the shell makes for `0<>/dev/null` (`strace` shows the
+  same call; the flags, the device and the inode are equal, and
+  `/proc/self/fdinfo/0` is identical). Telling them apart needs code that
+  runs before the runtime, which is `unsafe` (a function in `.init_array`).
+  Closed standard input is the case that occurs (daemons, `cron`), so that
+  one matches. `</dev/null`, which opens for reading only, matches too.
 - **Large inputs to `fpp-to-fpp`.** `FppWriter` and `ExpandTemplates` of the
   reference recurse over lists and operator chains and overflow the JVM stack
   (observed with 20000 definitions in a file and with a chain of 3000 `+`);
@@ -1240,17 +1285,54 @@ largest depth accepted):
   while each level kept a copy of the list of enclosing names) and 395 MB on
   20,000 (the jar with `-Xss1g`: 1.1 GB; the native image overflows its
   stack). Its time grows with the square of the depth, as in the reference:
-  19 s for 20,000 (the jar: 119 s). Nested arrays and structs are linear: a
+  19 s for 20,000 (the jar: 119 s). Nested structs are linear: a
   value that has its type already is shared, not converted again, as in the
   reference (`fpp-check` on 3,000 nested structs used 2 GB and now uses
   30 MB).
+- **Costs that grow with the square of the depth** (fourth review, measured
+  on Linux x86-64; none is a difference in output):
+  - Nested arrays, `constant a = [[[...1...]]]`, in `fpp-check`: 0.2 s at
+    5,000 levels, 0.6 s at 10,000, 3.9 s at 20,000, in 127 MB. Each level
+    asks whether the value below has its type already
+    (`Value::is_aggregate_of_type`), which walks that value. The native
+    image takes 118 s for 3,000 levels.
+  - A definition in each of n nested modules, in `fpp-check`: 14 s at 8,000
+    levels, where the modules alone take 3 s. The qualified name of each
+    definition has as many parts as it has enclosing modules, and is built
+    from the map of parent symbols (`Analysis::get_qualified_name_from_map`).
+  - `fpp-to-fpp` on nested modules or module templates: 0.8 s at 5,000
+    levels, 3.3 s at 10,000, 14 s at 20,000. The output itself grows with
+    the square of the depth, since a line at depth n starts with 2n spaces:
+    200 MB at 10,000 levels. The time is that of writing it. The native
+    image did not finish 3,000 levels in 20 minutes.
+- **Chains of includes** (each file includes the next). `fpp-syntax -e`,
+  `fpp-to-fpp -e` and `fpp-depend` are linear in the length. So is the
+  analysis when each file also has a definition: `fpp-check` takes 0.09 s
+  for 4,000 files, 0.29 s for 8,000, 0.46 s for 16,000 and 0.95 s for 32,000
+  (the native image: 0.73 s for 4,000, and it overflows its stack at 8,000;
+  the jar with `-Xss1g`: 14 s for 16,000, 47 s for 32,000). It took 15 s for
+  16,000 and 104 s for 32,000 while the location of a definition in its
+  translation unit was found by walking the chain of includes for every
+  question; a location now keeps it (`SpanData::tu_location`). When each
+  include is inside a module (`module M { include "next" }`), the cost is
+  that of the nested modules above.
 - **Limited address space** (`ulimit -v`). The thread of a tool has a 1 GiB
   stack, or a sixteenth of a limited address space (at least 2 MiB); the
   rest is taken when it is used. With 300 MB of address space the tools
   accept 8,190 nested parentheses or structs and 3,000 nested modules; with
   150 MB, 8,190 nested parentheses, while 3,000 nested modules run out
-  of memory: `fpp-syntax` reports an internal error (no stack to grow into)
-  and `fpp-check` aborts (`memory allocation failed`). The
+  of memory. Every tool then ends the same way (`fpp-format`
+  and `fpp-diagram` included), whether the heap or a segment of the stack
+  was refused: the message of the Rust runtime on standard error,
+  `memory allocation of N bytes failed` and a `note:` line about
+  backtraces, and status 1. (They used to abort with status 134, to report
+  an assertion of the stack library as an internal error, or to panic with
+  status 101, depending on the tool and the limit.) The message cannot be
+  ours without `unsafe`: the runtime writes it before it aborts, and
+  replacing it needs an allocator or a hook that only `unsafe` code or a
+  nightly compiler can install. The tests `out_of_memory` of `fpp` and
+  `fpp_format` run the tools on 3,000 nested modules and module templates
+  with 60, 100 and 150 MB. The
   reference does not run at all under such a limit: the native image fails
   with `Failed to create the main Isolate` for any input with 16 GB of
   address space or less (it starts with 40 GB), and the JVM with `Could not
