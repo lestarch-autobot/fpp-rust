@@ -1,0 +1,100 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.26
+dictionary constant S1 = "	   ﻿😀￿￾􏿿"
+                         ^
+error: invalid token: missing string double quote closure
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.14
+active component C {
+             ^
+error: invalid token: unicode value 27, hex 0x1b
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.15
+active component C {
+              ^
+error: invalid token: unicode value 28, hex 0x1c
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.16
+active component C {
+               ^
+error: invalid token: unicode value 29, hex 0x1d
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.17
+active component C {
+                ^
+error: invalid token: unicode value 30, hex 0x1e
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.18
+active component C {
+                 ^
+error: invalid token: unicode value 31, hex 0x1f
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.19
+active component C {
+                  ^
+error: invalid token: unicode value 127, hex 0x7f
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.20
+active component C {
+                   ^
+error: invalid token: unicode value 128, hex 0x80
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.21
+active component C {
+                    ^
+error: invalid token: unicode value 159, hex 0x9f
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.22
+active component C {
+                    ^
+error: invalid token: unicode value 160, hex 0xa0
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.23
+active component C {
+                    ^
+error: invalid token: unicode value 8232, hex 0x2028
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.24
+active component C {
+                    ^
+error: invalid token: unicode value 8233, hex 0x2029
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.25
+active component C {
+                    ^
+error: invalid token: unicode value 65279, hex 0xfeff
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.26
+active component C {
+                    ^
+error: invalid token: unicode value 55357, hex 0xd83d
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.27
+active component C {
+                    ^
+error: invalid token: unicode value 56832, hex 0xde00
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.28
+active component C {
+                    ^
+error: invalid token: unicode value 65535, hex 0xffff
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.29
+active component C {
+                    ^
+error: invalid token: unicode value 65534, hex 0xfffe
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.30
+active component C {
+                    ^
+error: invalid token: unicode value 56319, hex 0xdbff
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.31
+active component C {
+                    ^
+error: invalid token: unicode value 57343, hex 0xdfff
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.32
+active component C {
+                    ^
+error: invalid token: missing string double quote closure

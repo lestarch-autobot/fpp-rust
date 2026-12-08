@@ -38,7 +38,10 @@ cli)
     # pyflakes at work (actionlint skips their checks when they are missing)
     scripts/test-workflow-lint.sh target/actionlint/actionlint
     # The Python scripts of the repository: undefined names, unused imports
-    python3 -m pyflakes scripts
+    # (every Python file of the repository: actionlint only sees Python that
+    # is inline in a workflow; the one file left out re-exports the native
+    # module with a star import, which pyflakes cannot follow)
+    git ls-files '*.py' ':!fpp_python/python/fpp/__init__.py' | xargs python3 -m pyflakes
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;
@@ -66,6 +69,7 @@ assert lines("") == [] and lines("a\n") == ["a"] and lines("a\r\nb") == ["a\r", 
         tests/supplemental/fpp-check/rev4s_qual_a \
         tests/supplemental/fpp-check/rev4s_qual_e
     java=${FPP_REF_JAVA:-java}
+    scripts/check-reference-jdk.sh "$java"
     classpath=target/reference/bin/fpp.jar:target/oracle
     python3 scripts/scala-oracle/hash-cases.py > fpp_scala/tests/hashes.cases
     "$java" -XX:-UsePerfData -cp "$classpath" Hashes < fpp_scala/tests/hashes.cases > fpp_scala/tests/hashes.expected
@@ -127,8 +131,14 @@ locales)
 dict-layout)
     scripts/differential-supplemental.sh fpp-to-dict fpp-to-layout
     scripts/differential-generated.sh
-    # names outside the character set of the locale (Linux only)
-    if test "$(uname)" = Linux; then scripts/differential-layout-locale.sh; fi
+    # Names and text outside the character set of the locale, in UTF-8, C,
+    # single-byte and multi-byte locales made here with localedef (Linux only)
+    if test "$(uname)" = Linux; then
+        test -f /usr/share/i18n/charmaps/EUC-JP.gz || test -f /usr/share/i18n/charmaps/EUC-JP ||
+            { sudo apt-get update -q && sudo apt-get install -y -q locales; }
+        python3 scripts/differential-dict-layout-locales.py --self-test
+        python3 scripts/differential-dict-layout-locales.py
+    fi
     ;;
 cpp)
     # The generated C++ for every model of the reference test tree and of

@@ -70,7 +70,10 @@ fn native() -> &'static Native {
             Some(name) if name == "C" || name == "POSIX" => Native::Ascii,
             // the C library knows whether the locale is installed and which
             // character set it has
-            Some(name) => character_map(&name).map_or(Native::Utf8, |name| of_codeset(&name)),
+            Some(name) => match character_map(&name) {
+                Some(codeset) => of_codeset(&codeset),
+                None => without_utility(&name, codeset_in_locale_path(&name)),
+            },
         }
     })
 }
@@ -97,6 +100,25 @@ fn character_map(locale: &std::ffi::OsStr) -> Option<String> {
         return Some(codeset_in_locale_path(locale).unwrap_or_else(|| "US-ASCII".to_string()));
     }
     Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+/// The character set of the locale `locale` where the utility `locale`
+/// cannot be run (it is looked up through `PATH`): that of the locale in
+/// `LOCPATH` (`in_locale_path`) if it is there, else UTF-8 if the locale is
+/// named so. Any other locale is taken for one of US-ASCII, in which the
+/// tools write no file and delete no file that has a name outside US-ASCII:
+/// the runtime, in the character set that could not be found, may do more,
+/// never something else.
+fn without_utility(locale: &OsStr, in_locale_path: Option<String>) -> Native {
+    if let Some(codeset) = in_locale_path {
+        return of_codeset(&codeset);
+    }
+    let name = locale.to_string_lossy().to_ascii_lowercase();
+    let codeset = name.split_once('.').map(|(_, codeset)| codeset);
+    match codeset.map(|codeset| codeset.split('@').next().unwrap_or(codeset)) {
+        Some("utf-8" | "utf8") => Native::Utf8,
+        _ => Native::Ascii,
+    }
 }
 
 /// The character set of the locale `locale` if a directory of `LOCPATH`
@@ -282,6 +304,20 @@ impl Encoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_locale_that_cannot_be_asked_for_is_utf8_by_name_or_ascii() {
+        let of = |locale: &str| without_utility(OsStr::new(locale), None);
+        assert!(matches!(of("en_US.UTF-8"), Native::Utf8));
+        assert!(matches!(of("en_US.utf8@euro"), Native::Utf8));
+        assert!(matches!(of("en_US.ISO-8859-1"), Native::Ascii));
+        assert!(matches!(of("de_DE"), Native::Ascii));
+        let found = Some("UTF-8".to_string());
+        assert!(matches!(
+            without_utility(OsStr::new("de_DE"), found),
+            Native::Utf8
+        ));
+    }
 
     #[test]
     fn every_byte_above_0x7f_of_an_argument_is_replaced() {

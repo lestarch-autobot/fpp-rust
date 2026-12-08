@@ -37,6 +37,35 @@ elif test -n "\$JAVA_HOME"; then java=\$JAVA_HOME/bin/java
 else java=java
 fi
 unset JDK_JAVA_OPTIONS
+# The reference is this jar on the pinned release of the JDK only
+# (scripts/check-reference-jdk.sh): any other fails here, loudly, whatever
+# script runs the launcher. Asking starts a JVM, so the answer is kept: the
+# file jdk-checked next to this directory names the runtime that passed and
+# is newer than it. (The scripts that compare ask once per run without this
+# cache, which does not see a symbolic link that now leads to an older
+# file.) Only what the shell has built in is used: the launcher also runs
+# with a PATH that has nothing.
+checked="$(cd "$(dirname "$1")" && pwd)/../jdk-checked"
+runtime=\$(command -v "\$java")
+seen=
+test -r "\$checked" && read -r seen < "\$checked"
+if test -z "\$runtime" || test "\$seen" != "\$runtime" || test ! "\$checked" -nt "\$runtime"
+then
+  case \$("\$java" -XshowSettings:properties -version 2>&1) in
+    *"java.version = $FPP_REFERENCE_JDK
+"*)
+      echo "\$runtime" > "\$checked" ;;
+    *)
+      # FPP_REF_JAVA_UNPINNED: on purpose; the scripts warn, a launcher
+      # would warn in every output
+      if test -z "\$FPP_REF_JAVA_UNPINNED"
+      then
+        echo "error: the reference tools are pinned to JDK $FPP_REFERENCE_JDK, which '\$java' is not" 1>&2
+        echo "       (set FPP_REF_JAVA to the java of that release, or FPP_REF_JAVA_UNPINNED=1 to go on)" 1>&2
+        exit 1
+      fi ;;
+  esac
+fi
 # FPP_REF_JAVA_OPTIONS: more options for the JVM, e.g. -Xss1g for the stack
 # that the native image of the reference has
 # -XX:-UsePerfData: no /tmp/hsperfdata_<user>/<pid> file. A process id that

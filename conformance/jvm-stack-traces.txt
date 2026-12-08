@@ -746,6 +746,12 @@ supplemental/fpp-to-layout/r5b_portmap_b8_u01
 supplemental/fpp-to-layout/r5b_portmap_b8_u02
 supplemental/fpp-to-layout/r5b_portmap_b8_u03
 supplemental/fpp-to-layout/r5b_portmap_b8_u13
+supplemental/fpp-to-layout/r6_l11_layout_is_file
+supplemental/fpp-to-layout/r6_l14_symlink_dangling
+supplemental/fpp-to-layout/r6_l16_symlink_loop
+supplemental/fpp-to-layout/r6_l21_d_file
+supplemental/fpp-to-layout/r6_l33_d_toolong
+supplemental/fpp-to-layout/r6_l38_uni_d_c_locale
 supplemental/fpp-to-layout/rev4e_ok_084
 supplemental/fpp-to-layout/rev6s_anon_b1
 supplemental/fpp-to-layout/rev6s_anon_b2

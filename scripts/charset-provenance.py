@@ -102,6 +102,7 @@ def main():
         os.path.join(os.environ["JAVA_HOME"], "bin/java") if os.environ.get("JAVA_HOME") else "java"
     )
     os.environ.pop("JDK_JAVA_OPTIONS", None)
+    subprocess.run([str(ROOT / "scripts/check-reference-jdk.sh")], check=True)
     OUT.mkdir(parents=True, exist_ok=True)
     probes = sorted(str(path) for path in (ROOT / "scripts/jdk-probe").glob("*.java"))
     subprocess.run([os.environ.get("FPP_JAVAC", "javac"), "-d", str(OUT), *probes], check=True)

@@ -281,7 +281,10 @@ Notes on the numbers:
       image is built with GraalVM Community for JDK 25.0.5.1 downloaded by
       checksum (`scripts/fetch-reference-graalvm.sh`), and
       `scripts/check-reference-jdk.sh` fails the scripts that install the
-      reference tools or generate expected output on any other release. A
+      reference tools, generate expected output or compare with the
+      reference on any other release, and the launchers of
+      `target/reference/bin` refuse to start one (the answer for a runtime
+      that passed is kept in `target/reference/jdk-checked`). A
       later patch release of the JDK therefore cannot change expected
       output without a change of the pin. Temurin 25.0.5.1 and the Java
       runtime of that GraalVM agree on the builder measurements.
@@ -343,21 +346,47 @@ Notes on the numbers:
 - The workflow files are checked in one place, the `cli` part of the
   Differential check (`scripts/ci-differential.sh`): `actionlint` with
   `shellcheck` and `pyflakes` on the scripts of the steps.
-- File names outside the character set of the locale
-  (`fpp_core/src/native_path.rs`, `os_path` and `native_name`). The Java runtime
-  names files in the character set of `LC_ALL`, `LC_CTYPE` or `LANG` (on
-  Linux; UTF-8 on macOS): `fpp-to-layout` leaves a stale file whose name
-  that character set cannot read in the layout directory, as the
-  reference does, and ends with `java.nio.file.InvalidPathException:
-  Malformed input or input contains unmappable characters: ??/??/M_TLayout`
-  for `-d é/ü` under `LC_ALL=C`. `scripts/differential-layout-locale.sh`
-  compares 17 such cases with the reference in CI (Linux); they are no
-  supplemental tests because they need a locale and names that are not
-  UTF-8. Charsets other than US-ASCII and UTF-8 (a locale such as
-  `en_US.ISO-8859-1`) are treated as one byte per character and have not
-  been compared with the reference. Not unit D: the reference also prints
-  `?` for such characters in diagnostics of the shared command line
-  (`é.fpp` as an input file under `LC_ALL=C`), which the tools do not.
+- The locale (`fpp-to-dict` and `fpp-to-layout`). Both tools take the
+  character set of the locale from the shared layer of all tools
+  (`fpp/src/native_encoding.rs`, `fpp_core/src/native_path.rs`; see "The
+  locale" under "`fpp-from-xml` (unit D2)"), and
+  `fpp_layout_writer/src/java_files.rs` keeps only the emulation of
+  `Files.createDirectories`. What the reference does, and the tools with it:
+  - `-d <directory>` that the character set cannot encode (`-d é` under
+    `LC_ALL=C`, `-d 😀` in ISO-8859-1): `java.nio.file.InvalidPathException:
+    Malformed input or input contains unmappable characters: <name with ?>`,
+    status 1, and nothing is created or written, also when a directory of
+    the name with `?` or U+FFFD in place of the characters exists.
+  - A stale file of the layout directory is deleted if its name, decoded
+    in the character set and encoded again, names a file: itself when the
+    bytes are valid in the set, otherwise nothing or another file (`é.txt`
+    in UTF-8 is kept in `C`, where the name is read as `??.txt`).
+  - The dictionary is written in the character set (`?` for a character
+    that it lacks), like standard output.
+  `scripts/differential-dict-layout-locales.py` (part `dict-layout` of the
+  Differential check, Linux) compares 19 cases with the reference in 19
+  locales: 361 identical, 0 different. The cases are the 15 `m*` inputs of
+  the sixth review and 4 of the fifth; the locales are UTF-8, `C`, `POSIX`,
+  none, three that are not installed, ISO-8859-1, ISO-8859-15, EUC-JP and
+  GB18030 (made with `localedef`), and two with a `PATH` that has no
+  `locale` utility. A file that only one side deletes and a directory that
+  only one side creates are differences. They are no supplemental tests
+  because they need locales and names that are not UTF-8. Residual, not
+  compared with the reference:
+  - **The codeset is asked of the utility `locale` (`locale charmap`),
+    which is found through `PATH`**; the Java runtime asks the C library.
+    Without the utility the tools read the locale from `LOCPATH`, take a
+    locale named `*.UTF-8` or `*.utf8` for UTF-8, and take any other
+    locale for US-ASCII. So for a locale that is installed in the system
+    (not in `LOCPATH`), is not UTF-8, and is used with a `PATH` without
+    `locale`, the tools refuse a `-d` directory outside US-ASCII that the
+    reference creates, keep stale layout files with such names that the
+    reference deletes, and write `?` in the dictionary where the reference
+    writes the character. They never delete a file or create a directory
+    that the reference does not. (No such locale is installed on the
+    machines used; the case with `LOCPATH` is compared.)
+  - A codeset outside `fpp/src/native_codesets.txt`, and macOS: as for all
+    tools (unit D2).
 - `scripts/differential-supplemental.sh` runs a test whose arguments leave
   its directory (`-d a/../..`, `-d /dev/null`) in a throw-away root, so
   every supplemental test of the two tools runs live against the reference.
@@ -371,6 +400,42 @@ Notes on the numbers:
 
 What is not done or not verified, by unit. The sections below describe the
 state; what changed and when is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+### `fpp-to-dict` and `fpp-to-layout` (unit D)
+
+The state of the two tools is in the list "Known deviations of `fpp-to-dict`
+and `fpp-to-layout`" under "State per tool". Open:
+
+- **Oversized dictionaries are not compared in CI.** The 13 models of
+  `scripts/differential-oversized.sh` need about 26 GB; the workflow
+  `differential-oversized.yml` runs them on request on a runner that has the
+  memory (none is configured, so it has no schedule and has not run). Last
+  full run, by hand: 2026-12-08 (UTC), on the tree of the pull request that
+  added this line (`main` at `87b9a25e` with the fifth review of
+  `fpp-from-xml` and the sixth review of unit D), against the native image
+  of `55fe3cc` built with GraalVM CE for JDK 25.0.5.1, Linux x86-64, 31 GB:
+  13 identical, 0 different.
+- **Locales that the utility `locale` cannot be asked for** (no `locale` on
+  `PATH`, locale not in `LOCPATH` and not UTF-8) are taken for US-ASCII: the
+  tools then do less than the reference, never something else. macOS and
+  codesets outside `fpp/src/native_codesets.txt` are not compared.
+- **The heap of the reference**: inputs on which Scala dies of `Java heap
+  space` (the reviewers' `h_*`) have no test; `fpp-to-dict` gives the
+  outcome of a reference with enough heap.
+- **Stack frames of the JVM** are not reproduced (program decision); the
+  nonnumeric `string size` and `base id` crashes are shared analysis.
+- **Inputs of the sixth review that are no supplemental test** (103 are:
+  `r6_*`): a read-only layout directory (`l34_layoutdir_ro`; git does not
+  keep the permission; compared by hand, identical); 5 whose output files
+  differ only in case (`e09`, `e10`, `l02`, `l03`, `l04`; macOS cannot
+  check them out, the generated differential makes such names live); 16
+  order models with dictionaries of 1.6 to 8 MB (`o031` to `o300`; the
+  reference needs minutes each; `o031` to `o256` were compared by hand,
+  identical; `o001` to `o017` are tests); `d09_array_size_max`
+  (the heap, above); the `m*` cases (the locale differential).
+- **Not measured:** oversized dictionaries on macOS or aarch64; a reference
+  built with a JDK other than 25.0.5.1 (one message line differs for
+  dictionaries over 2 GB with 25.0.4 and older).
 
 ### F Prime integration (unit E)
 

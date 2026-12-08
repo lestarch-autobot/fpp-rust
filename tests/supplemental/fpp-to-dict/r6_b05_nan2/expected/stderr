@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:2.29
+dictionary constant G = 0.0/0.0
+                            ^
+error: division by zero

@@ -38,6 +38,8 @@
 root=$(cd "$(dirname "$0")/.." && pwd)
 generators=$root/tests/generators/unit-d
 reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
+# The reference is the pinned release of the JDK only
+"$root/scripts/check-reference-jdk.sh" || exit 1
 seeds=${1:-20}
 first=${2:-1}
 last=$((first + seeds - 1))

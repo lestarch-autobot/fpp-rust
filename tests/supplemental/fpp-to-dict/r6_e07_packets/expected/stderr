@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:21.56
+  telemetry packets P1 { packet A id 0 group 0 { c.X } packet B group 0xFF { c.Y c.X } } omit { c.Z }
+                                                       ^
+error: } expected

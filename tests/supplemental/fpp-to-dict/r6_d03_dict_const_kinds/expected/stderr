@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.1
+dictionary constant b = a
+^
+error: dictionary constant must have a numeric, Boolean, string, or enum type

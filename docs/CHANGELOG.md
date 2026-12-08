@@ -4,6 +4,14 @@ What changed, by unit, newest first. [STATUS.md](../STATUS.md) describes the
 present state and lists the open items; history goes here, so that an open
 item is not buried in it.
 
+## `fpp-to-dict` and `fpp-to-layout` (unit D)
+
+| Pull request | What it did |
+| --- | --- |
+| sixth external review | `fpp-to-dict -d` and the files of `fpp-to-layout` go through the shared locale layer (`fpp_core/src/native_path.rs`): no directory that the user did not name, names decoded in the character set of the locale (ISO-8859-x, EUC-JP, GB18030). `scripts/differential-dict-layout-locales.py` (19 cases in 19 locales) replaces `differential-layout-locale.sh`. The launchers of the reference tools refuse a JDK other than the pinned one. `pyflakes` on every Python file. Workflow `differential-oversized.yml`, on request. 103 `r6_*` supplemental tests. |
+| #118 (fifth external review) | Oversized dictionaries end as the native image of the reference does; the JDK of the reference pinned to 25.0.5.1; `-XX:-UsePerfData` on every reference JVM; validity of generated models judged by Scala; typed errors in the encoder and the layout writer. |
+| #107 (fourth external review) | Arrays as runs of an element; the generated differential repaired; path cases run live in a throw-away root. |
+
 ## F Prime integration, packaging, benchmarks, conformance ratchet (unit E)
 
 | Pull request | What it did |

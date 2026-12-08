@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:29.3
+  async command K(
+  ^
+error: command may not have ref parameters

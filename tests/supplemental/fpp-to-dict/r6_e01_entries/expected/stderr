@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:30.38
+  telemetry T2: U32 update on change id 0x30
+                                     ^
+error: } expected

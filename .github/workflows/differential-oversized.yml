@@ -1,0 +1,48 @@
+# fpp-to-dict against the native image of the reference at the lengths where
+# the reference can no longer print a dictionary (13 models around 2 GB of
+# text: scripts/differential-oversized.sh). The reference needs about 26 GB
+# for them, which the standard runners of GitHub (16 GB) do not have: with
+# less it ends with `Java heap space` and the run fails. So this runs on
+# request only, on a runner that is named at the request and has 32 GB or
+# more (a larger runner or a self-hosted one), and has no schedule.
+# STATUS.md records the last full run by hand.
+name: Differential (oversized dictionaries)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Label of a runner with at least 32 GB of memory and 10 GB of disk
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  oversized:
+    name: Oversized dictionaries (${{ inputs.runner }})
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the tools
+        run: cargo build --release -p fpp
+      # GraalVM Community for the pinned release of the JDK, by checksum,
+      # as in reference.yml
+      - name: Build the native image from the reference jar
+        run: |
+          FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+          export FPP_GRAALVM_JAVA_HOME
+          JAVA_HOME=$FPP_GRAALVM_JAVA_HOME scripts/fetch-reference.sh
+          scripts/build-reference-native.sh
+      - name: The machine has the memory
+        run: |
+          total=$(awk '/^MemTotal:/ { print int($2 / 1048576) }' /proc/meminfo)
+          echo "memory: $total GB"
+          test "$total" -ge 30 ||
+            { echo "error: the reference needs about 26 GB for these models" >&2; exit 1; }
+      - name: Compare the dictionaries at the limits of the reference
+        run: scripts/differential-oversized.sh "$GITHUB_WORKSPACE/target/reference/native/fpp"
