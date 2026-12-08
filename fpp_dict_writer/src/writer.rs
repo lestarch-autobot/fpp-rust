@@ -153,11 +153,7 @@ fn write_dictionary(
     let json = DictionaryJsonEncoder::new(a, dictionary, &metadata).dictionary_as_json();
     let path = Path::new(dir).join(&file.name);
     // `Paths.get(dir, fileName)` of the reference
-    let name = path.to_string_lossy();
-    if !fpp_core::is_native_path(&name) {
-        let exception = fpp_core::invalid_path_exception(&name);
-        return Err(DictionaryError::UncaughtException(exception));
-    }
+    fpp_core::require_native_path(&path.to_string_lossy());
     let cannot_open = |_| DictionaryError::CannotOpenFile(fpp_core::normalize_path(&path));
     match json {
         Ok(json) => write_json_file(&path, &json).map_err(cannot_open),
