@@ -76,6 +76,9 @@ jobs:
       - name: Build
         run: cargo build --workspace
       - name: Test
+        # It takes about 5 minutes. A test that hangs ends the step with its
+        # log, not the job at its limit without one.
+        timeout-minutes: 30
         run: cargo test --workspace
 
   conformance:

@@ -85,7 +85,8 @@ DEFAULT_TIME, DEFAULT_EDIT, DEFAULT_MEMORY_MB = 30.0, 5.0, 4096
 SUPERVISOR_MB = 384
 # How far above its limit a worker may be seen. Linux refuses the worker
 # address space beyond the limit plus 3 GiB that it reserves and does not
-# use; elsewhere the supervisor looks every 50 ms (macOS: 500 ms) and the
+# use; elsewhere the supervisor looks every 50 ms (every 5 ms above half of
+# the limit) and the
 # worker gets as far as it can allocate meanwhile.
 WORKER_OVER_MB = 1024 if sys.platform.startswith("linux") else 3072
 # How much the supervisor may grow in the second half of the random edits

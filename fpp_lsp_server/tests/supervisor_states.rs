@@ -20,7 +20,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
-use support::Workspace;
+use support::{Watched, Workspace, children, signal, watch};
 
 /// The limits of the worker in these runs
 const LIMITS: [(&str, &str); 3] = [
@@ -118,6 +118,8 @@ const KINDS: [Kind; 14] = [
 struct Session {
     name: String,
     workspace: Workspace,
+    /// Ends the tests if this server is still there much later
+    _watched: Watched,
     child: Child,
     stdin: Option<ChildStdin>,
     messages: Receiver<Value>,
@@ -133,24 +135,6 @@ struct Session {
     version: u64,
     /// Every worker that was seen
     workers: Vec<u32>,
-}
-
-fn children(process: u32) -> Vec<u32> {
-    let output = Command::new("pgrep")
-        .args(["-P", &process.to_string()])
-        .output()
-        .unwrap();
-    let text = String::from_utf8_lossy(&output.stdout);
-    text.lines()
-        .filter_map(|line| line.trim().parse().ok())
-        .collect()
-}
-
-fn signal(process: u32, name: &str) {
-    let _ = Command::new("kill")
-        .args([name, &process.to_string()])
-        .stderr(Stdio::null())
-        .status();
 }
 
 /// Whether a process is there and not a zombie
@@ -187,6 +171,7 @@ impl Session {
             }
         });
         Session {
+            _watched: watch(&name, child.id()),
             name,
             workspace,
             child,

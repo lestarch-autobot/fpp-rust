@@ -52,6 +52,13 @@ pub(crate) use worker::{WorkerOptions, running as running_worker};
 /// How often the supervisor looks at the clock and at the memory of the worker
 const TICK: Duration = Duration::from_millis(50);
 
+/// How often the supervisor looks at the memory of a worker that holds more
+/// than half of its limit. What a worker gets past the limit is what it
+/// allocates between two looks; a worker far below the limit does not reach
+/// it within a [`TICK`], and a supervisor that waits for the client is not
+/// woken more often than that.
+const NEAR_TICK: Duration = Duration::from_millis(5);
+
 /// How long the worker may be left alone before it is asked whether it is
 /// alive: an analysis that never ends is found even if the client is silent.
 const IDLE_CHECK: Duration = Duration::from_secs(5);
@@ -191,6 +198,9 @@ pub(crate) struct Supervisor {
     shutdown: bool,
     /// What the last worker that was stopped for its memory held, in bytes
     over_memory: u64,
+    /// Whether the worker held more than half of its memory limit at the
+    /// last look: its memory is looked at every [`NEAR_TICK`] then
+    near_limit: bool,
 }
 
 impl Supervisor {
@@ -221,6 +231,7 @@ impl Supervisor {
             edits: 0,
             shutdown: false,
             over_memory: 0,
+            near_limit: false,
         }
     }
 
@@ -232,6 +243,7 @@ impl Supervisor {
         let messages = documents::follow(messages);
         self.start_worker(None);
         let ticks = crossbeam_channel::tick(TICK);
+        let near_ticks = crossbeam_channel::tick(NEAR_TICK);
         let mut client_done = false;
         let mut done_since = None;
         loop {
@@ -259,6 +271,7 @@ impl Supervisor {
 
             let mut select = Select::new();
             let tick = select.recv(&ticks);
+            let near_tick = self.near_limit.then(|| select.recv(&near_ticks));
             let from_client = take_client.then(|| select.recv(&messages));
             let from_worker = output
                 .as_ref()
@@ -274,6 +287,9 @@ impl Supervisor {
             if index == Some(tick) {
                 let _ = ready.recv(&ticks);
                 self.check();
+            } else if index == near_tick {
+                let _ = ready.recv(&near_ticks);
+                self.check_memory();
             } else if index == from_client {
                 match ready.recv(&messages) {
                     Ok(event) => self.on_client(event),
@@ -768,15 +784,26 @@ impl Supervisor {
 
     // ---- the limits -------------------------------------------------------
 
+    /// Stops a worker that holds more than its memory limit. Returns whether
+    /// there is a worker after it.
+    fn check_memory(&mut self) -> bool {
+        let used = self.worker.as_mut().map(|worker| worker.memory());
+        self.near_limit = used.flatten().unwrap_or(0) > self.limits.memory / 2;
+        match used {
+            Some(Some(used)) if used > self.limits.memory => {
+                self.over_memory = used;
+                self.near_limit = false;
+                self.stop_worker(Stop::Memory);
+                false
+            }
+            Some(_) => true,
+            None => false,
+        }
+    }
+
     fn check(&mut self) {
-        let Some(worker) = &mut self.worker else {
+        if !self.check_memory() {
             return;
-        };
-        if let Some(used) = worker.memory()
-            && used > self.limits.memory
-        {
-            self.over_memory = used;
-            return self.stop_worker(Stop::Memory);
         }
         let now = self.clock.now();
         let hurried = self

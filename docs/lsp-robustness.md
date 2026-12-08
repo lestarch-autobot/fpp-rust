@@ -104,8 +104,28 @@ outside, and a failed allocation ends the whole process.
 
 | Platform | How rule 3 is enforced | How far a worker gets past the limit |
 | --- | --- | --- |
-| Linux | `RLIMIT_AS` on the worker: the memory limit plus 3 GiB of address space that the worker reserves and does not use (the 1 GiB stack of the analysis, allocator arenas). An allocation beyond it fails and the worker ends at once. In addition the supervisor reads the resident memory every 50 ms and stops the worker at the limit. | Resident memory: what it allocates in 50 ms, and never more than 3 GiB |
-| macOS | No limit of the system holds a process there (`RLIMIT_AS` is accepted and not enforced). The supervisor reads the physical footprint of the worker every 50 ms (`proc_pid_rusage`, through the `libproc` crate) and stops the worker at the limit. The footprint counts the memory the system has compressed; the resident memory that `ps` prints leaves it out, so a worker whose memory compresses well never reaches a limit on it. If the system does not tell the footprint, the supervisor says so on standard error and reads the resident memory with `ps` every 100 ms instead. | What it allocates in 50 ms. The error of the refused requests says what the supervisor read when it stopped the worker ("it held 4173 MiB, more than the memory limit of 4096 MiB"); on every CI run the soak grows a worker with memory that compresses well under the default limit, requires that the memory limit is what stops it, prints that reading, and fails beyond 3 GiB over the limit. |
+| Linux | `RLIMIT_AS` on the worker: the memory limit plus 3 GiB of address space that the worker reserves and does not use (the 1 GiB stack of the analysis, allocator arenas). An allocation beyond it fails and the worker ends at once. In addition the supervisor reads the resident memory (see below how often) and stops the worker at the limit. | Resident memory: what it allocates between two readings, and never more than 3 GiB |
+| macOS | No limit of the system holds a process there (`RLIMIT_AS` is accepted and not enforced). The supervisor reads the physical footprint of the worker (`proc_pid_rusage`, through the `libproc` crate) and stops the worker at the limit. The footprint counts the memory the system has compressed; the resident memory that `ps` prints leaves it out, so a worker whose memory compresses well never reaches a limit on it. If the system does not tell the footprint, the supervisor says so on standard error and reads the resident memory with `ps` every 100 ms instead. | What it allocates between two readings; no limit of the system is behind it. The error of the refused requests says what the supervisor read when it stopped the worker ("it held 4173 MiB, more than the memory limit of 4096 MiB"); on every CI run the soak grows a worker with memory that compresses well under the default limit, requires that the memory limit is what stops it, prints that reading, and fails beyond 3 GiB over the limit. |
+
+**How far past the limit: measured, not guaranteed.** The supervisor reads
+the memory of the worker every 50 ms, and every 5 ms once the worker holds
+more than half of its limit. A worker is stopped at the first reading above
+the limit, so it gets past the limit by what it allocates between two
+readings: the interval times its allocation rate, plus what it allocates
+until the signal arrives. Nothing bounds the allocation rate, so the figures
+are measurements of one fault (a worker that grows as fast as it can under
+the default limit of 4096 MiB) on the CI machines, not a bound:
+
+| Platform | Reading every 50 ms | Every 5 ms above half of the limit |
+| --- | --- | --- |
+| Linux x86_64 | 77 to 86 MiB over | 2 to 6 MiB over (development machine); the soak prints the CI figure |
+| Linux aarch64 | 55 to 162 MiB over | the soak prints it |
+| macOS (arm64) | 300 MiB over (footprint 4396 MiB, resident 2641 MiB) | the soak prints it |
+
+On Linux the address-space limit is the guarantee behind the measurement; on
+macOS there is none, and a machine that is too busy to run the supervisor
+lets the worker grow for as long as the supervisor does not run. The `ps`
+fallback is read every 100 ms and is that much coarser.
 
 ### No worker outlives the supervisor (rule 11)
 
