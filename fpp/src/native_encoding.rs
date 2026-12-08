@@ -95,16 +95,43 @@ const LOCALE_UTILITY: &str = "/usr/bin/locale";
 /// finds. So when it warns and `LOCPATH` is set, and when it cannot be
 /// run, the directories of locales are read as the C library reads them.
 fn character_map(locale: &OsStr) -> String {
-    let output = std::process::Command::new(LOCALE_UTILITY)
+    let answer = std::process::Command::new(LOCALE_UTILITY)
         .arg("charmap")
-        .output();
-    match output {
-        // "locale: Cannot set LC_CTYPE to default locale: ..."
-        Ok(output) if !String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_") => {
-            String::from_utf8_lossy(&output.stdout).trim().to_string()
-        }
-        Ok(_) if std::env::var_os("LOCPATH").is_none() => "US-ASCII".to_string(),
-        _ => codeset_in_locale_path(locale).unwrap_or_else(|| "US-ASCII".to_string()),
+        .output()
+        .ok()
+        .map(|output| Answer {
+            charmap: String::from_utf8_lossy(&output.stdout).trim().to_string(),
+            // "locale: Cannot set LC_CTYPE to default locale: ..."
+            warns: String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_"),
+        });
+    let has_locale_path = std::env::var_os("LOCPATH").is_some();
+    character_map_of(answer, has_locale_path, || codeset_in_locale_path(locale))
+}
+
+/// What the utility `locale` said.
+struct Answer {
+    /// The name of the character set
+    charmap: String,
+    /// Whether it warned that it cannot set a category
+    warns: bool,
+}
+
+/// The name of the character set of the locale, from the answer of the
+/// utility (`None`: it cannot be run) and, where that does not decide,
+/// from the directories of locales (`in_directories`: `None` if they do
+/// not hold every category).
+fn character_map_of(
+    answer: Option<Answer>,
+    has_locale_path: bool,
+    in_directories: impl FnOnce() -> Option<String>,
+) -> String {
+    match answer {
+        Some(Answer {
+            charmap,
+            warns: false,
+        }) => charmap,
+        Some(_) if !has_locale_path => "US-ASCII".to_string(),
+        _ => in_directories().unwrap_or_else(|| "US-ASCII".to_string()),
     }
 }
 
@@ -379,6 +406,49 @@ mod tests {
         assert_eq!(codeset_of_ctype(&file[..70]), None);
         assert_eq!(codeset_of_ctype(&file[4..]), None);
         assert_eq!(codeset_of_ctype(b""), None);
+    }
+
+    #[test]
+    fn without_the_utility_the_directories_of_locales_decide() {
+        let latin1 = || Some("ISO-8859-1".to_string());
+        // the utility is missing: the locale is installed, or it is not
+        assert_eq!(character_map_of(None, false, latin1), "ISO-8859-1");
+        assert_eq!(character_map_of(None, false, || None), "US-ASCII");
+        assert!(matches!(
+            of_codeset(&character_map_of(None, false, || None)),
+            Native::Ascii
+        ));
+        // the utility answers
+        let answer = |warns| {
+            Some(Answer {
+                charmap: "EUC-JP".to_string(),
+                warns,
+            })
+        };
+        assert_eq!(character_map_of(answer(false), true, latin1), "EUC-JP");
+        // it cannot set a category: none is set, unless it only could not
+        // read the directories of `LOCPATH`
+        assert_eq!(character_map_of(answer(true), false, latin1), "US-ASCII");
+        assert_eq!(character_map_of(answer(true), true, latin1), "ISO-8859-1");
+        assert_eq!(character_map_of(answer(true), true, || None), "US-ASCII");
+    }
+
+    #[test]
+    fn a_locale_with_a_missing_category_is_not_in_the_directories() {
+        let directory = std::env::temp_dir().join(format!("fpp-locale-{}", std::process::id()));
+        let locale = directory.join("en_US.iso88591");
+        std::fs::create_dir_all(locale.join("LC_MESSAGES")).unwrap();
+        for category in CATEGORIES.iter().filter(|name| **name != "LC_MESSAGES") {
+            std::fs::write(locale.join(category), b"").unwrap();
+        }
+        let directories = [directory.clone()];
+        let name = OsStr::new("en_US.ISO-8859-1");
+        let found = |category: &str| category_file(&directories, name, category).is_some();
+        assert!(CATEGORIES.iter().all(|category| found(category)));
+        std::fs::remove_file(locale.join("LC_TIME")).unwrap();
+        assert!(!found("LC_TIME"));
+        assert!(category_file(&directories, OsStr::new("xx_YY"), "LC_CTYPE").is_none());
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
