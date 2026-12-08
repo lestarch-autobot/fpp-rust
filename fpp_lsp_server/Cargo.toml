@@ -39,3 +39,9 @@ fpp_errors = { path = "../fpp_errors" }
 
 [target."cfg(unix)".dependencies]
 nix = { version = "0.29", features = ["process", "signal", "resource"] }
+
+# The memory a worker really holds on macOS, which `ps` does not tell: its
+# resident memory leaves out what the system has compressed. Building it
+# needs libclang (bindgen), which the Xcode command line tools have.
+[target.'cfg(target_os = "macos")'.dependencies]
+libproc = "=0.15.0"

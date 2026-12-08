@@ -66,8 +66,9 @@ outside, and a failed allocation ends the whole process.
   and at the memory of the worker every 50 ms reads no file, applies no edit,
   writes to no one and starts no process: a thread starts the worker (the
   system holds that thread until the worker runs its program, which a
-  process stopped just then never does), and on macOS another runs `ps`
-  once in 100 ms. A worker that does not start in time is one that does not
+  process stopped just then never does). Reading the memory of the worker
+  asks the system and runs no program (only where the system does not
+  answer, a thread runs `ps` once in 100 ms). A worker that does not start in time is one that does not
   answer in time. Threads read the client, apply its edits
   (`supervisor/documents.rs`; a `didChange` costs the length of the document
   plus the logarithm of it for each of its changes, not their product), and
@@ -104,7 +105,7 @@ outside, and a failed allocation ends the whole process.
 | Platform | How rule 3 is enforced | How far a worker gets past the limit |
 | --- | --- | --- |
 | Linux | `RLIMIT_AS` on the worker: the memory limit plus 3 GiB of address space that the worker reserves and does not use (the 1 GiB stack of the analysis, allocator arenas). An allocation beyond it fails and the worker ends at once. In addition the supervisor reads the resident memory every 50 ms and stops the worker at the limit. | Resident memory: what it allocates in 50 ms, and never more than 3 GiB |
-| macOS | No limit of the system holds a process there (`RLIMIT_AS` is accepted and not enforced). The supervisor reads the resident memory with `ps` every 100 ms. | What it allocates in 100 ms plus the run of `ps`. The error of the refused requests says what the supervisor read when it stopped the worker ("it held 4173 MiB, more than the memory limit of 4096 MiB"); the soak prints that reading for a worker that grows 30 MiB per message on every CI run and fails beyond 3 GiB over the limit. |
+| macOS | No limit of the system holds a process there (`RLIMIT_AS` is accepted and not enforced). The supervisor reads the physical footprint of the worker every 50 ms (`proc_pid_rusage`, through the `libproc` crate) and stops the worker at the limit. The footprint counts the memory the system has compressed; the resident memory that `ps` prints leaves it out, so a worker whose memory compresses well never reaches a limit on it. If the system does not tell the footprint, the supervisor says so on standard error and reads the resident memory with `ps` every 100 ms instead. | What it allocates in 50 ms. The error of the refused requests says what the supervisor read when it stopped the worker ("it held 4173 MiB, more than the memory limit of 4096 MiB"); on every CI run the soak grows a worker with memory that compresses well under the default limit, requires that the memory limit is what stops it, prints that reading, and fails beyond 3 GiB over the limit. |
 
 ### No worker outlives the supervisor (rule 11)
 

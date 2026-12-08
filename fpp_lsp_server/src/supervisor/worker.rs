@@ -217,9 +217,16 @@ impl Drop for Worker {
     }
 }
 
-/// Reads the resident memory of a process: from `/proc` where there is one
-/// (Linux), from `ps` elsewhere (macOS), where it is asked less often and on
-/// a thread of its own: the supervisor does not wait for another program.
+/// Reads the memory a process holds, on a system that tells:
+///
+/// - Linux: the resident memory, from `/proc`.
+/// - macOS: the physical footprint, from the system (`proc_pid_rusage`). It
+///   counts the memory the system has compressed, which the resident memory
+///   leaves out: a worker whose memory compresses well would never reach a
+///   limit on its resident memory.
+/// - Where neither answers: the resident memory from `ps`, which is asked
+///   less often and on a thread of its own (the supervisor does not wait for
+///   another program). The supervisor says so once on standard error.
 struct MemoryProbe {
     process: u32,
     status: std::path::PathBuf,
@@ -243,9 +250,18 @@ impl MemoryProbe {
         if let Ok(status) = std::fs::read_to_string(&self.status) {
             return resident_of_status(&status);
         }
+        if self.polled.is_none()
+            && let Some(footprint) = footprint(self.process)
+        {
+            return Some(footprint);
+        }
         let polled = match &self.polled {
             Some(polled) => polled,
             None => {
+                eprintln!(
+                    "fpp_lsp_server: the system does not tell the memory of the worker; \
+                     its resident memory is read with `ps` instead"
+                );
                 let polled = Arc::new(AtomicU64::new(0));
                 let (process, answer) = (self.process, Arc::downgrade(&polled));
                 // Ends with this probe, or with the process
@@ -265,6 +281,19 @@ impl MemoryProbe {
         };
         Some(polled.load(Ordering::SeqCst)).filter(|memory| *memory != 0)
     }
+}
+
+/// The physical footprint of a process in bytes, where the system has one
+#[cfg(target_os = "macos")]
+fn footprint(process: u32) -> Option<u64> {
+    use libproc::pid_rusage::{RUsageInfoV2, pidrusage};
+    let usage = pidrusage::<RUsageInfoV2>(i32::try_from(process).ok()?).ok()?;
+    Some(usage.ri_phys_footprint).filter(|footprint| *footprint != 0)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn footprint(_process: u32) -> Option<u64> {
+    None
 }
 
 fn resident_of_ps(process: u32) -> Option<u64> {
@@ -308,5 +337,8 @@ mod tests {
         });
         assert!(own.is_some_and(|bytes| bytes > 0), "{own:?}");
         assert!(super::resident_of_ps(std::process::id()).is_some_and(|bytes| bytes > 0));
+        // macOS tells the footprint: `ps` is not what the probe reads there
+        #[cfg(target_os = "macos")]
+        assert!(super::footprint(std::process::id()).is_some_and(|bytes| bytes > 0));
     }
 }

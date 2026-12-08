@@ -538,7 +538,11 @@ def lsp_defaults(binary):
             if read > DEFAULT_MEMORY_MB + WORKER_OVER_MB:
                 raise Failure(f"a growing worker is stopped at {read} MiB, limit {DEFAULT_MEMORY_MB} MiB")
         print(f"  defaults: the growing worker was seen at {seen:.0f} MiB, limit {DEFAULT_MEMORY_MB} MiB", flush=True)
-        if seen < DEFAULT_MEMORY_MB / 2:
+        # macOS: the memory limit is what stops the worker, though what it
+        # fills compresses well and its resident memory stays low
+        if sys.platform == "darwin" and not stopped_at:
+            raise Failure(f"a growing worker is not stopped by the memory limit (resident memory seen: {seen:.0f} MiB)")
+        if seen < DEFAULT_MEMORY_MB / 2 and not stopped_at:
             raise Failure(f"a growing worker is stopped at {seen:.0f} MiB, far below the default {DEFAULT_MEMORY_MB} MiB")
         server.alive(DEFAULT_TIME)
     with_server(binary, ("--fault-injection",), (lambda root: None, run), limits=None)
