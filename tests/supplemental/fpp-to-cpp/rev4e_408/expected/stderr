@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/mixed_arr.fpp:1.15
+constant a = [1, "x"]
+              ^
+error: cannot compute common type of Integer and string

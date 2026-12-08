@@ -1,0 +1,5 @@
+fpp-locate-uses
+[ local path prefix ]/enum_mixed.fpp:1.1
+enum E { A, B = 1 }
+^
+error: enum constants must be all explicit or all implied

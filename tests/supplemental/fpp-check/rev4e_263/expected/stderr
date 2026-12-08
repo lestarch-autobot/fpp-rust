@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/enum_over.fpp:1.1
+enum E : U8 { A = 255, B }
+^
+error: enum constants must be all explicit or all implied

@@ -1,0 +1,13 @@
+def constant
+  ident a
+  literal int 1
+def constant
+  ident b
+  expr binop
+    ident a
+    binop +
+    literal int 2
+@ café 🚀 annotation
+def constant
+  ident s
+  literal string héllo ☃

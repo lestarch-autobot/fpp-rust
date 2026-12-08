@@ -1,0 +1,8 @@
+def enum
+  ident E
+  type name I8
+  def enum constant
+    ident A
+    expr unop
+      unop -
+      literal int 129

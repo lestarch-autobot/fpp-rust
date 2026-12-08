@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/iface.fpp:2.37
+interface I { sync input port i: P  output port o: P }
+                                    ^
+error: } expected

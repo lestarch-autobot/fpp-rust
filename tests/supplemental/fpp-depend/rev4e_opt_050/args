@@ -1,0 +1,1 @@
+-a -g gen.txt comp_edge.fpp sm.fpp dp.fpp

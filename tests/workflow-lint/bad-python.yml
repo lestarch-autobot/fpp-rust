@@ -1,0 +1,10 @@
+name: bad py
+on: workflow_dispatch
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: python
+        run: |
+          import os
+          print(undefined_name)

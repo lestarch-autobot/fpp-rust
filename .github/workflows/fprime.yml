@@ -15,8 +15,9 @@ on:
   push:
     branches: [ main ]
   pull_request:
-  # Weekly: all of the above and the integration tests with the GDS, which
-  # are too slow and too dependent on timing for every pull request.
+  # Weekly: all of the above, on an F Prime environment made anew. The
+  # integration tests with the GDS run here and on every push to main; they
+  # are too dependent on timing for every pull request.
   schedule:
     - cron: '41 4 * * 2'
   workflow_dispatch:
@@ -89,14 +90,22 @@ jobs:
           python3 -m venv venv
           . venv/bin/activate
           pip install -q -r "$FPRIME/requirements.txt"
+          # Same name and version as the nasa/fpp package: a plain install
+          # of the wheel changes nothing, and the check tells
+          test "$(scripts/fprime/check-implementation.sh)" = nasa
+          pip install -q fpp/dist/*.whl
+          if scripts/fprime/check-implementation.sh fpp-rust; then
+            echo "the check passes the nasa/fpp package as fpp-rust" >&2; exit 1
+          fi
           pip install --force-reinstall --no-deps fpp/dist/*.whl
+          scripts/fprime/check-implementation.sh fpp-rust
           pip check
           command -v fpp-to-cpp
           fpp-to-cpp --help | head -n 1
       - name: Build F Prime with fpp-rust (tools version check on)
         run: |
           . venv/bin/activate
-          scripts/fprime/build.sh "$FPRIME" out/rust $BUILDS
+          FPRIME_FPP_IMPLEMENTATION=fpp-rust scripts/fprime/build.sh "$FPRIME" out/rust $BUILDS
 
       # The reference tools run on every platform (the jar on a JVM, the
       # release as installed by pip). Their files are cached per platform:
@@ -138,7 +147,7 @@ jobs:
           . venv/bin/activate
           . scripts/fprime/pins.sh
           pip install -q --force-reinstall --no-deps "fprime-fpp==$FPRIME_FPP_VERSION"
-          scripts/fprime/build.sh "$FPRIME" out/release $RELEASE_BUILDS
+          FPRIME_FPP_IMPLEMENTATION=nasa scripts/fprime/build.sh "$FPRIME" out/release $RELEASE_BUILDS
       - name: Compare the generated files, byte for byte
         run: scripts/fprime/compare.sh out/ref out/rust $BUILDS
       - name: Differences from the fprime-fpp release are the named enumerations
@@ -177,7 +186,7 @@ jobs:
       - name: Build and run the unit tests (tools version check on)
         run: |
           . venv/bin/activate
-          FPRIME_CHECK=1 scripts/fprime/build.sh "$FPRIME" out/rust framework-ut ref-ut fpptest-ut
+          FPRIME_FPP_IMPLEMENTATION=fpp-rust FPRIME_CHECK=1 scripts/fprime/build.sh "$FPRIME" out/rust framework-ut ref-ut fpptest-ut
       - name: Upload the logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -188,10 +197,11 @@ jobs:
   # The integration tests of the Ref deployment, as the F Prime CI runs them
   # (nasa/fprime .github/workflows/ref.yml): the GDS loads the dictionary
   # that fpp-to-dict wrote and commands the running deployment, which is
-  # generated code. Not on pull requests: the tests wait on a live system.
+  # generated code. On every push to main, weekly and on request; not on
+  # pull requests: the tests wait on a live system.
   integration-tests:
     name: F Prime Ref integration tests with the GDS (linux-x86_64)
-    if: github.event_name != 'pull_request' && github.event_name != 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -215,7 +225,7 @@ jobs:
           pip install --force-reinstall --no-deps fpp/dist/*.whl
           echo "$PWD/venv/bin" >> "$GITHUB_PATH"
       - name: Build Ref (tools version check on)
-        run: FPRIME_KEEP_CACHE=1 scripts/fprime/build.sh "$FPRIME" out/rust ref
+        run: FPRIME_FPP_IMPLEMENTATION=fpp-rust FPRIME_KEEP_CACHE=1 scripts/fprime/build.sh "$FPRIME" out/rust ref
       - name: Integration tests
         uses: nasa/fprime-actions/run-integration-tests@devel
         with:

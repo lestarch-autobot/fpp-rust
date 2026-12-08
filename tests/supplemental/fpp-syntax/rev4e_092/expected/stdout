@@ -1,0 +1,6 @@
+def constant
+  ident a
+  expr binop
+    literal bool true
+    binop +
+    literal int 1

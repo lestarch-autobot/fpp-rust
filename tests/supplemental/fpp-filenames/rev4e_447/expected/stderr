@@ -1,0 +1,9 @@
+fpp-filenames
+[ local path prefix ]/redef.fpp:2.12
+module M { constant a = 2 }
+           ^
+error: redefinition of symbol a
+previous definition is here:
+[ local path prefix ]/redef.fpp:1.12
+module M { constant a = 1 }
+           ^

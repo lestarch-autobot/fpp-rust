@@ -95,9 +95,17 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 - **Reinstalling.** Both packages are `fprime-fpp` 4.0.0a2, so pip sees no
   difference: `pip install -r requirements.txt` keeps whichever is installed,
   and `pip install --force-reinstall fprime-fpp==4.0.0a2` (or a new
-  environment) brings back the nasa/fpp tools from PyPI without a word. Check
-  with the command above after changing an environment. The package is not
-  on PyPI.
+  environment) brings back the nasa/fpp tools from PyPI without a word. In
+  the other direction, `pip install fprime_fpp-4.0.0a2-*.whl` in an
+  environment that has the nasa/fpp package does nothing and says nothing;
+  only `pip install --force-reinstall --no-deps <wheel>` replaces it. So
+  check after changing an environment: `scripts/fprime/check-implementation.sh`
+  prints `fpp-rust` or `nasa`, and with the expected name as its argument it
+  fails when the other one is installed or when the tools first on `PATH`
+  are not those of the package. `scripts/fprime/build.sh` runs that check
+  before it builds when `FPRIME_FPP_IMPLEMENTATION` is set, as every build of
+  the F Prime workflow does; the workflow also installs the wheel the plain
+  way first and requires the check to fail. The package is not on PyPI.
 - **Platforms without a wheel** (musl, glibc before 2.28, other
   architectures): `pip install fprime_fpp-4.0.0a2.tar.gz`, the source
   distribution that CI builds, installs and attaches next to the wheels; it
@@ -307,9 +315,10 @@ version check of the build objects.
   machine instead (`manylinux_2_34` on Ubuntu 22.04) and does not install on
   an older one; `scripts/fprime/wheel.sh --zig --compatibility
   manylinux_2_28` (needs `pip install ziglang`) builds for 2.28 as CI does.
-- No fallback: there is no source distribution and no `py3-none-any` wheel,
-  so pip finds nothing to install on musl (Alpine) or on glibc older than
-  2.28, where the nasa/fpp package falls back to its jar on a JVM.
+- No wheel for musl (Alpine) or for glibc older than 2.28, and no
+  `py3-none-any` wheel: there the source distribution
+  (`fprime_fpp-4.0.0a2.tar.gz`, see "What the package is") installs, which
+  needs cargo; the nasa/fpp package falls back to its jar on a JVM instead.
 - macOS x86-64: the wheel is built, installed and run (version, `fpp-check`
   of a model) on an Intel runner; no F Prime build and no comparison of
   generated files there.

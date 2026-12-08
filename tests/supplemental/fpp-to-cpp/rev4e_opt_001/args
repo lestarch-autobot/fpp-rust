@@ -1,0 +1,1 @@
+-d out -n names.txt comp_edge.fpp

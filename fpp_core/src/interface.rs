@@ -5,8 +5,9 @@ use crate::{
     BytePos, Diagnostic, DiagnosticEmitter, GarbageCollectionSet, Node, Position, SourceFile, Span,
     SpanData,
 };
-use std::cell::{Cell, Ref, RefCell};
+use std::cell::RefCell;
 use std::ops::Range;
+use std::sync::Arc;
 
 struct Container<'ctx, E: DiagnosticEmitter> {
     ctx: RefCell<&'ctx mut CompilerContext<E>>,
@@ -80,15 +81,12 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
         self.ctx.borrow_mut().file_get(file).parent
     }
 
-    fn file_content(&self, file: &SourceFile) -> Ref<'_, String> {
-        // self.ctx.borrow().file_get(file).content.clone()
-        let ctx = self.ctx.borrow();
-        Ref::map(ctx, |c| &c.file_get(file).content)
+    fn file_content(&self, file: &SourceFile) -> Arc<String> {
+        self.ctx.borrow().file_get(file).content.clone()
     }
 
-    fn file_lines(&self, file: &SourceFile) -> Ref<'_, LineIndex> {
-        let ctx = self.ctx.borrow();
-        Ref::map(ctx, |c| &c.file_get(file).lines)
+    fn file_lines(&self, file: &SourceFile) -> Arc<LineIndex> {
+        self.ctx.borrow().file_get(file).lines.clone()
     }
 
     fn file_len(&self, file: &SourceFile) -> usize {
@@ -246,14 +244,12 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
         self.ctx.borrow().file_get(file).parent
     }
 
-    fn file_content(&self, file: &SourceFile) -> Ref<'_, String> {
-        let ctx = self.ctx.borrow();
-        Ref::map(ctx, |c| &c.file_get(file).content)
+    fn file_content(&self, file: &SourceFile) -> Arc<String> {
+        self.ctx.borrow().file_get(file).content.clone()
     }
 
-    fn file_lines(&self, file: &SourceFile) -> Ref<'_, LineIndex> {
-        let ctx = self.ctx.borrow();
-        Ref::map(ctx, |c| &c.file_get(file).lines)
+    fn file_lines(&self, file: &SourceFile) -> Arc<LineIndex> {
+        self.ctx.borrow().file_get(file).lines.clone()
     }
 
     fn file_len(&self, file: &SourceFile) -> usize {
@@ -351,8 +347,8 @@ pub(crate) trait CompilerInterface {
     fn file_new(&self, uri: &str, content: String, parent: Option<SourceFile>) -> SourceFile;
     fn file_uri(&self, file: &SourceFile) -> String;
     fn file_parent(&self, file: &SourceFile) -> Option<SourceFile>;
-    fn file_content(&self, file: &SourceFile) -> Ref<'_, String>;
-    fn file_lines(&self, file: &SourceFile) -> Ref<'_, LineIndex>;
+    fn file_content(&self, file: &SourceFile) -> Arc<String>;
+    fn file_lines(&self, file: &SourceFile) -> Arc<LineIndex>;
     fn file_len(&self, file: &SourceFile) -> usize;
 
     /// Span related functions
@@ -381,8 +377,9 @@ pub(crate) trait CompilerInterface {
     fn garbage_collection_cleanup(&self, gc: &GarbageCollectionSet);
 }
 
-// A thread local variable that stores a pointer to [`CompilerInterface`].
-scoped_tls::scoped_thread_local!(static TLV: Cell<*const ()>);
+// The [`CompilerInterface`] of the innermost run of this thread, borrowed for
+// the time of the run.
+scoped_tls_hkt::scoped_thread_local!(static TLV: for<'a> &'a (dyn CompilerInterface + 'a));
 
 /// Run the compiler under a closure with a compiler context
 ///
@@ -426,43 +423,31 @@ where
     F: FnOnce() -> T,
     E: DiagnosticEmitter,
 {
-    let container = Container::new(ctx);
-    let interface: &dyn CompilerInterface = &container;
-    let ptr: *const () = (&raw const interface) as _;
-    TLV.set(&Cell::new(ptr), f)
+    run(ctx, f)
 }
 
+/// Make `interface` the context of this thread while `f` runs. A run inside
+/// another run hides the context of the outer one until it returns.
 fn run1<F, T>(interface: &dyn CompilerInterface, f: F) -> T
 where
     F: FnOnce() -> T,
 {
-    if TLV.is_set() {
-        panic!("fpp_core already running");
-    }
-
-    let ptr: *const () = (&raw const interface) as _;
-    TLV.set(&Cell::new(ptr), f)
+    TLV.set(interface, f)
 }
 
-/// Execute the given function with access the [`CompilerInterface`].
+/// Call `f` with the [`CompilerInterface`] of the innermost [`run`] of this
+/// thread. The interface is borrowed for the call only, so it cannot outlive
+/// the run.
 ///
-/// I.e., This function will load the current interface and calls a function with it.
-/// Do not nest these, as that will ICE.
-pub(crate) fn with<R>(f: impl FnOnce(&'static dyn CompilerInterface) -> R) -> R {
-    assert!(TLV.is_set());
-    TLV.with(|tlv| {
-        let ptr = tlv.get();
-        assert!(!ptr.is_null());
-        // SAFETY: `ptr` is the address of the `&dyn CompilerInterface` that
-        // `run1` or `run_apart` holds on its stack. `TLV` is a scoped
-        // thread-local: it holds the pointer on this thread only, and only
-        // until the closure of that run returns, so the reference is live
-        // here. The `'static` lifetime is that of the run, not of the
-        // program: what `f` returns must not be kept past the end of the run
-        // (`pub(crate)`: the callers are the accessors of this crate, and
-        // those that return a borrow say so in their documentation).
-        f(unsafe { *(ptr as *const &dyn CompilerInterface) })
-    })
+/// # Panics
+///
+/// Outside a run: the caller has no compiler context.
+pub(crate) fn with<R>(f: impl FnOnce(&dyn CompilerInterface) -> R) -> R {
+    assert!(
+        TLV.is_set(),
+        "fpp_core is used outside fpp_core::run: there is no compiler context"
+    );
+    TLV.with(|interface| f(interface))
 }
 
 /// The reference identifiers in use ([`Node::reference_id`]), in order, each
@@ -485,4 +470,51 @@ pub fn reference_id_count() -> usize {
 /// number the nodes as the reference does.
 pub fn reference_ids_renew(ids: Range<usize>) {
     with(|w| w.reference_ids_renew(ids))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{CompilerContext, DiagnosticData, DiagnosticEmitter, SourceFile};
+
+    struct NoEmitter;
+
+    impl DiagnosticEmitter for NoEmitter {
+        fn emit(&mut self, _diagnostic: DiagnosticData) {}
+    }
+
+    fn path(file: SourceFile) -> String {
+        file.uri()
+    }
+
+    #[test]
+    fn a_run_inside_a_run_has_its_own_context_and_gives_the_outer_one_back() {
+        let mut outer = CompilerContext::new(NoEmitter);
+        let mut inner = CompilerContext::new(NoEmitter);
+        crate::run(&mut outer, || {
+            let a = SourceFile::new("a.fpp", "outer".to_string());
+            let b = crate::run(&mut inner, || {
+                let b = SourceFile::new("b.fpp", "inner".to_string());
+                assert_eq!(b.read().as_ref(), "inner");
+                path(b)
+            });
+            assert_eq!(b, "b.fpp");
+            assert_eq!(path(a), "a.fpp");
+            assert_eq!(a.read().as_ref(), "outer");
+        });
+    }
+
+    #[test]
+    fn what_a_file_hands_out_outlives_the_run() {
+        let mut ctx = CompilerContext::new(NoEmitter);
+        let content = crate::run(&mut ctx, || {
+            SourceFile::new("a.fpp", "text".to_string()).read()
+        });
+        assert_eq!(content.as_ref(), "text");
+    }
+
+    #[test]
+    #[should_panic(expected = "outside fpp_core::run")]
+    fn use_outside_a_run_panics_with_a_message() {
+        SourceFile::new("a.fpp", String::new());
+    }
 }

@@ -1,0 +1,5 @@
+def struct
+  ident S
+  struct type member
+    ident x
+    type name qual ident S

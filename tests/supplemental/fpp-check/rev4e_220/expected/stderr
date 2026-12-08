@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/enum_def.fpp:1.33
+enum E { A = 1, B = 2 } default C
+                                ^
+error: symbol C is not defined
+note: looking for a constant here

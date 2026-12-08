@@ -1,0 +1,10 @@
+fpp-depend
+[ local path prefix ]/comp_edge.fpp:25.8
+module Ünï {
+       ^
+error: invalid token: unicode value 220, hex 0xdc
+fpp-depend
+[ local path prefix ]/comp_edge.fpp:25.10
+module Ünï {
+         ^
+error: invalid token: unicode value 239, hex 0xef

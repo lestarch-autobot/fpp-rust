@@ -1,0 +1,6 @@
+fpp-locate-uses
+[ local path prefix ]/self_ref.fpp:1.23
+module M { module N { constant a = M.N.a } }
+                      ^
+error: encountered a use-def cycle:
+  use M.N.a at [ local path prefix ]/self_ref.fpp:1.36 refers to definition a at [ local path prefix ]/self_ref.fpp:1.23

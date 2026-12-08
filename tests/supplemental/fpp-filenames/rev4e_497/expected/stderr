@@ -1,0 +1,5 @@
+fpp-filenames
+[ local path prefix ]/sm_err2.fpp:1.34
+state machine SM { action a: U32 signal s  initial do { a } enter S  state S { } }
+                                 ^
+error: } expected

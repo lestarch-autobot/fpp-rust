@@ -1,0 +1,4 @@
+def array
+  ident A
+  size literal int 0
+  type name U32

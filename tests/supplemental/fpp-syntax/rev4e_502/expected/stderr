@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/sm_err3.fpp:1.29
+state machine SM { guard g  initial enter C  choice C { if g enter C else enter C } }
+                            ^
+error: } expected

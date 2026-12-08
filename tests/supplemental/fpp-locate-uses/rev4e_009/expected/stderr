@@ -1,0 +1,6 @@
+fpp-locate-uses
+[ local path prefix ]/alias_cycle.fpp:3.1
+type V = V
+^
+error: encountered a use-def cycle:
+  use V at [ local path prefix ]/alias_cycle.fpp:3.10 refers to definition V at [ local path prefix ]/alias_cycle.fpp:3.1

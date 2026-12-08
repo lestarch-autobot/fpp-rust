@@ -1,0 +1,5 @@
+fpp-filenames
+[ local path prefix ]/tlm_packets.fpp:2.41
+passive component A { telemetry port t  time get port tg  telemetry X: U32  telemetry Y: F64 }
+                                        ^
+error: } expected

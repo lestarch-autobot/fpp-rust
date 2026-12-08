@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/topo.fpp:2.45
+passive component A { output port o: [4] P  sync input port i: [4] P  match o with i }
+                                            ^
+error: } expected

@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/topo2.fpp:2.45
+passive component A { output port o: [2] P  sync input port i: [2] P }
+                                            ^
+error: } expected

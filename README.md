@@ -11,8 +11,7 @@ against that goal, at nasa/fpp `55fe3cc`:
   that of the reference tools. See [docs/FPRIME.md](docs/FPRIME.md).
 - Of the tool test suites, the tests listed in
   [conformance/known-failures.txt](conformance/known-failures.txt) do not
-  pass yet (575 on 2026-12-05, of them 546 of `fpp-from-xml`, which F Prime builds do not
-  run); `python3 scripts/conformance.py` prints the current counts.
+  pass yet; `python3 scripts/conformance.py` prints the current counts.
 - Deliberate differences: where the reference dies with a JVM
   `StackOverflowError` (deep nesting, long expressions) fpp-rust succeeds or
   reports an error, and JVM stack traces are not reproduced. See

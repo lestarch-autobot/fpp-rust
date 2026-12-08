@@ -66,8 +66,9 @@ impl GarbageCollectionSet {
 pub struct SourceFileData {
     pub handle: usize,
     pub uri: String,
-    pub content: String,
-    pub lines: LineIndex,
+    /// Shared, so that a reader keeps the text without borrowing the context
+    pub content: Arc<String>,
+    pub lines: Arc<LineIndex>,
     pub parent: Option<SourceFile>,
     /// The excerpt of the last snippet and the bytes it covers. Diagnostics on
     /// the same lines share one copy: a file of one long line with an error
@@ -82,12 +83,12 @@ impl SourceFileData {
         content: String,
         parent: Option<SourceFile>,
     ) -> SourceFileData {
-        let lines = LineIndex::new(&content);
+        let lines = Arc::new(LineIndex::new(&content));
 
         SourceFileData {
             handle,
             uri,
-            content,
+            content: Arc::new(content),
             lines,
             parent,
             excerpt: Mutex::new(None),

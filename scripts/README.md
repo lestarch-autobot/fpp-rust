@@ -37,6 +37,7 @@ describes the workflows that use them.
 | `differential.sh` | one command line through both implementations, everything compared |
 | `test-differential.sh` | tests of `differential.sh` itself |
 | `test-differential-corpus.sh` | tests of `differential-corpus.py` itself |
+| `test-workflow-lint.sh` | tests of the workflow lint: planted invalid workflows (`tests/workflow-lint`) fail, with shellcheck and pyflakes at work |
 | `differential-cli.sh` | usage text and option errors of every tool |
 | `ci-differential.sh` | one part of the Differential check of CI: which of these scripts it runs, on what |
 | `differential-errors.sh` | the error paths of `fpp-check` and `fpp-to-cpp` on generated invalid models |
@@ -58,6 +59,7 @@ describes the workflows that use them.
 | `fprime/pins.sh` | the pinned nasa/fprime commit and `fprime-fpp` version |
 | `fprime/checkout.sh` | check out F Prime at the pin and apply `fprime/patches` |
 | `fprime/wheel.sh`, `fprime/wheel-version.sh` | build the `fprime-fpp` wheel; the version its tools report |
+| `fprime/check-implementation.sh` | which `fprime-fpp` an environment builds with: fpp-rust or nasa/fpp (pip cannot tell) |
 | `fprime/build.sh` | build F Prime with the tools on `PATH`; collect generated files and tool runs |
 | `fprime/project.sh` | make a project outside the F Prime repository (the build `project`) |
 | `fprime/compare.sh` | compare two collections byte for byte |

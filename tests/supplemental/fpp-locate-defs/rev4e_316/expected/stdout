@@ -1,0 +1,5 @@
+locate type .A at "formats.fpp"
+locate type .B at "formats.fpp"
+locate type .C at "formats.fpp"
+locate type .D at "formats.fpp"
+locate type .E at "formats.fpp"

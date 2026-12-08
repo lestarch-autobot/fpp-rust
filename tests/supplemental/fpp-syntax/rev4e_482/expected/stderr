@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/sm_err1.fpp:1.30
+state machine SM { signal s  initial enter S  state S { on s enter T  on s enter S } }
+                             ^
+error: } expected

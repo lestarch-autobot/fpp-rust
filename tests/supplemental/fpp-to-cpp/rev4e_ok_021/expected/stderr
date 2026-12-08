@@ -1,0 +1,9 @@
+fpp-to-cpp
+[ local path prefix ]/link.fpp:1.1
+port P(ref a: U32)
+^
+error: redefinition of symbol P
+previous definition is here:
+[ local path prefix ]/ok_comp.fpp:1.1
+port P(ref a: U32)
+^

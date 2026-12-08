@@ -14,6 +14,7 @@ Usage:
   scripts/test-ratchet.py
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -32,12 +33,16 @@ REFERENCE_TEST = "fpp-check/array/default_error"
 SCRATCH = ratchet.ROOT / "target" / "conformance" / "ratchet-test"
 
 
-def conformance():
-    """Run the conformance check of TOOL against HEAD; return (status, output)."""
+def conformance(base="HEAD", ci=False):
+    """Run the conformance check of TOOL against `base`, as on a developer's
+    machine or as in CI; return (status, output)."""
+    environment = {name: value for name, value in os.environ.items() if name != "GITHUB_ACTIONS"}
+    if ci:
+        environment["GITHUB_ACTIONS"] = "true"
     run = subprocess.run(
         [sys.executable, str(ratchet.ROOT / "scripts" / "conformance.py"), "--tool", TOOL,
-         "--base", "HEAD", "--results", str(SCRATCH / "results.txt")],
-        capture_output=True, text=True, check=False)
+         "--base", base, "--results", str(SCRATCH / "results.txt")],
+        capture_output=True, text=True, check=False, env=environment)
     return run.returncode, run.stdout + run.stderr
 
 
@@ -142,6 +147,67 @@ def rename_and_change_expected_output():
     rename((TEST_ID, NEW_ID))
 
 
+DEVIATION = "adv_unterminated_ml_fpp"
+DEVIATION_ID = f"{ratchet.SUPPLEMENTAL}{TOOL}/{DEVIATION}"
+DEVIATION_DELETED = "tests that are JVM stack-trace deviations at HEAD were deleted"
+
+
+def unlist_deviation():
+    kept = [line for line in ratchet.DEVIATIONS.read_text().splitlines() if line != DEVIATION_ID]
+    ratchet.DEVIATIONS.write_text("\n".join(kept) + "\n")
+
+
+def delete_deviation():
+    """Delete a test that differs only in the frames of a JVM stack trace: it
+    is no pass, but it checks everything else."""
+    shutil.rmtree(DIRECTORY.with_name(DEVIATION))
+    unlist_deviation()
+
+
+def list_deviation_as_known_failure():
+    """Break such a test and move it to the known failures."""
+    with (DIRECTORY.with_name(DEVIATION) / "expected" / "stdout").open("a") as stdout:
+        stdout.write("not the output of the tool\n")
+    unlist_deviation()
+    with ratchet.KNOWN_FAILURES.open("a") as known:
+        known.write(DEVIATION_ID + "\n")
+
+
+TRIVIAL = "adv2_blank"
+OTHER_INPUTS = "have other inputs or arguments now"
+
+
+def overwrite(test):
+    """Put the files of the passing test TRIVIAL in the place of those of `test`."""
+    shutil.rmtree(DIRECTORY.with_name(test))
+    shutil.copytree(DIRECTORY.with_name(TRIVIAL), DIRECTORY.with_name(test), symlinks=True)
+
+
+def overwrite_deviation():
+    """Replace a deviation by a test that passes and take it off the list."""
+    overwrite(DEVIATION)
+    unlist_deviation()
+
+
+def add_input():
+    """Give a passing test another file, which git does not track yet."""
+    (DIRECTORY / "locs.fpp").write_text("locate constant a at \"semantic1.fpp\"\n")
+
+
+DEVIATION_WORSE = "now differ in more"
+
+
+def edit_deviation(name, edit):
+    """Edit the expected file `name` of a JVM stack-trace deviation."""
+    path = DIRECTORY.with_name(DEVIATION) / "expected" / name
+    path.write_bytes(edit(path.read_bytes()))
+
+
+def list_passing_test_as_deviation():
+    with ratchet.DEVIATIONS.open("a") as listed:
+        listed.write(TEST_ID + "\n")
+
+
 MUTATIONS = [
     ("a passing test fails", break_expected_output,
      "REGRESSIONS: tests fail that are not known failures"),
@@ -165,7 +231,30 @@ MUTATIONS = [
     ("a passing test is renamed and its input changed", rename_and_change_input, UNCHANGED),
     ("a passing test is renamed and its expected output changed",
      rename_and_change_expected_output, UNCHANGED),
+    ("a JVM stack-trace deviation is deleted", delete_deviation, DEVIATION_DELETED),
+    ("a JVM stack-trace deviation is broken and listed as a known failure",
+     list_deviation_as_known_failure, DEVIATION_DELETED),
+    ("a passing test is overwritten in place by another passing test",
+     lambda: overwrite(TEST), OTHER_INPUTS),
+    ("a JVM stack-trace deviation is overwritten by a passing test and unlisted",
+     overwrite_deviation, OTHER_INPUTS),
+    ("a passing test gets another input file", add_input, OTHER_INPUTS),
+    ("the expected standard output of a JVM stack-trace deviation is edited",
+     lambda: edit_deviation("stdout", lambda old: old + b"more\n"), DEVIATION_WORSE),
+    ("the expected status of a JVM stack-trace deviation is edited",
+     lambda: edit_deviation("status", lambda old: b"0\n"), DEVIATION_WORSE),
+    ("the exception line of a JVM stack-trace deviation is edited",
+     lambda: edit_deviation("stderr", lambda old: old.replace(b"Exception: ", b"Exception: 1", 1)),
+     DEVIATION_WORSE),
+    ("a JVM stack-trace deviation is taken off the list", unlist_deviation,
+     "trace and are not listed"),
+    ("a passing test is listed as a JVM stack-trace deviation", list_passing_test_as_deviation,
+     "tests listed as JVM stack-trace deviations pass or do not exist"),
 ]
+
+
+# The mutations of a passing test whose name mentions a deviation
+ON_TEST = [list_passing_test_as_deviation]
 
 
 def copy(source, target):
@@ -225,14 +314,35 @@ def check_frame_rule():
     return failures
 
 
+# The empty tree, which every git repository has: a base with no tests and
+# no list of known failures
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+
+def check_unusable_base():
+    """A base without a list of known failures switches the rules about the
+    base off: a notice on a developer's machine, a failure in CI. Returns the
+    number of failures (0 or 1)."""
+    message = "No base commit with a list of known failures"
+    local_status, local_output = conformance(EMPTY_TREE)
+    ci_status, ci_output = conformance(EMPTY_TREE, ci=True)
+    said = (local_status == 0 and message in local_output
+            and ci_status != 0 and message in ci_output)
+    print(f"{'PASSED' if said else 'FAILED'} a base without a list of known failures fails in CI")
+    if not said:
+        print(local_output, ci_output)
+    return 0 if said else 1
+
+
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
-    frame_rule_failures = check_frame_rule()
+    frame_rule_failures = check_frame_rule() + check_unusable_base()
     status, output = conformance()
     if status != 0:
         sys.exit(f"error: the run without a mutation fails:\n{output}")
-    # What the mutations change: two tests and two lists
-    changed = [DIRECTORY, DIRECTORY.with_name(OTHER), ratchet.KNOWN_FAILURES, ratchet.RENAMES]
+    # What the mutations change: three tests and three lists
+    changed = [DIRECTORY, DIRECTORY.with_name(OTHER), DIRECTORY.with_name(DEVIATION),
+               ratchet.KNOWN_FAILURES, ratchet.RENAMES, ratchet.DEVIATIONS]
     saved = SCRATCH / "saved"
     selected = run_one_supplemental_test()
     print(f"{'PASSED' if selected else 'FAILED'} supplemental.py runs one selected test")
@@ -253,7 +363,9 @@ def main():
                 shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
             for path in changed:
                 copy(saved / path.name, path)
-        test = REFERENCE_TEST if mutate is list_reference_test else TEST_ID
+        test = (REFERENCE_TEST if mutate is list_reference_test
+                else TEST_ID if mutate in ON_TEST else DEVIATION_ID if "deviation" in name
+                else TEST_ID)
         caught = status != 0 and message in output and test in output
         print(f"{'PASSED' if caught else 'FAILED'} {name}")
         if not caught:

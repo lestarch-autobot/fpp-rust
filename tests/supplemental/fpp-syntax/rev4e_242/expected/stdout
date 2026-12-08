@@ -1,0 +1,5 @@
+def enum
+  ident E
+  type name F32
+  def enum constant
+    ident A

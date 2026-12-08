@@ -1,0 +1,17 @@
+def constant
+  ident a
+  expr binop
+    literal float 1.0
+    binop /
+    literal int 0
+def constant
+  ident b
+  expr binop
+    literal float 0.0
+    binop /
+    literal float 0.0
+def constant
+  ident c
+  expr unop
+    unop -
+    ident a

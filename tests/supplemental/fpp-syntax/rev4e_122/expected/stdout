@@ -1,0 +1,9 @@
+def constant
+  ident a
+  ident b
+def constant
+  ident b
+  ident c
+def constant
+  ident c
+  ident a

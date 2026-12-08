@@ -1,0 +1,5 @@
+fpp-to-fpp
+[ local path prefix ]/sm.fpp:25.32
+    state S2 { on s1 enter S1  on s3 if g1 enter S2 }
+                               ^
+error: } expected

@@ -1,0 +1,8 @@
+def abs type
+  ident T
+def alias type
+  ident U
+  type name qual ident T
+def alias type
+  ident V
+  type name qual ident V

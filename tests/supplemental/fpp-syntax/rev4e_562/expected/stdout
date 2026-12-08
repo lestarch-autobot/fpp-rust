@@ -1,0 +1,8 @@
+def struct
+  ident S
+  struct type member
+    ident x
+    type name U32
+  struct type member
+    ident x
+    type name U8

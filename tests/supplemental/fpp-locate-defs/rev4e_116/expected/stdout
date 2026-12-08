@@ -1,0 +1,3 @@
+locate constant .a at "crlf_unicode.fpp"
+locate constant .b at "crlf_unicode.fpp"
+locate constant .s at "crlf_unicode.fpp"

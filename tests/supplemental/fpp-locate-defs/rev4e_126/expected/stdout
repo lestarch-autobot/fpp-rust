@@ -1,0 +1,3 @@
+locate constant .a at "cycle.fpp"
+locate constant .b at "cycle.fpp"
+locate constant .c at "cycle.fpp"

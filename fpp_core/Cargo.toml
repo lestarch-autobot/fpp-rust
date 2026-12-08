@@ -9,7 +9,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-scoped-tls = "1.0"
+scoped-tls-hkt = "0.1.5"
 rustc-hash = "2.1.1"
 line-index = "0.1.2"
 percent-encoding = "2"

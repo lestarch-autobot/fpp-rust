@@ -2,9 +2,9 @@ use line_index::LineIndex;
 
 use crate::interface::with;
 use crate::{Error, Span};
-use std::cell::Ref;
 use std::fmt::{Debug, Display, Formatter};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// A file used in compilation
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -127,11 +127,13 @@ pub struct SourceFile {
     pub(crate) handle: usize,
 }
 
-pub struct SourceFileContent<'a> {
-    data: Ref<'a, String>,
+/// The text of a source file. It shares the text with the compiler context
+/// and borrows nothing from it.
+pub struct SourceFileContent {
+    data: Arc<String>,
 }
 
-impl<'a> AsRef<str> for SourceFileContent<'a> {
+impl AsRef<str> for SourceFileContent {
     fn as_ref(&self) -> &str {
         self.data.as_str()
     }
@@ -178,13 +180,13 @@ impl SourceFile {
         with(|w| w.file_parent(self))
     }
 
-    pub fn read(&self) -> SourceFileContent<'_> {
+    pub fn read(&self) -> SourceFileContent {
         with(|w| SourceFileContent {
             data: w.file_content(self),
         })
     }
 
-    pub fn lines(&self) -> Ref<'_, LineIndex> {
+    pub fn lines(&self) -> Arc<LineIndex> {
         with(|w| w.file_lines(self))
     }
 

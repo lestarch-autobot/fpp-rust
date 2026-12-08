@@ -296,3 +296,16 @@ fpp/review_e3_894
 fpp/review_e3_895
 fpp/review_e3_896
 fpp/review_e3_897
+fpp-depend/rev4e_opt_053
+fpp-filenames/rev4e_opt_068
+fpp-filenames/rev4e_opt_069
+fpp-syntax/rev4e_opt_070
+fpp-syntax/rev4e_opt_071
+fpp-syntax/rev4e_opt_073
+fpp-to-cpp/rev4e_opt_007
+fpp-to-cpp/rev4e_opt_008
+fpp-to-cpp/rev4e_opt_009
+fpp-to-cpp/rev4e_opt_010
+fpp-to-cpp/rev4e_opt_011
+fpp-to-cpp/rev4e_opt_026
+fpp-to-cpp/rev4e_opt_027
