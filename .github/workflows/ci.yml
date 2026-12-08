@@ -245,6 +245,33 @@ jobs:
           path: target/differential-corpus
           if-no-files-found: ignore
 
+  # The locales part in its reduced form on macOS, whose Java runtime and C
+  # library choose the character set of a locale in their own way: the
+  # locales that the system ships (C, none, en_US.UTF-8, en_US.ISO8859-1).
+  locales-macos:
+    name: Locales (macos, reference jar vs fpp-rust)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25.0.5+100000002.0.LTS'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: conformance-macos
+          save-if: false
+          cache-bin: false
+      - name: Build the tools
+        run: cargo build --release -p fpp
+      - name: Fetch the reference tools
+        run: scripts/fetch-reference.sh
+      - name: Compare with the reference tools in the locales of the system
+        run: python3 scripts/differential-locales.py --system
+
   differential:
     name: Differential (reference jar vs fpp-rust)
     runs-on: ubuntu-latest

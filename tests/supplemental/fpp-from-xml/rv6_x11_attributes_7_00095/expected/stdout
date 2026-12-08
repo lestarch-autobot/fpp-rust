@@ -1,0 +1,7 @@
+enum E {
+  c0 = 0 @< &amp;	😀
+         @< 
+  c1 = 1 @< bc
+  c2 = 2 @< &amp;  &quot;
+  c3 = 3 @< x a
+}

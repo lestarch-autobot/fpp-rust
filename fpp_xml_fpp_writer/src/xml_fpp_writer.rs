@@ -42,7 +42,7 @@ pub struct File {
 impl File {
     /// An XML file named `name` with the root element `elem`.
     pub fn new(name: String, elem: Elem) -> File {
-        let elem = Node::Elem(elem);
+        let elem = Node::Elem(Box::new(elem));
         File { name, elem }
     }
 

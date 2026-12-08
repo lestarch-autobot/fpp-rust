@@ -59,7 +59,7 @@ do
   must_fail $defect differential-xml-generated.py --seed 1 --syntax 12 --semantics 12 --charsets 0
 done
 must_fail silent differential-xml-charset-names.py
-must_fail silent bench-from-xml.py --items 1000 --runs 1 --max-ratio 0.75
+must_fail silent bench-from-xml.py --items 1000 --runs 1 --gate
 
 # ... and the scripts pass with the real tool on the same small runs, so that
 # the failures above are those of the defects

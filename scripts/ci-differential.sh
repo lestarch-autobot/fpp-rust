@@ -100,10 +100,10 @@ xml)
     # and alias of the Java runtime, and from the generators of the fifth
     # review. A fixed seed, so that a failure is reproducible, and a seed of
     # this run, so that every run tries documents that no run has tried (the
-    # scripts print the seed). Then the benchmark: at most 0.75 of the time
-    # and of the peak memory of the reference on a 50 MB document (measured:
-    # about 0.6 and 0.55). First, the scripts themselves: each must fail on a
-    # defective tool.
+    # scripts print the seed). Then the benchmark on three large documents
+    # (valid, mostly comments, rejected at its end), within the limits of
+    # scripts/bench-from-xml.py against the reference on the JVM. First, the
+    # scripts themselves: each must fail on a defective tool.
     seed=${GITHUB_RUN_ID:-$$}
     scripts/test-differential-xml.sh
     python3 scripts/differential-xml-buffers.py --seed 1 --cases 300
@@ -113,11 +113,12 @@ xml)
     python3 scripts/differential-xml-charset-names.py
     python3 scripts/differential-xml-generated.py --seed 1
     python3 scripts/differential-xml-generated.py --seed "$seed"
-    python3 scripts/bench-from-xml.py --max-ratio 0.75
+    python3 scripts/bench-from-xml.py --gate
     ;;
 locales)
-    # Every tool in locales that are not UTF-8 (ISO-8859-1, EUC-JP, C), made
-    # here with localedef: arguments, file names and output follow the
+    # Every tool in locales made here with localedef (ISO-8859-1, EUC-JP,
+    # German in UTF-8) and in C, also with a category or a locale that is
+    # not installed: arguments, file names and output follow the
     # character set of the locale, as in the Java runtime
     test -f /usr/share/i18n/charmaps/EUC-JP.gz || test -f /usr/share/i18n/charmaps/EUC-JP ||
         { sudo apt-get update -q && sudo apt-get install -y -q locales; }

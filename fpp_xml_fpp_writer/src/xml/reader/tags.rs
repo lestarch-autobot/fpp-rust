@@ -120,10 +120,11 @@ impl Document<'_> {
     /// `normalizeWhitespace`, called if the entity scanner has recorded the
     /// place of a tab or line end: make spaces of them in the literal just
     /// scanned. The scanner of XML 1.0 records the places anew for every
-    /// literal. The one of XML 1.1 records only the line ends that start a
-    /// literal and never forgets them, and its `normalizeWhitespace` looks
-    /// at the literal instead: tabs stay until the first such line end of
-    /// the document, and become spaces after it.
+    /// literal. The one of XML 1.1 records only the line ends at which a
+    /// run of a literal starts (never those of content) and never forgets
+    /// them, and its `normalizeWhitespace` looks at the literal instead. So
+    /// a line end in a value is always a space, and a tab stays a tab until
+    /// a value of the document has had a line end, and is a space after it.
     fn normalize_white_space(&mut self) {
         let (start, length) = self.scanner.content;
         let end = start + length;

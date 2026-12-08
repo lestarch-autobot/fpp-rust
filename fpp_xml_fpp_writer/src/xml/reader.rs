@@ -237,7 +237,7 @@ impl<'a> Document<'a> {
             return Err(ReadError::EmptyPrefix.into());
         }
         match self.open.last_mut() {
-            Some((_, parent)) => parent.children.push(Node::Elem(elem)),
+            Some((_, parent)) => parent.children.push(Node::Elem(Box::new(elem))),
             None => self.root = Some(elem),
         }
         Ok(())

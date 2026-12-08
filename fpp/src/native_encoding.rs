@@ -34,7 +34,8 @@
 //! and from what a running JVM does in locales made with `localedef`.
 
 use fpp_xml_fpp_writer::xml::native_charset::NativeCharset;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 /// The message of the exception of the Java runtime for a file name that it
@@ -70,50 +71,110 @@ fn native() -> &'static Native {
             Some(name) if name == "C" || name == "POSIX" => Native::Ascii,
             // the C library knows whether the locale is installed and which
             // character set it has
-            Some(name) => character_map(&name).map_or(Native::Utf8, |name| of_codeset(&name)),
+            Some(name) => of_codeset(&character_map(&name)),
         }
     })
 }
 
-/// The name of the character set of the locale `locale`, from the utility
-/// `locale` of the C library (`nl_langinfo(CODESET)`, which the Java
-/// runtime asks). The utility warns if it cannot set a category of the
-/// locale; the runtime, which sets all at once, is then in the locale `C`.
+/// The utility of the C library that prints facts about the locale, by its
+/// path: a program of that name elsewhere on `PATH` is not the C library.
+const LOCALE_UTILITY: &str = "/usr/bin/locale";
+
+/// The name of the character set of the locale, whose category of
+/// characters is named `locale`: `nl_langinfo(CODESET)` after
+/// `setlocale(LC_ALL, "")`, which is what the Java runtime asks. The
+/// runtime sets all categories at once, so if one of them names a locale
+/// that is not installed, none is set and the character set is US-ASCII.
 ///
-/// The utility does not always see what the runtime sees: Ubuntu 26.04
-/// confines `/usr/bin/locale` with an AppArmor profile
-/// (`/etc/apparmor.d/locale`) that lets it read the locales of the system
-/// and no directory of `LOCPATH` elsewhere, so it says "No such file or
-/// directory" of a locale that the runtime, which is not confined, finds.
-/// The locale is then read from `LOCPATH` as the C library of the runtime
-/// reads it.
-fn character_map(locale: &std::ffi::OsStr) -> Option<String> {
-    let output = std::process::Command::new("locale")
+/// The utility `locale` of the C library answers for it and warns about
+/// the categories that it cannot set. It does not always see what the
+/// runtime sees: Ubuntu 26.04 confines `/usr/bin/locale` with an AppArmor
+/// profile (`/etc/apparmor.d/locale`) that lets it read the locales of the
+/// system and no directory of `LOCPATH` elsewhere, so it says "No such
+/// file or directory" of a locale that the runtime, which is not confined,
+/// finds. So when it warns and `LOCPATH` is set, and when it cannot be
+/// run, the directories of locales are read as the C library reads them.
+fn character_map(locale: &OsStr) -> String {
+    let output = std::process::Command::new(LOCALE_UTILITY)
         .arg("charmap")
-        .output()
-        .ok()?;
-    // "locale: Cannot set LC_CTYPE to default locale: ..."
-    if String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_") {
-        return Some(codeset_in_locale_path(locale).unwrap_or_else(|| "US-ASCII".to_string()));
+        .output();
+    match output {
+        // "locale: Cannot set LC_CTYPE to default locale: ..."
+        Ok(output) if !String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_") => {
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        }
+        Ok(_) if std::env::var_os("LOCPATH").is_none() => "US-ASCII".to_string(),
+        _ => codeset_in_locale_path(locale).unwrap_or_else(|| "US-ASCII".to_string()),
     }
-    Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// The character set of the locale `locale` if a directory of `LOCPATH`
-/// holds it under that name.
-fn codeset_in_locale_path(locale: &std::ffi::OsStr) -> Option<String> {
-    let path = std::env::var_os("LOCPATH")?;
+/// Where the C library looks for the directory of a locale: the
+/// directories of `LOCPATH`, then its own.
+fn locale_directories() -> Vec<PathBuf> {
+    let path = std::env::var_os("LOCPATH").unwrap_or_default();
     std::env::split_paths(&path)
         .filter(|directory| !directory.as_os_str().is_empty())
-        .find_map(|directory| {
-            let locale = directory.join(locale);
-            // the runtime sets every category: one that is missing fails
-            let complete = CATEGORIES
+        .chain([PathBuf::from("/usr/lib/locale")])
+        .collect()
+}
+
+/// The names under which the C library looks for the directory of the
+/// locale `name`: as it is, and with the character set in the short form
+/// (`en_US.ISO-8859-1`: `en_US.iso88591`).
+fn directory_names(name: &OsStr) -> Vec<OsString> {
+    let mut names = vec![name.to_os_string()];
+    if let Some((language, codeset)) = name.to_str().and_then(|name| name.split_once('.')) {
+        let (codeset, modifier) = codeset
+            .split_once('@')
+            .map_or((codeset, None), |(c, m)| (c, Some(m)));
+        let mut short: String = codeset
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        if short.chars().all(|c| c.is_ascii_digit()) {
+            short.insert_str(0, "iso");
+        }
+        let modifier = modifier.map(|m| format!("@{m}")).unwrap_or_default();
+        names.push(format!("{language}.{short}{modifier}").into());
+    }
+    names
+}
+
+/// The file (for `LC_MESSAGES`, the directory) of `category` of the locale
+/// `name`, if a directory of locales holds it.
+fn category_file(directories: &[PathBuf], name: &OsStr, category: &str) -> Option<PathBuf> {
+    let names = directory_names(name);
+    directories
+        .iter()
+        .flat_map(|directory| {
+            names
                 .iter()
-                .all(|category| locale.join(category).is_file() || locale.join(category).is_dir());
-            let ctype = std::fs::read(locale.join("LC_CTYPE")).ok()?;
-            complete.then(|| codeset_of_ctype(&ctype)).flatten()
+                .map(move |name| directory.join(name).join(category))
         })
+        .find(|file| file.exists())
+}
+
+/// The character set of the locale if every category of it is `C` or is in
+/// a directory of locales; `locale` names the category of characters.
+fn codeset_in_locale_path(locale: &OsStr) -> Option<String> {
+    let directories = locale_directories();
+    let variable = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    let is_c = |name: &OsStr| name == "C" || name == "POSIX";
+    // the runtime sets every category: one that is missing fails
+    let complete = CATEGORIES.iter().all(|category| {
+        let name = variable("LC_ALL")
+            .or_else(|| variable(category))
+            .or_else(|| variable("LANG"));
+        name.is_none_or(|name| {
+            is_c(&name) || category_file(&directories, &name, category).is_some()
+        })
+    });
+    if !complete {
+        return None;
+    }
+    let ctype = std::fs::read(category_file(&directories, locale, "LC_CTYPE")?).ok()?;
+    codeset_of_ctype(&ctype)
 }
 
 /// The files of a locale of the GNU C library (`LC_MESSAGES` is a directory).

@@ -1,0 +1,3 @@
+fpp-from-xml
+file: [ local path prefix ]/E.xml
+error: missing attribute name for node <instance w="	3"/>

@@ -166,7 +166,7 @@ fn cdata_sections_alone_in_an_element_get_spaces() {
     ];
     for (document, expected) in cases {
         let elem = read(document.as_bytes()).unwrap();
-        assert_eq!(Node::Elem(elem).to_string(), expected);
+        assert_eq!(Node::Elem(Box::new(elem)).to_string(), expected);
     }
 }
 

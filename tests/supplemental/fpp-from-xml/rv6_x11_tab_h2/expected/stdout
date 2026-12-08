@@ -1,0 +1,4 @@
+enum E {
+  a = 1 @< x y
+  b = 2 @< p	q r
+}
