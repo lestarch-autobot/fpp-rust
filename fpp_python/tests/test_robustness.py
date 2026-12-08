@@ -338,6 +338,40 @@ def test_arithmetic_on_an_integer_too_long_is_refused():
     assert 0 < refused < len(values)
 
 
+LONG_STRINGS = """
+import fpp, resource, sys
+peak = lambda: resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+before = peak()
+lines = ['constant c0 = "aaaaaaaa"'] + [f"constant c{i} = c{i - 1} + c{i - 1}" for i in range(1, 28)]
+lines += [f'constant d{i} = c27 + "{i}"' for i in range(20)]
+lines += ['constant s = { x = d0 }']
+values = list(fpp.analyze(source="\\n".join(lines) + "\\n").analysis.value_map.values())
+refused, longest = 0, 0
+for value in values:
+    assert len(repr(value)) <= 4096 + 64 and len(str(value)) <= 4096 + 3
+    hash(value)
+    try:
+        value.type, value.is_zero, value.truncate, values[0].add(value), value.add(values[0])
+        longest = max(longest, len(value.value))
+    except (AttributeError, TypeError):
+        pass
+    except ValueError as error:
+        assert "more than 65536" in str(error), error
+        refused += 1
+# c0 to c12 are of fewer than 2^16 bytes, c13 to c27, d0 to d19 and s are not
+assert 15 + 20 + 1 <= refused < len(values), refused
+assert peak() - before < 512 << 20, peak() - before
+assert longest == 32768, longest
+"""
+
+
+def test_the_text_of_a_string_too_long_is_not_written_out():
+    """The analysis keeps `c = b + b` as its operands. Twenty strings of a
+    gigabyte each are not written out, which would end the interpreter."""
+    ran = subprocess.run([sys.executable, "-c", LONG_STRINGS], capture_output=True, text=True, timeout=120)
+    assert ran.returncode == 0, ran.stderr[-2000:]
+
+
 DEEP_STRUCTS = """
 import fpp
 n = 20_000

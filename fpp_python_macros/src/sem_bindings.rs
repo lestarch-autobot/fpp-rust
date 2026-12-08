@@ -2227,9 +2227,16 @@ fn emit_subclass_getters(
     let emit_one = |gname: &Ident, shape: &Shape, field_access: &TokenStream| -> TokenStream {
         let expr = shape.expr(field_access, &model, &data, reg);
         let ty = shape.ty(reg);
+        // The text of a string value is not written out beyond a bound
+        // (`crate::text::within_reach_as_text`)
+        let written = matches!(shape, Shape::Str)
+            .then(|| quote!(crate::text::within_reach_as_text(#field_access)?;));
         let body = quote! {
             match #scrut {
-                #native::#variant(x) => Ok(#expr),
+                #native::#variant(x) => {
+                    #written
+                    Ok(#expr)
+                }
                 _ => unreachable!(),
             }
         };

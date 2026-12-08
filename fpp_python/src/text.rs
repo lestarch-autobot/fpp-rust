@@ -6,7 +6,7 @@
 //! package is formatted without a bound: the formatting stops when the
 //! bound is reached, in time and memory proportional to the bound.
 
-use fpp_analysis::semantics::{AnonArrayValue, AnonStructValue, Type, Value};
+use fpp_analysis::semantics::{AnonArrayValue, AnonStructValue, Text, Type, Value};
 use pyo3::PyResult;
 use pyo3::exceptions::PyValueError;
 use std::fmt::{self, Write};
@@ -90,11 +90,9 @@ fn written_out(value: &Value, room: &mut usize) -> bool {
         Value::Array(array) => array_written_out(&array.anon_array, room),
         Value::AnonStruct(members) => struct_written_out(members, room),
         Value::Struct(members) => struct_written_out(&members.anon_struct, room),
-        Value::AbsType(_)
-        | Value::Float(_)
-        | Value::Boolean(_)
-        | Value::String(_)
-        | Value::EnumConstant(_) => true,
+        // The text of a long concatenation exists only once it is asked for
+        Value::String(string) => string.0.len() <= MAX_TEXT_BYTES,
+        Value::AbsType(_) | Value::Float(_) | Value::Boolean(_) | Value::EnumConstant(_) => true,
     }
 }
 
@@ -229,6 +227,20 @@ impl<T: Reach> Reach for &T {
     }
 }
 
+/// Refuses the text of a string value of more than [`MAX_PARTS`] bytes:
+/// `constant b = a + a` thirty times over is a string of a gigabyte that the
+/// analysis keeps as its operands, and the text stays in memory with the
+/// model once it is written out.
+pub fn within_reach_as_text<T: 'static>(this: &T) -> PyResult<()> {
+    let text = (this as &dyn std::any::Any).downcast_ref::<Text>();
+    match text.is_some_and(|text| text.len() > MAX_PARTS) {
+        false => Ok(()),
+        true => Err(PyValueError::new_err(format!(
+            "more than {MAX_PARTS} bytes: not written out"
+        ))),
+    }
+}
+
 /// Refuses to list the elements of an array value of more than
 /// [`MAX_PARTS`] elements: the default value of `array A = [2147483647] U8`
 /// is stored as one element and a size, and a list of it is 16 GiB.
@@ -267,17 +279,19 @@ fn value_parts_within(value: &Value, room: &mut usize) -> bool {
         // Arithmetic on integers costs up to the product of their lengths
         Value::Integer(integer) => integer_within(integer.0.bits(), room),
         Value::PrimitiveInteger(integer) => integer_within(integer.value.bits(), room),
-        Value::AbsType(_)
-        | Value::Float(_)
-        | Value::Boolean(_)
-        | Value::String(_)
-        | Value::EnumConstant(_) => true,
+        // A method that reads the text of a string writes all of it out
+        Value::String(string) => bytes_within(string.0.len(), room),
+        Value::AbsType(_) | Value::Float(_) | Value::Boolean(_) | Value::EnumConstant(_) => true,
     }
 }
 
 /// An integer is one part and one more for each byte of it
 fn integer_within(bits: u64, room: &mut usize) -> bool {
-    let bytes = usize::try_from(bits / 8).unwrap_or(usize::MAX);
+    bytes_within(usize::try_from(bits / 8).unwrap_or(usize::MAX), room)
+}
+
+/// A string is one part and one more for each byte of it
+fn bytes_within(bytes: usize, room: &mut usize) -> bool {
     let within = bytes <= *room;
     *room = room.saturating_sub(bytes);
     within

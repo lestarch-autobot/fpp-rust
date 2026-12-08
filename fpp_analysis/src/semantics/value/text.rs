@@ -59,6 +59,16 @@ impl Text {
         }
     }
 
+    /// The length in bytes of the UTF-8 text, which is not written out for it
+    pub fn len(&self) -> usize {
+        self.node().map_or(0, |node| node.length)
+    }
+
+    /// Whether the text has no character
+    pub fn is_empty(&self) -> bool {
+        self.0.is_none()
+    }
+
     fn node(&self) -> Option<&Node> {
         self.0.as_deref()
     }

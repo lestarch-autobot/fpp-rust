@@ -223,11 +223,13 @@ that is 2^30 visits, minutes or all memory. The bindings therefore refuse
 | --- | --- | --- |
 | `within_reach` | 65,536 parts of the type or value the method is called on | all 35 methods of `Type` (23) and `Value` (12) |
 | `argument_within_reach` | the same, for each type or value that is passed | the 14 methods that take one: 11 of those 35, `type_scala_hash`, and two of `StateMachineAnalysis` |
+| `within_reach_as_text` | 65,536 bytes | `StringValue.value`: the analysis keeps the result of `c = b + b` as its operands, so a string of a gigabyte costs nothing until its text is asked for; `repr()` and `str()` show `...` for a string of more than 4 KiB |
 | `within_reach_as_list` | 65,536 elements | `AnonArrayValue.elements`: the default of `array A = [2147483647] U8` is one element and a size, and its list is not |
 | `bounded` | 4 KiB | the text of `TypeConversionError`, `SerializedSizeError`, `MathError` (their `Debug` form repeats shared types) |
 
-A part is a value or a type, counted as a tree, or a byte of an integer
-(arithmetic costs the product of the lengths). The count stops at the bound.
+A part is a value or a type, counted as a tree, a byte of an integer
+(arithmetic costs the product of the lengths), or a byte of a string (a
+method that reads its text writes all of it out). The count stops at the bound.
 The methods recurse once per level of nesting, and the thread of the
 interpreter has a stack of 8 MiB or less (`common_type` on structs nested
 4,000 deep ended it with a segmentation fault). A method on a type or value
