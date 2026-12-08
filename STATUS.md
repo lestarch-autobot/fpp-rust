@@ -344,7 +344,7 @@ Notes on the numbers:
   Differential check (`scripts/ci-differential.sh`): `actionlint` with
   `shellcheck` and `pyflakes` on the scripts of the steps.
 - File names outside the character set of the locale
-  (`fpp_layout_writer/src/java_files.rs`, `PathCharset`). The Java runtime
+  (`fpp_core/src/native_path.rs`, `os_path` and `native_name`). The Java runtime
   names files in the character set of `LC_ALL`, `LC_CTYPE` or `LANG` (on
   Linux; UTF-8 on macOS): `fpp-to-layout` leaves a stale file whose name
   that character set cannot read in the layout directory, as the
