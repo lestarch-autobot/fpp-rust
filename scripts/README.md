@@ -8,9 +8,11 @@ describes the workflows that use them.
 
 | Script | Purpose |
 | --- | --- |
-| `reference.sh` | the pinned nasa/fpp commit and version (sourced by the others) |
+| `reference.sh` | the pinned nasa/fpp commit and version, and the pinned release of the JDK (sourced by the others) |
+| `check-reference-jdk.sh` | fail unless the Java runtime of the reference tools is the pinned release |
 | `fetch-reference.sh` | download `fpp.jar` of the pinned commit into `target/reference/bin` |
 | `build-reference.sh` | build that jar from `reference/fpp` (JDK >= 23, sbt) |
+| `fetch-reference-graalvm.sh` | download the GraalVM of the pinned JDK release, which builds the native image |
 | `build-reference-native.sh` | build the native image of the jar (GraalVM), the baseline of the benchmarks |
 | `check-charsets.sh` | regenerate the table of Java character sets of `fpp-from-xml` |
 | `check-jdk-probes.sh`, `charset-provenance.py` | `fpp-from-xml` against what the Java runtime does (`jdk-probe/`) and against public mapping tables |
@@ -41,6 +43,8 @@ describes the workflows that use them.
 | `differential-xml-buffers.py`, `differential-xml-charsets.py`, `differential-xml-charset-names.py` | `fpp-from-xml` around the read buffers of Xerces, in multi-byte character sets, and under every character set name and alias of the Java runtime |
 | `differential-corpus.py`, `differential-syntax.py`, `differential-cpp-corpus.py` | the analysis tools, the syntax tools and `fpp-to-cpp` on every file of a corpus |
 | `differential-supplemental.sh`, `differential-generated.sh` | `fpp-to-dict` and `fpp-to-layout` on the supplemental tests and on generated models |
+| `differential-layout-locale.sh` | `fpp-to-layout` on directory and file names outside the character set of the locale |
+| `differential-oversized.sh` | `fpp-to-dict` at the lengths where the reference cannot print a dictionary (needs 26 GB; not run by CI) |
 | `differential-node-ids.py`, `differential-entry-hashes.py`, `differential-semantic-oracles.py` | the Scala hash codes that decide the order of output (`scala-oracle/`) |
 | `scala_oracle.py` | what these share: running an oracle, telling a rejected model from a failed run, retrying and keeping the evidence |
 | `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token |

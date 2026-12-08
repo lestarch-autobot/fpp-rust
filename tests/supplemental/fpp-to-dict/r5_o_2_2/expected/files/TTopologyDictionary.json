@@ -1,0 +1,854 @@
+{
+  "metadata" : {
+    "deploymentName" : "T",
+    "projectVersion" : "",
+    "frameworkVersion" : "",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "EZ1",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "ccqY0",
+          "value" : 0
+        }
+      ],
+      "default" : "EZ1.ccqY0"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "SXqaqc1",
+      "members" : {
+        "mY990" : {
+          "type" : {
+            "name" : "U16",
+            "kind" : "integer",
+            "size" : 16,
+            "signed" : false
+          },
+          "index" : 0,
+          "size" : 3
+        },
+        "mqq_YX1" : {
+          "type" : {
+            "name" : "EZ1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 1
+        }
+      },
+      "default" : {
+        "mY990" : [
+          0,
+          0,
+          0
+        ],
+        "mqq_YX1" : "EZ1.ccqY0"
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Eb0",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "cc90",
+          "value" : 0
+        },
+        {
+          "name" : "cZ99c01",
+          "value" : 1
+        }
+      ],
+      "default" : "Eb0.cc90"
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "A_9Z90",
+      "size" : 4,
+      "elementType" : {
+        "name" : "Eb0",
+        "kind" : "qualifiedIdentifier"
+      },
+      "default" : [
+        "Eb0.cc90",
+        "Eb0.cc90",
+        "Eb0.cc90",
+        "Eb0.cc90"
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "A9Yaa1",
+      "size" : 5,
+      "elementType" : {
+        "name" : "SXqaqc1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "default" : [
+        {
+          "mY990" : [
+            0,
+            0,
+            0
+          ],
+          "mqq_YX1" : "EZ1.ccqY0"
+        },
+        {
+          "mY990" : [
+            0,
+            0,
+            0
+          ],
+          "mqq_YX1" : "EZ1.ccqY0"
+        },
+        {
+          "mY990" : [
+            0,
+            0,
+            0
+          ],
+          "mqq_YX1" : "EZ1.ccqY0"
+        },
+        {
+          "mY990" : [
+            0,
+            0,
+            0
+          ],
+          "mqq_YX1" : "EZ1.ccqY0"
+        },
+        {
+          "mY990" : [
+            0,
+            0,
+            0
+          ],
+          "mqq_YX1" : "EZ1.ccqY0"
+        }
+      ]
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "K00Zq901",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "value" : true
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "KXa0",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    }
+  ],
+  "commands" : [
+    {
+      "name" : "ia0.Cb9cYXX0",
+      "commandKind" : "sync",
+      "opcode" : 1994044756,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "A9Yaa1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "ia0.Ca1",
+      "commandKind" : "sync",
+      "opcode" : 1994095152,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "A_9Z90",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "ia0.PA_QAX0_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 1994200000,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "ia0.PA_QAX0_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 1994200001,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "ia0.PZ1_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 1994200002,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "ia0.PZ1_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 1994200003,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "ic9q_1.Cb9cYXX0",
+      "commandKind" : "sync",
+      "opcode" : 2108444756,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "A9Yaa1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "ic9q_1.Ca1",
+      "commandKind" : "sync",
+      "opcode" : 2108495152,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "A_9Z90",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "ic9q_1.PA_QAX0_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 2108600000,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "ic9q_1.PA_QAX0_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 2108600001,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "ic9q_1.PZ1_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 2108600002,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "ic9q_1.PZ1_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 2108600003,
+      "formalParams" : [
+      ]
+    }
+  ],
+  "parameters" : [
+    {
+      "name" : "ia0.Pa_qaX0",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 1994035796
+    },
+    {
+      "name" : "ia0.PZ1",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 1994077556
+    },
+    {
+      "name" : "ic9q_1.Pa_qaX0",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 2108435796
+    },
+    {
+      "name" : "ic9q_1.PZ1",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 2108477556
+    }
+  ],
+  "events" : [
+    {
+      "name" : "ia0.Ev_0",
+      "severity" : "ACTIVITY_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "A9Yaa1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 1994001104,
+      "format" : "{}"
+    },
+    {
+      "name" : "ia0.EvqbY1",
+      "severity" : "ACTIVITY_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "A_9Z90",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 1994025088,
+      "format" : "{}"
+    },
+    {
+      "name" : "ic9q_1.Ev_0",
+      "severity" : "ACTIVITY_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "A9Yaa1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 2108401104,
+      "format" : "{}"
+    },
+    {
+      "name" : "ic9q_1.EvqbY1",
+      "severity" : "ACTIVITY_LO",
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "A_9Z90",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 2108425088,
+      "format" : "{}"
+    }
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "ia0.Tl0aY1",
+      "type" : {
+        "name" : "A_9Z90",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 1994013915,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "ia0.TlaaZZcX0",
+      "type" : {
+        "name" : "A9Yaa1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 1994097621,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "ic9q_1.Tl0aY1",
+      "type" : {
+        "name" : "A_9Z90",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 2108413915,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "ic9q_1.TlaaZZcX0",
+      "type" : {
+        "name" : "A9Yaa1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 2108497621,
+      "telemetryUpdate" : "always"
+    }
+  ],
+  "records" : [
+    {
+      "name" : "ia0.Rabbbaa0",
+      "type" : {
+        "name" : "A9Yaa1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 1994007702
+    },
+    {
+      "name" : "ia0.R9qaY1",
+      "type" : {
+        "name" : "A_9Z90",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 1994075290
+    },
+    {
+      "name" : "ic9q_1.Rabbbaa0",
+      "type" : {
+        "name" : "A9Yaa1",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 2108407702
+    },
+    {
+      "name" : "ic9q_1.R9qaY1",
+      "type" : {
+        "name" : "A_9Z90",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : false,
+      "id" : 2108475290
+    }
+  ],
+  "containers" : [
+    {
+      "name" : "ia0.Coqc0X1",
+      "id" : 1994006411
+    },
+    {
+      "name" : "ia0.CoaZYccc0",
+      "id" : 1994085579
+    },
+    {
+      "name" : "ic9q_1.Coqc0X1",
+      "id" : 2108406411
+    },
+    {
+      "name" : "ic9q_1.CoaZYccc0",
+      "id" : 2108485579
+    }
+  ],
+  "telemetryPacketSets" : [
+    {
+      "name" : "PSX9aX1",
+      "members" : [
+      ],
+      "omitted" : [
+        "ia0.Tl0aY1",
+        "ia0.TlaaZZcX0",
+        "ic9q_1.Tl0aY1",
+        "ic9q_1.TlaaZZcX0"
+      ]
+    },
+    {
+      "name" : "PScZY0",
+      "members" : [
+        {
+          "name" : "Pkcc0",
+          "id" : 4398,
+          "group" : 1,
+          "members" : [
+            "ia0.Tl0aY1",
+            "ic9q_1.TlaaZZcX0"
+          ]
+        }
+      ],
+      "omitted" : [
+        "ia0.TlaaZZcX0",
+        "ic9q_1.Tl0aY1"
+      ]
+    }
+  ]
+}

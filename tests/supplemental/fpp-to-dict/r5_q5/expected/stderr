@@ -1,0 +1,10 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:13.22
+  sync command CC(a: AT)
+                     ^
+error: type of command parameter is not displayable
+
+[ local path prefix ]/model.fpp:1.1
+type AT
+^
+Type is defined here

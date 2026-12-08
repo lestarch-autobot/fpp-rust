@@ -56,7 +56,7 @@ def java_tool(name):
 def runtime_names():
     """[(canonical name, name)] of the character sets of the Java runtime."""
     env = {key: value for key, value in os.environ.items() if key != "JDK_JAVA_OPTIONS"}
-    listed = subprocess.run([java_tool("jshell"), "-s", "-"], input=LIST_NAMES, env=env,
+    listed = subprocess.run([java_tool("jshell"), "-J-XX:-UsePerfData", "-R-XX:-UsePerfData", "-s", "-"], input=LIST_NAMES, env=env,
                             capture_output=True, text=True, check=True).stdout
     names = [tuple(line.split("\t")) for line in listed.splitlines() if "\t" in line]
     if len(names) < 500:

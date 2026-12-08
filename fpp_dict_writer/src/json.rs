@@ -5,6 +5,8 @@
 //! object keeps its fields in insertion order, and [`Json::deep_merge`] and
 //! [`Json::write`] behave like `Json.deepMerge` and `Printer.spaces2`.
 
+pub use crate::java_string_builder::OutOfMemoryError;
+use crate::java_string_builder::{DOUBLE_ROOM, JavaStringBuilder};
 use crate::number::JsonNumber;
 use num_bigint::BigInt;
 use std::io::{self, Write};
@@ -37,12 +39,12 @@ pub enum Json {
 pub struct JsonArray {
     /// Each element with the number of times it is repeated, which is not
     /// zero.
-    runs: Vec<(Json, usize)>,
+    runs: Vec<(Json, u64)>,
 }
 
 impl JsonArray {
     /// Add `count` copies of `element` at the end.
-    pub fn push_run(&mut self, element: Json, count: usize) {
+    pub fn push_run(&mut self, element: Json, count: u64) {
         if count == 0 {
             return;
         }
@@ -58,7 +60,7 @@ impl JsonArray {
     }
 
     /// The runs of equal elements, in order.
-    pub fn runs(&self) -> &[(Json, usize)] {
+    pub fn runs(&self) -> &[(Json, u64)] {
         &self.runs
     }
 }
@@ -109,7 +111,7 @@ impl Json {
     }
 
     /// An array of `count` copies of `element`.
-    pub fn repeat(element: Json, count: usize) -> Json {
+    pub fn repeat(element: Json, count: u64) -> Json {
         let mut array = JsonArray::default();
         array.push_run(element, count);
         Json::Array(array)
@@ -161,167 +163,145 @@ impl Json {
         self.write_at(0, &mut Text(out))
     }
 
-    /// The length of the text that [`Self::write`] writes, in the time it
-    /// takes to write each run of an array once.
-    pub fn text_length(&self) -> TextLength {
-        let mut length = TextLength::default();
-        self.write_at(0, &mut length)
-            .expect("counting does not fail");
-        length
-    }
-
-    fn write_at<S: Sink>(&self, depth: usize, out: &mut S) -> io::Result<()> {
+    fn write_at<S: Sink>(&self, depth: usize, out: &mut S) -> Result<(), S::Error> {
         match self {
-            Json::Null => out.text(b"null"),
-            Json::Bool(value) => out.text(value.to_string().as_bytes()),
-            Json::Number(number) => out.text(number.to_string().as_bytes()),
+            Json::Null => out.text("null"),
+            Json::Bool(value) => out.text(&value.to_string()),
+            Json::Number(JsonNumber::Double(value)) => {
+                out.double(&JsonNumber::Double(*value).to_string())
+            }
+            Json::Number(number) => out.text(&number.to_string()),
             Json::String(value) => write_string(value, out),
             Json::Array(array) => write_array(array, depth, out),
             Json::Object(fields) => {
-                out.text(b"{")?;
-                new_line(depth + 1, out)?;
+                out.text(&piece("{", depth + 1, ""))?;
                 for (i, (key, value)) in fields.iter().enumerate() {
                     if i > 0 {
-                        out.text(b",")?;
-                        new_line(depth + 1, out)?;
+                        out.text(&piece(",", depth + 1, ""))?;
                     }
                     write_string(key, out)?;
-                    out.text(b" : ")?;
+                    out.text(" : ")?;
                     value.write_at(depth + 1, out)?;
                 }
-                new_line(depth, out)?;
-                out.text(b"}")
+                out.text(&piece("", depth, "}"))
             }
         }
     }
-}
 
-/// The error of the Java runtime of the reference for a dictionary that is
-/// too large: the text after `Exception in thread "main" `.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OutOfMemoryError(pub String);
-
-/// The largest number of UTF-16 code units of a Java string of Latin-1
-/// characters: `ArraysSupport.SOFT_MAX_ARRAY_LENGTH`.
-const MAX_LATIN1_LENGTH: u128 = (1 << 31) - 9;
-
-/// The largest number of UTF-16 code units of any other Java string, which
-/// takes two bytes for each (`StringUTF16.MAX_LENGTH`).
-const MAX_UTF16_LENGTH: u128 = (1 << 30) - 1;
-
-impl Json {
     /// Check that the reference can print the value on some machine.
     ///
     /// The reference prints a dictionary into one Java string before it
-    /// writes it, so a dictionary whose text is longer than a Java string
-    /// can be ends the reference with an `OutOfMemoryError`, whatever the
-    /// memory of the machine. Without this check the text would be written
-    /// for as long as the disk has space. A dictionary that passes may still
-    /// be too large for the heap of the Java runtime of a given machine;
-    /// that limit is not a property of the model and is not reproduced.
+    /// writes it, so a dictionary whose text does not fit ends the reference
+    /// with an `OutOfMemoryError`, whatever the memory of the machine (see
+    /// [`JavaStringBuilder`]). Without this check the text would be written
+    /// for as long as the disk has space. The check makes the appends of the
+    /// printer of the reference, in its order, to a builder that only
+    /// counts; a run of an array takes the time of a few of its elements. A
+    /// dictionary that passes may still be too large for the heap of the
+    /// Java runtime of a given machine; that limit is not a property of the
+    /// model and is not reproduced.
     pub fn printable(&self) -> Result<(), OutOfMemoryError> {
-        let length = self.text_length();
-        let units = length.utf16_units;
-        let message = if length.beyond_latin1 && units > MAX_UTF16_LENGTH {
-            format!("UTF16 String size is {units}, should be less than {MAX_UTF16_LENGTH}")
-        } else if units > MAX_LATIN1_LENGTH {
-            "Required length exceeds implementation limit".to_string()
-        } else {
-            return Ok(());
-        };
-        Err(OutOfMemoryError(format!(
-            "java.lang.OutOfMemoryError: {message}"
-        )))
+        self.write_at(0, &mut JavaStringBuilder::default())
     }
 }
 
-/// Where the printer writes: a file, or a counter of what a file would
-/// receive.
+/// Where the printer writes: a file, or a model of the string builder of
+/// the reference. Each call of [`Sink::text`] is one append of the printer
+/// of the reference (`PrintingFolder` in `Printer.scala` of circe), which
+/// matters to the model.
 trait Sink {
-    /// Write UTF-8 text; a character is not split between two calls.
-    fn text(&mut self, text: &[u8]) -> io::Result<()>;
+    /// What stops the printer.
+    type Error;
+
+    /// Write text.
+    fn text(&mut self, text: &str) -> Result<(), Self::Error>;
+
+    /// Write the digits of a floating-point number.
+    fn double(&mut self, digits: &str) -> Result<(), Self::Error> {
+        self.text(digits)
+    }
 
     /// Write `count` times what `write` writes.
     fn repeat(
         &mut self,
-        count: usize,
-        write: impl Fn(&mut Self) -> io::Result<()>,
-    ) -> io::Result<()>;
+        count: u64,
+        write: impl Fn(&mut Self) -> Result<(), Self::Error>,
+    ) -> Result<(), Self::Error>;
 }
 
 /// The sink that writes the text.
 struct Text<'a, W: Write>(&'a mut W);
 
 impl<W: Write> Sink for Text<'_, W> {
-    fn text(&mut self, text: &[u8]) -> io::Result<()> {
-        self.0.write_all(text)
+    type Error = io::Error;
+
+    fn text(&mut self, text: &str) -> io::Result<()> {
+        self.0.write_all(text.as_bytes())
     }
 
     fn repeat(
         &mut self,
-        count: usize,
+        count: u64,
         write: impl Fn(&mut Self) -> io::Result<()>,
     ) -> io::Result<()> {
         (0..count).try_for_each(|_| write(self))
     }
 }
 
-/// The length of a text as the Java runtime of the reference measures it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TextLength {
-    /// The number of UTF-16 code units; `u128::MAX` if it is larger.
-    pub utf16_units: u128,
-    /// Whether a character is outside of Latin-1, so that a Java string
-    /// holds the text in two bytes per code unit.
-    pub beyond_latin1: bool,
-}
+impl Sink for JavaStringBuilder {
+    type Error = OutOfMemoryError;
 
-impl Sink for TextLength {
-    fn text(&mut self, text: &[u8]) -> io::Result<()> {
-        // One unit per character, two for a character of four bytes
-        let units = text.iter().filter(|byte| **byte & 0xC0 != 0x80).count()
-            + text.iter().filter(|byte| **byte >= 0xF0).count();
-        self.utf16_units = self.utf16_units.saturating_add(units as u128);
-        // A character above U+00FF starts with a byte above 0xC3
-        self.beyond_latin1 |= text.iter().any(|byte| *byte > 0xC3);
-        Ok(())
+    fn text(&mut self, text: &str) -> Result<(), OutOfMemoryError> {
+        self.append(text)
+    }
+
+    fn double(&mut self, digits: &str) -> Result<(), OutOfMemoryError> {
+        self.append_double(digits)
     }
 
     fn repeat(
         &mut self,
-        count: usize,
-        write: impl Fn(&mut Self) -> io::Result<()>,
-    ) -> io::Result<()> {
-        if count > 0 {
-            let before = self.utf16_units;
+        count: u64,
+        write: impl Fn(&mut Self) -> Result<(), OutOfMemoryError>,
+    ) -> Result<(), OutOfMemoryError> {
+        let mut left = count;
+        while left > 0 {
+            let before = self.length();
             write(self)?;
-            let once = self.utf16_units.saturating_sub(before);
-            let rest = once.saturating_mul(count as u128 - 1);
-            self.utf16_units = self.utf16_units.saturating_add(rest);
+            left -= 1;
+            let once = self.length() - before;
+            if once == 0 {
+                break;
+            }
+            // The copies that fit do not change the capacity, with the
+            // room that a number asks for to spare; the next one is
+            // appended piece by piece again
+            let fitting = self.room().saturating_sub(DOUBLE_ROOM) / once;
+            let skipped = left.min(fitting);
+            self.append_within_capacity(skipped * once);
+            left -= skipped;
         }
         Ok(())
     }
 }
 
 /// Write an array; an empty array has a line break between its brackets.
-fn write_array<S: Sink>(array: &JsonArray, depth: usize, out: &mut S) -> io::Result<()> {
-    out.text(b"[")?;
-    for (i, (element, count)) in array.runs().iter().enumerate() {
-        let write_element = |separated: bool, out: &mut S| {
-            if separated {
-                out.text(b",")?;
-            }
-            new_line(depth + 1, out)?;
-            element.write_at(depth + 1, out)
-        };
-        let first = usize::from(i == 0);
-        if i == 0 {
-            write_element(false, out)?;
-        }
-        out.repeat(*count - first, |out| write_element(true, out))?;
+fn write_array<S: Sink>(array: &JsonArray, depth: usize, out: &mut S) -> Result<(), S::Error> {
+    if array.runs().is_empty() {
+        return out.text(&piece("[", depth, "]"));
     }
-    new_line(depth, out)?;
-    out.text(b"]")
+    out.text(&piece("[", depth + 1, ""))?;
+    for (i, (element, count)) in array.runs().iter().enumerate() {
+        let first = u64::from(i == 0);
+        if i == 0 {
+            element.write_at(depth + 1, out)?;
+        }
+        out.repeat(*count - first, |out| {
+            out.text(&piece(",", depth + 1, ""))?;
+            element.write_at(depth + 1, out)
+        })?;
+    }
+    out.text(&piece("", depth, "]"))
 }
 
 /// Add a field to an object as `JsonObject.add` does: a new key goes to the
@@ -333,30 +313,47 @@ fn add(object: &mut Vec<(String, Json)>, key: String, value: Json) {
     }
 }
 
-fn new_line(depth: usize, out: &mut impl Sink) -> io::Result<()> {
-    out.text(b"\n")?;
-    (0..depth).try_for_each(|_| out.text(b"  "))
+/// The text between two values that the printer of the reference appends
+/// at once: `before`, a line break, the indentation of `depth` and `after`.
+fn piece(before: &str, depth: usize, after: &str) -> String {
+    format!("{before}\n{}{after}", "  ".repeat(depth))
 }
 
-/// Write a string literal. Control characters without a short escape are
-/// written as `\uXXXX`; everything else is written as is.
-fn write_string(value: &str, out: &mut impl Sink) -> io::Result<()> {
-    out.text(b"\"")?;
-    let mut buffer = [0; 4];
-    for c in value.chars() {
-        match c {
-            '"' => out.text(b"\\\"")?,
-            '\\' => out.text(b"\\\\")?,
-            '\u{8}' => out.text(b"\\b")?,
-            '\u{c}' => out.text(b"\\f")?,
-            '\n' => out.text(b"\\n")?,
-            '\r' => out.text(b"\\r")?,
-            '\t' => out.text(b"\\t")?,
-            c if c.is_control() => out.text(format!("\\u{:04x}", c as u32).as_bytes())?,
-            c => out.text(c.encode_utf8(&mut buffer).as_bytes())?,
+/// Write a string literal with the appends of the reference: the text
+/// between two escaped characters at once, an escape character by
+/// character. Control characters without a short escape are written as
+/// `\uXXXX`; everything else is written as is.
+fn write_string<S: Sink>(value: &str, out: &mut S) -> Result<(), S::Error> {
+    out.text("\"")?;
+    let mut offset = 0;
+    for (i, c) in value.char_indices() {
+        let escape = match c {
+            '"' => '"',
+            '\\' => '\\',
+            '\u{8}' => 'b',
+            '\u{c}' => 'f',
+            '\n' => 'n',
+            '\r' => 'r',
+            '\t' => 't',
+            c if c.is_control() => 'u',
+            _ => continue,
+        };
+        if offset < i {
+            out.text(&value[offset..i])?;
         }
+        out.text("\\")?;
+        out.text(escape.encode_utf8(&mut [0; 4]))?;
+        if escape == 'u' {
+            for digit in format!("{:04x}", c as u32).chars() {
+                out.text(digit.encode_utf8(&mut [0; 4]))?;
+            }
+        }
+        offset = i + c.len_utf8();
     }
-    out.text(b"\"")
+    if offset < value.len() {
+        out.text(&value[offset..])?;
+    }
+    out.text("\"")
 }
 
 #[cfg(test)]
@@ -384,7 +381,7 @@ mod tests {
         let copies = |count| Json::array(vec![Json::int(7); count]);
         for count in [0, 1, 2, 3, 5] {
             let repeat = Json::repeat(Json::int(7), count);
-            assert_eq!(repeat, copies(count));
+            assert_eq!(repeat, copies(count as usize));
         }
         assert_ne!(Json::repeat(Json::int(7), 2), copies(3));
         assert_eq!(Json::repeat(Json::Null, 0), Json::array([]));
@@ -396,26 +393,76 @@ mod tests {
         assert_eq!(array.runs(), [(Json::int(7), 5), (Json::int(8), 1)]);
     }
 
-    #[test]
-    fn the_length_of_the_text_is_computed_without_writing_it() {
-        let nested = Json::repeat(
-            Json::obj([("k\u{e9}", Json::repeat(Json::string("\n\u{1}"), 3))]),
-            4,
-        );
-        let mixed = Json::array([Json::int(1), Json::int(1), Json::Null, Json::int(1)]);
-        for json in [nested, mixed, Json::repeat(Json::Null, 0), Json::Null] {
-            let length = json.text_length();
-            assert_eq!(
-                length.utf16_units,
-                json.print().encode_utf16().count() as u128
-            );
-            assert!(!length.beyond_latin1);
+    /// The model of the builder, appending every copy of a run.
+    struct EveryCopy(JavaStringBuilder);
+
+    impl Sink for EveryCopy {
+        type Error = OutOfMemoryError;
+
+        fn text(&mut self, text: &str) -> Result<(), OutOfMemoryError> {
+            self.0.append(text)
         }
-        let snowman = Json::string("\u{2603}\u{1f600}").text_length();
-        assert_eq!((snowman.utf16_units, snowman.beyond_latin1), (5, true));
-        // Larger than any machine: computed, not written
-        let huge = Json::repeat(Json::repeat(Json::int(0), usize::MAX), usize::MAX);
-        assert_eq!(huge.text_length().utf16_units, u128::MAX);
+
+        fn double(&mut self, digits: &str) -> Result<(), OutOfMemoryError> {
+            self.0.append_double(digits)
+        }
+
+        fn repeat(
+            &mut self,
+            count: u64,
+            write: impl Fn(&mut Self) -> Result<(), OutOfMemoryError>,
+        ) -> Result<(), OutOfMemoryError> {
+            (0..count).try_for_each(|_| write(self))
+        }
+    }
+
+    #[test]
+    fn the_builder_is_modelled_without_appending_every_copy() {
+        let element = Json::obj([
+            ("k\u{e9}", Json::repeat(Json::string("\n\u{1}"), 3)),
+            ("d", Json::repeat(Json::double(1.5), 7)),
+        ]);
+        for count in [0, 1, 2, 3, 5, 17, 100, 1000, 4097] {
+            for tail in [Json::Null, Json::string("\u{2603}\u{1f600}")] {
+                let json = Json::array([
+                    Json::repeat(element.clone(), count),
+                    Json::repeat(Json::int(7), count * 13),
+                    tail,
+                    Json::repeat(Json::repeat(Json::double(0.25), count), 9),
+                ]);
+                let mut skipping = JavaStringBuilder::default();
+                json.write_at(0, &mut skipping).unwrap();
+                let mut every_copy = EveryCopy(JavaStringBuilder::default());
+                json.write_at(0, &mut every_copy).unwrap();
+                assert_eq!(skipping, every_copy.0, "{count}");
+                assert_eq!(
+                    skipping.length(),
+                    json.print().encode_utf16().count() as u64
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_text_that_no_java_string_holds_is_not_printable() {
+        let message = |json: Json| json.printable().unwrap_err().0;
+        // Larger than any machine: modelled, not written
+        let huge = Json::repeat(Json::repeat(Json::int(0), u64::MAX), u64::MAX);
+        assert_eq!(
+            message(huge),
+            "java.lang.OutOfMemoryError: Required length exceeds implementation limit"
+        );
+        // 603979774 characters is a capacity of the builder, and twice that
+        // is too much for a text that has a character outside of Latin-1
+        let null = |count: u64| Json::repeat(Json::Null, count);
+        let fits = Json::array([null(50_000_000), Json::string("\u{2603}")]);
+        assert_eq!(fits.printable(), Ok(()));
+        let grows = Json::array([null(70_000_000), Json::string("\u{2603}")]);
+        assert_eq!(
+            message(grows),
+            "java.lang.OutOfMemoryError: UTF16 String size is 1207959550, \
+             should be less than 1073741823"
+        );
     }
 
     #[test]

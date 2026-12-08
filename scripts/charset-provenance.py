@@ -110,7 +110,7 @@ def main():
         cwd=ROOT,
         check=True,
     )
-    probe = [java, "-Xmx2g", "-cp", str(OUT), "DecodeProbe"]
+    probe = [java, "-XX:-UsePerfData", "-Xmx2g", "-cp", str(OUT), "DecodeProbe"]
     rust = [str(ROOT / "target/release/examples/jdk_probe"), "decode"]
     record, failed = [], False
     for line in run(probe + ["list"], ""):

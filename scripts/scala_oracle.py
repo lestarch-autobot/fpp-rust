@@ -93,7 +93,7 @@ def run_oracle(oracle, arguments, cwd):
     # (a deeper stack), as for the reference tool (scripts/supplemental.py)
     options = pathlib.Path(cwd) / "java-options"
     options = options.read_text().split() if options.is_file() else []
-    command = [java_tool("java"), *options, "-cp", classpath, oracle, *arguments]
+    command = [java_tool("java"), "-XX:-UsePerfData", *options, "-cp", classpath, oracle, *arguments]
     failures = {}
     for attempt in range(1, ATTEMPTS + 1):
         done = run(command, cwd)

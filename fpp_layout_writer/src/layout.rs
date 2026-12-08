@@ -3,7 +3,7 @@
 //! Ports `codegen/LayoutWriter/LayoutWriter.scala` and
 //! `LayoutWriterState.scala` of the Scala implementation.
 
-use crate::java_files::{self, JavaException};
+use crate::java_files::{self, JavaException, PathCharset};
 use fpp_analysis::Analysis;
 use fpp_analysis::semantics::{Connection, Topology};
 use fpp_ast::{DefTopology, ModuleMember, TransUnit};
@@ -12,20 +12,21 @@ use fpp_scala::collections::collection_order;
 use fpp_scala::hash::string_hash;
 use std::path::Path;
 
-/// The uncaught Java exception that ends the reference where a layout
-/// directory cannot be listed or created.
+/// Why the layouts could not be written.
 #[derive(Debug, PartialEq, Eq)]
-pub struct LayoutError {
-    /// The class and the message of the exception, e.g.
-    /// `java.nio.file.FileAlreadyExistsException: ./TLayout`.
-    pub exception: String,
+pub enum LayoutError {
+    /// The uncaught Java exception that ends the reference where a layout
+    /// directory cannot be listed or created: its class and its message,
+    /// e.g. `java.nio.file.FileAlreadyExistsException: ./TLayout`.
+    UncaughtException(String),
+    /// The analysis lacks what the semantic checks guarantee (see the
+    /// invariant in the crate documentation): the guarantee that is broken.
+    Internal(String),
 }
 
 impl From<JavaException> for LayoutError {
     fn from(exception: JavaException) -> Self {
-        LayoutError {
-            exception: exception.0,
-        }
+        LayoutError::UncaughtException(exception.0)
     }
 }
 
@@ -56,15 +57,20 @@ fn write_members(a: &Analysis, dir: &str, members: &[ModuleMember]) -> Result<()
 /// The topology has a symbol and an entry in the topology map (see the
 /// invariant in the crate documentation).
 fn write_topology(a: &Analysis, dir: &str, node: &DefTopology) -> Result<(), LayoutError> {
+    let internal =
+        |guarantee: &str| LayoutError::Internal(format!("{guarantee}: {}", node.name.data));
     let symbol = a
         .get_symbol(node)
-        .expect("a topology definition has a symbol");
+        .ok_or_else(|| internal("a topology definition has a symbol"))?;
     let name = a.get_qualified_name(&symbol).replace('.', "_");
     let directory_name = topology_directory_name(&name);
     // The reference names the directory to delete by concatenation and the
     // directory to write by `Paths.get`, which differ for the directory ""
-    delete_layout_directory(Path::new(&format!("{dir}/{directory_name}")))?;
-    let topology = &a.topology_map[&symbol];
+    delete_layout_directory(&format!("{dir}/{directory_name}"))?;
+    let topology = a
+        .topology_map
+        .get(&symbol)
+        .ok_or_else(|| internal("a checked topology is in the topology map"))?;
     // The connection map is a Scala hashed map (LayoutWriter.scala:39). Its
     // order shows where two graph names are one file (`G` and `g` on a file
     // system that ignores case): the file has the name of the graph that is
@@ -98,13 +104,27 @@ fn connection_graph_file_name(base_name: &str) -> String {
 /// a symbolic link, the files of its target are deleted and then the link,
 /// not the target, as `java.io.File.delete` does. A directory that exists
 /// and cannot be listed ends the reference with an exception.
-fn delete_layout_directory(directory: &Path) -> Result<(), LayoutError> {
+///
+/// The reference does this through `java.io.File`, which names files in the
+/// character set of the Java runtime ([`PathCharset`]): a character of
+/// `directory` that the set does not have is a question mark, and a file
+/// whose name the runtime cannot read stays, and the directory with it.
+fn delete_layout_directory(directory: &str) -> Result<(), LayoutError> {
+    let charset = |bytes: &[u8]| (!bytes.is_ascii()).then(PathCharset::of_environment);
+    let directory = match charset(directory.as_bytes()) {
+        Some(charset) => charset.file_path(directory),
+        None => directory.to_string(),
+    };
+    let directory = Path::new(&directory);
     if !directory.is_dir() {
         return Ok(());
     }
     let entries = std::fs::read_dir(directory).map_err(|_| java_files::list_files_is_null())?;
     for entry in entries.flatten() {
-        if entry.path().is_file() {
+        let name = entry.file_name();
+        let name = name.as_encoded_bytes();
+        let readable = charset(name).is_none_or(|charset| charset.reads(name));
+        if readable && entry.path().is_file() {
             // `File.delete` reports a failure by returning false, which
             // the reference ignores: the file stays
             let _ = std::fs::remove_file(entry.path());
@@ -154,7 +174,7 @@ fn write_lines_to_file(
     file_name: &str,
     lines: &[Line],
 ) -> Result<(), LayoutError> {
-    java_files::create_directories(&java_files::path_of(&[dir, directory_name]))?;
+    java_files::create_directories(&java_files::checked_path_of(&[dir, directory_name])?)?;
     let path = java_files::path_of(&[dir, directory_name, file_name]);
     if let Ok(file) = std::fs::File::create(path) {
         // The reference writes through a `PrintWriter`, which records an
@@ -225,7 +245,7 @@ mod tests {
         let exception = format!("java.nio.file.FileAlreadyExistsException: {dir_name}/TLayout");
         assert_eq!(
             write_lines_to_file(dir_name, "TLayout", "G.txt", &[]),
-            Err(LayoutError { exception })
+            Err(LayoutError::UncaughtException(exception))
         );
     }
 
@@ -238,12 +258,12 @@ mod tests {
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o333)).unwrap();
         // The superuser may read anything: nothing to test then
         if std::fs::read_dir(&dir).is_err() {
-            let error = delete_layout_directory(&dir).unwrap_err();
-            assert!(
-                error
-                    .exception
-                    .starts_with("java.lang.NullPointerException: ")
-            );
+            let error = delete_layout_directory(dir.to_str().unwrap()).unwrap_err();
+            assert!(matches!(
+                error,
+                LayoutError::UncaughtException(exception)
+                    if exception.starts_with("java.lang.NullPointerException: ")
+            ));
             assert!(dir.is_dir());
         }
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -258,10 +278,33 @@ mod tests {
         std::fs::write(plain.join("old.txt"), "").unwrap();
         std::fs::write(nested.join("old.txt"), "").unwrap();
         for directory in [&plain, &nested, &dir.join("missing")] {
-            assert_eq!(delete_layout_directory(directory), Ok(()));
+            assert_eq!(delete_layout_directory(directory.to_str().unwrap()), Ok(()));
         }
         assert!(!plain.exists());
         assert!(nested.join("sub").is_dir());
         assert!(!nested.join("old.txt").exists());
+    }
+}
+
+#[cfg(test)]
+mod invariant_tests {
+    use super::*;
+
+    /// A topology that the analysis has not seen breaks the invariant of
+    /// the generator: an error, not a panic
+    #[test]
+    fn a_topology_without_a_symbol_is_an_internal_error() {
+        let mut diagnostics = vec![];
+        let mut context =
+            fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
+        let error = fpp_core::run(&mut context, || {
+            let file = fpp_core::SourceFile::new("t.fpp", "topology T {}".to_string());
+            let tul = [fpp_parser::parse(file, |parser| parser.trans_unit(), None)];
+            write_layouts(&Analysis::new(), "/nonexistent", &tul).unwrap_err()
+        });
+        assert_eq!(
+            error,
+            LayoutError::Internal("a topology definition has a symbol: T".into())
+        );
     }
 }

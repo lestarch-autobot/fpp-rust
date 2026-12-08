@@ -24,20 +24,35 @@
 # A model that fails the semantic checks compares two error messages and
 # never reaches the writer of the tool. The script counts, for each model
 # generator, the comparisons whose model passes the checks, prints the
-# counts, and fails if the share is below $min_valid percent for a
-# generator of $valid_generators, which is written to give valid models
-# (the others give some invalid models on purpose).
+# counts and the share, and fails if the share of a generator is below
+# its floor (min_valid below). Whether a model passes the checks is the
+# answer of the reference fpp-check, not of the tool under test: a model
+# that the Rust tools wrongly accept or reject must not count as they say.
+# layout_random and dict_sweep are written to give valid models only. The
+# others give some invalid models on purpose; their floors are well under
+# the shares measured in two runs of 20 seeds (dict_random 85% and 75%,
+# dict_collisions 55% and 75%), so that a run of 20 seeds does not fail by
+# chance, and still fail a generator that stops reaching the writer.
 # ----------------------------------------------------------------------
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 generators=$root/tests/generators/unit-d
-rust_bin=${FPP_RUST_BIN:-$root/target/release}
+reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
 seeds=${1:-20}
 first=${2:-1}
 last=$((first + seeds - 1))
 max_sweep=150
-valid_generators="layout_random"
-min_valid=90
+
+# min_valid <generator>: the least share of valid models, in percent
+min_valid() {
+  case $1 in
+    layout_random) echo 90 ;;
+    dict_sweep) echo 90 ;;
+    dict_random) echo 60 ;;
+    dict_collisions) echo 35 ;;
+    *) echo "error: no floor for the valid models of $1.py" >&2; echo 101 ;;
+  esac
+}
 counts=$(mktemp "${TMPDIR:-/tmp}/fpp-differential-generated-counts.XXXXXX")
 
 identical=0
@@ -52,7 +67,7 @@ compare() {
   work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-generated.XXXXXX")
   cp "$generators/prelude.fpp" "$work"
   python3 "$generators/$generator.py" "$@" > "$work/model.fpp" || exit 2
-  if (cd "$work" && "$rust_bin/fpp-check" prelude.fpp model.fpp > /dev/null 2>&1)
+  if (cd "$work" && "$reference_bin/fpp-check" prelude.fpp model.fpp > /dev/null 2>&1)
   then
     echo "$generator valid" >> "$counts"
   else
@@ -98,16 +113,13 @@ do
   valid=$(grep -c "^$generator valid$" "$counts")
   total=$(grep -c "^$generator " "$counts")
   percent=$((valid * 100 / total))
-  echo "$generator: $valid of $total comparisons on a model that passes the checks ($percent%)"
-  case " $valid_generators " in
-    *" $generator "*)
-      if test $percent -lt $min_valid
-      then
-        echo "error: fewer than $min_valid% of the models of $generator.py are valid"
-        status=1
-      fi
-      ;;
-  esac
+  floor=$(min_valid "$generator")
+  echo "$generator: $valid of $total comparisons on a model that passes the reference checks ($percent%, floor $floor%)"
+  if test "$percent" -lt "$floor"
+  then
+    echo "error: fewer than $floor% of the models of $generator.py are valid"
+    status=1
+  fi
 done
 rm -f "$counts"
 exit $status

@@ -118,7 +118,9 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           distribution: temurin
-          java-version: 25
+          # Temurin 25.0.5.1+2 in the notation of this action: the pinned
+          # release of the JDK (FPP_REFERENCE_JDK of scripts/reference.sh)
+          java-version: '25.0.5+100000002.0.LTS'
       - name: Build F Prime with the reference tools
         if: steps.cache.outputs.cache-hit != 'true'
         run: |

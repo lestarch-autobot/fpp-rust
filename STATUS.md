@@ -230,25 +230,91 @@ Notes on the numbers:
   - Huge arrays. An array value repeats one element wherever it comes from
     (a member array `x: [n] U8`, the default of `array A = [n] T`, and any
     nesting of the two), so `fpp-to-dict` holds every array as runs of an
-    element and a count, and neither builds, hashes nor writes a dictionary
-    that the reference cannot print. The reference prints a dictionary into
-    one Java string: a text of more than 2^31 - 9 characters (2^30 - 1 once
-    a character is outside of Latin-1) ends it with a
-    `java.lang.OutOfMemoryError`, status 1, and an empty dictionary file, on
-    every machine. `fpp-to-dict` computes the length of the text without
-    writing it and ends in the same way. Below that length the reference
-    needs a heap in proportion to the number of elements and dies with an
-    `OutOfMemoryError` on a machine that lacks it (`Java heap space`, about
-    10^8 numbers on a heap of 8 GB); `fpp-to-dict` writes the dictionary
-    that the reference writes with enough memory. Not reproduced: the
-    message after `OutOfMemoryError:`, which depends on the heap and on the
-    version of the Java runtime (seen for one input: `Java heap space`,
-    `Required length exceeds implementation limit`, `Required array length
-    2147483643 + 12 is too large`, `UTF16 String size is 1207959550, should
-    be less than 1073741823`), and whether the reference fails before it
-    opens the file. Tested by the unit tests of `fpp_dict_writer`; there is
-    no supplemental test, because the expected output is not a property of
-    the input.
+    element and a count (a 64-bit count on every platform), and neither
+    builds nor writes a dictionary that the reference cannot print.
+    - What the reference does. It prints a dictionary into one Java
+      `StringBuilder` and fails where the builder cannot grow. The limit is
+      on the capacity that the builder asks for, not on the length of the
+      text, so it depends on the appends that lead to it. Measured on both
+      builds of the reference at the pinned commit, each with about 26 GB:
+      the native image (`scripts/build-reference-native.sh` with GraalVM CE
+      for JDK 25.0.5.1, as the `Reference provenance` workflow builds it;
+      the build that fpp-rust replaces) and the jar on the Java runtime of
+      the same GraalVM (`FPP_REF_JAVA_OPTIONS=-Xmx26g`):
+
+      | Text | Native image | Jar |
+      | --- | --- | --- |
+      | Latin-1, file of 2147483646 bytes | written, status 0 | the same |
+      | Latin-1, 2147483647 bytes | written, status 0 | `OutOfMemoryError: Requested array size exceeds VM limit` |
+      | Latin-1, 2147483648 bytes | `OutOfMemoryError: Required length exceeds implementation limit` | the same |
+      | Latin-1, 2147483649 bytes | `OutOfMemoryError: Required length exceeds implementation limit` | `OutOfMemoryError: Requested array size exceeds VM limit` |
+      | one character outside Latin-1 at the end, a model of 817213655 UTF-16 units | written, status 0 | the same |
+      | the same, a model of 817213656 units | `OutOfMemoryError: UTF16 String size is 1513357310, should be less than 1073741823` | the same |
+      | UTF-16 from the start, 2^30 - 2 units | written, status 0 | the same |
+      | UTF-16 from the start, 2^30 - 1 units | written, status 0 | `OutOfMemoryError: Requested array size exceeds VM limit` |
+      | UTF-16 from the start, 2^30 units | `OutOfMemoryError: Required length exceeds implementation limit` | the same |
+
+      A failure has status 1 and leaves the dictionary file empty. The
+      number in the `UTF16 String size` message is the capacity of the
+      builder at the moment a character outside of Latin-1 arrives
+      (1207959550 and 1634467838 for other inputs), so a text of far fewer
+      than 2^30 units can fail. The two builds differ in one rule, and it
+      is deterministic: the largest array of bytes has 2^31 - 2 elements in
+      the native image and 2^31 - 3 on the Java runtime, which ends with
+      `Requested array size exceeds VM limit` when the builder asks for
+      2^31 - 2.
+    - The message line depends on the release of the JDK. The limits are
+      the same, but up to JDK 25.0.4 a builder that is to grow by more than
+      one byte beyond the largest array ends with `OutOfMemoryError:
+      Required array length <old> + <growth> is too large` (for the rows
+      above: `2147483646 + 2` and `2147483644 + 4`); JDK 25.0.5 has
+      `Required length exceeds implementation limit` for every such case.
+      Measured: the jar on Temurin 25.0.4.1 and the published native image
+      of `fprime-fpp` 4.0.0a2 (GraalVM for JDK 25.0.4.1, a different FPP
+      commit) have the old line; the jar and the native image of the pinned
+      commit on GraalVM for JDK 25.0.5.1 have the new one. `fpp-to-dict` has
+      the new one, so it differs from a reference built with an older JDK in
+      that line (5 of the 13 models below against the 4.0.0a2 image).
+    - The pin. Because of that, the JDK of the reference is pinned to the
+      patch release: `FPP_REFERENCE_JDK=25.0.5.1` in `scripts/reference.sh`.
+      The workflows install Temurin 25.0.5.1+2 for the jar, the native
+      image is built with GraalVM Community for JDK 25.0.5.1 downloaded by
+      checksum (`scripts/fetch-reference-graalvm.sh`), and
+      `scripts/check-reference-jdk.sh` fails the scripts that install the
+      reference tools or generate expected output on any other release. A
+      later patch release of the JDK therefore cannot change expected
+      output without a change of the pin. Temurin 25.0.5.1 and the Java
+      runtime of that GraalVM agree on the builder measurements.
+    - What `fpp-to-dict` does: it follows the native image.
+      `fpp_dict_writer/src/java_string_builder.rs` keeps the capacity, the
+      length and the width of the builder through the same appends as the
+      printer of the reference, without holding the text (a run of equal
+      elements is one append and a multiplication).
+      `scripts/differential-oversized.sh` compares 13 models at the limits
+      with either build: 13 of 13 have the status, message line and file of
+      the native image; with the jar, 9 are identical and the 4 at an array
+      of 2^31 - 2 bytes end with the VM limit, as above. The script needs
+      the 26 GB and is not run by CI. What CI pins: the unit tests of the
+      builder (rules measured on the Java runtime of JDK 25.0.5, the rows of
+      the native image marked), the program-level test `fpp/tests/dict_oversized.rs`
+      (lines of the model, on which both builds agree), and the
+      supplemental test `fpp-to-dict/r5_oversized_utf16`, whose expected
+      output is the jar's on a heap of 3 GB (frames of the stack trace
+      apart) and is the same on the native image.
+    - Not measured: macOS or aarch64 builds of either.
+    - Still a deviation: the heap. Below those limits the reference needs
+      a heap in proportion to the number of elements, in the analysis as
+      well as in the writer, and dies with `OutOfMemoryError: Java heap
+      space` on a machine that lacks it (about 10^8 numbers on a heap of
+      8 GB; `array A = [2147483647] U8` used by a channel dies in the
+      analysis, before the file is opened, after more than 250 s on 26 GB).
+      `fpp-to-dict` gives the outcome of a reference with enough heap. Such
+      inputs (the reviewer's `h_*`) have no supplemental test, because the
+      expected output is a property of the heap and not of the input.
+    - Cost: the order of the dictionary needs the hash of every type and
+      constant, and the hash that Scala gives a sequence of equal elements
+      takes a step for each element of its outer level (3 s for 2^31 - 1
+      elements).
   - `type T = string size true` (or a string) as an alias definition: the
     reference dies with `internal error: cannot convert value true to type
     Integer` and a JVM stack trace in `FinalizeTypeDefs`. The shared analysis
@@ -266,11 +332,32 @@ Notes on the numbers:
 - `scripts/differential-generated.sh` compares `fpp-to-dict` and
   `fpp-to-layout` with the reference on seeded generated models: seeds 1 to
   20 on every pull request (linux-x86_64), and a new range of 40 seeds on
-  every run of the workflow `differential-generated.yml` (daily, and on
-  request) on Linux x86_64, Linux aarch64 and macOS. The run prints its
-  seeds and, for each generator, how many of its models pass the semantic
-  checks and so reach the writers; it fails if fewer than 90% of the models
-  of `layout_random.py` do. CI checks the workflow files with `actionlint`.
+  every run of the workflow `differential-generated.yml` (daily at 05:17
+  UTC, and on request) on Linux x86_64, Linux aarch64 and macOS. The run
+  prints its seeds and, for each generator, how many of its models pass
+  the semantic checks of the reference `fpp-check` (not of the tool under
+  test) and so reach the writers; it fails if the share of a generator is
+  below its floor: 90% for `layout_random.py` and `dict_sweep.py`, 60% for
+  `dict_random.py`, 35% for `dict_collisions.py` (the last two give
+  invalid models on purpose).
+- The workflow files are checked in one place, the `cli` part of the
+  Differential check (`scripts/ci-differential.sh`): `actionlint` with
+  `shellcheck` and `pyflakes` on the scripts of the steps.
+- File names outside the character set of the locale
+  (`fpp_layout_writer/src/java_files.rs`, `PathCharset`). The Java runtime
+  names files in the character set of `LC_ALL`, `LC_CTYPE` or `LANG` (on
+  Linux; UTF-8 on macOS): `fpp-to-layout` leaves a stale file whose name
+  that character set cannot read in the layout directory, as the
+  reference does, and ends with `java.nio.file.InvalidPathException:
+  Malformed input or input contains unmappable characters: ??/??/M_TLayout`
+  for `-d é/ü` under `LC_ALL=C`. `scripts/differential-layout-locale.sh`
+  compares 17 such cases with the reference in CI (Linux); they are no
+  supplemental tests because they need a locale and names that are not
+  UTF-8. Charsets other than US-ASCII and UTF-8 (a locale such as
+  `en_US.ISO-8859-1`) are treated as one byte per character and have not
+  been compared with the reference. Not unit D: the reference also prints
+  `?` for such characters in diagnostics of the shared command line
+  (`é.fpp` as an input file under `LC_ALL=C`), which the tools do not.
 - `scripts/differential-supplemental.sh` runs a test whose arguments leave
   its directory (`-d a/../..`, `-d /dev/null`) in a throw-away root, so
   every supplemental test of the two tools runs live against the reference.

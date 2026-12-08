@@ -5,6 +5,14 @@
 //! elements of an array is part of the output; where the Scala implementation
 //! goes through an immutable `Set` or `Map`, the order is the iteration order
 //! of that collection (see [`fpp_scala`]).
+//!
+//! The encoder relies on what the analysis guarantees of a model that it
+//! accepted: a definition has a type of its kind, a use has a definition,
+//! a type of a dictionary can be displayed. Where a guarantee does not hold,
+//! the encoder does not panic: it notes the guarantee, puts `null` in place
+//! of the value, and [`DictionaryJsonEncoder::dictionary_as_json`] returns
+//! [`EncodeError::Internal`] instead of the dictionary. This is the only
+//! path for such errors.
 
 mod entries;
 mod symbols;
@@ -13,11 +21,14 @@ mod values;
 
 use crate::json::{Json, OutOfMemoryError};
 use fpp_analysis::Analysis;
-use fpp_analysis::semantics::{Dictionary, SymbolInterface, Value};
+use fpp_analysis::semantics::{Dictionary, SymbolInterface, Type, Value};
+use fpp_ast::AstNode;
 use fpp_core::Annotated;
 use fpp_scala::collections::collection_order;
 use fpp_scala::hash::string_hash;
 use num_bigint::BigInt;
+use std::cell::RefCell;
+use std::sync::Arc;
 
 /// The size in bits of a `bool` in the dictionary.
 const BOOL_SIZE: u32 = 8;
@@ -38,6 +49,22 @@ pub struct DictionaryMetadata {
 }
 
 /// Encodes one dictionary as JSON.
+/// Why a dictionary has no encoding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EncodeError {
+    /// The reference cannot print the dictionary: it is too large.
+    TooLarge(OutOfMemoryError),
+    /// The analysis does not hold what it guarantees; the text names the
+    /// guarantee.
+    Internal(String),
+}
+
+impl From<OutOfMemoryError> for EncodeError {
+    fn from(error: OutOfMemoryError) -> Self {
+        EncodeError::TooLarge(error)
+    }
+}
+
 pub struct DictionaryJsonEncoder<'a> {
     /// The result of semantic analysis.
     a: &'a Analysis,
@@ -45,6 +72,8 @@ pub struct DictionaryJsonEncoder<'a> {
     dictionary: &'a Dictionary,
     /// The metadata of the dictionary.
     metadata: &'a DictionaryMetadata,
+    /// The first guarantee of the analysis that was found not to hold.
+    violation: RefCell<Option<String>>,
 }
 
 impl<'a> DictionaryJsonEncoder<'a> {
@@ -58,11 +87,12 @@ impl<'a> DictionaryJsonEncoder<'a> {
             a,
             dictionary,
             metadata,
+            violation: RefCell::new(None),
         }
     }
 
     /// The complete dictionary, unless it is too large to print.
-    pub fn dictionary_as_json(&self) -> Result<Json, OutOfMemoryError> {
+    pub fn dictionary_as_json(&self) -> Result<Json, EncodeError> {
         let d = self.dictionary;
         let json = Json::obj([
             ("metadata", self.metadata_as_json()),
@@ -98,6 +128,9 @@ impl<'a> DictionaryJsonEncoder<'a> {
             ),
             ("telemetryPacketSets", self.tlm_packet_sets_as_json()),
         ]);
+        if let Some(guarantee) = self.violation.take() {
+            return Err(EncodeError::Internal(guarantee));
+        }
         json.printable()?;
         Ok(json)
     }
@@ -118,16 +151,49 @@ impl<'a> DictionaryJsonEncoder<'a> {
 
     /// The size of a string type that does not give one: the value of the
     /// framework constant `FW_FIXED_LENGTH_STRING_SIZE`.
-    fn fw_default_string_size(&self) -> BigInt {
-        let symbol = &self.a.framework_definitions.constant_map["FW_FIXED_LENGTH_STRING_SIZE"];
-        match &self.a.value_map[&symbol.node()] {
-            Value::Integer(value) => value.0.clone(),
-            _ => panic!("expected integer value"),
+    fn fw_default_string_size(&self) -> Json {
+        let constants = &self.a.framework_definitions.constant_map;
+        let symbol = constants.get("FW_FIXED_LENGTH_STRING_SIZE");
+        match symbol.and_then(|symbol| self.a.value_map.get(&symbol.node())) {
+            Some(Value::Integer(value)) => Json::int(value.0.clone()),
+            _ => self.violated("FW_FIXED_LENGTH_STRING_SIZE is an integer constant"),
         }
+    }
+
+    /// Note that a guarantee of the analysis does not hold. The result
+    /// stands for the value that has no encoding.
+    fn violated(&self, guarantee: &str) -> Json {
+        self.violation
+            .borrow_mut()
+            .get_or_insert_with(|| guarantee.to_string());
+        Json::Null
+    }
+
+    /// The type of a definition or of a type name.
+    fn type_of(&self, node: &impl AstNode) -> Option<&Arc<Type>> {
+        let ty = self.a.type_map.get(&node.id());
+        if ty.is_none() {
+            self.violated("a definition and a type name have a type");
+        }
+        ty
+    }
+
+    /// The encoding of the type of a type name.
+    fn type_of_as_json(&self, node: &impl AstNode) -> Json {
+        self.type_of(node)
+            .map_or(Json::Null, |ty| self.type_as_json(ty))
+    }
+
+    /// The value of a constant definition.
+    fn value_of(&self, node: &impl AstNode) -> Option<&Value> {
+        let value = self.a.value_map.get(&node.id());
+        if value.is_none() {
+            self.violated("a constant has a value");
+        }
+        value
     }
 }
 
-/// The entries of a dictionary map, by increasing identifier.
 fn entry_map_as_json<'m, T: 'm>(
     map: impl IntoIterator<Item = (&'m BigInt, &'m T)>,
     f: impl Fn(&BigInt, &T) -> Json,

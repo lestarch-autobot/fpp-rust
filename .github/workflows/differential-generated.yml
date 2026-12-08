@@ -39,7 +39,9 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
+          # Temurin 25.0.5.1+2 in the notation of this action: the pinned
+          # release of the JDK (FPP_REFERENCE_JDK of scripts/reference.sh)
+          java-version: '25.0.5+100000002.0.LTS'
       - uses: dtolnay/rust-toolchain@stable
       - name: Build the tools
         run: cargo build --release -p fpp

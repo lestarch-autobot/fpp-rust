@@ -75,5 +75,8 @@ fn run(matches: &Matches) -> ToolResult {
             ToolError::Message(format!("cannot open file {}", path.display()))
         }
         DictionaryError::UncaughtException(exception) => ToolError::UncaughtException(exception),
+        DictionaryError::Internal(guarantee) => {
+            ToolError::Message(format!("internal error: {guarantee}"))
+        }
     })
 }

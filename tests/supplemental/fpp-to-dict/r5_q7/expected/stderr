@@ -1,0 +1,10 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:13.13
+  param PP: AT
+            ^
+error: type of parameter is not displayable
+
+[ local path prefix ]/model.fpp:1.1
+type AT
+^
+Type is defined here

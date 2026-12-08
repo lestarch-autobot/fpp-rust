@@ -19,7 +19,10 @@ pub fn json_hash(json: &Json) -> i32 {
         Json::String(value) => product_hash("JString", &[string_hash(value)]),
         Json::Array(array) => {
             let runs = array.runs().iter();
-            let hashes = runs.flat_map(|(e, count)| std::iter::repeat_n(json_hash(e), *count));
+            let hashes = runs.flat_map(|(e, count)| {
+                let hash = json_hash(e);
+                (0..*count).map(move |_| hash)
+            });
             product_hash("JArray", &[indexed_seq_hash_of(hashes)])
         }
         Json::Object(fields) => {

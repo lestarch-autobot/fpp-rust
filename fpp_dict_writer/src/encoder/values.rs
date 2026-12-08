@@ -3,7 +3,6 @@
 use super::{DictionaryJsonEncoder, scala_map_as_json};
 use crate::json::Json;
 use fpp_analysis::semantics::{AnonArrayValue, StructValue, Symbol, Type, Value};
-use fpp_ast::AstNode;
 
 impl DictionaryJsonEncoder<'_> {
     /// The encoding of a value. An enumerated constant is encoded as its
@@ -34,7 +33,7 @@ impl DictionaryJsonEncoder<'_> {
     /// analysis holds once for the whole array is encoded once.
     pub(super) fn array_value_as_json(&self, value: &AnonArrayValue) -> Json {
         match value.repeated_element() {
-            Some(element) => Json::repeat(self.value_as_json(element), value.len()),
+            Some(element) => Json::repeat(self.value_as_json(element), value.len() as u64),
             None => Json::array(value.iter().map(|element| self.value_as_json(element))),
         }
     }
@@ -42,14 +41,11 @@ impl DictionaryJsonEncoder<'_> {
     /// The encoding of a value of a struct type: a member that is an array
     /// has its value once for each element.
     fn struct_value_as_json(&self, value: &StructValue) -> Json {
-        let Type::Struct(struct_type) = &*self.a.type_map[&value.ty.node.id()] else {
-            panic!("a struct definition has a struct type")
+        let Some(Type::Struct(struct_type)) = self.type_of(&*value.ty.node).map(|ty| &**ty) else {
+            return self.violated("a struct definition has a struct type");
         };
         self.members_as_json(value, |name, json| match struct_type.sizes.get(name) {
-            // A size is a 32-bit integer, so it fits on the platforms that
-            // the tools are built for; an array that is too large to count
-            // is too large to write (see `Json::printable`)
-            Some(size) => Json::repeat(json, usize::try_from(*size).unwrap_or(usize::MAX)),
+            Some(size) => Json::repeat(json, u64::from(*size)),
             None => json,
         })
     }

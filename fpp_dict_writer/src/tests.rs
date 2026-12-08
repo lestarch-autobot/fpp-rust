@@ -2,7 +2,7 @@
 //! text on top of the framework definitions of `test_prelude.fpp` and look at
 //! the dictionaries written for it.
 
-use crate::encoder::DictionaryJsonEncoder;
+use crate::encoder::{DictionaryJsonEncoder, EncodeError};
 use crate::json::{Json, OutOfMemoryError};
 use crate::{DictionaryError, DictionaryMetadata, write_dictionaries};
 use fpp_analysis::{Analysis, CheckSemantics};
@@ -76,7 +76,7 @@ fn encoded(source: &str) -> Json {
 
 /// Analyze the valid model `source` and apply `f` to the analysis and to the
 /// translation units of the model (without the framework definitions).
-fn with_analysis<T>(source: &str, f: impl FnOnce(&Analysis, &[fpp_ast::TransUnit]) -> T) -> T {
+fn with_analysis<T>(source: &str, f: impl FnOnce(&mut Analysis, &[fpp_ast::TransUnit]) -> T) -> T {
     let mut diagnostics = vec![];
     let mut context =
         fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
@@ -91,7 +91,7 @@ fn with_analysis<T>(source: &str, f: impl FnOnce(&Analysis, &[fpp_ast::TransUnit
         analysis.dictionary_generation = true;
         let flow = CheckSemantics::tu_list(&mut analysis, fpp_fs::FsReader {}, &mut tul);
         assert!(flow.is_continue(), "the model is valid");
-        f(&analysis, &tul[1..])
+        f(&mut analysis, &tul[1..])
     });
     drop(context);
     assert_eq!(
@@ -286,7 +286,7 @@ fn equal_type_definitions_appear_once() {
 
 /// The encoding of the dictionary of topology `T` of the valid model
 /// `source`, or the exception of the reference.
-fn try_encoded(source: &str) -> Result<Json, OutOfMemoryError> {
+fn try_encoded(source: &str) -> Result<Json, EncodeError> {
     with_analysis(source, |analysis, _| {
         let dictionary = analysis
             .dictionary_map
@@ -332,19 +332,24 @@ fn a_dictionary_longer_than_a_java_string_is_an_exception() {
         "array A0 = [1000000] U8; array A1 = [1000000] A0; array S = [1000000] A1",
     ] {
         let source = format!("{types}\n{}", deployment("telemetry t: S"));
-        let OutOfMemoryError(exception) = try_encoded(&source).expect_err(types);
-        assert_eq!(
-            exception,
-            "java.lang.OutOfMemoryError: Required length exceeds implementation limit"
-        );
+        let Err(EncodeError::TooLarge(OutOfMemoryError(exception))) = try_encoded(&source) else {
+            panic!("{types}")
+        };
+        let message = "java.lang.OutOfMemoryError: Required length exceeds implementation limit";
+        assert_eq!(exception, message, "{types}");
     }
     // The limit is half as large once a character is not in Latin-1
     let source = format!(
         "@ \u{2603}\nstruct S {{ x: [100000000] U8 }}\n{}",
         deployment("telemetry t: S")
     );
-    let OutOfMemoryError(exception) = try_encoded(&source).expect_err("UTF-16");
-    assert!(exception.starts_with("java.lang.OutOfMemoryError: UTF16 String size is 1"));
+    let Err(EncodeError::TooLarge(OutOfMemoryError(exception))) = try_encoded(&source) else {
+        panic!("UTF-16")
+    };
+    assert!(
+        exception.starts_with("java.lang.OutOfMemoryError: UTF16 String size is 2147483639, "),
+        "{exception}"
+    );
     // The file is emptied, as by the reference, which opens it first
     let dir = scratch();
     let file = dir.join("TTopologyDictionary.json");
@@ -357,4 +362,22 @@ fn a_dictionary_longer_than_a_java_string_is_an_exception() {
     assert!(matches!(error, DictionaryError::UncaughtException(_)));
     assert_eq!(std::fs::read(&file).unwrap(), b"");
     std::fs::remove_dir_all(dir).expect("the directory of the test can be removed");
+}
+
+#[test]
+fn a_guarantee_of_the_analysis_that_does_not_hold_is_an_error() {
+    let source = format!("array A = [3] U32\n{}", deployment("telemetry t: A"));
+    with_analysis(&source, |analysis, _| {
+        // What no model does: the types of the definitions are lost
+        analysis.type_map.clear();
+        let dictionary = analysis.dictionary_map.values().next().unwrap();
+        let metadata = metadata();
+        let encoder = DictionaryJsonEncoder::new(analysis, dictionary, &metadata);
+        assert_eq!(
+            encoder.dictionary_as_json(),
+            Err(EncodeError::Internal(
+                "a definition and a type name have a type".to_string()
+            ))
+        );
+    });
 }

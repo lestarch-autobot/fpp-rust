@@ -6,8 +6,11 @@
 #
 # usage: scripts/fetch-reference.sh [dest-dir]     (default: target/reference/bin)
 #
-# Running the tools needs a JRE >= 23 (FPP_REF_JAVA, else JAVA_HOME, else
-# `java` on PATH). No JDK, sbt or submodule checkout is needed.
+# Running the tools needs the pinned release of the Java runtime
+# (FPP_REFERENCE_JDK of scripts/reference.sh; FPP_REF_JAVA, else JAVA_HOME,
+# else `java` on PATH): the script fails after installing the tools if the
+# runtime is another one (scripts/check-reference-jdk.sh). No JDK, sbt or
+# submodule checkout is needed.
 # ----------------------------------------------------------------------
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,3 +44,4 @@ done
 
 echo "$FPP_REFERENCE_COMMIT" > "$dest/REFERENCE_COMMIT"
 echo "Reference tools installed at $dest"
+"$root/scripts/check-reference-jdk.sh"

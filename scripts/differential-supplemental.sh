@@ -33,10 +33,10 @@ test $# -gt 0 || set -- fpp-to-dict fpp-to-layout
 reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
 rust_bin=${FPP_RUST_BIN:-$root/target/release}
 
-# compare_in_root <tool> <test directory> <arguments> <stdin> <option>:
-# status 0 if the implementations agree, 1 if they differ (the differences
-# are printed). With the option -f the frames of the JVM stack trace of the
-# reference are left out, as differential.sh -f does.
+# compare_in_root <tool> <test directory> <arguments> <stdin> <option>
+# <JVM options>: status 0 if the implementations agree, 1 if they differ (the
+# differences are printed). With the option -f the frames of the JVM stack
+# trace of the reference are left out, as differential.sh -f does.
 compare_in_root() {
   base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-root.XXXXXX")
   for side in reference rust
@@ -46,8 +46,8 @@ compare_in_root() {
     run=$base/root/sub/$(basename "$2")
     mkdir -p "$run" "$base/$side"
     cp -R "$2." "$run"
-    rm -rf "$run/expected" "$run/args" "$run/stdin"
-    (cd "$run" && eval "\"$bin/$1\" $3" < "$4" > "$base/$side/stdout" 2> "$base/$side/stderr"
+    rm -rf "$run/expected" "$run/args" "$run/stdin" "$run/java-options"
+    (cd "$run" && eval "FPP_REF_JAVA_OPTIONS=\$6 \"$bin/$1\" $3" < "$4" > "$base/$side/stdout" 2> "$base/$side/stderr"
       echo $? > "$base/$side/status")
     mv "$base/root" "$base/$side/root"
   done
@@ -74,13 +74,16 @@ do
     name=$tool/$(basename "$dir")
     work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-supplemental.XXXXXX")
     cp -R "$dir." "$work"
-    rm -rf "$work/expected" "$work/args" "$work/stdin"
+    rm -rf "$work/expected" "$work/args" "$work/stdin" "$work/java-options"
     args=$(cat "$dir/args" 2> /dev/null)
+    # The options of the JVM of the reference that the test needs, e.g. its heap
+    java_options=${FPP_REF_JAVA_OPTIONS:-}
+    if test -f "$dir/java-options"; then java_options=$(cat "$dir/java-options"); fi
     stdin=/dev/null
     if test -f "$dir/stdin"; then stdin=$dir/stdin; fi
     option=
     if grep -q -x "supplemental/$name" "$jvm_stack_traces"; then option=-f; fi
-    (cd "$work" && eval "\"$root/scripts/differential.sh\" $option $tool $args" < "$stdin" > "$work.log" 2>&1)
+    (cd "$work" && eval "FPP_REF_JAVA_OPTIONS=\$java_options \"$root/scripts/differential.sh\" $option $tool $args" < "$stdin" > "$work.log" 2>&1)
     status=$?
     if test $status -eq 0 && test -n "$option"
     then
@@ -90,7 +93,7 @@ do
     then
       identical=$((identical + 1))
     elif test $status -eq 2 && grep -q 'the files written there cannot be compared$' "$work.log" &&
-      compare_in_root "$tool" "$dir" "$args" "$stdin" "$option" > "$work.log" 2>&1
+      compare_in_root "$tool" "$dir" "$args" "$stdin" "$option" "$java_options" > "$work.log" 2>&1
     then
       if test -n "$option"
       then

@@ -14,8 +14,12 @@
 # the layout of that script: the executable `fpp` and one `fpp-<tool>` shell
 # launcher per tool.
 #
-# Requirements: GraalVM for JDK 25 with native-image; set
-# FPP_GRAALVM_JAVA_HOME to it, as for the reference script. To pass flags to
+# Requirements: GraalVM for the pinned release of the JDK
+# (FPP_REFERENCE_JDK of scripts/reference.sh) with native-image, which
+# scripts/fetch-reference-graalvm.sh downloads; set FPP_GRAALVM_JAVA_HOME to
+# it, as for the reference script. The Java runtime in the image is that of
+# the GraalVM, and its messages are part of the output of the tools, so
+# another release is refused (scripts/check-reference-jdk.sh). To pass flags to
 # native-image, set FPP_NATIVE_IMAGE_FLAGS. Takes one to two minutes.
 # ----------------------------------------------------------------------
 
@@ -27,6 +31,7 @@ then
   echo "error: set FPP_GRAALVM_JAVA_HOME to a GraalVM with native-image" 1>&2
   exit 1
 fi
+"$root/scripts/check-reference-jdk.sh" "$FPP_GRAALVM_JAVA_HOME/bin/java"
 jar="$root/target/reference/bin/fpp.jar"
 if ! test -f "$jar"
 then

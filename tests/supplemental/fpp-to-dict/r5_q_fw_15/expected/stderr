@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/prelude.fpp:56.1
+constant FW_FIXED_LENGTH_STRING_SIZE = 1.5
+^
+error: the F Prime framework constant FW_FIXED_LENGTH_STRING_SIZE must have an integer type

@@ -62,9 +62,9 @@ assert lines("") == [] and lines("a\n") == ["a"] and lines("a\r\nb") == ["a\r", 
     java=${FPP_REF_JAVA:-java}
     classpath=target/reference/bin/fpp.jar:target/oracle
     python3 scripts/scala-oracle/hash-cases.py > fpp_scala/tests/hashes.cases
-    "$java" -cp "$classpath" Hashes < fpp_scala/tests/hashes.cases > fpp_scala/tests/hashes.expected
+    "$java" -XX:-UsePerfData -cp "$classpath" Hashes < fpp_scala/tests/hashes.cases > fpp_scala/tests/hashes.expected
     python3 scripts/scala-oracle/collection-cases.py > fpp_scala/tests/collection_order.cases
-    "$java" -cp "$classpath" CollectionOrder < fpp_scala/tests/collection_order.cases > fpp_scala/tests/collection_order.expected
+    "$java" -XX:-UsePerfData -cp "$classpath" CollectionOrder < fpp_scala/tests/collection_order.cases > fpp_scala/tests/collection_order.expected
     git diff --exit-code fpp_scala/tests
     ;;
 oracles)
@@ -106,6 +106,8 @@ xml)
 dict-layout)
     scripts/differential-supplemental.sh fpp-to-dict fpp-to-layout
     scripts/differential-generated.sh
+    # names outside the character set of the locale (Linux only)
+    if test "$(uname)" = Linux; then scripts/differential-layout-locale.sh; fi
     ;;
 cpp)
     # The generated C++ for every model of the reference test tree and of

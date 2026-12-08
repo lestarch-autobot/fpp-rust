@@ -1,0 +1,9 @@
+fpp-to-layout
+[ local path prefix ]/prelude.fpp:97.3
+  port Sched
+  ^
+error: redefinition of symbol Sched
+previous definition is here:
+[ local path prefix ]/model.fpp:1.14
+module Svc { port Sched(c: U32) }
+             ^

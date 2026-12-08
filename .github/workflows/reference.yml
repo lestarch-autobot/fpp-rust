@@ -24,7 +24,9 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
+          # Temurin 25.0.5.1+2 in the notation of this action: the pinned
+          # release of the JDK (FPP_REFERENCE_JDK of scripts/reference.sh)
+          java-version: '25.0.5+100000002.0.LTS'
       - uses: sbt/setup-sbt@v1
       - name: Build the reference tools from reference/fpp
         run: scripts/build-reference.sh
@@ -49,14 +51,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: graalvm/setup-graalvm@v1
-        with:
-          java-version: '25'
-          distribution: graalvm-community
+      # GraalVM Community for the pinned release of the JDK, by checksum;
+      # its Java runtime also runs the jar here
       - name: Build the native image from the reference jar
         run: |
-          scripts/fetch-reference.sh
-          FPP_GRAALVM_JAVA_HOME=$JAVA_HOME scripts/build-reference-native.sh
+          FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+          export FPP_GRAALVM_JAVA_HOME
+          echo "JAVA_HOME=$FPP_GRAALVM_JAVA_HOME" >> "$GITHUB_ENV"
+          JAVA_HOME=$FPP_GRAALVM_JAVA_HOME scripts/fetch-reference.sh
+          scripts/build-reference-native.sh
       - name: The native image and the jar print the same for the F Prime models of the reference tests
         run: |
           cd reference/fpp/compiler/tools/fpp-to-cpp/test/fprime
