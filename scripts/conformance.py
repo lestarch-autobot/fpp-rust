@@ -100,14 +100,16 @@ def run_reference(args):
 
 
 def run_supplemental(args):
-    """Run the supplemental tests; return {test: passed} and the tests that
-    differ only in the frames of a JVM stack trace."""
+    """Run the supplemental tests; return {test: passed}, the tests that
+    differ only in the frames of a JVM stack trace, and the tests that were
+    not run because their expected output is not for this platform."""
     supplemental.check_option_errors()
-    deviations = set()
+    deviations, skipped = set(), set()
     results = supplemental.run_all(args.bin_dir.resolve(), tools=args.tool,
-                                   deviations=deviations)
+                                   deviations=deviations, skipped=skipped)
     return ({ratchet.SUPPLEMENTAL + test: passed for test, passed in results.items()},
-            {ratchet.SUPPLEMENTAL + test for test in deviations})
+            {ratchet.SUPPLEMENTAL + test for test in deviations},
+            {ratchet.SUPPLEMENTAL + test for test in skipped})
 
 
 def became_vacuous(base, required, known_vacuous, args):
@@ -129,11 +131,13 @@ def became_vacuous(base, required, known_vacuous, args):
     return reference_tests | supplemental_tests
 
 
-def check(results, deviations, stale, known_vacuous, args):
+def check(results, deviations, stale, known_vacuous, args, skipped=frozenset()):
     """Compare a run with the checked-in files; return the list of problems.
     `deviations` are the tests that differ only in the frames of a JVM stack
     trace. `stale` are the tests that no tool can fail: they are not evidence,
-    so they may be listed or not. `known_vacuous` are the tests a stub passes."""
+    so they may be listed or not. `known_vacuous` are the tests a stub passes.
+    `skipped` are the tests that were not run because their expected output is
+    not for this platform: they exist, and say nothing here."""
     failing = {test for test, passed in results.items() if not passed} - deviations
     known = selected(ratchet.read_ids(ratchet.KNOWN_FAILURES), args.tool)
     problems = []
@@ -144,14 +148,15 @@ def check(results, deviations, stale, known_vacuous, args):
 
     report("REGRESSIONS: tests fail that are not known failures", failing - known)
     report("known failures pass or do not exist (run --update-known-failures and commit)",
-           known - failing - stale)
+           known - failing - stale - skipped)
     listed = selected(ratchet.read_ids(ratchet.DEVIATIONS), args.tool)
     report("REGRESSIONS: tests listed as differing only in the frames of a JVM stack "
            "trace now differ in more", listed & failing)
     report("tests differ only in the frames of a JVM stack trace and are not listed "
            "(run --update-known-failures and commit)", deviations - listed)
     report("tests listed as JVM stack-trace deviations pass or do not exist (run "
-           "--update-known-failures and commit)", listed - deviations - failing)
+           "--update-known-failures and commit)", listed - deviations - failing - skipped)
+    problems.extend(ratchet.check_platforms())
     base = args.base or ratchet.default_base()
     required = ratchet.must_pass_at(base) if base else None
     if required is None:
@@ -178,10 +183,10 @@ def check(results, deviations, stale, known_vacuous, args):
             print(f"{len(changed_expected)} tests have another expected output than at {base}:\n  "
                   + "\n  ".join(changed_expected))
         report(f"tests that pass at {base} were deleted or made known failures",
-               required - (results.keys() - failing) - stale)
+               required - (results.keys() - failing) - stale - skipped)
         report(f"tests that are JVM stack-trace deviations at {base} were deleted or made "
                "known failures",
-               base_deviations - (results.keys() - failing))
+               base_deviations - (results.keys() - failing) - skipped)
         added = sorted(known - ratchet.known_failures_at(base))
         NEW_KNOWN_FAILURES.parent.mkdir(parents=True, exist_ok=True)
         NEW_KNOWN_FAILURES.write_text("".join(test + "\n" for test in added))
@@ -224,11 +229,13 @@ def main():
     known_vacuous = vacuous.measure(args.tool, args.jobs)
     results = run_reference(args)
     summary = ratchet.matrix("reference tests", results, known_vacuous)
-    extra, deviations = run_supplemental(args)
+    extra, deviations, skipped = run_supplemental(args)
     summary += "\n" + ratchet.matrix("supplemental tests", extra, known_vacuous)
     failures = sum(not passed for passed in extra.values()) - len(deviations)
     summary += (f"\nsupplemental tests that do not pass: {len(deviations)} differ only in the "
-                f"frames of a JVM stack trace, {failures} fail\n")
+                f"frames of a JVM stack trace, {failures} fail\n"
+                f"supplemental tests not run, not for this platform "
+                f"({supplemental.this_platform()}): {len(skipped)}\n")
     results.update(extra)
     print(summary)
 
@@ -246,10 +253,13 @@ def main():
 
     stale = ratchet.uninformative(known_vacuous, vacuous.STUBS)
     if args.update_known_failures:
+        if skipped:
+            sys.exit("error: --update-known-failures needs every test: "
+                     f"{len(skipped)} are not for this platform")
         update_known_failures(results, deviations,
                               args.base or ratchet.default_base() or "origin/main")
     elif not args.no_check:
-        problems = check(results, deviations, stale, known_vacuous, args)
+        problems = check(results, deviations, stale, known_vacuous, args, skipped)
         if problems:
             sys.exit("\n" + "\n\n".join(problems))
         print("\nThe failing tests are exactly the known failures.")

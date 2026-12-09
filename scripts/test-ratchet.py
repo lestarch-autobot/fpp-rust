@@ -208,6 +208,87 @@ def list_passing_test_as_deviation():
         listed.write(TEST_ID + "\n")
 
 
+NO_LIVE_COMPARISON = "names the live comparison with the reference there"
+NO_LINUX = "Linux is left out"
+
+
+def leave_out(platform, listed=False):
+    """Say that the expected output of a passing test is not for `platform`,
+    with or without a line that names a live comparison there."""
+    kept = [name for name in supplemental.PLATFORMS if name != platform]
+    (DIRECTORY / supplemental.PLATFORMS_FILE).write_text("".join(name + "\n" for name in kept))
+    if listed:
+        with ratchet.PLATFORM_DIFFERENTIALS.open("a") as lines:
+            lines.write(f"{TEST_ID} {platform} scripts/differential-locales.py\n")
+
+
+def platform_rule_cases():
+    """The cases of `ratchet.check_platforms`: (name, lines of the file
+    `platforms` of the one test or None, lines of the list, text of the
+    workflow, the message of the problem or None if there is none)."""
+    test = f"{ratchet.SUPPLEMENTAL}{TOOL}/case"
+    script = "scripts/differential-locales.py"
+    line = (test, "macos", script)
+    job = "jobs:\n  locales:\n    runs-on: macos-latest\n    steps:\n      - run: python3 %s --system\n"
+    workflow = job % script
+    return [
+        ("a test without the file", None, [], workflow, None),
+        ("every platform", "linux\nmacos\n", [], workflow, None),
+        ("macOS left out to hide a failure there: no live comparison is named",
+         "linux\n", [], workflow, NO_LIVE_COMPARISON),
+        ("macOS left out, the live comparison named and run by CI on macOS",
+         "linux\n", [line], workflow, None),
+        ("Linux left out", "macos\n", [], workflow, NO_LINUX),
+        ("Linux left out with a line for it", "macos\n", [(test, "linux", script)],
+         workflow.replace("macos", "ubuntu"), NO_LINUX),
+        ("no platform", "", [line], workflow, NO_LINUX),
+        ("an unknown platform", "linux\nmacos\nwindows\n", [], workflow, "unknown platform"),
+        ("a script that does not run the listed tests", "linux\n",
+         [(test, "macos", "scripts/differential-cli.sh")], job % "scripts/differential-cli.sh",
+         "is not a script that runs the listed tests"),
+        ("a script that no job runs", "linux\n", [line], job % "scripts/other.py", "no job of"),
+        ("a script that CI runs on Linux only", "linux\n", [line],
+         workflow.replace("macos", "ubuntu"), "no job of"),
+        ("a script that another job runs than the one on macOS", "linux\n", [line],
+         job % "scripts/other.py" + "  more:\n    runs-on: ubuntu-latest\n    steps:\n"
+         f"      - run: python3 {script}\n", "no job of"),
+        ("a line for a test that leaves nothing out", "linux\nmacos\n", [line], workflow,
+         "does not leave out that platform"),
+        ("a line for a test that does not exist", None,
+         [(test + "_gone", "macos", script)], workflow, "does not leave out that platform"),
+    ]
+
+
+def check_platform_rule():
+    """Run the cases of `platform_rule_cases`, then show that a test that is
+    not for this platform has no result; return the number of failures."""
+    failures = 0
+    scratch = SCRATCH / "platform-rule"
+    directory = scratch / TOOL / "case"
+    for name, platforms, listed, workflow, message in platform_rule_cases():
+        shutil.rmtree(scratch, ignore_errors=True)
+        directory.mkdir(parents=True)
+        (directory / "args").write_text("a.fpp\n")
+        if platforms is not None:
+            (directory / supplemental.PLATFORMS_FILE).write_text(platforms)
+        problems = "\n".join(ratchet.check_platforms(scratch, listed, workflow))
+        right = message in problems if message else not problems
+        print(f"{'PASSED' if right else 'FAILED'} platform rule: {name}")
+        if not right:
+            failures += 1
+            print(problems)
+    here = supplemental.this_platform()
+    other = next(name for name in supplemental.PLATFORMS if name != here)
+    (directory / supplemental.PLATFORMS_FILE).write_text(other + "\n")
+    skipped = set()
+    results = supplemental.run_all(ratchet.ROOT / "target" / "release", tests_dir=scratch,
+                                   scratch="platform-rule", skipped=skipped)
+    right = results == {} and skipped == {f"{TOOL}/case"}
+    print(f"{'PASSED' if right else 'FAILED'} platform rule: a test that is not for this "
+          "platform is not run and is not a pass")
+    return failures + (0 if right else 1)
+
+
 MUTATIONS = [
     ("a passing test fails", break_expected_output,
      "REGRESSIONS: tests fail that are not known failures"),
@@ -248,6 +329,9 @@ MUTATIONS = [
      DEVIATION_WORSE),
     ("a JVM stack-trace deviation is taken off the list", unlist_deviation,
      "trace and are not listed"),
+    ("a passing test leaves out macOS and no live comparison is named",
+     lambda: leave_out("macos"), NO_LIVE_COMPARISON),
+    ("a passing test leaves out Linux", lambda: leave_out("linux", listed=True), NO_LINUX),
     ("a passing test is listed as a JVM stack-trace deviation", list_passing_test_as_deviation,
      "tests listed as JVM stack-trace deviations pass or do not exist"),
 ]
@@ -407,13 +491,15 @@ def check_base_ratchet():
 
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
-    frame_rule_failures = check_frame_rule() + check_unusable_base() + check_base_ratchet()
+    frame_rule_failures = (check_frame_rule() + check_platform_rule() + check_unusable_base()
+                           + check_base_ratchet())
     status, output = conformance()
     if status != 0:
         sys.exit(f"error: the run without a mutation fails:\n{output}")
-    # What the mutations change: three tests and three lists
+    # What the mutations change: three tests and four lists
     changed = [DIRECTORY, DIRECTORY.with_name(OTHER), DIRECTORY.with_name(DEVIATION),
-               ratchet.KNOWN_FAILURES, ratchet.RENAMES, ratchet.DEVIATIONS]
+               ratchet.KNOWN_FAILURES, ratchet.RENAMES, ratchet.DEVIATIONS,
+               ratchet.PLATFORM_DIFFERENTIALS]
     saved = SCRATCH / "saved"
     selected = run_one_supplemental_test()
     print(f"{'PASSED' if selected else 'FAILED'} supplemental.py runs one selected test")
