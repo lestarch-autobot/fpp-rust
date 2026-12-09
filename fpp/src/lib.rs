@@ -6,6 +6,7 @@
 //! output match the reference tools byte for byte. See `ARCHITECTURE.md` at
 //! the root of the repository.
 
+pub mod implementation;
 #[cfg(all(feature = "multicall", unix))]
 mod multicall;
 pub mod native_encoding;
@@ -49,6 +50,22 @@ pub fn fpp_main() -> ! {
 /// Run the tool named `name` on the arguments of the process and exit with
 /// its status.
 fn main(name: &'static str) -> ! {
+    std::process::exit(status_of(name, move || {
+        native_encoding::install();
+        // after the panic hook of `status_of`, which it wraps
+        fpp_core::stack::exit_when_out_of_memory();
+        run(name, &arguments())
+    }))
+}
+
+/// The exit status of the tool `name` whose work is `run_tool`: the status
+/// that the work returns, or [`INTERNAL_ERROR_STATUS`] when it panics.
+///
+/// This is where every broken invariant of the implementation ends, in any
+/// crate: an `expect`, an `unwrap`, a `panic!` or an index out of range in
+/// the analysis or in a generator unwinds to here, and the panic hook has
+/// written [`internal_error_message`] by then.
+fn status_of(name: &'static str, run_tool: impl FnOnce() -> i32 + Send) -> i32 {
     std::panic::set_hook(Box::new(move |info| {
         // the reference ends here with an exception that nothing catches
         if let Some(exception) = info.payload().downcast_ref::<fpp_core::UncaughtException>() {
@@ -63,13 +80,12 @@ fn main(name: &'static str) -> ! {
         let message = internal_error_message(name, info.payload_as_str(), location);
         output::write_stderr(&message);
     }));
-    native_encoding::install();
-    fpp_core::stack::exit_when_out_of_memory();
-    let run_tool = move || run(name, &arguments());
-    // A tool that panicked has reported it through the panic hook
-    let status = fpp_core::stack::with_large_stack(run_tool).unwrap_or(1);
-    std::process::exit(status)
+    fpp_core::stack::with_large_stack(run_tool).unwrap_or(INTERNAL_ERROR_STATUS)
 }
+
+/// The exit status of a tool that panicked: that of an internal error of the
+/// reference tools.
+const INTERNAL_ERROR_STATUS: i32 = 1;
 
 /// What a tool writes to standard error when it panics: a broken invariant of
 /// the implementation, never an error in the input. It has the shape of an
@@ -104,7 +120,7 @@ fn run(name: &str, args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::internal_error_message;
+    use super::{INTERNAL_ERROR_STATUS, internal_error_message, status_of};
 
     #[test]
     fn a_panic_is_reported_as_an_internal_error() {
@@ -120,5 +136,20 @@ mod tests {
     fn a_panic_without_message_or_location_is_still_reported() {
         let message = internal_error_message("fpp", None, None);
         assert!(message.starts_with("fpp\ninternal error: unknown cause\n"));
+    }
+
+    /// A failed `expect` in the work of a tool ends in the one place that
+    /// reports internal errors, with the status of an internal error
+    #[test]
+    fn a_broken_invariant_gives_the_status_of_an_internal_error() {
+        let uses: Vec<i32> = Vec::new();
+        let broken = move || {
+            *uses
+                .first()
+                .expect("the use was resolved to its definition")
+        };
+        assert_eq!(status_of("fpp-check", broken), INTERNAL_ERROR_STATUS);
+        assert_eq!(status_of("fpp-check", || 0), 0);
+        let _ = std::panic::take_hook();
     }
 }

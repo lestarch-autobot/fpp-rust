@@ -45,3 +45,6 @@ CLAUDE.md
 # Ignore any workspace working docs
 notes/
 *.profraw
+
+# The ratchet of the base commit, while scripts/base-ratchet.sh runs it
+/.base-ratchet/

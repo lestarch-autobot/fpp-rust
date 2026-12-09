@@ -14,6 +14,13 @@ repository.workspace = true
 # (`src/multicall.rs`): the layout of the wheel. On Unix; no effect elsewhere.
 multicall = []
 
+# The check of the wheel (`src/implementation.rs`); not a tool of nasa/fpp,
+# so a plain build does not make it.
+[[bin]]
+name = "fprime-fpp-implementation"
+path = "src/bin/fprime-fpp-implementation.rs"
+required-features = ["multicall"]
+
 [dependencies]
 fpp_scala = { path = "../fpp_scala" }
 fpp_analysis = { path = "../fpp_analysis", version = "=0.0.0" }

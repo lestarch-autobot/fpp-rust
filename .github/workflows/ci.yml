@@ -136,6 +136,14 @@ jobs:
           fi
           git fetch --depth=1 origin "$BASE_SHA"
           echo "arguments=--base $BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+      # First, so that the reports below are those of the run after it. A
+      # change cannot weaken the ratchet and the tests in one commit: the
+      # rules of the base commit are applied to this tree. (This workflow
+      # file is that of the change; only a required review protects it.)
+      - name: Run the suites with the ratchet of the base commit
+        if: matrix.name == 'linux-x86_64'
+        run: scripts/base-ratchet.sh ${{ steps.base.outputs.sha }} --results target/conformance/base-ratchet-results.txt
       - name: Run the reference and supplemental suites against the known failures
         run: python3 scripts/conformance.py ${{ steps.base.outputs.arguments }}
       - name: Report

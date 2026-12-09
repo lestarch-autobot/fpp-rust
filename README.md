@@ -49,9 +49,28 @@ environment of the project:
 
 ```sh
 pip install -r fprime/requirements.txt       # as usual
-pip install --force-reinstall --no-deps fprime_fpp-4.0.0a2-*.whl
+pip install fprime_fpp-4.0.0a2+rust.*.whl     # replaces the nasa/fpp tools
+fprime-fpp-implementation fpp-rust           # fails unless these tools are first on PATH
 fprime-util generate && fprime-util build
 ```
+
+**The wheel is numbered 4.0.0a2 but generates the code of nasa/fpp
+`55fe3cc`**, nine commits after that release (the local version label
+`+rust.<n>` tells it from the nasa/fpp package; F Prime's pin
+`fprime-fpp==4.0.0a2` accepts it). With it, `fprime-util` prints on each
+build, and then builds:
+
+```text
+[WARNING] fprime-fpp has unexpected version. Expected: 4.0.0a2 found 4.0.0a2+rust.1
+```
+
+The nasa/fpp wheel does not cause that line; it is how a build says that it
+runs fpp-rust. The wheel does not replace the published 4.0.0a2 wheel unchanged: a it does not replace the published 4.0.0a2 wheel unchanged: a
+build inside the F Prime repository at `devel` (framework, Ref, FppTest,
+which compile with `-Wshadow -Werror`) fails in `Svc/CmdDispatcher` until
+`scripts/fprime/patches/cmd-dispatcher-opcode.patch` is applied, exactly as
+with the Scala tools built from `55fe3cc`. A project outside the F Prime
+repository, without those flags, builds unpatched.
 
 The generated files of the F Prime framework, the Ref deployment and the unit
 test builds are byte-identical to those of the reference tools at the pinned

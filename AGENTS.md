@@ -103,6 +103,18 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   and the Conformance job shows them in its summary. Say why in the PR.
 - `scripts/test-ratchet.py` mutates tests and requires that each mutation is
   reported; add a mutation there when you change a rule.
+- **A change of the harness and the tests that need it are two pull
+  requests.** The Conformance job first runs `scripts/base-ratchet.sh`: the
+  Python modules of `scripts` as they are on the base commit, on the tree of
+  the pull request. So a pull request cannot weaken the ratchet and lose a
+  test in one commit; and a test that only a changed harness passes fails
+  there until the harness is on `main`.
+  Its limits: the step is in `.github/workflows/ci.yml` of the pull request
+  itself, so a pull request that removes the step is not caught (`main`
+  requires no review, and only a required review would protect the workflow
+  files); it covers the Python modules of `scripts`, not the shell scripts
+  nor the jar checksum in `scripts/reference.sh`; and the Conformance job on
+  Linux x86-64 runs the suites twice (about five minutes more).
 - The pass matrix (tests passed per tool, real and vacuous apart) is derived:
   every run prints it and writes it to `target/conformance/summary.txt` (the
   vacuous tests to `target/conformance/vacuous.txt`), and the Conformance jobs
