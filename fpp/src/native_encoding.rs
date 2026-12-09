@@ -194,9 +194,8 @@ fn codeset_by_name(locale: &OsStr) -> &'static str {
 
 /// Where the C library looks for the directory of a locale: the
 /// directories of `LOCPATH`, then its own.
-fn locale_directories() -> Vec<PathBuf> {
-    let path = std::env::var_os("LOCPATH").unwrap_or_default();
-    std::env::split_paths(&path)
+fn locale_directories(path: &OsStr) -> Vec<PathBuf> {
+    std::env::split_paths(path)
         .filter(|directory| !directory.as_os_str().is_empty())
         .chain([PathBuf::from("/usr/lib/locale")])
         .collect()
@@ -242,22 +241,32 @@ fn category_file(directories: &[PathBuf], name: &OsStr, category: &str) -> Optio
 /// The character set of the locale if every category of it is `C` or is in
 /// a directory of locales; `locale` names the category of characters.
 fn codeset_in_locale_path(locale: &OsStr) -> Option<String> {
-    let directories = locale_directories();
-    let variable = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    let path = std::env::var_os("LOCPATH").unwrap_or_default();
+    codeset_in_directories(&locale_directories(&path), locale, |name| {
+        std::env::var_os(name)
+    })
+}
+
+/// [`codeset_in_locale_path`] in `directories`, where `variable` gives the
+/// value of an environment variable.
+fn codeset_in_directories(
+    directories: &[PathBuf],
+    locale: &OsStr,
+    variable: impl Fn(&str) -> Option<OsString>,
+) -> Option<String> {
+    let variable = |name: &str| variable(name).filter(|value| !value.is_empty());
     let is_c = |name: &OsStr| name == "C" || name == "POSIX";
     // the runtime sets every category: one that is missing fails
     let complete = CATEGORIES.iter().all(|category| {
         let name = variable("LC_ALL")
             .or_else(|| variable(category))
             .or_else(|| variable("LANG"));
-        name.is_none_or(|name| {
-            is_c(&name) || category_file(&directories, &name, category).is_some()
-        })
+        name.is_none_or(|name| is_c(&name) || category_file(directories, &name, category).is_some())
     });
     if !complete {
         return None;
     }
-    let ctype = std::fs::read(category_file(&directories, locale, "LC_CTYPE")?).ok()?;
+    let ctype = std::fs::read(category_file(directories, locale, "LC_CTYPE")?).ok()?;
     codeset_of_ctype(&ctype)
 }
 
@@ -554,8 +563,40 @@ mod tests {
         let name = OsStr::new("en_US.ISO-8859-1");
         let found = |category: &str| category_file(&directories, name, category).is_some();
         assert!(CATEGORIES.iter().all(|category| found(category)));
+
+        // the character set is that of LC_CTYPE, if every category is there
+        let mut ctype = Vec::new();
+        for word in [0x2009_0720_u32, 15].into_iter().chain([68; 15]) {
+            ctype.extend(word.to_ne_bytes());
+        }
+        ctype.extend(b"ISO-8859-1\0");
+        std::fs::write(locale.join("LC_CTYPE"), ctype).unwrap();
+        let codeset = |variables: &[(&str, &str)]| {
+            codeset_in_directories(&directories, name, |variable| {
+                let value = variables.iter().find(|(n, _)| *n == variable);
+                value.map(|(_, value)| OsString::from(value))
+            })
+        };
+        let all = [("LC_ALL", "en_US.ISO-8859-1")];
+        assert_eq!(codeset(&all).as_deref(), Some("ISO-8859-1"));
+        // a category in the C locale needs no file; an empty variable is unset
+        let mixed = [
+            ("LC_ALL", ""),
+            ("LANG", "en_US.ISO-8859-1"),
+            ("LC_TIME", "C"),
+        ];
+        assert_eq!(codeset(&mixed).as_deref(), Some("ISO-8859-1"));
+        // a category of a locale that is nowhere fails the whole locale
+        let other = [("LC_CTYPE", "en_US.ISO-8859-1"), ("LC_TIME", "xx_YY")];
+        assert_eq!(codeset(&other), None);
+        assert_eq!(
+            locale_directories(OsStr::new("/a::/b")),
+            ["/a", "/b", "/usr/lib/locale"].map(PathBuf::from)
+        );
+
         std::fs::remove_file(locale.join("LC_TIME")).unwrap();
         assert!(!found("LC_TIME"));
+        assert_eq!(codeset(&all), None);
         assert!(category_file(&directories, OsStr::new("xx_YY"), "LC_CTYPE").is_none());
         std::fs::remove_dir_all(directory).unwrap();
     }
