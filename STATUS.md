@@ -1173,9 +1173,10 @@ is not a test:
     locale. Not measured: other locales of macOS. Of the names of its C
     library that differ from those of the GNU C library only `ISO8859-N`
     is known; in a locale of another such name the tools write UTF-8.
-    Three supplemental tests pass arguments that are not ASCII in the
+    Four supplemental tests pass arguments that are not ASCII in the
     locale `C` (`c_locale_names_not_ascii`, `c_locale_option_not_ascii`,
-    `rv4_cli_non_ascii_name_c_locale` of `fpp-from-xml`). Their expected
+    `rv4_cli_non_ascii_name_c_locale` of `fpp-from-xml`, and
+    `r6_l38_uni_d_c_locale` of `fpp-to-layout`). Their expected
     output is that of the reference on Linux and does not hold on macOS,
     so their file `platforms` names Linux only and the Conformance check
     of macOS does not run them (it counts them apart). No expected output

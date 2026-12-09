@@ -6,3 +6,4 @@
 supplemental/fpp-from-xml/c_locale_names_not_ascii macos scripts/differential-locales.py
 supplemental/fpp-from-xml/c_locale_option_not_ascii macos scripts/differential-locales.py
 supplemental/fpp-from-xml/rv4_cli_non_ascii_name_c_locale macos scripts/differential-locales.py
+supplemental/fpp-to-layout/r6_l38_uni_d_c_locale macos scripts/differential-locales.py
