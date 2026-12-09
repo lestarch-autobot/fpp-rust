@@ -27,6 +27,7 @@ describes the workflows that use them.
 | `supplemental.py` | run the supplemental tests, or regenerate their expected output from the reference tools |
 | `vacuous.py` | find the tests that a tool doing nothing passes (module) |
 | `ratchet.py` | the list of known failures and the rules on it (module) |
+| `base-ratchet.sh` | run the conformance check of this tree with the Python modules of the base commit, so that one change cannot weaken the ratchet and lose a test |
 | `test-ratchet.py` | mutate a test and require that the ratchet reports it |
 | `check-case-collisions.py` | fail if two paths differ only in case or in the normal form of Unicode (one vanishes on macOS and Windows) |
 | `coverage.sh`, `coverage-summary.py` | line coverage per crate under the tests, and its floor |

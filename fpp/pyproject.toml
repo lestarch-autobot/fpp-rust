@@ -2,7 +2,9 @@
 # name of the nasa/fpp tools package that F Prime pins in requirements.txt.
 # maturin builds the binaries of this crate (`fpp` and every `fpp-*`) and
 # installs each as an executable of the Python environment, with no Python
-# launcher in between.
+# launcher in between. `fprime-fpp-implementation` (src/implementation.rs) is
+# one more executable of the wheel: it tells which `fprime-fpp` an environment
+# builds with. (maturin accepts no `[project.scripts]` beside executables.)
 #
 # Build it with scripts/fprime/wheel.sh, which also makes the tools report
 # the version below: the F Prime build checks it. The wheels are built in CI
@@ -13,11 +15,15 @@ build-backend = "maturin"
 
 [project]
 name = "fprime-fpp"
-# Exactly the version of the nasa/fpp tools that these tools stand in for:
-# fprime-util compares the installed version with the pin of F Prime as text
-# and warns about anything else, a local label such as `+rust` included. The
-# description and the URLs below (`pip show fprime-fpp`) identify this build.
-version = "4.0.0a2"
+# The version of the nasa/fpp tools that these tools stand in for, with a
+# local version label (PEP 440) that tells this package apart: `==4.0.0a2`,
+# the pin of F Prime, matches it, and pip ranks it above 4.0.0a2, so `pip
+# install <wheel>` replaces the nasa/fpp package and `pip install -r
+# requirements.txt` then keeps this one. Raise the number after `rust.` with
+# every release of the wheel. The tools report the version without the label
+# (FPP_VERSION below). fprime-util compares the installed version with the
+# pin as text and prints a warning ("unexpected version"); the build goes on.
+version = "4.0.0a2+rust.1"
 description = "FPP (F Prime Prime) compiler tools: the native Rust implementation (fpp-rust) of nasa/fpp at commit 55fe3cc, newer than the 4.0.0a2 release whose version it carries"
 requires-python = ">=3.9"
 license = "Apache-2.0"

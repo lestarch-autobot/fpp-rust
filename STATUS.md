@@ -395,6 +395,11 @@ Notes on the numbers:
   tool name, `internal error: <cause>`, and status 1 (`fpp/src/lib.rs`). The
   panic sites of `fpp_dict_writer` and `fpp_layout_writer` are at the places
   where the reference throws `InternalError`; no input reaches them.
+  Every such site of every crate (`expect`, `unwrap`, `panic!`) ends in one
+  function, `status_of` in `fpp/src/lib.rs`: the message, the line `This is
+  a bug in fpp-rust. Please report it with the input that caused it.`, and
+  status 1. The messages of the `expect` sites differ in wording; they are
+  not unified.
 
 ## Open items
 
@@ -441,8 +446,35 @@ and `fpp-to-layout`" under "State per tool". Open:
 
 - **No F Prime build on macOS x86-64**: the wheel is built, installed and
   run there, nothing more.
-- **Unit-test builds are compared with the reference on Linux x86-64 only**;
-  Linux aarch64 and macOS arm64 compare the framework and Ref builds.
+- **Unit-test builds are compared with the reference on every pull request
+  on Linux x86-64 only**; Linux aarch64 and macOS arm64 compare the
+  framework and Ref builds there, and the unit-test builds in the weekly
+  run of the F Prime workflow, which has not run with them yet.
+- **Runs on `main` at `87b9a25e`, both passed.**
+  [Reference provenance](https://github.com/lestarch-autobot/fpp-rust/actions/runs/48010898599):
+  the tools built from the pinned sources leave the manifest and the
+  expected output of every supplemental test unchanged (2 h 39 min in one
+  job, in six shards since), and the native image prints what the jar
+  prints. [F Prime](https://github.com/lestarch-autobot/fpp-rust/actions/runs/48010876443):
+  the Ref integration tests with the GDS pass with the tools of the wheel.
+  The sharded form of the first has not run yet.
+- **`test_dp_delete` of the Ref integration tests fails now and then, with
+  the reference tools as well.** On `main` at `21dfbacd` the
+  [F Prime run](https://github.com/lestarch-autobot/fpp-rust/actions/runs/48226112324)
+  failed in that test (one of two events seen before the timeout) and
+  passed when the job was run again. The Ref built with the reference tools
+  at `55fe3cc` and the Ref built with fpp-rust are one executable and one
+  dictionary, byte for byte, so the generated code is not the cause. Twelve
+  runs of `dp_demo_integration_test.py` with each on an idle machine: one
+  failure each; on a loaded machine, 9 of 20 and 13 of 20. No retry is
+  added. The logs of the GDS of a failed job are kept as an artifact (they
+  were not: the upload refused a path with `..`).
+- **The workflow files are not protected from the change that edits them.**
+  The Conformance job applies the ratchet of the base commit to the tree of
+  a pull request (`scripts/base-ratchet.sh`), so one change cannot weaken
+  the Python of the ratchet and lose a test. The step that does so is in
+  `.github/workflows/ci.yml` of the same pull request: `main` requires no
+  review, and only a required review would protect it.
 - **No wheel for Windows, for musl, or for glibc older than 2.28, and no
   universal macOS wheel.** The source distribution installs where cargo is.
 - **Benchmarks are from one Linux x86-64 machine** (and the machine of the
@@ -468,7 +500,7 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   and 1624 tool runs (arguments, output, status) compared, 0 differences. The F Prime workflow repeats the framework
   and Ref comparison on every pull request on Linux x86-64, Linux aarch64
   and macOS arm64 (required checks).
-- **Drop-in package.** The wheel `fprime-fpp 4.0.0a2` (Linux x86-64 and
+- **Drop-in package.** The wheel `fprime-fpp 4.0.0a2+rust.1` (Linux x86-64 and
   aarch64, macOS arm64 and x86-64, built in CI, not published) satisfies the
   pin of F Prime and its tools version check without options.
 - **Deviation: the pinned reference is newer than the FPP that F Prime
@@ -505,12 +537,20 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   `55fe3cc` in this one line (65 of 216 command lines of the fourth external
   review, for no other reason) and is identical to that of the nasa/fpp
   4.0.0a2 package. Not byte-identical to the pinned reference, on purpose.
-- **Deviation: pip cannot tell the wheel from the nasa/fpp package.** Same
-  name, same version: `pip install <wheel>` over the nasa/fpp package does
-  nothing and says nothing. `scripts/fprime/check-implementation.sh` tells
-  which one an environment builds with, `scripts/fprime/build.sh` fails on
-  the wrong one when `FPRIME_FPP_IMPLEMENTATION` is set, and CI checks both
-  directions (docs/FPRIME.md, "Reinstalling").
+- **Known difference from the nasa/fpp (Scala) wheel: the version of the
+  wheel has a local label, and `fprime-util` warns about it.** The wheel is
+  `4.0.0a2+rust.1`, the nasa/fpp package `4.0.0a2`. The pin of F Prime
+  (`fprime-fpp==4.0.0a2`) matches both and pip ranks the label higher: `pip
+  install <wheel>` over the nasa/fpp package replaces it and `pip install -r
+  requirements.txt` then keeps it (checked with pip 25.0.1 and in the F
+  Prime workflow). `fprime-util` compares the versions as text and prints
+  `[WARNING] fprime-fpp has unexpected version. Expected: 4.0.0a2 found
+  4.0.0a2+rust.1` on each build, which the nasa/fpp wheel does not cause;
+  the build goes on (the F Prime workflow requires the line in the logs of
+  the builds that it then compares). The wheel has the command `fprime-fpp-implementation`, which
+  fails unless the tools of the package are first on `PATH`;
+  `scripts/fprime/build.sh` fails on the wrong package when
+  `FPRIME_FPP_IMPLEMENTATION` is set (docs/FPRIME.md, "Reinstalling").
 - **Package shape** (docs/FPRIME.md, "What the package is"): the wheel has
   the executables of the nasa/fpp package (`fpp-to-json` included: it prints
   the migration message of the nasa/fpp launcher and exits with 215), a

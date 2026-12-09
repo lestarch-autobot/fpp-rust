@@ -4,7 +4,8 @@ name: F Prime
 # compiler tools (the package name that F Prime pins), installs the wheel in
 # an F Prime environment in place of the nasa/fpp tools, builds the framework
 # and the Ref deployment of nasa/fprime with it (on Linux x86-64 also the
-# unit-test builds of the framework, Ref and FppTest), without skipping the
+# unit-test builds of the framework, Ref and FppTest; in the weekly run on
+# Linux aarch64 and macOS arm64 too), without skipping the
 # tools version check, and compares every generated file byte for byte with
 # the files that the reference Scala tools generate.
 #
@@ -52,23 +53,27 @@ jobs:
       matrix:
         include:
           # The unit-test builds (the output of `fpp-to-cpp -u`: TesterBase,
-          # GTestBase) are compared on one platform; they are the slow ones.
+          # GTestBase) are the slow ones: compared on one platform in every
+          # run, on the other two in the weekly run (`weekly`).
           - name: linux-x86_64
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             # project: a project outside the F Prime repository, in a
             # directory with a space in its name, without the model patch.
             builds: framework ref framework-ut ref-ut fpptest-ut project
+            weekly: framework ref framework-ut ref-ut fpptest-ut project
           - name: linux-aarch64
             runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             builds: framework ref
+            weekly: framework ref framework-ut ref-ut fpptest-ut
           - name: macos-arm64
             runner: macos-latest
             target: aarch64-apple-darwin
             builds: framework ref
+            weekly: framework ref framework-ut ref-ut fpptest-ut
     env:
-      BUILDS: ${{ inputs.builds || matrix.builds }}
+      BUILDS: ${{ inputs.builds || (github.event_name == 'schedule' && matrix.weekly) || matrix.builds }}
       # The builds that are also compared with the fprime-fpp release.
       RELEASE_BUILDS: framework ref
     steps:
@@ -90,15 +95,23 @@ jobs:
           python3 -m venv venv
           . venv/bin/activate
           pip install -q -r "$FPRIME/requirements.txt"
-          # Same name and version as the nasa/fpp package: a plain install
-          # of the wheel changes nothing, and the check tells
           test "$(scripts/fprime/check-implementation.sh)" = nasa
-          pip install -q fpp/dist/*.whl
-          if scripts/fprime/check-implementation.sh fpp-rust; then
-            echo "the check passes the nasa/fpp package as fpp-rust" >&2; exit 1
+          if command -v fprime-fpp-implementation; then
+            echo "the nasa/fpp package has the command of the fpp-rust wheel" >&2; exit 1
           fi
-          pip install --force-reinstall --no-deps fpp/dist/*.whl
+          # The local version of the wheel (4.0.0a2+rust.<n>) ranks above
+          # that of the nasa/fpp package: a plain install replaces it ...
+          pip install -q fpp/dist/*.whl
           scripts/fprime/check-implementation.sh fpp-rust
+          test "$(fprime-fpp-implementation fpp-rust)" = "fpp-rust $(. scripts/reference.sh && echo "$FPP_REFERENCE_COMMIT")"
+          # ... and the pin of F Prime (fprime-fpp==4.0.0a2) keeps it.
+          pip install -q -r "$FPRIME/requirements.txt"
+          scripts/fprime/check-implementation.sh fpp-rust
+          # The command of the wheel fails when other tools come first.
+          mkdir -p other-tools && printf '#!/bin/sh\n' > other-tools/fpp-check && chmod +x other-tools/fpp-check
+          if PATH="$PWD/other-tools:$PATH" fprime-fpp-implementation fpp-rust; then
+            echo "fprime-fpp-implementation passes tools that are not of the package" >&2; exit 1
+          fi
           pip check
           command -v fpp-to-cpp
           fpp-to-cpp --help | head -n 1
@@ -106,6 +119,11 @@ jobs:
         run: |
           . venv/bin/activate
           FPRIME_FPP_IMPLEMENTATION=fpp-rust scripts/fprime/build.sh "$FPRIME" out/rust $BUILDS
+          # The known difference from the nasa/fpp wheel: fprime-util warns
+          # about the local version label, and the builds succeeded with it.
+          . scripts/fprime/pins.sh
+          grep -h "\[WARNING\] fprime-fpp has unexpected version. Expected: $FPRIME_FPP_VERSION found $FPRIME_FPP_VERSION+rust\." out/rust/*.log | sort | uniq -c |
+            grep . || { echo "no build log has the warning about the version of the wheel" >&2; exit 1; }
 
       # The reference tools run on every platform (the jar on a JVM, the
       # release as installed by pip). Their files are cached per platform:
@@ -235,14 +253,22 @@ jobs:
           gds-args: --dictionary build-artifacts/Linux/Ref/dict/RefTopologyDictionary.json
           pytest-args: Ref --deployment-config ${{ github.workspace }}/../fprime/TestDeploymentsProject/Ref/test/int/int_config.json
           timeout: "600"
+      # upload-artifact takes no path with `..`, and F Prime is outside the
+      # workspace: without the copy, no log of the GDS is kept.
+      - name: Copy the logs of the GDS into the workspace
+        if: failure()
+        run: |
+          mkdir -p out
+          cp -R "$FPRIME/TestDeploymentsProject/gds-logs" out/gds-logs
       - name: Upload the logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: fprime-integration-tests
+          if-no-files-found: error
           path: |
             out/*.log
-            ../fprime/TestDeploymentsProject/gds-logs
+            out/gds-logs
 
   # No F Prime build on this platform: the wheel is built, installed and run
   # on an Intel runner.
