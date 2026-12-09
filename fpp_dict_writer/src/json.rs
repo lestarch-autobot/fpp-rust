@@ -5,8 +5,8 @@
 //! object keeps its fields in insertion order, and [`Json::deep_merge`] and
 //! [`Json::write`] behave like `Json.deepMerge` and `Printer.spaces2`.
 
+use crate::java_string_builder::JavaStringBuilder;
 pub use crate::java_string_builder::OutOfMemoryError;
-use crate::java_string_builder::{DOUBLE_ROOM, JavaStringBuilder};
 use crate::number::JsonNumber;
 use num_bigint::BigInt;
 use std::io::{self, Write};
@@ -201,7 +201,24 @@ impl Json {
     /// Java runtime of a given machine; that limit is not a property of the
     /// model and is not reproduced.
     pub fn printable(&self) -> Result<(), OutOfMemoryError> {
-        self.write_at(0, &mut JavaStringBuilder::default())
+        self.write_at(0, &mut Counter::default())
+    }
+
+    /// The number of JSON values that the reference allocates for this
+    /// value: one for the value and one for each value in it, an element of
+    /// a run once for each copy (`DictionaryJsonEncoder.valueAsJson` maps
+    /// over the elements). Saturates.
+    pub fn values(&self) -> u128 {
+        let inner = match self {
+            Json::Array(array) => array.runs().iter().fold(0u128, |sum, (element, count)| {
+                sum.saturating_add(element.values().saturating_mul(u128::from(*count)))
+            }),
+            Json::Object(fields) => fields
+                .iter()
+                .fold(0u128, |sum, (_, value)| sum.saturating_add(value.values())),
+            _ => 0,
+        };
+        inner.saturating_add(1)
     }
 }
 
@@ -209,7 +226,7 @@ impl Json {
 /// the reference. Each call of [`Sink::text`] is one append of the printer
 /// of the reference (`PrintingFolder` in `Printer.scala` of circe), which
 /// matters to the model.
-trait Sink {
+trait Sink: Sized {
     /// What stops the printer.
     type Error;
 
@@ -227,6 +244,75 @@ trait Sink {
         count: u64,
         write: impl Fn(&mut Self) -> Result<(), Self::Error>,
     ) -> Result<(), Self::Error>;
+
+    /// Write an element of an array at `depth`.
+    fn element(&mut self, element: &Json, depth: usize) -> Result<(), Self::Error> {
+        element.write_at(depth, self)
+    }
+}
+
+/// The sink of [`Json::printable`]: the builder, and the length of the text
+/// of each element of an array already appended, by the address of the
+/// element and its depth. An element of a run of n is appended piece by
+/// piece once; nested runs would otherwise take a step for each element of
+/// the innermost level before the builder is full (2^126 for 126 arrays of
+/// two elements).
+#[derive(Default)]
+struct Counter {
+    builder: JavaStringBuilder,
+    lengths: std::collections::HashMap<(*const Json, usize), u64>,
+}
+
+impl Sink for Counter {
+    type Error = OutOfMemoryError;
+
+    fn text(&mut self, text: &str) -> Result<(), OutOfMemoryError> {
+        self.builder.text(text)
+    }
+
+    fn double(&mut self, digits: &str) -> Result<(), OutOfMemoryError> {
+        self.builder.double(digits)
+    }
+
+    fn repeat(
+        &mut self,
+        count: u64,
+        write: impl Fn(&mut Self) -> Result<(), OutOfMemoryError>,
+    ) -> Result<(), OutOfMemoryError> {
+        let mut left = count;
+        while left > 0 {
+            let before = self.builder.length();
+            write(self)?;
+            left -= 1;
+            let once = self.builder.length() - before;
+            if once == 0 {
+                break;
+            }
+            let skipped = left.min(self.builder.copies_that_fit(once));
+            self.builder.append_within_capacity(skipped * once);
+            left -= skipped;
+        }
+        Ok(())
+    }
+
+    fn element(&mut self, element: &Json, depth: usize) -> Result<(), OutOfMemoryError> {
+        let key = (std::ptr::from_ref(element), depth);
+        match self.lengths.get(&key) {
+            // The text was appended before, so its characters are in the
+            // coding of the builder, and it fits: no append of it grows
+            // the builder
+            Some(length) if self.builder.copies_that_fit(*length) > 0 => {
+                self.builder.append_within_capacity(*length);
+                Ok(())
+            }
+            _ => {
+                let before = self.builder.length();
+                element.write_at(depth, self)?;
+                self.lengths.insert(key, self.builder.length() - before);
+                Ok(())
+            }
+        }
+    }
 }
 
 /// The sink that writes the text.
@@ -273,11 +359,7 @@ impl Sink for JavaStringBuilder {
             if once == 0 {
                 break;
             }
-            // The copies that fit do not change the capacity, with the
-            // room that a number asks for to spare; the next one is
-            // appended piece by piece again
-            let fitting = self.room().saturating_sub(DOUBLE_ROOM) / once;
-            let skipped = left.min(fitting);
+            let skipped = left.min(self.copies_that_fit(once));
             self.append_within_capacity(skipped * once);
             left -= skipped;
         }
@@ -294,11 +376,11 @@ fn write_array<S: Sink>(array: &JsonArray, depth: usize, out: &mut S) -> Result<
     for (i, (element, count)) in array.runs().iter().enumerate() {
         let first = u64::from(i == 0);
         if i == 0 {
-            element.write_at(depth + 1, out)?;
+            out.element(element, depth + 1)?;
         }
         out.repeat(*count - first, |out| {
             out.text(&piece(",", depth + 1, ""))?;
-            element.write_at(depth + 1, out)
+            out.element(element, depth + 1)
         })?;
     }
     out.text(&piece("", depth, "]"))

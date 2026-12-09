@@ -97,6 +97,9 @@ audit)
 errors)
     # The error paths of fpp-check and fpp-to-cpp on generated invalid models
     scripts/differential-errors.sh
+    # fpp-check at every boundary between two passes of the semantic check:
+    # an error of each pass alone and before an error of each later pass
+    scripts/differential-pass-boundaries.py
     ;;
 xml)
     # fpp-from-xml on generated documents: around the buffer bounds of
