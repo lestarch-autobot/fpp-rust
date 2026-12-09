@@ -31,8 +31,15 @@ while [ "$(date +%s)" -lt "$end" ]; do
     echo '```'
     echo "-- log"
     tail -n 45 "$HUNT_LOG" 2>/dev/null | cut -c1-160
+    echo "-- events: count, then the largest"
+    grep -c 'stop at' "$HUNT_LOG"; grep -c 'looked after' "$HUNT_LOG"; grep -c 'HUNT round' "$HUNT_LOG"
+    grep -h 'stop at' "$HUNT_LOG" | sort -k7 -n | tail -n 6
+    grep -h 'looked after' "$HUNT_LOG" | sort -k8 -n | tail -n 8
+    grep -h 'test result: FAILED\|FAILED\|panicked' "$HUNT_LOG" | tail -n 5
+    echo "-- samples with the least free memory"
+    sort -t'|' -k2 "$samples" | awk '{for(i=1;i<=NF;i++) if($i=="free") print $(i+1), $0}' | sort -n | head -n 5 | cut -c1-330
     echo "-- samples"
-    tail -n 150 "$samples" | cut -c1-330
+    tail -n 40 "$samples" | cut -c1-330
     echo '```'
   } > "$body" 2>&1
   tojson "$body" > "$json"

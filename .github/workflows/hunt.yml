@@ -17,14 +17,12 @@ jobs:
         include:
           - { n: a1, variant: baseline }
           - { n: a2, variant: baseline }
-          - { n: a3, variant: baseline }
-          - { n: b1, variant: grow-capped, cap: '1024' }
-          - { n: b2, variant: grow-capped, cap: '1024' }
-          - { n: b3, variant: grow-capped, cap: '1024' }
-          - { n: c1, variant: no-footprint, nofoot: '1' }
-          - { n: c2, variant: no-footprint, nofoot: '1' }
-          - { n: d1, variant: one-thread, threads: '1' }
-          - { n: d2, variant: one-thread, threads: '1' }
+          - { n: e1, variant: hogs-6, hogs: '6' }
+          - { n: e2, variant: hogs-6, hogs: '6' }
+          - { n: e3, variant: hogs-12, hogs: '12' }
+          - { n: e4, variant: hogs-12, hogs: '12' }
+          - { n: g1, variant: hogs-12-grow-capped, hogs: '12', cap: '1024' }
+          - { n: g2, variant: hogs-12-grow-capped, hogs: '12', cap: '1024' }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -43,11 +41,10 @@ jobs:
           HUNT_VARIANT: ${{ matrix.variant }}
           HUNT_LOG: ${{ runner.temp }}/hunt.log
           FPP_HUNT_GROW_CAP_MB: ${{ matrix.cap }}
-          HUNT_NO_FOOTPRINT: ${{ matrix.nofoot }}
-          HUNT_THREADS: ${{ matrix.threads }}
+          HUNT_HOGS: ${{ matrix.hogs }}
         run: |
-          if [ -n "$HUNT_NO_FOOTPRINT" ]; then export FPP_HUNT_NO_FOOTPRINT=1; fi
-          if [ -n "$HUNT_THREADS" ]; then export RUST_TEST_THREADS="$HUNT_THREADS"; fi
+          # Processes that only use the processor: the supervisor gets its turn late
+          for _ in $(seq 1 "${HUNT_HOGS:-0}"); do (while :; do :; done) & done
           if [ -z "$FPP_HUNT_GROW_CAP_MB" ]; then unset FPP_HUNT_GROW_CAP_MB; fi
           touch "$HUNT_LOG"
           scripts/hunt-sampler.sh &
