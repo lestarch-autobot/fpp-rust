@@ -974,7 +974,10 @@ native image, and nothing else: a difference not in this table is a defect.
   | line continuation at the end of the file | | `ArrayIndexOutOfBoundsException` | `invalid token: expected line continuation` |
 
 - **Large models.** No shape of the fifth review grows faster than in the
-  reference, and none takes more memory. The analysis changes its data in
+  reference. Memory: the tables below compare with the JVM jar ("Reference")
+  as the fifth review did; against the native image, the build that fpp-rust
+  replaces, see "Memory against the native image" after them (one shape is
+  above it). The analysis changes its data in
   place (`insert_*` on `&mut self`; the methods that returned a changed copy
   are gone), a topology or interface shares what it imports (`Arc`,
   `ImportNodeIds`), and the choice cycle check is one depth-first search
@@ -1010,12 +1013,53 @@ native image, and nothing else: a difference not in this table is a defect.
   four as its data leaves the processor cache. Its memory grows by four per
   doubling; that of the reference is bounded by the heap limit of the JVM
   (a quarter of the 31 GB of the machine), where it collects more often.
-  **Open:** on valid chains the memory of fpp-rust therefore passes that of
-  the reference at some larger n (between 4000 and 8000 by these figures:
-  about 16 GB against a heap limit near 8 GB, where the reference either
-  fits by collecting or dies with `OutOfMemoryError`; not measured). Removing
-  it means a topology referring to the connections, port numbers and
-  unconnected ports of what it imports instead of holding them, which the
+  That column is the jar, whose heap is large from the start; it is not
+  the build fpp-rust replaces.
+
+  **Memory against the native image** (sixth review, findings 2 and 4;
+  `perf/gen.py` of that review, `fpp-check`, time and peak resident memory;
+  native image of the pinned commit, `scripts/build-reference-native.sh`;
+  the native figures marked R are the review's, the others measured here):
+
+  | Shape | n | fpp-rust at `b36ddd77` | fpp-rust now | Native image |
+  | --- | ---: | --- | --- | --- |
+  | `achain` (import chain, the size of `topo_import_chain`) | 500 | 0.53 s, 81 MB (R) | 0.51 s, 70 MB | 5.27 s, 112 MB (R) |
+  | `achain` | 1000 | 2.53 s, 282 MB (R) | 2.73 s, 237 MB | 32.1 s, 252 MB (R) |
+  | `achain` | 2000 | 11.9 s, 1.06 GB (R) | 12.9 s, 867 MB | 251 s, 812 MB (R) |
+  | `adiamond` (the size of `topo_import_diamond_ok`) | 1000 | 4.92 s, 361 MB (R) | 5.00 s, 212 MB | 29.5 s, 368 MB (R) |
+  | `adiamond` | 2000 | 23.7 s, 1.37 GB (R) | 26.3 s, 770 MB | 327 s, 1.28 GB (R) |
+  | `nest` (topology as instance, two forwarded ports) | 500 | 0.40 s, 108 MB (R) | 0.06 s, 19 MB | 0.76 s, 83 MB (R) |
+  | `nest` | 1000 | 0.89 s, 393 MB | 0.23 s, 36 MB | 1.43 s, 113 MB |
+  | `nest` | 2000 | 3.51 s, 1.52 GB (R) | 0.97 s, 89 MB | 7.52 s, 211 MB |
+  | `nest` | 4000 | 16.3 s, 5.98 GB (R) | 4.27 s, 267 MB | 40.4 s, 585 MB |
+  | `nest` | 8000 | not measured | 19.4 s, 903 MB | 489 s, 2.35 GB |
+  | `nestw` (20 forwarded port pairs) | 200 | 0.63 s, 268 MB (R) | 0.07 s, 38 MB | 1.25 s, 85 MB (R) |
+  | `nestw` | 400 | 1.96 s, 985 MB | 0.16 s, 71 MB | 2.14 s, 106 MB |
+  | `nestw` | 800 | 6.28 s, 3.79 GB (R) | 0.42 s, 139 MB | 8.85 s, 188 MB |
+  | `ifacediamond` (an error in the first level; same output) | 2000 | 4.52 s, 1.86 GB | 0.06 s, 35 MB | 0.32 s, 88 MB |
+
+  What changed for the topology used as an instance: a forwarded port of a
+  topology refers to the port below it (`Arc<PortInstance>`,
+  `Arc<Endpoint>`) instead of holding a copy of the whole chain under it,
+  the instance map is a persistent map that a topology starts from the map
+  of the larger topology it imports (`Topology::add_shared_instances`), and
+  the set of transitive imports is a plain list. `fpp/tests/growth_rate.rs`
+  runs `nest` and `nestw` at two sizes and fails when the peak resident
+  memory is above that of the native image recorded in the test, or when
+  the time grows by more than 6.5 per doubling.
+
+  **Open (the true crossover).** On the valid import chain `achain` the
+  memory of fpp-rust is below the native image up to n = 1000 and above it
+  at n = 2000 (867 MB against 812 MB): it grows by 3.4 to 3.7 per doubling,
+  the native image by 2.3 to 3.2, so the crossover is between 1000 and 2000
+  levels and the gap widens after it (not measured beyond 2000, where the
+  native image takes more than four minutes). `adiamond` is below the
+  native image at both sizes measured, `nest` and `nestw` at every size
+  measured, but `nest` grows by 2.5 to 3.4 per doubling against 1.9 to 4.0,
+  so no bound is claimed beyond n = 8000. The time is quadratic in both
+  tools on all four shapes. What remains quadratic in an import chain is
+  that a topology holds the connections, port numbers and unconnected
+  ports of what it imports; removing it means referring to them, which the
   reference does not do either. The erroring `topo_import_diamond` is fast
   because its first level has an error (`import T0` twice) that ends the
   analysis in both tools: `growth_rate.rs` compares status and standard
@@ -1066,6 +1110,79 @@ native image, and nothing else: a difference not in this table is a defect.
   matched: from a few hundred definitions the reference ends with
   `StackOverflowError` on these chains (the tools succeed), and
   `const_mul_grow` (3^(2^n)) is exponential in both.
+- **Serialized sizes are big integers (sixth review, finding 1).** The
+  reference computes a size as a `BigInt` (`Type.scala`, `SerializedSize`).
+  `Type::serialized_size` did so in an `i128` and reported a size above
+  2^127 - 1 with a message of its own (`serialized size is too large to
+  represent`), which rejected a model the reference accepts. It now returns
+  a `BigInt`; `SerializedSizeError::TooLarge` and the message are gone.
+  Tests generated by the reference at 2^126, 2^127 and 2^128
+  (`r6b_sizeof_{arr,arrsize,enum,id,strsize,struct,dict}_{126,127,128}` in
+  `fpp-check`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-layout` and
+  `fpp-locate-uses`; no `dict` case for `fpp-to-dict`, see below).
+  Not matched: with a deployment topology in the model, `fpp-to-dict` of
+  the reference writes the default value of every type the dictionary
+  uses, element by element, and ends with `OutOfMemoryError: Java heap
+  space` on a type of 2^126 bytes (the resource exhaustion class above);
+  fpp-rust does not end either (stopped after 60 s).
+- **Integers of the analysis against the reference (sixth review).** Every
+  field that the reference declares as `BigInt` is a `BigInt`: component
+  base and maximum identifiers, queue size, stack size, priority and CPU of
+  an instance, opcodes, event, channel, parameter, container, record and
+  packet identifiers and their defaults, priorities of ports, commands,
+  containers and state machine instances, integer values, and now
+  serialized sizes. The fixed-width fields left are those the reference
+  declares as `Int` or `Long`, read through its `getIntValue`, which
+  reports a value outside the 32-bit range (`i128` here holds a value
+  already checked to be in that range): array sizes and port numbers
+  (`PortInstance`, `Connection`, `Topology`, port numbering), the phase of
+  an init specifier, the group of a telemetry packet, the count and
+  interval of an event throttle, the size of a string type
+  (`Type.String.isValidSize`: 0 to 2^31 - 1). One more is ours: the
+  precision of a format field is kept as its digits and narrowed only
+  after the check against the maximum of 100, which the reference makes on
+  a `BigInt`.
+- **Diagnostics without a counterpart in the reference (sixth review).**
+  Listed by comparing the variants of `SemanticError` with the case classes
+  of `Error.scala` and every message literal of `fpp_analysis` with the
+  Scala sources:
+  - *Removed:* `serialized size is too large to represent`.
+  - *Printed by a compiler tool where the reference throws:* the messages
+    of the table "Messages that only fpp-rust prints" above reach only the
+    language server; the compiler tools print the exception line of the
+    reference (`SemanticError::ReferenceException`: `key not found`,
+    `MatchError`, `OutOfMemoryError`, `ArithmeticException`, `internal
+    error: ...`).
+  - *Internal error of fpp-rust:* `analysis left out <what> and reported
+    no error` (`tool::check_semantics`). No input of the six reviews
+    reaches it; it replaces a wrong success.
+  - *Editor notes* (`editor_note`, `span_editor_note`: `actual location is
+    here`, `<channel> is used here`, `<channel> is marked omitted here`,
+    `interface definition is here`, `initial transition defined here`, the
+    notes that explain a failed type conversion): the reference format
+    does not print them.
+  - *Variants named differently:* `TlmPacketSetChannelsNotCovered` and
+    `TlmPacketSetChannelsUsedAndOmitted` print the text of the reference's
+    `InvalidTlmPacketSet`.
+  - The messages of a format string (`'}' expected but ... found`) are
+    those of the Scala parser combinator library, not of the reference's
+    own sources.
+- **First error, pass by pass (sixth review, finding 3).** The reference
+  runs its passes as one chain of `Result`, so the first error ends the
+  analysis. A compiler tool now stops after every pass of
+  `CheckSemantics::check_expanded_tu_list` (the same 26 steps in the same
+  order), and inside the passes that resolve definitions recursively after
+  each interface, component, component instance, state machine and
+  topology. Before, interfaces, components and instances were all resolved
+  before the tool stopped (`ifacediamond` in the table above). The
+  language server sets no stop and collects every diagnostic. Tests
+  generated by the reference: `fpp-check/r6b_first_error_<pass>` (an error
+  of each of eleven passes placed after errors of all later passes) and
+  `fpp-check/r6b_iface_import_diamond_first_error`, which
+  `growth_rate.rs` also runs at n = 8000. Measured once, not kept as a
+  test: an error of each of those passes put before and after each of the
+  nine valid shapes of `perf/gen.py` (198 runs) gives the exit status of
+  the native image (standard error was not compared in that run).
 - **Panic sites of production code** (`scripts/panic-audit.py`; tests,
   `#[cfg(test)]` items and modules excluded):
 

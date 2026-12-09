@@ -108,8 +108,10 @@ impl GeneralPortInstance {
 pub struct TopologyPortInstance {
     /// The specifier defining the topology port
     pub node: Arc<SpecTopPort>,
-    /// The port instance this topology port aliases
-    pub underlying_port: Box<PortInstance>,
+    /// The port instance this topology port aliases. It is shared with the
+    /// topology (or component) that defines it: a chain of topologies that
+    /// forward a port holds one link per level, not a copy of the chain.
+    pub underlying_port: Arc<PortInstance>,
 }
 
 impl TopologyPortInstance {

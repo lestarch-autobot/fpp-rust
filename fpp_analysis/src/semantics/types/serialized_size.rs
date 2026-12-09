@@ -3,7 +3,7 @@
 use super::{AliasType, ArrayType, EnumType, StringSize, StructType, Type};
 use crate::semantics::{SymbolInterface, TypeVisitor};
 use fpp_ast::{FloatKind, IntegerKind};
-use num_traits::ToPrimitive;
+use num_bigint::BigInt;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Debug;
@@ -16,9 +16,6 @@ pub enum SerializedSizeError {
     /// that is not defined, a type that is not finalized, or a type with no
     /// serialized representation at all (`Integer`, an abstract type).
     Unavailable,
-    /// The size does not fit in an `i128`, the representation of a size, so it
-    /// is reported rather than silently wrapped.
-    TooLarge,
 }
 
 /// Computes the serialized size of a type
@@ -31,8 +28,8 @@ pub enum SerializedSizeError {
 ///
 /// The size is a product over the nesting depth of the type, so it grows faster
 /// than any single array size: 128 levels of `array A = [2] B` reach 2^128
-/// bytes. Sizes are `i128` values, so a size that does not fit is reported as
-/// [`SerializedSizeError::TooLarge`] rather than wrapped.
+/// bytes. Sizes are big integers, as in the reference (`BigInt`): no size is
+/// too large.
 ///
 /// A type may use one member type many times (`struct S0 { a: S1, b: S1 }`,
 /// and so on down a chain of n structs): the size of each definition is
@@ -40,7 +37,7 @@ pub enum SerializedSizeError {
 pub(crate) struct SerializedSize {
     /// The sizes of the alias, array and struct types visited, by the
     /// address of the type, which the type being visited keeps alive
-    sizes: RefCell<HashMap<usize, Result<i128, SerializedSizeError>>>,
+    sizes: RefCell<HashMap<usize, Result<BigInt, SerializedSizeError>>>,
 }
 
 impl SerializedSize {
@@ -51,32 +48,25 @@ impl SerializedSize {
         }
     }
 
-    /// `n * size`, or [`SerializedSizeError::TooLarge`]
     /// The size of the definition at `key`, computed by `size` the first time
     fn once(
         &self,
         key: usize,
-        size: impl FnOnce() -> Result<i128, SerializedSizeError>,
-    ) -> Result<i128, SerializedSizeError> {
+        size: impl FnOnce() -> Result<BigInt, SerializedSizeError>,
+    ) -> Result<BigInt, SerializedSizeError> {
         if let Some(size) = self.sizes.borrow().get(&key) {
-            return *size;
+            return size.clone();
         }
         let size = size();
-        self.sizes.borrow_mut().insert(key, size);
+        self.sizes.borrow_mut().insert(key, size.clone());
         size
-    }
-
-    fn scale(n: usize, size: i128) -> Result<i128, SerializedSizeError> {
-        (n as i128)
-            .checked_mul(size)
-            .ok_or(SerializedSizeError::TooLarge)
     }
 }
 
 impl TypeVisitor for SerializedSize {
     type In<'a> = &'a crate::Analysis;
 
-    type Out = Result<i128, SerializedSizeError>;
+    type Out = Result<BigInt, SerializedSizeError>;
 
     fn default(&self, _: &crate::Analysis, _: &Type) -> Self::Out {
         Err(SerializedSizeError::Unavailable)
@@ -91,12 +81,12 @@ impl TypeVisitor for SerializedSize {
     fn array(&self, a: &crate::Analysis, t: &Arc<ArrayType>) -> Self::Out {
         self.once(Arc::as_ptr(t) as usize, || {
             let n = t.anon_array.size.ok_or(SerializedSizeError::Unavailable)?;
-            SerializedSize::scale(n, self.ty(a, &t.anon_array.elt_type)?)
+            Ok(self.ty(a, &t.anon_array.elt_type)? * BigInt::from(n))
         })
     }
 
     fn boolean(&self, _: &crate::Analysis) -> Self::Out {
-        Ok(1)
+        Ok(BigInt::from(1))
     }
 
     fn enumeration(&self, a: &crate::Analysis, t: &Arc<EnumType>) -> Self::Out {
@@ -105,17 +95,17 @@ impl TypeVisitor for SerializedSize {
 
     fn float(&self, _: &crate::Analysis, kind: FloatKind) -> Self::Out {
         match kind {
-            FloatKind::F32 => Ok(4),
-            FloatKind::F64 => Ok(8),
+            FloatKind::F32 => Ok(BigInt::from(4)),
+            FloatKind::F64 => Ok(BigInt::from(8)),
         }
     }
 
     fn primitive_int(&self, _: &crate::Analysis, kind: IntegerKind) -> Self::Out {
         match kind {
-            IntegerKind::I8 | IntegerKind::U8 => Ok(1),
-            IntegerKind::I16 | IntegerKind::U16 => Ok(2),
-            IntegerKind::I32 | IntegerKind::U32 => Ok(4),
-            IntegerKind::I64 | IntegerKind::U64 => Ok(8),
+            IntegerKind::I8 | IntegerKind::U8 => Ok(BigInt::from(1)),
+            IntegerKind::I16 | IntegerKind::U16 => Ok(BigInt::from(2)),
+            IntegerKind::I32 | IntegerKind::U32 => Ok(BigInt::from(4)),
+            IntegerKind::I64 | IntegerKind::U64 => Ok(BigInt::from(8)),
         }
     }
 
@@ -135,7 +125,7 @@ impl TypeVisitor for SerializedSize {
             self.ty(a, store_size_type)?
         };
         let data_size = match size {
-            Some(v) => v,
+            Some(v) => BigInt::from(v),
             None => {
                 let default_string_size_symbol = a
                     .framework_definitions
@@ -144,24 +134,18 @@ impl TypeVisitor for SerializedSize {
                     .ok_or(Unavailable)?;
                 a.get_big_int_value(default_string_size_symbol.node())
                     .ok_or(Unavailable)?
-                    .to_i128()
-                    .ok_or(SerializedSizeError::TooLarge)?
             }
         };
-        length_size
-            .checked_add(data_size)
-            .ok_or(SerializedSizeError::TooLarge)
+        Ok(length_size + data_size)
     }
 
     fn struct_(&self, a: &crate::Analysis, t: &Arc<StructType>) -> Self::Out {
         self.once(Arc::as_ptr(t) as usize, || {
-            let mut size = 0i128;
+            let mut size = BigInt::from(0);
             for (m, t1) in &t.anon_struct.members {
                 let member_size = self.ty(a, t1)?;
                 let n = t.sizes.get(m).copied().unwrap_or(1);
-                size = size
-                    .checked_add(SerializedSize::scale(n as usize, member_size)?)
-                    .ok_or(SerializedSizeError::TooLarge)?;
+                size += member_size * BigInt::from(n);
             }
             Ok(size)
         })

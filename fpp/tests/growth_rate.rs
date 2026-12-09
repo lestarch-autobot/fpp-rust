@@ -136,6 +136,87 @@ fn topo_import_diamond_ok(n: usize) -> String {
     s
 }
 
+/// The definitions every shape of `perf/gen.py` (sixth review) starts with
+const PORT6: &str = "port P\npassive component C { sync input port i: P\n output port o: P }\n";
+
+/// `gen.py nest`: a chain of topologies, each an instance of the next, that
+/// forward two ports
+fn nest(n: usize) -> String {
+    let mut s = String::from(PORT6);
+    s.push_str(
+        "instance c0: C base id 0\ntopology T0 { instance c0\n port pi = c0.i\n port po = c0.o }\n",
+    );
+    for k in 1..n {
+        let j = k - 1;
+        writeln!(
+            s,
+            "topology T{k} {{ instance T{j}\n port pi = T{j}.pi\n port po = T{j}.po }}"
+        )
+        .expect("a string is written");
+    }
+    let j = n - 1;
+    writeln!(
+        s,
+        "instance d: C base id 0x1000\ntopology Top {{ instance T{j}\n instance d\n \
+         connections K {{ d.o -> T{j}.pi\n T{j}.po -> d.i }} }}"
+    )
+    .expect("a string is written");
+    s
+}
+
+/// `gen.py nestw`: the chain of `nest` with 20 forwarded ports in each level
+fn nestw(n: usize) -> String {
+    let mut s = String::from(
+        "port P\npassive component C { sync input port i: [20] P\n output port o: [20] P }\n",
+    );
+    s.push_str("instance c0: C base id 0\ntopology T0 { instance c0\n");
+    for j in 0..20 {
+        writeln!(s, " port pi{j} = c0.i\n port po{j} = c0.o").expect("a string is written");
+    }
+    s.push_str("}\n");
+    for k in 1..n {
+        let p = k - 1;
+        writeln!(s, "topology T{k} {{ instance T{p}").expect("a string is written");
+        for j in 0..20 {
+            writeln!(s, " port pi{j} = T{p}.pi{j}\n port po{j} = T{p}.po{j}")
+                .expect("a string is written");
+        }
+        s.push_str("}\n");
+    }
+    let p = n - 1;
+    writeln!(
+        s,
+        "instance d: C base id 0x1000\ntopology Top {{ instance T{p}\n instance d\n connections K {{"
+    )
+    .expect("a string is written");
+    for j in 0..20 {
+        writeln!(
+            s,
+            " d.o[{j}] -> T{p}.pi{j}[{j}]\n T{p}.po{j}[{j}] -> d.i[{j}]"
+        )
+        .expect("a string is written");
+    }
+    s.push_str("} }\n");
+    s
+}
+
+/// `gen.py ifacediamond`: each interface imports the one before twice, so
+/// the first level has a duplicate port
+fn iface_import_diamond(n: usize) -> String {
+    let mut s = String::from("port P\ninterface N0 { sync input port p0: P }\n");
+    for k in 1..n {
+        let j = k - 1;
+        writeln!(
+            s,
+            "interface L{k} {{ import N{j} }}\ninterface R{k} {{ import N{j} }}\n\
+             interface N{k} {{ import L{k}\n import R{k}\n sync input port p{k}: P }}"
+        )
+        .expect("a string is written");
+    }
+    writeln!(s, "passive component C {{ import N{} }}", n - 1).expect("a string is written");
+    s
+}
+
 /// The time `fpp-check` takes on `model` within `limit_mb` of address space,
 /// the least of three runs, and its exit status
 fn time(dir: &std::path::Path, model: &str, limit_mb: usize) -> (Duration, Option<i32>) {
@@ -284,6 +365,143 @@ fn the_first_error_of_the_diamond_is_that_of_the_reference() {
         assert_eq!(
             String::from_utf8_lossy(&output.stderr).replace(prefix, "[ local path prefix ]"),
             expected,
+            "at {n}"
+        );
+        assert!(output.stdout.is_empty(), "at {n}");
+    }
+}
+
+/// The time `fpp-check` takes on `model`, its peak resident memory in KB and
+/// its exit status. Python reports the memory of the one child it waits for.
+fn time_and_memory(dir: &std::path::Path, model: &str) -> (Duration, usize, Option<i32>) {
+    std::fs::write(dir.join("model.fpp"), model).expect("the model is written");
+    let start = Instant::now();
+    let output = Command::new("python3")
+        .current_dir(dir)
+        .arg("-c")
+        .arg(
+            "import resource, subprocess, sys\n\
+             status = subprocess.run(sys.argv[1:], stderr=subprocess.DEVNULL).returncode\n\
+             print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)\n\
+             sys.exit(status)",
+        )
+        .arg(env!("CARGO_BIN_EXE_fpp-check"))
+        .arg("model.fpp")
+        .output()
+        .expect("python3 runs");
+    let elapsed = start.elapsed();
+    let peak_kb = String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse()
+        .expect("the peak memory is a number");
+    (elapsed, peak_kb, output.status.code())
+}
+
+/// The shapes of the sixth review (`perf/gen.py`): the size, the greatest
+/// ratio of the time at twice the size to the time at the size, and the peak
+/// resident memory of the native image of the reference at the size and at
+/// twice the size, in KB, as measured for `STATUS.md`. `fpp-check` must stay
+/// below both.
+///
+/// The chains are quadratic in the reference as well (each topology holds
+/// the set of the topologies below it); the erroring diamond ends at its
+/// first error.
+type Shape6 = (
+    &'static str,
+    fn(usize) -> String,
+    usize,
+    f64,
+    [usize; 2],
+    i32,
+);
+
+const SHAPES6: [Shape6; 3] = [
+    ("nest", nest, 1000, 6.5, [113_452, 210_824], 0),
+    ("nestw", nestw, 400, 6.5, [106_172, 188_440], 0),
+    (
+        "ifacediamond",
+        iface_import_diamond,
+        2000,
+        4.0,
+        [88_176, 102_464],
+        1,
+    ),
+];
+
+#[test]
+fn the_shapes_of_the_sixth_review_stay_below_the_native_image() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("growth_rate6");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    for (name, generate, n, max_ratio, native_kb, expected) in SHAPES6 {
+        let mut times = [Duration::ZERO; 2];
+        for (i, size) in [n, n * 2].into_iter().enumerate() {
+            let (time, peak_kb, status) = time_and_memory(&dir, &generate(size));
+            assert_eq!(status, Some(expected), "{name} at {size}");
+            eprintln!("{name} at {size}: {time:?}, {peak_kb} KB");
+            assert!(
+                peak_kb < native_kb[i],
+                "{name} at {size}: {peak_kb} KB, the native image of the reference {} KB",
+                native_kb[i]
+            );
+            times[i] = time;
+        }
+        // A run shorter than the start of the processes says nothing
+        let ratio = times[1].as_secs_f64() / times[0].as_secs_f64().max(0.05);
+        assert!(
+            ratio <= max_ratio,
+            "{name}: {:?} at {n}, {:?} at {}: x{ratio:.1} > x{max_ratio}",
+            times[0],
+            times[1],
+            n * 2
+        );
+    }
+}
+
+/// The generators write what `perf/gen.py` of the sixth review writes
+/// (compared with its output at 7 when they were written); this pins one.
+#[test]
+fn the_generators_are_those_of_the_sixth_review() {
+    assert_eq!(
+        nest(2),
+        "port P\npassive component C { sync input port i: P\n output port o: P }\n\
+         instance c0: C base id 0\ntopology T0 { instance c0\n port pi = c0.i\n port po = c0.o }\n\
+         topology T1 { instance T0\n port pi = T0.pi\n port po = T0.po }\n\
+         instance d: C base id 0x1000\ntopology Top { instance T1\n instance d\n \
+         connections K { d.o -> T1.pi\n T1.po -> d.i } }\n"
+    );
+}
+
+/// The duplicate port in the first level of `ifacediamond` ends the analysis
+/// in the reference too: the supplemental test
+/// `fpp-check/r6b_iface_import_diamond_first_error` holds this shape at 2000
+/// and what the reference writes for it. The error is in the first lines, so
+/// `fpp-check` writes the same at 8000.
+#[test]
+fn the_first_error_of_the_interface_diamond_is_that_of_the_reference() {
+    let test = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tests/supplemental/fpp-check/r6b_iface_import_diamond_first_error");
+    let read = |file: &str| std::fs::read_to_string(test.join(file)).expect("the file is read");
+    assert_eq!(iface_import_diamond(2000), read("a.fpp"));
+    let expected_status: i32 = read("expected/status")
+        .trim()
+        .parse()
+        .expect("the status is a number");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("growth_rate_iface_diamond");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    let path = dir.join("a.fpp");
+    let prefix = dir.to_str().expect("the path is UTF-8");
+    for n in [2000, 8000] {
+        std::fs::write(&path, iface_import_diamond(n)).expect("the model is written");
+        let output = Command::new(env!("CARGO_BIN_EXE_fpp-check"))
+            .arg(&path)
+            .output()
+            .expect("fpp-check runs");
+        assert_eq!(output.status.code(), Some(expected_status), "at {n}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr).replace(prefix, "[ local path prefix ]"),
+            read("expected/stderr"),
             "at {n}"
         );
         assert!(output.stdout.is_empty(), "at {n}");

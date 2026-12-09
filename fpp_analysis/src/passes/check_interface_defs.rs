@@ -19,13 +19,17 @@ impl<'ast> CheckInterfaceDefs<'ast> {
     /// Resolve an interface: collect its ports and imports, resolve the
     /// interfaces it directly imports, then merge them in. Results are
     /// memoized in `a.interface_map`.
-    fn def_interface(&self, a: &mut Analysis, symbol: &Symbol) {
+    ///
+    /// A compiler tool stops at the first error, as the reference does: there
+    /// each step is a `Result`, so an interface with an error is never
+    /// resolved, nor is any interface after it.
+    fn def_interface(&self, a: &mut Analysis, symbol: &Symbol) -> ControlFlow<()> {
         // Interface is already in the map: nothing to do
         if a.interface_map.contains_key(symbol) {
-            return;
+            return ControlFlow::Continue(());
         }
         let Symbol::Interface(node) = symbol.clone() else {
-            return;
+            return ControlFlow::Continue(());
         };
 
         // Interface is not in the map: visit it
@@ -37,10 +41,11 @@ impl<'ast> CheckInterfaceDefs<'ast> {
             .take()
             .expect("interface slot is populated during the walk");
         a.interface = saved;
+        a.stop_after_error()?;
 
         // Resolve interfaces directly imported by iface, updating a
         for (import_symbol, _) in iface.imports_in_map_order() {
-            self.def_interface(a, &import_symbol);
+            self.def_interface(a, &import_symbol)?;
         }
 
         // Use the updated analysis to resolve iface
@@ -49,6 +54,7 @@ impl<'ast> CheckInterfaceDefs<'ast> {
         }
 
         a.interface_map.insert(symbol.clone(), iface);
+        a.stop_after_error()
     }
 
     /// Adds a port instance to the interface under construction
@@ -105,8 +111,7 @@ impl<'ast> Visitor<'ast> for CheckInterfaceDefs<'ast> {
         let Some(symbol) = a.get_symbol(node) else {
             return ControlFlow::Continue(());
         };
-        self.def_interface(a, &symbol);
-        ControlFlow::Continue(())
+        self.def_interface(a, &symbol)
     }
 
     fn visit_spec_general_port_instance(

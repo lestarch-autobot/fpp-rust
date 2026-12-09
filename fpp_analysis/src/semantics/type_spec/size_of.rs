@@ -103,7 +103,7 @@ fn size_of_primitives() {
         ] {
             assert_eq!(
                 SerializedSize::new().ty(&a, &ty),
-                Ok(expected),
+                Ok(num_bigint::BigInt::from(expected)),
                 "size of {ty}"
             );
         }
@@ -119,12 +119,18 @@ fn size_of_alias_types() {
             a,
             ..
         } = size_of();
-        assert_eq!(SerializedSize::new().ty(&a, &string_alias), Ok(102));
+        assert_eq!(
+            SerializedSize::new().ty(&a, &string_alias),
+            Ok(num_bigint::BigInt::from(102))
+        );
         assert_eq!(
             SerializedSize::new().ty(&a, &alias_type("StringDefaultAlias", string(None), 105)),
-            Ok(258)
+            Ok(num_bigint::BigInt::from(258))
         );
-        assert_eq!(SerializedSize::new().ty(&a, &enum_alias), Ok(2));
+        assert_eq!(
+            SerializedSize::new().ty(&a, &enum_alias),
+            Ok(num_bigint::BigInt::from(2))
+        );
     });
 }
 
@@ -134,8 +140,14 @@ fn size_of_arrays() {
         let SizeOf {
             array1, array2, a, ..
         } = size_of();
-        assert_eq!(SerializedSize::new().ty(&a, &array1), Ok(24));
-        assert_eq!(SerializedSize::new().ty(&a, &array2), Ok(48));
+        assert_eq!(
+            SerializedSize::new().ty(&a, &array1),
+            Ok(num_bigint::BigInt::from(24))
+        );
+        assert_eq!(
+            SerializedSize::new().ty(&a, &array2),
+            Ok(num_bigint::BigInt::from(48))
+        );
     });
 }
 
@@ -143,7 +155,10 @@ fn size_of_arrays() {
 fn size_of_enums() {
     with_test_ctx(|| {
         let SizeOf { enum1, a, .. } = size_of();
-        assert_eq!(SerializedSize::new().ty(&a, &enum1), Ok(2));
+        assert_eq!(
+            SerializedSize::new().ty(&a, &enum1),
+            Ok(num_bigint::BigInt::from(2))
+        );
     });
 }
 
@@ -180,8 +195,14 @@ fn size_of_structs() {
             111,
             &[("m3", 2)],
         );
-        assert_eq!(SerializedSize::new().ty(&a, &struct1), Ok(94));
-        assert_eq!(SerializedSize::new().ty(&a, &struct2), Ok(338));
+        assert_eq!(
+            SerializedSize::new().ty(&a, &struct1),
+            Ok(num_bigint::BigInt::from(94))
+        );
+        assert_eq!(
+            SerializedSize::new().ty(&a, &struct2),
+            Ok(num_bigint::BigInt::from(338))
+        );
     });
 }
 

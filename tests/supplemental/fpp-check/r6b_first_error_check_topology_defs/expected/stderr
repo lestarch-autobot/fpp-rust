@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:5.2
+ instance ei }
+ ^
+error: duplicate instance ei
+previous occurrence is here:
+[ local path prefix ]/a.fpp:4.16
+topology E10 { instance ei
+               ^

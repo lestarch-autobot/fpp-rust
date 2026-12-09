@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/a.fpp:128.12
+array B = [sizeof(A126)] U8
+           ^
+error: invalid integer value 170141183460469231731687303715884105728
+value out of range

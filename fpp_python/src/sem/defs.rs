@@ -345,7 +345,7 @@ fpp_python_macros::fpp_sem_bindings! {
             is_promotable_to_array -> bool,
             is_promotable_to_struct -> bool,
             primitive_serialized_size -> opt(i128),
-            serialized_size(a: analysis) throws(SerializedSizeError) -> i128,
+            serialized_size(a: analysis) throws(SerializedSizeError) -> bigint,
             assoc underlying_type -> union(Type),
         }
     }
@@ -655,7 +655,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity Connection native fpp_analysis::semantics::Connection repr display {
+    entity Connection native fpp_analysis::semantics::Connection identity raw_handle repr display {
         fields {
             from: entity(Endpoint),
             to: entity(Endpoint),
@@ -712,7 +712,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity Endpoint native fpp_analysis::semantics::Endpoint repr display {
+    entity Endpoint native fpp_analysis::semantics::Endpoint identity raw_handle repr display {
         fields {
             loc: span,
             port: entity(PortInstanceIdentifier),
@@ -869,7 +869,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity QualifiedName native fpp_analysis::semantics::QualifiedName repr display {
+    entity QualifiedName native fpp_analysis::semantics::QualifiedName identity raw_handle repr display {
         methods {
             base -> ref str,
             qualifier -> ref list(str),
@@ -1021,7 +1021,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity TlmChannelEntry native fpp_analysis::semantics::TlmChannelEntry repr name(get_qualified_name) {
+    entity TlmChannelEntry native fpp_analysis::semantics::TlmChannelEntry identity raw_handle repr name(get_qualified_name) {
         fields {
             instance: rewrap(InterfaceInstance::Component),
             tlm_channel: entity(TlmChannel),
@@ -1136,7 +1136,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity TransitionGraphNode native fpp_analysis::semantics::transition_graph::Node {
+    entity TransitionGraphNode native fpp_analysis::semantics::transition_graph::Node identity raw_handle {
         fields {
             soc: union(StateOrChoice),
         }

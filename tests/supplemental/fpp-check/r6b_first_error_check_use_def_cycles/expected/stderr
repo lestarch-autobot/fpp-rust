@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:15.1
+constant e1 = e1
+^
+error: encountered a use-def cycle:
+  use e1 at [ local path prefix ]/a.fpp:15.15 refers to definition e1 at [ local path prefix ]/a.fpp:15.1

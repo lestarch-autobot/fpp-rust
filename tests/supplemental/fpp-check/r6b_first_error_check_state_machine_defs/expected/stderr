@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:6.1
+state machine E9 { }
+^
+error: state machine must have initial transition

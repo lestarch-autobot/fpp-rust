@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:10.2
+ sync input port p: EP }
+ ^
+error: duplicate port instance p
+previous instance is here:
+[ local path prefix ]/a.fpp:9.16
+interface E6 { sync input port p: EP
+               ^
