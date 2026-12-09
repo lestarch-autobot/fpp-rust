@@ -31,6 +31,8 @@ jvm_stack_traces=$root/conformance/jvm-stack-traces.txt
 test $# -gt 0 || set -- fpp-to-dict fpp-to-layout
 
 reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
+# The reference is the pinned release of the JDK only
+"$root/scripts/check-reference-jdk.sh" || exit 1
 rust_bin=${FPP_RUST_BIN:-$root/target/release}
 
 # compare_in_root <tool> <test directory> <arguments> <stdin> <option>

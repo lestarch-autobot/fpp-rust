@@ -11,8 +11,9 @@ cargo build --release -p fpp     # the compiler tools, in target/release
 ```
 
 Rust stable (edition 2024) is the only requirement for building. (On macOS,
-`fpp_lsp_server` also needs libclang, from the Xcode command line tools.) Python 3 runs
-the conformance harness. A Java runtime is needed only to run the
+`fpp_lsp_server` also needs libclang, from the Xcode command line tools.) Python 3.12 or later
+runs the conformance harness, the scripts and the generators (they nest
+quotes in f-strings, which older releases reject). A Java runtime is needed only to run the
 reference tools: JDK 25.0.5.1 exactly (see "Differential testing"). The `fpp-to-dict` reference tests need the Python package
 `jsonschema` (`python3 -m pip install jsonschema`) to be counted.
 
@@ -188,6 +189,7 @@ scripts/test-differential.sh     # differential.sh itself: paths with spaces, pa
 scripts/test-differential-corpus.sh   # differential-corpus.py itself: only the frames of the reference are ignored
 scripts/differential-supplemental.sh   # supplemental tests of fpp-to-dict and fpp-to-layout, live
 scripts/differential-generated.sh      # fpp-to-dict and fpp-to-layout on seeded generated models
+scripts/differential-dict-layout-locales.py   # fpp-to-dict and fpp-to-layout in locales that are not UTF-8
 scripts/differential-xml-buffers.py    # fpp-from-xml on generated documents around the buffer bounds of Xerces
 scripts/differential-xml-charsets.py   # fpp-from-xml on generated documents in the multi-byte charsets of Java
 scripts/differential-xml-charset-names.py   # fpp-from-xml on every charset name and alias that the Java runtime lists
@@ -220,9 +222,13 @@ The reference toolchain is pinned exactly, the JDK included: messages of the
 Java runtime are part of the output of the reference tools and change
 between patch releases (STATUS.md, "Huge arrays"). `FPP_REFERENCE_JDK` in
 `scripts/reference.sh` is the release (25.0.5.1). `fetch-reference.sh`,
-`build-reference.sh` and `supplemental.py --update` fail on any other
+`build-reference.sh`, `supplemental.py --update` and every script that
+compares with the reference fail on any other
 (`scripts/check-reference-jdk.sh`; `FPP_REF_JAVA_UNPINNED=1` turns that into
-a warning, for which no expected output may be committed), the workflows
+a warning, for which no expected output may be committed). The launchers in
+`target/reference/bin` check it themselves, so a script that only calls them
+is covered: they refuse to start another release, and keep the answer for a
+runtime that passed in `target/reference/jdk-checked`. The workflows
 install Temurin of that release, and the native image is built with GraalVM
 Community of that release (`scripts/fetch-reference-graalvm.sh`, by
 checksum). To move the pin, change `scripts/reference.sh` and the
@@ -252,8 +258,9 @@ that prints the same).
 [scripts/README.md](scripts/README.md) is the index of the scripts. CI runs
 `actionlint` on every workflow file: a workflow that GitHub cannot parse
 never runs and reports nothing. It also runs `shellcheck` (warnings and
-errors) and `pyflakes` on the scripts in the workflows, and `python3 -m
-pyflakes scripts` on the Python scripts. `actionlint` leaves out the checks
+errors) and `pyflakes` on the scripts in the workflows, and `pyflakes` on every Python file of the repository
+(`git ls-files '*.py'`, but for `fpp_python/python/fpp/__init__.py`, a star
+import of the native module). `actionlint` leaves out the checks
 of a tool that is not installed, without a word, so
 `scripts/test-workflow-lint.sh` requires both tools and requires the lint to
 reject the planted workflows of `tests/workflow-lint`. Check a new workflow

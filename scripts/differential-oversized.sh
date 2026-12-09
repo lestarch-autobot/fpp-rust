@@ -32,6 +32,9 @@ rust_bin=${FPP_RUST_BIN:-$root/target/release}
 FPP_REF_JAVA_OPTIONS=${FPP_REF_JAVA_OPTIONS:--Xmx26g}
 export FPP_REF_JAVA_OPTIONS
 native=${1:-}
+# The reference is the pinned release of the JDK only (the native image has
+# its own, see scripts/build-reference-native.sh)
+test -n "$native" || "$root/scripts/check-reference-jdk.sh" || exit 1
 base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-oversized.XXXXXX")
 trap 'rm -rf "$base"' EXIT
 failed=0

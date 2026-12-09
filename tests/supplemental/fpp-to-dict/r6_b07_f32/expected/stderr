@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:24.22
+  param R: S default { a = 1e39, b = 1, c = [1,2,3], d = 0, e = 0 }
+                     ^
+error: cannot convert { e: Integer, a: F64, b: Integer, c: [3] Integer, d: Integer } to struct S

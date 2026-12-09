@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:21.23
+topology B { import A instance c2 }
+                      ^
+error: } expected

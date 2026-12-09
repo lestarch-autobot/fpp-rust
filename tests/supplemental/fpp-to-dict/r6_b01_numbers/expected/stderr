@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:40.21
+dictionary constant I8 = 1 - 2 * 3
+                    ^
+error: identifier expected

@@ -16,6 +16,7 @@ elif test -n "$JAVA_HOME"; then java=$JAVA_HOME/bin/java
 else java=java
 fi
 unset JDK_JAVA_OPTIONS
+scripts/check-reference-jdk.sh "$java"
 out=target/native-encodings
 cases=scripts/jdk-probe/native-cases.py
 deltas=fpp_xml_fpp_writer/src/xml/native_deltas.txt
