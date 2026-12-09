@@ -1132,23 +1132,59 @@ is not a test:
     directory that `fpp-to-layout` deletes) the name has `?`.
   `scripts/differential-locales.py` (part `locales` of the Differential
   check) makes locales of ISO-8859-1 and EUC-JP with `localedef` and
-  compares every tool with the reference on 29 command lines in them and
-  in `C`: 87 cases, no difference. 5 supplemental tests run with
+  compares every tool with the reference on 30 command lines in them,
+  in German and in `C`: 240 cases in 8 environments, no difference but the
+  declared one of the messages. 5 supplemental tests run with
   `LC_ALL=C` (`rv4_cli_non_ascii_name_c_locale` and `c_locale_*`). The
   locale is asked for (`locale charmap`; where that utility may not read
   a locale of `LOCPATH` that the runtime finds, as on Ubuntu 26.04, whose
   AppArmor profile `/etc/apparmor.d/locale` confines it to the locales of
   the system, the file `LC_CTYPE` of the locale is read) only when an
   argument or the output has a byte above 0x7F. The conformance scripts run the tools in a
-  locale of UTF-8 unless a test sets another. Not reproduced:
-  - a locale whose codeset the runtime does not know: both use UTF-8, by
-    the table `fpp/src/native_codesets.txt`, which records the runtime on
-    Linux with the GNU C library for the codesets that `localedef` makes;
-    a codeset outside the table is not verified;
-  - macOS, where the runtime decodes arguments as UTF-8 in every locale
-    (not verified here): fpp-rust does as on Linux.
+  locale of UTF-8 unless a test sets another. The utility is run by its
+  path, `/usr/bin/locale`, never from `PATH` (no audited crate asks the C
+  library without `unsafe`); as the runtime sets all categories at once,
+  the character set is US-ASCII when the utility warns that it cannot set
+  one, and also when it cannot be run and the directories of locales
+  (`LOCPATH`, `/usr/lib/locale`) do not hold every category. The part has
+  environments for these: one category not installed, a locale not
+  installed, another `locale` first on `PATH`. Not reproduced:
+  - a locale whose codeset the runtime does not know (outside the table
+    `fpp/src/native_codesets.txt`, which records the runtime on Linux with
+    the GNU C library for the codesets that `localedef` makes). For
+    KOI8-T, GEORGIAN-PS, TCVN and ARMSCII-8 the reference prints `WARNING:
+    The encoding of the underlying platform's file system is not
+    supported` on every run and goes on; for IBM1047 it does not start
+    (`Error occurred during initialization of VM`). fpp-rust writes UTF-8
+    and no warning (sixth review: every case differs in these locales);
+  - a locale that is only in the archive of the C library
+    (`/usr/lib/locale/locale-archive`) on a system without
+    `/usr/bin/locale`: the archive is not read, so the character set is
+    US-ASCII;
+  - the messages of the XML parser in other languages ("Messages of the XML
+    parser" below);
+  - macOS: the job `Locales (macos)` of CI compares the tools with the
+    reference in the locales that macOS ships (`C`, none, `en_US.UTF-8`,
+    `en_US.ISO8859-1`; `scripts/differential-locales.py --system`). Its
+    first run showed that the runtime differs there, and the tools follow
+    it: arguments and file names are UTF-8 in every locale (no
+    `InvalidPathException`), only the standard streams have the character
+    set of the locale, and they are UTF-8 where no variable names a
+    locale. Not measured: other locales of macOS. Of the names of its C
+    library that differ from those of the GNU C library only `ISO8859-N`
+    is known; in a locale of another such name the tools write UTF-8.
+    Four supplemental tests pass arguments that are not ASCII in the
+    locale `C` (`c_locale_names_not_ascii`, `c_locale_option_not_ascii`,
+    `rv4_cli_non_ascii_name_c_locale` of `fpp-from-xml`, and
+    `r6_l38_uni_d_c_locale` of `fpp-to-layout`). Their expected
+    output is that of the reference on Linux and does not hold on macOS,
+    so their file `platforms` names Linux only and the Conformance check
+    of macOS does not run them (it counts them apart). No expected output
+    of macOS is shipped: the job `Locales (macos)` runs the reference on
+    the inputs of these tests there and compares
+    (`conformance/platform-differentials.txt`).
 - The reference crashes with a JVM stack trace (422 tests, listed in
-  `conformance/jvm-stack-traces.txt`, which holds 640 tests of all tools
+  `conformance/jvm-stack-traces.txt`, which holds 650 tests of all tools
   and 4 comment lines). By decision of the program the frames
   are not reproduced. The rule, which the harness checks for each of them
   (`matches_jvm_trace` in `scripts/supplemental.py`; a listed test that stops
@@ -1174,11 +1210,34 @@ is not a test:
     `java.util.NoSuchElementException: head of empty list` (`rev_imp_02`,
     `rev_imp_03`).
 - Not a test: on a component with about 4,100 or more telemetry channels
+  or commands (220 kB), and on a topology with about 2,000 or more
+  instances (119 kB),
   the reference overflows the JVM stack (`java.lang.StackOverflowError`,
-  status 1, no output); fpp-rust translates the file. The limit depends on
+  status 1, no output), as its native image does; fpp-rust translates the
+  file. Enumeration constants, structure members, port arguments,
+  connections and ignored channels do not overflow up to 400,000 (sixth
+  review). The limit depends on
   the stack size of the JVM and the frames printed differ from run to run,
   so the input of the third review (`min_stackoverflow_4500_channels`) has
   no reproducible expected output and is not shipped.
+
+Messages of the XML parser (declared deviation, open for a decision of the
+program). The Java runtime has the messages of its XML parser in ten
+languages besides English and chooses by the locale (`LC_ALL`,
+`LC_MESSAGES`, `LANG`): in `de_DE.UTF-8` a document that is not well-formed
+is reported as `Content ist nicht zulässig in Prolog.`, and numbers in
+messages are formatted for the locale. fpp-rust has the English messages
+only. The translations are not in Apache Xerces-J (its source branches and
+the releases 2.11.0, 2.12.0 and 2.12.2 have English only), so they are an
+addition of the JDK, whose licence for them was not examined; nothing of
+them is copied or transcribed here, from source or from output. In a
+locale of German, French, Italian, Spanish, Swedish, Portuguese (Brazil),
+Japanese, Korean or Chinese (simplified, traditional), the standard error
+of `fpp-from-xml` for a document that is not well-formed therefore differs
+from the reference in the text of the message; the position, the exit
+status and the output are the same. `scripts/differential-locales.py` has
+such a document and a German locale, and requires of those cases that the
+message differs and nothing else does.
 
 Charsets. The reference reads every charset of its JVM. The reader has
 UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, the 104 single-byte
@@ -1226,10 +1285,9 @@ generated.
 CI (job Differential) runs the buffer and charset differentials at seed 1
 and at a seed of the run (printed with the result), the charset-name sweep,
 the generators of the fifth review (`scripts/differential-xml-generated.py`,
-652 documents for each seed), and `scripts/bench-from-xml.py --max-ratio
-0.75`: on the 50 MB document fpp-rust may need at most 0.75 of the time and
-of the peak memory of the reference on the JVM (measured: about 0.6 and
-0.55). Before them `scripts/test-differential-xml.sh` shows that each of
+1,004 documents for each seed, 300 of them of the generator of attribute
+values of the sixth review), and `scripts/bench-from-xml.py --gate`, whose
+limits are under "Large input" below. Before them `scripts/test-differential-xml.sh` shows that each of
 these scripts fails on a defective tool.
 
 Matched behavior of the reference that looks wrong:
@@ -1262,8 +1320,15 @@ because positions and some messages of the reference follow from them:
   the exception text has no column at all), until the next load.
 - A name that reaches the end of the buffer is checked against the limit on
   names with the length that the buffer holds.
-- In XML 1.1, tabs in attribute values become spaces only after the first
-  literal of the document that starts with a line end.
+- In XML 1.1, a line end in an attribute value is a space, and a tab in a
+  value stays a tab until a run of a value of the document has started with
+  a line end; in every value after that, tabs are spaces. Line ends
+  outside the values (between the elements, inside the tags) do not count.
+  The sixth review found that we counted those too: its 38 minimal
+  documents and 34 generated ones are the tests `rv6_x11_*`, and
+  `scripts/xml-generators/attributes.py` (tabs, LF, CR, CRLF, NEL and
+  U+2028 in values, raw, as character references and next to entity
+  references, also across the bounds of the buffer) runs in CI.
 
 `scripts/differential-xml-buffers.py` generates documents with such content
 around the buffer bounds and compares the tools (8,000 documents of 8
@@ -1293,7 +1358,7 @@ Inputs of the fifth review: its three generators are in
 `scripts/xml-generators` (syntax, semantics and character sets; seeded), and
 `scripts/differential-xml-generated.py` runs them against the reference in
 CI at seed 1 and at a seed of the run. Of the 9,000 and more documents that
-the reviewer generated, 1,165 are shipped as tests (`rv5_*`), chosen so that
+the reviewer generated, 1,183 are shipped as tests (`rv5_*`), chosen so that
 each distinct outcome of the reference (status, and the message with
 numbers and names removed) is kept, with up to two of each; the 19 cases of
 UCS-4 in unusual byte orders are `ucs4_*`. The rest repeat those outcomes
@@ -1303,23 +1368,34 @@ Review inputs of the third review not shipped as tests: the 7,022 `sem*`
 and `sv_*` documents (random mutations, 90 MB), on which the reviewer found
 no difference outside the stack traces.
 
-Large input (`scripts/bench-from-xml.py --native DIR`): an enumeration of
-700,000 constants (54 MB), best of 5 runs on one machine, time and peak
-resident memory:
+Large input (`scripts/bench-from-xml.py`): three documents of 700,000
+items, best of 3 runs on one machine, time and peak resident memory against
+the reference on the JVM (JDK 25.0.5.1):
 
-| Tool | Time | Peak memory |
-| --- | --- | --- |
-| fpp-rust | 3.6 s | 918 MB |
-| reference on the JVM (JDK 25.0.4.1) | 6.1 s | 1684 MB |
-| reference as a native image (`55fe3cc`, GraalVM CE 25.0.5.1, `scripts/build-reference-native.sh`) | 11.7 s | 821 MB |
+| Document | fpp-rust | Reference (JVM) | Time | Memory | Gate of CI (time, memory) |
+| --- | --- | --- | --- | --- | --- |
+| a valid enumeration (54 MB) | 3.8 s, 903 MB | 6.5 s, 1787 MB | 0.59 | 0.51 | 0.75, 0.75 |
+| one constant after comments, processing instructions and CDATA sections (38 MB) | 0.8 s, 275 MB | 2.6 s, 652 MB | 0.31 | 0.42 | 0.75, 0.75 |
+| constants, then an end tag that does not match (33 MB) | 1.3 s, 538 MB | 1.8 s, 387 MB | 0.70 | 1.39 | 0.9, 1.6 |
 
-fpp-rust needs 0.59 of the time and 0.55 of the peak memory of the JVM, and
-0.31 of the time but 1.12 of the peak memory of the native image: the
-document is still held as a tree, then as FPP syntax, then as lines, about
-1.3 kB per constant. That it holds more than the native image at the peak
-is open. Before the reader read in blocks and the syntax tree shared one
-location fpp-rust took 10.8 s and 1.8 GB. The largest file of the
-reference suite takes 7 ms, against 0.4 s for the reference.
+So fpp-rust is faster than the JVM on each, and needs less memory where
+the document is translated; **on a document that is rejected at its end it
+needs more memory than the JVM** (1.39 here; the sixth review measured 1.35,
+and 1.12 on an error of the entity limit), about 770 bytes for each
+element of the tree. The gate of the third row only keeps that from
+growing. The valid document is still held as a tree, then as FPP syntax,
+then as lines, about 1.3 kB per constant. Since the sixth review an
+element is boxed in its node, which halved the memory of the document of
+comments (531 MB before).
+
+Against the native image of the reference (`55fe3cc`, GraalVM CE 25.0.5.1,
+`scripts/build-reference-native.sh`; `--native DIR`), measured on the valid
+enumeration at the fifth review: 0.31 of the time, 1.12 of the peak memory
+(918 MB against 821 MB). The sixth review measured 1.0 to 2.1 of the
+memory of the native image over seven shapes of document. There is no gate
+against the native image. Before the reader read in blocks and the syntax
+tree shared one location fpp-rust took 10.8 s and 1.8 GB. The largest file
+of the reference suite takes 7 ms, against 0.4 s for the reference.
 
 ### Components (unit C2)
 

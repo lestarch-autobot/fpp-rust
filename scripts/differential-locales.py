@@ -4,18 +4,35 @@ UTF-8: the Java runtime of the reference decodes the arguments of the
 process, encodes and decodes file names, and encodes the standard streams in
 the character set of the locale (fpp/src/native_encoding.rs).
 
-usage: scripts/differential-locales.py [--self-test]
+usage: scripts/differential-locales.py [--self-test | --system]
 
 The locales are made here with `localedef` of the C library (into
-target/locales, used through LOCPATH): ISO-8859-1, EUC-JP, and `C`, which
-every system has. Each case of scripts/locale-cases runs in every locale, in
-a directory that also has files whose names are not ASCII, in UTF-8 and in
-ISO-8859-1. The exit status, the standard output, the standard error (of a
-JVM stack trace, the first line) and the files written must be identical.
+target/locales, used through LOCPATH): ISO-8859-1, EUC-JP, German in UTF-8,
+and `C`, which every system has. Each case of scripts/locale-cases runs in
+every environment of ENVIRONMENTS, in a directory that also has files whose
+names are not ASCII, in UTF-8 and in ISO-8859-1. The exit status, the
+standard output, the standard error (of a JVM stack trace, the first line)
+and the files written must be identical.
+
+One deviation is declared (STATUS.md, "Messages of the XML parser"): the
+Java runtime has the messages of its XML parser in ten languages, we have
+them in English. A case of DECLARED must differ in the text of that message
+and in nothing else; if it agrees or differs in more, the run fails.
 
 `--self-test` shows that the comparison fails where it should: our tool in a
 UTF-8 locale against the reference in ISO-8859-1 (what a tool that ignores
 the locale does) must be reported as different.
+
+`--system` is the reduced form for a system without `localedef` of the GNU
+C library (macOS): the same cases in the environments of SYSTEM, whose
+locales the system ships, with no LOCPATH.
+
+Both forms then run the supplemental tests of
+conformance/platform-differentials.txt: tests whose expected output, which
+the reference generated on Linux, does not hold on another platform. Here
+the reference runs on their inputs on this platform, and the result must be
+identical (of a JVM stack trace, all but the frames). That is the check of
+such a test where the Conformance check does not run it.
 
 Needs the reference tools (scripts/fetch-reference.sh), a release build, and
 `localedef` with the character maps of the C library (the package `locales`
@@ -28,6 +45,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import ratchet
 import supplemental
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,7 +56,39 @@ LOCALES = ROOT / "target" / "locales"
 WORK = ROOT / "target" / "differential-locales"
 
 # name of the locale, character map, source of the locale
-MADE = [("en_US.ISO-8859-1", "ISO-8859-1", "en_US"), ("en_US.eucJP", "EUC-JP", "en_US")]
+MADE = [("en_US.ISO-8859-1", "ISO-8859-1", "en_US"), ("en_US.eucJP", "EUC-JP", "en_US"),
+        ("de_DE.UTF-8", "UTF-8", "de_DE")]
+
+# a directory to put first on PATH, with a program `locale` that is not the
+# one of the C library: the tools must not ask it
+FAKE_PATH = ROOT / "target" / "differential-locales" / "path"
+
+# name, variables of the environment
+ENVIRONMENTS = [
+    ("en_US.ISO-8859-1", {"LC_ALL": "en_US.ISO-8859-1"}),
+    ("en_US.eucJP", {"LC_ALL": "en_US.eucJP"}),
+    ("C", {"LC_ALL": "C"}),
+    ("de_DE.UTF-8", {"LC_ALL": "de_DE.UTF-8"}),
+    ("messages-de", {"LANG": "en_US.ISO-8859-1", "LC_MESSAGES": "de_DE.UTF-8"}),
+    # one category names a locale that is not installed: the runtime sets none
+    ("one-category-missing", {"LANG": "en_US.ISO-8859-1", "LC_TIME": "xx_YY"}),
+    ("not-installed", {"LC_ALL": "xx_YY.UTF-8"}),
+    ("other-locale-on-path", {"LC_ALL": "en_US.ISO-8859-1", "PATH": "fake"}),
+]
+
+# the environments of `--system`: locales that macOS ships, and none
+SYSTEM = [
+    ("C", {"LC_ALL": "C"}),
+    ("unset", {}),
+    ("en_US.UTF-8", {"LC_ALL": "en_US.UTF-8"}),
+    ("en_US.ISO8859-1", {"LC_ALL": "en_US.ISO8859-1"}),
+]
+
+# environment, tool, arguments of the cases of the declared deviation: a
+# document that is not well-formed, and a directory, which is read as one
+MALFORMED = ("fpp-from-xml", ["bad.xml"])
+DIRECTORY = ("fpp-from-xml", ["."])
+DECLARED = [(name, *case) for name in ("de_DE.UTF-8", "messages-de") for case in (MALFORMED, DIRECTORY)]
 
 E_ACUTE = "\u00e9"
 LATIN1_NAME = b"caf\xe9"
@@ -47,10 +97,11 @@ UTF8_NAME = "caf\u00e9".encode()
 # tool, arguments: bytes are passed as they are, text as UTF-8
 CASES = [
     ("fpp-from-xml", ["e.xml"]),
+    MALFORMED,
     ("fpp-from-xml", [LATIN1_NAME + b".xml"]),
     ("fpp-from-xml", [UTF8_NAME + b".xml"]),
     ("fpp-from-xml", ["e.xml", LATIN1_NAME + b".xml"]),
-    ("fpp-from-xml", ["."]),
+    DIRECTORY,
     ("fpp-from-xml", ["none" + E_ACUTE + ".xml"]),
     ("fpp-check", [LATIN1_NAME + b".fpp"]),
     ("fpp-check", [UTF8_NAME + b".fpp"]),
@@ -75,6 +126,13 @@ CASES = [
     ("fpp-to-dict", ["-d", "made", "dict.fpp"]),
     ("fpp-to-layout", ["-d", "d" + E_ACUTE, "layout.fpp"]),
     ("fpp-to-layout", ["-d", "made", "layout.fpp"]),
+    # a model whose name is not ASCII, and one that does not exist
+    ("fpp-to-cpp", [UTF8_NAME + b".fpp"]),
+    ("fpp-to-cpp", ["none" + E_ACUTE + ".fpp"]),
+    ("fpp-to-dict", [UTF8_NAME + b".fpp"]),
+    ("fpp-to-dict", ["none" + E_ACUTE + ".fpp"]),
+    ("fpp-to-layout", [UTF8_NAME + b".fpp"]),
+    ("fpp-to-layout", ["none" + E_ACUTE + ".fpp"]),
 ]
 
 
@@ -91,13 +149,30 @@ def make_locales():
                      "(install the character maps of the C library: the package `locales`)")
 
 
-def report_locales(locales):
-    """What the C library says of each locale: explains a difference that is
-    one of the machine, not of the tools."""
-    for locale in locales:
-        environment = dict(os.environ, LC_ALL=locale, LOCPATH=str(LOCALES))
-        result = subprocess.run(["locale", "charmap"], env=environment, capture_output=True, check=False)
-        print(f"locale {locale}: {shutil.which('locale')} charmap {result.stdout.strip()!r}, warnings {result.stderr!r}")
+def environment_of(variables):
+    """The environment of a run: no locale variable but those of `variables`."""
+    environment = {name: value for name, value in os.environ.items()
+                   if name != "LANG" and name != "LANGUAGE" and not name.startswith("LC_")}
+    environment.pop("JDK_JAVA_OPTIONS", None)
+    environment.update(variables)
+    if LOCALES.is_dir():
+        environment["LOCPATH"] = str(LOCALES)
+    if variables.get("PATH") == "fake":
+        FAKE_PATH.mkdir(parents=True, exist_ok=True)
+        fake = FAKE_PATH / "locale"
+        fake.write_text("#!/bin/sh\necho UTF-8\n")
+        fake.chmod(0o755)
+        environment["PATH"] = f"{FAKE_PATH}{os.pathsep}{os.environ['PATH']}"
+    return environment
+
+
+def report_locales(environments):
+    """What the C library says in each environment: explains a difference
+    that is one of the machine, not of the tools."""
+    for name, variables in environments:
+        result = subprocess.run(["/usr/bin/locale", "charmap"], env=environment_of(variables),
+                                capture_output=True, check=False)
+        print(f"{name}: locale charmap {result.stdout.strip()!r}, warnings {result.stderr!r}")
 
 
 def fill(directory):
@@ -108,9 +183,14 @@ def fill(directory):
     xml = b'<enum name="E"><item name="a" value="1"/></enum>\n'
     for stem in (LATIN1_NAME, UTF8_NAME):
         base = os.path.join(os.fsencode(directory), stem)
-        Path(os.fsdecode(base + b".xml")).write_bytes(xml)
-        Path(os.fsdecode(base + b".fpp")).write_bytes(b"constant c = 2\n")
-        Path(os.fsdecode(base + b".fppi")).write_bytes(b"constant q = 1\n")
+        try:
+            Path(os.fsdecode(base + b".xml")).write_bytes(xml)
+            Path(os.fsdecode(base + b".fpp")).write_bytes(b"constant c = 2\n")
+            Path(os.fsdecode(base + b".fppi")).write_bytes(b"constant q = 1\n")
+        except OSError:
+            # a file system that has only names of UTF-8 (macOS): the
+            # cases then name a file that does not exist
+            pass
 
 
 def tree(directory):
@@ -125,14 +205,13 @@ def tree(directory):
     return found
 
 
-def run(tools, tool, arguments, locale):
+def run(tools, tool, arguments, variables):
     """Status, output, error (a JVM trace as its first line) and files written."""
     directory = WORK / "run"
     if directory.exists():
         shutil.rmtree(directory)
     fill(directory)
-    environment = dict(os.environ, LC_ALL=locale, LOCPATH=str(LOCALES))
-    environment.pop("JDK_JAVA_OPTIONS", None)
+    environment = environment_of(variables)
     command = [os.fsencode(tools / tool)] + [os.fsencode(a) if isinstance(a, str) else a for a in arguments]
     result = subprocess.run(command, cwd=directory, env=environment, capture_output=True, check=False)
     error = result.stderr
@@ -142,25 +221,76 @@ def run(tools, tool, arguments, locale):
     return result.returncode, result.stdout, error, tree(directory)
 
 
-def differences(locales):
+def only_message_differs(scala, rust):
+    """Whether the results differ in the message of the XML parser, in
+    another language, and in nothing else: the text after the position in
+    `error: org.xml.sax.SAXParseException; ...; columnNumber: N; MESSAGE`."""
+    if scala[:2] != rust[:2] or scala[3] != rust[3]:
+        return False
+
+    def position(error):
+        head, marker, rest = error.partition(b"; columnNumber: ")
+        column, separator, message = rest.partition(b"; ")
+        return (head, column) if marker and separator and b"\n" not in message[:-1] else None
+
+    return scala[2] != rust[2] and position(scala[2]) is not None and position(scala[2]) == position(rust[2])
+
+
+def differences(environments):
     count = 0
-    for locale in locales:
+    for name, variables in environments:
         for tool, arguments in CASES:
-            scala = run(SCALA, tool, arguments, locale)
-            rust = run(RUST, tool, arguments, locale)
-            if scala != rust:
-                count += 1
-                shown = b" ".join(os.fsencode(a) if isinstance(a, str) else a for a in arguments)
-                print(f"DIFFERENT {locale} {tool} {shown!r}")
-                for what, first, second in zip(("status", "stdout", "stderr", "files"), scala, rust):
-                    if first != second:
-                        print(f"  {what}: reference {str(first)[:300]}\n  {what}: ours      {str(second)[:300]}")
+            scala = run(SCALA, tool, arguments, variables)
+            rust = run(RUST, tool, arguments, variables)
+            declared = (name, tool, arguments) in DECLARED
+            if only_message_differs(scala, rust) if declared else scala == rust:
+                continue
+            count += 1
+            shown = b" ".join(os.fsencode(a) if isinstance(a, str) else a for a in arguments)
+            print(f"DIFFERENT {name} {tool} {shown!r}"
+                  + (" (declared: only the message of the XML parser may differ, and must)" if declared else ""))
+            for what, first, second in zip(("status", "stdout", "stderr", "files"), scala, rust):
+                if first != second:
+                    print(f"  {what}: reference {str(first)[:300]}\n  {what}: ours      {str(second)[:300]}")
+    return count
+
+
+def listed_tests():
+    """The supplemental tests that a line of
+    conformance/platform-differentials.txt names with this script."""
+    script = Path(__file__).resolve().relative_to(ROOT).as_posix()
+    return sorted({test.removeprefix(ratchet.SUPPLEMENTAL)
+                   for test, _, named in ratchet.platform_differentials() if named == script})
+
+
+def listed_differences(tests, ours=RUST):
+    """The number of `tests` on which the tools of `ours` and the reference
+    differ on this platform, by the rules of the supplemental tests."""
+    count = 0
+    for test in tests:
+        scala = supplemental.run_tool(SCALA, test, "locales-reference")
+        rust = supplemental.run_tool(ours, test, "locales-ours")
+        if scala and rust and (supplemental.same_tree(scala, rust)
+                               or supplemental.matches_jvm_trace(supplemental.TESTS / test, scala, rust)):
+            continue
+        count += 1
+        print(f"DIFFERENT supplemental test {test}: compare {scala} and {rust}")
+        for directory in filter(None, (scala, rust)):
+            for name in ("status", "stdout", "stderr"):
+                print(f"  {directory.parent.parent.name} {name}: {(directory / name).read_bytes()[:300]!r}")
     return count
 
 
 def main():
-    make_locales()
-    names = [name for name, _, _ in MADE] + ["C"]
+    supplemental.pin_locale()
+    if sys.argv[1:] == ["--system"]:
+        if LOCALES.is_dir():
+            sys.exit(f"error: {LOCALES} exists: --system uses the locales of the system only")
+        environments = SYSTEM
+    else:
+        make_locales()
+        environments = ENVIRONMENTS
+    latin1 = ENVIRONMENTS[0][1]
     if sys.argv[1:] == ["--self-test"]:
         # the planted defect: our tools run in a UTF-8 locale where the
         # reference runs in ISO-8859-1, as tools that ignore the locale would
@@ -169,16 +299,39 @@ def main():
             subprocess.run(["localedef", "-f", "UTF-8", "-i", "en_US", str(planted)],
                            stderr=subprocess.DEVNULL, check=False)
         # the reference in ISO-8859-1 against ours in UTF-8 must differ
-        scala = run(SCALA, "fpp-from-xml", ["e.xml"], names[0])
-        rust = run(RUST, "fpp-from-xml", ["e.xml"], "planted.ISO-8859-1")
+        scala = run(SCALA, "fpp-from-xml", ["e.xml"], latin1)
+        rust = run(RUST, "fpp-from-xml", ["e.xml"], {"LC_ALL": "planted.ISO-8859-1"})
         if scala == rust:
             sys.exit("error: the comparison does not see a tool that writes UTF-8 in an ISO-8859-1 locale")
         print("self-test: a tool that ignores the locale is reported")
+        # the declared deviation: the same message is not one, nor is another status
+        german = run(SCALA, *MALFORMED, {"LC_ALL": "de_DE.UTF-8"})
+        english = run(SCALA, *MALFORMED, latin1)
+        if not only_message_differs(german, english):
+            sys.exit("error: the message of the XML parser in German and in English is not the declared deviation")
+        if only_message_differs(german, german) or only_message_differs(german, (0, *english[1:])) \
+                or only_message_differs(german, (*english[:2], english[2].replace(b"47", b"48"), english[3])):
+            sys.exit("error: the declared deviation admits more than the text of the message")
+        print("self-test: the declared deviation is the text of the message and nothing else")
+        tests = listed_tests()
+        # a tool that prints nothing and succeeds must differ on every listed test
+        stub = WORK / "stub"
+        stub.mkdir(parents=True, exist_ok=True)
+        for tool in {test.split("/")[0] for test in tests}:
+            (stub / tool).write_text("#!/bin/sh\n")
+            (stub / tool).chmod(0o755)
+        if not tests or listed_differences(tests, stub) != len(tests):
+            sys.exit("error: the listed supplemental tests do not see a tool that does nothing")
+        print("self-test: a tool that does nothing is reported on every listed supplemental test")
         return
-    report_locales(names)
-    count = differences(names)
-    print(f"{len(names) * len(CASES)} cases in {len(names)} locales, {count} differences")
-    sys.exit(1 if count else 0)
+    report_locales(environments)
+    count = differences(environments)
+    print(f"{len(environments) * len(CASES)} cases in {len(environments)} environments, {count} differences")
+    tests = listed_tests()
+    listed = listed_differences(tests)
+    print(f"{len(tests)} supplemental tests of {ratchet.PLATFORM_DIFFERENTIALS.relative_to(ROOT)} "
+          f"on {supplemental.this_platform()}, {listed} differences")
+    sys.exit(1 if count or listed else 0)
 
 
 main()

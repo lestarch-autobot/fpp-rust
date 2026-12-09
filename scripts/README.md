@@ -45,9 +45,9 @@ describes the workflows that use them.
 | `differential-errors.sh` | the error paths of `fpp-check` and `fpp-to-cpp` on generated invalid models |
 | `differential-xml-buffers.py`, `differential-xml-charsets.py`, `differential-xml-charset-names.py` | `fpp-from-xml` around the read buffers of Xerces, in multi-byte character sets, and under every character set name and alias of the Java runtime |
 | `differential-xml-charset-names.py` | one document for every charset name and alias that the Java runtime lists (and the names that only Xerces knows), declared in `encoding="..."`: which names `fpp-from-xml` accepts and what it reads must be what the reference does |
-| `differential-xml-generated.py` | `fpp-from-xml` on the seeded documents of `xml-generators/` (XML syntax, F Prime XML semantics, malformed multi-byte input; the generators of the fifth review) |
+| `differential-xml-generated.py` | `fpp-from-xml` on the seeded documents of `xml-generators/` (XML syntax, F Prime XML semantics, malformed multi-byte input: the generators of the fifth review; `attributes.py`: tabs and line ends in attribute values of XML 1.0 and 1.1, of the sixth) |
 | `test-differential-xml.sh` | the scripts of the `xml` part themselves: each must fail on a planted defect (a tool that prints nothing; the real tool with one more line feed) |
-| `differential-locales.py` | every tool in locales that are not UTF-8 (ISO-8859-1, EUC-JP, `C`; made with `localedef`), on the inputs of `locale-cases/`: arguments, file names and output in the character set of the locale; `--self-test` shows that a tool that ignores the locale is reported |
+| `differential-locales.py` | every tool in locales made with `localedef` (ISO-8859-1, EUC-JP, German in UTF-8) and in `C`, with a category or a locale that is not installed and with another `locale` first on `PATH`; `--system`: in the locales that the system ships (macOS), on the inputs of `locale-cases/`: arguments, file names and output in the character set of the locale; both forms also run the supplemental tests of `conformance/platform-differentials.txt` against the reference on the platform of the run; `--self-test` shows that a tool that ignores the locale is reported, and a tool that does nothing on every listed test |
 | `differential-corpus.py`, `differential-syntax.py`, `differential-cpp-corpus.py` | the analysis tools, the syntax tools and `fpp-to-cpp` on every file of a corpus |
 | `differential-supplemental.sh`, `differential-generated.sh` | `fpp-to-dict` and `fpp-to-layout` on the supplemental tests and on generated models |
 | `differential-dict-layout-locales.py` | `fpp-to-dict` and `fpp-to-layout` on directory names, file names and text outside the character set of the locale, in 19 locales (UTF-8, `C`, none, not installed, ISO-8859-1, ISO-8859-15, EUC-JP, GB18030, no `locale` utility): what is written, created and deleted; `--self-test` shows that a tool that ignores the locale is reported |
@@ -74,7 +74,7 @@ describes the workflows that use them.
 | `fprime/compare.sh` | compare two collections byte for byte |
 | `fprime/compare-release.py` | explain the differences from the `fprime-fpp` release |
 | `fprime/bench.py`, `bench-syntax.py`, `gen-ring-topology.py` | timings ([docs/BENCHMARKS.md](../docs/BENCHMARKS.md)) |
-| `bench-from-xml.py` | time and peak memory of `fpp-from-xml` on a large document, against the reference on the JVM and (`--native DIR`) its native image |
+| `bench-from-xml.py` | time and peak memory of `fpp-from-xml` on three large documents (valid, mostly comments, rejected at its end), against the reference on the JVM and (`--native DIR`) its native image |
 
 ## Developer tools and maintenance
 

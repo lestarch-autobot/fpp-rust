@@ -1,0 +1,4 @@
+<?xml version="1.1"?>
+<enum name="E">
+<item name="a" comment='x	y'/>
+</enum>

@@ -173,8 +173,7 @@ impl Scanner<'_> {
     /// the characters that XML 1.1 restricts (`is_content_11`).
     pub(super) fn scan_content_11(&mut self) -> Scan<Option<u16>> {
         self.load_for_run()?;
-        // the places are never cleared: the reader only asks whether one exists
-        if self.normalize_newlines(true, true, None)? {
+        if self.normalize_newlines(true, false, None)? {
             return Ok(None);
         }
         while self.position < self.count {

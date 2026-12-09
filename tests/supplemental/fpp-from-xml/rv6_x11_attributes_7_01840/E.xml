@@ -1,0 +1,12 @@
+<?xml version='1.1'?><!--
+--><enum
+name='E'>
+<item name="c0" comment="😀&#13;	a"/><item
+name="c1"	value="1" comment="x
+
+"
+/><!--
+--><item 	 name="c2"	value="2"
+comment=""/><item	name='c3' value='3'
+comment='&#x85;&amp;&quot;'/><?p
+?></enum>

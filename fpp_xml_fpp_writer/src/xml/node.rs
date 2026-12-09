@@ -10,8 +10,9 @@ use std::fmt::{self, Write};
 /// A node of an XML document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Node {
-    /// An element
-    Elem(Elem),
+    /// An element, boxed so that the many text nodes of a large document
+    /// stay small
+    Elem(Box<Elem>),
     /// Character data: adjacent text, character references and entities
     Text(String),
     /// A CDATA section
