@@ -31,6 +31,8 @@ pub struct Watched(u32);
 pub fn watch(name: &str, process: u32) -> Watched {
     static WATCHDOG: Once = Once::new();
     let entry = (name.to_string(), process, Instant::now());
+    // Not captured: the log shows the test that started last
+    let _ = writeln!(std::io::stderr(), "HUNT start {name} server {process}");
     SERVERS.lock().unwrap().push(entry);
     WATCHDOG.call_once(|| {
         std::thread::spawn(|| {
