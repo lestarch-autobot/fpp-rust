@@ -54,6 +54,35 @@ impl Limits {
     }
 }
 
+/// What a worker may reserve of address space beyond the memory it holds:
+/// the stack of the analysis (`fpp_core::stack`, 1 GiB that is not touched)
+/// and what the allocator and the threads reserve without using it.
+#[cfg(target_os = "linux")]
+const RESERVED: u64 = 3 << 30;
+
+/// In the worker: a limit of the system on its memory, where the system has
+/// one that holds a process to it.
+///
+/// Linux limits the address space, which is more than the memory in use by
+/// what is reserved; so the limit is `memory` plus [`RESERVED`]. An
+/// allocation beyond it fails and the worker ends at once, whatever the
+/// supervisor last saw. macOS has no such limit (it accepts the call and
+/// does not enforce it): there the bound is the supervisor looking at the
+/// worker, and `docs/lsp-robustness.md` says how far a worker gets past it.
+pub(crate) fn set_hard_memory_limit(memory: u64) {
+    #[cfg(target_os = "linux")]
+    {
+        use nix::sys::resource::{Resource, getrlimit, setrlimit};
+        let wanted = memory.saturating_add(RESERVED);
+        if let Ok((soft, hard)) = getrlimit(Resource::RLIMIT_AS) {
+            // Never above what the process was started with
+            let _ = setrlimit(Resource::RLIMIT_AS, wanted.min(soft).min(hard), hard);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = memory;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

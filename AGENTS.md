@@ -10,7 +10,8 @@ git submodule update --init      # reference/fpp: nasa/fpp at the pinned commit
 cargo build --release -p fpp     # the compiler tools, in target/release
 ```
 
-Rust stable (edition 2024) is the only requirement for building. Python 3 runs
+Rust stable (edition 2024) is the only requirement for building. (On macOS,
+`fpp_lsp_server` also needs libclang, from the Xcode command line tools.) Python 3 runs
 the conformance harness. A Java runtime is needed only to run the
 reference tools: JDK 25.0.5.1 exactly (see "Differential testing"). The `fpp-to-dict` reference tests need the Python package
 `jsonschema` (`python3 -m pip install jsonschema`) to be counted.

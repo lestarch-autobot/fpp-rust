@@ -5,6 +5,7 @@ takes long can be given up."""
 
 import os
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -117,3 +118,278 @@ def test_isolated_call_ends_at_the_memory_limit():
         fpp.isolated.diagnostics(source=SLOW, timeout=60.0, memory_limit=256 << 20)
     # This process is not affected
     assert fpp.parse(source="module M {}\n").diagnostics == []
+
+
+# Sixth review of unit F, findings 4, 5 and 10
+
+
+def diamond(levels):
+    """A struct of two members of one type, `levels` deep: 2**levels leaves"""
+    lines = [f"struct S{i} {{ a: S{i + 1}, b: S{i + 1} }}" for i in range(levels)]
+    return "\n".join(lines + [f"struct S{levels} {{ x: U32 }}", ""])
+
+
+def test_repr_and_str_of_a_shared_value_are_bounded():
+    model = fpp.analyze(source=diamond(30))
+    assert model.diagnostics == []
+    start = time.monotonic()
+    seen = 0
+    for ty in model.analysis.type_map.values():
+        for value in (ty, getattr(ty, "default", None), getattr(ty, "anon_struct", None)):
+            for text in (repr(value), str(value)):
+                assert len(text.encode()) <= 4096 + 64, len(text)
+                seen += text.endswith("...>") or text.endswith("...")
+    assert seen > 0, "no text was cut: the model is not the one meant"
+    assert time.monotonic() - start < 10
+
+
+def test_short_repr_is_whole():
+    model = fpp.analyze(source="struct S { x: U32 }\n")
+    (ty,) = [t for t in model.analysis.type_map.values() if type(t).__name__ == "Struct"]
+    assert repr(ty) == "<Type.Struct struct S>"
+    assert str(ty.default) == "{ x = 0: U32 }: S"
+
+
+# In a process of its own: in this one, the compiler thread of a call that
+# an earlier test interrupted may still run, and starts and ends threads
+NO_THREAD_BEHIND = """
+import faulthandler, os, sys, fpp
+source = "".join(f"constant c{i} = {i}\\n" for i in range(300_000))
+tasks = lambda: sorted(os.listdir("/proc/self/task"))
+
+
+def read(task, name):
+    try:
+        with open(f"/proc/self/task/{task}/{name}") as file:
+            return file.read().strip()
+    except OSError as error:
+        return f"({error})"
+
+
+def describe(task):
+    # Name, state and the system call the thread waits in: a thread of the
+    # compiler has no Python stack
+    state = read(task, "stat").rpartition(")")[2].split()[:1]
+    return f"thread {task}: name {read(task, 'comm')!r}, state {state}, syscall {read(task, 'syscall')}"
+
+
+before = tasks()
+for round in range(3):
+    try:
+        fpp.analyze(source=source, timeout=0.2)
+    except TimeoutError:
+        after = tasks()
+        if after != before:
+            print(f"after call {round}: threads {before} became {after}", file=sys.stderr)
+            for task in after:
+                new = "" if task in before else " (new)"
+                print(describe(task) + new, file=sys.stderr)
+            faulthandler.dump_traceback(all_threads=True)
+            raise SystemExit(1)
+        continue
+    raise SystemExit("the call was not given up")
+"""
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/task"), reason="no /proc")
+def test_timeout_leaves_no_thread_behind():
+    done = subprocess.run([sys.executable, "-c", NO_THREAD_BEHIND], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
+def test_timeout_reads_what_the_call_reads(tmp_path):
+    main = tmp_path / "main.fpp"
+    main.write_text("constant a = b\n")
+    lib = tmp_path / "lib.fpp"
+    lib.write_text("constant b = 1\n")
+    model = fpp.analyze(str(main), imports=[str(lib)], timeout=60)
+    assert model.diagnostics == []
+    assert len(fpp.analyze(str(main), timeout=60).diagnostics) == 1
+    assert len(fpp.parse([str(main), str(lib)], timeout=60)) == 2
+    with pytest.raises(OSError):
+        fpp.parse(str(tmp_path / "none.fpp"), timeout=60)
+    with pytest.raises(ValueError):
+        fpp.parse(timeout=60)
+
+
+@pytest.mark.parametrize("name, value, error", [
+    ("memory_limit", "x", TypeError),
+    ("memory_limit", None, TypeError),
+    ("memory_limit", 1.5, TypeError),
+    ("memory_limit", True, TypeError),
+    ("memory_limit", 2**70, ValueError),
+    ("memory_limit", 1, ValueError),
+    ("memory_limit", -1, ValueError),
+    ("timeout", float("nan"), ValueError),
+    ("timeout", float("inf"), ValueError),
+    ("timeout", -1, ValueError),
+    ("timeout", "1", TypeError),
+    ("timeout", None, TypeError),
+    ("uri", "\ud800", ValueError),
+    ("uri", 5, TypeError),
+    ("source", "\ud800", ValueError),
+    ("source", b"x", TypeError),
+    ("imports", ["\ud800"], ValueError),
+    ("imports", 5, ValueError),
+])
+def test_isolated_arguments_are_checked_in_this_process(name, value, error, monkeypatch):
+    import subprocess
+
+    import fpp.isolated
+
+    def no_child(*args, **kwargs):
+        raise AssertionError("a child process was started")
+
+    monkeypatch.setattr(subprocess, "run", no_child)
+    arguments = {"source": "module M {}\n", name: value}
+    with pytest.raises(error, match=name if error is ValueError and name != "imports" else None):
+        fpp.isolated.diagnostics(**arguments)
+    with pytest.raises((TypeError, ValueError)):
+        fpp.isolated.diagnostics(5)
+    with pytest.raises((TypeError, ValueError)):
+        fpp.isolated.diagnostics(["\ud800"])
+
+
+def test_repr_of_a_huge_integer_does_not_format_it():
+    # 2**(2**24): five million digits, seconds to format
+    squares = "".join(f"constant p{i + 1} = p{i} * p{i}\n" for i in range(24))
+    model = fpp.analyze(source="constant p0 = 2\n" + squares + "constant s = { a = p24 }\n")
+    assert model.diagnostics == []
+    start = time.monotonic()
+    texts = [repr(value) for value in model.analysis.value_map.values()]
+    assert time.monotonic() - start < 2
+    assert "<Value.Integer ...>" in texts and "<Value.AnonStruct ...>" in texts
+    assert "<Value.Integer 65536>" in texts
+
+
+def test_a_method_on_a_shared_value_too_large_to_visit_is_refused():
+    """Thirty constants that each name the last twice are a value of 2^30
+    members: its methods are refused, not run until the memory is used up."""
+    lines = ["constant c0 = { x = 1, y = 2 }"]
+    lines += [f"constant c{i} = {{ x = c{i - 1}, y = c{i - 1} }}" for i in range(1, 31)]
+    lines += ["constant small = { x = 1 }"]
+    model = fpp.analyze(source="\n".join(lines) + "\n")
+    start = time.monotonic()
+    values = list(model.analysis.value_map.values())
+    refused = 0
+    for value in values:
+        assert len(repr(value)) < 5000
+        try:
+            value.type, value.truncate, value.is_zero
+        except ValueError as error:
+            assert "more than 65536 parts" in str(error)
+            refused += 1
+    # c0 to c14 have fewer than 2^16 members, c15 to c30 more
+    assert 16 <= refused <= len(values) - 15
+    assert time.monotonic() - start < 10
+
+
+def test_the_elements_of_a_huge_array_default_are_not_listed():
+    model = fpp.analyze(source="array A = [2147483647] U8\n")
+    array = next(t for t in model.analysis.type_map.values() if "array A" in repr(t))
+    default = array.default_value.anon_array
+    assert default.len == 2147483647
+    assert default.get(2147483646) is not None and default.repeated_element is not None
+    with pytest.raises(ValueError, match="more than 65536 elements"):
+        default.elements
+
+
+def test_a_type_or_value_too_large_to_visit_is_not_passed_to_a_method():
+    lines = ["constant c0 = { x = 1, y = 2 }"]
+    lines += [f"constant c{i} = {{ x = c{i - 1}, y = c{i - 1} }}" for i in range(1, 31)]
+    model = fpp.analyze(source="\n".join(lines) + "\n")
+    values = list(model.analysis.value_map.values())
+    small = next(value for value in values if isinstance(value, fpp.Value.Integer))
+    refused = 0
+    for value in values:
+        try:
+            value.type
+        except ValueError:
+            refused += 1
+            with pytest.raises(ValueError, match="an argument of more than 65536 parts"):
+                small.add(value)
+    assert refused >= 16
+    assert small.add(small) is not None
+
+
+def test_the_text_of_a_refused_conversion_is_bounded():
+    lines = [f"array A{i} = [1] A{i + 1}" for i in range(24)] + ["array A24 = [1] U32"]
+    types = list(fpp.analyze(source="\n".join(lines) + "\n").analysis.type_map.values())
+    array = next(ty for ty in types if isinstance(ty, fpp.Type.Array))
+    integer = next(ty for ty in types if isinstance(ty, fpp.Type.Integer))
+    with pytest.raises(ValueError) as refused:
+        array.convert(integer)
+    assert len(str(refused.value)) <= 4096 + 3
+
+
+def test_arithmetic_on_an_integer_too_long_is_refused():
+    lines = ["constant a = 2"] + [f"constant p{i} = p{i - 1} * p{i - 1}".replace("p-1", "a") for i in range(24)]
+    values = list(fpp.analyze(source="\n".join(lines) + "\n").analysis.value_map.values())
+    small = values[0]
+    refused = 0
+    for value in values:
+        try:
+            small.add(value)
+            value.add(small)
+        except ValueError as error:
+            assert "more than 65536 parts" in str(error)
+            refused += 1
+    # 2^(2^i) is of 2^i bits: those from 2^20 bits on are refused
+    assert 0 < refused < len(values)
+
+
+LONG_STRINGS = """
+import fpp, resource, sys
+peak = lambda: resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+before = peak()
+lines = ['constant c0 = "aaaaaaaa"'] + [f"constant c{i} = c{i - 1} + c{i - 1}" for i in range(1, 28)]
+lines += [f'constant d{i} = c27 + "{i}"' for i in range(20)]
+lines += ['constant s = { x = d0 }']
+values = list(fpp.analyze(source="\\n".join(lines) + "\\n").analysis.value_map.values())
+refused, longest = 0, 0
+for value in values:
+    assert len(repr(value)) <= 4096 + 64 and len(str(value)) <= 4096 + 3
+    hash(value)
+    try:
+        value.type, value.is_zero, value.truncate, values[0].add(value), value.add(values[0])
+        longest = max(longest, len(value.value))
+    except (AttributeError, TypeError):
+        pass
+    except ValueError as error:
+        assert "more than 65536" in str(error), error
+        refused += 1
+# c0 to c12 are of fewer than 2^16 bytes, c13 to c27, d0 to d19 and s are not
+assert 15 + 20 + 1 <= refused < len(values), refused
+assert peak() - before < 512 << 20, peak() - before
+assert longest == 32768, longest
+"""
+
+
+def test_the_text_of_a_string_too_long_is_not_written_out():
+    """The analysis keeps `c = b + b` as its operands. Twenty strings of a
+    gigabyte each are not written out, which would end the interpreter."""
+    ran = subprocess.run([sys.executable, "-c", LONG_STRINGS], capture_output=True, text=True, timeout=120)
+    assert ran.returncode == 0, ran.stderr[-2000:]
+
+
+DEEP_STRUCTS = """
+import fpp
+n = 20_000
+source = "".join(f"struct S{i} {{ x: S{i + 1} }}\\n" for i in range(n)) + f"struct S{n} {{ x: U32 }}\\n"
+types = list(fpp.analyze(source=source).analysis.type_map.values())
+some = types[:4] + types[-4:]
+for this in some:
+    for other in some:
+        try:
+            this.common_type(other), this.is_convertible_to(other)
+            this.default_value, this.serialized_size
+        except ValueError:
+            pass
+"""
+
+
+def test_a_method_on_deeply_nested_structs_has_the_stack_it_needs():
+    """`common_type` recurses once per level: on the stack of the interpreter,
+    structs nested 4,000 deep ended it with a segmentation fault."""
+    done = subprocess.run([sys.executable, "-c", DEEP_STRUCTS], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

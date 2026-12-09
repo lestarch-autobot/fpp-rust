@@ -323,3 +323,84 @@ fn diagram_of_an_unknown_element_is_invalid_parameters() {
     assert!(response["error"].is_null(), "{response}");
     client.stop();
 }
+
+/// Locations in files with odd names. A name that the client sends is
+/// refused where it is not a URI; a file found on disk gets a name that is
+/// one, whatever its path (a space, `%`, and `[`, `^`, `|`, which RFC 3986
+/// does not allow in a path). Every request is answered by the worker that
+/// got it: no worker ends.
+#[test]
+fn locations_in_files_with_odd_names() {
+    let host = "module M {\n  include \"x y/[i^|%zz.fppi\"\n}\nconstant b = M.a\n";
+    let files = [
+        ("d e/a.fpp", host),
+        ("d e/x y/[i^|%zz.fppi", "constant a = 1\n"),
+    ];
+    let workspace = Workspace::new("locations_in_files_with_odd_names", &files);
+    let uri = workspace.uri("d%20e/a.fpp");
+    let included = workspace.uri("d%20e/x%20y/%5Bi%5E%7C%25zz.fppi");
+    let mut client = Client::start(&workspace);
+    client.open(&uri, host);
+    assert_eq!(client.diagnostics(&uri), []);
+    let workers = client.workers();
+    let references = |uri: &str, line, character| {
+        let mut params = position(uri, line, character);
+        params["context"] = json!({"includeDeclaration": true});
+        params
+    };
+
+    let definition = client.request("textDocument/definition", position(&uri, 3, 15));
+    assert_eq!(definition["result"]["uri"], included, "{definition}");
+    let uses = client.request("textDocument/references", references(&included, 0, 9));
+    assert_eq!(uses["result"][0]["uri"], uri, "{uses}");
+    let hover = client.request("textDocument/hover", position(&uri, 3, 15));
+    assert_eq!(hover["result"]["contents"]["value"], "(Constant) M.a = 1");
+    let elements = client.request("fpp/diagramElements", json!({"uri": included}));
+    assert!(elements.get("error").is_none(), "{elements}");
+
+    for name in [
+        "not a uri",
+        "file:///a b/x.fpp",
+        "file:///a/[x^|].fpp",
+        "file:///a/%zz.fpp",
+        "http://[::1/x.fpp",
+        "%",
+    ] {
+        client.open(name, host);
+        for (method, params) in [
+            ("textDocument/definition", position(name, 3, 15)),
+            ("textDocument/references", references(name, 3, 9)),
+            ("textDocument/hover", position(name, 3, 15)),
+            ("fpp/diagramElements", json!({"uri": name})),
+        ] {
+            let response = client.request(method, params);
+            assert_eq!(
+                response["error"]["code"], -32602,
+                "{name} {method}: {response}"
+            );
+        }
+    }
+    // Names that are URI references, with no file behind them
+    for name in [
+        "",
+        "x.fpp",
+        "untitled:Untitled-1",
+        "file:///no/such/a%20b.fpp",
+    ] {
+        client.open(name, host);
+        for (method, params) in [
+            ("textDocument/definition", position(name, 3, 13)),
+            ("textDocument/references", references(name, 3, 9)),
+            ("textDocument/hover", position(name, 3, 9)),
+            ("fpp/diagramElements", json!({"uri": name})),
+        ] {
+            let response = client.request(method, params);
+            assert!(
+                response.get("error").is_none(),
+                "{name:?} {method}: {response}"
+            );
+        }
+    }
+    assert_eq!(client.workers(), workers, "a worker ended");
+    client.stop();
+}

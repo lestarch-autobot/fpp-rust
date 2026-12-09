@@ -307,7 +307,9 @@ impl GlobalState {
                 // Scan for all the .fpp files in the workspace
                 let mut files = vec![];
                 for workspace_file in workspace_folders {
-                    for result in WalkBuilder::new(workspace_file.uri.path().as_str()).build() {
+                    for result in
+                        WalkBuilder::new(crate::uri::disk_path(&workspace_file.uri)).build()
+                    {
                         match result {
                             Ok(entry) => {
                                 let path = entry.path();

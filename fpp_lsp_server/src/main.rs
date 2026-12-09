@@ -6,6 +6,7 @@ mod global_state;
 mod handlers;
 mod lsp_ext;
 mod notification;
+mod parent;
 mod request;
 mod supervisor;
 mod transport;
@@ -70,6 +71,13 @@ struct Args {
     /// supervisor starts its workers this way.
     #[arg(long, hide = true)]
     worker: bool,
+    /// (worker) The process identifier of the supervisor: the worker ends
+    /// when that is no longer its parent
+    #[arg(long, hide = true)]
+    parent: Option<u32>,
+    /// (worker) The memory limit of the supervisor, in bytes
+    #[arg(long, hide = true)]
+    memory_limit: Option<u64>,
     /// (worker) Start with the semantic analysis switched off
     #[arg(long, hide = true)]
     no_analysis: bool,
@@ -107,28 +115,46 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
 
     setup_stderr_logging(arg.log_level.unwrap_or(LevelFilter::OFF))?;
 
-    // transport
-    let (connection, io_threads) = if let Some(socket) = arg.socket {
-        transport::connect(("localhost", socket))?
-    } else if let Some(pipe) = arg.pipe {
-        transport::connect(pipe)?
-    } else {
-        transport::stdio()
-    };
+    // Before any thread starts: both act on the threads started after them
+    if !arg.worker {
+        parent::end_on_signals();
+    } else if let Some(supervisor) = arg.parent {
+        parent::end_with_parent(supervisor);
+    }
+    if let (true, Some(memory)) = (arg.worker, arg.memory_limit) {
+        supervisor::set_hard_memory_limit(memory);
+    }
+
+    // For the tests of the supervisor: a worker that cannot start
+    if arg.worker
+        && arg.fault_injection
+        && std::env::var_os("FPP_LSP_FAULT_NO_WORKER")
+            .is_some_and(|file| std::path::Path::new(&file).exists())
+    {
+        return Err("fault injection: the worker does not start".into());
+    }
 
     let clean = if arg.worker {
-        serve(connection, !arg.no_analysis, arg.fault_injection)?
+        let (sender, receiver, io_threads) = open(&arg)?;
+        let connection = lsp_server::Connection { sender, receiver };
+        let clean = serve(connection, !arg.no_analysis, arg.fault_injection)?;
+        io_threads.join()?;
+        clean
     } else {
+        let limits = supervisor::Limits::from_environment();
         let options = supervisor::WorkerOptions {
             log_level: arg.log_level.map(|level| level.to_string()),
             analysis: true,
             fault_injection: arg.fault_injection,
+            memory: limits.memory,
         };
-        let limits = supervisor::Limits::from_environment();
-        let lsp_server::Connection { sender, receiver } = connection;
-        supervisor::Supervisor::new(sender, limits, options).run(receiver)
+        let (sender, receiver, io_threads) = open(&arg)?;
+        let clean = supervisor::Supervisor::new(limits, options).run(sender, receiver);
+        // The answers are with the thread that writes them. A client that
+        // does not read them does not keep the server
+        io_threads.join_within(limits.edit);
+        clean
     };
-    io_threads.join()?;
     tracing::info!("shutting down server");
     if !clean {
         // LSP 3.17, "Exit Notification": the exit code is 1 unless the client
@@ -159,13 +185,19 @@ fn serve(
     };
 
     tracing::info!("InitializeParams: {}", initialize_params);
+    #[allow(deprecated)]
     let lsp_types::InitializeParams {
         capabilities,
         workspace_folders,
-        // initialization_options,
-        // client_info,
+        root_uri,
         ..
     } = from_json::<lsp_types::InitializeParams>("InitializeParams", &initialize_params)?;
+    // A client that names its folder the older way (`rootUri`)
+    let workspace_folders = workspace_folders.or_else(|| {
+        let uri = root_uri?;
+        let name = uri.path().to_string();
+        Some(vec![lsp_types::WorkspaceFolder { uri, name }])
+    });
 
     let client_capabilities = lsp::capabilities::ClientCapabilities::new(capabilities);
     let server_capabilities = lsp::capabilities::server_capabilities(&client_capabilities);
@@ -205,3 +237,14 @@ fn serve(
 
 #[cfg(test)]
 mod workspace_tests;
+
+/// The connection to the client that the arguments ask for
+fn open<M: transport::Outgoing>(arg: &Args) -> std::io::Result<transport::Channels<M>> {
+    if let Some(socket) = arg.socket {
+        transport::connect(("localhost", socket))
+    } else if let Some(pipe) = &arg.pipe {
+        transport::connect(pipe.as_str())
+    } else {
+        Ok(transport::stdio())
+    }
+}

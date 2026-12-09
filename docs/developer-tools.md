@@ -19,6 +19,11 @@ cargo install --path fpp_query        # fpp-query
 python3 -m pip install ./fpp_python   # the `fpp` Python package
 ```
 
+On macOS, building `fpp_lsp_server` needs libclang, which the Xcode command
+line tools have (`xcode-select --install`): the crate that reads the memory of
+the worker process there (`libproc`) generates its bindings with `bindgen`.
+No other platform and no other tool builds that crate.
+
 `cargo install` puts the executables in `~/.cargo/bin`. To try a build without
 installing it, use `cargo build --release -p fpp_lsp_server` and point the
 editor at `target/release/fpp_lsp_server`.

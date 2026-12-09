@@ -6,15 +6,27 @@
 //! server goes on: only the end of the stream ends the reading.
 
 use crossbeam_channel::{Receiver, Sender, bounded};
-use lsp_server::{Connection, Message};
+use lsp_server::Message;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
-/// The largest message that is read. The largest message of a client is a
-/// whole document, and the tools do not read files this long either.
-const MAX_CONTENT_LENGTH: u64 = 1 << 30;
+/// The largest message of the client that is read. The largest message of
+/// a client is a whole document, and the tools read no file longer than a
+/// quarter of this. The server holds a message as a JSON value, which is a
+/// few times its text: this is what bounds that.
+const MAX_CONTENT_LENGTH: u64 = 4 * fpp_fs::MAX_FILE_BYTES;
+
+/// The most JSON values in a message of the client that is read. A value
+/// costs the server some hundred bytes whatever its text is (`1` in a
+/// list), so the length of a message does not bound what it costs. The
+/// text of a document is one value.
+const MAX_VALUES: usize = 1 << 20;
+
+/// The largest message of a worker that the supervisor reads. The
+/// supervisor does not hold it as a JSON value (`supervisor/wire.rs`).
+pub(crate) const MAX_WORKER_CONTENT_LENGTH: u64 = 4 * fpp_fs::MAX_FILE_BYTES;
 
 /// The longest line of a header block that is kept. `Content-Length` and
 /// `Content-Type` are a few dozen bytes.
@@ -47,25 +59,52 @@ impl IoThreads {
     }
 }
 
+impl IoThreads {
+    /// Waits until what the server sent is written, at most `limit`: a
+    /// client that does not read does not hold the server. The thread that
+    /// reads has nothing left to do for a server that is leaving.
+    pub fn join_within(self, limit: std::time::Duration) {
+        let until = std::time::Instant::now() + limit;
+        while !self.writer.is_finished() && std::time::Instant::now() < until {
+            thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+}
+
+/// Something that is written to the client as one LSP frame
+pub trait Outgoing: Send + 'static {
+    fn write_frame(self, output: &mut impl Write) -> io::Result<()>;
+}
+
+impl Outgoing for Message {
+    fn write_frame(self, output: &mut impl Write) -> io::Result<()> {
+        self.write(output)
+    }
+}
+
+/// Where the server sends what is for the client, where it receives the
+/// messages of the client, and the threads between them and the stream
+pub type Channels<M> = (Sender<M>, Receiver<Message>, IoThreads);
+
 /// A connection over standard input and output
-pub fn stdio() -> (Connection, IoThreads) {
+pub fn stdio<M: Outgoing>() -> Channels<M> {
     connection(io::stdin(), io::stdout())
 }
 
 /// A connection to the socket that the client listens on
-pub fn connect(address: impl ToSocketAddrs) -> io::Result<(Connection, IoThreads)> {
+pub fn connect<M: Outgoing>(address: impl ToSocketAddrs) -> io::Result<Channels<M>> {
     let stream = TcpStream::connect(address)?;
     Ok(connection(stream.try_clone()?, stream))
 }
 
 /// A connection that reads the frames of `input` and writes to `output`
-fn connection(
+fn connection<M: Outgoing>(
     input: impl Read + Send + 'static,
     output: impl Write + Send + 'static,
-) -> (Connection, IoThreads) {
+) -> Channels<M> {
     // The reader answers a frame that is no message itself
     let output = Arc::new(Mutex::new(output));
-    let (sender, outgoing) = bounded::<Message>(0);
+    let (sender, outgoing) = bounded::<M>(0);
     let (incoming, receiver) = bounded::<Message>(0);
     let writer = {
         let output = Arc::clone(&output);
@@ -73,17 +112,17 @@ fn connection(
     };
     let reader =
         thread::spawn(move || read_messages(&mut BufReader::new(input), &incoming, &output));
-    (
-        Connection { sender, receiver },
-        IoThreads { reader, writer },
-    )
+    (sender, receiver, IoThreads { reader, writer })
 }
 
 /// Write the messages of the server until it sends no more.
-fn write_messages(outgoing: Receiver<Message>, output: &Mutex<impl Write>) -> io::Result<()> {
+fn write_messages<M: Outgoing>(
+    outgoing: Receiver<M>,
+    output: &Mutex<impl Write>,
+) -> io::Result<()> {
     for message in outgoing {
         let mut output = output.lock().map_err(|_| io::Error::other("output lock"))?;
-        message.write(&mut *output)?;
+        message.write_frame(&mut *output)?;
     }
     Ok(())
 }
@@ -131,26 +170,39 @@ enum Frame {
 /// line, where the next frame is looked for; only the end of the stream ends
 /// the reading. Line ends may be `\r\n` or `\n`.
 fn read_frame(input: &mut impl BufRead) -> io::Result<Option<Frame>> {
+    Ok(read_content(input, MAX_CONTENT_LENGTH)?.map(|content| {
+        let text = match content {
+            Ok(text) => text,
+            Err(rejected) => return rejected,
+        };
+        if more_values_than(&text, MAX_VALUES) {
+            return Frame::Rejected {
+                code: INVALID_REQUEST,
+                message: format!("a message of more than {MAX_VALUES} JSON values"),
+            };
+        }
+        parse(&text)
+    }))
+}
+
+/// Reads the content of one frame, of at most `longest` bytes: `None` at the
+/// end of the stream, and why the content was not read otherwise.
+fn read_content(
+    input: &mut impl BufRead,
+    longest: u64,
+) -> io::Result<Option<Result<Vec<u8>, Frame>>> {
+    let rejected = |code, message| Ok(Some(Err(Frame::Rejected { code, message })));
     let length = match read_header(input)? {
         None => return Ok(None),
         Some(Ok(length)) => length,
-        Some(Err(message)) => {
-            return Ok(Some(Frame::Rejected {
-                code: PARSE_ERROR,
-                message,
-            }));
-        }
+        Some(Err(message)) => return rejected(PARSE_ERROR, message),
     };
     let mut content = input.take(length);
-    if length > MAX_CONTENT_LENGTH {
+    if length > longest {
         // Skip the content, so that the next frame is read
         io::copy(&mut content, &mut io::sink())?;
-        return Ok(Some(Frame::Rejected {
-            code: INVALID_REQUEST,
-            message: format!(
-                "a message of {length} bytes is longer than {MAX_CONTENT_LENGTH} bytes"
-            ),
-        }));
+        let message = format!("a message of {length} bytes is longer than {longest} bytes");
+        return rejected(INVALID_REQUEST, message);
     }
     // The buffer grows with what arrives, not with what the header claims
     let mut text = Vec::new();
@@ -159,7 +211,41 @@ fn read_frame(input: &mut impl BufRead) -> io::Result<Option<Frame>> {
         tracing::warn!("the stream ends inside a message");
         return Ok(None);
     }
-    Ok(Some(parse(&text)))
+    Ok(Some(Ok(text)))
+}
+
+/// Reads the content of a frame of a worker: `None` at the end of its
+/// output, and why there is no content when it wrote something else or more
+/// than [`MAX_WORKER_CONTENT_LENGTH`].
+pub(crate) fn read_from_worker(
+    input: &mut impl BufRead,
+) -> io::Result<Option<Result<Vec<u8>, String>>> {
+    let content = read_content(input, MAX_WORKER_CONTENT_LENGTH)?;
+    Ok(content.map(|content| {
+        content.map_err(|rejected| match rejected {
+            Frame::Rejected { message, .. } => message,
+            Frame::Message(_) => String::new(),
+        })
+    }))
+}
+
+/// Whether a JSON text holds more than `most` values. Counts what starts or
+/// separates values outside of strings, which is at least the number of
+/// values of a text that is JSON.
+fn more_values_than(text: &[u8], most: usize) -> bool {
+    let (mut values, mut in_string, mut escaped) = (0usize, false, false);
+    for byte in text {
+        match (in_string, byte) {
+            (true, _) if escaped => escaped = false,
+            (true, b'\\') => escaped = true,
+            (true, b'"') => in_string = false,
+            (true, _) => {}
+            (false, b'"') => in_string = true,
+            (false, b',' | b'[' | b'{') => values += 1,
+            (false, _) => {}
+        }
+    }
+    values > most
 }
 
 /// Read the header block of a frame up to its empty line: the length of the
@@ -246,7 +332,24 @@ fn parse(text: &[u8]) -> Frame {
             };
         }
     };
+    // What the object says it is. `lsp-server` reads a request whose `id`
+    // it cannot read as a notification, and an object with an `id` and
+    // nothing else as a response: neither is answered then, and JSON-RPC
+    // wants an answer to everything that has an `id`
+    let has = |name: &str| value.get(name).is_some();
+    let (has_id, has_method) = (has("id"), has("method"));
+    let has_outcome = has("result") || has("error");
     match serde_json::from_value(value) {
+        Ok(Message::Notification(_)) if has_id => Frame::Rejected {
+            code: INVALID_REQUEST,
+            message: "the id of a request is a string or an integer of 32 bits".to_string(),
+        },
+        Ok(Message::Response(_)) if has_method || !has_outcome => Frame::Rejected {
+            code: INVALID_REQUEST,
+            message: "neither a request (a method that is a string) nor a response (a result \
+                      or an error)"
+                .to_string(),
+        },
         Ok(message) => Frame::Message(message),
         Err(error) => Frame::Rejected {
             code: INVALID_REQUEST,
@@ -298,6 +401,20 @@ mod tests {
     const EXIT: &[u8] = b"Content-Length: 33\r\n\r\n{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}";
 
     #[test]
+    fn values_are_counted_outside_of_strings() {
+        assert!(!more_values_than(br#"{"a":[1,2,3],"b":"x,[{\",,"}"#, 5));
+        assert!(more_values_than(br#"{"a":[1,2,3],"b":"x"}"#, 4));
+        let many = format!("[{}1]", "1,".repeat(MAX_VALUES));
+        let frame = format!("Content-Length: {}\r\n\r\n{many}", many.len());
+        assert_eq!(frames(frame.as_bytes()), ["rejected -32600"]);
+        // The text of a document is one value, whatever is in it
+        let text = ",[{".repeat(MAX_VALUES);
+        let open = format!(r#"{{"jsonrpc":"2.0","method":"m","params":{{"text":"{text}"}}}}"#);
+        let frame = format!("Content-Length: {}\r\n\r\n{open}", open.len());
+        assert_eq!(frames(frame.as_bytes()), ["notification m"]);
+    }
+
+    #[test]
     fn messages() {
         assert_eq!(frames(EXIT), ["notification exit"]);
         let typed = b"Content-Type: x\r\ncontent-length: 2\r\n\r\n{}";
@@ -315,6 +432,39 @@ mod tests {
             frames(&not_a_message),
             ["rejected -32600", "notification exit"]
         );
+    }
+
+    /// Sixth review of unit F, finding 9: what has an `id` and is no
+    /// request is answered
+    #[test]
+    fn requests_and_responses_that_are_none() {
+        let frame = |content: &str| {
+            let header = format!("Content-Length: {}\r\n\r\n", content.len());
+            frames(&[header.as_bytes(), content.as_bytes()].concat())
+        };
+        for id in [
+            "null",
+            "1.5",
+            "{\"a\":1}",
+            "123456789012345678901234567890",
+            "[1]",
+            "true",
+        ] {
+            let request = format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"m\"}}");
+            assert_eq!(frame(&request), ["rejected -32600"], "{id}");
+        }
+        for id in ["1", "-1", "\"a\"", "2147483647"] {
+            let request = format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"m\"}}");
+            assert_eq!(frame(&request), ["request m"], "{id}");
+        }
+        assert_eq!(frame("{\"id\":1,\"method\":5}"), ["rejected -32600"]);
+        assert_eq!(frame("{\"id\":1}"), ["rejected -32600"]);
+        assert_eq!(frame("{\"id\":1,\"result\":null}"), ["response"]);
+        assert_eq!(
+            frame("{\"id\":1,\"error\":{\"code\":1,\"message\":\"\"}}"),
+            ["response"]
+        );
+        assert_eq!(frame("{\"method\":\"m\"}"), ["notification m"]);
     }
 
     /// The length is not allocated: the content is skipped as far as it comes

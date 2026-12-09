@@ -2519,11 +2519,13 @@ def analyze(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] =
 
     As for `parse`, a file or `source` larger than 16 MiB, or a path that is not a regular file,
     is refused. The call can be interrupted (Ctrl-C), and with `timeout`
-    (seconds) it raises `TimeoutError` when the compiler is not done by then;
-    either way the compiler thread, which cannot be stopped, finishes in the
-    background. Memory is not bounded: for untrusted input ask
-    `fpp.isolated.diagnostics` first, which runs the call in a child process
-    with a memory and a time limit.
+    (seconds) it is safe on input whose cost is not known: the compiler first
+    runs in a child process (`fpp.isolated.diagnostics`) with a memory limit,
+    which is killed when the time is up, and the call then raises
+    `TimeoutError` or `MemoryError` and leaves nothing running. Only an input
+    the child process has finished is compiled in this process, so such a call
+    compiles twice. Without `timeout` neither time nor memory is bounded, and
+    a compiler thread that is interrupted finishes in the background.
 
     Raises `OSError` if a path cannot be read, `ValueError` if no source is given.
     """
@@ -2548,11 +2550,13 @@ def parse(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = N
 
     A file or `source` larger than 16 MiB, or a path that is not a regular file,
     is refused. The call can be interrupted (Ctrl-C), and with `timeout`
-    (seconds) it raises `TimeoutError` when the compiler is not done by then;
-    either way the compiler thread, which cannot be stopped, finishes in the
-    background. Memory is not bounded: for untrusted input ask
-    `fpp.isolated.diagnostics` first, which runs the call in a child process
-    with a memory and a time limit.
+    (seconds) it is safe on input whose cost is not known: the compiler first
+    runs in a child process (`fpp.isolated.diagnostics`) with a memory limit,
+    which is killed when the time is up, and the call then raises
+    `TimeoutError` or `MemoryError` and leaves nothing running. Only an input
+    the child process has finished is compiled in this process, so such a call
+    compiles twice. Without `timeout` neither time nor memory is bounded, and
+    a compiler thread that is interrupted finishes in the background.
 
     Raises `OSError` if a path cannot be read, `ValueError` if no input is given.
     """

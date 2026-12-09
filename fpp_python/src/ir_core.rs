@@ -66,7 +66,7 @@ impl Loc {
     }
 
     fn __repr__(&self) -> String {
-        format!("Loc({})", self.display_string())
+        crate::text::bounded(format_args!("Loc({})", self.display_string()))
     }
 }
 
@@ -234,7 +234,7 @@ impl Span {
     }
 
     fn __repr__(&self) -> String {
-        format!("<Span {}>", self.resolve().display_string())
+        crate::text::bounded(format_args!("<Span {}>", self.resolve().display_string()))
     }
 }
 

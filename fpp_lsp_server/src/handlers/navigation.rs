@@ -38,26 +38,26 @@ pub fn handle_goto_definition(
         Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
             state,
             port_instance.get_node_id(),
-        ))))
+        )?)))
     } else if let Some((_, port_instance)) = port_match_at_position(state, uri, offset) {
         // Port names in a match specifier (`match a with b`) resolve to a port
         // instance rather than a symbol; jump to its declaration.
         Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
             state,
             port_instance.get_node_id(),
-        ))))
+        )?)))
     } else if let Some((_, _, sm_symbol)) = sm_symbol_at_position(state, uri, offset) {
         // Uses inside a state machine resolve via the state machine's own
         // use-def map, not the global one; jump to the definition.
         Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
             state,
             sm_symbol.name().id(),
-        ))))
+        )?)))
     } else if let Some((_, symbol)) = symbol_at_position(state, uri, offset) {
         Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
             state,
             symbol.name().id(),
-        ))))
+        )?)))
     } else {
         Ok(None)
     }
@@ -223,7 +223,7 @@ pub fn handle_references(
                 .iter()
                 .filter(|(_, i_symbol)| symbol.node() == i_symbol.node())
                 .map(|(node, _)| node_to_location(state, *node))
-                .collect();
+                .collect::<Result<_>>()?;
             locations.sort_by(|l1, l2| {
                 (l1.uri.as_str(), l1.range.end, l2.range.start).cmp(&(
                     l2.uri.as_str(),
