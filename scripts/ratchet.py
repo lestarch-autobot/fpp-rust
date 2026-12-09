@@ -16,6 +16,12 @@ tests start with `supplemental/`.
                       one (the only way to rename a passing test). The new test
                       must be the old one, file for file (`check_renames`)
 
+  platform-differentials.txt  `test-id platform script` per line: the
+                      expected output of the test is not for that platform
+                      (its file `platforms`), and the script compares our
+                      tool with the reference there, live, on the inputs of
+                      the test (`check_platforms`)
+
 A test that passes or is a deviation on the base branch keeps its inputs:
 with other inputs it is another test (`changed_tests`).
 
@@ -27,10 +33,13 @@ checked in.
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import supplemental
 
 ROOT = Path(__file__).resolve().parent.parent
 DIRECTORY = ROOT / "conformance"
@@ -38,6 +47,11 @@ MANIFEST = DIRECTORY / "manifest.txt"
 KNOWN_FAILURES = DIRECTORY / "known-failures.txt"
 DEVIATIONS = DIRECTORY / "jvm-stack-traces.txt"
 RENAMES = DIRECTORY / "renamed-tests.txt"
+PLATFORM_DIFFERENTIALS = DIRECTORY / "platform-differentials.txt"
+WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+# The scripts that run every test listed in PLATFORM_DIFFERENTIALS against
+# the reference on the platform they run on
+LIVE_DIFFERENTIALS = {"scripts/differential-locales.py"}
 SUPPLEMENTAL = "supplemental/"
 SUPPLEMENTAL_TESTS = "tests/supplemental/"
 
@@ -191,9 +205,81 @@ def changed_tests(git_ref):
     for path in differing:
         parts = path.removeprefix(SUPPLEMENTAL_TESTS).split("/")
         test = "/".join(parts[:2])
+        if parts[2:] == ["platforms"]:
+            # where the expected output holds, not an input: `check_platforms`
+            continue
         if len(parts) > 2 and test in base_tests and (ROOT / SUPPLEMENTAL_TESTS / test).is_dir():
             (expected if parts[2] == "expected" else inputs).add(SUPPLEMENTAL + test)
     return inputs, expected - inputs
+
+
+def platform_differentials(path=None):
+    """[(test id, platform, script)] of PLATFORM_DIFFERENTIALS."""
+    path = path or PLATFORM_DIFFERENTIALS
+    lines = [line.split() for line in content_lines(path.read_text())] if path.exists() else []
+    malformed = [" ".join(line) for line in lines if len(line) != 3]
+    if malformed:
+        sys.exit(f"error: {path}: expected `test-id platform script`: " + "; ".join(malformed))
+    return [tuple(line) for line in lines]
+
+
+def runs_on(workflow, platform, script):
+    """Whether a job of the workflow text `workflow` runs `script` on a
+    runner of `platform`."""
+    runner = {"macos": "macos-", "linux": "ubuntu-"}[platform]
+    # a job starts at a key indented by two spaces
+    jobs = re.split(r"^  (?=[\w-]+:\s*$)", workflow, flags=re.MULTILINE)
+    return any(re.search(rf"^\s*runs-on: {runner}", job, re.MULTILINE)
+               and re.search(rf"^\s*(-\s+)?run: .*{re.escape(script)}", job, re.MULTILINE)
+               for job in jobs)
+
+
+def check_platforms(tests_dir=None, listed=None, workflow=None):
+    """The problems with the files `platforms` of the supplemental tests
+    below `tests_dir`, given the lines `listed` of PLATFORM_DIFFERENTIALS and
+    the text `workflow` of the workflow of CI.
+
+    A test may leave out a platform only if the Java runtime differs there,
+    and then the platform keeps its check: Linux, where the expected output
+    is generated, is never left out, and for every other platform that a
+    test leaves out a line names the script that compares the tools with the
+    reference on that platform, on the inputs of the test, and CI runs that
+    script there. Without the line, `platforms` would hide a failure."""
+    tests_dir = tests_dir or ROOT / SUPPLEMENTAL_TESTS
+    listed = platform_differentials() if listed is None else listed
+    workflow = WORKFLOW.read_text() if workflow is None else workflow
+    problems = []
+    excluded = set()
+    for path in sorted(tests_dir.glob(f"*/*/{supplemental.PLATFORMS_FILE}")):
+        test = SUPPLEMENTAL + path.parent.relative_to(tests_dir).as_posix()
+        platforms = supplemental.platforms_of(path.parent)
+        unknown = sorted(platforms - set(supplemental.PLATFORMS))
+        if unknown:
+            problems.append(f"{test}: unknown platform: {', '.join(unknown)}")
+        if "linux" not in platforms:
+            problems.append(f"{test}: Linux is left out: the expected output is generated there")
+        excluded |= {(test, platform) for platform in set(supplemental.PLATFORMS) - platforms}
+    covered = set()
+    for test, platform, script in listed:
+        if (test, platform) not in excluded:
+            problems.append(f"{test} {platform}: listed, but the test does not exist "
+                            "or does not leave out that platform")
+        elif script not in LIVE_DIFFERENTIALS:
+            problems.append(f"{test} {platform}: {script} is not a script that runs the "
+                            f"listed tests against the reference ({', '.join(sorted(LIVE_DIFFERENTIALS))})")
+        elif not runs_on(workflow, platform, script):
+            problems.append(f"{test} {platform}: no job of {WORKFLOW.relative_to(ROOT)} "
+                            f"runs {script} on {platform}")
+        else:
+            covered.add((test, platform))
+    for test, platform in sorted(excluded - covered - {entry[:2] for entry in listed}):
+        problems.append(f"{test}: leaves out {platform} and no line of "
+                        f"{PLATFORM_DIFFERENTIALS.relative_to(ROOT)} names the live "
+                        "comparison with the reference there")
+    if problems:
+        return [f"{len(problems)} problems with the platforms of supplemental tests "
+                f"(`{supplemental.PLATFORMS_FILE}`):\n  " + "\n  ".join(problems)]
+    return []
 
 
 def test_path(test):

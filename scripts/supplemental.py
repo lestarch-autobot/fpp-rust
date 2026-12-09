@@ -70,7 +70,12 @@ AUTHOR = rb"// \\author [user name]"
 JDK_FRAME = re.compile(rb"^(\tat java\.base/[^(\n]*)\([^)\n]*\)$", re.MULTILINE)
 JDK_FRAME_LOCATION = rb"\1([ location ])"
 FPRIME = ROOT / "reference" / "fpp" / "compiler" / "tools" / "fpp-to-cpp" / "test" / "fprime"
-RESERVED = {"args", "stdin", "closed-stdin", "env", "dirs", "java-options", "expected"}
+RESERVED = {"args", "stdin", "closed-stdin", "env", "dirs", "java-options", "platforms", "expected"}
+# The platforms of a test (its file `platforms`, one name per line): those on
+# which the Java runtime of the reference gives the output in expected/.
+# Linux, where expected/ is generated, is always one (scripts/ratchet.py).
+PLATFORMS = ("linux", "macos")
+PLATFORMS_FILE = "platforms"
 TIMEOUT_SECONDS = 300
 # The tests that are about an unknown option, and how the reference reports one
 OPTION_ERRORS_FILE = TESTS / "option-errors.txt"
@@ -99,6 +104,18 @@ def find_tests(selected=(), tests_dir=TESTS):
     return [test for test in tests if not selected or test in selected]
 
 
+def this_platform():
+    """The name of the platform of this run, as a file `platforms` has it."""
+    return "macos" if sys.platform == "darwin" else "linux"
+
+
+def platforms_of(directory):
+    """The platforms on which the expected output of the test in `directory`
+    holds: the lines of its file `platforms`, every platform without one."""
+    listed = directory / PLATFORMS_FILE
+    return set(listed.read_text().split()) if listed.is_file() else set(PLATFORMS)
+
+
 def run_tool(bin_dir, test, name, tests_dir=TESTS):
     """Run the tool of `test` in a scratch copy; return the directory holding
     stdout, stderr, status, files/ and written in the layout of expected/,
@@ -119,7 +136,7 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
         if directory.exists():
             shutil.rmtree(directory)
     result.mkdir(parents=True)
-    shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin"))
+    shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin", PLATFORMS_FILE))
     if (source / "dirs").exists():
         # Empty directories, which git does not track
         for directory in (source / "dirs").read_text().split():
@@ -284,15 +301,22 @@ def check_option_errors():
         sys.exit(1)
 
 
-def run_all(bin_dir, selected=(), tests_dir=TESTS, scratch="actual", tools=(), deviations=None):
+def run_all(bin_dir, selected=(), tests_dir=TESTS, scratch="actual", tools=(), deviations=None,
+            skipped=None):
     """Run the tests of `tests_dir` (those of `selected` and of the tools
     `tools`, if given) against the tools in `bin_dir`; return {test: passed}.
     A test passes if the output is byte-identical. The tests that do not pass
     but meet the rule for a JVM stack trace are added to the set `deviations`.
-    The output of the tools is left in SCRATCH/`scratch`."""
+    A test whose expected output does not hold on this platform (its file
+    `platforms`) is not run and has no result: it is added to the set
+    `skipped`. The output of the tools is left in SCRATCH/`scratch`."""
     results = {}
     for test in find_tests(selected, tests_dir):
         if tools and test.split("/")[0] not in tools:
+            continue
+        if this_platform() not in platforms_of(tests_dir / test):
+            if skipped is not None:
+                skipped.add(test)
             continue
         expected = tests_dir / test / "expected"
         actual = run_tool(bin_dir, test, scratch, tests_dir)
@@ -319,6 +343,8 @@ def update(selected):
     if subprocess.run([str(ROOT / "scripts" / "check-reference-jdk.sh")], check=False).returncode:
         sys.exit("error: expected/ is unchanged")
     for test in find_tests(selected):
+        if this_platform() not in platforms_of(TESTS / test):
+            sys.exit(f"error: {test} is not for this platform ({PLATFORMS_FILE}): expected/ is unchanged")
         result = run_tool(REFERENCE_BIN, test, "reference")
         if result is None:
             sys.exit(f"error: the reference tool did not run for {test}: expected/ is unchanged")
@@ -362,13 +388,16 @@ def main():
         update(args.tests)
         return
     check_option_errors()
-    deviations = set()
-    results = run_all(args.bin_dir.resolve(), args.tests, deviations=deviations)
+    deviations, skipped = set(), set()
+    results = run_all(args.bin_dir.resolve(), args.tests, deviations=deviations, skipped=skipped)
     for test, passed in results.items():
         status = "PASSED" if passed else "DEVIATION" if test in deviations else "FAILED"
         print(f"{status} {test}")
+    for test in sorted(skipped):
+        print(f"NOT FOR THIS PLATFORM {test}")
     print(f"{sum(results.values())} of {len(results)} supplemental tests passed; "
-          f"{len(deviations)} more differ only in the frames of a JVM stack trace")
+          f"{len(deviations)} more differ only in the frames of a JVM stack trace; "
+          f"{len(skipped)} not run: not for this platform ({this_platform()})")
     print(f"Actual output of each test: {SCRATCH / 'actual'}")
     sys.exit(0 if all(passed or test in deviations for test, passed in results.items()) else 1)
 
