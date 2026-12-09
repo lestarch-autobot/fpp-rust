@@ -314,6 +314,29 @@ Notes on the numbers:
       `fpp-to-dict` gives the outcome of a reference with enough heap. Such
       inputs (the reviewer's `h_*`) have no supplemental test, because the
       expected output is a property of the heap and not of the input.
+    - The cut-off of 2^60 JSON values is fpp-rust's, not the reference's
+      (`UNADDRESSABLE_VALUES`, `fpp_dict_writer/src/encoder/mod.rs`); the
+      reference has no such number. What the reference does:
+      - Below 2^60 values its outcome depends on the heap. It allocates
+        one JSON value per element (`DictionaryJsonEncoder.valueAsJson`)
+        and either dies with `OutOfMemoryError: Java heap space` before it
+        opens the file, or, with heap enough, prints into one Java string
+        and dies at the limit of that string with an empty file. fpp-rust
+        gives the second outcome for every such input, also where no
+        machine that exists has the heap (above about 2^31 values the
+        string limit is reached in any case, so the first outcome differs
+        from the second only in the line and in the file being absent or
+        empty).
+      - From 2^60 values the reference cannot succeed nor reach the string
+        limit on any 64-bit machine: 2^60 values of 16 bytes or more exceed
+        the 2^64 bytes of an address space, so the jar always ends with
+        `Java heap space`, status 1, no file. fpp-rust prints that.
+      - Deviation against the native image, 2^126-byte type
+        (`r6b_sizeof_dict_126`, also 127 and 128): the native image wrote
+        no output and was killed by the machine at 26 GB after 360 s; when
+        its heap is capped its line is `OutOfMemoryError: Garbage-collected
+        heap size exceeded...`. fpp-rust prints the jar's line, status 1,
+        at once. Not matched and not shipped as a comparison.
     - Cost: the order of the dictionary needs the hash of every type and
       constant, and the hash that Scala gives a sequence of equal elements
       takes a step for each element of its outer level (3 s for 2^31 - 1
@@ -1157,6 +1180,20 @@ native image, and nothing else: a difference not in this table is a defect.
   the file. It also checks that the jar reports the earlier pass's message
   on every pair, so the table is in the reference's order. 325 of 325
   equal.
+  - What it detects, by planted defect in a throwaway build: with two
+    passes exchanged (`CheckExprTypes` after `CheckFrameworkDefs`) it
+    reports 16 models and exits with 1.
+  - What it cannot detect: a missing stop. With one stop removed (after
+    `CheckUses`) and with all of them off (`stop_after_error = None` in
+    `fpp/src/tool.rs`) it reports 0 of 325, because the tool prints only
+    the first error reported and the passes run in the reference's order
+    either way; a stop saves work, it does not change the output. A
+    missing stop is seen only as time and memory:
+    `the_shapes_of_the_sixth_review_stay_below_the_native_image`
+    (`fpp/tests/growth_rate.rs`) fails with all stops off (`ifacediamond`
+    at 2000: 1.86 GB against 88 MB of the native image). That test covers
+    the stops inside the interface pass only; no test fails when a stop
+    after another pass is removed.
 - **`fpp_analysis/tests/expr/sizeof_too_large`.** The input is unchanged
   and its expected output is now empty: the jar and the native image print
   nothing and exit with 0 on it. The test is a unit test of `fpp_analysis`
