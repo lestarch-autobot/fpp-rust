@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.18
+constant c = 1 / 0.0
+                 ^
+error: division by zero

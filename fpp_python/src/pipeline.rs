@@ -19,13 +19,13 @@ use crate::ir_core::{ModelData, UnitData};
 use crate::lower_core;
 use crate::model::{Model, SyntaxTree};
 use fpp_core::FileReader;
-use pyo3::exceptions::{PyOSError, PyRuntimeError, PyTimeoutError, PyValueError};
+use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyString;
+use pyo3::types::{PyDict, PyString};
 use pyo3_stub_gen::derive::gen_stub_pyfunction;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// One or more `.fpp` file paths: `str` for a single file, any iterable of `str`
 /// for several.
@@ -82,10 +82,10 @@ struct UnitInput {
 /// Reads happen here — outside the `run` scope — so an unreadable path raises
 /// `OSError` before any compiler work starts.
 fn collect_sources(
-    paths: Option<Paths>,
+    paths: Option<Vec<String>>,
     source: Option<String>,
     uri: &str,
-    imports: Option<Paths>,
+    imports: Option<Vec<String>>,
 ) -> PyResult<Vec<UnitInput>> {
     let read = |path: String, is_source: bool| -> PyResult<UnitInput> {
         let content = fpp_fs::BoundedReader {}
@@ -98,7 +98,7 @@ fn collect_sources(
         })
     };
     let mut sources = Vec::new();
-    if let Some(Paths(paths)) = paths {
+    if let Some(paths) = paths {
         for path in paths {
             sources.push(read(path, true)?);
         }
@@ -123,7 +123,7 @@ fn collect_sources(
             "nothing to compile: pass at least one file path or source=...",
         ));
     }
-    if let Some(Paths(imports)) = imports {
+    if let Some(imports) = imports {
         for path in imports {
             sources.push(read(path, false)?);
         }
@@ -228,36 +228,64 @@ fn run_pipeline(inputs: Vec<UnitInput>, depth: Depth) -> (ModelData, Vec<OwnedDi
 /// a stack overflow kills the interpreter.
 const STACK_BYTES: [usize; 3] = [1 << 30, 1 << 28, 1 << 26];
 
-/// How often a waiting call looks for a signal (Ctrl-C) and at its timeout
+/// How often a waiting call looks for a signal (Ctrl-C)
 const POLL: Duration = Duration::from_millis(50);
 
 type Outcome = std::thread::Result<(ModelData, Vec<OwnedDiagnostic>)>;
 
-/// Runs the compiler on a thread of its own and waits for it without the
-/// interpreter lock. The wait is what makes the call interruptible: a signal
-/// handler that raises (`KeyboardInterrupt`) or the end of `timeout` ends the
-/// call. A thread cannot be stopped, so the compiler thread then runs on to
-/// its end in the background and its result is dropped.
+/// What a call was given, kept to ask a child process the same
+struct Asked<'a> {
+    paths: Option<Vec<String>>,
+    source: Option<String>,
+    uri: &'a str,
+    imports: Option<Vec<String>>,
+    depth: Depth,
+}
+
+/// With a `timeout`, the compiler first runs on the same input in a child
+/// process (`fpp.isolated.diagnostics`), which is killed when the time is up
+/// or its memory limit is reached. A thread cannot be stopped, so this is
+/// what makes a call that is given up leave nothing behind: the calling
+/// process compiles only an input that a child process has compiled in time.
+/// The input is compiled twice then; that is the price of the bound.
+fn compiles_within(py: Python<'_>, asked: &Asked<'_>, timeout: Option<f64>) -> PyResult<()> {
+    let Some(seconds) = timeout else {
+        return Ok(());
+    };
+    if !(seconds.is_finite() && seconds >= 0.0) {
+        return Err(PyValueError::new_err("timeout must be a number >= 0"));
+    }
+    let options = PyDict::new(py);
+    options.set_item("source", &asked.source)?;
+    options.set_item("uri", asked.uri)?;
+    options.set_item("analyze", asked.depth == Depth::Full)?;
+    options.set_item("timeout", seconds.min(1e9))?;
+    if asked.depth == Depth::Full {
+        options.set_item("imports", &asked.imports)?;
+    }
+    let isolated = py.import("fpp.isolated")?;
+    isolated.call_method("diagnostics", (&asked.paths,), Some(&options))?;
+    Ok(())
+}
+
+/// Runs the compiler on a thread of its own, for its stack, and waits for it
+/// without the interpreter lock. The wait is what makes the call
+/// interruptible: a signal handler that raises (`KeyboardInterrupt`) ends the
+/// call, and the compiler thread then runs on to its end in the background.
+/// For an input whose cost is not known, `timeout` bounds that:
+/// see [`compiles_within`].
 ///
 /// `catch_unwind` because a compiler panic is reported as `RuntimeError`.
 fn run_off_gil(
     py: Python<'_>,
     inputs: Vec<UnitInput>,
     depth: Depth,
-    timeout: Option<f64>,
 ) -> PyResult<(ModelData, Vec<OwnedDiagnostic>)> {
-    let deadline = match timeout {
-        None => None,
-        Some(seconds) if seconds.is_finite() && seconds >= 0.0 => {
-            Some(Instant::now() + Duration::from_secs_f64(seconds.min(1e9)))
-        }
-        Some(_) => return Err(PyValueError::new_err("timeout must be a number >= 0")),
-    };
     let (sender, receiver) = mpsc::channel::<Outcome>();
     // `spawn` consumes its closure even when it fails, so the attempts share
     // the work and the thread that starts takes it
     let work = Arc::new(Mutex::new(Some((inputs, sender))));
-    let started = STACK_BYTES.iter().any(|stack_bytes| {
+    let started = STACK_BYTES.iter().find_map(|stack_bytes| {
         let work = work.clone();
         let run = move || {
             let taken = work.lock().ok().and_then(|mut work| work.take());
@@ -267,12 +295,15 @@ fn run_off_gil(
                 let _ = sender.send(outcome);
             }
         };
-        let builder = std::thread::Builder::new().stack_size(*stack_bytes);
-        builder.spawn(run).is_ok()
+        // The name tells the thread apart in a listing of the process
+        let builder = std::thread::Builder::new()
+            .name("fpp-compiler".to_string())
+            .stack_size(*stack_bytes);
+        builder.spawn(run).ok()
     });
-    if !started {
+    let Some(thread) = started else {
         return Err(PyRuntimeError::new_err("cannot start the compiler thread"));
-    }
+    };
     let mut receiver = receiver;
     loop {
         // The receiver is moved into the wait and back: it cannot be shared
@@ -281,20 +312,35 @@ fn run_off_gil(
             (receiver, received)
         });
         receiver = returned;
-        match received {
-            Ok(Ok(result)) => return Ok(result),
+        let result = match received {
+            Ok(Ok(result)) => Ok(result),
             Ok(Err(_)) | Err(mpsc::RecvTimeoutError::Disconnected) => {
-                return Err(PyRuntimeError::new_err("internal FPP compiler panic"));
+                Err(PyRuntimeError::new_err("internal FPP compiler panic"))
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-        }
-        py.check_signals()?;
-        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
-            return Err(PyTimeoutError::new_err(
-                "the FPP compiler did not finish within the timeout",
-            ));
-        }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                py.check_signals()?;
+                continue;
+            }
+        };
+        // The thread has sent its result and ends: the call leaves no
+        // thread behind when it returns
+        let _ = py.detach(move || thread.join());
+        return result;
     }
+}
+
+/// The work of `parse` and `analyze`
+fn compile(
+    py: Python<'_>,
+    asked: Asked<'_>,
+    timeout: Option<f64>,
+) -> PyResult<(ModelData, Vec<OwnedDiagnostic>)> {
+    // Before the child process: what is wrong with the arguments is raised
+    // here, and the files are read once
+    let (paths, imports) = (asked.paths.clone(), asked.imports.clone());
+    let sources = collect_sources(paths, asked.source.clone(), asked.uri, imports)?;
+    compiles_within(py, &asked, timeout)?;
+    run_off_gil(py, sources, asked.depth)
 }
 
 /// Parse FPP sources into a syntax tree, without semantic analysis.
@@ -315,11 +361,13 @@ fn run_off_gil(
 ///
 /// A file or `source` larger than 16 MiB, or a path that is not a regular file,
 /// is refused. The call can be interrupted (Ctrl-C), and with `timeout`
-/// (seconds) it raises `TimeoutError` when the compiler is not done by then;
-/// either way the compiler thread, which cannot be stopped, finishes in the
-/// background. Memory is not bounded: for untrusted input ask
-/// `fpp.isolated.diagnostics` first, which runs the call in a child process
-/// with a memory and a time limit.
+/// (seconds) it is safe on input whose cost is not known: the compiler first
+/// runs in a child process (`fpp.isolated.diagnostics`) with a memory limit,
+/// which is killed when the time is up, and the call then raises
+/// `TimeoutError` or `MemoryError` and leaves nothing running. Only an input
+/// the child process has finished is compiled in this process, so such a call
+/// compiles twice. Without `timeout` neither time nor memory is bounded, and
+/// a compiler thread that is interrupted finishes in the background.
 ///
 /// Raises `OSError` if a path cannot be read, `ValueError` if no input is given.
 #[gen_stub_pyfunction]
@@ -332,8 +380,14 @@ fn parse(
     uri: &str,
     timeout: Option<f64>,
 ) -> PyResult<Py<SyntaxTree>> {
-    let sources = collect_sources(paths, source, uri, None)?;
-    let (data, diags) = run_off_gil(py, sources, Depth::Syntax, timeout)?;
+    let asked = Asked {
+        paths: paths.map(|Paths(paths)| paths),
+        source,
+        uri,
+        imports: None,
+        depth: Depth::Syntax,
+    };
+    let (data, diags) = compile(py, asked, timeout)?;
     SyntaxTree::build(py, data, diags)
 }
 
@@ -354,11 +408,13 @@ fn parse(
 ///
 /// As for `parse`, a file or `source` larger than 16 MiB, or a path that is not a regular file,
 /// is refused. The call can be interrupted (Ctrl-C), and with `timeout`
-/// (seconds) it raises `TimeoutError` when the compiler is not done by then;
-/// either way the compiler thread, which cannot be stopped, finishes in the
-/// background. Memory is not bounded: for untrusted input ask
-/// `fpp.isolated.diagnostics` first, which runs the call in a child process
-/// with a memory and a time limit.
+/// (seconds) it is safe on input whose cost is not known: the compiler first
+/// runs in a child process (`fpp.isolated.diagnostics`) with a memory limit,
+/// which is killed when the time is up, and the call then raises
+/// `TimeoutError` or `MemoryError` and leaves nothing running. Only an input
+/// the child process has finished is compiled in this process, so such a call
+/// compiles twice. Without `timeout` neither time nor memory is bounded, and
+/// a compiler thread that is interrupted finishes in the background.
 ///
 /// Raises `OSError` if a path cannot be read, `ValueError` if no source is given.
 #[gen_stub_pyfunction]
@@ -372,8 +428,14 @@ fn analyze(
     imports: Option<Paths>,
     timeout: Option<f64>,
 ) -> PyResult<Py<Model>> {
-    let sources = collect_sources(paths, source, uri, imports)?;
-    let (data, diags) = run_off_gil(py, sources, Depth::Full, timeout)?;
+    let asked = Asked {
+        paths: paths.map(|Paths(paths)| paths),
+        source,
+        uri,
+        imports: imports.map(|Paths(paths)| paths),
+        depth: Depth::Full,
+    };
+    let (data, diags) = compile(py, asked, timeout)?;
     Py::new(py, Model::new(data, diags))
 }
 

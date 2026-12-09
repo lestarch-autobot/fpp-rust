@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/shift_boolean_value_error.fpp:1.2
+ >on&stant b =( &true >> 1
+ ^
+error: invalid token: '>'

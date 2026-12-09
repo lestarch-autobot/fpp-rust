@@ -7,11 +7,14 @@ use indexmap::IndexMap;
 use num_bigint::BigInt;
 use num_traits::Zero;
 use numeric::{float_to_int, int_to_double, int_to_float, shift_left, shift_right, truncate_int};
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::sync::Arc;
 
 mod display;
 mod numeric;
+mod text;
+pub use text::Text;
 
 /// An FPP value
 #[derive(Debug, Clone)]
@@ -34,9 +37,9 @@ impl Value {
     pub fn add(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| Ok(v1 + v2),
+                int_op: |v1, v2| numeric::in_java_range(v1 + v2),
                 double_op: |v1, v2| Ok(v1 + v2),
-                string_op_opt: Some(|v1, v2| Ok(format!("{v1}{v2}"))),
+                string_op_opt: Some(Text::concat),
             },
             other,
         )
@@ -160,7 +163,7 @@ impl Value {
     pub fn convert(&self, ty_a: &Arc<Type>) -> Option<Value> {
         // As in the reference, a value that has the type already is not
         // rebuilt; nested aggregates then share what they contain
-        if self.is_aggregate_of_type(&Type::underlying_type(ty_a)) {
+        if self.is_aggregate_of_type(&Type::underlying_type(ty_a), &mut HashSet::new()) {
             return Some(self.clone());
         }
         fpp_core::stack::grow(|| {
@@ -177,15 +180,17 @@ impl Value {
     }
 
     /// Whether this is an anonymous array or struct value of exactly the
-    /// type `ty`
-    fn is_aggregate_of_type(&self, ty: &Type) -> bool {
+    /// type `ty`. `seen` holds the shared values found to have a type: a
+    /// value that is used twice at every level is looked at once, not 2^n
+    /// times.
+    fn is_aggregate_of_type(&self, ty: &Type, seen: &mut HashSet<(usize, usize, usize)>) -> bool {
         match (self, ty) {
             (Value::AnonArray(array), Type::AnonArray(array_type)) => {
                 array.scalar.is_none()
                     && array.repeated_element().is_none()
                     && !array.is_empty()
                     && array_type.size == Some(array.len())
-                    && array.iter().all(|e| e.has_type(&array_type.elt_type))
+                    && array.iter().all(|e| e.has_type(&array_type.elt_type, seen))
             }
             (Value::AnonStruct(anon_struct), Type::AnonStruct(struct_type)) => {
                 anon_struct.members.len() == struct_type.members.len()
@@ -193,7 +198,7 @@ impl Value {
                         .members
                         .iter()
                         .zip(&struct_type.members)
-                        .all(|((name, v), (type_name, t))| name == type_name && v.has_type(t))
+                        .all(|((name, v), (type_name, t))| name == type_name && v.has_type(t, seen))
             }
             _ => false,
         }
@@ -201,13 +206,25 @@ impl Value {
 
     /// Whether this value has exactly the type `ty`, for the values where
     /// that is told without building the type
-    fn has_type(&self, ty: &Type) -> bool {
+    fn has_type(&self, ty: &Type, seen: &mut HashSet<(usize, usize, usize)>) -> bool {
         match (self, ty) {
             (Value::PrimitiveInteger(v), Type::PrimitiveInt(kind)) => v.kind == *kind,
             (Value::Integer(_), Type::Integer) => true,
             (Value::Float(v), Type::Float(kind)) => v.kind == *kind,
             (Value::Boolean(_), Type::Boolean) => true,
-            _ => fpp_core::stack::grow(|| self.is_aggregate_of_type(ty)),
+            _ => {
+                let key = self
+                    .storage_key()
+                    .map(|(storage, def)| (storage, def, std::ptr::from_ref(ty) as usize));
+                if key.is_some_and(|key| seen.contains(&key)) {
+                    return true;
+                }
+                let has_type = fpp_core::stack::grow(|| self.is_aggregate_of_type(ty, seen));
+                if let (true, Some(key)) = (has_type, key) {
+                    seen.insert(key);
+                }
+                has_type
+            }
         }
     }
 
@@ -414,7 +431,7 @@ impl Value {
     pub fn mul(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| Ok(v1 * v2),
+                int_op: numeric::multiply,
                 double_op: |v1, v2| Ok(v1 * v2),
                 string_op_opt: None,
             },
@@ -510,7 +527,7 @@ impl Value {
     pub fn sub(&self, other: &Value) -> MathResult {
         self.binop(
             Binop {
-                int_op: |v1, v2| Ok(v1 - v2),
+                int_op: |v1, v2| numeric::in_java_range(v1 - v2),
                 double_op: |v1, v2| Ok(v1 - v2),
                 string_op_opt: None,
             },
@@ -584,6 +601,12 @@ pub enum MathError {
     InvalidInputs,
     /// The divisor is zero
     DivByZero,
+    /// The string that an addition computes is longer than a string of the
+    /// Java runtime can be
+    StringOverflow,
+    /// The integer that the operation computes is larger than a `BigInteger`
+    /// of the Java runtime can be
+    IntegerOverflow,
 }
 
 /// The result of an operation on values
@@ -618,7 +641,7 @@ pub struct BooleanValue(pub bool);
 
 /// String values
 #[derive(Debug, Clone)]
-pub struct StringValue(pub String);
+pub struct StringValue(pub Text);
 
 /// Array values
 #[derive(Debug, Clone)]
@@ -679,11 +702,12 @@ impl AnonStructValue {
         anon_struct_type: &AnonStructType,
     ) -> Option<AnonStructValue> {
         let mut members = IndexMap::new();
+        let mut shared = shared::SharedConversions::default();
         for (m, t) in &anon_struct_type.members {
             // If this value has member m, then convert its value to the
             // member type. Otherwise use the default value at the member type.
             let v = match self.members.get(m) {
-                Some(v) => v.convert(t)?,
+                Some(v) => shared.convert(v, t)?,
                 None => t.default_value()?,
             };
             members.insert(m.clone(), v);
@@ -740,8 +764,11 @@ struct Binop {
     /// The double-precision floating point operation
     double_op: Op<f64>,
     /// The optional string operation
-    string_op_opt: Option<Op<String>>,
+    string_op_opt: Option<StringOp>,
 }
+
+/// An operation on two strings
+type StringOp = fn(&Text, &Text) -> Result<Text, MathError>;
 
 /// A binary operation
 type Op<T> = fn(&T, &T) -> Result<T, MathError>;
@@ -749,5 +776,7 @@ type Op<T> = fn(&T, &T) -> Result<T, MathError>;
 /// A shift operation
 type IntShiftOp = fn(&BigInt, &BigInt) -> Result<BigInt, MathError>;
 
+pub(crate) mod shared;
+pub(crate) use shared::SharedConversions;
 #[cfg(test)]
 mod tests;

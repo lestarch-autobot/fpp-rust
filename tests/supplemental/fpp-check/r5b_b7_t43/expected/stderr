@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:10.2
+ import M.Top
+ ^
+error: duplicate instance Top
+previous occurrence is here:
+[ local path prefix ]/a.fpp:9.15
+ topology U { import Top
+              ^

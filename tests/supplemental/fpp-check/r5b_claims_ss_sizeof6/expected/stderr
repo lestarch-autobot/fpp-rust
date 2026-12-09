@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.35
+constant e = sizeof(string size s.y)
+                                  ^
+error: no member y in anonymous struct value
+symbol is defined here:
+[ local path prefix ]/a.fpp:2.1
+constant s = { x = 1 }
+^

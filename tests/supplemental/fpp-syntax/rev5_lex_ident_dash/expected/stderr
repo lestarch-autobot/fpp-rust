@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.11
+constant a-b = 1
+          ^
+error: = expected

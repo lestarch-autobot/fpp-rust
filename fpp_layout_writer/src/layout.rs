@@ -80,7 +80,7 @@ fn write_topology(a: &Analysis, dir: &str, node: &DefTopology) -> Result<(), Lay
     for (graph_name, connections) in graphs {
         let connections: Vec<Connection> = connections.iter().cloned().collect();
         let sorted = topology.sort_connections(&connections);
-        let lines = connection_layout_lines(topology, &sorted);
+        let lines = connection_layout_lines(topology, &sorted)?;
         let file_name = connection_graph_file_name(graph_name);
         write_lines_to_file(dir, &directory_name, &file_name, &lines)?;
     }
@@ -104,53 +104,67 @@ fn connection_graph_file_name(base_name: &str) -> String {
 /// not the target, as `java.io.File.delete` does. A directory that exists
 /// and cannot be listed ends the reference with an exception.
 ///
-/// The reference does this through `java.io.File`, which names files in the
-/// character set of the Java runtime (`fpp_core::os_path`): a character of
-/// `directory` that the set does not have is a question mark, and a file
-/// whose name the runtime cannot read is to the runtime a file of another
-/// name, which does not exist: it stays, and the directory with it.
-fn delete_layout_directory(directory_name: &str) -> Result<(), LayoutError> {
-    let directory = &fpp_core::os_path(directory_name);
-    if !directory.is_dir() {
+/// The reference does this through `java.io.File`, which keeps a name as a
+/// string and encodes it in the character set of the locale
+/// (`fpp_core::os_path`): a character of `directory` that the set does not
+/// have is a question mark. A file whose name the runtime cannot read is,
+/// to the reference, a file of another name (the one that the decoded name
+/// encodes to), which mostly does not exist: the file stays, and the
+/// directory with it.
+fn delete_layout_directory(directory: &str) -> Result<(), LayoutError> {
+    let os_directory = fpp_core::os_path(directory);
+    let directory_path = os_directory.as_path();
+    if !directory_path.is_dir() {
         return Ok(());
     }
-    let entries = std::fs::read_dir(directory).map_err(|_| java_files::list_files_is_null())?;
+    let entries =
+        std::fs::read_dir(directory_path).map_err(|_| java_files::list_files_is_null())?;
     for entry in entries.flatten() {
-        // `File.listFiles`: the name as the runtime reads it, in the directory
+        // `File.listFiles`: the name as the runtime reads it, below the
+        // directory; the file that this names to the operating system
         let name = fpp_core::native_name(&entry.file_name());
-        let file = fpp_core::os_path(format!("{directory_name}/{name}"));
+        let file = fpp_core::os_path(format!("{directory}/{name}"));
         if file.is_file() {
             // `File.delete` reports a failure by returning false, which
-            // the reference ignores: the file stays
+            // the reference ignores (LayoutWriter.scala): the file stays
             let _ = std::fs::remove_file(file);
         }
     }
     // Ignored like the result of `File.delete` in the reference: a directory
     // that is not empty (a file could not be deleted, or it holds
     // directories) stays
-    let _ = if directory.is_symlink() {
-        std::fs::remove_file(directory)
+    let _ = if directory_path.is_symlink() {
+        std::fs::remove_file(directory_path)
     } else {
-        std::fs::remove_dir(directory)
+        std::fs::remove_dir(directory_path)
     };
     Ok(())
 }
 
 /// The layout lines of the connections of one graph.
-fn connection_layout_lines(topology: &Topology, connections: &[Connection]) -> Vec<Line> {
+fn connection_layout_lines(
+    topology: &Topology,
+    connections: &[Connection],
+) -> Result<Vec<Line>, LayoutError> {
     let mut lines = Vec::new();
     for c in connections {
         for (endpoint, numbers) in [
             (&c.from, &topology.from_port_number_map),
             (&c.to, &topology.to_port_number_map),
         ] {
+            let number = numbers.get(c).ok_or_else(|| {
+                LayoutError::Internal(format!(
+                    "a connection of a checked topology has port numbers: {}",
+                    endpoint.port.port_instance
+                ))
+            })?;
             lines.push(line(endpoint.port.interface_instance.unqualified_name()));
             lines.push(line(endpoint.port.port_instance.to_string()));
-            lines.push(line(numbers[c].to_string()));
+            lines.push(line(number.to_string()));
         }
         lines.push(line(""));
     }
-    lines
+    Ok(lines)
 }
 
 /// Write `lines` to the file `file_name` in the directory `directory_name`
@@ -171,9 +185,15 @@ fn write_lines_to_file(
 ) -> Result<(), LayoutError> {
     let directory = java_files::path_of(&[dir, directory_name]);
     // `Paths.get(dir, directoryName)` of the reference
-    fpp_core::require_native_path(&directory);
+    if !fpp_core::is_native_path(&directory) {
+        let exception = fpp_core::invalid_path_exception(&directory);
+        return Err(JavaException(exception).into());
+    }
     java_files::create_directories(&directory)?;
     let path = java_files::path_of(&[dir, directory_name, file_name]);
+    // A file that cannot be opened is skipped on purpose: `file.openWrite()`
+    // of the reference gives the error as a value, which `writeLinesToFile`
+    // (LayoutWriter.scala) drops, and the next graph is written
     if let Ok(file) = std::fs::File::create(fpp_core::os_path(path)) {
         // The reference writes through a `PrintWriter`, which records an
         // error instead of throwing it, and never asks for it

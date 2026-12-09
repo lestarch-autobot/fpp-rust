@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:10.20
+ connections K { E.o -> d.i } }
+                   ^
+error: o is not a port instance of topology E

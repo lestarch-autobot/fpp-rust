@@ -1,5 +1,5 @@
 use super::{
-    GeneralKind, GeneralPortInstance, InternalPortInstance, SpecialPortInstance,
+    GeneralKind, GeneralPortInstance, ImportNodeIds, InternalPortInstance, SpecialPortInstance,
     TopologyPortInstance,
 };
 use crate::Analysis;
@@ -99,7 +99,12 @@ impl PortInstance {
     /// the import into the component. All the in-between locations are for
     /// imports into other interfaces.
     pub fn get_import_locs(&self) -> Vec<Span> {
-        get_import_locs(self.get_import_node_ids())
+        match self {
+            PortInstance::General(pi) => pi.get_import_locs(),
+            PortInstance::Special(pi) => pi.get_import_locs(),
+            // Internal and topology ports cannot be imported
+            PortInstance::Topology(_) | PortInstance::Internal(_) => vec![],
+        }
     }
 
     /// Gets the node IDs of the import specifiers (if this port was imported),
@@ -272,7 +277,7 @@ impl PortInstance {
             kind,
             size,
             ty,
-            import_node_ids: vec![],
+            import_node_ids: ImportNodeIds::new(),
         })
     }
 
@@ -372,7 +377,7 @@ impl PortInstance {
             def,
             priority,
             queue_full,
-            import_node_ids: vec![],
+            import_node_ids: ImportNodeIds::new(),
         })
     }
 

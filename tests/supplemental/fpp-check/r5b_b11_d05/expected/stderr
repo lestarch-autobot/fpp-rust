@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.18
+ connections K { c.ip -> d.ip
+                 ^
+error: cannot connect to internal port
+port instance is specified here:
+[ local path prefix ]/a.fpp:2.22
+active component C { internal port ip
+                     ^

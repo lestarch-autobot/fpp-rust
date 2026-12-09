@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.20
+ connections K { x.nope -> x.i } } }
+                   ^
+  expanded at [ local path prefix ]/a.fpp:9.12
+error: nope is not a port instance of interface I

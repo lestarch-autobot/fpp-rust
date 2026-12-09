@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.28
+module template T(constant é: U32) { }
+                           ^
+error: invalid token: unicode value 233, hex 0xe9

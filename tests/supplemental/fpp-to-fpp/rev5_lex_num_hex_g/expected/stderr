@@ -1,0 +1,5 @@
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.14
+constant a = 0xg
+             ^
+error: invalid token: invalid literal number

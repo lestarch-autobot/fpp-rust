@@ -33,6 +33,7 @@ mod model;
 mod noderef;
 mod pipeline;
 mod sem;
+mod text;
 mod visitor;
 
 use model::{Model, SyntaxTree, TransUnit};

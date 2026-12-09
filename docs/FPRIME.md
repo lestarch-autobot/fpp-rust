@@ -25,7 +25,8 @@ They are not on PyPI. In the virtual environment of an F Prime project:
 
 ```sh
 pip install -r fprime/requirements.txt       # as usual; installs the nasa/fpp tools
-pip install --force-reinstall --no-deps fprime_fpp-4.0.0a2-*.whl
+pip install fprime_fpp-4.0.0a2+rust.*.whl     # replaces them: pip ranks the local version higher
+fprime-fpp-implementation fpp-rust           # fails unless the tools of this package are first on PATH
 fpp-check --help | head -n 1                 # fpp-check v4.0.0a2
 fprime-util generate && fprime-util build    # no -DFPRIME_SKIP_TOOLS_VERSION_CHECK
 ```
@@ -40,7 +41,7 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 
 ## What the package is
 
-| | nasa/fpp `fprime-fpp` 4.0.0a2 | fpp-rust `fprime-fpp` 4.0.0a2 |
+| | nasa/fpp `fprime-fpp` 4.0.0a2 | fpp-rust `fprime-fpp` 4.0.0a2+rust.1 |
 | --- | --- | --- |
 | Executables | `fpp`, `fpp-check`, `fpp-depend`, `fpp-filenames`, `fpp-from-xml`, `fpp-locate-defs`, `fpp-locate-uses`, `fpp-syntax`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-fpp`, `fpp-to-layout`, `fpp-to-json` | the same |
 | Python module | `fprime_fpp`: the launcher, `python -m fprime_fpp`; `fprime_fpp.__main__.main()` runs the tool that `sys.argv[0]` names | the same: `python -m fprime_fpp <subcommand> ...` runs `fpp <subcommand> ...`, and `fprime_fpp.__main__.main()` runs the tool that `sys.argv[0]` names. Also `fprime_fpp.IMPLEMENTATION` (`"fpp-rust"`) and `fprime_fpp.FPP_COMMIT` |
@@ -48,21 +49,21 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 | Entry points | `console_scripts` metadata, one per executable (13): pip writes a Python script per tool | none, by design (below): the executables are files of the wheel |
 | Installed size | about 60 MB: one native image and the launchers | about 13 MB: the executable `fpp` (8 MB) holds the tools, and each `fpp-<tool>` is a launcher of 0.4 MB that replaces itself with `fpp` |
 | How they start | Python launchers that start one native image (`fpp check ...`), or `fpp.jar` on a JVM where there is no native image | native launchers that start `fpp`; no Python, no JVM |
-| Version | `fpp-check --help` prints `fpp-check v4.0.0a2` | the same |
+| Version | 4.0.0a2; `fpp-check --help` prints `fpp-check v4.0.0a2` | 4.0.0a2+rust.1; `--help` prints the same |
 | Platforms | wheels for Linux x86-64 and aarch64 (manylinux 2.28) and macOS; a `py3-none-any` wheel with `fpp.jar` for the rest (needs Java) | wheels for the same platforms; a source distribution for the rest (needs cargo) |
 
 - **Name and version.** F Prime pins `fprime-fpp==4.0.0a2` in
-  `requirements.txt`. The wheel has exactly that version, so `pip install -r
-  requirements.txt` keeps it, `pip check` passes and `fprime-util` does not
-  warn (it compares the installed version with the pin as text, so a local
-  label such as `4.0.0a2+rust` draws "unexpected version"). `pip list` cannot
-  tell the two packages apart; `pip show fprime-fpp` can: the summary of this
-  one says "the native Rust implementation (fpp-rust)" and its home page is
-  this repository. Neither `pip list` nor `fpp-check --help` shows it, so when
-  a build fails in a way that the release does not (`Svc/CmdDispatcher`,
-  below), run `pip show fprime-fpp` first; `file "$(command -v fpp-check)"`
-  also tells: an executable here, a Python script in the nasa/fpp package.
-  The version lives in `fpp/pyproject.toml`.
+  `requirements.txt`. The wheel has that version with a local version label,
+  `4.0.0a2+rust.<n>` (PEP 440; `fpp/pyproject.toml`). The pin matches it, so
+  `pip install -r requirements.txt` keeps it, and pip
+  ranks it above the plain 4.0.0a2, so `pip install <wheel>` replaces the
+  nasa/fpp package without `--force-reinstall`. `pip list` shows the label.
+  The price is one line: `fprime-util` compares the installed version with
+  the pin as text and prints `[WARNING] fprime-fpp has unexpected version.
+  Expected: 4.0.0a2 found 4.0.0a2+rust.1` on each build, which then goes on.
+  The tools print the version without the label. When a build fails in a
+  way that the release does not (`Svc/CmdDispatcher`, below), look at `pip
+  list` first.
 - **Version check.** The F Prime build (`cmake/autocoder/fpp.cmake`) runs
   `fpp-depend`, `fpp-to-cpp`, `fpp-locate-defs` and `fpp-to-dict` with
   `--help`, and requires the version in the first line to end with the version
@@ -75,39 +76,44 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
   for a launcher that prints `[ERROR] fpp-to-json is no longer supported.
   Please migrate to fprime-fpp-python` and exits with status 215. The
   executable of this wheel does the same. F Prime does not run it.
-- **No `console_scripts`: the one difference that is kept.** With entry
-  points, pip writes a Python script for each tool into the directory of the
-  executables, in place of the executable itself; each run then starts
-  Python first (38 ms against 2 ms for `fpp-check --help` on the benchmark
-  machine, and F Prime runs the tools hundreds of times per build). So
-  `importlib.metadata.entry_points()` lists nothing for this package. F Prime
-  and the packages of its `requirements.txt` do not read the entry points of
-  `fprime-fpp` nor import `fprime_fpp` (searched the Python files of an
-  environment made from `requirements.txt`, and F Prime itself).
+- **No `console_scripts` for the tools: the one difference that is kept.**
+  With entry points, pip writes a Python script for each tool into the
+  directory of the executables, in place of the executable itself; each run
+  then starts Python first (38 ms against 2 ms for `fpp-check --help` on the
+  benchmark machine, and F Prime runs the tools hundreds of times per
+  build). So `importlib.metadata.entry_points()` lists nothing for this
+  package; its check `fprime-fpp-implementation` (below) is an executable
+  too. F Prime and the packages of its
+  `requirements.txt` do not read the entry points of `fprime-fpp` nor import
+  `fprime_fpp` (searched the Python files of an environment made from
+  `requirements.txt`, and F Prime itself).
 - **One executable.** The launchers need `fpp` in their directory; copied
   elsewhere alone, a launcher fails with `cannot run .../fpp: ...; reinstall
   fprime-fpp`. A symbolic link to a launcher works. A plain `cargo build`
   (no feature `multicall`) gives self-contained executables instead.
-- **Which package is installed.** `python -c "import fprime_fpp;
-  print(fprime_fpp.IMPLEMENTATION, fprime_fpp.FPP_COMMIT)"` prints `fpp-rust`
-  and the nasa/fpp commit; with the nasa/fpp package it fails
+- **Which package is installed.** The wheel has the command
+  `fprime-fpp-implementation`: it prints `fpp-rust` and the nasa/fpp commit,
+  and fails when the `fpp-check` first on `PATH` is not the one of the
+  package; `fprime-fpp-implementation fpp-rust` is the same check for a
+  build script. The nasa/fpp package has no such command, so where that
+  package is installed the command is not found. `python -c "import
+  fprime_fpp; print(fprime_fpp.IMPLEMENTATION, fprime_fpp.FPP_COMMIT)"`
+  prints the same two; with the nasa/fpp package it fails
   (`AttributeError`).
-- **Reinstalling.** Both packages are `fprime-fpp` 4.0.0a2, so pip sees no
-  difference: `pip install -r requirements.txt` keeps whichever is installed,
-  and `pip install --force-reinstall fprime-fpp==4.0.0a2` (or a new
-  environment) brings back the nasa/fpp tools from PyPI without a word. In
-  the other direction, `pip install fprime_fpp-4.0.0a2-*.whl` in an
-  environment that has the nasa/fpp package does nothing and says nothing;
-  only `pip install --force-reinstall --no-deps <wheel>` replaces it. So
-  check after changing an environment: `scripts/fprime/check-implementation.sh`
-  prints `fpp-rust` or `nasa`, and with the expected name as its argument it
-  fails when the other one is installed or when the tools first on `PATH`
-  are not those of the package. `scripts/fprime/build.sh` runs that check
-  before it builds when `FPRIME_FPP_IMPLEMENTATION` is set, as every build of
-  the F Prime workflow does; the workflow also installs the wheel the plain
-  way first and requires the check to fail. The package is not on PyPI.
+- **Reinstalling.** `pip install <wheel>` over the nasa/fpp package replaces
+  it, and `pip install -r requirements.txt` afterwards keeps the wheel (pip
+  25.0.1; the F Prime workflow does both and checks). Two commands bring
+  back the nasa/fpp tools from PyPI: `pip install --force-reinstall
+  fprime-fpp==4.0.0a2` and a new environment. So check after changing an
+  environment, with `fprime-fpp-implementation` or, from a checkout,
+  `scripts/fprime/check-implementation.sh`, which prints `fpp-rust` or
+  `nasa`, and with the expected name as its argument fails when the other
+  one is installed or when the tools first on `PATH` are not those of the
+  package. `scripts/fprime/build.sh` runs that check before it builds when
+  `FPRIME_FPP_IMPLEMENTATION` is set, as every build of the F Prime workflow
+  does. The package is not on PyPI.
 - **Platforms without a wheel** (musl, glibc before 2.28, other
-  architectures): `pip install fprime_fpp-4.0.0a2.tar.gz`, the source
+  architectures): `pip install fprime_fpp-4.0.0a2+rust.1.tar.gz`, the source
   distribution that CI builds, installs and attaches next to the wheels; it
   compiles the same package and needs cargo (about three minutes). There is
   no wheel that runs everywhere, as the jar of nasa/fpp does. Windows has
@@ -237,7 +243,8 @@ the version check on, and is required on `main`:
 | Linux aarch64, macOS arm64 | framework, ref |
 | macOS x86-64 | none: the wheel is built, installed and run |
 
-The unit-test builds are compared on one platform because they add no model
+The unit-test builds are compared on one platform in every run, and on Linux
+aarch64 and macOS arm64 in the weekly run only, because they add no model
 and no tool: they run the same tools on the same files plus the test models,
 with `-u` and `-t`. Each takes 10 to 25 minutes per tool set on the hosted
 runners, and the macOS runners are the scarce ones.
@@ -307,7 +314,7 @@ version check of the build objects.
   reference jar (on a JVM) and of the `fprime-fpp` release on the same
   platform. On Linux x86-64 the unit-test builds (framework-ut, ref-ut,
   fpptest-ut) are compared with the reference jar as well; on the other two
-  platforms they are not built.
+  platforms they are built and compared in the weekly run only.
 - glibc: the Linux wheels are built in the manylinux 2.28 container and the
   workflow installs and runs them in an AlmaLinux 8 container (glibc 2.28,
   the base of RHEL and UBI 8). No F Prime build runs there. A wheel built
@@ -317,7 +324,7 @@ version check of the build objects.
   manylinux_2_28` (needs `pip install ziglang`) builds for 2.28 as CI does.
 - No wheel for musl (Alpine) or for glibc older than 2.28, and no
   `py3-none-any` wheel: there the source distribution
-  (`fprime_fpp-4.0.0a2.tar.gz`, see "What the package is") installs, which
+  (`fprime_fpp-4.0.0a2+rust.1.tar.gz`, see "What the package is") installs, which
   needs cargo; the nasa/fpp package falls back to its jar on a JVM instead.
 - macOS x86-64: the wheel is built, installed and run (version, `fpp-check`
   of a model) on an Intel runner; no F Prime build and no comparison of

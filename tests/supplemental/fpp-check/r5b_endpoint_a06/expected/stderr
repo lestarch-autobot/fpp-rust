@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:10.30
+module O { expand T(instance O2.Top) }
+                             ^
+error: encountered a use-def cycle:
+  use O2.Top at [ local path prefix ]/a.fpp:10.30 refers to definition Top at [ local path prefix ]/a.fpp:7.36
+  use x at [ local path prefix ]/a.fpp:7.60 refers to definition x at [ local path prefix ]/a.fpp:11.31
+  use O.Top at [ local path prefix ]/a.fpp:11.31 refers to definition Top at [ local path prefix ]/a.fpp:7.36
+  use x at [ local path prefix ]/a.fpp:7.60 refers to definition x at [ local path prefix ]/a.fpp:10.30

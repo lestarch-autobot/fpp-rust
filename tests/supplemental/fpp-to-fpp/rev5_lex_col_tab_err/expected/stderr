@@ -1,0 +1,21 @@
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.9
+constant	a	=	=
+        ^
+error: invalid token: unicode value 9, hex 0x9
+note: embedded tab characters are not allowed in FPP source files
+try configuring your editor to convert tabs to spaces
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.11
+constant	a	=	=
+        	 ^
+error: invalid token: unicode value 9, hex 0x9
+note: embedded tab characters are not allowed in FPP source files
+try configuring your editor to convert tabs to spaces
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.13
+constant	a	=	=
+        	 	 ^
+error: invalid token: unicode value 9, hex 0x9
+note: embedded tab characters are not allowed in FPP source files
+try configuring your editor to convert tabs to spaces

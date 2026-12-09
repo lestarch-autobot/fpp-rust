@@ -1,0 +1,10 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.14
+constant a = "x
+             ^
+error: invalid token: missing string double quote closure
+fpp-syntax
+[ local path prefix ]/model.fpp:2.2
+y"
+ ^
+error: invalid token: missing string double quote closure

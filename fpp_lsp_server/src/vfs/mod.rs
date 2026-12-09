@@ -74,8 +74,7 @@ impl Vfs {
         }
 
         let path_uri = Uri::from_str(path)?;
-        let fs_path = path_uri.path().to_string();
-        match read_text(std::path::Path::new(&fs_path)) {
+        match read_text(&crate::uri::disk_path(&path_uri)) {
             Ok(text) => {
                 self.files
                     .write()
@@ -109,8 +108,7 @@ impl Vfs {
         }
 
         let path_uri = Uri::from_str(path)?;
-        let fs_path = path_uri.path().to_string();
-        match read_text(std::path::Path::new(&fs_path)) {
+        match read_text(&crate::uri::disk_path(&path_uri)) {
             Ok(text) => {
                 self.files
                     .write()

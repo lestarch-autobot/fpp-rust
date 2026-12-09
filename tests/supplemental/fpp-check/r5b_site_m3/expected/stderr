@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.25
+ connections K { c.a -> c.b } }
+                        ^
+error: cannot connect to internal port
+port instance is specified here:
+[ local path prefix ]/a.fpp:4.3
+  internal port b
+  ^

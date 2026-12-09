@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:5.28
+ time connections instance c }
+                           ^
+error: instance c has no time get input port

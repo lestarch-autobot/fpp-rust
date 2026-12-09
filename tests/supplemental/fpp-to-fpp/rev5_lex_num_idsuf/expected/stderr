@@ -1,0 +1,5 @@
+fpp-to-fpp
+[ local path prefix ]/model.fpp:1.15
+constant a = 1abc
+              ^
+error: unexpected token

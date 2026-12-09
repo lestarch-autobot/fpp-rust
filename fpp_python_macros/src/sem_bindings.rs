@@ -687,6 +687,16 @@ enum Arg {
 }
 
 impl Arg {
+    /// Whether this is a type or a value of the analysis, in an `Arc` or an
+    /// `Option` or not
+    fn is_type_or_value(&self) -> bool {
+        match self {
+            Arg::Union(name) => name == "Type" || name == "Value",
+            Arg::Arc(inner) | Arg::Opt(inner) => inner.is_type_or_value(),
+            _ => false,
+        }
+    }
+
     /// The Python-facing Rust type of the parameter.
     ///
     /// Wrapper-backed args take a `PyRef<'_, …>` of the *base* class, so any
@@ -2018,6 +2028,7 @@ fn method_arg_parts(
         has_py_param = true;
         let ty = arg.sig_ty();
         sig.push(quote!(#n: #ty));
+        let passed = call.len();
         match arg {
             // A scalar needs no native materialization: its pass form is the token.
             Arg::Scalar(_) => call.push(arg.native(&quote!(#n), data, false, reg)),
@@ -2038,6 +2049,12 @@ fn method_arg_parts(
                     quote!(#local)
                 });
             }
+        }
+        // A type or value that is passed is no larger than one a method is
+        // called on (`crate::text::within_reach`)
+        if arg.is_type_or_value() {
+            let passed = &call[passed];
+            prelude.push(quote!(crate::text::argument_within_reach(#passed)?;));
         }
     }
     MethodArgs {
@@ -2080,7 +2097,9 @@ fn native_call_stmt(call: &TokenStream, throws: &Option<Ident>, data: &TokenStre
         },
         Some(_) => quote! {
             let __r = #call.map_err(|__e| {
-                ::pyo3::exceptions::PyValueError::new_err(::std::format!("{:?}", __e))
+                ::pyo3::exceptions::PyValueError::new_err(
+                    crate::text::bounded(::std::format_args!("{:?}", __e)),
+                )
             })?;
         },
         None => quote!(let __r = #call;),
@@ -2136,16 +2155,26 @@ fn emit_union_methods(u: &UnionDecl, reg: &Registry) -> Vec<TokenStream> {
         let expr = m.shape.expr(&vref, &model, &data, reg);
         let ty = m.shape.ty(reg);
         let prelude = &args.prelude;
+        let takes_type_or_value = m.params.iter().any(
+            |param| matches!(&param.kind, ArgKind::Value { arg, .. } if arg.is_type_or_value()),
+        );
         let call_stmt = native_call_stmt(&call, &m.throws, &data);
         // The native call may read the retained compiler context (annotations,
         // `Node::span`), so it runs under `run_ref`. This enters the context only
         // for the duration of the call/conversion; the conversion itself never
         // re-enters `run_ref` (spans resolve lazily), so nesting cannot occur.
         let body = quote! {
-            ::fpp_core::run_ref(&#data.ctx, || {
-                #(#prelude)*
-                #call_stmt
-                Ok(#expr)
+            // A method of the analysis is not called on a value or type
+            // that is too large to visit (`crate::text::within_reach`)
+            crate::text::within_reach(&self.#accessor)?;
+            // With stack for the nesting of the receiver, and for that of
+            // any type or value that is passed
+            crate::text::with_stack(#takes_type_or_value, || {
+                ::fpp_core::run_ref(&#data.ctx, || {
+                    #(#prelude)*
+                    #call_stmt
+                    Ok(#expr)
+                })
             })
         };
         // `node() -> Node` on a symbol-like union yields an AST node *id*, so it is
@@ -2198,9 +2227,16 @@ fn emit_subclass_getters(
     let emit_one = |gname: &Ident, shape: &Shape, field_access: &TokenStream| -> TokenStream {
         let expr = shape.expr(field_access, &model, &data, reg);
         let ty = shape.ty(reg);
+        // The text of a string value is not written out beyond a bound
+        // (`crate::text::within_reach_as_text`)
+        let written = matches!(shape, Shape::Str)
+            .then(|| quote!(crate::text::within_reach_as_text(#field_access)?;));
         let body = quote! {
             match #scrut {
-                #native::#variant(x) => Ok(#expr),
+                #native::#variant(x) => {
+                    #written
+                    Ok(#expr)
+                }
                 _ => unreachable!(),
             }
         };
@@ -2298,9 +2334,14 @@ fn emit_subclass_getters(
                 let call_stmt = native_call_stmt(&call, &m.throws, &data);
                 // The native call may read the retained compiler context, so it
                 // runs under `run_ref` (see `emit_union_methods`).
+                // A list is not made of more elements than can be visited
+                // (`crate::text::within_reach_as_list`)
+                let listed = matches!(m.shape, Shape::List(_))
+                    .then(|| quote!(crate::text::within_reach_as_list(x)?;));
                 let body = quote! {
                     match #scrut {
                         #native::#variant(x) => ::fpp_core::run_ref(&#data.ctx, || {
+                            #listed
                             #(#prelude)*
                             #call_stmt
                             Ok(#expr)
@@ -2337,7 +2378,7 @@ fn repr_fill(
 ) -> Option<(&'static str, TokenStream)> {
     match repr {
         Repr::Plain => None,
-        Repr::Display => Some((" {}", quote!(#this.#handle))),
+        Repr::Display => Some((" {}", quote!(crate::text::shown(&#this.#handle)))),
         Repr::Name(m) => Some((" '{}'", quote!(#this.#handle.#m()))),
         Repr::AnalysisName(m) => Some((" '{}'", quote!(#this.data.analysis.#m(&#this.#handle)))),
         Repr::SymbolName(field, m) => Some((
@@ -2394,7 +2435,9 @@ fn emit_repr(class: &str, repr: &Repr, via_super: bool, handle: &Ident) -> Token
     dunder(
         format_ident!("__repr__"),
         via_super,
-        quote!(::fpp_core::run_ref(&#this.data.ctx, || format!(#fmt #args))),
+        quote!(::fpp_core::run_ref(&#this.data.ctx, || {
+            crate::text::bounded(::std::format_args!(#fmt #args))
+        })),
     )
 }
 
@@ -2411,7 +2454,9 @@ fn emit_str(repr: &Repr, via_super: bool, handle: &Ident) -> TokenStream {
     dunder(
         format_ident!("__str__"),
         via_super,
-        quote!(::fpp_core::run_ref(&#this.data.ctx, || format!("{}", #this.#handle))),
+        quote!(::fpp_core::run_ref(&#this.data.ctx, || {
+            crate::text::bounded(::std::format_args!("{}", crate::text::shown(&#this.#handle)))
+        })),
     )
 }
 

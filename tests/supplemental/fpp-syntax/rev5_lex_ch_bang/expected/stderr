@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.1
+!
+^
+error: invalid token: unicode value 33, hex 0x21

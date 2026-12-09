@@ -40,6 +40,8 @@
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
+# The reference is the pinned release of the JDK only
+"$root/scripts/check-reference-jdk.sh" || exit 1
 rust_bin=${FPP_RUST_BIN:-$root/target/release}
 
 keep=false

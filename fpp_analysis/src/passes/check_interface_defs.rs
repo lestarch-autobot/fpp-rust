@@ -53,24 +53,23 @@ impl<'ast> CheckInterfaceDefs<'ast> {
 
     /// Adds a port instance to the interface under construction
     fn spec_port_instance(&self, a: &mut Analysis, node: &SpecPortInstance) {
-        let Some(interface) = a.interface.take() else {
+        if a.interface.is_none() {
             return;
-        };
+        }
         let checked = match node {
             SpecPortInstance::Special(special) => {
                 PortInstance::check_special_port_symbol(a, special, &self.modules)
             }
             SpecPortInstance::General(_) => Ok(()),
         };
-        match checked
+        let added = checked
             .and_then(|()| PortInstance::from_spec_port_instance(a, node))
-            .and_then(|instance| interface.add_port_instance(instance))
-        {
-            Ok(updated) => a.interface = Some(updated),
-            Err(err) => {
-                a.interface = Some(interface);
-                err.emit();
-            }
+            .and_then(|instance| match a.interface.as_mut() {
+                Some(interface) => interface.insert_port_instance(instance),
+                None => Ok(()),
+            });
+        if let Err(err) = added {
+            err.emit();
         }
     }
 }
@@ -141,14 +140,10 @@ impl<'ast> Visitor<'ast> for CheckInterfaceDefs<'ast> {
                 return ControlFlow::Continue(());
             }
         };
-        if let Some(interface) = a.interface.take() {
-            match interface.add_imported_interface_symbol(iface, node) {
-                Ok(i) => a.interface = Some(i),
-                Err(err) => {
-                    a.interface = Some(interface);
-                    err.emit();
-                }
-            }
+        if let Some(interface) = a.interface.as_mut()
+            && let Err(err) = interface.insert_imported_interface_symbol(iface, node)
+        {
+            err.emit();
         }
         ControlFlow::Continue(())
     }

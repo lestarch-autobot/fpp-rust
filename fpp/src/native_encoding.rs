@@ -142,7 +142,9 @@ fn character_map(locale: &OsStr) -> String {
             warns: String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_"),
         });
     let has_locale_path = std::env::var_os("LOCPATH").is_some();
-    character_map_of(answer, has_locale_path, || codeset_in_locale_path(locale))
+    character_map_of(locale, answer, has_locale_path, || {
+        codeset_in_locale_path(locale)
+    })
 }
 
 /// What the utility `locale` said.
@@ -156,8 +158,14 @@ struct Answer {
 /// The name of the character set of the locale, from the answer of the
 /// utility (`None`: it cannot be run) and, where that does not decide,
 /// from the directories of locales (`in_directories`: `None` if they do
-/// not hold every category).
+/// not hold every category). Without the utility, a locale that is not in
+/// the directories may still be installed (in the archive of locales of
+/// the C library): it is taken for UTF-8 if it is named so, else for
+/// US-ASCII, in which the tools write no file and delete no file that has
+/// a name outside US-ASCII: the runtime, in the character set that could
+/// not be found, may do more, never something else.
 fn character_map_of(
+    locale: &OsStr,
     answer: Option<Answer>,
     has_locale_path: bool,
     in_directories: impl FnOnce() -> Option<String>,
@@ -168,7 +176,19 @@ fn character_map_of(
             warns: false,
         }) => charmap,
         Some(_) if !has_locale_path => "US-ASCII".to_string(),
-        _ => in_directories().unwrap_or_else(|| "US-ASCII".to_string()),
+        Some(_) => in_directories().unwrap_or_else(|| "US-ASCII".to_string()),
+        None => in_directories().unwrap_or_else(|| codeset_by_name(locale).to_string()),
+    }
+}
+
+/// The character set that the name of the locale `locale` says: UTF-8 if it
+/// names it, else US-ASCII.
+fn codeset_by_name(locale: &OsStr) -> &'static str {
+    let name = locale.to_string_lossy().to_ascii_lowercase();
+    let codeset = name.split_once('.').map(|(_, codeset)| codeset);
+    match codeset.map(|codeset| codeset.split('@').next().unwrap_or(codeset)) {
+        Some("utf-8" | "utf8") => "UTF-8",
+        _ => "US-ASCII",
     }
 }
 
@@ -480,12 +500,13 @@ mod tests {
 
     #[test]
     fn without_the_utility_the_directories_of_locales_decide() {
+        let name = OsStr::new("ja_JP.eucJP");
         let latin1 = || Some("ISO-8859-1".to_string());
         // the utility is missing: the locale is installed, or it is not
-        assert_eq!(character_map_of(None, false, latin1), "ISO-8859-1");
-        assert_eq!(character_map_of(None, false, || None), "US-ASCII");
+        assert_eq!(character_map_of(name, None, false, latin1), "ISO-8859-1");
+        assert_eq!(character_map_of(name, None, false, || None), "US-ASCII");
         assert!(matches!(
-            of_codeset(&character_map_of(None, false, || None)),
+            of_codeset(&character_map_of(name, None, false, || None)),
             Native::Ascii
         ));
         // the utility answers
@@ -495,12 +516,30 @@ mod tests {
                 warns,
             })
         };
-        assert_eq!(character_map_of(answer(false), true, latin1), "EUC-JP");
+        assert_eq!(
+            character_map_of(name, answer(false), true, latin1),
+            "EUC-JP"
+        );
         // it cannot set a category: none is set, unless it only could not
         // read the directories of `LOCPATH`
-        assert_eq!(character_map_of(answer(true), false, latin1), "US-ASCII");
-        assert_eq!(character_map_of(answer(true), true, latin1), "ISO-8859-1");
-        assert_eq!(character_map_of(answer(true), true, || None), "US-ASCII");
+        assert_eq!(
+            character_map_of(name, answer(true), false, latin1),
+            "US-ASCII"
+        );
+        assert_eq!(
+            character_map_of(name, answer(true), true, latin1),
+            "ISO-8859-1"
+        );
+        assert_eq!(
+            character_map_of(name, answer(true), true, || None),
+            "US-ASCII"
+        );
+        // the utility is missing and the directories do not hold the locale
+        let by_name = |locale: &str| character_map_of(OsStr::new(locale), None, false, || None);
+        assert_eq!(by_name("en_US.UTF-8"), "UTF-8");
+        assert_eq!(by_name("en_US.utf8@euro"), "UTF-8");
+        assert_eq!(by_name("en_US.ISO-8859-1"), "US-ASCII");
+        assert_eq!(by_name("de_DE"), "US-ASCII");
     }
 
     #[test]

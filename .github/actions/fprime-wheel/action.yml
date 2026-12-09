@@ -29,6 +29,7 @@ runs:
         # The commit that the package says it reproduces is the pinned one.
         . scripts/reference.sh
         grep -q "^FPP_COMMIT = \"$FPP_REFERENCE_COMMIT\"$" fpp/python/fprime_fpp/__init__.py
+        grep -q "^pub const REFERENCE_COMMIT: &str = \"$FPP_REFERENCE_COMMIT\";$" fpp/src/version.rs
     - name: Build the wheel
       uses: PyO3/maturin-action@v1
       with:
@@ -47,7 +48,7 @@ runs:
         python3 -m zipfile -l fpp/dist/*.whl
         for tool in fpp fpp-check fpp-depend fpp-filenames fpp-from-xml \
             fpp-locate-defs fpp-locate-uses fpp-syntax fpp-to-cpp fpp-to-dict \
-            fpp-to-fpp fpp-to-json fpp-to-layout
+            fpp-to-fpp fpp-to-json fpp-to-layout fprime-fpp-implementation
         do
           python3 -m zipfile -l fpp/dist/*.whl | grep "\.data/scripts/$tool " > /dev/null \
             || { echo "error: no $tool in the wheel"; exit 1; }
@@ -72,6 +73,13 @@ runs:
         echo 'module M { constant a = 1 }' | venv-wheel/bin/python -m fprime_fpp check
         # What tells this package from the nasa/fpp one of the same version.
         test "$(venv-wheel/bin/python -c 'import fprime_fpp; print(fprime_fpp.IMPLEMENTATION)')" = fpp-rust
+        # The check of the wheel: its tools must be first on PATH.
+        PATH="$PWD/venv-wheel/bin:$PATH" venv-wheel/bin/fprime-fpp-implementation fpp-rust | grep -q '^fpp-rust [0-9a-f]\{40\}$'
+        if PATH="/usr/bin:/bin" venv-wheel/bin/fprime-fpp-implementation; then
+          echo "error: fprime-fpp-implementation passes without its tools on PATH"; exit 1
+        fi
+        status=0; venv-wheel/bin/fprime-fpp-implementation nasa 2> /dev/null || status=$?
+        test "$status" = 2
         # The function that the entry points of the nasa/fpp package call.
         echo 'constant a = b' > undefined.fpp
         status=0

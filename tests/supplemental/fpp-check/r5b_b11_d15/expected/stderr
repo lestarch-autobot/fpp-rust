@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.2
+ port p = c.o }
+ ^
+error: duplicate port instance p
+previous instance is here:
+[ local path prefix ]/a.fpp:8.2
+ port p = c.i
+ ^

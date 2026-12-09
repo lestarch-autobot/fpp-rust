@@ -154,24 +154,67 @@ pub(crate) fn symbol_at_position<'a>(
     })
 }
 
-fn node_to_range(state: &GlobalState, node: fpp_core::Node) -> Range {
-    node_to_location(state, node).range
+/// The file a node is in and the range of the node in that file, or `None`
+/// if the file is no longer in the compiler context (it was removed while
+/// the request was waiting).
+pub fn node_to_file_range(
+    state: &GlobalState,
+    node: fpp_core::Node,
+) -> Option<(Arc<fpp_core::SourceFileData>, Range)> {
+    let span = state.context.span_get(&state.context.node_get_span(&node));
+    let file = span.file.upgrade()?;
+    let end = span.start + span.length;
+    let range = crate::lsp::utils::range(
+        &crate::lsp::utils::file_lines(&file),
+        state.capabilities.negotiated_encoding(),
+        span.start.into(),
+        end.into(),
+    );
+    Some((file, range))
 }
 
-pub fn node_to_location(state: &GlobalState, node: fpp_core::Node) -> Location {
-    let span = state.context.span_get(&state.context.node_get_span(&node));
-    let file = span.file.upgrade().unwrap();
-    let encoding = state.capabilities.negotiated_encoding();
-    let end = span.start + span.length;
+fn node_to_range(state: &GlobalState, node: fpp_core::Node) -> Option<Range> {
+    node_to_file_range(state, node).map(|(_, range)| range)
+}
 
-    Location {
-        uri: Uri::from_str(&file.uri).unwrap(),
-        range: crate::lsp::utils::range(
-            &crate::lsp::utils::file_lines(&file),
-            encoding,
-            span.start.into(),
-            end.into(),
-        ),
+/// The location of a node, for an answer to the client.
+///
+/// An error, never a panic, if the node has no location that the client can
+/// open: its file is gone, or the name of its file is not a URI.
+pub fn node_to_location(state: &GlobalState, node: fpp_core::Node) -> anyhow::Result<Location> {
+    let (file, range) = node_to_file_range(state, node)
+        .ok_or_else(|| anyhow::format_err!("the file of this location is no longer loaded"))?;
+    location_in(&file.uri, range)
+}
+
+/// The location `range` of the file named `file_uri`, or an error if that
+/// name is not a URI.
+fn location_in(file_uri: &str, range: Range) -> anyhow::Result<Location> {
+    let uri = Uri::from_str(file_uri)
+        .map_err(|e| anyhow::format_err!("the file name `{file_uri}` is not a URI: {e}"))?;
+    Ok(Location { uri, range })
+}
+
+#[cfg(test)]
+mod location_tests {
+    use super::*;
+
+    #[test]
+    fn a_file_name_that_is_not_a_uri_is_an_error() {
+        for name in [
+            "not a uri",
+            "file:///a b/x.fpp",
+            "file:///a/[x^|].fpp",
+            "file:///a/%zz.fpp",
+            "http://[::1/x.fpp",
+            "%",
+        ] {
+            let error = location_in(name, Range::default()).unwrap_err().to_string();
+            assert!(error.contains("is not a URI"), "{name}: {error}");
+            assert!(error.contains(name), "{name}: {error}");
+        }
+        let location = location_in("file:///a%20b/x.fpp", Range::default()).unwrap();
+        assert_eq!(location.uri.as_str(), "file:///a%20b/x.fpp");
     }
 }
 
@@ -263,7 +306,7 @@ pub fn hover_for_symbol(state: &GlobalState, hover_node: Node, symbol: &Symbol) 
             kind: MarkupKind::Markdown,
             value: markdown_lines.join("\n").trim().to_string(),
         }),
-        range: Some(node_to_range(state, hover_node.id())),
+        range: node_to_range(state, hover_node.id()),
     }
 }
 
@@ -357,7 +400,7 @@ pub fn hover_for_node(state: &GlobalState, hover_node: &Name, def_node: Node) ->
             kind: MarkupKind::Markdown,
             value: markdown_lines.join("\n").trim().to_string(),
         }),
-        range: Some(node_to_range(state, hover_node.id())),
+        range: node_to_range(state, hover_node.id()),
     })
 }
 
@@ -991,7 +1034,7 @@ pub fn hover_for_port_instance(state: &GlobalState, hover_node: Node, pi: &PortI
             kind: MarkupKind::Markdown,
             value: markdown_lines.join("\n").trim().to_string(),
         }),
-        range: Some(node_to_range(state, hover_node.id())),
+        range: node_to_range(state, hover_node.id()),
     }
 }
 
@@ -1392,7 +1435,7 @@ pub fn hover_for_sm_symbol(
             kind: MarkupKind::Markdown,
             value: markdown_lines.join("\n").trim().to_string(),
         }),
-        range: Some(node_to_range(state, hover_node.id())),
+        range: node_to_range(state, hover_node.id()),
     }
 }
 

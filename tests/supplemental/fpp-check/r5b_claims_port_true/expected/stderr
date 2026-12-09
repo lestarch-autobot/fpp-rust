@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.39
+passive component C { output port o: [true] P }
+                                      ^
+error: cannot convert bool to a numeric type

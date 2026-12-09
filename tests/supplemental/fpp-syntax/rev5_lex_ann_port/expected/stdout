@@ -1,0 +1,14 @@
+def port
+  ident P
+  @ a
+  formal param
+    kind value
+    ident x
+    type name U32
+  @< b
+  @ c
+  formal param
+    kind ref
+    ident y
+    type name U32
+  @< d

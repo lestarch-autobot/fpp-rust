@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.22
+ state S { on s do { g } enter S }
+                     ^
+error: symbol g is not defined
+note: looking for a action here

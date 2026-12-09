@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:11.29
+ connections K { d.o -> T.p[1]
+                            ^
+error: invalid port number 1 for port T.p (max is 0)
+port instance is specified here:
+[ local path prefix ]/a.fpp:8.2
+ port p = c.i }
+ ^

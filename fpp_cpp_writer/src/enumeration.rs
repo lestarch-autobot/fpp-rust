@@ -19,6 +19,7 @@ use crate::utils::{function, serial_buffer_params};
 use fpp_analysis::semantics::{Primitive, PrimitiveInt, Signedness, Type as FppType, Value};
 use fpp_ast::{AstNode, DefEnum, IntegerKind};
 use fpp_codegen::{Line, add_blank_prefix, indent_in, line, lines};
+use num_bigint::BigInt;
 
 /// Writes the files of an enum.
 pub fn write(s: &mut CppWriterState, def: &DefEnum) -> CppWriterResult {
@@ -27,7 +28,7 @@ pub fn write(s: &mut CppWriterState, def: &DefEnum) -> CppWriterResult {
 }
 
 /// An enumerated constant: its name and its value.
-type Bound = (String, i128);
+type Bound = (String, BigInt);
 
 /// A closed interval of enumerated constants.
 type Interval = (Bound, Bound);
@@ -61,9 +62,9 @@ impl<'a> EnumCppWriter<'a> {
             .iter()
             .map(|constant| match &s.a.value_map[&constant.id()] {
                 Value::EnumConstant(v) => {
-                    let value = i128::try_from(&v.value.1)
-                        .expect("an enum constant is in the range of its representation type");
-                    (v.value.0.clone(), value)
+                    // The value is not narrowed: the analysis does not check
+                    // that it is in the range of the representation type
+                    (v.value.0.clone(), v.value.1.clone())
                 }
                 _ => panic!("internal error: the value of an enum constant is an enum constant"),
             })
@@ -84,11 +85,11 @@ impl<'a> EnumCppWriter<'a> {
     /// example, the constants { 0, 1, 3 } yield { [ 0, 1 ], [ 3, 3 ] }.
     fn intervals(&self) -> Vec<Interval> {
         let mut values = self.constants.clone();
-        values.sort_by_key(|(_, value)| *value);
+        values.sort_by(|(_, a), (_, b)| a.cmp(b));
         let mut intervals: Vec<Interval> = Vec::new();
         for v in values {
             match intervals.last_mut() {
-                Some((_, upper)) if v.1 == upper.1 + 1 => *upper = v,
+                Some((_, upper)) if v.1 == &upper.1 + 1 => *upper = v,
                 _ => intervals.push((v.clone(), v)),
             }
         }
@@ -563,9 +564,9 @@ impl<'a> EnumCppWriter<'a> {
         let (min_value, max_value) = range(self.rep_type);
         if lower_value == upper_value {
             format!("({v} == {lower_name})")
-        } else if *lower_value <= min_value {
+        } else if *lower_value <= BigInt::from(min_value) {
             format!("({v} <= {upper_name})")
-        } else if *upper_value >= max_value {
+        } else if *upper_value >= BigInt::from(max_value) {
             format!("({v} >= {lower_name})")
         } else {
             format!("(({v} >= {lower_name}) && ({v} <= {upper_name}))")

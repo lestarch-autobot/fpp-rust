@@ -5,8 +5,8 @@
 
 use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult, check, parse_files};
-use fpp_analysis::{Analysis, CheckSemantics};
+use crate::tool::{Tool, ToolError, ToolResult, check_semantics, parse_files};
+use fpp_analysis::Analysis;
 use fpp_core::{Diagnostic, Level};
 use fpp_dict_writer::{DictionaryError, DictionaryMetadata, write_dictionaries};
 
@@ -46,11 +46,7 @@ fn run(matches: &Matches) -> ToolResult {
     let mut tul = parse_files(files, &matches.values("imports"))?;
     let mut analysis = Analysis::new();
     analysis.dictionary_generation = true;
-    check(CheckSemantics::tu_list(
-        &mut analysis,
-        fpp_fs::FsReader {},
-        &mut tul,
-    ))?;
+    check_semantics(&mut analysis, &mut tul)?;
     let metadata = DictionaryMetadata {
         deployment_name: String::new(),
         project_version: matches.value("projectVersion").unwrap_or("").to_string(),

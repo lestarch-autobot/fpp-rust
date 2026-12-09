@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.24
+ choice C { if g enter X else enter S }
+                       ^
+error: symbol X is not defined
+note: looking for a state here

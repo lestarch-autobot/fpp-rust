@@ -7,8 +7,8 @@
 
 use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult, check, create_file, parse_files};
-use fpp_analysis::{Analysis, CheckSemantics};
+use crate::tool::{Tool, ToolError, ToolResult, check_semantics, create_file, parse_files};
+use fpp_analysis::Analysis;
 use fpp_cpp_writer::component::{impl_writer, test};
 use fpp_cpp_writer::compute_cpp_files;
 use fpp_cpp_writer::cpp_writer::{self, CppWriterError, Mode, TestHelperMode};
@@ -61,11 +61,7 @@ fn run(matches: &Matches) -> ToolResult {
     let test_helper_mode = TestHelperMode::get(matches.flag("auto-test-helpers"));
     let mut tul = parse_files(files, &matches.values("imports"))?;
     let mut analysis = Analysis::new();
-    check(CheckSemantics::tu_list(
-        &mut analysis,
-        fpp_fs::FsReader {},
-        &mut tul,
-    ))?;
+    check_semantics(&mut analysis, &mut tul)?;
     // Code is generated for the files to translate, not for the imports;
     // without files, the model is read from standard input
     let tul_files = &tul[..files.len().max(1)];

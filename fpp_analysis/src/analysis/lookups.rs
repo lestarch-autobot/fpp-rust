@@ -10,6 +10,14 @@ use fpp_ast::AstNode;
 use fpp_core::Spanned;
 
 impl Analysis {
+    /// The result of a lookup that finds nothing because the use did not
+    /// resolve or its definition failed to check. That error is already
+    /// reported; [`Analysis::skipped`] lets a tool verify that it was.
+    fn unresolved<T>(&self) -> SemanticResult<Option<T>> {
+        self.skip("a use that did not resolve");
+        Ok(None)
+    }
+
     /// Gets a component from the component map
     pub fn get_component(&self, id: fpp_core::Node) -> SemanticResult<Option<Component>> {
         match self.use_def_map.get(&id) {
@@ -19,7 +27,7 @@ impl Analysis {
                 id,
                 "not a component symbol",
             )),
-            None => Ok(None),
+            None => self.unresolved(),
         }
     }
 
@@ -35,7 +43,7 @@ impl Analysis {
                 id,
                 "not a component instance symbol",
             )),
-            None => Ok(None),
+            None => self.unresolved(),
         }
     }
 
@@ -99,13 +107,16 @@ impl Analysis {
         id: fpp_core::Node,
     ) -> SemanticResult<Option<ComponentInstance>> {
         let Some(symbol) = self.use_def_map.get(&id) else {
-            return Ok(None);
+            return self.unresolved();
         };
         match self.get_represented_symbol(id) {
             Some(cis @ Symbol::ComponentInstance(_)) => {
-                Ok(self.component_instance_map.get(cis).cloned())
+                match self.component_instance_map.get(cis) {
+                    Some(instance) => Ok(Some(instance.clone())),
+                    None => self.unresolved(),
+                }
             }
-            None => Ok(None),
+            None => self.unresolved(),
             Some(represented) => Err(SemanticError::InvalidSymbol {
                 name: symbol.name().data.clone(),
                 loc: id.span(),
@@ -131,7 +142,7 @@ impl Analysis {
                 id,
                 "not a component instance or topology symbol",
             )),
-            None => Ok(None),
+            None => self.unresolved(),
         }
     }
 
@@ -141,14 +152,15 @@ impl Analysis {
         id: fpp_core::Node,
     ) -> SemanticResult<Option<InterfaceInstance>> {
         let Some(iis) = self.get_interface_instance_symbol(id)? else {
-            return Ok(None);
+            return self.unresolved();
         };
         match &iis {
-            Symbol::ComponentInstance(_) => Ok(self
-                .component_instance_map
-                .get(&iis)
-                .cloned()
-                .map(InterfaceInstance::from_component_instance)),
+            Symbol::ComponentInstance(_) => match self.component_instance_map.get(&iis) {
+                Some(instance) => Ok(Some(InterfaceInstance::from_component_instance(
+                    instance.clone(),
+                ))),
+                None => self.unresolved(),
+            },
             Symbol::Topology(_) => match self.topology_map.get(&iis) {
                 Some(t) => Ok(Some(InterfaceInstance::from_topology(t))),
                 None => Err(Analysis::invalid_symbol(
@@ -159,10 +171,10 @@ impl Analysis {
             },
             Symbol::TemplateInterfaceArg { param_def, value } => {
                 let Some(ii) = self.get_interface_instance(value.id())? else {
-                    return Ok(None);
+                    return self.unresolved();
                 };
                 let Some(iface) = self.get_interface(param_def.interface.id())? else {
-                    return Ok(None);
+                    return self.unresolved();
                 };
                 Ok(Some(InterfaceInstance::from_template_arg(
                     param_def.clone(),
@@ -183,7 +195,7 @@ impl Analysis {
                 id,
                 "not a interface symbol",
             )),
-            None => Ok(None),
+            None => self.unresolved(),
         }
     }
 
@@ -203,7 +215,7 @@ impl Analysis {
                 id,
                 "not a template symbol",
             )),
-            None => Ok(None),
+            None => self.unresolved(),
         }
     }
 
@@ -216,7 +228,7 @@ impl Analysis {
                 id,
                 "not a topology symbol",
             )),
-            None => Ok(None),
+            None => self.unresolved(),
         }
     }
 
@@ -224,7 +236,7 @@ impl Analysis {
     pub fn get_topology(&self, id: fpp_core::Node) -> SemanticResult<Option<Topology>> {
         match self.get_topology_symbol(id)? {
             Some(symbol) => Ok(self.topology_map.get(&symbol).cloned()),
-            None => Ok(None),
+            None => self.unresolved(),
         }
     }
 
@@ -232,7 +244,7 @@ impl Analysis {
     pub fn get_dictionary(&self, id: fpp_core::Node) -> SemanticResult<Option<Dictionary>> {
         match self.get_topology_symbol(id)? {
             Some(symbol) => Ok(self.dictionary_map.get(&symbol).cloned()),
-            None => Ok(None),
+            None => self.unresolved(),
         }
     }
 }

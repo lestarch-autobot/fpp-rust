@@ -115,6 +115,7 @@ impl<'a> Cursor<'a> {
                 msg,
                 notes,
                 reference_exception,
+                reference_reports,
             } = err;
             let diagnostic = Diagnostic::new(
                 Span::new(self.file, pos as BytePos, len as BytePos, self.include_span),
@@ -125,9 +126,14 @@ impl<'a> Cursor<'a> {
             let diagnostic = notes
                 .into_iter()
                 .fold(diagnostic, |diagnostic, note| diagnostic.note(note));
-            match reference_exception {
+            let diagnostic = match reference_exception {
                 Some(exception) => diagnostic.reference_exception(exception),
                 None => diagnostic,
+            };
+            if reference_reports {
+                diagnostic
+            } else {
+                diagnostic.unreported_by_reference()
             }
             .emit();
         }

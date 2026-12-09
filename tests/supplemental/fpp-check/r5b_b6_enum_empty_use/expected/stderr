@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:4.11
+constant c: E = 0
+          ^
+error: = expected

@@ -271,6 +271,7 @@ fpp-to-dict/review_e3_741
 fpp-to-dict/review_e3_743
 fpp-to-dict/review_e3_752
 fpp-to-dict/review_e3_921
+fpp-to-dict/r6_a05_meta_repeat
 fpp-to-fpp/review_e3_845
 fpp-to-fpp/review_e3_846
 fpp-to-fpp/review_e3_849
@@ -287,6 +288,7 @@ fpp-to-layout/review_e3_759
 fpp-to-layout/review_e3_761
 fpp-to-layout/review_e3_767
 fpp-to-layout/review_e3_770
+fpp-to-layout/r6_l28_d_twice
 fpp/review_e3_881
 fpp/review_e3_882
 fpp/review_e3_886

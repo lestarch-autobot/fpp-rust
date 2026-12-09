@@ -102,6 +102,8 @@ impl Tool {
 /// input and not an error. That replacement is recognized here: standard
 /// input is the null device, open for writing too. A shell that redirects
 /// input from `/dev/null` opens it for reading only.
+/// `fpp-check 0<>/dev/null` makes the same descriptor as the runtime does
+/// and is taken for closed input, unlike the reference (see STATUS.md).
 #[cfg(unix)]
 fn stdin_was_closed() -> bool {
     use rustix::fs::{OFlags, fcntl_getfl, fstat};
@@ -195,6 +197,25 @@ pub fn check(flow: std::ops::ControlFlow<()>) -> ToolResult {
         std::ops::ControlFlow::Continue(()) if !error_reported() => Ok(()),
         _ => Err(ToolError::Reported),
     }
+}
+
+/// Check the semantics of the translation units `tul`, which stops at the
+/// first error as the reference does.
+///
+/// Where the reference looks a definition up unconditionally, the analysis
+/// leaves out one that an earlier pass failed on, because that pass reported
+/// the error. This verifies it: analysis that left something out and
+/// reported no error is an internal error, not a success.
+pub fn check_semantics(a: &mut fpp_analysis::Analysis, tul: &mut [TransUnit]) -> ToolResult {
+    a.stop_after_error = Some(error_reported);
+    let flow = fpp_analysis::CheckSemantics::tu_list(a, fpp_fs::FsReader {}, tul);
+    if let (Some(what), false) = (a.skipped(), error_reported()) {
+        return Err(ToolError::Message(format!(
+            "internal error: the analysis left out {what} and reported no error. \
+             This is a bug in fpp-rust."
+        )));
+    }
+    check(flow)
 }
 
 #[cfg(test)]

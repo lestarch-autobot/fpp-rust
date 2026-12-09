@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.19
+module template T(constant a: U32) { constant a = 2 }
+                  ^
+error: template parameter a conflicts with a definition in the template body
+conflicting definition is here:
+[ local path prefix ]/a.fpp:1.38
+module template T(constant a: U32) { constant a = 2 }
+                                     ^
+  expanded at [ local path prefix ]/a.fpp:2.12

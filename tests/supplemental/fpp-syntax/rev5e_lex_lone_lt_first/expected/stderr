@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/lone_lt_first.fpp:1.1
+<
+^
+error: invalid token: '<'

@@ -424,9 +424,75 @@ def check_unusable_base():
     return 0 if said else 1
 
 
+def base_ratchet(base="HEAD"):
+    """Run the ratchet of the commit `base` on the work tree
+    (`scripts/base-ratchet.sh`); return (status, output)."""
+    environment = {name: value for name, value in os.environ.items() if name != "GITHUB_ACTIONS"}
+    run = subprocess.run(
+        [str(ratchet.ROOT / "scripts" / "base-ratchet.sh"), base, "--tool", TOOL,
+         "--results", str(SCRATCH / "base-results.txt")],
+        capture_output=True, text=True, check=False, env=environment)
+    return run.returncode, run.stdout + run.stderr
+
+
+def check_base_ratchet():
+    """A change that switches the ratchet off and deletes a passing test
+    passes the ratchet of the work tree; the ratchet of the base commit must
+    report the test. The same for a ratchet whose base selection is replaced
+    by a commit without tests. Returns the number of failures."""
+    script = ratchet.ROOT / "scripts" / "conformance.py"
+    original = script.read_text()
+    weakened = {
+        "the rules switched off": (
+            "    failing = {test for test, passed in results.items() if not passed} - deviations\n",
+            "    return []\n"),
+        "the base replaced by a commit without tests": (
+            "    base = args.base or ratchet.default_base()\n",
+            f"    base = '{EMPTY_TREE}'\n"),
+    }
+    failures = 0
+    status, output = base_ratchet()
+    clean = status == 0
+    print(f"{'PASSED' if clean else 'FAILED'} the ratchet of the base passes the unchanged tree")
+    if not clean:
+        failures += 1
+        print(output)
+    status, output = base_ratchet(EMPTY_TREE)
+    refused = status != 0 and "cannot read the scripts of the base commit" in output
+    print(f"{'PASSED' if refused else 'FAILED'} a base without a ratchet is an error")
+    if not refused:
+        failures += 1
+        print(output)
+    saved = SCRATCH / "saved-base"
+    for name, (line, replacement) in weakened.items():
+        if line not in original:
+            sys.exit(f"error: scripts/conformance.py has no line to weaken for: {name}")
+        shutil.rmtree(saved, ignore_errors=True)
+        shutil.copytree(DIRECTORY, saved)
+        try:
+            script.write_text(original.replace(line, replacement))
+            shutil.rmtree(DIRECTORY)
+            own_status, own_output = conformance()
+            status, output = base_ratchet()
+        finally:
+            script.write_text(original)
+            shutil.rmtree(DIRECTORY, ignore_errors=True)
+            shutil.copytree(saved, DIRECTORY)
+        # The weakened ratchet must pass, or this case shows nothing
+        caught = (own_status == 0 and status != 0 and TEST_ID in output
+                  and "were deleted or made known failures" in output)
+        print(f"{'PASSED' if caught else 'FAILED'} the ratchet of the base reports a test "
+              f"deleted with {name}")
+        if not caught:
+            failures += 1
+            print(own_output, output)
+    return failures
+
+
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
-    frame_rule_failures = check_frame_rule() + check_platform_rule() + check_unusable_base()
+    frame_rule_failures = (check_frame_rule() + check_platform_rule() + check_unusable_base()
+                           + check_base_ratchet())
     status, output = conformance()
     if status != 0:
         sys.exit(f"error: the run without a mutation fails:\n{output}")

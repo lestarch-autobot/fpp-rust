@@ -87,16 +87,14 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             p.keyword(State)?;
             let name = p.name()?;
-            let members = p
-                .opt(|p| {
-                    p.list(
-                        STATE_MEMBER_LIST,
-                        LeftCurly,
-                        RightCurly,
-                        P::state_members_production,
-                    )
-                })
-                .commit(p)?;
+            let members = p.opt(|p| {
+                p.list(
+                    STATE_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::state_members_production,
+                )
+            })?;
             Ok(DefState {
                 node_id: p.node(start),
                 name,
@@ -112,16 +110,14 @@ impl<'a> Parser<'a> {
             p.keyword(State)?;
             p.keyword(Machine)?;
             let name = p.name()?;
-            let members = p
-                .opt(|p| {
-                    p.list(
-                        STATE_MACHINE_MEMBER_LIST,
-                        LeftCurly,
-                        RightCurly,
-                        P::state_machine_members_production,
-                    )
-                })
-                .commit(p)?;
+            let members = p.opt(|p| {
+                p.list(
+                    STATE_MACHINE_MEMBER_LIST,
+                    LeftCurly,
+                    RightCurly,
+                    P::state_machine_members_production,
+                )
+            })?;
             Ok(DefStateMachine {
                 node_id: p.node(start),
                 name,
@@ -137,9 +133,7 @@ impl<'a> Parser<'a> {
             p.keyword(Do)?;
             let actions = p.syntax(DO_EXPR_MEMBER_LIST, |p| {
                 p.accept(LeftCurly).commit(p)?;
-                let actions = p
-                    .element_sequence(|p| p.syntax(NAME_REF, P::ident), Comma)
-                    .commit(p)?;
+                let actions = p.element_sequence(|p| p.syntax(NAME_REF, P::ident), Comma)?;
                 p.accept(RightCurly).commit(p)?;
                 Ok(actions)
             })?;
@@ -195,12 +189,10 @@ impl<'a> Parser<'a> {
             let start = p.pos;
             p.keyword(On)?;
             let signal = p.ident()?;
-            let guard = p
-                .opt(|p| {
-                    p.keyword(If)?;
-                    p.syntax(NAME_REF, P::ident)
-                })
-                .commit(p)?;
+            let guard = p.opt(|p| {
+                p.keyword(If)?;
+                p.syntax(NAME_REF, P::ident)
+            })?;
             // The `~` after a `~!` commits too
             let transition_or_do = p.transition_or_do().commit(p)?;
             Ok(SpecStateTransition {

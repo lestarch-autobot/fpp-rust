@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:5.16
+  match a with b
+               ^
+error: b is not a valid port instance for matching

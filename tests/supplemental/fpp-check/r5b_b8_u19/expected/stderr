@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.11
+ port a = d.o }
+          ^
+error: instance d is not a member of topology A

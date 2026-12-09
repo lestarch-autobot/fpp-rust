@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.16
+constant c = a[-1]
+               ^
+error: invalid integer value -1
+value may not be negative

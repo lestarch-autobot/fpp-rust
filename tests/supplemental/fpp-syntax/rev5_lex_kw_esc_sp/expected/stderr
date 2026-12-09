@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.10
+constant $ a = 1
+         ^
+error: invalid token: invalid usage of '$', expected identifier

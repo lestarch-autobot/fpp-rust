@@ -3,9 +3,8 @@
 use super::{general_port_numbering, matched_port_numbering};
 use crate::Analysis;
 use crate::errors::{SemanticError, SemanticResult};
-use crate::semantics::{Connection, PortInstanceIdentifier, Topology};
+use crate::semantics::{Connection, ConnectionSet, PortInstanceIdentifier, Topology};
 use rustc_hash::FxHashMap as HashMap;
-use std::collections::BTreeSet;
 
 /// Check output ports for t
 fn check_output_ports(t: &Topology) -> SemanticResult {
@@ -18,7 +17,7 @@ fn check_output_ports(t: &Topology) -> SemanticResult {
 
 /// Check that there are no duplicate port numbers at any output
 /// ports.
-fn check_duplicate_output_connections(connections: &BTreeSet<Connection>) -> SemanticResult {
+fn check_duplicate_output_connections(connections: &ConnectionSet) -> SemanticResult {
     let mut port_num_map: HashMap<i128, Connection> = HashMap::default();
     for c in connections {
         if let Some(port_num) = c.from.port_number {
@@ -44,7 +43,7 @@ fn check_duplicate_output_connections(connections: &BTreeSet<Connection>) -> Sem
 /// Check the bounds on the number of output connections
 fn check_output_size_bounds(
     pii: &PortInstanceIdentifier,
-    connections: &BTreeSet<Connection>,
+    connections: &ConnectionSet,
 ) -> SemanticResult {
     let pi = &pii.port_instance;
     let array_size = pi.get_array_size();

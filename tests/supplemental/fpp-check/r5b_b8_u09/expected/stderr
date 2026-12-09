@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/a.fpp:15.30
+module O { expand T(instance z) }
+                             ^
+error: port interface not implemented
+fpp-check
+[ local path prefix ]/a.fpp:12.23
+passive component Z { sync input port i: Q
+                      ^
+error: port instance does not match definition in interface:
+[ local path prefix ]/a.fpp:2.15
+interface I { sync input port i: P
+              ^

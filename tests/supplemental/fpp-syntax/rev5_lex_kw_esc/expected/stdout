@@ -1,0 +1,11 @@
+def constant
+  ident constant
+  literal int 1
+def constant
+  ident module
+  ident constant
+def module
+  ident M
+  def constant
+    ident a
+    literal int 1

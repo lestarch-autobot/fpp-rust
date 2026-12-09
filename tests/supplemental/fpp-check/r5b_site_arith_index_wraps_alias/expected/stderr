@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.24
+type T = string size a[4294967296]
+                       ^
+error: invalid integer value 4294967296
+index value is not in the range [0, 1]

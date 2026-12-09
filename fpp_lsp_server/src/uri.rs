@@ -56,6 +56,13 @@ pub fn to_file_path(uri: &str) -> Option<PathBuf> {
     Url::parse(uri).ok()?.to_file_path().ok()
 }
 
+/// The path on disk of the file that `uri` names: the path of a `file://`
+/// URI with its percent-escapes decoded (`a%20b` is the directory `a b`),
+/// and the path of any other URI as it is written.
+pub fn disk_path(uri: &lsp_types::Uri) -> PathBuf {
+    to_file_path(uri.as_str()).unwrap_or_else(|| PathBuf::from(uri.path().as_str()))
+}
+
 /// Resolve a `relative` path (as written in an `include`/`locs` specifier)
 /// against a base `file://` URI, producing a new `file://` URI **purely
 /// lexically** — no filesystem access.

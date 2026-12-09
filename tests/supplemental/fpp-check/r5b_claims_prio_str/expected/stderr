@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.53
+active component C { async input port o: P priority "x" }
+                                                    ^
+error: cannot convert string to a numeric type

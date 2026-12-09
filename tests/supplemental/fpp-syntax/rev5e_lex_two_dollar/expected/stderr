@@ -1,0 +1,10 @@
+fpp-syntax
+[ local path prefix ]/two_dollar.fpp:1.1
+$
+^
+error: invalid token: invalid usage of '$', expected identifier
+fpp-syntax
+[ local path prefix ]/two_dollar.fpp:2.1
+$
+^
+error: invalid token: invalid usage of '$', expected identifier

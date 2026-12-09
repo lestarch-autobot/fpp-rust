@@ -1,0 +1,8 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.24
+locate constant M.c at "elsewhere.fpp"
+                       ^
+error: incorrect location path [ local path prefix ]/elsewhere.fpp
+actual location is [ local path prefix ]/a.fpp:3.12
+module M { expand T(constant 1) }
+           ^

@@ -27,6 +27,7 @@ Usage:
 
 import argparse
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -69,6 +70,8 @@ def parse_args():
 
 def update_manifest(jobs):
     """Rewrite the manifest with the tests that the reference tools run."""
+    if subprocess.run([str(ROOT / "scripts" / "check-reference-jdk.sh")], check=False).returncode:
+        sys.exit(1)
     results = reference_suites.run_all(REFERENCE_BIN, jobs=jobs)
     failed = sorted(test for test, passed in results.items() if not passed)
     if failed:

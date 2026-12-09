@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.1
+passive component C { param P0: U32 set opcode 5 save opcode 4294967295
+^
+error: component with parameter specifiers must have param get port

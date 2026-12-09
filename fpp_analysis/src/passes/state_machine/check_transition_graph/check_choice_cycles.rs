@@ -12,65 +12,81 @@ pub struct CheckChoiceCycles;
 impl CheckChoiceCycles {
     pub fn state_machine_analysis(sma: &mut StateMachineAnalysis) -> SmResult {
         let nodes: Vec<TgNode> = sma.transition_graph.nodes();
-        let mut reported_cycles: Vec<HashSet<TgArc>> = Vec::new();
-        // The search of the reference takes every path through the choices,
-        // which are 2^n in a chain of n choices whose two branches enter the
-        // next one. A search that starts at a choice from which no cycle can
-        // be reached finds nothing and leaves nothing behind (each search
-        // starts with an empty path), so only the others are run.
-        let reaches_cycle = Self::choices_that_reach_a_cycle(sma, &nodes);
-        for node in nodes {
-            if let StateOrChoice::Choice(c) = node.soc {
-                if !reaches_cycle.contains(&c) {
-                    continue;
-                }
-                // Each search starts with an empty path
-                if let Err(cycle) = Self::visit(sma, State::default(), c) {
-                    // The search reaches a cycle again from every other choice
-                    // on it, so emit each cycle once and keep scanning the
-                    // remaining choices for other cycles. A cycle is
-                    // *blocking*: the typed-element pass walks the choice graph
-                    // assuming it is acyclic and would otherwise recurse
-                    // forever, so mark it so the gate stops there.
-                    let arcs = cycle.arcs();
-                    if !reported_cycles.contains(&arcs) {
-                        cycle.error().emit();
-                        reported_cycles.push(arcs);
-                    }
-                    sma.blocking_error = true;
-                }
+        // One depth-first search with on-path markers visits each choice and
+        // each arc once. It finds the choices that reach a cycle and one
+        // cycle for each arc that returns to the path.
+        let search = Search::run(sma, &nodes);
+        // The reference searches from each choice in turn and stops at the
+        // first search that finds a cycle. A search from a choice that
+        // reaches no cycle leaves nothing behind (each starts with an empty
+        // path), so only the path of that first search is reconstructed:
+        // its error is the one the compiler tools print.
+        let first = nodes.iter().find_map(|node| match &node.soc {
+            StateOrChoice::Choice(c) if search.reaches_cycle.contains(c) => Some(c.clone()),
+            _ => None,
+        });
+        let Some(first) = first else {
+            return ControlFlow::Continue(());
+        };
+        let mut reported_cycles: Vec<HashSet<StateMachineSymbol>> = Vec::new();
+        let cycle = Search::first_cycle(sma, &first);
+        cycle.error().emit();
+        reported_cycles.push(cycle.choices());
+        // The other cycles, each once, for the editor
+        for cycle in search.cycles {
+            let choices = cycle.choices();
+            if !reported_cycles.contains(&choices) {
+                cycle.error().emit();
+                reported_cycles.push(choices);
             }
         }
+        // A cycle is *blocking*: the typed-element pass walks the choice
+        // graph assuming it is acyclic and would otherwise recurse forever,
+        // so mark it so the gate stops there.
+        sma.blocking_error = true;
         ControlFlow::Continue(())
     }
 }
 
-impl CheckChoiceCycles {
-    /// The choices from which a cycle of choices can be reached, by a
-    /// depth-first search that visits each choice and each arc once
-    fn choices_that_reach_a_cycle(
+/// The result of the depth-first search of the choice graph
+struct Search {
+    /// The choices from which a cycle of choices can be reached
+    reaches_cycle: HashSet<StateMachineSymbol>,
+    /// A cycle for each arc that enters a choice on the path of the search
+    cycles: Vec<Cycle>,
+}
+
+impl Search {
+    /// The arcs of a choice that enter a choice, with the choice entered
+    fn arcs(
         sma: &StateMachineAnalysis,
-        nodes: &[TgNode],
-    ) -> HashSet<StateMachineSymbol> {
-        /// The choices that the arcs of a choice enter
-        fn successors(
-            sma: &StateMachineAnalysis,
-            c: &StateMachineSymbol,
-        ) -> Vec<StateMachineSymbol> {
-            let node = TgNode {
-                soc: StateOrChoice::Choice(c.clone()),
-            };
-            let arcs = sma.transition_graph.arcs(&node);
-            arcs.iter()
-                .filter_map(|a| match &a.get_end_node().soc {
-                    StateOrChoice::Choice(c1) => Some(c1.clone()),
-                    _ => None,
-                })
-                .collect()
-        }
+        c: &StateMachineSymbol,
+    ) -> Vec<(TgArc, StateMachineSymbol)> {
+        let node = TgNode {
+            soc: StateOrChoice::Choice(c.clone()),
+        };
+        let mut arcs: Vec<(TgArc, StateMachineSymbol)> = sma
+            .transition_graph
+            .arcs(&node)
+            .into_iter()
+            .filter_map(|a| match &a.get_end_node().soc {
+                StateOrChoice::Choice(c1) => {
+                    let c1 = c1.clone();
+                    Some((a, c1))
+                }
+                _ => None,
+            })
+            .collect();
+        // The search takes the arcs from the end of the list
+        arcs.reverse();
+        arcs
+    }
+
+    fn run(sma: &StateMachineAnalysis, nodes: &[TgNode]) -> Search {
         let mut on_path: HashSet<StateMachineSymbol> = HashSet::default();
         let mut finished: HashSet<StateMachineSymbol> = HashSet::default();
         let mut reaches_cycle: HashSet<StateMachineSymbol> = HashSet::default();
+        let mut cycles: Vec<Cycle> = Vec::new();
         for node in nodes {
             let StateOrChoice::Choice(start) = &node.soc else {
                 continue;
@@ -78,23 +94,37 @@ impl CheckChoiceCycles {
             if finished.contains(start) {
                 continue;
             }
-            // The choices on the path, each with the choices it enters that
-            // the search has not followed yet
+            // The choices on the path, each with its arcs that the search
+            // has not followed yet, and the arcs that the path took
             on_path.insert(start.clone());
-            let mut stack = vec![(start.clone(), successors(sma, start))];
+            let mut stack = vec![(start.clone(), Self::arcs(sma, start))];
+            let mut path: Vec<TgArc> = Vec::new();
             while let Some((c, pending)) = stack.last_mut() {
                 match pending.pop() {
-                    Some(c1) if on_path.contains(&c1) || reaches_cycle.contains(&c1) => {
+                    Some((a, c1)) if on_path.contains(&c1) => {
                         reaches_cycle.insert(c.clone());
+                        let mut path_list = path.clone();
+                        path_list.push(a);
+                        cycles.push(Cycle {
+                            choice: c1,
+                            path_list,
+                        });
                     }
-                    Some(c1) if finished.contains(&c1) => (),
-                    Some(c1) => {
+                    Some((_, c1)) if finished.contains(&c1) => {
+                        if reaches_cycle.contains(&c1) {
+                            reaches_cycle.insert(c.clone());
+                        }
+                    }
+                    Some((a, c1)) => {
                         on_path.insert(c1.clone());
-                        let pending = successors(sma, &c1);
+                        let pending = Self::arcs(sma, &c1);
                         stack.push((c1, pending));
+                        path.push(a);
                     }
                     None => {
-                        let (c, _) = stack.pop().expect("the stack has a last element");
+                        let c = c.clone();
+                        stack.pop();
+                        path.pop();
                         on_path.remove(&c);
                         let reaches = reaches_cycle.contains(&c);
                         finished.insert(c);
@@ -105,43 +135,48 @@ impl CheckChoiceCycles {
                 }
             }
         }
-        reaches_cycle
+        Search {
+            reaches_cycle,
+            cycles,
+        }
     }
 }
 
-/// The state of a search for a choice cycle
-#[derive(Clone, Default)]
-struct State {
-    path_set: HashSet<StateMachineSymbol>,
-    /// The arcs the search took, earliest first: the reverse of the
-    /// `pathList` of the reference, so that an arc is added in constant time
-    path_list: Vec<TgArc>,
-}
-
-impl CheckChoiceCycles {
-    fn visit(sma: &StateMachineAnalysis, s: State, c: StateMachineSymbol) -> Result<State, Cycle> {
-        if s.path_set.contains(&c) {
-            return Err(Cycle {
-                choice: c,
-                path_list: s.path_list,
-            });
-        }
-        let mut s1 = s;
-        s1.path_set.insert(c.clone());
-        let soc = StateOrChoice::Choice(c.clone());
-        let node = TgNode { soc };
-        let arcs: Vec<TgArc> = sma.transition_graph.arcs(&node);
-        let mut s = s1;
-        for a in arcs {
-            if let StateOrChoice::Choice(c1) = &a.get_end_node().soc {
-                let c1 = c1.clone();
-                let mut s2 = s;
-                s2.path_list.push(a);
-                s = Self::visit(sma, s2, c1)?;
+impl Search {
+    /// The cycle that the search of the reference finds from `start`, a
+    /// choice that reaches a cycle.
+    ///
+    /// The reference does not mark the choices it has finished, and its
+    /// error lists every arc it followed, the arcs of finished branches
+    /// included and as often as it followed them. So this walk is as long
+    /// as the message it produces, and no longer. It keeps its own stack:
+    /// the length of a path is bounded by the model, not by the call stack.
+    fn first_cycle(sma: &StateMachineAnalysis, start: &StateMachineSymbol) -> Cycle {
+        let mut on_path: HashSet<StateMachineSymbol> = HashSet::default();
+        on_path.insert(start.clone());
+        let mut stack = vec![(start.clone(), Self::arcs(sma, start))];
+        let mut path_list: Vec<TgArc> = Vec::new();
+        loop {
+            let (_, pending) = stack
+                .last_mut()
+                .expect("a choice that reaches a cycle has a path that returns to itself");
+            match pending.pop() {
+                Some((a, choice)) => {
+                    path_list.push(a);
+                    if on_path.contains(&choice) {
+                        return Cycle { choice, path_list };
+                    }
+                    on_path.insert(choice.clone());
+                    let pending = Self::arcs(sma, &choice);
+                    stack.push((choice, pending));
+                }
+                None => {
+                    if let Some((c, _)) = stack.pop() {
+                        on_path.remove(&c);
+                    }
+                }
             }
         }
-        s.path_set.remove(&c);
-        Ok(s)
     }
 }
 
@@ -156,10 +191,11 @@ struct Cycle {
 }
 
 impl Cycle {
-    /// The arcs that form the cycle itself, without the arcs that lead to it
-    /// and the arcs of finished branches
-    fn arcs(&self) -> HashSet<TgArc> {
-        let mut arcs = HashSet::default();
+    /// The choices on the cycle itself, without those that lead to it and
+    /// those of finished branches. Parallel arcs between the same choices
+    /// form the same cycle.
+    fn choices(&self) -> HashSet<StateMachineSymbol> {
+        let mut choices = HashSet::default();
         // Follow the cycle backwards from the choice it returns to. No arc of a
         // finished branch ends at a choice on the path, since that arc would
         // have closed a cycle there.
@@ -168,14 +204,14 @@ impl Cycle {
             if a.get_end_node().soc.get_symbol() != &end {
                 continue;
             }
-            arcs.insert(a.clone());
+            choices.insert(end.clone());
             let start = a.get_start_node().soc.get_symbol().clone();
             if start == self.choice {
                 break;
             }
             end = start;
         }
-        arcs
+        choices
     }
 
     /// The error that reports the cycle

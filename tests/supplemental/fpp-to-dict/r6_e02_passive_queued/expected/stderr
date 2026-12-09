@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:37.36
+deployment topology T { instance p instance q }
+                                   ^
+error: } expected

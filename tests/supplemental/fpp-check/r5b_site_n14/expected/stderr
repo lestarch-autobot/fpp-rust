@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.14
+constant c = 0x
+             ^
+error: invalid token: invalid literal number

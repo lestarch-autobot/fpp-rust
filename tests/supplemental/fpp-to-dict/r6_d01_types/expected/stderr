@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:71.24
+  param P: M.S default { m1 = 1, m2 = [M.E.A, M.E.B], m3 = [[M.E.A, M.E.B],[M.E.C, M.E.C]], m4 = "", m5 = "abc", m6 = { x = 1, y = M.E2.Y }, m7 = [{x=1,y=M.E2.X},{x=2,y=M.E2.X},{x=3,y=[M.E2.X,M.E2.Y]}], m8 = 1, zz = true, Aa = 1, BB = 2 }
+                       ^
+error: cannot convert { m7: [3] { x: Integer, y: [2] I32 }, m2: [2] enum E, m4: string, m8: Integer, m1: Integer, zz: bool, m6: { x: Integer, y: enum E2 }, m3: [2] [2] enum E, m5: string, Aa: Integer, BB: Integer } to struct S

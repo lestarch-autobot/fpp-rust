@@ -1,0 +1,7 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.52
+module template T(constant X: U32) { array A = [2] X }
+                                                   ^
+  expanded at [ local path prefix ]/a.fpp:2.12
+error: symbol X is not defined
+note: looking for a type here

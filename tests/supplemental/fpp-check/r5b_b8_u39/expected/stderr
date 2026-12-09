@@ -1,0 +1,10 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.19
+module template T(instance x: I) { instance x: C base id 0x700
+                  ^
+error: template parameter x conflicts with a definition in the template body
+conflicting definition is here:
+[ local path prefix ]/a.fpp:7.36
+module template T(instance x: I) { instance x: C base id 0x700
+                                   ^
+  expanded at [ local path prefix ]/a.fpp:9.12

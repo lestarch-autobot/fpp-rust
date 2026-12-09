@@ -1,0 +1,10 @@
+fpp-syntax
+[ local path prefix ]/lt_in_expr.fpp:1.16
+constant a = 1 < 2
+               ^
+error: invalid token: '<'
+fpp-syntax
+[ local path prefix ]/lt_in_expr.fpp:2.16
+constant b = 1 < 2
+               ^
+error: invalid token: '<'

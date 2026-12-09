@@ -19,6 +19,7 @@
 //! | `Primary`, `ReferenceLine` | `<message>` (if any) and the location | `<message>` |
 //! | `Cause` | a second error, in the form above | the same, without location |
 //! | `EditorNote` | nothing: the reference does not report it | nothing |
+//! | `ReferenceUnreported` | nothing, for the whole diagnostic | nothing |
 //! | `ReferenceException` | `Exception in thread "main" <message>`, in place of the whole diagnostic | the same |
 //!
 //! A location inside an included file or a template expansion ends with
@@ -91,6 +92,14 @@ impl DiagnosticEmitter for &mut ReferenceEmitter {
         if diagnostic.level != Level::Error {
             return;
         }
+        // The lexer of the reference stopped reading the file before this
+        let unreported = diagnostic
+            .children
+            .iter()
+            .any(|child| child.kind == DiagnosticMessageKind::ReferenceUnreported);
+        if self.rendered.is_some() && unreported {
+            return;
+        }
         let lexer_error = diagnostic
             .message
             .starts_with(INVALID_TOKEN_PREFIX)
@@ -158,7 +167,12 @@ fn render(tool: &str, diagnostic: &DiagnosticData, is_low_surrogate: bool) -> St
             .as_ref()
             .map(|span| span.reference_location(false));
         match (child.kind, loc) {
-            (DiagnosticMessageKind::EditorNote | DiagnosticMessageKind::ReferenceException, _) => {}
+            (
+                DiagnosticMessageKind::EditorNote
+                | DiagnosticMessageKind::ReferenceException
+                | DiagnosticMessageKind::ReferenceUnreported,
+                _,
+            ) => {}
             (DiagnosticMessageKind::Note, Some(loc)) => {
                 out.push_str(&format!("{message}:\n{loc}\n"));
             }

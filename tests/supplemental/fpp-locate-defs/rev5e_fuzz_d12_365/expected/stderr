@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/shift_boolean_value_error.fpp:1.1
+> b = true constant> 1
+^
+error: invalid token: '>'

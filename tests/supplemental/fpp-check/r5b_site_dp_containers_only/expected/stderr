@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:16.2
+ product recv port prv
+ ^
+error: product recv port must specify input kind

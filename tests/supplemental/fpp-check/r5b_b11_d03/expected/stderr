@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.2
+ port p = c.ip }
+ ^
+error: topology port cannot point to an internal port
+port definition is here:
+[ local path prefix ]/a.fpp:2.22
+active component C { internal port ip
+                     ^

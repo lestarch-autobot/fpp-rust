@@ -175,6 +175,7 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                         sub.kind,
                         fpp_core::DiagnosticMessageKind::ReferenceLine
                             | fpp_core::DiagnosticMessageKind::ReferenceException
+                            | fpp_core::DiagnosticMessageKind::ReferenceUnreported
                     )
                 })
                 .filter_map(|sub| {

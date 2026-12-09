@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.39
+passive component C { param P: U32 id "x" set opcode true save opcode "s" }
+                                      ^
+error: cannot convert string to a numeric type

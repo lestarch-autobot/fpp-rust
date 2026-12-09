@@ -1,0 +1,13 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.18
+ connections K { c.t -> c.p } }
+                 ^
+error: cannot connect port types Fw.Time and P
+from port is specified here:
+[ local path prefix ]/a.fpp:3.23
+passive component C { time get port t
+                      ^
+to port is specified here:
+[ local path prefix ]/a.fpp:4.2
+ sync input port p: P }
+ ^

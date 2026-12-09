@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:3.20
+ state S { on s if a enter S }
+                   ^
+error: symbol a is not defined
+note: looking for a guard here

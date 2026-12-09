@@ -22,6 +22,8 @@ pub fn resolve(a: &Analysis, t: &mut Topology) -> SemanticResult {
         if let Some(ci) = a.component_instance_map.get(&ci) {
             let ii = InterfaceInstance::from_component_instance(ci.clone());
             t.add_instance(ii, loc);
+        } else {
+            a.skip("a component instance of a topology");
         }
     }
 

@@ -40,8 +40,15 @@ def java_tool(name):
     return str(pathlib.Path(home) / "bin" / name) if home else name
 
 
+def check_reference_jdk():
+    """Stop unless the Java runtime is the pinned release of the JDK"""
+    if subprocess.run([str(ROOT / "scripts/check-reference-jdk.sh")], check=False).returncode:
+        sys.exit(1)
+
+
 def build(examples):
     """Compile the oracles and build the examples of the fpp crate"""
+    check_reference_jdk()
     jar = REFERENCE_BIN / "fpp.jar"
     if not jar.exists():
         sys.exit(f"{jar} not found: run scripts/fetch-reference.sh")

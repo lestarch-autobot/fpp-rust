@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:9.1
+interface K { import K }
+^
+error: encountered a use-def cycle:
+  use K at [ local path prefix ]/a.fpp:9.22 refers to definition K at [ local path prefix ]/a.fpp:9.1

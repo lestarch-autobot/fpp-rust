@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.1
+topology T { instance c
+^
+error: encountered a use-def cycle:
+  use T at [ local path prefix ]/a.fpp:8.11 refers to definition T at [ local path prefix ]/a.fpp:7.1

@@ -26,8 +26,7 @@
 #                         (`fprime-util check --all`)
 #   FPRIME_FPP_IMPLEMENTATION=fpp-rust|nasa
 #                         fail before building unless the installed
-#                         fprime-fpp is that one (check-implementation.sh):
-#                         pip does not replace one with the other
+#                         fprime-fpp is that one (check-implementation.sh)
 #
 # The generated files of build <b> are copied to <output-dir>/<b>; the log is
 # <output-dir>/<b>.log. Every run of an FPP tool by the build is recorded in

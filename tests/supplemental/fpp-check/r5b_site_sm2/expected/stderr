@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.1
+state machine M { initial enter A
+^
+error: state machine has 2 initial transitions; only one is allowed

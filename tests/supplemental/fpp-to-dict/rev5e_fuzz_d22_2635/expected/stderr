@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/shift_amount_too_large_error.fpp:1.1
+< a  =2=<c0xonst,nt 0x100/00000
+^
+error: invalid token: '<'

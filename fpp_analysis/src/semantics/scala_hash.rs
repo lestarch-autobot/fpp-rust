@@ -293,7 +293,7 @@ impl Analysis {
                 kind,
                 fpp_scala::hash::big_int_hash(port.size),
                 ty,
-                import_node_ids_hash(&port.import_node_ids),
+                import_node_ids_hash(&port.import_node_ids.to_vec()),
             ],
         )
     }
@@ -569,7 +569,7 @@ fn special_port_instance_hash(port: &SpecialPortInstance) -> i32 {
             port_symbol_hash(&port.def),
             big_int_option(port.priority.as_ref()),
             option(port.queue_full.as_ref(), ScalaHash::scala_hash),
-            import_node_ids_hash(&port.import_node_ids),
+            import_node_ids_hash(&port.import_node_ids.to_vec()),
         ],
     )
 }

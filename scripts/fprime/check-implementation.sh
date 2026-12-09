@@ -1,11 +1,12 @@
 #!/bin/sh
 # ----------------------------------------------------------------------
 # Which `fprime-fpp` does this Python environment build with? The package of
-# fpp-rust and the package of nasa/fpp have one name and one version, so
-# `pip install <wheel>` over the other one changes nothing and says nothing
-# (docs/FPRIME.md, "Reinstalling"). This tells them apart: the package of
-# fpp-rust names its implementation, and the tools first on PATH must be
-# the ones of the package.
+# fpp-rust and the package of nasa/fpp have one name, and `pip install
+# --force-reinstall fprime-fpp==4.0.0a2` puts the second in place of the
+# first without a word (docs/FPRIME.md, "Reinstalling"). This tells them
+# apart: the package of fpp-rust names its implementation, and the tools
+# first on PATH must be the ones of the package. The wheel of fpp-rust has
+# the same check for itself as the command `fprime-fpp-implementation`.
 #
 # usage: scripts/fprime/check-implementation.sh             print it
 #        scripts/fprime/check-implementation.sh fpp-rust    fail unless it is fpp-rust
@@ -28,8 +29,8 @@ fi
 if test $# -gt 0 && test "$found" != "$1"
 then
   echo "error: the installed fprime-fpp is $found, expected $1." >&2
-  echo "  pip does not replace one with the other (same name and version); install with" >&2
-  echo "  pip install --force-reinstall --no-deps <wheel>" >&2
+  echo "  install the wheel of fpp-rust with: pip install <wheel>" >&2
+  echo "  and the package of nasa/fpp with: pip install --force-reinstall --no-deps fprime-fpp==<version>" >&2
   exit 1
 fi
 echo "$found"

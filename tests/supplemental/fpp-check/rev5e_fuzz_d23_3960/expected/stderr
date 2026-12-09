@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/cycle-1.fpp:1.1
+<includ~e?|
+^
+error: invalid token: '<'

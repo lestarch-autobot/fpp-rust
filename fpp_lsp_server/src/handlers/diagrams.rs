@@ -4,7 +4,7 @@ use super::parse_text_document;
 use crate::dispatcher::InvalidParams;
 use crate::global_state::GlobalState;
 use crate::lsp_ext::UriRequest;
-use crate::util::node_to_location;
+use crate::util::node_to_file_range;
 use anyhow::Result;
 use fpp_ast::AstNode;
 
@@ -45,16 +45,17 @@ pub fn handle_diagram_elements(
     let mut elements: Vec<DiagramElement> = Vec::new();
 
     // A definition is diagrammable from this document if its defining name node
-    // lives in this file. `node_to_location` resolves the node's span to a URI +
-    // range, so we filter on that URI.
+    // lives in this file. The name of that file is compared as text, so a
+    // file whose name is not a URI is passed over like any other file.
     let mut push_if_in_doc = |kind: DiagramKind, name: String, display_name: String, name_id| {
-        let loc = node_to_location(state, name_id);
-        if loc.uri.as_str() == uri_str {
+        if let Some((file, range)) = node_to_file_range(state, name_id)
+            && file.uri == uri_str
+        {
             elements.push(DiagramElement {
                 kind,
                 name,
                 display_name,
-                range: loc.range,
+                range,
             });
         }
     };

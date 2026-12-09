@@ -2,10 +2,12 @@
 nasa/fpp tools. The tools are native executables next to the Python
 interpreter (`fpp`, `fpp-check`, ...); this module only runs them.
 
-The package has the name and the version of the nasa/fpp package that it
-stands in for, so pip cannot tell the two apart. These constants can:
+The package has the name of the nasa/fpp package that it stands in for and
+its version with the local label `+rust.<n>`. These constants identify it too:
 `python -c "import fprime_fpp; print(fprime_fpp.IMPLEMENTATION, fprime_fpp.FPP_COMMIT)"`
-prints them, and fails with the nasa/fpp package, which has neither.
+prints them, and fails with the nasa/fpp package, which has neither. The
+command `fprime-fpp-implementation` of this package prints the same and
+checks the tools on PATH.
 """
 
 IMPLEMENTATION = "fpp-rust"

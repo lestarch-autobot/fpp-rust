@@ -1,0 +1,25 @@
+def constant
+  ident a
+  expr array
+    literal int 0
+    literal int 00
+    literal int 007
+    literal int 0x0
+    literal int 0xFF
+    literal int 0xff
+    literal int 0xdeadBEEF
+    literal float 1.0
+    literal float 1.
+    literal float .5
+    literal float 1e3
+    literal float 1E3
+    literal float 1e+3
+    literal float 1e-3
+    literal float 1.5e10
+    literal float .5e-1
+    literal float 1.e2
+    literal float 0.0
+    literal int 123456789012345678901234567890
+    literal int 0x123456789abcdef0123456789
+    literal float 1e400
+    literal float 1e-400

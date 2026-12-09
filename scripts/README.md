@@ -8,8 +8,8 @@ describes the workflows that use them.
 
 | Script | Purpose |
 | --- | --- |
-| `reference.sh` | the pinned nasa/fpp commit and version, and the pinned release of the JDK (sourced by the others) |
-| `check-reference-jdk.sh` | fail unless the Java runtime of the reference tools is the pinned release |
+| `reference.sh` | the pinned nasa/fpp commit and version, the pinned release of the JDK, and the launchers of the reference tools, which refuse another release (sourced by the others) |
+| `check-reference-jdk.sh` | fail unless the Java runtime of the reference tools is the pinned release; called by every script that compares with the reference or generates expected output |
 | `fetch-reference.sh` | download `fpp.jar` of the pinned commit into `target/reference/bin` |
 | `build-reference.sh` | build that jar from `reference/fpp` (JDK >= 23, sbt) |
 | `fetch-reference-graalvm.sh` | download the GraalVM of the pinned JDK release, which builds the native image |
@@ -27,6 +27,7 @@ describes the workflows that use them.
 | `supplemental.py` | run the supplemental tests, or regenerate their expected output from the reference tools |
 | `vacuous.py` | find the tests that a tool doing nothing passes (module) |
 | `ratchet.py` | the list of known failures and the rules on it (module) |
+| `base-ratchet.sh` | run the conformance check of this tree with the Python modules of the base commit, so that one change cannot weaken the ratchet and lose a test |
 | `test-ratchet.py` | mutate a test and require that the ratchet reports it |
 | `check-case-collisions.py` | fail if two paths differ only in case or in the normal form of Unicode (one vanishes on macOS and Windows) |
 | `coverage.sh`, `coverage-summary.py` | line coverage per crate under the tests, and its floor |
@@ -49,13 +50,16 @@ describes the workflows that use them.
 | `differential-locales.py` | every tool in locales made with `localedef` (ISO-8859-1, EUC-JP, German in UTF-8) and in `C`, with a category or a locale that is not installed and with another `locale` first on `PATH`; `--system`: in the locales that the system ships (macOS), on the inputs of `locale-cases/`: arguments, file names and output in the character set of the locale; both forms also run the supplemental tests of `conformance/platform-differentials.txt` against the reference on the platform of the run; `--self-test` shows that a tool that ignores the locale is reported, and a tool that does nothing on every listed test |
 | `differential-corpus.py`, `differential-syntax.py`, `differential-cpp-corpus.py` | the analysis tools, the syntax tools and `fpp-to-cpp` on every file of a corpus |
 | `differential-supplemental.sh`, `differential-generated.sh` | `fpp-to-dict` and `fpp-to-layout` on the supplemental tests and on generated models |
-| `differential-layout-locale.sh` | `fpp-to-layout` on directory and file names outside the character set of the locale |
+| `differential-dict-layout-locales.py` | `fpp-to-dict` and `fpp-to-layout` on directory names, file names and text outside the character set of the locale, in 19 locales (UTF-8, `C`, none, not installed, ISO-8859-1, ISO-8859-15, EUC-JP, GB18030, no `locale` utility): what is written, created and deleted; `--self-test` shows that a tool that ignores the locale is reported |
 | `differential-oversized.sh` | `fpp-to-dict` at the lengths where the reference cannot print a dictionary (needs 26 GB; not run by CI) |
 | `differential-node-ids.py`, `differential-entry-hashes.py`, `differential-semantic-oracles.py` | the Scala hash codes that decide the order of output (`scala-oracle/`) |
 | `scala_oracle.py` | what these share: running an oracle, telling a rejected model from a failed run, retrying and keeping the evidence |
-| `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token |
-| `test-syntax-differential.sh` | plant a defect in the error selection of the parser and require that the check above reports it |
+| `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token, each token changed, sequences of lexer errors (`--lexer-errors`); `--productions` takes the sources of `syntax-productions.txt` |
+| `production-coverage.py` | those sources and their mutants run every call of the grammar and tell every commit from its absence, but those of `conformance/unobservable-commits.txt` |
+| `test-syntax-differential.sh` | plant a defect in the error selection of the parser, in each grammar area, and require that the check above reports it |
 | `audit-scala-collections.py` | the hashed collections of the reference against `docs/SCALA-COLLECTIONS.md` (`scala-audit/`) |
+| `scala-crash-sites.py` | the partial operations of the reference (from its bytecode) against `docs/scala-crash-sites.tsv` and `docs/SCALA-CRASH-SITES.md` |
+| `panic-audit.py` | count the `panic!`, `unreachable!`, `.expect(` and `.unwrap()` sites of production code per crate (the table of `STATUS.md`); `--check` fails on a site without a message |
 
 ## F Prime (`fprime/`, see [docs/FPRIME.md](../docs/FPRIME.md))
 

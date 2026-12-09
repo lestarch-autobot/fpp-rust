@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:2.1
+@<@< b
+^
+error: module member expected

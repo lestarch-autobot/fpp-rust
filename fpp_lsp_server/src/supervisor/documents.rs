@@ -1,25 +1,87 @@
 //! The documents the client has open, as the supervisor follows them: a
 //! worker that replaces another gets them opened again.
+//!
+//! The edits of the client are applied here, on a thread of their own
+//! ([`follow`]): the loop of the supervisor, which enforces the bounds, only
+//! takes the result.
 
 use crate::lsp::capabilities::{ClientCapabilities, PositionEncoding};
 use crate::lsp::utils::apply_document_changes;
-use lsp_server::Notification;
+use crossbeam_channel::{Receiver, Sender};
+use lsp_server::{Message, Notification};
 use lsp_types::notification::{
     DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Notification as _,
 };
+use lsp_types::request::{Initialize, Request as _};
 use lsp_types::{
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
     TextDocumentItem,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+/// The most text of open documents the supervisor keeps, in bytes. A
+/// document that does not fit is not analyzed.
+const MAX_OPEN_BYTES: usize = 8 * fpp_fs::MAX_FILE_BYTES as usize;
+
+/// A message of the client, and what it does to the open documents
+pub(crate) struct ClientEvent {
+    /// The message as the worker is to get it. The parameters of a
+    /// notification that opens or changes a document are empty: the worker
+    /// gets the document of `document`
+    pub(crate) message: Message,
+    /// The document the message opens, changes or closes
+    pub(crate) document: Option<Change>,
+}
+
+/// The state of a document after a message of the client
+pub(crate) struct Change {
+    pub(crate) uri: String,
+    /// The document as the worker is to see it; `None` when it was closed
+    pub(crate) document: Option<Arc<TextDocumentItem>>,
+    /// Why the worker has the document with an empty text, if it does
+    pub(crate) unread: Option<Unread>,
+}
+
+/// Why a document is not analyzed
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Unread {
+    /// It is larger than a file may be
+    Large,
+    /// The open documents together are larger than the supervisor keeps; the
+    /// text of this one was dropped
+    Dropped,
+}
+
+impl Unread {
+    pub(crate) fn message(self) -> String {
+        match self {
+            Unread::Large => format!(
+                "the document is larger than {} bytes: it is not analyzed",
+                fpp_fs::MAX_FILE_BYTES
+            ),
+            Unread::Dropped => format!(
+                "the open documents are larger than {MAX_OPEN_BYTES} bytes together: this one \
+                 is not analyzed until it is opened again"
+            ),
+        }
+    }
+}
+
+/// An open document
+struct Document {
+    /// With the whole text, whatever its length, unless that was dropped
+    item: Arc<TextDocumentItem>,
+    dropped: bool,
+}
 
 pub(crate) struct Documents {
     encoding: PositionEncoding,
-    open: BTreeMap<String, TextDocumentItem>,
-    /// The open documents that are larger than the limit: the worker has
-    /// them with an empty text
-    blank: BTreeSet<String>,
-    limit: usize,
+    open: BTreeMap<String, Document>,
+    /// The bytes of the texts that are kept
+    kept: usize,
+    large: usize,
+    most: usize,
 }
 
 impl Default for Documents {
@@ -27,8 +89,9 @@ impl Default for Documents {
         Documents {
             encoding: ClientCapabilities::new(Default::default()).negotiated_encoding(),
             open: BTreeMap::new(),
-            blank: BTreeSet::new(),
-            limit: fpp_fs::MAX_FILE_BYTES as usize,
+            kept: 0,
+            large: fpp_fs::MAX_FILE_BYTES as usize,
+            most: MAX_OPEN_BYTES,
         }
     }
 }
@@ -36,7 +99,7 @@ impl Default for Documents {
 impl Documents {
     /// Reads the position encoding from the parameters of `initialize`: the
     /// one the worker negotiates from the same parameters.
-    pub(crate) fn set_encoding(&mut self, initialize: &serde_json::Value) {
+    fn set_encoding(&mut self, initialize: &serde_json::Value) {
         let capabilities = initialize
             .get("capabilities")
             .and_then(|value| serde_json::from_value(value.clone()).ok())
@@ -44,236 +107,352 @@ impl Documents {
         self.encoding = ClientCapabilities::new(capabilities).negotiated_encoding();
     }
 
-    /// Follows a notification of the client. Returns whether it changes the
-    /// set or the text of the open documents.
-    pub(crate) fn track(&mut self, notification: &Notification) -> bool {
-        let params = notification.params.clone();
-        match notification.method.as_str() {
-            DidOpenTextDocument::METHOD => {
-                if let Ok(open) = serde_json::from_value::<DidOpenTextDocumentParams>(params) {
-                    let uri = open.text_document.uri.as_str().to_string();
-                    self.open.insert(uri, open.text_document);
+    /// Follows a message of the client: the message for the worker, and the
+    /// state of the document it is about.
+    pub(crate) fn follow(&mut self, message: Message) -> ClientEvent {
+        let (message, document) = match message {
+            Message::Request(request) => {
+                if request.method == Initialize::METHOD {
+                    self.set_encoding(&request.params);
                 }
+                (Message::Request(request), None)
+            }
+            Message::Notification(notification) => {
+                let (notification, document) = self.notification(notification);
+                (Message::Notification(notification), document)
+            }
+            response => (response, None),
+        };
+        ClientEvent { message, document }
+    }
+
+    fn notification(&mut self, mut notification: Notification) -> (Notification, Option<Change>) {
+        let params = std::mem::take(&mut notification.params);
+        let uri = match notification.method.as_str() {
+            DidOpenTextDocument::METHOD => {
+                let Ok(open) = serde_json::from_value::<DidOpenTextDocumentParams>(params) else {
+                    return (notification, None);
+                };
+                let uri = open.text_document.uri.as_str().to_string();
+                self.close(&uri);
+                self.keep(uri.clone(), open.text_document);
+                uri
             }
             DidChangeTextDocument::METHOD => {
-                if let Ok(change) = serde_json::from_value::<DidChangeTextDocumentParams>(params)
-                    && let Some(document) = self.open.get_mut(change.text_document.uri.as_str())
-                {
-                    document.version = change.text_document.version;
-                    document.text = apply_document_changes(
-                        self.encoding,
-                        std::mem::take(&mut document.text),
-                        change.content_changes,
-                    );
+                let Ok(change) = serde_json::from_value::<DidChangeTextDocumentParams>(params)
+                else {
+                    return (notification, None);
+                };
+                let uri = change.text_document.uri.as_str().to_string();
+                let Some(document) = self.close(&uri) else {
+                    // The worker says what it thinks of this
+                    notification.params = serde_json::json!(change);
+                    return (notification, None);
+                };
+                let whole = change.content_changes.iter().any(|it| it.range.is_none());
+                let mut item = Arc::unwrap_or_clone(document.item);
+                item.version = change.text_document.version;
+                if document.dropped && !whole {
+                    // The text the changes apply to is gone
+                    let item = Arc::new(item);
+                    let dropped = true;
+                    self.open.insert(uri.clone(), Document { item, dropped });
+                } else {
+                    let text = std::mem::take(&mut item.text);
+                    item.text = apply_document_changes(self.encoding, text, change.content_changes);
+                    self.keep(uri.clone(), item);
                 }
+                uri
             }
             DidCloseTextDocument::METHOD => {
-                if let Ok(close) = serde_json::from_value::<DidCloseTextDocumentParams>(params) {
-                    self.open.remove(close.text_document.uri.as_str());
-                    self.blank.remove(close.text_document.uri.as_str());
+                if let Ok(close) =
+                    serde_json::from_value::<DidCloseTextDocumentParams>(params.clone())
+                {
+                    let uri = close.text_document.uri.as_str().to_string();
+                    notification.params = params;
+                    let change = self.close(&uri).map(|_| Change {
+                        uri,
+                        document: None,
+                        unread: None,
+                    });
+                    return (notification, change);
+                }
+                notification.params = params;
+                return (notification, None);
+            }
+            _ => {
+                notification.params = params;
+                return (notification, None);
+            }
+        };
+        // The worker is given the whole text it is to have, which the
+        // supervisor shares with it: the parameters stay empty here. It need
+        // not repeat the work, and never has the text of an unread document
+        let Some(document) = self.open.get(&uri) else {
+            return (notification, None);
+        };
+        let unread = self.unread(document);
+        let seen = match unread {
+            None => Arc::clone(&document.item),
+            Some(_) => Arc::new(TextDocumentItem {
+                text: String::new(),
+                ..TextDocumentItem::clone(&document.item)
+            }),
+        };
+        let change = Change {
+            uri,
+            document: Some(seen),
+            unread,
+        };
+        (notification, Some(change))
+    }
+
+    fn unread(&self, document: &Document) -> Option<Unread> {
+        if document.dropped {
+            Some(Unread::Dropped)
+        } else if document.item.text.len() > self.large {
+            Some(Unread::Large)
+        } else {
+            None
+        }
+    }
+
+    /// Opens a document; its text is dropped if the texts together would be
+    /// more than the supervisor keeps
+    fn keep(&mut self, uri: String, mut item: TextDocumentItem) {
+        let dropped = self.kept + item.text.len() > self.most;
+        if dropped {
+            item.text = String::new();
+        }
+        self.kept += item.text.len();
+        let item = Arc::new(item);
+        self.open.insert(uri, Document { item, dropped });
+    }
+
+    fn close(&mut self, uri: &str) -> Option<Document> {
+        let document = self.open.remove(uri)?;
+        self.kept -= document.item.text.len();
+        Some(document)
+    }
+}
+
+/// Follows the messages of the client on a thread of its own. The channel
+/// holds nothing: a message is read from the client when the supervisor
+/// takes the one before it.
+pub(crate) fn follow(messages: Receiver<Message>) -> Receiver<ClientEvent> {
+    let (events, followed) = crossbeam_channel::bounded(0);
+    std::thread::spawn(move || follow_messages(messages, events));
+    followed
+}
+
+fn follow_messages(messages: Receiver<Message>, events: Sender<ClientEvent>) {
+    let mut documents = Documents::default();
+    for message in messages {
+        // A defect here must not end the server: the message is passed on
+        // as it is, and the worker says what it thinks of it
+        let kept = match &message {
+            Message::Notification(notification) => Some(notification.clone()),
+            _ => None,
+        };
+        let followed =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| documents.follow(message)));
+        let event = match (followed, kept) {
+            (Ok(event), _) => event,
+            (Err(_), Some(notification)) => {
+                eprintln!("fpp_lsp_server: a defect in following the documents of the client");
+                documents = Documents::default();
+                let message = Message::Notification(notification);
+                ClientEvent {
+                    message,
+                    document: None,
                 }
             }
-            _ => return false,
-        }
-        true
-    }
-
-    /// What the worker is told instead of a notification that was just
-    /// [tracked](Self::track): a document larger than the limit is empty for
-    /// the worker. With it, the document whose state the client must be told,
-    /// and whether it is too large.
-    pub(crate) fn for_worker(
-        &mut self,
-        notification: Notification,
-    ) -> (Notification, Option<(String, bool)>) {
-        let method = notification.method.as_str();
-        let is_open = method == DidOpenTextDocument::METHOD;
-        if !is_open && method != DidChangeTextDocument::METHOD {
-            return (notification, None);
-        }
-        let uri = notification.params.pointer("/textDocument/uri");
-        let Some(uri) = uri.and_then(|uri| uri.as_str()).map(str::to_string) else {
-            return (notification, None);
+            (Err(_), None) => continue,
         };
-        let Some(document) = self.open.get(&uri) else {
-            let was_blank = self.blank.remove(&uri);
-            return (notification, was_blank.then_some((uri, false)));
-        };
-        let large = document.text.len() > self.limit;
-        let was_blank = self.blank.contains(&uri);
-        if !large && !was_blank {
-            return (notification, None);
+        if events.send(event).is_err() {
+            return;
         }
-        let text = if large { "" } else { document.text.as_str() };
-        let params = if is_open {
-            serde_json::json!({ "textDocument": TextDocumentItem {
-                text: text.to_string(),
-                ..document.clone()
-            }})
-        } else {
-            serde_json::json!({
-                "textDocument": { "uri": uri, "version": document.version },
-                "contentChanges": [{ "text": text }],
-            })
-        };
-        if large {
-            self.blank.insert(uri.clone());
-        } else {
-            self.blank.remove(&uri);
-        }
-        let notification = Notification::new(notification.method, params);
-        (
-            notification,
-            (large != was_blank || is_open).then_some((uri, large)),
-        )
-    }
-
-    /// The worker has this document with an empty text
-    pub(crate) fn is_blank(&self, uri: &str) -> bool {
-        self.blank.contains(uri)
-    }
-
-    pub(crate) fn limit(&self) -> usize {
-        self.limit
-    }
-
-    /// The parameters of `textDocument/didOpen` for each open document, as
-    /// the worker is to see it
-    pub(crate) fn open_notifications(&self) -> Vec<DidOpenTextDocumentParams> {
-        let for_worker = |document: &TextDocumentItem| match self.is_blank(document.uri.as_str()) {
-            true => TextDocumentItem {
-                text: String::new(),
-                ..document.clone()
-            },
-            false => document.clone(),
-        };
-        self.open
-            .values()
-            .map(|document| DidOpenTextDocumentParams {
-                text_document: for_worker(document),
-            })
-            .collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Documents;
-    use lsp_server::Notification;
-    use serde_json::json;
+    use super::*;
+    use serde_json::{Value, json};
 
-    fn texts(documents: &Documents) -> Vec<(String, i32, String)> {
-        documents
-            .open_notifications()
-            .into_iter()
-            .map(|open| open.text_document)
-            .map(|document| (document.uri.to_string(), document.version, document.text))
-            .collect()
+    const URI: &str = "file:///a.fpp";
+
+    fn tell(documents: &mut Documents, method: &str, params: Value) -> (Value, Option<Change>) {
+        let message = Message::Notification(Notification::new(method.to_string(), params));
+        let event = documents.follow(message);
+        let Message::Notification(notification) = event.message else {
+            panic!("a notification stays one");
+        };
+        (notification.params, event.document)
+    }
+
+    fn open(version: i32, text: &str) -> Value {
+        json!({ "textDocument": {
+            "uri": URI, "languageId": "fpp", "version": version, "text": text
+        }})
+    }
+
+    fn insert(version: i32, text: &str) -> Value {
+        let at = json!({ "line": 0, "character": 0 });
+        json!({
+            "textDocument": { "uri": URI, "version": version },
+            "contentChanges": [{ "range": { "start": at, "end": at }, "text": text }],
+        })
+    }
+
+    fn whole(version: i32, text: &str) -> Value {
+        json!({
+            "textDocument": { "uri": URI, "version": version },
+            "contentChanges": [{ "text": text }],
+        })
+    }
+
+    /// The text and the version the worker has, and why it is unread
+    fn seen(change: Option<Change>) -> (String, i32, Option<Unread>) {
+        let change = change.expect("the document changed");
+        let document = change.document.expect("the document is open");
+        (document.text.clone(), document.version, change.unread)
     }
 
     #[test]
     fn open_documents_are_followed_through_edits() {
         let mut documents = Documents::default();
-        let tell = |documents: &mut Documents, method: &str, params| {
-            documents.track(&Notification::new(method.to_string(), params))
-        };
-        let document = |version| json!({ "uri": "file:///a.fpp", "version": version });
-        assert!(tell(
+        let (sent, change) = tell(
             &mut documents,
             "textDocument/didOpen",
-            json!({ "textDocument": {
-                "uri": "file:///a.fpp", "languageId": "fpp", "version": 1, "text": "constant a = 1\n"
-            }}),
-        ));
+            open(1, "constant a = 1\n"),
+        );
+        assert_eq!(sent, Value::Null);
+        assert_eq!(seen(change), ("constant a = 1\n".to_string(), 1, None));
+
         let range = json!({
             "start": { "line": 0, "character": 13 }, "end": { "line": 0, "character": 14 }
         });
-        assert!(tell(
-            &mut documents,
-            "textDocument/didChange",
-            json!({ "textDocument": document(2), "contentChanges": [{ "range": range, "text": "22" }] }),
-        ));
-        assert_eq!(
-            texts(&documents),
-            [(
-                "file:///a.fpp".to_string(),
-                2,
-                "constant a = 22\n".to_string()
-            )]
+        let edit = json!({
+            "textDocument": { "uri": URI, "version": 2 },
+            "contentChanges": [{ "range": range, "text": "22" }],
+        });
+        // The worker is told the result, not the edit
+        let (sent, change) = tell(&mut documents, "textDocument/didChange", edit);
+        assert_eq!(sent, Value::Null);
+        assert_eq!(seen(change), ("constant a = 22\n".to_string(), 2, None));
+
+        // Not a document event, one that cannot be read, one for a document
+        // that is not open: passed on as they are
+        for (method, params) in [
+            ("workspace/didChangeWatchedFiles", json!({})),
+            ("textDocument/didChange", json!([])),
+            ("textDocument/didOpen", json!({ "textDocument": 1 })),
+        ] {
+            let (_, change) = tell(&mut documents, method, params);
+            assert!(change.is_none(), "{method}");
+        }
+        let mut other = insert(3, "x");
+        other["textDocument"]["uri"] = json!("file:///b.fpp");
+        let (sent, change) = tell(&mut documents, "textDocument/didChange", other.clone());
+        assert!(change.is_none());
+        assert_eq!(sent["contentChanges"], other["contentChanges"]);
+
+        let close = json!({ "textDocument": { "uri": URI } });
+        let (sent, change) = tell(&mut documents, "textDocument/didClose", close.clone());
+        assert_eq!(sent, close);
+        assert!(change.is_some_and(|change| change.document.is_none()));
+        assert_eq!(documents.kept, 0);
+        // Closed twice
+        assert!(
+            tell(&mut documents, "textDocument/didClose", close)
+                .1
+                .is_none()
         );
-        // Not a document event, and one that cannot be read
-        assert!(!tell(
-            &mut documents,
-            "workspace/didChangeWatchedFiles",
-            json!({})
-        ));
-        assert!(tell(&mut documents, "textDocument/didChange", json!([])));
-        assert_eq!(texts(&documents).len(), 1);
-        assert!(tell(
-            &mut documents,
-            "textDocument/didClose",
-            json!({ "textDocument": { "uri": "file:///a.fpp" } }),
-        ));
-        assert!(texts(&documents).is_empty());
     }
 
     #[test]
     fn a_document_over_the_limit_is_empty_for_the_worker() {
         let mut documents = Documents {
-            limit: 8,
+            large: 8,
             ..Documents::default()
         };
-        let mut tell = |method: &str, params: serde_json::Value| {
-            let notification = Notification::new(method.to_string(), params);
-            documents.track(&notification);
-            let (sent, state) = documents.for_worker(notification);
-            let blank = documents.open_notifications();
-            let blank = blank.iter().all(|open| open.text_document.text.is_empty());
-            (sent.params, state, blank)
-        };
-        let uri = "file:///a.fpp";
-        let document = |version| json!({ "uri": uri, "version": version });
-        let insert = |text: &str| {
-            let at = json!({ "line": 0, "character": 0 });
-            json!([{ "range": { "start": at, "end": at }, "text": text }])
-        };
+        let (_, change) = tell(&mut documents, "textDocument/didOpen", open(1, "12345678"));
+        assert_eq!(seen(change), ("12345678".to_string(), 1, None));
 
-        let open = json!({ "textDocument": {
-            "uri": uri, "languageId": "fpp", "version": 1, "text": "12345678"
-        }});
-        let (sent, state, blank) = tell("textDocument/didOpen", open.clone());
-        assert_eq!((sent, state, blank), (open, None, false));
+        // One byte more: the worker gets an empty text
+        let (_, change) = tell(&mut documents, "textDocument/didChange", insert(2, "0"));
+        assert_eq!(seen(change), (String::new(), 2, Some(Unread::Large)));
+        let (_, change) = tell(&mut documents, "textDocument/didChange", insert(3, "0"));
+        assert_eq!(seen(change), (String::new(), 3, Some(Unread::Large)));
 
-        // One byte more: the worker gets an empty text, the client is told
-        let grow = json!({ "textDocument": document(2), "contentChanges": insert("0") });
-        let (sent, state, blank) = tell("textDocument/didChange", grow);
-        let emptied = json!({ "textDocument": document(2), "contentChanges": [{ "text": "" }] });
-        assert_eq!(
-            (sent, state, blank),
-            (emptied, Some((uri.to_string(), true)), true)
-        );
-
-        // Still too large: nothing new for the client
-        let grow = json!({ "textDocument": document(3), "contentChanges": insert("0") });
-        let (_, state, blank) = tell("textDocument/didChange", grow);
-        assert_eq!((state, blank), (None, true));
-
-        // Small again: the worker gets the whole text
-        let shrink = json!({ "textDocument": document(4), "contentChanges": [{ "text": "abc" }] });
-        let (sent, state, blank) = tell("textDocument/didChange", shrink.clone());
-        assert_eq!(
-            (sent, state, blank),
-            (shrink, Some((uri.to_string(), false)), false)
-        );
+        // Small again, by an edit: the worker gets the whole text
+        let range = json!({
+            "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 7 }
+        });
+        let shrink = json!({
+            "textDocument": { "uri": URI, "version": 4 },
+            "contentChanges": [{ "range": range, "text": "" }],
+        });
+        let (_, change) = tell(&mut documents, "textDocument/didChange", shrink);
+        assert_eq!(seen(change), ("678".to_string(), 4, None));
 
         // Opened too large
-        let close = json!({ "textDocument": { "uri": uri } });
-        tell("textDocument/didClose", close);
-        let open = json!({ "textDocument": {
-            "uri": uri, "languageId": "fpp", "version": 5, "text": "123456789"
-        }});
-        let (sent, state, _) = tell("textDocument/didOpen", open);
-        assert_eq!(sent["textDocument"]["text"], "");
-        assert_eq!(state, Some((uri.to_string(), true)));
+        let (_, change) = tell(&mut documents, "textDocument/didOpen", open(5, "123456789"));
+        assert_eq!(seen(change), (String::new(), 5, Some(Unread::Large)));
+    }
+
+    #[test]
+    fn the_texts_together_are_bounded() {
+        let mut documents = Documents {
+            most: 10,
+            ..Documents::default()
+        };
+        let uri = |name: &str| format!("file:///{name}.fpp");
+        let open_as = |name: &str, text: &str| {
+            let mut params = open(1, text);
+            params["textDocument"]["uri"] = json!(uri(name));
+            params
+        };
+        let (_, change) = tell(
+            &mut documents,
+            "textDocument/didOpen",
+            open_as("a", "123456"),
+        );
+        assert_eq!(seen(change).2, None);
+        // Does not fit: dropped, and edits of it are lost
+        let (_, change) = tell(
+            &mut documents,
+            "textDocument/didOpen",
+            open_as("b", "12345"),
+        );
+        assert_eq!(seen(change), (String::new(), 1, Some(Unread::Dropped)));
+        assert_eq!(documents.kept, 6);
+        let mut edit = insert(2, "x");
+        edit["textDocument"]["uri"] = json!(uri("b"));
+        let (_, change) = tell(&mut documents, "textDocument/didChange", edit);
+        assert_eq!(seen(change), (String::new(), 2, Some(Unread::Dropped)));
+        // The whole text, and it fits now
+        let mut replace = whole(3, "1234");
+        replace["textDocument"]["uri"] = json!(uri("b"));
+        let (_, change) = tell(&mut documents, "textDocument/didChange", replace);
+        assert_eq!(seen(change), ("1234".to_string(), 3, None));
+        assert_eq!(documents.kept, 10);
+        // An edit that makes a kept document too much
+        let mut edit = insert(4, "x");
+        edit["textDocument"]["uri"] = json!(uri("b"));
+        let (_, change) = tell(&mut documents, "textDocument/didChange", edit);
+        assert_eq!(seen(change), (String::new(), 4, Some(Unread::Dropped)));
+        assert_eq!(documents.kept, 6);
+        // Closing gives the room back
+        let close = json!({ "textDocument": { "uri": uri("a") } });
+        tell(&mut documents, "textDocument/didClose", close);
+        assert_eq!(documents.kept, 0);
+        let (_, change) = tell(
+            &mut documents,
+            "textDocument/didOpen",
+            open_as("b", "1234567890"),
+        );
+        assert_eq!(seen(change).2, None);
     }
 }

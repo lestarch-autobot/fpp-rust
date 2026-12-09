@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:2.39
+  choice C { if g enter S else enter T. }
+                                      ^
+error: } expected

@@ -1,0 +1,13 @@
+array A0 = [100] A1
+array A1 = [100] A2
+array A2 = [100] A3
+array A3 = [100] A4
+array A4 = [100] A5
+array A5 = [100] A6
+array A6 = [100] A7
+array A7 = [100] A8
+array A8 = [100] A9
+array A9 = [100] A10
+array A10 = [100] A11
+array A11 = [100] A12
+array A12 = [100] U8

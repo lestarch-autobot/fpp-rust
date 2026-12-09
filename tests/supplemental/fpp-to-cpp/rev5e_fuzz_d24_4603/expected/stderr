@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/shift_negative_amount_error.fpp:1.1
+<constant a = 2 < -1
+^
+error: invalid token: '<'

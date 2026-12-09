@@ -281,7 +281,10 @@ Notes on the numbers:
       image is built with GraalVM Community for JDK 25.0.5.1 downloaded by
       checksum (`scripts/fetch-reference-graalvm.sh`), and
       `scripts/check-reference-jdk.sh` fails the scripts that install the
-      reference tools or generate expected output on any other release. A
+      reference tools, generate expected output or compare with the
+      reference on any other release, and the launchers of
+      `target/reference/bin` refuse to start one (the answer for a runtime
+      that passed is kept in `target/reference/jdk-checked`). A
       later patch release of the JDK therefore cannot change expected
       output without a change of the pin. Temurin 25.0.5.1 and the Java
       runtime of that GraalVM agree on the builder measurements.
@@ -343,21 +346,47 @@ Notes on the numbers:
 - The workflow files are checked in one place, the `cli` part of the
   Differential check (`scripts/ci-differential.sh`): `actionlint` with
   `shellcheck` and `pyflakes` on the scripts of the steps.
-- File names outside the character set of the locale
-  (`fpp_core/src/native_path.rs`, `os_path` and `native_name`). The Java runtime
-  names files in the character set of `LC_ALL`, `LC_CTYPE` or `LANG` (on
-  Linux; UTF-8 on macOS): `fpp-to-layout` leaves a stale file whose name
-  that character set cannot read in the layout directory, as the
-  reference does, and ends with `java.nio.file.InvalidPathException:
-  Malformed input or input contains unmappable characters: ??/??/M_TLayout`
-  for `-d é/ü` under `LC_ALL=C`. `scripts/differential-layout-locale.sh`
-  compares 17 such cases with the reference in CI (Linux); they are no
-  supplemental tests because they need a locale and names that are not
-  UTF-8. Charsets other than US-ASCII and UTF-8 (a locale such as
-  `en_US.ISO-8859-1`) are treated as one byte per character and have not
-  been compared with the reference. Not unit D: the reference also prints
-  `?` for such characters in diagnostics of the shared command line
-  (`é.fpp` as an input file under `LC_ALL=C`), which the tools do not.
+- The locale (`fpp-to-dict` and `fpp-to-layout`). Both tools take the
+  character set of the locale from the shared layer of all tools
+  (`fpp/src/native_encoding.rs`, `fpp_core/src/native_path.rs`; see "The
+  locale" under "`fpp-from-xml` (unit D2)"), and
+  `fpp_layout_writer/src/java_files.rs` keeps only the emulation of
+  `Files.createDirectories`. What the reference does, and the tools with it:
+  - `-d <directory>` that the character set cannot encode (`-d é` under
+    `LC_ALL=C`, `-d 😀` in ISO-8859-1): `java.nio.file.InvalidPathException:
+    Malformed input or input contains unmappable characters: <name with ?>`,
+    status 1, and nothing is created or written, also when a directory of
+    the name with `?` or U+FFFD in place of the characters exists.
+  - A stale file of the layout directory is deleted if its name, decoded
+    in the character set and encoded again, names a file: itself when the
+    bytes are valid in the set, otherwise nothing or another file (`é.txt`
+    in UTF-8 is kept in `C`, where the name is read as `??.txt`).
+  - The dictionary is written in the character set (`?` for a character
+    that it lacks), like standard output.
+  `scripts/differential-dict-layout-locales.py` (part `dict-layout` of the
+  Differential check, Linux) compares 19 cases with the reference in 19
+  locales: 361 identical, 0 different. The cases are the 15 `m*` inputs of
+  the sixth review and 4 of the fifth; the locales are UTF-8, `C`, `POSIX`,
+  none, three that are not installed, ISO-8859-1, ISO-8859-15, EUC-JP and
+  GB18030 (made with `localedef`), and two with a `PATH` that has no
+  `locale` utility. A file that only one side deletes and a directory that
+  only one side creates are differences. They are no supplemental tests
+  because they need locales and names that are not UTF-8. Residual, not
+  compared with the reference:
+  - **The codeset is asked of the utility `locale` (`locale charmap`),
+    which is found through `PATH`**; the Java runtime asks the C library.
+    Without the utility the tools read the locale from `LOCPATH`, take a
+    locale named `*.UTF-8` or `*.utf8` for UTF-8, and take any other
+    locale for US-ASCII. So for a locale that is installed in the system
+    (not in `LOCPATH`), is not UTF-8, and is used with a `PATH` without
+    `locale`, the tools refuse a `-d` directory outside US-ASCII that the
+    reference creates, keep stale layout files with such names that the
+    reference deletes, and write `?` in the dictionary where the reference
+    writes the character. They never delete a file or create a directory
+    that the reference does not. (No such locale is installed on the
+    machines used; the case with `LOCPATH` is compared.)
+  - A codeset outside `fpp/src/native_codesets.txt`, and macOS: as for all
+    tools (unit D2).
 - `scripts/differential-supplemental.sh` runs a test whose arguments leave
   its directory (`-d a/../..`, `-d /dev/null`) in a throw-away root, so
   every supplemental test of the two tools runs live against the reference.
@@ -366,18 +395,86 @@ Notes on the numbers:
   tool name, `internal error: <cause>`, and status 1 (`fpp/src/lib.rs`). The
   panic sites of `fpp_dict_writer` and `fpp_layout_writer` are at the places
   where the reference throws `InternalError`; no input reaches them.
+  Every such site of every crate (`expect`, `unwrap`, `panic!`) ends in one
+  function, `status_of` in `fpp/src/lib.rs`: the message, the line `This is
+  a bug in fpp-rust. Please report it with the input that caused it.`, and
+  status 1. The messages of the `expect` sites differ in wording; they are
+  not unified.
 
 ## Open items
 
 What is not done or not verified, by unit. The sections below describe the
 state; what changed and when is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+### `fpp-to-dict` and `fpp-to-layout` (unit D)
+
+The state of the two tools is in the list "Known deviations of `fpp-to-dict`
+and `fpp-to-layout`" under "State per tool". Open:
+
+- **Oversized dictionaries are not compared in CI.** The 13 models of
+  `scripts/differential-oversized.sh` need about 26 GB; the workflow
+  `differential-oversized.yml` runs them on request on a runner that has the
+  memory (none is configured, so it has no schedule and has not run). Last
+  full run, by hand: 2026-12-08 (UTC), on the tree of the pull request that
+  added this line (`main` at `87b9a25e` with the fifth review of
+  `fpp-from-xml` and the sixth review of unit D), against the native image
+  of `55fe3cc` built with GraalVM CE for JDK 25.0.5.1, Linux x86-64, 31 GB:
+  13 identical, 0 different.
+- **Locales that the utility `locale` cannot be asked for** (no `locale` on
+  `PATH`, locale not in `LOCPATH` and not UTF-8) are taken for US-ASCII: the
+  tools then do less than the reference, never something else. macOS and
+  codesets outside `fpp/src/native_codesets.txt` are not compared.
+- **The heap of the reference**: inputs on which Scala dies of `Java heap
+  space` (the reviewers' `h_*`) have no test; `fpp-to-dict` gives the
+  outcome of a reference with enough heap.
+- **Stack frames of the JVM** are not reproduced (program decision); the
+  nonnumeric `string size` and `base id` crashes are shared analysis.
+- **Inputs of the sixth review that are no supplemental test** (103 are:
+  `r6_*`): a read-only layout directory (`l34_layoutdir_ro`; git does not
+  keep the permission; compared by hand, identical); 5 whose output files
+  differ only in case (`e09`, `e10`, `l02`, `l03`, `l04`; macOS cannot
+  check them out, the generated differential makes such names live); 16
+  order models with dictionaries of 1.6 to 8 MB (`o031` to `o300`; the
+  reference needs minutes each; `o031` to `o256` were compared by hand,
+  identical; `o001` to `o017` are tests); `d09_array_size_max`
+  (the heap, above); the `m*` cases (the locale differential).
+- **Not measured:** oversized dictionaries on macOS or aarch64; a reference
+  built with a JDK other than 25.0.5.1 (one message line differs for
+  dictionaries over 2 GB with 25.0.4 and older).
+
 ### F Prime integration (unit E)
 
 - **No F Prime build on macOS x86-64**: the wheel is built, installed and
   run there, nothing more.
-- **Unit-test builds are compared with the reference on Linux x86-64 only**;
-  Linux aarch64 and macOS arm64 compare the framework and Ref builds.
+- **Unit-test builds are compared with the reference on every pull request
+  on Linux x86-64 only**; Linux aarch64 and macOS arm64 compare the
+  framework and Ref builds there, and the unit-test builds in the weekly
+  run of the F Prime workflow, which has not run with them yet.
+- **Runs on `main` at `87b9a25e`, both passed.**
+  [Reference provenance](https://github.com/lestarch-autobot/fpp-rust/actions/runs/48010898599):
+  the tools built from the pinned sources leave the manifest and the
+  expected output of every supplemental test unchanged (2 h 39 min in one
+  job, in six shards since), and the native image prints what the jar
+  prints. [F Prime](https://github.com/lestarch-autobot/fpp-rust/actions/runs/48010876443):
+  the Ref integration tests with the GDS pass with the tools of the wheel.
+  The sharded form of the first has not run yet.
+- **`test_dp_delete` of the Ref integration tests fails now and then, with
+  the reference tools as well.** On `main` at `21dfbacd` the
+  [F Prime run](https://github.com/lestarch-autobot/fpp-rust/actions/runs/48226112324)
+  failed in that test (one of two events seen before the timeout) and
+  passed when the job was run again. The Ref built with the reference tools
+  at `55fe3cc` and the Ref built with fpp-rust are one executable and one
+  dictionary, byte for byte, so the generated code is not the cause. Twelve
+  runs of `dp_demo_integration_test.py` with each on an idle machine: one
+  failure each; on a loaded machine, 9 of 20 and 13 of 20. No retry is
+  added. The logs of the GDS of a failed job are kept as an artifact (they
+  were not: the upload refused a path with `..`).
+- **The workflow files are not protected from the change that edits them.**
+  The Conformance job applies the ratchet of the base commit to the tree of
+  a pull request (`scripts/base-ratchet.sh`), so one change cannot weaken
+  the Python of the ratchet and lose a test. The step that does so is in
+  `.github/workflows/ci.yml` of the same pull request: `main` requires no
+  review, and only a required review would protect it.
 - **No wheel for Windows, for musl, or for glibc older than 2.28, and no
   universal macOS wheel.** The source distribution installs where cargo is.
 - **Benchmarks are from one Linux x86-64 machine** (and the machine of the
@@ -403,7 +500,7 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   and 1624 tool runs (arguments, output, status) compared, 0 differences. The F Prime workflow repeats the framework
   and Ref comparison on every pull request on Linux x86-64, Linux aarch64
   and macOS arm64 (required checks).
-- **Drop-in package.** The wheel `fprime-fpp 4.0.0a2` (Linux x86-64 and
+- **Drop-in package.** The wheel `fprime-fpp 4.0.0a2+rust.1` (Linux x86-64 and
   aarch64, macOS arm64 and x86-64, built in CI, not published) satisfies the
   pin of F Prime and its tools version check without options.
 - **Deviation: the pinned reference is newer than the FPP that F Prime
@@ -440,12 +537,20 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   `55fe3cc` in this one line (65 of 216 command lines of the fourth external
   review, for no other reason) and is identical to that of the nasa/fpp
   4.0.0a2 package. Not byte-identical to the pinned reference, on purpose.
-- **Deviation: pip cannot tell the wheel from the nasa/fpp package.** Same
-  name, same version: `pip install <wheel>` over the nasa/fpp package does
-  nothing and says nothing. `scripts/fprime/check-implementation.sh` tells
-  which one an environment builds with, `scripts/fprime/build.sh` fails on
-  the wrong one when `FPRIME_FPP_IMPLEMENTATION` is set, and CI checks both
-  directions (docs/FPRIME.md, "Reinstalling").
+- **Known difference from the nasa/fpp (Scala) wheel: the version of the
+  wheel has a local label, and `fprime-util` warns about it.** The wheel is
+  `4.0.0a2+rust.1`, the nasa/fpp package `4.0.0a2`. The pin of F Prime
+  (`fprime-fpp==4.0.0a2`) matches both and pip ranks the label higher: `pip
+  install <wheel>` over the nasa/fpp package replaces it and `pip install -r
+  requirements.txt` then keeps it (checked with pip 25.0.1 and in the F
+  Prime workflow). `fprime-util` compares the versions as text and prints
+  `[WARNING] fprime-fpp has unexpected version. Expected: 4.0.0a2 found
+  4.0.0a2+rust.1` on each build, which the nasa/fpp wheel does not cause;
+  the build goes on (the F Prime workflow requires the line in the logs of
+  the builds that it then compares). The wheel has the command `fprime-fpp-implementation`, which
+  fails unless the tools of the package are first on `PATH`;
+  `scripts/fprime/build.sh` fails on the wrong package when
+  `FPRIME_FPP_IMPLEMENTATION` is set (docs/FPRIME.md, "Reinstalling").
 - **Package shape** (docs/FPRIME.md, "What the package is"): the wheel has
   the executables of the nasa/fpp package (`fpp-to-json` included: it prints
   the migration message of the nasa/fpp launcher and exits with 215), a
@@ -543,11 +648,44 @@ it). `scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp/compiler/tools`
 mutates those files (a token deleted, replaced, duplicated or inserted, or the
 file cut off) and compares the diagnostics of `fpp-syntax`: 600 of 600
 identical. CI runs it on every pull request (job "Differential"), together
-with the 1,792 distinct inputs of the generators of the third review
+with three checks on the sources of `scripts/syntax-productions.txt`, which
+are the reference test sources of the syntax, the state machines, the
+topologies, the components and the definitions, plus
+`tests/corpus/syntax-productions` for what those lack. (1) Each source with
+every token deleted, cut off at every token, and with every token doubled,
+replaced, preceded by another and swapped with the next, with and without
+its annotations, against the native image of the reference: some 41,000
+inputs. (2) `scripts/production-coverage.py`: those inputs run every call of
+the grammar (402), on success and on failure, and 139 of its 160 commits
+change a diagnostic when removed; the other 21 are listed with the reason in
+`conformance/unobservable-commits.txt`, and the check fails when the list
+is wrong either way. (3) `scripts/test-syntax-differential.sh` plants a
+missing commit in each grammar area (topology, state machine, expression,
+definition, template) and requires check 1 to report it. The 15,108 mutated
+sources of the fourth review (`tests/corpus/syntax-review4-mutations.tar.xz`)
+are compared the same way. It also runs
+the 1,792 distinct inputs of the generators of the third review
 (`tests/corpus/syntax-review`: numbers, strings, line continuations,
 annotations, control characters, invalid UTF-8, keywords as identifiers,
 separators), compared live with the jar for `fpp-syntax -a` and `fpp-to-fpp`:
 1,785 identical, 7 on which the reference dies of a Java exception (below).
+
+**Lexer errors that end the reading of the reference** (fifth integration
+review). In `Lexer.scala` a lone `<`, a lone `>` and a string without its
+closing quote report an error without setting a token, so the caller gets
+the token before the error again. Where no token, newline or comment came
+before, that is the initial end-of-input token: `list()` ends there and the
+later lexer errors of the file are never reported (`<\n<\n`: one error).
+After a token the stale token is returned once more and the lexer goes on;
+the repeated token is never parsed, because any lexer error fails `list()`
+before the parser runs. The shared lexer records for each error whether the
+reference reports it (`LexerError::reference_reports`); the compiler tools
+leave the others out, the LSP and Python diagnostics keep all of them
+(`fpp_lsp_server/tests/line_ends.rs`). `scripts/fuzz-syntax.py
+--lexer-errors` compares every sequence of up to three lexer-relevant pieces
+and 500 longer ones with the jar in the `syntax` Differential part, the
+self-test plants a lexer that goes on, and 46 `rev5e_*` supplemental tests
+hold the inputs of the review.
 
 Known differences, all of them inputs on which the reference crashes:
 
@@ -565,6 +703,18 @@ Known differences, all of them inputs on which the reference crashes:
   `fpp-syntax/unterminated_multiline_string` records the reference output and
   is expected to fail.
 - **Deeply nested input.** See "Deep nesting" below.
+- **Standard input opened on the null device for reading and writing**
+  (`fpp-check 0<>/dev/null`). The reference reads an empty input and exits
+  with status 0; fpp-rust reports `cannot open file stdin`, status 1, as
+  both do when standard input is closed (`fpp-check <&-`). The two cases
+  cannot be told apart after the Rust runtime has started: it replaces a
+  closed standard input by `open("/dev/null", O_RDWR)` before `main`, which
+  is the descriptor the shell makes for `0<>/dev/null` (`strace` shows the
+  same call; the flags, the device and the inode are equal, and
+  `/proc/self/fdinfo/0` is identical). Telling them apart needs code that
+  runs before the runtime, which is `unsafe` (a function in `.init_array`).
+  Closed standard input is the case that occurs (daemons, `cron`), so that
+  one matches. `</dev/null`, which opens for reading only, matches too.
 - **Large inputs to `fpp-to-fpp`.** `FppWriter` and `ExpandTemplates` of the
   reference recurse over lists and operator chains and overflow the JVM stack
   (observed with 20000 definitions in a file and with a chain of 3000 `+`);
@@ -751,14 +901,143 @@ Open:
   | unterminated `"""` string | | `NegativeArraySizeException` | `invalid token: unclosed multi-line string literal` |
   | line continuation at the end of the file | | `ArrayIndexOutOfBoundsException` | `invalid token: expected line continuation` |
 
-- **Large models.** A state machine with thousands of states or
-  transitions and a chain of thousands of topology imports are analyzed
-  faster than by the reference (8000 transitions in one state: 0.14 s, the
-  reference 27 s; a chain of 4000 imports: 7 s and 0.7 GB, the reference
-  13 s and 1.1 GB). The chain stays quadratic in both: each topology holds
-  the set of all topologies it imports transitively. A state machine whose
-  states form a chain thousands deep overflows the stack of the reference
-  (`StackOverflowError`); fpp-rust analyzes it.
+- **Large models.** No shape of the fifth review grows faster than in the
+  reference, and none takes more memory. The analysis changes its data in
+  place (`insert_*` on `&mut self`; the methods that returned a changed copy
+  are gone), a topology or interface shares what it imports (`Arc`,
+  `ImportNodeIds`), and the choice cycle check is one depth-first search
+  with on-path marks. `fpp-check`, time and peak memory, measured on one
+  machine (`perf/pg.py` of the review; "before" is `f6b4299c`,
+  as measured by the review or by us):
+
+  | Shape | n | Before | Now | Reference |
+  | --- | ---: | --- | --- | --- |
+  | `comp_ports` | 16000 | 59.8 s | 0.26 s, 113 MB | 1.7 s, 417 MB |
+  | `comp_match` | 16000 | 71.2 s | 0.48 s, 177 MB | 3.1 s, 1.0 GB |
+  | `iface_fan` | 16000 | 32.8 s | 0.31 s, 134 MB | 2.3 s, 721 MB |
+  | `iface_chain` | 1000 | 65.7 s, 1.4 GB | 0.21 s, 142 MB | 6.5 s, 5.0 GB |
+  | `topo_import_chain` | 2000 | not measured | 12.7 s, 1.1 GB | 80 s, 3.0 GB |
+  | `topo_import_diamond_ok` | 2000 | not measured | 25.4 s, 1.4 GB | 63 to 70 s, 2.8 GB |
+  | `topo_import_diamond` (an error in the first level, which ends the analysis in both tools; same output) | 2000 | 64.5 s, 6.9 GB | 0.08 s, 49 MB | 1.5 s, 341 MB |
+  | `sm_choice_cycle` | 16000 | 197 s | 0.35 s, 132 MB | `StackOverflowError` from 2000 |
+
+  Chains of imports (`iface_chain`, `topo_import_*`) stay quadratic in both
+  tools: each interface or topology holds what it imports transitively
+  (instances, connections, port numbers, unconnected ports). Time and peak
+  memory as n doubles:
+
+  | Shape | Tool | 500 | 1000 | 2000 | 4000 |
+  | --- | --- | --- | --- | --- | --- |
+  | `topo_import_chain` | fpp-rust | 0.9 s, 81 MB | 2.7 s, 281 MB | 12.7 s, 1.1 GB | 59 s, 4.1 GB |
+  | `topo_import_chain` | reference | 5.1 s, 1.5 GB | 17.9 s, 2.7 GB | 80 s, 3.0 GB | 355 s, 6.0 GB |
+  | `topo_import_diamond_ok` | fpp-rust | 1.6 s, 101 MB | 5.3 s, 360 MB | 25.4 s, 1.4 GB | 123 s, 5.4 GB |
+  | `topo_import_diamond_ok` | reference | 4.3 s, 1.2 GB | 14.4 s, 2.5 GB | 63 to 70 s, 2.8 GB | 280 s, 8.3 GB |
+
+  From 2000 to 4000 the time of fpp-rust grows by 4.7 and 4.8, that of the
+  reference by 4.4 and about 4.2: both quadratic, fpp-rust a little above
+  four as its data leaves the processor cache. Its memory grows by four per
+  doubling; that of the reference is bounded by the heap limit of the JVM
+  (a quarter of the 31 GB of the machine), where it collects more often.
+  **Open:** on valid chains the memory of fpp-rust therefore passes that of
+  the reference at some larger n (between 4000 and 8000 by these figures:
+  about 16 GB against a heap limit near 8 GB, where the reference either
+  fits by collecting or dies with `OutOfMemoryError`; not measured). Removing
+  it means a topology referring to the connections, port numbers and
+  unconnected ports of what it imports instead of holding them, which the
+  reference does not do either. The erroring `topo_import_diamond` is fast
+  because its first level has an error (`import T0` twice) that ends the
+  analysis in both tools: `growth_rate.rs` compares status and standard
+  error with what the reference wrote
+  (`fpp-check/r5b_topo_import_diamond_first_error`).
+  `fpp/tests/growth_rate.rs` generates the shapes as `perf/pg.py` does, byte
+  for byte, and asserts the growth of each (linear shapes
+  at four times the size, quadratic ones at twice the size) under an
+  address space limit. A choice search that finds a cycle lists the arcs
+  the reference lists, so its cost is the length of that message. A state
+  machine whose states form a chain thousands deep overflows the stack of
+  the reference (`StackOverflowError`); fpp-rust analyzes it.
+- **A compiler tool stops the analysis at the first error.** The passes
+  carry on after an error for the editor. A compiler tool prints the first
+  error only, so it sets `Analysis::stop_after_error` and the analysis ends
+  after the pass, or the topology, that reported it. The renderer keeps one
+  block (`ReferenceEmitter::rendered`): a second diagnostic cannot be
+  printed. Where the reference looks a definition up unconditionally and
+  the analysis leaves out one that failed earlier, it records that
+  (`Analysis::skip`), and a tool that finds something left out and no error
+  reported ends with an internal error instead of succeeding
+  (`tool::check_semantics`).
+- **String values end at the limit of the JVM.** A string constant longer
+  than 2^31 - 1 bytes of Java storage (Latin-1 text one byte per character,
+  other text two per UTF-16 unit) ends the reference with
+  `java.lang.OutOfMemoryError: Overflow: String length out of range`;
+  fpp-rust prints that line with status 1. A concatenation is kept as its
+  two operands and written out only when a tool prints the value, so the
+  doubling chain of the review takes 6 MB (the reference 2.3 GB)
+  (`fpp/tests/default_value_memory.rs`, under a 256 MB limit).
+- **Integer values end at the limit of the JVM.** A sum, difference or
+  product whose magnitude has more than 2^31 - 1 bits ends the reference
+  with `java.lang.ArithmeticException: BigInteger would overflow supported
+  range`; fpp-rust prints that line with status 1, and does not compute a
+  product that cannot fit (`fpp-check/r6f_shift_like_31_integer_overflow`,
+  generated by the reference; 400 squarings took 10 GB before).
+- **Shared uses (sixth review of the language server, finding 4).** A
+  definition that uses the next one twice (`constant c0 = [c1, c1]`,
+  `struct S0 { a: S1, b: S1 }`, ...) has 2^n uses of the last. The elements
+  of an array value are shared, an aggregate converts a shared member once
+  (`SharedConversions`), the C++ writer compares shared values by identity,
+  and `Type::serialized_size` computes each definition once. At n = 30 the
+  reference does not end in 100 s on `struct_diamond`, `alias_diamond` and
+  `const_diamond_{arr,struct,add}`; the tools take under 0.1 s and 10 MB in
+  `fpp-check`, `fpp-to-cpp`, `fpp-to-dict` and `fpp-to-layout`, and their
+  output equals the reference's at n = 12 (`*/r6f_*_12`) and n = 16
+  (`fpp/tests/default_value_memory.rs` runs n = 60 under 256 MB). Not
+  matched: from a few hundred definitions the reference ends with
+  `StackOverflowError` on these chains (the tools succeed), and
+  `const_mul_grow` (3^(2^n)) is exponential in both.
+- **Panic sites of production code** (`scripts/panic-audit.py`; tests,
+  `#[cfg(test)]` items and modules excluded):
+
+  | Crate | `panic!` | `unreachable!` | `.expect(` | `.unwrap()` |
+  | --- | ---: | ---: | ---: | ---: |
+  | `fpp` | 1 | 0 | 0 | 0 |
+  | `fpp_analysis` | 31 | 8 | 83 | 0 |
+  | `fpp_core` | 15 | 0 | 18 | 0 |
+  | `fpp_cpp_writer` | 10 | 0 | 14 | 0 |
+
+  Every site carries a message that states the invariant
+  (`scripts/panic-audit.py --check` fails on one without; `--sites` lists
+  them). None is `.unwrap()`. The invariants, by group:
+  - *Established by an earlier pass* (`fpp_analysis`, most `expect`s): a use
+    was resolved by CheckUses, a definition was entered by EnterSymbols, a
+    type is in the type map after CheckExprTypes or FinalizeTypeDefs, a
+    topology was entered by CheckTopologyInstances. The pass that
+    establishes it either ran or stopped the analysis; where it reported an
+    error and carried on, the later pass skips the definition
+    (`Analysis::skip`) and does not reach the site.
+  - *The definition being visited* (`a topology is under construction`,
+    `dictionary under construction`, `empty scope stack`): set by the
+    visitor on entry and cleared on exit of the same function.
+  - *Kind of a symbol or node* (`expected state symbol`, `expected choice`,
+    the `unreachable!`s): the value was built by the arm of a match that
+    fixes its kind, or the parser gives the node that shape.
+  - *Graph of a state machine*: the transition graph has an initial node
+    after CheckInitialTransitions; a choice marked as reaching a cycle has a
+    path that returns to a choice on it.
+  - `fpp_core`: an operation that mutates the context under a read-only
+    context, a span whose file the context dropped, a map key that the map
+    did not issue: errors of the program, not of the input.
+  - `fpp_cpp_writer`: the type of a definition has the kind of the
+    definition, and a default value exists after analysis. The value of an
+    enum constant is written as a `BigInt` (an enum constant wider than 128
+    bits is written as the reference writes it,
+    `fpp-to-cpp/r5b_enumv_*`); no site narrows a value of the analysis.
+  - `fpp`: `fpp-locate-uses` asks for the location specifier of a module or
+    system symbol, which have none.
+
+  A site that an input reaches where the reference throws is not a panic:
+  it is a diagnostic with the exception line of the reference, or
+  `fpp_core::reference_crash` (a state with two entry specifiers in
+  `fpp-to-cpp`), and the tool prints that line with status 1.
 - **Default value of a very large array.** For a valid model with an array of
   about 2^31 elements (`array A = [2147483647] U32`, or a floating-point size
   such as `1e10`, which saturates to that) the reference runs out of Java
@@ -1161,6 +1440,30 @@ of the reference suite takes 7 ms, against 0.4 s for the reference.
 
 ### Developer tools (unit F)
 
+Open:
+
+- **A macOS test run that lost its machine, cause unknown.** On head
+  `f596d2b0` of #123, `Build & Test (macos)` lost its runner 47 minutes into
+  the Test step, which takes 5; there is no log. The re-run of the same
+  commit passed in 7 minutes, and eight local runs of `cargo test --workspace`
+  with 3 GiB of memory, no swap and 3 CPUs (Linux) found no hang. Neither
+  clears it: a hang or memory starvation of the supervisor tests on macOS is
+  not excluded. Since then the Test step has a time limit, and a test server
+  that is there for more than 300 s ends the test program with the name of
+  the test (`fpp_lsp_server/tests/support/mod.rs`), so a next time has a log.
+- **A Python call that is interrupted leaves its compiler thread running.**
+  `KeyboardInterrupt` ends the call; the thread (`fpp-compiler`) cannot be
+  stopped and runs to the end of the compilation, then drops its model on a
+  second thread that it joins. Nothing but the input bounds how long that
+  is; only `timeout=` (a child process that is killed) leaves nothing
+  behind. This is what `test_timeout_leaves_no_thread_behind` counted once
+  in CI on Python 3.10 (3 threads after, 2 before): the thread of
+  `test_a_call_can_be_interrupted` before it was still running and ended
+  meanwhile. Reproduced outside the tests: 2 threads after the interrupt, 3
+  for 0.65 s when the compilation ends 3.6 s later, then 1. The test now
+  runs in a process of its own and prints the name, state and system call of
+  every thread when it fails.
+
 - One parser. `fpp_lsp_parser` no longer has a grammar: `fpp_parser` records
   the lossless syntax tree while it parses, with error recovery, when asked
   to (`parse_syntax`); the compiler tools do not ask, and their output, error
@@ -1315,17 +1618,55 @@ largest depth accepted):
   while each level kept a copy of the list of enclosing names) and 395 MB on
   20,000 (the jar with `-Xss1g`: 1.1 GB; the native image overflows its
   stack). Its time grows with the square of the depth, as in the reference:
-  19 s for 20,000 (the jar: 119 s). Nested arrays and structs are linear: a
+  19 s for 20,000 (the jar: 119 s). Nested structs are linear: a
   value that has its type already is shared, not converted again, as in the
   reference (`fpp-check` on 3,000 nested structs used 2 GB and now uses
   30 MB).
+- **Costs that grow with the square of the depth** (fourth review, measured
+  on Linux x86-64; none is a difference in output):
+  - Nested arrays, `constant a = [[[...1...]]]`, in `fpp-check`: 0.2 s at
+    5,000 levels, 0.6 s at 10,000, 3.9 s at 20,000, in 127 MB. Each level
+    asks whether the value below has its type already
+    (`Value::is_aggregate_of_type`), which walks that value. The native
+    image takes 118 s for 3,000 levels.
+  - A definition in each of n nested modules, in `fpp-check`: 14 s at 8,000
+    levels, where the modules alone take 3 s. The qualified name of each
+    definition has as many parts as it has enclosing modules, and is built
+    from the map of parent symbols (`Analysis::get_qualified_name_from_map`).
+  - `fpp-to-fpp` on nested modules or module templates: 0.8 s at 5,000
+    levels, 3.3 s at 10,000, 14 s at 20,000. The output itself grows with
+    the square of the depth, since a line at depth n starts with 2n spaces:
+    200 MB at 10,000 levels. The time is that of writing it. The native
+    image did not finish 3,000 levels in 20 minutes.
+- **Chains of includes** (each file includes the next). `fpp-syntax -e`,
+  `fpp-to-fpp -e` and `fpp-depend` are linear in the length. So is the
+  analysis when each file also has a definition: `fpp-check` takes 0.09 s
+  for 4,000 files, 0.29 s for 8,000, 0.46 s for 16,000 and 0.95 s for 32,000
+  (the native image: 0.73 s for 4,000, and it overflows its stack at 8,000;
+  the jar with `-Xss1g`: 14 s for 16,000, 47 s for 32,000). It took 15 s for
+  16,000 and 104 s for 32,000 while the location of a definition in its
+  translation unit was found by walking the chain of includes for every
+  question; a location now keeps it (`SpanData::tu_location`). When each
+  include is inside a module (`module M { include "next" }`), the cost is
+  that of the nested modules above.
 - **Limited address space** (`ulimit -v`). The thread of a tool has a 1 GiB
   stack, or a sixteenth of a limited address space (at least 2 MiB); the
   rest is taken when it is used. With 300 MB of address space the tools
   accept 8,190 nested parentheses or structs and 3,000 nested modules; with
   150 MB, 8,190 nested parentheses, while 3,000 nested modules run out
-  of memory: `fpp-syntax` reports an internal error (no stack to grow into)
-  and `fpp-check` aborts (`memory allocation failed`). The
+  of memory. Every tool then ends the same way (`fpp-format`
+  and `fpp-diagram` included), whether the heap or a segment of the stack
+  was refused: the message of the Rust runtime on standard error,
+  `memory allocation of N bytes failed` and a `note:` line about
+  backtraces, and status 1 (where `RUST_BACKTRACE` is set, the runtime adds
+  a `stack backtrace:` line). (They used to abort with status 134, to report
+  an assertion of the stack library as an internal error, or to panic with
+  status 101, depending on the tool and the limit.) The message cannot be
+  ours without `unsafe`: the runtime writes it before it aborts, and
+  replacing it needs an allocator or a hook that only `unsafe` code or a
+  nightly compiler can install. The tests `out_of_memory` of `fpp` and
+  `fpp_format` run the tools on 3,000 nested modules and module templates
+  with 60, 100 and 150 MB. The
   reference does not run at all under such a limit: the native image fails
   with `Failed to create the main Isolate` for any input with 16 GB of
   address space or less (it starts with 40 GB), and the JVM with `Could not

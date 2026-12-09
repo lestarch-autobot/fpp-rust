@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/model.fpp:1.16
+constant a = 1 & 2
+               ^
+error: invalid token: unicode value 38, hex 0x26

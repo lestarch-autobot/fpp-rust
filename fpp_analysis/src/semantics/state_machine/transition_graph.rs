@@ -231,29 +231,6 @@ impl TransitionGraph {
         self.arc_map.entry(end_node).or_default().insert(arc);
     }
 
-    /// A copy of this graph with `node` added. The analysis builds a graph
-    /// in place ([`TransitionGraph::insert_node`]); the copying operations
-    /// are for the consumers that hold a finished graph.
-    pub fn add_node(&self, node: Node) -> TransitionGraph {
-        let mut result = self.clone();
-        result.insert_node(node);
-        result
-    }
-
-    /// A copy of this graph with `arc` added
-    pub fn add_arc(&self, arc: Arc) -> TransitionGraph {
-        let mut result = self.clone();
-        result.insert_arc(arc);
-        result
-    }
-
-    /// A copy of this graph with the reverse of `arc` added
-    pub fn add_reverse_arc(&self, arc: Arc) -> TransitionGraph {
-        let mut result = self.clone();
-        result.insert_reverse_arc(arc);
-        result
-    }
-
     /// Gets the reverse of this transition graph
     pub fn get_reverse_graph(&self) -> TransitionGraph {
         let mut tg = TransitionGraph {

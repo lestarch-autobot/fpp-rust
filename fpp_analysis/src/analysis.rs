@@ -22,6 +22,18 @@ pub use id_map::IdMap;
 /// The analysis data structure
 #[derive(Debug)]
 pub struct Analysis {
+    /// Whether the tool that runs the analysis has reported an error and
+    /// stops there, as the reference does. An editor leaves it unset: its
+    /// analysis carries on and reports every error.
+    pub stop_after_error: Option<fn() -> bool>,
+    /// What the analysis first left out because an earlier pass had failed
+    /// on it, if anything: see [`Analysis::skip`]
+    skipped: std::sync::OnceLock<&'static str>,
+    /// The port instance identifiers of component instances, by qualified
+    /// name: a topology and the topologies that import it share one
+    /// identifier per port, instead of one copy each.
+    pub(crate) port_instance_identifiers:
+        std::sync::Mutex<HashMap<String, Vec<crate::semantics::PortInstanceIdentifier>>>,
     /// The mapping from included files `.fppi` to the context they were included in
     pub include_context_map: HashMap<SourceFile, fpp_parser::IncludeParentKind>,
     /// The paths of the files on the command line: these are not dependencies
@@ -146,12 +158,42 @@ impl Default for Analysis {
 }
 
 impl Analysis {
+    /// Record that the analysis leaves out `what`, where the reference would
+    /// look it up unconditionally (`Map.apply`).
+    ///
+    /// The passes report an error and carry on, for the editor; a later pass
+    /// then finds no entry for the definition that failed and leaves it out.
+    /// That is sound only if the error was reported. A compiler tool checks
+    /// it: analysis that skipped something and reported no error is an
+    /// internal error, never a success.
+    pub fn skip(&self, what: &'static str) {
+        let _ = self.skipped.set(what);
+    }
+
+    /// Break when the tool stops at the error that was reported
+    /// ([`Analysis::stop_after_error`]): the work that follows cannot change
+    /// what the tool prints.
+    pub fn stop_after_error(&self) -> std::ops::ControlFlow<()> {
+        match self.stop_after_error {
+            Some(reported) if reported() => std::ops::ControlFlow::Break(()),
+            _ => std::ops::ControlFlow::Continue(()),
+        }
+    }
+
+    /// What the analysis first left out ([`Analysis::skip`]), if anything
+    pub fn skipped(&self) -> Option<&'static str> {
+        self.skipped.get().copied()
+    }
+
     pub fn new() -> Analysis {
         // Validate that Analysis is thread safe
         fn is_sync<T: Sync>() {}
         is_sync::<Analysis>();
 
         Analysis {
+            skipped: Default::default(),
+            stop_after_error: None,
+            port_instance_identifiers: Default::default(),
             include_context_map: Default::default(),
             input_file_set: Default::default(),
             level: 0,

@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/a.fpp:4.2
+ port q = c.i }
+ ^
+error: topology port cannot point to an internal port
+port definition is here:
+[ local path prefix ]/a.fpp:1.22
+active component C { internal port i }
+                     ^

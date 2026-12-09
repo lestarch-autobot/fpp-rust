@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.47
+ event E(x: F32) severity activity low format "{.99999999999999999999f}" }
+                                              ^
+error: invalid format string: precision value 99999999999999999999 is out of range

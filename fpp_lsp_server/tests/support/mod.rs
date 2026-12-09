@@ -6,11 +6,100 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::{Mutex, Once};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 const TIMEOUT: Duration = Duration::from_secs(120);
+
+/// How long a test may use one server. No test comes near it: a server that
+/// is still there then hangs, or the test that waits for it does.
+const SERVER_LIMIT: Duration = Duration::from_secs(300);
+
+/// The servers of the running tests: name of the test, process, start
+static SERVERS: Mutex<Vec<(String, u32, Instant)>> = Mutex::new(Vec::new());
+
+/// A server under watch, from its start until this is dropped. One that is
+/// there for longer than [`SERVER_LIMIT`] ends the test program, which says
+/// which test it was and kills the servers and workers of all its tests: a
+/// hang is a failure with a name, not a job that runs into the limit of the
+/// machine.
+pub struct Watched(u32);
+
+/// Puts the server `process` of the test `name` under watch.
+pub fn watch(name: &str, process: u32) -> Watched {
+    static WATCHDOG: Once = Once::new();
+    let entry = (name.to_string(), process, Instant::now());
+    SERVERS.lock().unwrap().push(entry);
+    WATCHDOG.call_once(|| {
+        std::thread::spawn(|| {
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                let servers = SERVERS.lock().unwrap();
+                let late = servers
+                    .iter()
+                    .find(|(_, _, start)| start.elapsed() > SERVER_LIMIT);
+                let Some((name, process, _)) = late else {
+                    continue;
+                };
+                // The program ends, so every server of it goes
+                for (_, server, _) in servers.iter() {
+                    for process in children(*server).into_iter().chain([*server]) {
+                        signal(process, "-KILL");
+                    }
+                }
+                // Written to the stream itself: the output of a test is
+                // held back, and lost when the program ends
+                let limit = SERVER_LIMIT.as_secs();
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "\nfpp_lsp_server tests: `{name}` has used its server (process {process}) \
+                     for more than {limit} s; all servers and their workers are killed. \
+                     Tests that were running: {:?}",
+                    servers.iter().map(|(name, _, _)| name).collect::<Vec<_>>()
+                );
+                std::process::exit(1);
+            }
+        });
+    });
+    Watched(process)
+}
+
+impl Drop for Watched {
+    fn drop(&mut self) {
+        SERVERS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retain(|(_, process, _)| *process != self.0);
+    }
+}
+
+/// The name of the running test, which is the name of its thread
+fn test_name() -> String {
+    let thread = std::thread::current();
+    thread.name().unwrap_or("a test").to_string()
+}
+
+/// The processes that `process` has started
+pub fn children(process: u32) -> Vec<u32> {
+    let output = Command::new("pgrep")
+        .args(["-P", &process.to_string()])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines()
+        .filter_map(|line| line.trim().parse().ok())
+        .collect()
+}
+
+/// Sends the signal `name` (as `kill` takes it) to `process`
+pub fn signal(process: u32, name: &str) {
+    let _ = Command::new("kill")
+        .args([name, &process.to_string()])
+        .stderr(Stdio::null())
+        .status();
+}
 
 /// A scratch workspace; removed when dropped.
 pub struct Workspace(PathBuf);
@@ -67,6 +156,8 @@ pub type Diagnostic = (u64, u64, u64, u64, String);
 
 /// A running server. Killed when dropped, so a failed test leaves no process.
 pub struct Client {
+    /// Ends the tests if this server is still there much later
+    watched: Watched,
     child: Child,
     stdin: Option<ChildStdin>,
     messages: Receiver<Value>,
@@ -90,6 +181,9 @@ impl Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_fpp_lsp_server"))
             .arg("--stdio")
             .args(flags)
+            // A test does not get the memory a user gets: the machine that
+            // runs the tests is small. `variables` may set less.
+            .env("FPP_LSP_MEMORY_LIMIT_MB", "1024")
             .envs(variables.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -107,6 +201,7 @@ impl Client {
             }
         });
         Client {
+            watched: watch(&test_name(), child.id()),
             child,
             stdin,
             messages,
@@ -345,6 +440,11 @@ impl Client {
         self.notify("exit", Value::Null);
         let status = self.wait_exit().expect("the server did not exit");
         assert!(status.success(), "the server exited with {status}");
+    }
+
+    /// The worker processes of the server.
+    pub fn workers(&self) -> Vec<u32> {
+        children(self.child.id())
     }
 
     /// The resident memory of the server in kilobytes (Linux only).

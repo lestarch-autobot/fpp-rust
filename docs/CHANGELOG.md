@@ -4,10 +4,19 @@ What changed, by unit, newest first. [STATUS.md](../STATUS.md) describes the
 present state and lists the open items; history goes here, so that an open
 item is not buried in it.
 
+## `fpp-to-dict` and `fpp-to-layout` (unit D)
+
+| Pull request | What it did |
+| --- | --- |
+| sixth external review | The locale findings were closed by #121's shared locale layer (`fpp_core/src/native_path.rs`) but for one case, fixed here: a locale whose character set cannot be asked for (no `locale` utility on `PATH`) is read from `LOCPATH` or its name, else taken for US-ASCII, so no directory is made that the user did not name. `scripts/differential-dict-layout-locales.py` (19 cases in 19 locales) replaces `differential-layout-locale.sh`. The launchers of the reference tools refuse a JDK other than the pinned one. `pyflakes` on every Python file. Workflow `differential-oversized.yml`, on request. 103 `r6_*` supplemental tests. |
+| #118 (fifth external review) | Oversized dictionaries end as the native image of the reference does; the JDK of the reference pinned to 25.0.5.1; `-XX:-UsePerfData` on every reference JVM; validity of generated models judged by Scala; typed errors in the encoder and the layout writer. |
+| #107 (fourth external review) | Arrays as runs of an element; the generated differential repaired; path cases run live in a throw-away root. |
+
 ## F Prime integration, packaging, benchmarks, conformance ratchet (unit E)
 
 | Pull request | What it did |
 | --- | --- |
+| fifth external review | The wheel is `4.0.0a2+rust.1`: a plain `pip install` replaces the nasa/fpp package and the pin of F Prime keeps it; it has the command `fprime-fpp-implementation`. The Conformance job applies the ratchet of the base commit to the tree of the pull request. Weekly, the unit-test builds are compared on Linux aarch64 and macOS arm64 too. `Reference provenance` regenerates the supplemental tests in six shards. Every panic ends in one function of the tool layer. |
 | fourth external review | Ratchet: a test that is a JVM stack-trace deviation on the base branch can no longer be deleted or made a known failure. `python3 -m pyflakes scripts` and a self-test of the workflow lint in CI. `scripts/fprime/check-implementation.sh` tells the wheel from the nasa/fpp package; the F Prime builds of CI require the right one. `fpp_core` hands out its context without `unsafe`, and a run inside a run no longer panics. Integration tests with the GDS on every push to `main`. Benchmarks against the native binary of the nasa/fpp 4.0.0a2 package as well. This file; open items first in `STATUS.md`. |
 | #111 | The F Prime comparison leaves out `DartConfiguration.tcl`, which names the host. |
 | #109 (third external review) | Vacuity of reference tests measured against the old pin when the pin moves; new known failures shown in the CI summary; shellcheck and pyflakes on in the workflow lint; `scripts/README.md` as a checked index. Benchmarks against a native image of `55fe3cc`. One executable with launchers, a source distribution, `fprime_fpp.IMPLEMENTATION` and `FPP_COMMIT`. A project outside the F Prime repository built in CI; weekly integration tests with the GDS. The model patch is needed only under `-Wshadow -Werror`. |

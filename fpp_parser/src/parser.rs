@@ -19,6 +19,7 @@
 //! Unlike the Scala parser, this one can go on after the first error, for
 //! the language server: see [`Parser::recover`].
 
+pub mod coverage;
 mod grammar;
 mod no_success;
 mod sequence;
@@ -195,18 +196,31 @@ impl<T> Parsed<T> {
 }
 
 /// Committing to a production (`~!` in the Scala parser)
-trait Commit {
+trait Commit: Sized {
     /// Make a failure an error, and record it if it is the first one
-    fn commit(self, parser: &mut Parser) -> Self;
+    #[cfg_attr(feature = "production-coverage", track_caller)]
+    fn commit(self, parser: &mut Parser) -> Self {
+        self.commit_at(coverage::here(), parser)
+    }
+
+    /// [`Commit::commit`] on behalf of the call at `site` in the grammar
+    fn commit_at(self, site: coverage::Site, parser: &mut Parser) -> Self;
 }
 
 impl<T> Commit for ParseResult<T> {
-    fn commit(self, parser: &mut Parser) -> Self {
-        self.map_err(|mut no_success| {
-            no_success.error = true;
-            parser.first_error.get_or_insert(no_success);
-            no_success
-        })
+    fn commit_at(self, site: coverage::Site, parser: &mut Parser) -> Self {
+        match self {
+            Ok(value) => {
+                coverage::succeeded(site);
+                Ok(value)
+            }
+            Err(no_success) if !no_success.error && coverage::failed(site) => Err(no_success),
+            Err(mut no_success) => {
+                no_success.error = true;
+                parser.first_error.get_or_insert(no_success);
+                Err(no_success)
+            }
+        }
     }
 }
 
@@ -390,9 +404,16 @@ impl<'a> Parser<'a> {
     }
 
     /// Accept the next token if it is a `kind`
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn accept(&mut self, kind: TokenKind) -> ParseResult<&'a Token> {
+        self.accept_at(coverage::here(), kind)
+    }
+
+    /// [`Parser::accept`] on behalf of the call at `site` in the grammar
+    fn accept_at(&mut self, site: coverage::Site, kind: TokenKind) -> ParseResult<&'a Token> {
         match self.tokens.get(self.pos) {
             Some(token) if token.kind == kind => {
+                coverage::succeeded(site);
                 self.pos += 1;
                 Ok(token)
             }
@@ -402,6 +423,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Accept the next token if it is the keyword `keyword`
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn keyword(&mut self, keyword: KeywordKind) -> ParseResult<&'a Token> {
         self.accept(TokenKind::Keyword(keyword))
     }
@@ -436,6 +458,7 @@ impl<'a> Parser<'a> {
 
     /// End `scope`, in which the next part of a sequence gave `result`
     /// (`flatMapWithNext` in the Scala parser)
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn leave<T>(&mut self, scope: Scope, result: ParseResult<T>) -> ParseResult<T> {
         let parsed = self.leave_alternative(scope, result);
         self.finish(parsed)
@@ -443,8 +466,10 @@ impl<'a> Parser<'a> {
 
     /// Go on after a part of a sequence: its last failure joins the ones of
     /// the parts before it
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn finish<T>(&mut self, parsed: Parsed<T>) -> ParseResult<T> {
         if parsed.result.is_ok() {
+            coverage::succeeded(coverage::here());
             self.last_failure = self.select(self.last_failure, parsed.last_failure);
         }
         parsed.result
@@ -496,6 +521,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Run the production `p` as a part of the sequence in progress
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn scope<T>(&mut self, p: impl FnOnce(&mut Self) -> ParseResult<T>) -> ParseResult<T> {
         let scope = self.enter();
         let result = p(self);
@@ -503,6 +529,7 @@ impl<'a> Parser<'a> {
     }
 
     /// An optional `p` (`opt` in the Scala parser)
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn opt<T>(&mut self, p: impl FnOnce(&mut Self) -> ParseResult<T>) -> ParseResult<Option<T>> {
         let start = self.pos;
         let syntax = self.syntax_mark();
@@ -527,6 +554,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Zero or more `p` (`rep` in the Scala parser)
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn rep<T>(&mut self, mut p: impl FnMut(&mut Self) -> ParseResult<T>) -> ParseResult<Vec<T>> {
         let mut values = Vec::new();
         let mut last_failure = None;
@@ -564,20 +592,33 @@ impl<'a> Parser<'a> {
 
     /// A parenthesized part of a Scala production, so that it can be
     /// committed to as a whole
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn group<T>(&mut self, p: impl FnOnce(&mut Self) -> ParseResult<T>) -> ParseResult<T> {
         self.scope(p)
     }
 
     /// `open ~>! p <~! close`
+    #[cfg_attr(feature = "production-coverage", track_caller)]
     fn enclosed<T>(
         &mut self,
         open: TokenKind,
         close: TokenKind,
         p: impl FnOnce(&mut Self) -> ParseResult<T>,
     ) -> ParseResult<T> {
-        self.accept(open)?;
-        let value = p(self).commit(self)?;
-        self.accept(close).commit(self)?;
+        self.enclosed_at(coverage::here(), open, close, p)
+    }
+
+    /// [`Parser::enclosed`] on behalf of the call at `site` in the grammar
+    fn enclosed_at<T>(
+        &mut self,
+        site: coverage::Site,
+        open: TokenKind,
+        close: TokenKind,
+        p: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        self.accept_at(site, open)?;
+        let value = p(self).commit_at(site, self)?;
+        self.accept_at(site, close).commit_at(site.second(), self)?;
         Ok(value)
     }
 

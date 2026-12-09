@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.55
+passive component C { event E severity warning low id true format "x" }
+                                                      ^
+error: cannot convert bool to a numeric type

@@ -1,7 +1,7 @@
 //! The kinds of port instance: general, topology, special and internal.
 
 use super::port_instance::get_import_locs;
-use super::{Direction, PortInstance, PortInstanceSignature, PortInstanceType};
+use super::{Direction, ImportNodeIds, PortInstance, PortInstanceSignature, PortInstanceType};
 use fpp_ast::{
     InputPortKind, QueueFull, SpecGeneralPortInstance, SpecInternalPort, SpecSpecialPortInstance,
     SpecTopPort, SpecialPortInstanceKind,
@@ -34,7 +34,7 @@ pub struct GeneralPortInstance {
     /// The type of the port
     pub ty: PortInstanceType,
     /// The node IDs of the import specifiers this port came through
-    pub import_node_ids: Vec<Node>,
+    pub(crate) import_node_ids: ImportNodeIds,
 }
 
 impl GeneralPortInstance {
@@ -85,7 +85,7 @@ impl GeneralPortInstance {
 
     /// Gets the locations of the import specifiers (if this port was imported)
     pub fn get_import_locs(&self) -> Vec<Span> {
-        get_import_locs(self.get_import_node_ids())
+        get_import_locs(&self.import_node_ids.to_vec())
     }
 
     /// Whether this port instance is an async input
@@ -150,7 +150,7 @@ pub struct SpecialPortInstance {
     /// The queue-full behavior, for a product receive port
     pub queue_full: Option<QueueFull>,
     /// The node IDs of the import specifiers this port came through
-    pub import_node_ids: Vec<Node>,
+    pub(crate) import_node_ids: ImportNodeIds,
 }
 
 impl SpecialPortInstance {
@@ -203,7 +203,7 @@ impl SpecialPortInstance {
 
     /// Gets the locations of the import specifiers (if this port was imported)
     pub fn get_import_locs(&self) -> Vec<Span> {
-        get_import_locs(self.get_import_node_ids())
+        get_import_locs(&self.import_node_ids.to_vec())
     }
 
     /// Whether this port instance is an async input
