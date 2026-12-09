@@ -50,5 +50,5 @@ jobs:
           scripts/hunt-sampler.sh &
           for round in 1 2 3 4 5; do
             echo "HUNT round $round" | tee -a "$HUNT_LOG"
-            cargo test -p fpp_lsp_server 2>&1 | tee -a "$HUNT_LOG"
+            cargo test -p fpp_lsp_server --no-fail-fast 2>&1 | tee -a "$HUNT_LOG"
           done
