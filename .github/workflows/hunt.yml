@@ -14,7 +14,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6]
+        include:
+          - { n: a1, variant: baseline }
+          - { n: a2, variant: baseline }
+          - { n: a3, variant: baseline }
+          - { n: b1, variant: grow-capped, cap: '1024' }
+          - { n: b2, variant: grow-capped, cap: '1024' }
+          - { n: b3, variant: grow-capped, cap: '1024' }
+          - { n: c1, variant: no-footprint, nofoot: '1' }
+          - { n: c2, variant: no-footprint, nofoot: '1' }
+          - { n: d1, variant: one-thread, threads: '1' }
+          - { n: d2, variant: one-thread, threads: '1' }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -24,16 +34,24 @@ jobs:
           save-if: false
           cache-bin: false
       - name: Build
-        run: cargo build --workspace && cargo test --workspace --no-run
+        run: cargo test -p fpp_lsp_server --no-run
       - name: Test
         timeout-minutes: 30
         env:
           GITHUB_TOKEN: ${{ github.token }}
           HUNT_NAME: ${{ matrix.n }}
+          HUNT_VARIANT: ${{ matrix.variant }}
           HUNT_LOG: ${{ runner.temp }}/hunt.log
+          FPP_HUNT_GROW_CAP_MB: ${{ matrix.cap }}
+          HUNT_NO_FOOTPRINT: ${{ matrix.nofoot }}
+          HUNT_THREADS: ${{ matrix.threads }}
         run: |
+          if [ -n "$HUNT_NO_FOOTPRINT" ]; then export FPP_HUNT_NO_FOOTPRINT=1; fi
+          if [ -n "$HUNT_THREADS" ]; then export RUST_TEST_THREADS="$HUNT_THREADS"; fi
+          if [ -z "$FPP_HUNT_GROW_CAP_MB" ]; then unset FPP_HUNT_GROW_CAP_MB; fi
+          touch "$HUNT_LOG"
           scripts/hunt-sampler.sh &
-          for round in 1 2 3 4; do
+          for round in 1 2 3 4 5; do
             echo "HUNT round $round" | tee -a "$HUNT_LOG"
-            cargo test --workspace 2>&1 | tee -a "$HUNT_LOG"
+            cargo test -p fpp_lsp_server 2>&1 | tee -a "$HUNT_LOG"
           done

@@ -287,6 +287,9 @@ impl MemoryProbe {
 #[cfg(target_os = "macos")]
 fn footprint(process: u32) -> Option<u64> {
     use libproc::pid_rusage::{RUsageInfoV2, pidrusage};
+    if std::env::var_os("FPP_HUNT_NO_FOOTPRINT").is_some() {
+        return None;
+    }
     let usage = pidrusage::<RUsageInfoV2>(i32::try_from(process).ok()?).ok()?;
     Some(usage.ri_phys_footprint).filter(|footprint| *footprint != 0)
 }

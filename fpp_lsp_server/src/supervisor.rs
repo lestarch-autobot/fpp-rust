@@ -201,6 +201,7 @@ pub(crate) struct Supervisor {
     /// Whether the worker held more than half of its memory limit at the
     /// last look: its memory is looked at every [`NEAR_TICK`] then
     near_limit: bool,
+    hunt_last: Option<Instant>,
 }
 
 impl Supervisor {
@@ -232,6 +233,7 @@ impl Supervisor {
             shutdown: false,
             over_memory: 0,
             near_limit: false,
+            hunt_last: None,
         }
     }
 
@@ -788,6 +790,17 @@ impl Supervisor {
     /// there is a worker after it.
     fn check_memory(&mut self) -> bool {
         let used = self.worker.as_mut().map(|worker| worker.memory());
+        let since = self.hunt_last.replace(Instant::now());
+        if let Some(late) = since.map(|since| since.elapsed())
+            && late > Duration::from_millis(250)
+        {
+            crate::hunt(&format!("supervisor looked after {} ms", late.as_millis()));
+        }
+        if let Some(Some(used)) = used
+            && used > self.limits.memory
+        {
+            crate::hunt(&format!("stop at {} MiB", used >> 20));
+        }
         self.near_limit = used.flatten().unwrap_or(0) > self.limits.memory / 2;
         match used {
             Some(Some(used)) if used > self.limits.memory => {

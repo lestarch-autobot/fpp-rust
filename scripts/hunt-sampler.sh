@@ -1,36 +1,40 @@
 #!/bin/bash
-# Hunt for the 47-minute loss of the macOS runner: every 10 s, writes the
-# state of the machine to a commit comment, which outlives the runner.
+# Hunt for the loss of the macOS runner: samples the machine every second and
+# writes the last samples to a commit comment every 10 s, which outlives the
+# runner. Temporary; not for main.
 set -u
 api="https://api.github.com/repos/$GITHUB_REPOSITORY"
 post() { # method url bodyfile
-  curl -sS -m 20 -X "$1" -H "Authorization: Bearer $GITHUB_TOKEN" \
+  curl -sS -m 8 -X "$1" -H "Authorization: Bearer $GITHUB_TOKEN" \
     -H "Accept: application/vnd.github+json" "$2" --data-binary "@$3"
 }
-body=$(mktemp); json=$(mktemp); history=$(mktemp)
+tojson() { python3 -c 'import json,sys;print(json.dumps({"body":open(sys.argv[1],errors="replace").read()[-60000:]}))' "$1"; }
+body=$(mktemp); json=$(mktemp); samples=$(mktemp)
 echo "hunt $HUNT_NAME: started $(date -u +%T)" > "$body"
-python3 -c 'import json,sys;print(json.dumps({"body":open(sys.argv[1]).read()}))' "$body" > "$json"
+tojson "$body" > "$json"
 id=$(post POST "$api/commits/$GITHUB_SHA/comments" "$json" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
-while true; do
+end=$(( $(date +%s) + 1500 ))
+while [ "$(date +%s)" -lt "$end" ]; do
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    {
+      printf '%s procs %s lsp %s stopped %s load %s | ' "$(date -u +%T)" "$(ps -A | wc -l | tr -d ' ')" \
+        "$(pgrep fpp_lsp_server | wc -l | tr -d ' ')" "$(ps -A -o stat= | grep -c '^T')" "$(sysctl -n vm.loadavg)"
+      vm_stat | awk '/Pages free/{f=$3} /Pages active/{a=$3} /Pages inactive/{i=$3} /wired/{w=$4} /stored in/{s=$5} /occupied/{o=$5} END{printf "free %d act %d inact %d wired %d stored %d occ %d (MiB) | ", f/64, a/64, i/64, w/64, s/64, o/64}'
+      # The largest fpp processes: pid, resident MiB, state, what
+      ps -A -o pid=,rss=,stat=,command= | grep '[f]pp' | sort -k2 -n -r | head -3 | awk '{printf "%s %dM %s %s; ", $1, $2/1024, $3, ($5=="--worker"?"worker":($5=="--stdio"?"server":"test"))}'
+      echo
+    } >> "$samples" 2>&1
+    sleep 1
+  done
   {
-    echo "### hunt $HUNT_NAME, sample $(date -u +%T)"
+    echo "### hunt $HUNT_NAME ($HUNT_VARIANT), $(date -u +%T)"
     echo '```'
-    echo "processes: $(ps -A | wc -l)  fpp_lsp_server: $(pgrep fpp_lsp_server | wc -l)  stopped: $(ps -A -o stat= | grep -c '^T')"
-    vm_stat | awk '/free|active|wired|compressor|Swap|stored in/ {printf "%s %s; ", $0, ""} END {print ""}' | tr -s ' '
-    sysctl -n vm.swapusage 2>/dev/null
-    uptime
-    echo "-- top by memory"
-    top -l 1 -o mem -n 8 -stats pid,ppid,command,mem,cmprs,state,time 2>/dev/null | tail -9
-    echo "-- fpp_lsp_server (oldest first)"
-    ps -A -o pid=,ppid=,stat=,etime=,rss=,command= | grep '[f]pp_lsp_server' | sort -k4 -r | head -12 | cut -c1-150
     echo "-- log"
-    tail -n 12 "$HUNT_LOG" 2>/dev/null | cut -c1-200
+    tail -n 45 "$HUNT_LOG" 2>/dev/null | cut -c1-160
+    echo "-- samples"
+    tail -n 150 "$samples" | cut -c1-330
     echo '```'
   } > "$body" 2>&1
-  # The last sample and one line of each earlier one
-  { cat "$body"; echo; echo '```'; tail -n 60 "$history"; echo '```'; } > "$body.all"
-  sed -n 3,4p "$body" | tr '\n' ' ' | sed "s/^/$(date -u +%T) /" >> "$history"; echo >> "$history"
-  python3 -c 'import json,sys;print(json.dumps({"body":open(sys.argv[1]).read()[:60000]}))' "$body.all" > "$json"
+  tojson "$body" > "$json"
   post PATCH "$api/comments/$id" "$json" > /dev/null
-  sleep 10
 done

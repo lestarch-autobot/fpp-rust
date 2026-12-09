@@ -248,3 +248,17 @@ fn open<M: transport::Outgoing>(arg: &Args) -> std::io::Result<transport::Channe
         Ok(transport::stdio())
     }
 }
+
+/// Hunt for the loss of the macOS runner: a line in the log of the hunt
+pub(crate) fn hunt(what: &str) {
+    use std::io::Write;
+    let Some(log) = std::env::var_os("HUNT_LOG") else {
+        return;
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |now| now.as_millis() % 1_000_000);
+    if let Ok(mut log) = std::fs::OpenOptions::new().append(true).open(log) {
+        let _ = writeln!(log, "HUNT {now} pid {} {what}", std::process::id());
+    }
+}
