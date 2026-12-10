@@ -1,0 +1,14 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      port _x -> F64
+
+    }
+
+  }
+
+}

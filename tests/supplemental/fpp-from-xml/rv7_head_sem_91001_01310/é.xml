@@ -1,0 +1,7 @@
+<array name='health' namespace="A::&#10;::B"><type size="0o7"><enum name="Nm"><item></item>
+<item name="default" comment=''></item></enum></type>
+  <size>0o7</size>
+  <format>%d%</format>
+  <default><value></value>
+  <value>𝒳</value>
+  <value>[1]</value></default></array>

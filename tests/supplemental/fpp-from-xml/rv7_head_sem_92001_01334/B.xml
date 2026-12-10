@@ -1,0 +1,6 @@
+<?xml version="1.1"?><array name="out"><type>U16</type>
+  <size>a.b</size>
+  <format>%+d</format>
+  <default default='0Xff'><arg name="a" type="U8"/></default>
+  <enum name="choice"><commands/></enum>
+  <import_enum_type>e</import_enum_type></array>

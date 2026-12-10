@@ -69,7 +69,7 @@ fn references_in_attribute_values_count_twice() {
 fn ebcdic_is_detected() {
     // `<?xml version="1.0" encoding="IBM037"?><a/>` in IBM037
     let bytes = b"\x4C\x6F\xA7\x94\x93\x40\xA5\x85\x99\xA2\x89\x96\x95\x7E\x7F\xF1\x4B\xF0\x7F\x40\x85\x95\x83\x96\x84\x89\x95\x87\x7E\x7F\xC9\xC2\xD4\xF0\xF3\xF7\x7F\x6F\x6E\x4C\x81\x61\x6E";
-    assert_eq!(read(bytes).unwrap().label, "a");
+    assert_eq!(&*read(bytes).unwrap().label, "a");
 }
 
 #[test]

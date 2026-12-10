@@ -157,7 +157,7 @@ impl File {
     pub fn write(&self) -> Result<Vec<Line>> {
         use crate::component_xml_fpp_writer as component;
         let label = match &self.elem {
-            Node::Elem(elem) => elem.label.as_str(),
+            Node::Elem(elem) => &*elem.label,
             _ => "",
         };
         let imported = |member_generator| {

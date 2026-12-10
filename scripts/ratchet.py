@@ -223,15 +223,60 @@ def platform_differentials(path=None):
     return [tuple(line) for line in lines]
 
 
-def runs_on(workflow, platform, script):
-    """Whether a job of the workflow text `workflow` runs `script` on a
-    runner of `platform`."""
-    runner = {"macos": "macos-", "linux": "ubuntu-"}[platform]
+# The command of the step that compares on a platform, for each script: the
+# step is required as it is written here
+LIVE_COMMANDS = {("scripts/differential-locales.py", "macos"): "python3 scripts/differential-locales.py --system"}
+# The job whose check `main` requires: a job that compares must gate it
+REQUIRED_JOB = "differential"
+
+
+def workflow_jobs(workflow):
+    """{job id: text of the job} of the workflow text `workflow`."""
     # a job starts at a key indented by two spaces
-    jobs = re.split(r"^  (?=[\w-]+:\s*$)", workflow, flags=re.MULTILINE)
-    return any(re.search(rf"^\s*runs-on: {runner}", job, re.MULTILINE)
-               and re.search(rf"^\s*(-\s+)?run: .*{re.escape(script)}", job, re.MULTILINE)
-               for job in jobs)
+    parts = re.split(r"^  ([\w-]+):[ \t]*$", ("\n" + workflow).partition("\njobs:")[2], flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
+def job_steps(job):
+    """The texts of the steps of the job text `job`."""
+    return re.split(r"^      - ", job.partition("\n    steps:")[2], flags=re.MULTILINE)[1:]
+
+
+def runs_on(workflow, platform, script):
+    """Whether a job of the workflow text `workflow` compares with `script`
+    on a runner of `platform`, and the required check depends on it.
+
+    The job has no condition and may not fail quietly; one of its steps is
+    the command of LIVE_COMMANDS and nothing else (no condition, no
+    `continue-on-error`, no other words in the command); and the job
+    REQUIRED_JOB needs the job and has the step that tests its result."""
+    command = LIVE_COMMANDS.get((script, platform))
+    runner = {"macos": "macos-", "linux": "ubuntu-"}[platform]
+    jobs = workflow_jobs(workflow)
+    required = jobs.get(REQUIRED_JOB, "")
+    needs = re.search(r"^    needs: (.*)$", required, re.MULTILINE)
+    needed = set(re.findall(r"[\w-]+", needs.group(1))) if needs else set()
+    quiet = re.compile(r"^\s*(- )?(if|continue-on-error):", re.MULTILINE)
+
+    def step_runs(step, wanted):
+        commands = [line.strip() for line in step.splitlines() if line.strip().startswith("run:")]
+        return not quiet.search("- " + step) and commands == [f"run: {wanted}"]
+
+    def gated(name):
+        # `if: always()` is the one condition of the required job: it must
+        # run, and fail, when a job that it needs has failed
+        conditions = re.findall(r"^    if: (.*)$", required, re.MULTILINE)
+        result = 'test "${{ needs.%s.result }}" = success' % name
+        return (name in needed and conditions in ([], ["always()"])
+                and not re.search(r"^\s*continue-on-error:", required, re.MULTILINE)
+                and any(step_runs(step, result) for step in job_steps(required)))
+
+    return command is not None and any(
+        re.search(rf"^    runs-on: {runner}[\w.-]*[ \t]*$", job, re.MULTILINE)
+        and not re.search(r"^    (if|continue-on-error):", job, re.MULTILINE)
+        and any(step_runs(step, command) for step in job_steps(job))
+        and gated(name)
+        for name, job in jobs.items())
 
 
 def check_platforms(tests_dir=None, listed=None, workflow=None):
@@ -269,7 +314,10 @@ def check_platforms(tests_dir=None, listed=None, workflow=None):
                             f"listed tests against the reference ({', '.join(sorted(LIVE_DIFFERENTIALS))})")
         elif not runs_on(workflow, platform, script):
             problems.append(f"{test} {platform}: no job of {WORKFLOW.relative_to(ROOT)} "
-                            f"runs {script} on {platform}")
+                            f"runs {script} on {platform} with the step "
+                            f"`run: {LIVE_COMMANDS.get((script, platform))}` and nothing that lets "
+                            f"it pass without comparing, as a job that `{REQUIRED_JOB}` needs "
+                            "and whose result it tests")
         else:
             covered.add((test, platform))
     for test, platform in sorted(excluded - covered - {entry[:2] for entry in listed}):

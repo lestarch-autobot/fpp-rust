@@ -1,0 +1,31 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      instance inst: A.
+                     .B.$U64 base id A
+
+      instance c: FwSizeType base id 0x
+
+      topology $async {
+
+        instance inst
+
+        instance c
+
+        connections XML {
+          a.$[q] -> b.$default[0x]
+          A.b.$every[3e2] -> b.$dictionary[-3]
+          inst.$enum[	3] -> a.$high[0xZ]
+        }
+
+      }
+
+    }
+
+  }
+
+}

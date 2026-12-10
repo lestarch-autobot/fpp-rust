@@ -1,0 +1,22 @@
+module N
+M {
+
+  module Q {
+
+    passive component C
+D {
+
+      sync input port p
+      q: [2
+         3] A
+            .B
+
+      sync command M
+      N \
+        opcode 1
+
+    }
+
+  }
+
+}

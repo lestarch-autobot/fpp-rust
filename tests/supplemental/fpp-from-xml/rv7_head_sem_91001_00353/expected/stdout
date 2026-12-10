@@ -1,0 +1,16 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      @ FPP from XML: could not translate format string "%Lf"
+      array $red = [-(1)] I16 default [
+                                      ]
+
+    }
+
+  }
+
+}

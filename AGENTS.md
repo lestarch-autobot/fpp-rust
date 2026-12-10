@@ -49,7 +49,7 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | `known-failures.txt` | the tests that do not pass | every other test must pass (a regression fails); a listed test that passes fails until its line is removed; a PR may not delete or list a test that passes on the base branch, nor turn it into a vacuous pass |
 | `renamed-tests.txt` | `old-id new-id` of every renamed test | the new id must pass where the base branch required the old one, and the new test must be the old one, file for file |
 | `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list); a PR may not delete a test that is listed on the base branch nor make it a known failure: it must still exist, listed or passing |
-| `platform-differentials.txt` | `test-id platform script` of every supplemental test whose `expected/` is not for a platform (its file `platforms`) | Linux is never left out; a test that leaves out another platform without a line fails the run, and so does a line whose script is not one that runs the listed tests against the reference in a job of CI on that platform (`scripts/differential-locales.py`) |
+| `platform-differentials.txt` | `test-id platform script` of every supplemental test whose `expected/` is not for a platform (its file `platforms`) | Linux is never left out; a test that leaves out another platform without a line fails the run, and so does a line whose script is not one that runs the listed tests against the reference in a job of CI on that platform (`scripts/differential-locales.py`). That job is `Locales (macos)` (`locales-macos`): it must have the step `run: python3 scripts/differential-locales.py --system` with no condition and no `continue-on-error`, and the required check `Differential` must need it and test its result, so it gates merges without a branch-protection context of its own (`scripts/ratchet.py`, `runs_on`; `scripts/test-ratchet.py` has the workflows that must be refused) |
 
 - A test that passes or is a deviation on the base branch **keeps its
   inputs and arguments**: with others it is another test under the same id,
@@ -216,7 +216,8 @@ scripts/differential-xml-charset-names.py   # fpp-from-xml on every charset name
 scripts/differential-xml-generated.py       # fpp-from-xml on the seeded documents of scripts/xml-generators
 scripts/test-differential-xml.sh            # the scripts of the xml part fail on a planted defect
 scripts/differential-locales.py             # every tool in ISO-8859-1, EUC-JP, German and C locales made with localedef (--system: the locales of macOS)
-scripts/bench-from-xml.py --gate            # time and peak memory of fpp-from-xml on three large documents, within its limits against the reference on the JVM
+scripts/differential-no-locale-utility.py   # every tool on a system without /usr/bin/locale (a mount namespace; needs sudo): locales of the archive, of a directory, hidden by LOCPATH, not installed
+scripts/bench-from-xml.py --gate --native target/reference/native --gate-native   # time and peak memory of fpp-from-xml on three large documents, within its limits against the reference on the JVM and its native image
 scripts/differential-corpus.py reference/fpp   # analysis tools and fpp-to-cpp on every .fpp below a directory
 scripts/differential-errors.sh         # error paths of fpp-check and fpp-to-cpp on seeded invalid models
 scripts/ci-differential.sh <part>      # one part of the Differential check of CI

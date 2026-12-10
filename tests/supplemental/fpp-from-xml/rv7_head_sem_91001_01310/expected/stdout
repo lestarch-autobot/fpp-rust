@@ -1,0 +1,16 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      @ FPP from XML: could not translate array value [ , 𝒳, [1] ]
+      @ FPP from XML: could not translate format string "%d%"
+      array $health = [0o7
+
+    }
+
+  }
+
+}

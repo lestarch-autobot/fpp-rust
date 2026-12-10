@@ -1,0 +1,2 @@
+<?xml version="1.1"?><array name="fatal" namespace="A::B"><comment>#</comment>	<type level="&#10;p">ENUM 
+ENUM </type>	<size>#3</size>	<format>$$</format>	<default><import_component_type>c</import_component_type> <value>\q</value></default></array>

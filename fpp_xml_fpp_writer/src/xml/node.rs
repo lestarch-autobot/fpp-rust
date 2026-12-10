@@ -14,30 +14,36 @@ pub enum Node {
     /// stay small
     Elem(Box<Elem>),
     /// Character data: adjacent text, character references and entities
-    Text(String),
+    Text(Box<str>),
     /// A CDATA section
-    PcData(String),
+    PcData(Box<str>),
     /// A comment
-    Comment(String),
+    Comment(Box<str>),
     /// A processing instruction
-    ProcInstr {
-        /// The target
-        target: String,
-        /// The data: empty if there is none
-        data: String,
-    },
+    ProcInstr(Box<ProcInstr>),
+}
+
+/// A processing instruction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcInstr {
+    /// The target
+    pub target: Box<str>,
+    /// The data: empty if there is none
+    pub data: Box<str>,
 }
 
 /// The namespace that the prefix `xml` always has.
 const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
 
-/// An XML element.
+/// An XML element. A large document has one for each of its many small
+/// elements: the texts are `Box<str>` (two words, not three), and the
+/// reader gives the lists no more room than they need.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Elem {
     /// The part of the name before the first `:`, if any
-    pub prefix: Option<String>,
+    pub prefix: Option<Box<str>>,
     /// The name without the prefix
-    pub label: String,
+    pub label: Box<str>,
     /// The attributes that are not namespace declarations, in document order
     pub attributes: Vec<Attribute>,
     /// The namespace declarations (`xmlns`, `xmlns:prefix`), in document order
@@ -52,11 +58,11 @@ pub struct Elem {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attribute {
     /// The part of the name before the first `:`, if any
-    pub prefix: Option<String>,
+    pub prefix: Option<Box<str>>,
     /// The name without the prefix
-    pub key: String,
+    pub key: Box<str>,
     /// The normalized value
-    pub value: String,
+    pub value: Box<str>,
 }
 
 /// A namespace declaration of an element.
@@ -69,10 +75,10 @@ pub struct Namespace {
 }
 
 /// Split a name at its first `:` into prefix and local name.
-pub fn split_name(name: &str) -> (Option<String>, String) {
+pub fn split_name(name: &str) -> (Option<Box<str>>, Box<str>) {
     match name.split_once(':') {
-        Some((prefix, local)) => (Some(prefix.to_string()), local.to_string()),
-        None => (None, name.to_string()),
+        Some((prefix, local)) => (Some(prefix.into()), local.into()),
+        None => (None, name.into()),
     }
 }
 
@@ -108,15 +114,15 @@ impl Node {
         let name = name.to_string();
         self.children()
             .iter()
-            .filter(move |child| matches!(child, Node::Elem(elem) if elem.label == name))
+            .filter(move |child| matches!(child, Node::Elem(elem) if *elem.label == *name))
     }
 
     /// The text of the node, as `Node.text` gives it.
     pub fn text(&self) -> String {
         match self {
             Node::Elem(elem) => elem.text(),
-            Node::Text(text) | Node::PcData(text) => text.clone(),
-            Node::Comment(_) | Node::ProcInstr { .. } => String::new(),
+            Node::Text(text) | Node::PcData(text) => text.to_string(),
+            Node::Comment(_) | Node::ProcInstr(_) => String::new(),
         }
     }
 }
@@ -127,7 +133,7 @@ impl Elem {
     pub fn attribute(&self, name: &str) -> Option<String> {
         self.attributes
             .iter()
-            .find(|attribute| attribute.prefix.is_none() && attribute.key == name)
+            .find(|attribute| attribute.prefix.is_none() && &*attribute.key == name)
             .map(|attribute| escape(&attribute.value))
     }
 
@@ -167,7 +173,7 @@ impl Elem {
         for attribute in &self.attributes {
             let universal = match &attribute.prefix {
                 Some(prefix) => format!("{}{}", self.uri(prefix).unwrap_or("null"), attribute.key),
-                None => attribute.key.clone(),
+                None => attribute.key.to_string(),
             };
             keep.push(!seen.contains(&universal));
             seen.push(universal);
@@ -269,8 +275,12 @@ impl fmt::Display for Node {
                 write!(f, "<![CDATA[{}]]>", data.replace("]]>", "]]]]><![CDATA[>"))
             }
             Node::Comment(text) => write!(f, "<!--{text}-->"),
-            Node::ProcInstr { target, data } if data.is_empty() => write!(f, "<?{target}?>"),
-            Node::ProcInstr { target, data } => write!(f, "<?{target} {data}?>"),
+            Node::ProcInstr(instruction) if instruction.data.is_empty() => {
+                write!(f, "<?{}?>", instruction.target)
+            }
+            Node::ProcInstr(instruction) => {
+                write!(f, "<?{} {}?>", instruction.target, instruction.data)
+            }
         }
     }
 }

@@ -1,0 +1,1 @@
+<interface namespace="A&#10;B" name="P"><args><arg name="a&#10;b" type="X&#10;::Y" pass_by="reference"/></args><return type="U&#10;32"/></interface>

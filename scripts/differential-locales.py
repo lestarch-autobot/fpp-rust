@@ -46,6 +46,8 @@ Needs the reference tools (scripts/fetch-reference.sh), a release build, and
 of Debian and Ubuntu). Exit status: 0 if every case agrees, 1 otherwise.
 """
 
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -309,14 +311,14 @@ def only_message_differs(scala, rust):
     return scala[2] != rust[2] and position(scala[2]) is not None and position(scala[2]) == position(rust[2])
 
 
-def differences(environments, cases):
-    """The number of `cases` (tool, arguments) that differ in one of
-    `environments` (name, variables)."""
+def differences(environments, cases, ours=RUST):
+    """The number of `cases` (tool, arguments) on which the tools of `ours`
+    differ from the reference in one of `environments` (name, variables)."""
     count = 0
     for name, variables in environments:
         for tool, arguments in cases:
             scala = run(SCALA, tool, arguments, variables)
-            rust = run(RUST, tool, arguments, variables)
+            rust = run(ours, tool, arguments, variables)
             declared = (name, tool, arguments) in DECLARED
             if only_message_differs(scala, rust) if declared else scala == rust:
                 continue
@@ -395,31 +397,46 @@ def main():
                 or only_message_differs(german, (*english[:2], english[2].replace(b"47", b"48"), english[3])):
             sys.exit("error: the declared deviation admits more than the text of the message")
         print("self-test: the declared deviation is the text of the message and nothing else")
+        # tools that print one word and succeed: the comparison itself, as
+        # `main` runs it, must report every case and every listed test
         tests = listed_tests()
-        # a tool that prints nothing and succeeds must differ on every listed test
         stub = WORK / "stub"
         stub.mkdir(parents=True, exist_ok=True)
-        for tool in {test.split("/")[0] for test in tests}:
-            (stub / tool).write_text("#!/bin/sh\n")
+        for tool in {tool for tool, _ in CASES} | {test.split("/")[0] for test in tests}:
+            (stub / tool).write_text("#!/bin/sh\necho stub\n")
             (stub / tool).chmod(0o755)
-        if not tests or listed_differences(tests, stub) != len(tests):
-            sys.exit("error: the listed supplemental tests do not see a tool that does nothing")
-        print("self-test: a tool that does nothing is reported on every listed supplemental test")
+        with contextlib.redirect_stdout(io.StringIO()):
+            status, cases, count, listed = compare(ENVIRONMENTS[:1], stub)
+        if status != 1 or not cases or count != cases:
+            sys.exit(f"error: the comparison does not see a tool that prints one word: {count} of {cases} cases")
+        if not tests or listed != len(tests):
+            sys.exit("error: the listed supplemental tests do not see a tool that prints one word: "
+                     f"{listed} of {len(tests)} tests")
+        print(f"self-test: a tool that prints one word is reported on every case ({cases}) and on every "
+              f"listed supplemental test ({len(tests)})")
         return
+    sys.exit(compare(environments, RUST)[0])
+
+
+def compare(environments, ours):
+    """Compare the tools of `ours` with the reference in `environments` and
+    on the listed supplemental tests; return the exit status, the number of
+    cases, of cases that differ and of listed tests that differ."""
     report_locales(environments)
-    count = differences(environments, CASES)
-    total = len(environments) * len(CASES)
+    count = differences(environments, CASES, ours)
+    cases = len(environments) * len(CASES)
     if environments is ENVIRONMENTS:
         named = [(str(variables), variables) for variables in CASE_ENVIRONMENTS]
-        count += differences(named, [CASE_OF_ENVIRONMENT])
-        total += len(named)
+        count += differences(named, [CASE_OF_ENVIRONMENT], ours)
+        cases += len(named)
         environments = environments + named
-    print(f"{total} cases in {len(environments)} environments, {count} differences")
+    print(f"{cases} cases in {len(environments)} environments, {count} differences")
     tests = listed_tests()
-    listed = listed_differences(tests)
+    listed = listed_differences(tests, ours)
     print(f"{len(tests)} supplemental tests of {ratchet.PLATFORM_DIFFERENTIALS.relative_to(ROOT)} "
           f"on {supplemental.this_platform()}, {listed} differences")
-    sys.exit(1 if count or listed else 0)
+    return (1 if count or listed else 0), cases, count, listed
 
 
-main()
+if __name__ == "__main__":
+    main()

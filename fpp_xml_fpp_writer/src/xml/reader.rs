@@ -204,10 +204,10 @@ impl<'a> Document<'a> {
         if self.text.is_empty() {
             return;
         }
-        let text = std::mem::take(&mut self.text);
         if let Some((_, elem)) = self.open.last_mut() {
-            elem.children.push(Node::Text(text));
+            elem.children.push(Node::Text(self.text.as_str().into()));
         }
+        self.text.clear();
     }
 
     fn push_node(&mut self, node: Node) {
@@ -224,15 +224,17 @@ impl<'a> Document<'a> {
             elem.scope.extend(parent.scope.iter().cloned());
         }
         elem.normalize_attributes();
+        elem.attributes.shrink_to_fit();
         self.open.push((name, elem));
     }
 
     /// The end of the innermost element, where `scala.xml` constructs it.
     fn end_element(&mut self) -> Scan<()> {
         self.flush_text();
-        let Some((_, elem)) = self.open.pop() else {
+        let Some((_, mut elem)) = self.open.pop() else {
             return Ok(());
         };
+        elem.children.shrink_to_fit();
         if elem.prefix.as_deref() == Some("") {
             return Err(ReadError::EmptyPrefix.into());
         }

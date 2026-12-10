@@ -7,6 +7,7 @@
 //! the root of the repository.
 
 pub mod implementation;
+mod locale_archive;
 #[cfg(all(feature = "multicall", unix))]
 mod multicall;
 pub mod native_encoding;

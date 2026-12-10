@@ -3,7 +3,7 @@
 reference on the JVM.
 
 usage: scripts/bench-from-xml.py [--items N] [--runs N] [--gate]
-           [--native DIR] [--max-native-ratio R]
+           [--native DIR] [--gate-native] [--max-native-ratio R]
 
 Writes three documents to target/bench, translates each with both tools,
 checks that standard output, standard error and exit status are identical,
@@ -18,14 +18,22 @@ and prints the best wall-clock time and the peak resident memory of each:
 With --gate it fails unless fpp-rust is within the limits of `LIMITS` for
 each document: a share of the time and of the peak memory of the reference
 on the JVM. The limits are not one number: fpp-rust reads the whole file
-before it parses, so on a document that fails at its end it holds more than
-the JVM, which has not built its tree yet (STATUS.md, "Performance"). The
+before it parses, so on a document that fails at its end it holds about as
+much as the JVM, which has not built its tree yet (STATUS.md, "Large
+input"). The
 memory is the peak resident set size of the process (`%M` of GNU time): the
 most memory that it held at any moment, not an average.
 
 With --native DIR the native image of the reference in DIR
-(scripts/build-reference-native.sh) is measured too, and --max-native-ratio R
-fails unless fpp-rust needs at most R times its time and its memory.
+(scripts/build-reference-native.sh) is measured too. --gate-native fails
+unless fpp-rust is within `NATIVE_LIMITS` of it for each document, and
+--max-native-ratio R unless it needs at most R times its time and its memory
+on every document. fpp-rust needs more memory than the native image on the
+document that is rejected at its end; the limit there says how much more,
+and only stops it growing (STATUS.md, "Large input").
+
+A tool that cannot be started, or that prints no measurement, ends the run
+with an error that names it.
 
 Needs the reference tools (scripts/fetch-reference.sh), a release build, and
 GNU time.
@@ -44,7 +52,10 @@ SCRATCH = ROOT / "target" / "bench"
 
 
 # document: (largest share of the time, of the peak memory) of the JVM
-LIMITS = {"enum": (0.75, 0.75), "comments": (0.75, 0.75), "late": (0.9, 1.6)}
+LIMITS = {"enum": (0.75, 0.75), "comments": (0.75, 0.75), "late": (0.9, 1.25)}
+
+# document: (largest share of the time, of the peak memory) of the native image
+NATIVE_LIMITS = {"enum": (0.75, 1.0), "comments": (0.75, 0.9), "late": (0.9, 1.4)}
 
 
 def write_documents(items):
@@ -83,8 +94,14 @@ def measure(tool, document, output, runs):
         error, _, measured = done.stderr.rstrip("\n").rpartition("\n")
         if "Command exited with non-zero status" in error.rpartition("\n")[2]:
             error = error.rpartition("\n")[0]
-        seconds, kilobytes = measured.split()
-        best.append((float(seconds), int(kilobytes) / 1024))
+        try:
+            seconds, kilobytes = measured.split()
+            best.append((float(seconds), int(kilobytes) / 1024))
+        except ValueError:
+            sys.exit(f"error: no measurement of {tool} (status {done.returncode}): {done.stderr.strip()}")
+        if done.returncode in (126, 127):
+            # GNU time could not run the tool
+            sys.exit(f"error: {tool} cannot be started (status {done.returncode}): {error.strip()}")
     return min(best), (done.returncode, error)
 
 
@@ -97,13 +114,22 @@ def main():
                              "time or of the memory of the reference on the JVM")
     parser.add_argument("--native", type=Path,
                         help="directory of the native image of the reference, to measure as well")
+    parser.add_argument("--gate-native", action="store_true",
+                        help="fail if fpp-rust needs more than the shares in NATIVE_LIMITS of "
+                             "the time or of the memory of the native image (needs --native)")
     parser.add_argument("--max-native-ratio", type=float,
                         help="fail if fpp-rust needs more than this share of the time or of "
                              "the memory of the native image")
     args = parser.parse_args()
+    if (args.gate_native or args.max_native_ratio) and not args.native:
+        parser.error("--gate-native and --max-native-ratio need --native DIR")
     tools = [("fpp-rust", RUST), ("reference (JVM)", SCALA)]
     if args.native:
-        tools.append(("reference (native)", args.native / "fpp-from-xml"))
+        # the tools run in the directory of the document
+        tools.append(("reference (native)", args.native.resolve() / "fpp-from-xml"))
+    for name, tool in tools:
+        if not (tool.is_file() and os.access(tool, os.X_OK)):
+            sys.exit(f"error: {name}: {tool} is not a program")
     failed = False
     for document_name, document in write_documents(args.items).items():
         megabytes = document.stat().st_size / 1e6
@@ -119,17 +145,19 @@ def main():
             sys.exit("error: the outputs differ")
         print(f"outputs identical (status {results[0][1][0]})")
         ours = measured["fpp-rust"]
-        limits = {"reference (JVM)": LIMITS[document_name] if args.gate else None,
-                  "reference (native)": (args.max_native_ratio,) * 2 if args.max_native_ratio else None}
-        for name, limit in limits.items():
+        limits = {"reference (JVM)": [LIMITS[document_name]] if args.gate else [],
+                  "reference (native)": ([NATIVE_LIMITS[document_name]] if args.gate_native else [])
+                  + ([(args.max_native_ratio,) * 2] if args.max_native_ratio else [])}
+        for name, limits_of_name in limits.items():
             if name not in measured:
                 continue
             ratios = [mine / theirs for mine, theirs in zip(ours, measured[name])]
             print("fpp-rust needs {:.2f} of the time and {:.2f} of the peak memory of the {}".format(*ratios, name))
-            if limit is not None and any(ratio > most for ratio, most in zip(ratios, limit)):
-                print(f"error: {document_name}: more than {limit[0]} of the time or {limit[1]} of the "
-                      f"memory of the {name}", file=sys.stderr)
-                failed = True
+            for limit in limits_of_name:
+                if any(ratio > most for ratio, most in zip(ratios, limit)):
+                    print(f"error: {document_name}: more than {limit[0]} of the time or {limit[1]} of the "
+                          f"memory of the {name}", file=sys.stderr)
+                    failed = True
     if failed:
         sys.exit(1)
 

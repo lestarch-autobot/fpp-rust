@@ -27,6 +27,7 @@
 //! `XMLDocumentFragmentScannerImpl` and `XMLScanner`).
 
 use super::*;
+use crate::xml::node::ProcInstr;
 
 impl Document<'_> {
     /// `FragmentContentDriver.next`, from the name of the root element to
@@ -76,12 +77,15 @@ impl Document<'_> {
                 State::CharacterData => self.character_data()?,
                 State::Comment => {
                     let comment = self.comment()?;
-                    self.push_node(Node::Comment(comment));
+                    self.push_node(Node::Comment(comment.into()));
                     State::Content
                 }
                 State::ProcessingInstruction => {
                     let (target, data) = self.processing_instruction()?;
-                    self.push_node(Node::ProcInstr { target, data });
+                    self.push_node(Node::ProcInstr(Box::new(ProcInstr {
+                        target: target.into(),
+                        data: data.into(),
+                    })));
                     State::Content
                 }
                 State::CData => {
@@ -90,7 +94,7 @@ impl Document<'_> {
                     // separates the text around it
                     self.flush_text();
                     if !section.is_empty() {
-                        self.push_node(Node::PcData(section));
+                        self.push_node(Node::PcData(section.into()));
                     }
                     State::Content
                 }

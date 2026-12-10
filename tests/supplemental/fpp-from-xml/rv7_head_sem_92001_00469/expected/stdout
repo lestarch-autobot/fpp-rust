@@ -1,0 +1,17 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      @ @
+      struct $param {
+        $on: U8
+      }
+
+    }
+
+  }
+
+}

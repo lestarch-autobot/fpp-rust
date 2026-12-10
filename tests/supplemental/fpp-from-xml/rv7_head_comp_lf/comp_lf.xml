@@ -1,0 +1,1 @@
+<component namespace="N&#10;M::Q" name="C&#10;D" kind="passive"><ports><port name="p&#10;q" data_type="A&#10;::B" kind="sync_input" max_number="2&#10;3"/></ports><commands opcode_base="0x1&#10;0"><command kind="sync" opcode="1&#10;" mnemonic="M&#10;N"/></commands></component>

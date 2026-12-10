@@ -1,0 +1,31 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      instance b: .Fw::Time base id 0
+
+      instance a: .A.$U16 base id 0Xff
+
+      instance é: N.$U32 base id 0Xff
+
+      topology x1 {
+
+        instance b
+
+        instance a
+
+        instance é
+
+        connections XML {
+        }
+
+      }
+
+    }
+
+  }
+
+}

@@ -21,28 +21,42 @@ pub fn line(s: impl Into<String>) -> Line {
 /// The lines of a multi-line string.
 ///
 /// As Scala's `stripMargin`, this removes from each line the leading
-/// whitespace up to and including a `|` margin character, if there is one. As
-/// Scala's `split("\n")`, it drops trailing empty lines.
+/// whitespace up to and including a `|` margin character, if there is one;
+/// for that, a line ends at LF, CR or CRLF. As Scala's `split("\n")`, the
+/// result is then cut at LF only, and trailing empty lines are dropped.
 pub fn lines(s: &str) -> Vec<Line> {
-    let mut lines: Vec<Line> = s.split('\n').map(|l| line(strip_margin(l))).collect();
+    let stripped = strip_margin(s);
+    let mut lines: Vec<Line> = stripped.split('\n').map(line).collect();
     while lines.last().is_some_and(|line| line.string.is_empty()) {
         lines.pop();
     }
-    if lines.is_empty() && s.is_empty() {
+    if stripped.is_empty() {
         // "".split("\n") is Array("") in Scala
         lines.push(Line::blank());
     }
     lines
 }
 
-fn strip_margin(line: &str) -> &str {
-    match line
-        .trim_start_matches(|c: char| c <= ' ')
-        .strip_prefix('|')
-    {
-        Some(rest) => rest,
-        None => line,
+/// Scala's `stripMargin`: its lines are those of `linesWithSeparators`, and
+/// the whitespace before a margin may include the line end itself.
+fn strip_margin(text: &str) -> String {
+    let mut stripped = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let end = match rest.find(['\n', '\r']) {
+            Some(at) if rest[at..].starts_with("\r\n") => at + 2,
+            Some(at) => at + 1,
+            None => rest.len(),
+        };
+        let (line, after) = rest.split_at(end);
+        stripped.push_str(
+            line.trim_start_matches(|c: char| c <= ' ')
+                .strip_prefix('|')
+                .unwrap_or(line),
+        );
+        rest = after;
     }
+    stripped
 }
 
 /// The lines of an optional value; no lines for `None`.
@@ -111,6 +125,15 @@ mod tests {
     fn lines_strips_margins_and_trailing_empty_lines() {
         assert_eq!(strings(&lines("a\n  |  b\n   c\n\n")), ["a", "  b", "   c"]);
         assert_eq!(strings(&lines("")), [""]);
+        // a CR ends a line of `stripMargin`, but not a line of the result
+        assert_eq!(
+            strings(&lines("a\r |b\r\n|c\n\r|d")),
+            ["a\rb\r", "c", "\rd"]
+        );
+        assert_eq!(strings(&lines(" \n|a\r")), [" ", "a\r"]);
+        // a text that is a margin only is one empty line; a line end is none
+        assert_eq!(strings(&lines(" \t|")), [""]);
+        assert_eq!(strings(&lines("\n")), Vec::<&str>::new());
     }
 
     #[test]

@@ -1,0 +1,1 @@
+<assembly name="T&#10;U"><import_component_type>x</import_component_type><instance namespace="N&#10; |M" name="i&#10;  |j" type="C&#10;D" base_id="1&#10;2"/><connection name="c"><source component="a&#10;b" port="p&#10;q" type="t" num="0"/><target component="c" port="p" type="t" num="1&#10;"/></connection></assembly>

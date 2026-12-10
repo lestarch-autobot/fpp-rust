@@ -269,6 +269,8 @@ jobs:
   # The locales part in its reduced form on macOS, whose Java runtime and C
   # library choose the character set of a locale in their own way: the
   # locales that the system ships (C, none, en_US.UTF-8, en_US.ISO8859-1).
+  # The required check `Differential` below needs this job, so it gates the
+  # merge; scripts/ratchet.py requires the step that compares, as it is.
   locales-macos:
     name: Locales (macos, reference jar vs fpp-rust)
     runs-on: macos-latest
@@ -296,11 +298,16 @@ jobs:
   differential:
     name: Differential (reference jar vs fpp-rust)
     runs-on: ubuntu-latest
-    needs: differential-part
+    needs: [differential-part, locales-macos]
     if: always()
     steps:
       - name: Every part passed
         run: test "${{ needs.differential-part.result }}" = success
+      # the tests that leave out macOS are compared with the reference there
+      # (conformance/platform-differentials.txt): scripts/ratchet.py requires
+      # this step, as it is
+      - name: The locales of macOS passed
+        run: test "${{ needs.locales-macos.result }}" = success
 
   coverage:
     name: Coverage (per crate)

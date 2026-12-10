@@ -1,0 +1,19 @@
+instance i
+j: N
+   M.C
+   D base id 1
+             2
+
+topology T
+U {
+
+  instance i
+           j
+
+  connections XML {
+    a
+    b.p
+q[0] -> c.p[1]
+  }
+
+}

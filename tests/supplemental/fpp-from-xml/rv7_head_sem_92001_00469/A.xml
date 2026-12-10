@@ -1,0 +1,2 @@
+<serializable name="param" namespace='A::&#10;::B'><comment>@</comment>
+<members><member name="on" type="U8" size='3/*'></member></members></serializable>
