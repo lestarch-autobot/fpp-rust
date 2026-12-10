@@ -7,7 +7,7 @@ usage: scripts/java-identifier-part.py [--check]
 
 The table is fpp_lexer/src/identifier_part.rs. It depends on the Unicode
 version of the Java runtime, so it is generated with the pinned release of
-the JDK (FPP_REF_JAVA, as scripts/fetch-reference.sh). --check fails if the
+the JDK (FPP_REF_JAVA, then JAVA_HOME, then PATH). --check fails if the
 file differs from what that runtime gives; run it after moving the pin.
 """
 
@@ -39,7 +39,9 @@ public class IdentifierPart {
 
 
 def generate():
-    java = os.environ.get("FPP_REF_JAVA", "java")
+    # As the wrappers of the reference tools find the runtime
+    home = os.environ.get("JAVA_HOME")
+    java = os.environ.get("FPP_REF_JAVA") or (f"{home}/bin/java" if home else "java")
     with tempfile.TemporaryDirectory() as directory:
         source = Path(directory) / "IdentifierPart.java"
         source.write_text(JAVA)
