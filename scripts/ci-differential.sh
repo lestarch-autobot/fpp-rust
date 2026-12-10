@@ -161,6 +161,8 @@ syntax)
     # the inputs of the reviews, and the lossless syntax tree against the
     # compiler tools
     scripts/fuzz-syntax.py --seed 0 --count 600 reference/fpp/compiler/tools
+    # The identifier characters of the lexer are those of the Java runtime
+    scripts/java-identifier-part.py --check
     # The sources of scripts/syntax-productions.txt with each token deleted,
     # cut off at each token, and with each token changed: the error
     # selection of every production. The coverage check requires that these
@@ -181,8 +183,11 @@ syntax)
         scripts/fuzz-syntax.py --deletions --allow-reference-crashes --productions
         scripts/fuzz-syntax.py --truncations --allow-reference-crashes --productions
         scripts/fuzz-syntax.py --changes --allow-reference-crashes --productions
-    # The errors of the lexer, and which of them the reference reports
-    scripts/fuzz-syntax.py --lexer-errors --allow-reference-crashes
+        # The errors of the lexer, and which of them the reference reports:
+        # in one file, in two included files, and on every character class
+        scripts/fuzz-syntax.py --lexer-errors --allow-reference-crashes
+        scripts/fuzz-syntax.py --lexer-includes --allow-reference-crashes
+        scripts/fuzz-syntax.py --code-points --allow-reference-crashes
         scripts/test-syntax-differential.sh
         # The mutated sources of the fourth review (15,108 files: every
         # token of the reference test sources of the state machines, the

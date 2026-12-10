@@ -116,9 +116,9 @@ impl<'a> Parser<'a> {
             fn paren_expr(p: &mut P) -> ParseResult<ExprKind> {
                 p.syntax(EXPR, |p| {
                     p.accept(LeftParen)?;
-                    let e = p.expr_node()?;
+                    let inner = p.expr_node()?;
                     p.accept(RightParen)?;
-                    Ok(ExprKind::Paren(Box::new(e)))
+                    Ok(ExprKind::Paren(Box::new(inner)))
                 })
             }
 

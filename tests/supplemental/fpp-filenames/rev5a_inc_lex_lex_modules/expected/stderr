@@ -1,0 +1,6 @@
+fpp-filenames
+[ local path prefix ]/lex1.fpp:1.14
+constant a = <
+             ^
+  included at [ local path prefix ]/mod_lex_mod_lex.fpp:2.11
+error: invalid token: '<'

@@ -237,10 +237,15 @@ impl Supervisor {
 
     /// Serves the client until its stream ends: reads its messages from
     /// `messages` and writes to `client`. Returns false if the stream ended
-    /// without a `shutdown` request.
-    pub(crate) fn run(mut self, client: Sender<ToClient>, messages: Receiver<Message>) -> bool {
+    /// without a `shutdown` request, an error if the system refuses the
+    /// thread that follows the client.
+    pub(crate) fn run(
+        mut self,
+        client: Sender<ToClient>,
+        messages: Receiver<Message>,
+    ) -> std::io::Result<bool> {
         // The edits of the client are applied on a thread of their own
-        let messages = documents::follow(messages);
+        let messages = documents::follow(messages)?;
         self.start_worker(None);
         let ticks = crossbeam_channel::tick(TICK);
         let near_ticks = crossbeam_channel::tick(NEAR_TICK);
@@ -317,7 +322,7 @@ impl Supervisor {
         if let Some(mut worker) = self.worker.take() {
             worker.stop_after(Duration::from_secs(1));
         }
-        self.shutdown
+        Ok(self.shutdown)
     }
 
     fn send_client(&mut self, message: impl Into<Message>) {

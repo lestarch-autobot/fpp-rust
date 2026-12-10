@@ -15,6 +15,8 @@ A test is a directory `tests/supplemental/<tool>/<test>/` with
   stdin       the standard input of the tool (may be absent)
   closed-stdin  if present, the tool starts with its standard input closed
               (`tool <&-`)
+  null-stdin  if present, the standard input of the tool is the null device,
+              open for reading and writing (`tool 0<>/dev/null`)
   java-options  options of the JVM that runs the reference tool (may be
               absent): `-Xss1g` gives it the stack that the native image of
               the reference has, which input nested hundreds deep needs
@@ -71,7 +73,7 @@ AUTHOR = rb"// \\author [user name]"
 JDK_FRAME = re.compile(rb"^(\tat java\.base/[^(\n]*)\([^)\n]*\)$", re.MULTILINE)
 JDK_FRAME_LOCATION = rb"\1([ location ])"
 FPRIME = ROOT / "reference" / "fpp" / "compiler" / "tools" / "fpp-to-cpp" / "test" / "fprime"
-RESERVED = {"args", "stdin", "closed-stdin", "env", "dirs", "java-options", "platforms", "expected"}
+RESERVED = {"args", "stdin", "closed-stdin", "null-stdin", "env", "dirs", "java-options", "platforms", "expected"}
 # The platforms of a test (its file `platforms`, one name per line): those on
 # which the Java runtime of the reference gives the output in expected/.
 # Linux, where expected/ is generated, is always one (scripts/ratchet.py).
@@ -137,7 +139,7 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
         if directory.exists():
             shutil.rmtree(directory)
     result.mkdir(parents=True)
-    shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin", PLATFORMS_FILE))
+    shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin", "null-stdin", PLATFORMS_FILE))
     if (source / "dirs").exists():
         # Empty directories, which git does not track
         for directory in (source / "dirs").read_text().split():
@@ -164,6 +166,12 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
                 [str(bin_dir / tool), *args], cwd=work, preexec_fn=lambda: os.close(0),
                 capture_output=True, timeout=TIMEOUT_SECONDS, env=environment,
             )
+        elif (source / "null-stdin").exists():
+            with open(os.devnull, "r+b") as null:
+                process = subprocess.run(
+                    [str(bin_dir / tool), *args], cwd=work, stdin=null,
+                    capture_output=True, timeout=TIMEOUT_SECONDS, env=environment,
+                )
         else:
             process = subprocess.run(
                 [str(bin_dir / tool), *args], cwd=work, input=stdin,

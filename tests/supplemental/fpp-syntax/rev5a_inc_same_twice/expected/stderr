@@ -1,0 +1,12 @@
+fpp-syntax
+[ local path prefix ]/x_2_g.fpp:1.1
+~ ~
+^
+  included at [ local path prefix ]/same_twice.fpp:1.9
+error: invalid token: unicode value 126, hex 0x7e
+fpp-syntax
+[ local path prefix ]/x_2_g.fpp:1.3
+~ ~
+  ^
+  included at [ local path prefix ]/same_twice.fpp:1.9
+error: invalid token: unicode value 126, hex 0x7e

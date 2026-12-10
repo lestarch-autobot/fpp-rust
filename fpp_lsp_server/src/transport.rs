@@ -87,32 +87,41 @@ impl Outgoing for Message {
 pub type Channels<M> = (Sender<M>, Receiver<Message>, IoThreads);
 
 /// A connection over standard input and output
-pub fn stdio<M: Outgoing>() -> Channels<M> {
+pub fn stdio<M: Outgoing>() -> io::Result<Channels<M>> {
     connection(io::stdin(), io::stdout())
 }
 
 /// A connection to the socket that the client listens on
 pub fn connect<M: Outgoing>(address: impl ToSocketAddrs) -> io::Result<Channels<M>> {
     let stream = TcpStream::connect(address)?;
-    Ok(connection(stream.try_clone()?, stream))
+    connection(stream.try_clone()?, stream)
 }
 
 /// A connection that reads the frames of `input` and writes to `output`
 fn connection<M: Outgoing>(
     input: impl Read + Send + 'static,
     output: impl Write + Send + 'static,
-) -> Channels<M> {
+) -> io::Result<Channels<M>> {
     // The reader answers a frame that is no message itself
     let output = Arc::new(Mutex::new(output));
     let (sender, outgoing) = bounded::<M>(0);
     let (incoming, receiver) = bounded::<Message>(0);
     let writer = {
         let output = Arc::clone(&output);
-        thread::spawn(move || write_messages(outgoing, &output))
+        spawn(move || write_messages(outgoing, &output))?
     };
-    let reader =
-        thread::spawn(move || read_messages(&mut BufReader::new(input), &incoming, &output));
-    (sender, receiver, IoThreads { reader, writer })
+    let reader = spawn(move || read_messages(&mut BufReader::new(input), &incoming, &output))?;
+    Ok((sender, receiver, IoThreads { reader, writer }))
+}
+
+/// Start a thread. The system refuses one where it has no memory for its
+/// stack, which is reported as that and not as a panic of `thread::spawn`.
+pub fn spawn<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> io::Result<thread::JoinHandle<T>> {
+    thread::Builder::new()
+        .spawn(work)
+        .map_err(|_| io::Error::new(io::ErrorKind::OutOfMemory, "out of memory"))
 }
 
 /// Write the messages of the server until it sends no more.

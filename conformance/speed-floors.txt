@@ -3,16 +3,31 @@
 #
 #   platform  per-process-floor  x20-floor  # medians the floors come from
 #
-# Each floor is half the median that the Conformance job of that platform
-# measured, so the margin for a slow or noisy runner is a factor of 2, and a
-# tool three times slower (a third of the median) fails. x20 is the lexer and
-# the parser; per process is dominated by process start-up.
+# The x20 floor is 0.65 of the median that the Conformance job of that
+# platform measured against the native image of the pinned commit
+# (`reference native build:` in its log), so a lexer and parser that became
+# 1.54 times slower (1 / 0.65) fails. The per-process workload is dominated
+# by process start-up; one run in six measured two thirds of its median, so
+# its floor is to be 0.6 of the median (a start-up 1.67 times slower fails).
 #
-# The medians are those of the nine CI runs on `main` from 3f3bd735 to
-# 04787ed3, which measured against the fprime-fpp 4.0.0a2 wheel. The jobs now
-# measure against the native image of the pinned commit and print its name;
-# set the floors again from their medians when the list of runs is long
-# enough (the log line of each workload is `<workload> <ms> <ms> <N>x`).
-linux-x86_64   1.4  3.3   # per file 2.8x, x20 6.7x
-linux-aarch64  1.3  4.1   # per file 2.6x, x20 8.3x
-darwin-arm64   1.3  4.2   # per file 2.7x, x20 8.5x
+# The x20 medians are those of the CI runs from dd70d69f to cab8f635 that
+# measured against the native image: five on linux-x86_64 (6.9 7.1 7.2 7.5
+# 7.7), six on linux-aarch64 (8.9 9.1 9.1 9.2 9.2 9.4).
+#
+# The per-process floors of Linux are not set from those runs (per file 1.9
+# 2.9 3.0 3.0 3.0 on linux-x86_64, 2.0 2.7 2.7 2.7 2.7 2.9 on
+# linux-aarch64): since db740a64 (#126) every tool runs `locale charmap` at
+# start-up (fpp/src/native_encoding.rs), which takes a start of fpp-syntax
+# from 1.8 ms to 3.0 ms on Linux x86-64, and the runs on `main` since then
+# measured 1.9x per file on both platforms (two runs each). Their floors are
+# those of before, and are set at 0.6 of the median of five runs when
+# there are five on the start-up that `main` then has.
+#
+# darwin-arm64 has three native runs up to cab8f635 (per file 2.2 2.4 2.8;
+# x20 7.2 7.7 8.9), too few for a median: its floors are still half the
+# medians of the nine runs from 3f3bd735 to 04787ed3 against the fprime-fpp
+# 4.0.0a2 wheel, and are set from five native runs when there are five (the
+# log line of each workload is `<workload> <ms> <ms> <N>x`).
+linux-x86_64   1.4  4.7   # per file: wheel median 2.8x; x20: native median 7.2x
+linux-aarch64  1.3  5.9   # per file: wheel median 2.6x; x20: native median 9.15x
+darwin-arm64   1.3  4.2   # wheel medians: per file 2.7x, x20 8.5x

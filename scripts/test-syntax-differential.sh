@@ -9,7 +9,8 @@
 # grammar area that has such commits: the opening brace of `omit { ... }` in a
 # telemetry packet set, the closing brace of a choice of a state machine, the
 # `]` of a subscript, the size of an array, the size of a queue or stack and
-# the name of a module template. One more is planted in the lexer (below).
+# the name of a module template. One commit is added where Parser.scala has
+# none, and more defects are planted in the lexer and the reporting (below).
 #
 # scripts/production-coverage.py makes the same check for every commit of
 # the grammar, inside the Rust parser; this one runs a few of them through
@@ -78,8 +79,22 @@ plant expr.rs 'p.accept(RightSquare).commit(p)?;' 'p.accept(RightSquare)?;' "$sy
 plant definition.rs 'let size = p.index().commit(p)?;' 'let size = p.index()?;' "$syntax/syntax.fpp"
 plant topology.rs 'p.keyword(Size).commit(p)?;' 'p.keyword(Size)?;' "$syntax/syntax.fpp"
 plant template.rs 'let name = p.name().commit(p)?;' 'let name = p.name()?;' "$syntax/syntax.fpp"
+# The opposite defect, a commit that Parser.scala does not have: after `(`
+# the expression. An error inside parentheses inside a subscript is then
+# `expression expected` where the reference says `unexpected token`
+plant expr.rs 'let inner = p.expr_node()?;' 'let inner = p.expr_node().commit(p)?;' \
+    tests/corpus/syntax-productions/review5-parens.fpp
 
 # The lexer of the reference stops at an error that leaves it without a
 # token; the defect is a lexer that goes on, and reports the errors after it
 plant_in fpp_lexer/src/lexer.rs 'self.reference_stopped |= !self.reference_has_token;' \
     'self.reference_stopped |= false;' --lexer-errors --count 0
+
+# The reference stops at the first file that fails; the defect goes on to
+# report the invalid tokens of the file included after it
+plant_in fpp/src/reference_emitter.rs 'if !last.ptr_eq(&file) =>' 'if false =>' --lexer-includes
+
+# The parts of an identifier are those of the Java runtime; the defect
+# leaves out the first character of each range of them
+plant_in fpp_lexer/src/chars.rs 'partition_point(|(first, _)| \*first <= unit)' \
+    'partition_point(|(first, _)| *first < unit)' --code-points

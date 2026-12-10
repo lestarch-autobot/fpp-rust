@@ -88,6 +88,7 @@ struct Args {
 }
 
 fn main() {
+    fpp_core::stack::exit_when_out_of_memory();
     // An error ends the server with one line, like the other tools
     if let Err(error) = run(Args::parse()) {
         eprintln!("fpp_lsp_server: {error}");
@@ -149,7 +150,7 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
             memory: limits.memory,
         };
         let (sender, receiver, io_threads) = open(&arg)?;
-        let clean = supervisor::Supervisor::new(limits, options).run(sender, receiver);
+        let clean = supervisor::Supervisor::new(limits, options).run(sender, receiver)?;
         // The answers are with the thread that writes them. A client that
         // does not read them does not keep the server
         io_threads.join_within(limits.edit);
@@ -245,6 +246,6 @@ fn open<M: transport::Outgoing>(arg: &Args) -> std::io::Result<transport::Channe
     } else if let Some(pipe) = &arg.pipe {
         transport::connect(pipe.as_str())
     } else {
-        Ok(transport::stdio())
+        transport::stdio()
     }
 }
