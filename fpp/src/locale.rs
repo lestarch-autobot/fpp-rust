@@ -73,21 +73,41 @@ pub struct Answer {
 /// What the utility `locale` says in a process with the variables
 /// `variables` of [`Locale`], if it can be run.
 fn ask_utility(variables: &[(String, String)]) -> Option<Answer> {
-    let inherited = std::env::vars_os().filter(|(name, _)| name.to_str().is_some_and(names_locale));
-    let mut command = std::process::Command::new(UTILITY);
-    for (name, _) in inherited {
-        command.env_remove(name);
-    }
-    let output = command
-        .arg("charmap")
-        .envs(variables.iter().cloned())
-        .output()
-        .ok()?;
+    let output = utility(variables).arg("charmap").output().ok()?;
     Some(Answer {
         charmap: String::from_utf8_lossy(&output.stdout).trim().to_string(),
         // "locale: Cannot set LC_CTYPE to default locale: ..."
         warns: String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_"),
     })
+}
+
+/// The utility `locale`, to run with the variables `variables` of
+/// [`Locale`] and no other that names a locale.
+fn utility(variables: &[(String, String)]) -> std::process::Command {
+    let inherited = std::env::vars_os().filter(|(name, _)| name.to_str().is_some_and(names_locale));
+    let mut command = std::process::Command::new(UTILITY);
+    for (name, _) in inherited {
+        command.env_remove(name);
+    }
+    command.envs(variables.iter().cloned());
+    command
+}
+
+/// The name of the locale of messages that the C library sets in a
+/// process with the variables `variables` of [`Locale`], as the utility
+/// `locale` prints it (`LC_MESSAGES="tr_TR.UTF-8"`; `C` where it sets
+/// none), if it can be run.
+fn ask_messages(variables: &[(String, String)]) -> Option<String> {
+    let output = utility(variables).output().ok()?;
+    messages_of(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// The name of the locale of messages in what the utility `locale` prints.
+fn messages_of(categories: &str) -> Option<String> {
+    let line = categories
+        .lines()
+        .find_map(|l| l.strip_prefix("LC_MESSAGES="))?;
+    Some(line.trim().trim_matches('"').to_string())
 }
 
 /// The utility of macOS that prints the settings of the user.
@@ -139,6 +159,8 @@ pub struct Locale {
     utility: fn(&[(String, String)]) -> Option<Answer>,
     /// Asks macOS for the preferred languages of the user
     languages: fn() -> Option<String>,
+    /// Asks the utility `locale` for the locale of messages
+    messages: fn(&[(String, String)]) -> Option<String>,
     /// The character set of the locale that the C library sets, once asked
     /// for; `None`: it sets none
     set: OnceLock<Option<String>>,
@@ -182,6 +204,7 @@ impl Locale {
             confinement: PathBuf::from(CONFINEMENT),
             utility: ask_utility,
             languages: ask_languages,
+            messages: ask_messages,
             set: OnceLock::new(),
         }
     }
@@ -228,27 +251,20 @@ impl Locale {
     /// messages, if the C library sets the locale of the environment.
     ///
     /// On macOS the runtime takes the language from the settings of the
-    /// user and never from the environment: it is the first of the
-    /// preferred languages (`AppleLanguages`), whatever the region
-    /// (`AppleLocale`) is (measured with the reference on macOS,
-    /// `scripts/macos-languages.sh`). Only where that setting is an empty
-    /// list or no list, the language is that of the name of the locale of
-    /// messages, if the C library sets the locale of the environment. The settings are asked for with the
-    /// utility `defaults` of the system, a process, and only when a tool
-    /// first converts a text that these languages convert otherwise; where
-    /// it cannot be run, the rules are those of the root locale.
+    /// user: it is the first of the preferred languages (`AppleLanguages`),
+    /// whatever the region (`AppleLocale`) and the environment are
+    /// (measured with the reference on macOS, `scripts/macos-languages.sh`).
+    /// The settings are asked for with the utility `defaults` of the
+    /// system, a process, and only when a tool first converts a text that
+    /// these languages convert otherwise; where it cannot be run, the rules
+    /// are those of the root locale. Where that setting is an empty list or
+    /// no list, see [`Locale::language_of_environment`].
     pub fn case_language(&self) -> CaseLanguage {
         if self.macos {
             let Some(languages) = (self.languages)() else {
                 return CaseLanguage::Root;
             };
-            let set = || self.set().is_some();
-            let named = || {
-                self.name_of("LC_MESSAGES")
-                    .filter(|_| set())
-                    .map(language_of)
-            };
-            let language = first_language(&languages).or_else(named);
+            let language = first_language(&languages).or_else(|| self.language_of_environment());
             return language.map_or(CaseLanguage::Root, |l| CaseLanguage::of_code(&l));
         }
         let Some(name) = self.name_of("LC_MESSAGES") else {
@@ -259,6 +275,21 @@ impl Locale {
             CaseLanguage::Root => CaseLanguage::Root,
             language if self.set().is_some() => language,
             _ => CaseLanguage::Root,
+        }
+    }
+
+    /// The language that the runtime on macOS takes from the environment
+    /// where the user has no preferred language (measured, as above, in 34
+    /// environments): none unless a variable names the locale of
+    /// characters; else that of the locale of messages that the C library
+    /// sets; where it sets none or `C`, that of the name in `LANG`, even
+    /// of a locale that is not installed.
+    fn language_of_environment(&self) -> Option<String> {
+        self.name_of("LC_CTYPE")?;
+        let messages = (self.messages)(&self.variables)?;
+        match messages.as_str() {
+            "" | "C" | "POSIX" => self.variable("LANG").map(language_of),
+            name => Some(language_of(name)),
         }
     }
 
@@ -448,31 +479,53 @@ mod tests {
         assert_eq!(of(|| None, &[], true), root);
         let turkish_locale = [("LC_ALL", "tr_TR.UTF-8")];
         assert_eq!(of(|| None, &turkish_locale, true), root);
-        // an empty list, or no list: the name of the locale of messages
+        // an empty list, or no list: the environment, as measured
         for languages in [
             || Some("(\n)\n".to_string()),
             || Some("tr-TR\n".to_string()),
         ] {
-            assert_eq!(of(languages, &[], true), root);
-            let of = |variables: &[(&str, &str)], utility| {
+            type Messages = fn(&[(String, String)]) -> Option<String>;
+            let of = |variables: &[(&str, &str)], messages: Messages| {
                 let variables = variables
                     .iter()
                     .map(|(n, v)| (n.to_string(), v.to_string()));
                 let locale = Locale {
-                    utility,
+                    utility: unasked,
                     languages,
+                    messages,
                     ..Locale::new(variables.collect(), true)
                 };
                 locale.case_language()
             };
-            assert_eq!(of(&english, sets), root);
-            assert_eq!(of(&turkish_locale, sets), turkic);
-            assert_eq!(of(&[("LANG", "az_AZ.UTF-8")], sets), turkic);
-            assert_eq!(of(&[("LC_ALL", "C")], sets), root);
-            // a locale that the C library does not set
-            assert_eq!(of(&turkish_locale, warns), root);
-            assert_eq!(of(&turkish_locale, missing), root);
+            let turkish: Messages = |_| Some("tr_TR.UTF-8".to_string());
+            let english: Messages = |_| Some("en_US.UTF-8".to_string());
+            let c: Messages = |_| Some("C".to_string());
+            let turkish_name = "tr_TR.UTF-8";
+            // no variable names the locale of characters
+            assert_eq!(of(&[], |_| panic!("not asked")), root);
+            assert_eq!(of(&[("LC_MESSAGES", turkish_name)], |_| panic!()), root);
+            assert_eq!(of(&[("LC_COLLATE", turkish_name)], |_| panic!()), root);
+            // the locale of messages that the C library sets
+            assert_eq!(of(&turkish_locale, turkish), turkic);
+            assert_eq!(of(&[("LC_ALL", "TR_TR")], |_| Some("TR_TR".into())), turkic);
+            assert_eq!(of(&[("LANG", turkish_name)], english), root);
+            assert_eq!(
+                of(&[("LC_MESSAGES", turkish_name), ("LANG", "C")], turkish),
+                turkic
+            );
+            assert_eq!(of(&[("LC_CTYPE", turkish_name)], c), root);
+            // it sets none: the name in `LANG`
+            assert_eq!(of(&[("LC_ALL", "tr_XX.UTF-8")], c), root);
+            assert_eq!(of(&[("LANG", "az_AZ")], c), turkic);
+            assert_eq!(of(&[("LANG", turkish_name), ("LC_ALL", "C")], c), turkic);
+            assert_eq!(of(&[("LANG", "C")], c), root);
+            // the utility cannot be run
+            assert_eq!(of(&turkish_locale, |_| None), root);
         }
+        let printed = "LANG=\nLC_COLLATE=\"C\"\nLC_MESSAGES=\"tr_TR.UTF-8\"\nLC_ALL=\n";
+        assert_eq!(messages_of(printed).as_deref(), Some("tr_TR.UTF-8"));
+        assert_eq!(messages_of("LC_MESSAGES=C\n").as_deref(), Some("C"));
+        assert_eq!(messages_of("LANG=\n"), None);
         // Linux does not ask
         assert_eq!(of(|| panic!("not macOS"), &english, false), root);
 
@@ -633,6 +686,10 @@ mod tests {
         let variables = [("LC_ALL".to_string(), "C".to_string())];
         match ask_utility(&variables) {
             Some(answer) => assert!(!answer.warns && !answer.charmap.is_empty()),
+            None => assert!(!Path::new(UTILITY).exists()),
+        }
+        match ask_messages(&variables) {
+            Some(messages) => assert_eq!(messages, "C"),
             None => assert!(!Path::new(UTILITY).exists()),
         }
         assert!(names_locale("LANG") && names_locale("LC_TIME") && names_locale("LOCPATH"));

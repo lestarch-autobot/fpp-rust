@@ -1241,9 +1241,15 @@ is not a test:
   AppleLanguages` (by its path; no `unsafe`, no native dependency), a
   process, and only when a tool first converts a text with `i`; where it
   cannot be run or the setting is missing, the case is that of the root
-  locale; where the setting is an empty list or no list, the runtime
-  takes the language of the environment, and the tools that of the name
-  of the locale of messages. Not reproduced:
+  locale; where the setting is an empty list or no list (a state macOS
+  does not make itself), the runtime takes the language of the
+  environment, and so do the tools, by the rule measured in 34
+  environments: none unless `LC_ALL`, `LC_CTYPE` or `LANG` is set; else
+  that of the locale of messages that the C library sets (asked of
+  `/usr/bin/locale`, a second process); where it sets none or `C`, that
+  of the name in `LANG`, even of a locale that is not installed
+  (`LANG=az_AZ`). Not measured: the setting removed (the runner cannot
+  remove it). Not reproduced:
   - on macOS, the tests `locale_case_*`: their expected output is that of
     Linux, where the environment names the language, and on macOS the
     settings of the user do, which a test cannot set; so their file
