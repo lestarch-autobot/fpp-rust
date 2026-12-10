@@ -3,24 +3,30 @@
 
 usage: scripts/differential-no-locale-utility.py [--self-test]
 
-Our tools ask `/usr/bin/locale` for the character set of the locale. Where
-it cannot be run they look for the locale as the C library does: in the
-directories of LOCPATH and in `/usr/lib/locale`, and, without LOCPATH, in
-the archive `/usr/lib/locale/locale-archive`. This script compares them
-with the reference there (the table of the seventh review, `loc/nolocale*.sh`
-of its archive, and more): a locale that is installed in the archive only,
-in a directory only, hidden by LOCPATH, not installed and named UTF-8, and
-one category that is not installed.
+Our tools look for the locale as the C library does (fpp/src/locale.rs):
+in the directories of LOCPATH and in `/usr/lib/locale`, and, without
+LOCPATH, in the archive `/usr/lib/locale/locale-archive`; they have both
+the character set and the language of upper case from there, and need no
+utility for it. This script compares them with the reference on a system
+that has none (the table of the seventh review, `loc/nolocale*.sh` of its
+archive, and more): a locale that is installed in the archive only, in a
+directory only, hidden by LOCPATH, not installed and named UTF-8, one
+category that is not installed, a name with `/`; and for each of these a
+Turkish, Azerbaijani or Lithuanian locale, in which the reference has
+another upper case if and only if the locale is installed.
 
 The system is made in a mount namespace of its own (`sudo unshare -m`): an
 empty file over `/usr/bin/locale`, and over `/usr/lib/locale` a directory
-made here with `localedef`: an archive with `en_US.utf8` and `ja_JP.eucjp`,
-and the directory `C.utf8`. Nothing outside the namespace changes. The
+made here with `localedef`: an archive with `en_US.utf8`, `ja_JP.eucjp`,
+`tr_TR.utf8`, `tr_TR.iso88599` and `az_AZ.utf8`, and the directories
+`C.utf8` and `lt_LT.utf8`. Nothing outside the namespace changes. The
 tools run as the user that started the script.
 
 `--self-test` shows that the comparison fails where it should: our tools
 with LC_ALL=en_US.UTF-8 against the reference in a locale that is not
-installed, as tools that trust the name of the locale would be.
+installed, as tools that trust the name of the locale would be; and that
+the reference has the Turkish upper case in the Turkish locale of the
+archive and not in one that is not installed.
 
 Needs the reference tools (scripts/fetch-reference.sh), a release build,
 `sudo` without a password, `unshare`, and `localedef` with the character
@@ -75,6 +81,30 @@ ENVIRONMENTS = [
     # categories of two installed locales
     ("archive-and-directory", {"LANG": "C.UTF-8", "LC_TIME": "en_US.UTF-8"}),
     ("ctype-c", {"LANG": "en_US.UTF-8", "LC_CTYPE": "C"}),
+    # the language of upper case: a locale of the archive only
+    ("case-archive-tr", {"LC_ALL": "tr_TR.UTF-8"}),
+    ("case-archive-tr-lang", {"LANG": "tr_TR.utf8"}),
+    ("case-archive-tr-latin5", {"LC_ALL": "tr_TR.ISO-8859-9"}),
+    ("case-archive-az", {"LC_ALL": "az_AZ.UTF-8"}),
+    ("case-archive-alias", {"LANG": "turkish"}),
+    ("case-archive-messages", {"LANG": "en_US.UTF-8", "LC_MESSAGES": "tr_TR.UTF-8"}),
+    ("case-archive-ctype-only", {"LANG": "en_US.UTF-8", "LC_CTYPE": "tr_TR.UTF-8"}),
+    ("case-archive-messages-c", {"LANG": "tr_TR.UTF-8", "LC_MESSAGES": "C"}),
+    # ... of a directory only
+    ("case-directory-lt", {"LC_ALL": "lt_LT.UTF-8"}),
+    ("case-directory-lt-locpath", {"LC_ALL": "lt_LT.UTF-8", "LOCPATH": DIRECTORY}),
+    # ... that is not installed
+    ("case-hidden-tr", {"LC_ALL": "tr_TR.UTF-8", "LOCPATH": "/nonexistent"}),
+    ("case-not-installed-tr", {"LC_ALL": "tr_CY.UTF-8"}),
+    ("case-not-installed-az", {"LANG": "az_IR.UTF-8"}),
+    ("case-time-not-installed", {"LANG": "tr_TR.UTF-8", "LC_TIME": "xx_YY"}),
+    ("case-no-territory", {"LC_ALL": "tr"}),
+    # a name with `/` is no locale
+    ("slash-after", {"LC_ALL": "tr_TR.UTF-8/"}),
+    ("slash-before", {"LC_ALL": "./C.utf8", "LOCPATH": DIRECTORY}),
+    ("slash-absolute", {"LC_ALL": f"{DIRECTORY}/C.utf8", "LOCPATH": DIRECTORY}),
+    ("slash-category", {"LANG": "C.UTF-8", "LC_PAPER": "/"}),
+    ("slash-directory-lt", {"LANG": "lt_LT.utf8/", "LOCPATH": DIRECTORY}),
 ]
 
 XML = ('<enum name="E"><comment>caf\u00e9 \u20ac \u65e5</comment>'
@@ -89,7 +119,29 @@ CASES = [
     ("fpp-to-cpp", ["-d", f"d{E_ACUTE}", "m.fpp"]),
     ("fpp-to-cpp", ["-d", f"made{E_ACUTE}", "m.fpp"]),
     ("fpp-check", [f"n{E_ACUTE}.fpp"]),
+    # the command PIN_PRM_SET is that of the parameter, unless the upper
+    # case of `pin` has a dotted I
+    ("fpp-check", ["case.fpp"]),
+    ("fpp-to-cpp", ["-d", "case", "case.fpp"]),
 ]
+
+CASE_MODEL = """module Fw {
+  port Cmd
+  port CmdReg
+  port CmdResponse
+  port PrmGet
+  port PrmSet
+}
+passive component C {
+  command recv port cmdIn
+  command reg port cmdRegOut
+  command resp port cmdResponseOut
+  param get port prmGetOut
+  param set port prmSetOut
+  param pin: U32
+  sync command PIN_PRM_SET
+}
+"""
 
 
 def make_system():
@@ -106,7 +158,11 @@ def make_system():
 
     localedef(f"--prefix={SYSTEM}", "-i", "en_US", "-f", "UTF-8", "en_US.UTF-8")
     localedef(f"--prefix={SYSTEM}", "-i", "ja_JP", "-f", "EUC-JP", "ja_JP.eucJP")
+    localedef(f"--prefix={SYSTEM}", "-i", "tr_TR", "-f", "UTF-8", "tr_TR.UTF-8")
+    localedef(f"--prefix={SYSTEM}", "-i", "tr_TR", "-f", "ISO-8859-9", "tr_TR.ISO-8859-9")
+    localedef(f"--prefix={SYSTEM}", "-i", "az_AZ", "-f", "UTF-8", "az_AZ.UTF-8")
     localedef("--no-archive", "-i", "C", "-f", "UTF-8", str(locales / "C.utf8"))
+    localedef("--no-archive", "-i", "lt_LT", "-f", "UTF-8", str(locales / "lt_LT.utf8"))
     if not (locales / "locale-archive").is_file() or not (locales / "C.utf8" / "LC_CTYPE").is_file():
         sys.exit("error: localedef cannot make the locales "
                  "(install the character maps of the C library: the package `locales`)")
@@ -132,6 +188,8 @@ def run(tools, tool, arguments, variables):
     (directory / f"n{E_ACUTE}.xml").write_bytes(XML)
     (directory / "m.fpp").write_text("module M { enum E { a } }\n")
     (directory / f"n{E_ACUTE}.fpp").write_text(f'constant c = "{E_ACUTE}"\nconstant c = 1\n')
+    (directory / "case.fpp").write_text(CASE_MODEL)
+    (directory / "case").mkdir()
     (directory / f"d{E_ACUTE}").mkdir()
     result = subprocess.run([str(tools / tool), *arguments], cwd=directory, env=environment_of(variables),
                             capture_output=True, check=False)
@@ -163,8 +221,17 @@ def inside(self_test):
         installed = run(SCALA, "fpp-from-xml", ["in.xml"], dict(ENVIRONMENTS)["archive"])
         if b"?" in installed[1] or "\u00fc".encode() not in installed[1]:
             sys.exit("error: the reference does not find the locale of the archive")
-        print("self-test: a tool that trusts the name of a locale is reported; the reference "
-              "finds the locale of the archive and not the one that is not installed")
+        turkish = run(SCALA, "fpp-check", ["case.fpp"], dict(ENVIRONMENTS)["case-archive-tr"])
+        absent = run(SCALA, "fpp-check", ["case.fpp"], dict(ENVIRONMENTS)["case-not-installed-tr"])
+        if turkish[0] != 0 or absent[0] != 1 or b"PIN_PRM_SET" not in absent[2]:
+            sys.exit("error: the reference does not have the Turkish upper case in the Turkish "
+                     "locale of the archive only")
+        if absent == run(RUST, "fpp-check", ["case.fpp"], dict(ENVIRONMENTS)["case-archive-tr"]):
+            sys.exit("error: the comparison does not see a tool that has the upper case of the "
+                     "root locale in a Turkish locale")
+        print("self-test: a tool that trusts the name of a locale is reported, and so is one "
+              "without the Turkish upper case; the reference finds the locale of the archive and "
+              "not the one that is not installed")
         return
     count = 0
     ascii_environments = set()

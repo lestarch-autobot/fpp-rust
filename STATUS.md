@@ -373,12 +373,10 @@ Notes on the numbers:
   only one side creates are differences. They are no supplemental tests
   because they need locales and names that are not UTF-8. Residual, not
   compared with the reference:
-  - **The codeset is asked of the utility `/usr/bin/locale` (`locale
-    charmap`)**; the Java runtime asks the C library. Without the utility
-    the tools look for the locale where the C library does (the directories
-    of `LOCPATH` and `/usr/lib/locale`, and the archive when `LOCPATH` is
-    not set), and take a locale that they do not find for US-ASCII, whatever
-    its name ("Locales" of unit D2 below, with what is left).
+  - **The locale is looked up in the files of the C library**
+    (`fpp/src/locale.rs`); the Java runtime asks the C library. The lookup
+    is compared with the C library, not with the reference, on generated
+    names ("Locales" of unit D2 below, with what is left).
   - A codeset outside `fpp/src/native_codesets.txt`, and macOS: as for all
     tools (unit D2).
 - `scripts/differential-supplemental.sh` runs a test whose arguments leave
@@ -414,11 +412,7 @@ and `fpp-to-layout`" under "State per tool". Open:
   `fpp-from-xml` and the sixth review of unit D), against the native image
   of `55fe3cc` built with GraalVM CE for JDK 25.0.5.1, Linux x86-64, 31 GB:
   13 identical, 0 different.
-- **Locales on a system without `/usr/bin/locale`** that the C library
-  finds through an alias (`/usr/share/locale/locale.alias`) or another
-  spelling are taken for US-ASCII: the tools then do less than the
-  reference, never something else. Codesets outside
-  `fpp/src/native_codesets.txt` are not compared.
+- **Codesets outside `fpp/src/native_codesets.txt`** are not compared.
 - **The heap of the reference**: inputs on which Scala dies of `Java heap
   space` (the reviewers' `h_*`) have no test; `fpp-to-dict` gives the
   outcome of a reference with enough heap.
@@ -1131,27 +1125,41 @@ is not a test:
   in German and in `C`: 240 cases in 8 environments, no difference but the
   declared one of the messages. 5 supplemental tests run with
   `LC_ALL=C` (`rv4_cli_non_ascii_name_c_locale` and `c_locale_*`). The
-  locale is asked for (`locale charmap`; where that utility may not read
-  a locale of `LOCPATH` that the runtime finds, as on Ubuntu 26.04, whose
-  AppArmor profile `/etc/apparmor.d/locale` confines it to the locales of
-  the system, the file `LC_CTYPE` of the locale is read) only when an
-  argument or the output has a byte above 0x7F. The conformance scripts run the tools in a
-  locale of UTF-8 unless a test sets another. The utility is run by its
-  path, `/usr/bin/locale`, never from `PATH` (no audited crate asks the C
-  library without `unsafe`); as the runtime sets all categories at once,
-  the character set is US-ASCII when the utility warns that it cannot set
-  one. When the utility cannot be run the tools look for the locale as the
-  C library does (`fpp/src/native_encoding.rs`, `fpp/src/locale_archive.rs`):
-  every category that is set must be installed, in a directory of `LOCPATH`
-  or of `/usr/lib/locale`, or, when `LOCPATH` is not set or is empty, in
-  the archive `/usr/lib/locale/locale-archive`, whose table of names is
-  read; the character set is the one that the file or the record `LC_CTYPE`
-  of the locale names. A locale that is not installed is US-ASCII whatever
-  its name says (`de_DE.UTF-8` on a system that has only `en_US.utf8`), and
-  so is one that `LOCPATH` hides in the archive.
+  locale is looked up only when an argument or the output has a byte
+  above 0x7F, or a name that is converted to upper case has an `i`. The
+  conformance scripts run the tools in a locale of UTF-8 unless a test
+  sets another. One module answers "which locale is the process in" for
+  the character set and for the language of upper case
+  (`fpp/src/locale.rs`), and it reads the files of the GNU C library as
+  the library does (`fpp/src/locale/glibc.rs`, `archive.rs`), with no
+  process and no call of the library (no audited crate asks it without
+  `unsafe`): the aliases of `/usr/share/locale/locale.alias`, the
+  directories of `LOCPATH` and `/usr/lib/locale` under every name that the
+  library tries (codeset normalized, without codeset, territory or
+  modifier), and, when `LOCPATH` is not set or is empty, the archive
+  `/usr/lib/locale/locale-archive`, whose table of names is read. As the
+  runtime sets all categories at once, every category that is set must be
+  installed, with a file that the library accepts; else the locale is `C`:
+  US-ASCII and the upper case of the root locale, whatever the name says
+  (`de_DE.UTF-8` or `tr_TR.UTF-8` on a system that has only `en_US.utf8`),
+  and so for a locale that `LOCPATH` hides in the archive and for a name
+  with `/`, which the library refuses. The utility `/usr/bin/locale` (by
+  its path, never from `PATH`) is asked only where the files do not decide
+  (a name whose codeset the directory spells in another way), and on
+  macOS; where it cannot be run, the files decide.
+  Tests: `scripts/differential-locale-lookup.py` (part `locales`) compares
+  the lookup with the C library (its utility) in a mount namespace on
+  seeded directories of locales and names: 4,000 cases of two seeds in CI,
+  no difference (measured on glibc 2.39; 2.35 and 2.44 by hand).
   `scripts/differential-no-locale-utility.py` (part `locales`) compares the
-  tools with the reference on such a system, made in a mount namespace: 138
-  cases in 23 environments, no difference. The part has
+  tools with the reference on a system without the utility, made in a
+  mount namespace: 344 cases in 43 environments, no difference, among them
+  Turkish and Azerbaijani locales of the archive only, a Lithuanian one of
+  a directory only, the same not installed or hidden, and names with `/`.
+  Cost: 0.3 ms a run in a locale of UTF-8 where it was 0.9 ms with the
+  utility, and 0.2 ms in a Turkish locale where it was 2.2 ms (`fpp-check`
+  on a model with a parameter, median of 500 runs, Linux x86-64). The part
+  `locales` has
   environments for these: one category not installed, a locale not
   installed, another `locale` first on `PATH`. Not reproduced:
   - a locale whose codeset the runtime does not know (outside the table
@@ -1162,12 +1170,6 @@ is not a test:
     supported` on every run and goes on; for IBM1047 it does not start
     (`Error occurred during initialization of VM`). fpp-rust writes UTF-8
     and no warning (sixth review: every case differs in these locales);
-  - without `/usr/bin/locale`, the names that the C library completes from
-    `/usr/share/locale/locale.alias`, and a locale found in a directory by
-    another spelling than its name and its name with the codeset
-    normalized (`en_US.utf8` for `en_US.UTF-8`), such as a directory `en`
-    for `en_US.UTF-8`: the tools take such a locale for not installed
-    (US-ASCII);
   - the messages of the XML parser in other languages ("Messages of the XML
     parser" below);
   - macOS: the job `Locales (macos)` of CI compares the tools with the
@@ -1198,7 +1200,12 @@ is not a test:
   C++ and in the dictionary (`DIAGNOSTIC`), and in the names of the commands
   of a parameter (`PIN_PRM_SET`, checked for duplicates), so in Turkish and
   Azerbaijani a port `pin` has `NUM_PİN_İNPUT_PORTS`. The tools do the
-  same; Lithuanian changes nothing in an identifier, which is ASCII.
+  same; Lithuanian changes nothing in an identifier, which is ASCII, so
+  the tools have the root locale for it (the tests `locale_case_lt_*` and
+  the Lithuanian lines of the recorded conversions hold that nothing
+  changes). Only what a tool can reach is implemented: upper case, and
+  `i` in Turkish and Azerbaijani; the reference converts nothing to lower
+  case that depends on the locale.
   `capitalize` of Scala, the hexadecimal digits of `BigInt` and the one
   system header that is sorted by lower case (`atomic`) do not depend on
   the locale. The language is that of the locale of messages (`LC_ALL`,
@@ -1210,8 +1217,10 @@ is not a test:
   the Differential check (the locales `tr_TR.UTF-8`, `az_AZ.UTF-8`,
   `lt_LT.UTF-8`, `tr_TR.ISO-8859-9`, and 40 environments of variables,
   aliases and missing locales), and the
-  conversions of 3,000 strings recorded from the runtime
-  (`fpp_core/tests/case-probe`). Not reproduced:
+  upper case of 3,000 strings recorded from the runtime
+  (`fpp_core/tests/case-probe`; in Lithuanian of ASCII only), and without
+  `/usr/bin/locale` the environments `case-*` of
+  `scripts/differential-no-locale-utility.py`. Not reproduced:
   - macOS, where the runtime takes the language from the settings of the
     user and not from the environment: the tools have the case of the
     root locale there, which differs from the runtime only for a user
@@ -1221,9 +1230,13 @@ is not a test:
     runs the reference on their inputs there and compares
     (`conformance/platform-differentials.txt`), also in the locales
     `tr_TR.UTF-8` and `lt_LT.UTF-8` of macOS;
-  - letters that have a case since Unicode 17 (97 code points), and the
-    lower case of a capital sigma at the end of a word; neither can be in
-    a text that the reference converts.
+  - text outside ASCII, which the reference never converts (an identifier
+    and the name of a severity are ASCII): letters that have an upper case
+    since Unicode 17 (49 code points), the rules of Lithuanian for
+    combining marks, and lower case altogether. They were implemented
+    with the first version and are removed, with the dependency
+    `unicode-normalization` that only they needed (review of the locale
+    case, finding 4).
 - The reference crashes with a JVM stack trace (422 tests, listed in
   `conformance/jvm-stack-traces.txt`, which holds 650 tests of all tools
   and 4 comment lines). By decision of the program the frames

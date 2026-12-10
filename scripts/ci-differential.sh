@@ -140,6 +140,13 @@ locales)
     # in the directories and in the archive
     python3 scripts/differential-no-locale-utility.py --self-test
     python3 scripts/differential-no-locale-utility.py
+    # The lookup itself against the C library (its utility `locale`), on
+    # generated directories of locales and names of every spelling
+    cargo build --quiet --release -p fpp --example locale-probe
+    python3 scripts/differential-locale-lookup.py --self-test
+    for seed in ${FPP_LOCALE_SEEDS:-1 2}; do
+        python3 scripts/differential-locale-lookup.py "$seed" 2000
+    done
     ;;
 dict-layout)
     scripts/differential-supplemental.sh fpp-to-dict fpp-to-layout

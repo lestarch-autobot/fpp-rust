@@ -7,7 +7,7 @@
 //! the root of the repository.
 
 pub mod implementation;
-mod locale_archive;
+pub mod locale;
 #[cfg(all(feature = "multicall", unix))]
 mod multicall;
 pub mod native_encoding;
@@ -152,5 +152,17 @@ mod tests {
         assert_eq!(status_of("fpp-check", broken), INTERNAL_ERROR_STATUS);
         assert_eq!(status_of("fpp-check", || 0), 0);
         let _ = std::panic::take_hook();
+    }
+
+    /// With `tests/locale_provider.rs`: every tool has the locale of the
+    /// process, for the character set and for the case of letters.
+    #[test]
+    fn the_entry_point_installs_the_locale_of_the_process() {
+        super::native_encoding::install();
+        assert!(fpp_core::has_case_language());
+        let source = include_str!("lib.rs");
+        let main = source.split("\nfn main(name: &'static str) -> ! {").nth(1);
+        let body = main.and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(body.contains("native_encoding::install();"), "{body}");
     }
 }

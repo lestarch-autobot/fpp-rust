@@ -15,4 +15,3 @@ line-index = "0.1.2"
 percent-encoding = "2"
 stacker = "0.1.25"
 signal-hook = { version = "0.3", default-features = false }
-unicode-normalization = "0.1"

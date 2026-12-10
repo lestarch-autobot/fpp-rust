@@ -1,7 +1,7 @@
 //! What `scripts/jdk-probe/CaseProbe.java` prints, from the Rust code: the
-//! upper or lower case of each case on the standard input.
+//! upper case of each case on the standard input.
 
-use fpp_core::{CaseLanguage, to_lower_case_in, to_upper_case_in};
+use fpp_core::{CaseLanguage, to_upper_case_in};
 use std::io::{BufRead, Write};
 
 fn main() {
@@ -18,10 +18,8 @@ fn main() {
             })
             .collect();
         let language = CaseLanguage::of_code(fields[0]);
-        let converted = match fields[1] {
-            "upper" => to_upper_case_in(&text, language),
-            _ => to_lower_case_in(&text, language),
-        };
+        assert_eq!(fields[1], "upper", "the tools convert to upper case only");
+        let converted = to_upper_case_in(&text, language);
         let points: Vec<String> = converted
             .chars()
             .map(|c| format!("{:x}", c as u32))

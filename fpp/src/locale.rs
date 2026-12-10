@@ -1,0 +1,505 @@
+//! The locale of the process, as the Java runtime of the reference tools
+//! sees it: the one answer to "which locale is this" for the character set
+//! of arguments, file names and standard streams ([`crate::native_encoding`])
+//! and for the language of upper and lower case (`fpp_core::to_upper_case`).
+//!
+//! On Linux the runtime sets the locale of the environment with the C
+//! library, every category at once (`setlocale(LC_ALL, "")`). If one
+//! category names a locale that is not installed, none is set: the locale
+//! is `C`, with US-ASCII and no language, whatever the names say. Which
+//! locales are installed is read from the files of the C library
+//! ([`glibc`]), without a call of the library and without a process; only
+//! for a name whose character set is spelled in a way that the files do
+//! not decide, the utility `/usr/bin/locale` is asked.
+//!
+//! On macOS the runtime differs (`scripts/differential-locales.py --system`
+//! compares the tools there):
+//!
+//! - where no variable names a locale, the character set is UTF-8;
+//! - the C library of macOS accepts what the utility `locale` there
+//!   accepts, and the utility is asked for the character set;
+//! - the language is not that of the environment: see
+//!   [`Locale::case_language`].
+//!
+//! Provenance: written from what a running JVM does in locales made with
+//! `localedef` (`scripts/differential-locales.py`,
+//! `scripts/differential-no-locale-utility.py`) and from the measurements
+//! named in [`glibc`].
+
+mod archive;
+mod glibc;
+
+use fpp_core::CaseLanguage;
+use glibc::{Found, Locales};
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+/// The utility of the C library that prints facts about the locale, by its
+/// path: a program of that name elsewhere on `PATH` is not the C library.
+const UTILITY: &str = "/usr/bin/locale";
+
+/// The directory of locales of the GNU C library.
+const DIRECTORY: &str = "/usr/lib/locale";
+
+/// The aliases of locales of the GNU C library (`turkish` is
+/// `tr_TR.ISO-8859-9`).
+const ALIASES: &str = "/usr/share/locale/locale.alias";
+
+/// The AppArmor profile of the utility, where a system confines it.
+const CONFINEMENT: &str = "/etc/apparmor.d/locale";
+
+/// The name that the GNU C library has for US-ASCII, the character set of
+/// the locale `C`.
+const ASCII: &str = "ANSI_X3.4-1968";
+
+/// What the utility `locale` says of the locale of the environment.
+pub struct Answer {
+    /// The name of the character set
+    pub charmap: String,
+    /// Whether it warned that it cannot set a category
+    pub warns: bool,
+}
+
+/// What the utility `locale` says in a process with the variables
+/// `variables` of [`Locale`], if it can be run.
+fn ask_utility(variables: &[(String, String)]) -> Option<Answer> {
+    let inherited = std::env::vars_os().filter(|(name, _)| name.to_str().is_some_and(names_locale));
+    let mut command = std::process::Command::new(UTILITY);
+    for (name, _) in inherited {
+        command.env_remove(name);
+    }
+    let output = command
+        .arg("charmap")
+        .envs(variables.iter().cloned())
+        .output()
+        .ok()?;
+    Some(Answer {
+        charmap: String::from_utf8_lossy(&output.stdout).trim().to_string(),
+        // "locale: Cannot set LC_CTYPE to default locale: ..."
+        warns: String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_"),
+    })
+}
+
+/// Whether the variable `name` of the environment names a locale or says
+/// where the locales are.
+fn names_locale(name: &str) -> bool {
+    name == "LANG" || name == "LOCPATH" || name.starts_with("LC_")
+}
+
+/// The locale of a process.
+pub struct Locale {
+    /// The variables of the environment that name locales (`LANG`, `LC_*`)
+    /// and `LOCPATH`, those that are not empty: as for the C library, an
+    /// empty variable is not set
+    variables: Vec<(String, String)>,
+    /// Whether the runtime is that of macOS
+    macos: bool,
+    /// The directory of locales of the system
+    directory: PathBuf,
+    /// The file of aliases of locales
+    aliases: PathBuf,
+    /// The file that is there where the utility `locale` is confined
+    confinement: PathBuf,
+    /// Asks the utility `locale`
+    utility: fn(&[(String, String)]) -> Option<Answer>,
+    /// The character set of the locale that the C library sets, once asked
+    /// for; `None`: it sets none
+    set: OnceLock<Option<String>>,
+}
+
+impl Locale {
+    /// The locale of this process.
+    pub fn of_process() -> &'static Locale {
+        static LOCALE: OnceLock<Locale> = OnceLock::new();
+        LOCALE.get_or_init(|| {
+            let variables = std::env::vars_os().filter_map(|(name, value)| {
+                Some((
+                    name.into_string().ok()?,
+                    value.to_string_lossy().into_owned(),
+                ))
+            });
+            Locale::new(
+                variables.filter(|(name, _)| names_locale(name)).collect(),
+                cfg!(target_os = "macos"),
+            )
+        })
+    }
+
+    /// The locale of a process with `variables` in its environment, on
+    /// macOS or on Linux.
+    pub fn new(variables: Vec<(String, String)>, macos: bool) -> Locale {
+        Locale {
+            variables: variables
+                .into_iter()
+                .filter(|(_, value)| !value.is_empty())
+                .collect(),
+            macos,
+            directory: PathBuf::from(DIRECTORY),
+            aliases: PathBuf::from(ALIASES),
+            confinement: PathBuf::from(CONFINEMENT),
+            utility: ask_utility,
+            set: OnceLock::new(),
+        }
+    }
+
+    fn variable(&self, name: &str) -> Option<&str> {
+        let variable = self.variables.iter().find(|(n, _)| n == name);
+        variable.map(|(_, value)| value.as_str())
+    }
+
+    /// The name of the locale of `category` (`LC_CTYPE`): the first that
+    /// is set of `LC_ALL`, the variable of the category and `LANG`.
+    fn name_of(&self, category: &str) -> Option<&str> {
+        ["LC_ALL", category, "LANG"]
+            .into_iter()
+            .find_map(|name| self.variable(name))
+    }
+
+    /// The name of the character set in which the runtime writes to the
+    /// standard streams, as the C library names it (`nl_langinfo(CODESET)`),
+    /// or `None` for the US-ASCII of the locale `C`.
+    pub fn codeset(&self) -> Option<String> {
+        match self.name_of("LC_CTYPE") {
+            // the runtime on macOS takes the locale from the settings of
+            // the user then, and with it UTF-8
+            None if self.macos => Some("UTF-8".to_string()),
+            None => None,
+            Some("C" | "POSIX") => None,
+            Some(_) => self.set().clone().filter(|codeset| codeset != ASCII),
+        }
+    }
+
+    /// The rules of upper and lower case of the default locale of the
+    /// runtime (`user.language`): on Linux the language of the locale of
+    /// messages, if the C library sets the locale of the environment.
+    ///
+    /// On macOS the runtime takes the language from the settings of the
+    /// user and not from the environment; they are not read, and the rules
+    /// are those of the root locale, which is what the runtime has wherever
+    /// the language of the user is not Turkish or Azerbaijani.
+    pub fn case_language(&self) -> CaseLanguage {
+        if self.macos {
+            return CaseLanguage::Root;
+        }
+        let Some(name) = self.name_of("LC_MESSAGES") else {
+            return CaseLanguage::Root;
+        };
+        let aliases = std::fs::read_to_string(&self.aliases).unwrap_or_default();
+        match CaseLanguage::of_code(&language_of(without_alias(name, &aliases))) {
+            CaseLanguage::Root => CaseLanguage::Root,
+            language if self.set().is_some() => language,
+            _ => CaseLanguage::Root,
+        }
+    }
+
+    /// The character set of the locale that the C library sets for the
+    /// environment (US-ASCII where the category of characters is `C`), or
+    /// `None` if it sets none, because a category names a locale that is
+    /// not installed.
+    fn set(&self) -> &Option<String> {
+        self.set.get_or_init(|| {
+            if self.macos {
+                let answer = (self.utility)(&self.variables).filter(|answer| !answer.warns);
+                return answer.map(|answer| answer.charmap);
+            }
+            self.set_by_glibc()
+        })
+    }
+
+    /// [`Locale::set`] for the GNU C library.
+    fn set_by_glibc(&self) -> Option<String> {
+        let locale_path = self.variable("LOCPATH");
+        let locales = OnceLock::new();
+        let mut codeset = ASCII.to_string();
+        // whether the files decide, and whether they are likely to agree
+        let (mut sure, mut agree) = (true, true);
+        for category in glibc::CATEGORIES {
+            let name = match self.name_of(category.name) {
+                None | Some("C" | "POSIX") => continue,
+                Some(name) => name,
+            };
+            let locales =
+                locales.get_or_init(|| Locales::new(locale_path, &self.directory, &self.aliases));
+            let found = match locales.find(name, category) {
+                Found::No => return None,
+                Found::Yes { codeset } => codeset,
+                Found::Unsure { codeset, agree: a } => {
+                    sure = false;
+                    agree &= a;
+                    codeset
+                }
+            };
+            if category == glibc::CTYPE {
+                codeset = found;
+            }
+        }
+        if sure {
+            return Some(codeset);
+        }
+        // The files do not decide: the utility does, unless it may not see
+        // what the runtime sees. Ubuntu 26.04 confines it with an AppArmor
+        // profile that lets it read no directory of `LOCPATH` outside the
+        // system: where it warns there, as where it cannot be run, the
+        // short forms of the names decide.
+        match (self.utility)(&self.variables) {
+            Some(Answer { warns: false, .. }) => Some(codeset),
+            Some(_) if locale_path.is_none() || !self.confinement.exists() => None,
+            Some(_) | None => agree.then_some(codeset),
+        }
+    }
+}
+
+/// The name of the locale that `name` is an alias of in the text `aliases`
+/// (`tr_TR.ISO-8859-9` of `turkish`), or `name`: the runtime reads the
+/// language from the name that the C library reports for the locale.
+fn without_alias<'a>(name: &'a str, aliases: &'a str) -> &'a str {
+    aliases
+        .lines()
+        .filter_map(|line| line.split_once(char::is_whitespace))
+        .find(|(alias, _)| *alias == name)
+        .map_or(name, |(_, locale)| locale.trim())
+}
+
+/// The language of the locale `name` (`tr` of `tr_TR.UTF-8` and of `TR`),
+/// as the runtime reads it from the name.
+fn language_of(name: &str) -> String {
+    let end = name.find(['_', '.', '@']).unwrap_or(name.len());
+    name[..end].to_ascii_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glibc::testing::{directory, install, install_archive};
+    use std::path::Path;
+
+    /// The utility is missing.
+    fn missing(_: &[(String, String)]) -> Option<Answer> {
+        None
+    }
+
+    /// The utility sets the locale.
+    fn sets(_: &[(String, String)]) -> Option<Answer> {
+        Some(Answer {
+            charmap: "ISO8859-1".to_string(),
+            warns: false,
+        })
+    }
+
+    /// The utility cannot set the locale.
+    fn warns(_: &[(String, String)]) -> Option<Answer> {
+        Some(Answer {
+            charmap: "ANSI_X3.4-1968".to_string(),
+            warns: true,
+        })
+    }
+
+    /// The utility is not asked.
+    fn unasked(_: &[(String, String)]) -> Option<Answer> {
+        panic!("the files decide")
+    }
+
+    /// The variables of an environment
+    type Variables<'a> = &'a [(&'a str, &'a str)];
+
+    type Utility = fn(&[(String, String)]) -> Option<Answer>;
+
+    /// The locale of a process on Linux with `variables` and the locales of
+    /// `system`.
+    fn locale(system: &Path, variables: &[(&str, &str)], utility: Utility) -> Locale {
+        let variables = variables
+            .iter()
+            .map(|(n, v)| (n.to_string(), v.to_string()));
+        Locale {
+            directory: system.to_path_buf(),
+            aliases: system.join("locale.alias"),
+            confinement: system.join("confined"),
+            utility,
+            ..Locale::new(variables.collect(), false)
+        }
+    }
+
+    #[test]
+    fn the_streams_of_macos_have_utf8_where_no_locale_is_named() {
+        let of = |variables: &[(&str, &str)], macos, utility| {
+            let variables = variables
+                .iter()
+                .map(|(n, v)| (n.to_string(), v.to_string()));
+            let locale = Locale {
+                utility,
+                directory: PathBuf::from("/nonexistent"),
+                ..Locale::new(variables.collect(), macos)
+            };
+            (locale.codeset(), locale.case_language())
+        };
+        let root = CaseLanguage::Root;
+        assert_eq!(of(&[], true, unasked), (Some("UTF-8".to_string()), root));
+        assert_eq!(of(&[], false, unasked), (None, root));
+        // an empty variable is not set
+        assert_eq!(of(&[("LC_ALL", "")], false, unasked), (None, root));
+        for macos in [true, false] {
+            assert_eq!(of(&[("LC_ALL", "C")], macos, unasked), (None, root));
+            assert_eq!(of(&[("LANG", "POSIX")], macos, unasked), (None, root));
+        }
+        // the C library of macOS is asked through the utility
+        let latin1 = [("LC_ALL", "en_US.ISO8859-1")];
+        assert_eq!(of(&latin1, true, sets).0.as_deref(), Some("ISO8859-1"));
+        assert_eq!(of(&latin1, true, warns).0, None);
+        assert_eq!(of(&latin1, true, missing).0, None);
+        // the language of macOS is not that of the environment
+        assert_eq!(of(&[("LC_ALL", "tr_TR.UTF-8")], true, sets).1, root);
+    }
+
+    /// The table of the seventh review: the runtime of the reference on a
+    /// system that has `en_US.utf8` in the archive only and `C.utf8` in the
+    /// directory of locales, with `/usr/bin/locale` not runnable. The
+    /// utility is not asked anyway.
+    #[test]
+    fn a_locale_that_is_not_installed_is_ascii_whatever_its_name() {
+        let system = directory("table");
+        install(&system, "C.utf8", "UTF-8");
+        install_archive(&system, &[("en_US.utf8", "UTF-8")]);
+        let hidden = system.to_str().unwrap();
+        let utf8 = Some("UTF-8");
+        let table: &[(Variables, Option<&str>)] = &[
+            (&[("LC_ALL", "en_US.UTF-8")], utf8),
+            (&[("LC_ALL", "en_US.utf8")], utf8),
+            (&[("LC_ALL", "C.UTF-8")], utf8),
+            (&[("LANG", "C.utf8")], utf8),
+            (&[("LC_ALL", "C.UTF-8"), ("LOCPATH", "/nonexistent")], utf8),
+            // the archive is hidden by `LOCPATH`
+            (&[("LC_ALL", "en_US.UTF-8"), ("LOCPATH", hidden)], None),
+            // ... not by an empty one
+            (&[("LC_ALL", "en_US.UTF-8"), ("LOCPATH", "")], utf8),
+            // not installed, named UTF-8
+            (&[("LC_ALL", "de_DE.UTF-8")], None),
+            (&[("LANG", "xx_YY.utf8")], None),
+            (&[("LANG", "en_GB.UTF-8")], None),
+            // one category that is not installed
+            (&[("LANG", "en_US.UTF-8"), ("LC_MESSAGES", "xx_YY")], None),
+            (&[("LANG", "C.UTF-8"), ("LC_TIME", "nope.UTF-8")], None),
+            (&[("LC_CTYPE", "en_US.UTF-8"), ("LC_TIME", "xx_YY")], None),
+            // ... unless LC_ALL names an installed one for all of them
+            (&[("LC_ALL", "en_US.UTF-8"), ("LC_NUMERIC", "bogus")], utf8),
+            // categories of two installed locales, archive and directory
+            (&[("LANG", "C.UTF-8"), ("LC_TIME", "en_US.UTF-8")], utf8),
+            // a category in the C locale needs no file
+            (&[("LANG", "en_US.UTF-8"), ("LC_TIME", "C")], utf8),
+            (&[("LANG", "en_US.UTF-8"), ("LC_CTYPE", "POSIX")], None),
+            (&[("LC_TIME", "en_US.UTF-8")], None),
+            // a name with `/`
+            (&[("LC_ALL", "C.utf8/")], None),
+            (&[("LC_ALL", "./C.utf8"), ("LOCPATH", hidden)], None),
+            (&[("LANG", "C.UTF-8"), ("LC_PAPER", "/")], None),
+        ];
+        for (variables, expected) in table {
+            for utility in [unasked, missing] {
+                let locale = locale(&system, variables, utility);
+                assert_eq!(locale.codeset().as_deref(), *expected, "{variables:?}");
+            }
+        }
+        // a category that is missing fails the locale
+        std::fs::remove_file(system.join("C.utf8/LC_TIME")).unwrap();
+        assert_eq!(
+            locale(&system, &[("LC_ALL", "C.UTF-8")], unasked).codeset(),
+            None
+        );
+        std::fs::remove_dir_all(system).unwrap();
+    }
+
+    #[test]
+    fn the_language_is_that_of_an_installed_locale_of_messages() {
+        let system = directory("language");
+        install(&system, "lt_LT.utf8", "UTF-8");
+        install_archive(&system, &[("tr_TR.utf8", "UTF-8"), ("az_AZ", "UTF-8")]);
+        std::fs::write(system.join("locale.alias"), "turkish tr_TR.utf8\n").unwrap();
+        let hidden = system.to_str().unwrap();
+        let (root, turkic) = (CaseLanguage::Root, CaseLanguage::Turkic);
+        let table: &[(Variables, CaseLanguage)] = &[
+            // a locale of the archive only, of the directory only
+            (&[("LC_ALL", "tr_TR.UTF-8")], turkic),
+            (&[("LANG", "az_AZ")], turkic),
+            (&[("LC_MESSAGES", "tr_TR.utf8")], turkic),
+            (&[("LANG", "lt_LT.UTF-8")], CaseLanguage::Root),
+            (&[("LANG", "turkish")], turkic),
+            // the locale of messages, not that of characters
+            (&[("LC_CTYPE", "tr_TR.UTF-8")], root),
+            (&[("LANG", "tr_TR.UTF-8"), ("LC_MESSAGES", "C")], root),
+            (
+                &[("LANG", "tr_TR.UTF-8"), ("LC_MESSAGES", "lt_LT.UTF-8")],
+                CaseLanguage::Root,
+            ),
+            // not installed: hidden by `LOCPATH`, nowhere, one category
+            (&[("LC_ALL", "tr_TR.UTF-8"), ("LOCPATH", hidden)], root),
+            (&[("LC_ALL", "tr_CY.UTF-8")], root),
+            (&[("LANG", "az_AZ.UTF-8")], root),
+            (&[("LANG", "tr_TR.UTF-8"), ("LC_TIME", "xx_YY")], root),
+            (&[("LC_ALL", "tr_TR.UTF-8/")], root),
+            (&[], root),
+        ];
+        for (variables, expected) in table {
+            let locale = locale(&system, variables, unasked);
+            assert_eq!(locale.case_language(), *expected, "{variables:?}");
+        }
+        std::fs::remove_dir_all(system).unwrap();
+    }
+
+    #[test]
+    fn the_utility_decides_a_character_set_of_another_name() {
+        let system = directory("utility-system");
+        let path = directory("utility-path");
+        install(&path, "tr_TR.iso88599", "ISO-8859-9");
+        install(&path, "tr_TR.utf8", "UTF-8");
+        install(&path, "tr_TR", "ISO-8859-9");
+        let path_name = path.to_str().unwrap();
+        // LATIN5 is ISO-8859-9 for the C library, UTF_8 is not UTF-8
+        let latin5 = [("LC_ALL", "tr_TR.ISO_8859-9"), ("LOCPATH", path_name)];
+        let other = [("LC_ALL", "tr_TR.UTF_8"), ("LOCPATH", path_name)];
+        let alias = [("LC_ALL", "tr_TR.latin5"), ("LOCPATH", path_name)];
+        let set = |variables: &[(&str, &str)], utility| {
+            let locale = locale(&system, variables, utility);
+            (locale.codeset(), locale.case_language())
+        };
+        let turkic = CaseLanguage::Turkic;
+        let found = (Some("ISO-8859-9".to_string()), turkic);
+        assert_eq!(set(&latin5, sets), found);
+        assert_eq!(set(&latin5, warns), (None, CaseLanguage::Root));
+        assert_eq!(set(&other, warns), (None, CaseLanguage::Root));
+        // it cannot be run: the short forms decide
+        assert_eq!(set(&latin5, missing), found);
+        assert_eq!(set(&other, missing), (Some("UTF-8".to_string()), turkic));
+        assert_eq!(set(&alias, missing), (None, CaseLanguage::Root));
+        // it is confined and may not read `LOCPATH`: the same
+        std::fs::write(system.join("confined"), b"").unwrap();
+        assert_eq!(set(&latin5, warns), found);
+        assert_eq!(set(&alias, warns), (None, CaseLanguage::Root));
+        assert_eq!(set(&alias, sets).0.as_deref(), Some("ISO-8859-9"));
+        for directory in [system, path] {
+            std::fs::remove_dir_all(directory).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_language_of_a_locale_is_the_start_of_its_name() {
+        let aliases = "# comment\nturkish         tr_TR.ISO-8859-9\n";
+        let language = |name| language_of(without_alias(name, aliases));
+        assert_eq!(language("tr_TR.UTF-8"), "tr");
+        assert_eq!(language("TR_tr"), "tr");
+        assert_eq!(language("az"), "az");
+        assert_eq!(language("lt@x"), "lt");
+        assert_eq!(language("turkish"), "tr");
+        assert_eq!(language("tr-TR"), "tr-tr");
+        assert_eq!(language("_tr"), "");
+    }
+
+    #[test]
+    fn the_utility_is_asked_by_its_path_with_the_variables() {
+        let variables = [("LC_ALL".to_string(), "C".to_string())];
+        match ask_utility(&variables) {
+            Some(answer) => assert!(!answer.warns && !answer.charmap.is_empty()),
+            None => assert!(!Path::new(UTILITY).exists()),
+        }
+        assert!(names_locale("LANG") && names_locale("LC_TIME") && names_locale("LOCPATH"));
+        assert!(!names_locale("LANGUAGE") && !names_locale("PATH"));
+    }
+}
