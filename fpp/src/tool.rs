@@ -132,6 +132,13 @@ fn probe_standard_input() {
 /// process has opened the null device in its place.
 pub(crate) const LAUNCHER_STDIN_CLOSED: &str = "FPP_LAUNCHER_STDIN_CLOSED";
 
+/// Tell the process that `command` starts that standard input was `closed`.
+pub(crate) fn name_closed_stdin(command: &mut std::process::Command, closed: bool) {
+    if closed {
+        command.env(LAUNCHER_STDIN_CLOSED, "1");
+    }
+}
+
 /// Whether the tool was started with standard input closed (`fpp-check <&-`),
 /// which the reference reports as `cannot open file stdin`.
 #[cfg(unix)]
@@ -293,6 +300,41 @@ mod tests {
             spec: || Parser::new("fpp-test", "v1").optional_arguments("file ...", "input files"),
             run,
         }
+    }
+
+    #[test]
+    fn only_a_closed_standard_input_is_named_to_the_next_process() {
+        let named = |closed| {
+            let mut command = std::process::Command::new("fpp-test");
+            name_closed_stdin(&mut command, closed);
+            command
+                .get_envs()
+                .map(|(name, value)| (name.to_owned(), value.map(ToOwned::to_owned)))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(named(false), []);
+        assert_eq!(
+            named(true),
+            [(LAUNCHER_STDIN_CLOSED.into(), Some("1".into()))]
+        );
+    }
+
+    /// The errors of an emitter as one text are those it writes one by one.
+    #[test]
+    fn the_rendered_errors_are_the_written_ones() {
+        let dir = scratch("tool_rendered_errors");
+        let model = dir.join("model.fpp");
+        std::fs::write(&model, "constant a = 1\nconstant a = 2\n").expect("write");
+        let matches = matches(&check::TOOL, &[model.to_str().expect("path")]);
+        let mut emitter = ReferenceEmitter::new("fpp-check");
+        let mut context = fpp_core::CompilerContext::new(&mut emitter);
+        let result = fpp_core::run(&mut context, || (check::TOOL.run)(&matches));
+        drop(context);
+        assert!(result.is_err());
+        let mut written = String::new();
+        emitter.write_errors(|error| written.push_str(error));
+        assert!(written.ends_with("constant a = 1\n^\n"), "{written}");
+        assert_eq!(emitter.rendered(), Some(written));
     }
 
     #[test]

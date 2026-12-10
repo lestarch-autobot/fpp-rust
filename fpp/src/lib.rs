@@ -57,9 +57,7 @@ fn main(name: &'static str) -> ! {
         // The new process cannot see that standard input was closed: the
         // runtime of this one has opened the null device in its place
         fpp_core::stack::restart_without_backtrace(|command| {
-            if tool::stdin_was_closed() {
-                command.env(tool::LAUNCHER_STDIN_CLOSED, "1");
-            }
+            tool::name_closed_stdin(command, tool::stdin_was_closed())
         });
         // after the panic hook of `status_of`, which it wraps
         fpp_core::stack::exit_when_out_of_memory();
@@ -139,6 +137,11 @@ mod tests {
             "fpp-check\ninternal error: no scope (a.rs:7)\n\
              This is a bug in fpp-rust. Please report it with the input that caused it.\n"
         );
+    }
+
+    #[test]
+    fn a_name_that_is_no_tool_fails() {
+        assert_eq!(super::run("fpp-no-such-tool", &[]), 1);
     }
 
     #[test]
