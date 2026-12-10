@@ -1767,6 +1767,13 @@ largest depth accepted):
   two lines. The restart happens only where the variable is set
   (any value), costs 0.7 ms (a start of `fpp-syntax` takes 1.2 ms without
   the variable and 1.9 ms with it, medians of 400 runs on Linux x86-64),
+  which is most of the lead over the reference where a build runs one
+  process per file with the variable set: in the Conformance jobs of CI,
+  which set it, `per file` of `scripts/bench-syntax.py` fell from 2.9x to
+  1.2x of the native reference on Linux x86-64 and from 2.7x to 1.2x on
+  aarch64. The script therefore times the tools without the variable (the
+  floors are for that case) and prints the case with it as a fourth
+  workload without a floor,
   and replaces the program in the same process, so the name, the
   arguments, the standard streams, the status and the effect of signals
   are unchanged; where the program cannot be started again, the tool goes

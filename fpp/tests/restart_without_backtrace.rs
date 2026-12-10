@@ -83,6 +83,7 @@ fn the_tool_starts_again_whatever_the_value_of_the_variable() {
     }
 }
 
+#[cfg(all(target_env = "gnu", target_arch = "x86_64"))]
 /// How often the program was started in the process: the dynamic loader of
 /// glibc reports each start on standard error where `LD_DEBUG` asks for it
 fn starts(backtrace: Option<&str>) -> usize {
@@ -104,7 +105,8 @@ fn starts(backtrace: Option<&str>) -> usize {
 }
 
 #[test]
-#[cfg(target_env = "gnu")]
+// The loader of glibc writes these statistics on x86-64 only
+#[cfg(all(target_env = "gnu", target_arch = "x86_64"))]
 fn the_tool_starts_once_without_the_variable_and_twice_with_it() {
     assert_eq!(starts(None), 1);
     assert_eq!(starts(Some("1")), 2);
