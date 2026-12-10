@@ -1150,7 +1150,12 @@ is not a test:
   Tests: `scripts/differential-locale-lookup.py` (part `locales`) compares
   the lookup with the C library (its utility) in a mount namespace on
   seeded directories of locales and names: 4,000 cases of two seeds in CI,
-  no difference (measured on glibc 2.39; 2.35 and 2.44 by hand).
+  no difference (glibc 2.39 on x86-64, and on aarch64 in the job `Build &
+  Test (linux-aarch64)`; by hand in containers of Ubuntu 22.04 with glibc
+  2.35, Rocky Linux 9 with 2.34 and Fedora with 2.44). The 2,887
+  environments of the review of the locale case (`envs1.json`,
+  `envs2.json`, among them 108 names with `/`) were run by hand against
+  the runtime: no difference.
   `scripts/differential-no-locale-utility.py` (part `locales`) compares the
   tools with the reference on a system without the utility, made in a
   mount namespace: 344 cases in 43 environments, no difference, among them
@@ -1236,7 +1241,9 @@ is not a test:
     combining marks, and lower case altogether. They were implemented
     with the first version and are removed, with the dependency
     `unicode-normalization` that only they needed (review of the locale
-    case, finding 4).
+    case, finding 4). The recorded conversions are narrowed with them, to
+    upper case, and in Lithuanian to ASCII: the lines that are gone were
+    of code that no tool can reach.
 - The reference crashes with a JVM stack trace (422 tests, listed in
   `conformance/jvm-stack-traces.txt`, which holds 650 tests of all tools
   and 4 comment lines). By decision of the program the frames

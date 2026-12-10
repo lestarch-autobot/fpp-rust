@@ -18,6 +18,12 @@
 //! - Lower case: the reference converts to lower case only the names of
 //!   system headers, which are fixed and have no `I`.
 //!
+//! So the recorded conversions (`tests/case-probe`) are of upper case
+//! only, and in Lithuanian of ASCII only: the lines of lower case and of
+//! Lithuanian with combining marks that an earlier, wider version of this
+//! module replayed are not recorded any more, as no tool can reach what
+//! they held.
+//!
 //! A text outside ASCII is converted as in the root locale, apart from `i`
 //! ([`str::to_uppercase`]); that agrees with the runtime in the root
 //! locale, Turkish and Azerbaijani on the recorded conversions, and no tool
