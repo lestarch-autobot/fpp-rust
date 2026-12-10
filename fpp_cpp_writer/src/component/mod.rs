@@ -45,6 +45,7 @@ use fpp_analysis::semantics::state_machine::Kind as StateMachineKind;
 use fpp_analysis::semantics::{Command, Direction, PortInstance, PortInstanceType, Symbol};
 use fpp_ast::{AstNode, ComponentKind, DefComponent, ModuleMember, TransUnit};
 use fpp_codegen::{Line, add_blank_prefix, intersperse_blank_lines, line, lines};
+use fpp_core::to_upper_case;
 use utils::*;
 
 /// Writes the files of the base class of a component.
@@ -201,7 +202,7 @@ impl ComponentCppWriter<'_, '_, '_> {
     }
 
     fn exit_constant_name(&self) -> String {
-        format!("{}_COMPONENT_EXIT", self.c.component_name.to_uppercase())
+        format!("{}_COMPONENT_EXIT", to_upper_case(&self.c.component_name))
     }
 
     fn write(&self) -> CppDoc {

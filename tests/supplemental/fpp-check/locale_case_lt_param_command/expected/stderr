@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/model.fpp:18.3
+  sync command PIN_PRM_SET
+  ^
+error: duplicate command name PIN_PRM_SET
+previous occurrence is here:
+[ local path prefix ]/model.fpp:17.3
+  param pin: U32
+  ^

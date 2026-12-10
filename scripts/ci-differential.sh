@@ -121,11 +121,12 @@ xml)
     ;;
 locales)
     # Every tool in locales made here with localedef (ISO-8859-1, EUC-JP,
-    # German in UTF-8) and in C, also with a category or a locale that is
-    # not installed: arguments, file names and output follow the
-    # character set of the locale, as in the Java runtime
-    test -f /usr/share/i18n/charmaps/EUC-JP.gz || test -f /usr/share/i18n/charmaps/EUC-JP ||
-        { sudo apt-get update -q && sudo apt-get install -y -q locales; }
+    # German in UTF-8; Turkish, Azerbaijani and Lithuanian, which have
+    # another upper case) and in C, also with a category or a locale that
+    # is not installed: arguments, file names and output follow the
+    # character set of the locale, and names the case of its language, as
+    # in the Java runtime
+    scripts/ci-locales.sh
     python3 scripts/differential-locales.py --self-test
     python3 scripts/differential-locales.py
     ;;
@@ -201,6 +202,7 @@ supplemental)
     # tools generate: regenerate one test in every <shards>, from <shard>
     shard=$2
     shards=$3
+    scripts/ci-locales.sh
     find tests/supplemental -mindepth 2 -maxdepth 2 -type d | sort |
         sed 's|^tests/supplemental/||' |
         awk -v shard="$shard" -v shards="$shards" 'NR % shards == shard % shards' |

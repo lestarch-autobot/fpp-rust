@@ -1183,6 +1183,40 @@ is not a test:
     of macOS is shipped: the job `Locales (macos)` runs the reference on
     the inputs of these tests there and compares
     (`conformance/platform-differentials.txt`).
+- Upper and lower case in the default locale (all tools;
+  `fpp_core/src/jvm_case.rs`, `fpp/src/native_encoding.rs`). The reference
+  calls `toUpperCase()` without a locale in the names of generated C++
+  (`NUM_PIN_INPUT_PORTS`, `OPCODE_`, `EVENTID_`, `CHANNELID_`, `PARAMID_`,
+  `CMD_`, `INT_IF_`, `_COMPONENT_EXIT`), in the severity of an event in the
+  C++ and in the dictionary (`DIAGNOSTIC`), and in the names of the commands
+  of a parameter (`PIN_PRM_SET`, checked for duplicates), so in Turkish and
+  Azerbaijani a port `pin` has `NUM_PİN_İNPUT_PORTS`. The tools do the
+  same; Lithuanian changes nothing in an identifier, which is ASCII.
+  `capitalize` of Scala, the hexadecimal digits of `BigInt` and the one
+  system header that is sorted by lower case (`atomic`) do not depend on
+  the locale. The language is that of the locale of messages (`LC_ALL`,
+  `LC_MESSAGES`, `LANG`; aliases of `/usr/share/locale/locale.alias`), and
+  the root locale if the C library cannot set a category of the locale
+  (JDK 25.0.4.1 kept the language when only `LC_CTYPE` named a locale
+  that is not installed; the pinned 25.0.5.1 does not).
+  Tests: `locale_case_*` of the supplemental tests, the part `locales` of
+  the Differential check (the locales `tr_TR.UTF-8`, `az_AZ.UTF-8`,
+  `lt_LT.UTF-8`, `tr_TR.ISO-8859-9`, and 40 environments of variables,
+  aliases and missing locales), and the
+  conversions of 3,000 strings recorded from the runtime
+  (`fpp_core/tests/case-probe`). Not reproduced:
+  - macOS, where the runtime takes the language from the settings of the
+    user and not from the environment: the tools have the case of the
+    root locale there, which differs from the runtime only for a user
+    whose language is Turkish, Azerbaijani or Lithuanian (not measured).
+    The expected output of the tests `locale_case_*` is that of Linux, so
+    their file `platforms` names Linux only; the job `Locales (macos)`
+    runs the reference on their inputs there and compares
+    (`conformance/platform-differentials.txt`), also in the locales
+    `tr_TR.UTF-8` and `lt_LT.UTF-8` of macOS;
+  - letters that have a case since Unicode 17 (97 code points), and the
+    lower case of a capital sigma at the end of a word; neither can be in
+    a text that the reference converts.
 - The reference crashes with a JVM stack trace (422 tests, listed in
   `conformance/jvm-stack-traces.txt`, which holds 650 tests of all tools
   and 4 comment lines). By decision of the program the frames

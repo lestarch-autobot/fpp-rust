@@ -58,6 +58,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests" / "supplemental"
 SCRATCH = ROOT / "target" / "supplemental"
 REFERENCE_BIN = ROOT / "target" / "reference" / "bin"
+LOCALES = ROOT / "target" / "locales"
 PINNED_COMMIT_FILE = TESTS / "REFERENCE_COMMIT"
 PATH_PREFIX = "[ local path prefix ]"
 REPOSITORY = "[ repository ]"
@@ -150,6 +151,12 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
         environment["FPP_REF_JAVA_OPTIONS"] = java_options.read_text().strip()
     if (source / "env").exists():
         environment.update(line.split("=", 1) for line in (source / "env").read_text().splitlines())
+    if environment.get("LOCPATH") == "$LOCALES":
+        environment["LOCPATH"] = str(LOCALES)
+        if not make_locale(environment.get("LC_ALL", "")):
+            print(f"error: {test}: localedef cannot make the locale of its `env` file "
+                  "(the package `locales` of Debian and Ubuntu)", file=sys.stderr)
+            return None
     before = stamp_inputs(work)
     try:
         if (source / "closed-stdin").exists():
@@ -357,6 +364,23 @@ def update(selected):
         "# The nasa/fpp commit whose Scala tools generated the expected output\n"
         f"# of these tests (scripts/supplemental.py --update).\n{commit}\n"
     )
+
+
+def make_locale(name):
+    """Make the locale `name` (`tr_TR.UTF-8`) in LOCALES with `localedef` of
+    the GNU C library, if it is not there. Elsewhere (macOS) the tools find
+    the locale of that name that the system has, and nothing is made."""
+    if (LOCALES / name / "LC_CTYPE").is_file() or sys.platform != "linux":
+        return True
+    source, _, charmap = name.partition(".")
+    LOCALES.mkdir(parents=True, exist_ok=True)
+    try:
+        # localedef exits with 1 for warnings and still writes the locale
+        subprocess.run(["localedef", "-f", charmap, "-i", source, str(LOCALES / name)],
+                       stderr=subprocess.DEVNULL, check=False)
+    except OSError:
+        return False
+    return (LOCALES / name / "LC_CTYPE").is_file()
 
 
 def pin_locale():

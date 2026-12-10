@@ -1,7 +1,7 @@
 use crate::Analysis;
 use crate::errors::{SemanticError, SemanticResult};
 use fpp_ast::{FormalParam, InputPortKind, QueueFull, SpecCommand, SpecParam};
-use fpp_core::{Span, Spanned};
+use fpp_core::{Span, Spanned, to_upper_case};
 use num_bigint::BigInt;
 use std::sync::Arc;
 
@@ -55,7 +55,7 @@ impl Command {
         match self {
             Command::NonParam { node, .. } => node.name.data.clone(),
             Command::Param { node, kind } => {
-                let param_name = node.name.data.to_uppercase();
+                let param_name = to_upper_case(&node.name.data);
                 match kind {
                     ParamKind::Save => format!("{}_PRM_SAVE", param_name),
                     ParamKind::Set => format!("{}_PRM_SET", param_name),
