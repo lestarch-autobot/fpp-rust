@@ -162,7 +162,7 @@ fn nested_pairs(levels: usize) -> String {
 }
 
 /// Runs `fpp-to-dict` on `model` under Python, which reports the peak
-/// resident memory of the child in KB: the status, the standard error, the
+/// resident memory of the child in KB (macOS counts it in bytes): the status, the standard error, the
 /// length of the dictionary file, the time and the memory.
 fn run_measured(name: &str, model: &str) -> (Option<i32>, String, Option<u64>, Duration, u64) {
     let dir = std::env::temp_dir().join(format!("fpp-oversized-{}-{name}", std::process::id()));
@@ -179,7 +179,8 @@ fn run_measured(name: &str, model: &str) -> (Option<i32>, String, Option<u64>, D
         .arg(
             "import resource, subprocess, sys\n\
              status = subprocess.run(sys.argv[1:]).returncode\n\
-             print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)\n\
+             peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss\n\
+             print(peak // 1024 if sys.platform == 'darwin' else peak)\n\
              sys.exit(status)",
         )
         .arg(env!("CARGO_BIN_EXE_fpp-to-dict"))
