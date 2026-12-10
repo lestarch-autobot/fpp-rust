@@ -83,7 +83,9 @@ measure() {
             verdict=DIFFERENT
             differences=$((differences + 1))
         fi
-        echo "$1 | env '$environment' | $runtime | fpp-check: scala $scala, rust $rust, $verdict"
+        # shellcheck disable=SC2086
+        utility=$(env -u LANG -u LC_ALL -u LC_CTYPE -u LC_MESSAGES $environment /usr/bin/locale 2>&1 | grep -E 'LC_MESSAGES|LC_CTYPE|locale:' | tr '\n' ' ')
+        echo "$1 | env '$environment' | locale: $utility | $runtime | fpp-check: scala $scala, rust $rust, $verdict"
     done 3< "$out/environments"
 }
 
@@ -104,14 +106,31 @@ defaults write -g AppleLanguages -array tr-TR
 defaults write -g AppleLocale en_US
 measure "AppleLanguages=(tr-TR) AppleLocale=en_US"
 
+# remove KEY: the setting is gone (the utility refuses on some systems)
+remove() {
+    defaults delete -g "$1" 2> /dev/null
+    defaults read -g "$1" > /dev/null 2>&1 || return 0
+    defaults delete NSGlobalDomain "$1" 2> /dev/null
+    defaults read -g "$1" > /dev/null 2>&1 || return 0
+    /usr/libexec/PlistBuddy -c "Delete :$1" "$HOME/Library/Preferences/.GlobalPreferences.plist"
+    killall cfprefsd 2> /dev/null
+    sleep 1
+    ! defaults read -g "$1" > /dev/null 2>&1
+}
 # no languages at all: the region, or nothing
-defaults delete "Apple Global Domain" AppleLanguages
-for region in tr_TR en_US; do
-    defaults write -g AppleLocale "$region"
-    measure "no AppleLanguages, AppleLocale=$region"
-done
-defaults delete "Apple Global Domain" AppleLocale
-measure "no AppleLanguages, no AppleLocale"
+if remove AppleLanguages; then
+    for region in tr_TR en_US; do
+        defaults write -g AppleLocale "$region"
+        measure "no AppleLanguages, AppleLocale=$region"
+    done
+    if remove AppleLocale; then
+        measure "no AppleLanguages, no AppleLocale"
+    else
+        echo "NOT MEASURED: no AppleLanguages, no AppleLocale (the setting cannot be removed)"
+    fi
+else
+    echo "NOT MEASURED: no AppleLanguages (the setting cannot be removed)"
+fi
 # an empty list: the environment decides; which variable, and must the
 # locale be one of the system?
 MORE_ENVIRONMENTS='LC_MESSAGES=tr_TR.UTF-8
@@ -129,6 +148,19 @@ LC_ALL=tr_TR.FOO
 LC_ALL=tr@x
 LC_COLLATE=tr_TR.UTF-8
 LC_TIME=nonesuch LANG=tr_TR.UTF-8
+LC_MESSAGES=tr_TR.UTF-8 LANG=en_US.UTF-8
+LC_MESSAGES=tr_TR.UTF-8 LANG=C
+LC_MESSAGES=tr_TR.UTF-8 LC_CTYPE=en_US.UTF-8
+LC_MESSAGES=tr_TR.UTF-8 LC_CTYPE=tr_TR.UTF-8
+LC_MESSAGES=tr_TR
+LC_MESSAGES=tr_TR.ISO8859-9
+LC_MESSAGES=lt_LT.UTF-8
+LC_MESSAGES=en_US.UTF-8
+LC_MESSAGES=nonesuch LANG=tr_TR.UTF-8
+LC_CTYPE=nonesuch LANG=tr_TR.UTF-8
+LANG=tr_TR.UTF-8 LC_ALL=C
+LANG=az_AZ
+LANG=az_Latn_AZ.UTF-8
 '
 defaults write -g AppleLanguages -array
 measure "AppleLanguages=()"

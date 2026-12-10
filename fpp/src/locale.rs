@@ -233,7 +233,7 @@ impl Locale {
     /// (`AppleLocale`) is (measured with the reference on macOS,
     /// `scripts/macos-languages.sh`). Only where that setting is an empty
     /// list or no list, the language is that of the name of the locale of
-    /// messages. The settings are asked for with the
+    /// messages, if the C library sets the locale of the environment. The settings are asked for with the
     /// utility `defaults` of the system, a process, and only when a tool
     /// first converts a text that these languages convert otherwise; where
     /// it cannot be run, the rules are those of the root locale.
@@ -242,7 +242,12 @@ impl Locale {
             let Some(languages) = (self.languages)() else {
                 return CaseLanguage::Root;
             };
-            let named = || self.name_of("LC_MESSAGES").map(language_of);
+            let set = || self.set().is_some();
+            let named = || {
+                self.name_of("LC_MESSAGES")
+                    .filter(|_| set())
+                    .map(language_of)
+            };
             let language = first_language(&languages).or_else(named);
             return language.map_or(CaseLanguage::Root, |l| CaseLanguage::of_code(&l));
         }
@@ -449,10 +454,24 @@ mod tests {
             || Some("tr-TR\n".to_string()),
         ] {
             assert_eq!(of(languages, &[], true), root);
-            assert_eq!(of(languages, &english, true), root);
-            assert_eq!(of(languages, &turkish_locale, true), turkic);
-            assert_eq!(of(languages, &[("LANG", "az_AZ.UTF-8")], true), turkic);
-            assert_eq!(of(languages, &[("LC_ALL", "C")], true), root);
+            let of = |variables: &[(&str, &str)], utility| {
+                let variables = variables
+                    .iter()
+                    .map(|(n, v)| (n.to_string(), v.to_string()));
+                let locale = Locale {
+                    utility,
+                    languages,
+                    ..Locale::new(variables.collect(), true)
+                };
+                locale.case_language()
+            };
+            assert_eq!(of(&english, sets), root);
+            assert_eq!(of(&turkish_locale, sets), turkic);
+            assert_eq!(of(&[("LANG", "az_AZ.UTF-8")], sets), turkic);
+            assert_eq!(of(&[("LC_ALL", "C")], sets), root);
+            // a locale that the C library does not set
+            assert_eq!(of(&turkish_locale, warns), root);
+            assert_eq!(of(&turkish_locale, missing), root);
         }
         // Linux does not ask
         assert_eq!(of(|| panic!("not macOS"), &english, false), root);
