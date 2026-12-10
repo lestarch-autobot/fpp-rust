@@ -1,0 +1,1881 @@
+{
+  "metadata" : {
+    "deploymentName" : "App.Deployment",
+    "projectVersion" : "",
+    "frameworkVersion" : "v1",
+    "libraryVersions" : [
+    ],
+    "dictionarySpecVersion" : "1.0.0"
+  },
+  "typeDefinitions" : [
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTlmPacketizeIdType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpState",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "UNTRANSMITTED",
+          "value" : 0,
+          "annotation" : "The untransmitted state"
+        },
+        {
+          "name" : "PARTIAL",
+          "value" : 1,
+          "annotation" : "The partially transmitted state\nA data product is in this state from the start of transmission\nuntil transmission is complete."
+        },
+        {
+          "name" : "TRANSMITTED",
+          "value" : 2,
+          "annotation" : "The transmitted state"
+        }
+      ],
+      "default" : "Fw.DpState.UNTRANSMITTED"
+    },
+    {
+      "kind" : "array",
+      "qualifiedName" : "App.Triple",
+      "size" : 3,
+      "elementType" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "default" : [
+        0.5,
+        1.5,
+        2.5
+      ],
+      "format" : "{.1f}"
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "App.Config",
+      "members" : {
+        "gain" : {
+          "type" : {
+            "name" : "F64",
+            "kind" : "float",
+            "size" : 64
+          },
+          "index" : 0
+        },
+        "modes" : {
+          "type" : {
+            "name" : "App.Mode",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 1,
+          "size" : 2
+        },
+        "name" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 8
+          },
+          "index" : 2
+        }
+      },
+      "default" : {
+        "gain" : 0.25,
+        "modes" : [
+          "App.Mode.OFF",
+          "App.Mode.OFF"
+        ],
+        "name" : "cfg"
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "BaseIdType",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeContextStoreType",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time context value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwEventIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "Fw.DpCfg.ProcType",
+      "representationType" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "PROC_TYPE_ZERO",
+          "value" : 1,
+          "annotation" : "Processing type 0"
+        },
+        {
+          "name" : "PROC_TYPE_ONE",
+          "value" : 2,
+          "annotation" : "Processing type 1"
+        },
+        {
+          "name" : "PROC_TYPE_TWO",
+          "value" : 4,
+          "annotation" : "Processing type 2"
+        }
+      ],
+      "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
+      "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwPacketDescriptorType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwTimeBaseStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "annotation" : "The type used to serialize a time base value"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwChanIdType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwOpcodeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "enum",
+      "qualifiedName" : "App.Mode",
+      "representationType" : {
+        "name" : "I32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : true
+      },
+      "enumeratedConstants" : [
+        {
+          "name" : "OFF",
+          "value" : 0
+        },
+        {
+          "name" : "ON",
+          "value" : 1
+        }
+      ],
+      "default" : "App.Mode.OFF"
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeStoreType",
+      "type" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      },
+      "underlyingType" : {
+        "name" : "U16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwDpPriorityType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    },
+    {
+      "kind" : "alias",
+      "qualifiedName" : "FwSizeType",
+      "type" : {
+        "name" : "BaseIdType",
+        "kind" : "qualifiedIdentifier"
+      },
+      "underlyingType" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      }
+    }
+  ],
+  "constants" : [
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_FIXED_LENGTH_STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "Fw.DpCfg.CONTAINER_USER_DATA_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 32,
+      "annotation" : "The container user data size"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_TRUE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 255
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "FW_SERIALIZE_FALSE_VALUE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "STRING_SIZE",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 256
+    }
+  ],
+  "commands" : [
+    {
+      "name" : "App.worker1.BLOCK",
+      "commandKind" : "async",
+      "opcode" : 4112,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        },
+        {
+          "name" : "b",
+          "type" : {
+            "name" : "bool",
+            "kind" : "bool",
+            "size" : 8
+          },
+          "ref" : false
+        }
+      ],
+      "priority" : 3,
+      "queueFullBehavior" : "block",
+      "annotation" : "Blocks when the queue is full"
+    },
+    {
+      "name" : "App.worker1.ASSERT_FULL",
+      "commandKind" : "async",
+      "opcode" : 4113,
+      "formalParams" : [
+        {
+          "name" : "s",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 12
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert",
+      "annotation" : "Asserts when the queue is full"
+    },
+    {
+      "name" : "App.worker1.DROP",
+      "commandKind" : "async",
+      "opcode" : 4114,
+      "formalParams" : [
+      ],
+      "priority" : 65535,
+      "queueFullBehavior" : "drop"
+    },
+    {
+      "name" : "App.worker1.HOOK",
+      "commandKind" : "async",
+      "opcode" : 4115,
+      "formalParams" : [
+        {
+          "name" : "c",
+          "type" : {
+            "name" : "App.Config",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        },
+        {
+          "name" : "t",
+          "type" : {
+            "name" : "App.Triple",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        },
+        {
+          "name" : "m",
+          "type" : {
+            "name" : "App.Mode",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "hook"
+    },
+    {
+      "name" : "App.worker1.PLAIN",
+      "commandKind" : "async",
+      "opcode" : 4116,
+      "formalParams" : [
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "App.worker1.GUARDED",
+      "commandKind" : "guarded",
+      "opcode" : 4160,
+      "formalParams" : [
+        {
+          "name" : "f",
+          "type" : {
+            "name" : "F32",
+            "kind" : "float",
+            "size" : 32
+          },
+          "ref" : false
+        },
+        {
+          "name" : "d",
+          "type" : {
+            "name" : "F64",
+            "kind" : "float",
+            "size" : 64
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.SYNC",
+      "commandKind" : "sync",
+      "opcode" : 4161,
+      "formalParams" : [
+        {
+          "name" : "i",
+          "type" : {
+            "name" : "I64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : true
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_DEFAULT_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4162,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_DEFAULT_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4163,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker1.P_STRUCT_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4192,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "App.Config",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_STRUCT_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4193,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker1.P_ARRAY_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4194,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "App.Triple",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_ARRAY_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4195,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker1.P_ENUM_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4196,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "App.Mode",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_ENUM_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4197,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker1.P_STRING_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4198,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 256
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_STRING_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4199,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker1.P_BOOL_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4200,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "bool",
+            "kind" : "bool",
+            "size" : 8
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_BOOL_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4201,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker1.P_FLOAT_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4202,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "F64",
+            "kind" : "float",
+            "size" : 64
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_FLOAT_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4203,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker1.P_EXTERNAL_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4204,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "I8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : true
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_EXTERNAL_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4205,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker1.P_NONE_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 4206,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "App.Config",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker1.P_NONE_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 4207,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.BLOCK",
+      "commandKind" : "async",
+      "opcode" : 8208,
+      "formalParams" : [
+        {
+          "name" : "a",
+          "type" : {
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
+          },
+          "ref" : false
+        },
+        {
+          "name" : "b",
+          "type" : {
+            "name" : "bool",
+            "kind" : "bool",
+            "size" : 8
+          },
+          "ref" : false
+        }
+      ],
+      "priority" : 3,
+      "queueFullBehavior" : "block",
+      "annotation" : "Blocks when the queue is full"
+    },
+    {
+      "name" : "App.worker2.ASSERT_FULL",
+      "commandKind" : "async",
+      "opcode" : 8209,
+      "formalParams" : [
+        {
+          "name" : "s",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 12
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "assert",
+      "annotation" : "Asserts when the queue is full"
+    },
+    {
+      "name" : "App.worker2.DROP",
+      "commandKind" : "async",
+      "opcode" : 8210,
+      "formalParams" : [
+      ],
+      "priority" : 65535,
+      "queueFullBehavior" : "drop"
+    },
+    {
+      "name" : "App.worker2.HOOK",
+      "commandKind" : "async",
+      "opcode" : 8211,
+      "formalParams" : [
+        {
+          "name" : "c",
+          "type" : {
+            "name" : "App.Config",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        },
+        {
+          "name" : "t",
+          "type" : {
+            "name" : "App.Triple",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        },
+        {
+          "name" : "m",
+          "type" : {
+            "name" : "App.Mode",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "queueFullBehavior" : "hook"
+    },
+    {
+      "name" : "App.worker2.PLAIN",
+      "commandKind" : "async",
+      "opcode" : 8212,
+      "formalParams" : [
+      ],
+      "queueFullBehavior" : "assert"
+    },
+    {
+      "name" : "App.worker2.GUARDED",
+      "commandKind" : "guarded",
+      "opcode" : 8256,
+      "formalParams" : [
+        {
+          "name" : "f",
+          "type" : {
+            "name" : "F32",
+            "kind" : "float",
+            "size" : 32
+          },
+          "ref" : false
+        },
+        {
+          "name" : "d",
+          "type" : {
+            "name" : "F64",
+            "kind" : "float",
+            "size" : 64
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.SYNC",
+      "commandKind" : "sync",
+      "opcode" : 8257,
+      "formalParams" : [
+        {
+          "name" : "i",
+          "type" : {
+            "name" : "I64",
+            "kind" : "integer",
+            "size" : 64,
+            "signed" : true
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_DEFAULT_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8258,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "U32",
+            "kind" : "integer",
+            "size" : 32,
+            "signed" : false
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_DEFAULT_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8259,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.P_STRUCT_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8288,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "App.Config",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_STRUCT_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8289,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.P_ARRAY_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8290,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "App.Triple",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_ARRAY_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8291,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.P_ENUM_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8292,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "App.Mode",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_ENUM_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8293,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.P_STRING_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8294,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 256
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_STRING_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8295,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.P_BOOL_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8296,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "bool",
+            "kind" : "bool",
+            "size" : 8
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_BOOL_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8297,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.P_FLOAT_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8298,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "F64",
+            "kind" : "float",
+            "size" : 64
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_FLOAT_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8299,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.P_EXTERNAL_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8300,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "I8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : true
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_EXTERNAL_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8301,
+      "formalParams" : [
+      ]
+    },
+    {
+      "name" : "App.worker2.P_NONE_PRM_SET",
+      "commandKind" : "set",
+      "opcode" : 8302,
+      "formalParams" : [
+        {
+          "name" : "val",
+          "type" : {
+            "name" : "App.Config",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ]
+    },
+    {
+      "name" : "App.worker2.P_NONE_PRM_SAVE",
+      "commandKind" : "save",
+      "opcode" : 8303,
+      "formalParams" : [
+      ]
+    }
+  ],
+  "parameters" : [
+    {
+      "name" : "App.worker1.P_DEFAULT",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 4096,
+      "default" : 4294967295
+    },
+    {
+      "name" : "App.worker1.P_STRUCT",
+      "type" : {
+        "name" : "App.Config",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4176,
+      "default" : {
+        "gain" : 1.0E-9,
+        "modes" : "App.Mode.ON",
+        "name" : ""
+      }
+    },
+    {
+      "name" : "App.worker1.P_ARRAY",
+      "type" : {
+        "name" : "App.Triple",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4177,
+      "default" : [
+        1.0,
+        2.0,
+        3.0
+      ]
+    },
+    {
+      "name" : "App.worker1.P_ENUM",
+      "type" : {
+        "name" : "App.Mode",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4178,
+      "default" : "App.Mode.ON"
+    },
+    {
+      "name" : "App.worker1.P_STRING",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "id" : 4179,
+      "default" : "a \"quoted\" string"
+    },
+    {
+      "name" : "App.worker1.P_BOOL",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "id" : 4180,
+      "default" : true
+    },
+    {
+      "name" : "App.worker1.P_FLOAT",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "id" : 4181,
+      "default" : -0.0
+    },
+    {
+      "name" : "App.worker1.P_EXTERNAL",
+      "type" : {
+        "name" : "I8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : true
+      },
+      "id" : 4182,
+      "default" : -128
+    },
+    {
+      "name" : "App.worker1.P_NONE",
+      "type" : {
+        "name" : "App.Config",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4183
+    },
+    {
+      "name" : "App.worker2.P_DEFAULT",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 8192,
+      "default" : 4294967295
+    },
+    {
+      "name" : "App.worker2.P_STRUCT",
+      "type" : {
+        "name" : "App.Config",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8272,
+      "default" : {
+        "gain" : 1.0E-9,
+        "modes" : "App.Mode.ON",
+        "name" : ""
+      }
+    },
+    {
+      "name" : "App.worker2.P_ARRAY",
+      "type" : {
+        "name" : "App.Triple",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8273,
+      "default" : [
+        1.0,
+        2.0,
+        3.0
+      ]
+    },
+    {
+      "name" : "App.worker2.P_ENUM",
+      "type" : {
+        "name" : "App.Mode",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8274,
+      "default" : "App.Mode.ON"
+    },
+    {
+      "name" : "App.worker2.P_STRING",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 256
+      },
+      "id" : 8275,
+      "default" : "a \"quoted\" string"
+    },
+    {
+      "name" : "App.worker2.P_BOOL",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "id" : 8276,
+      "default" : true
+    },
+    {
+      "name" : "App.worker2.P_FLOAT",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "id" : 8277,
+      "default" : -0.0
+    },
+    {
+      "name" : "App.worker2.P_EXTERNAL",
+      "type" : {
+        "name" : "I8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : true
+      },
+      "id" : 8278,
+      "default" : -128
+    },
+    {
+      "name" : "App.worker2.P_NONE",
+      "type" : {
+        "name" : "App.Config",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8279
+    }
+  ],
+  "events" : [
+    {
+      "name" : "App.worker1.E_FATAL",
+      "severity" : "FATAL",
+      "formalParams" : [
+      ],
+      "id" : 4096,
+      "format" : "fatal"
+    },
+    {
+      "name" : "App.worker1.E_COMMAND",
+      "severity" : "COMMAND",
+      "formalParams" : [
+        {
+          "name" : "op",
+          "type" : {
+            "name" : "FwOpcodeType",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 4097,
+      "format" : "command {x}"
+    },
+    {
+      "name" : "App.worker1.E_DIAGNOSTIC",
+      "severity" : "DİAGNOSTİC",
+      "formalParams" : [
+        {
+          "name" : "s",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 256
+          },
+          "ref" : false
+        },
+        {
+          "name" : "t",
+          "type" : {
+            "name" : "App.Triple",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 4128,
+      "format" : "{} {}"
+    },
+    {
+      "name" : "App.worker1.E_WARNING_HI",
+      "severity" : "WARNING_HI",
+      "formalParams" : [
+        {
+          "name" : "c",
+          "type" : {
+            "name" : "App.Config",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 4129,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 1,
+        "every" : null
+      }
+    },
+    {
+      "name" : "App.worker1.E_WARNING_LO",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "m",
+          "type" : {
+            "name" : "App.Mode",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 4130,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 65535,
+        "every" : {
+          "seconds" : 1,
+          "useconds" : 500000
+        }
+      }
+    },
+    {
+      "name" : "App.worker1.E_ACTIVITY_LO",
+      "severity" : "ACTIVITY_LO",
+      "formalParams" : [
+        {
+          "name" : "f",
+          "type" : {
+            "name" : "F32",
+            "kind" : "float",
+            "size" : 32
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 4131,
+      "format" : "{.3e} percent: {{ }}",
+      "throttle" : {
+        "count" : 5,
+        "every" : {
+          "seconds" : 0,
+          "useconds" : 10
+        }
+      }
+    },
+    {
+      "name" : "App.worker1.E_ACTIVITY_HI",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+      ],
+      "id" : 4132,
+      "format" : "plain"
+    },
+    {
+      "name" : "App.worker2.E_FATAL",
+      "severity" : "FATAL",
+      "formalParams" : [
+      ],
+      "id" : 8192,
+      "format" : "fatal"
+    },
+    {
+      "name" : "App.worker2.E_COMMAND",
+      "severity" : "COMMAND",
+      "formalParams" : [
+        {
+          "name" : "op",
+          "type" : {
+            "name" : "FwOpcodeType",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 8193,
+      "format" : "command {x}"
+    },
+    {
+      "name" : "App.worker2.E_DIAGNOSTIC",
+      "severity" : "DİAGNOSTİC",
+      "formalParams" : [
+        {
+          "name" : "s",
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 256
+          },
+          "ref" : false
+        },
+        {
+          "name" : "t",
+          "type" : {
+            "name" : "App.Triple",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 8224,
+      "format" : "{} {}"
+    },
+    {
+      "name" : "App.worker2.E_WARNING_HI",
+      "severity" : "WARNING_HI",
+      "formalParams" : [
+        {
+          "name" : "c",
+          "type" : {
+            "name" : "App.Config",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 8225,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 1,
+        "every" : null
+      }
+    },
+    {
+      "name" : "App.worker2.E_WARNING_LO",
+      "severity" : "WARNING_LO",
+      "formalParams" : [
+        {
+          "name" : "m",
+          "type" : {
+            "name" : "App.Mode",
+            "kind" : "qualifiedIdentifier"
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 8226,
+      "format" : "{}",
+      "throttle" : {
+        "count" : 65535,
+        "every" : {
+          "seconds" : 1,
+          "useconds" : 500000
+        }
+      }
+    },
+    {
+      "name" : "App.worker2.E_ACTIVITY_LO",
+      "severity" : "ACTIVITY_LO",
+      "formalParams" : [
+        {
+          "name" : "f",
+          "type" : {
+            "name" : "F32",
+            "kind" : "float",
+            "size" : 32
+          },
+          "ref" : false
+        }
+      ],
+      "id" : 8227,
+      "format" : "{.3e} percent: {{ }}",
+      "throttle" : {
+        "count" : 5,
+        "every" : {
+          "seconds" : 0,
+          "useconds" : 10
+        }
+      }
+    },
+    {
+      "name" : "App.worker2.E_ACTIVITY_HI",
+      "severity" : "ACTIVITY_HI",
+      "formalParams" : [
+      ],
+      "id" : 8228,
+      "format" : "plain"
+    }
+  ],
+  "telemetryChannels" : [
+    {
+      "name" : "App.worker1.T_ALWAYS",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 4144,
+      "telemetryUpdate" : "always",
+      "format" : "{d} units"
+    },
+    {
+      "name" : "App.worker1.T_ON_CHANGE",
+      "type" : {
+        "name" : "App.Config",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4145,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "App.worker1.T_PARTIAL_LIMITS",
+      "type" : {
+        "name" : "I16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : true
+      },
+      "id" : 4146,
+      "telemetryUpdate" : "always",
+      "limits" : {
+        "high" : {
+          "orange" : 20
+        },
+        "low" : {
+          "red" : -10
+        }
+      }
+    },
+    {
+      "name" : "App.worker1.T_INT_LIMITS",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 4147,
+      "telemetryUpdate" : "always",
+      "limits" : {
+        "high" : {
+          "yellow" : 1,
+          "orange" : 2,
+          "red" : 3
+        },
+        "low" : {
+          "yellow" : 0
+        }
+      }
+    },
+    {
+      "name" : "App.worker1.T_FLOAT_LIMITS",
+      "type" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "id" : 4148,
+      "telemetryUpdate" : "always",
+      "format" : "{.4g}",
+      "limits" : {
+        "low" : {
+          "orange" : -0.001,
+          "yellow" : 1
+        }
+      }
+    },
+    {
+      "name" : "App.worker1.T_STRING",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      },
+      "id" : 4149,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "App.worker1.T_ARRAY",
+      "type" : {
+        "name" : "App.Triple",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 4150,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "App.worker1.T_BOOL",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "id" : 4151,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "App.worker2.T_ALWAYS",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "id" : 8240,
+      "telemetryUpdate" : "always",
+      "format" : "{d} units"
+    },
+    {
+      "name" : "App.worker2.T_ON_CHANGE",
+      "type" : {
+        "name" : "App.Config",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8241,
+      "telemetryUpdate" : "on change"
+    },
+    {
+      "name" : "App.worker2.T_PARTIAL_LIMITS",
+      "type" : {
+        "name" : "I16",
+        "kind" : "integer",
+        "size" : 16,
+        "signed" : true
+      },
+      "id" : 8242,
+      "telemetryUpdate" : "always",
+      "limits" : {
+        "high" : {
+          "orange" : 20
+        },
+        "low" : {
+          "red" : -10
+        }
+      }
+    },
+    {
+      "name" : "App.worker2.T_INT_LIMITS",
+      "type" : {
+        "name" : "U32",
+        "kind" : "integer",
+        "size" : 32,
+        "signed" : false
+      },
+      "id" : 8243,
+      "telemetryUpdate" : "always",
+      "limits" : {
+        "high" : {
+          "yellow" : 1,
+          "orange" : 2,
+          "red" : 3
+        },
+        "low" : {
+          "yellow" : 0
+        }
+      }
+    },
+    {
+      "name" : "App.worker2.T_FLOAT_LIMITS",
+      "type" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "id" : 8244,
+      "telemetryUpdate" : "always",
+      "format" : "{.4g}",
+      "limits" : {
+        "low" : {
+          "orange" : -0.001,
+          "yellow" : 1
+        }
+      }
+    },
+    {
+      "name" : "App.worker2.T_STRING",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 3
+      },
+      "id" : 8245,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "App.worker2.T_ARRAY",
+      "type" : {
+        "name" : "App.Triple",
+        "kind" : "qualifiedIdentifier"
+      },
+      "id" : 8246,
+      "telemetryUpdate" : "always"
+    },
+    {
+      "name" : "App.worker2.T_BOOL",
+      "type" : {
+        "name" : "bool",
+        "kind" : "bool",
+        "size" : 8
+      },
+      "id" : 8247,
+      "telemetryUpdate" : "always"
+    }
+  ],
+  "records" : [
+    {
+      "name" : "App.worker1.R_SCALAR",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "array" : false,
+      "id" : 4208
+    },
+    {
+      "name" : "App.worker1.R_STRUCT_ARRAY",
+      "type" : {
+        "name" : "App.Config",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 4209
+    },
+    {
+      "name" : "App.worker1.R_STRING",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 5
+      },
+      "array" : false,
+      "id" : 4210
+    },
+    {
+      "name" : "App.worker2.R_SCALAR",
+      "type" : {
+        "name" : "U8",
+        "kind" : "integer",
+        "size" : 8,
+        "signed" : false
+      },
+      "array" : false,
+      "id" : 8304
+    },
+    {
+      "name" : "App.worker2.R_STRUCT_ARRAY",
+      "type" : {
+        "name" : "App.Config",
+        "kind" : "qualifiedIdentifier"
+      },
+      "array" : true,
+      "id" : 8305
+    },
+    {
+      "name" : "App.worker2.R_STRING",
+      "type" : {
+        "name" : "string",
+        "kind" : "string",
+        "size" : 5
+      },
+      "array" : false,
+      "id" : 8306
+    }
+  ],
+  "containers" : [
+    {
+      "name" : "App.worker1.C_PLAIN",
+      "id" : 4096
+    },
+    {
+      "name" : "App.worker1.C_PRIORITY",
+      "id" : 4224,
+      "defaultPriority" : 4294967295
+    },
+    {
+      "name" : "App.worker2.C_PLAIN",
+      "id" : 8192
+    },
+    {
+      "name" : "App.worker2.C_PRIORITY",
+      "id" : 8320,
+      "defaultPriority" : 4294967295
+    }
+  ],
+  "telemetryPacketSets" : [
+    {
+      "name" : "Alternate",
+      "members" : [
+        {
+          "name" : "Only",
+          "id" : 0,
+          "group" : 1,
+          "members" : [
+            "App.worker1.T_BOOL"
+          ]
+        }
+      ],
+      "omitted" : [
+        "App.worker1.T_ALWAYS",
+        "App.worker1.T_ARRAY",
+        "App.worker1.T_FLOAT_LIMITS",
+        "App.worker1.T_INT_LIMITS",
+        "App.worker1.T_ON_CHANGE",
+        "App.worker1.T_PARTIAL_LIMITS",
+        "App.worker1.T_STRING",
+        "App.worker2.T_ALWAYS",
+        "App.worker2.T_ARRAY",
+        "App.worker2.T_BOOL",
+        "App.worker2.T_FLOAT_LIMITS",
+        "App.worker2.T_INT_LIMITS",
+        "App.worker2.T_ON_CHANGE",
+        "App.worker2.T_PARTIAL_LIMITS",
+        "App.worker2.T_STRING"
+      ]
+    },
+    {
+      "name" : "Main",
+      "members" : [
+        {
+          "name" : "Second",
+          "id" : 7,
+          "group" : 2,
+          "members" : [
+            "App.worker2.T_ALWAYS",
+            "App.worker1.T_ALWAYS"
+          ],
+          "annotation" : "First packet"
+        },
+        {
+          "name" : "First",
+          "id" : 3,
+          "group" : 255,
+          "members" : [
+            "App.worker1.T_STRING"
+          ]
+        }
+      ],
+      "omitted" : [
+        "App.worker1.T_ARRAY",
+        "App.worker1.T_BOOL",
+        "App.worker1.T_FLOAT_LIMITS",
+        "App.worker1.T_INT_LIMITS",
+        "App.worker1.T_ON_CHANGE",
+        "App.worker1.T_PARTIAL_LIMITS",
+        "App.worker2.T_ARRAY",
+        "App.worker2.T_BOOL",
+        "App.worker2.T_FLOAT_LIMITS",
+        "App.worker2.T_INT_LIMITS",
+        "App.worker2.T_ON_CHANGE",
+        "App.worker2.T_PARTIAL_LIMITS",
+        "App.worker2.T_STRING"
+      ],
+      "annotation" : "The packet set"
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 //! message to the queue of a component (`ComponentCppWriterUtils.scala`).
 
 use super::*;
+use fpp_core::to_upper_case;
 use num_bigint::BigInt;
 
 impl<'s, 'a> ComponentCppWriterUtils<'s, 'a> {
@@ -110,7 +111,7 @@ pub fn write_severity(event: &Event) -> String {
         EventSeverity::ActivityLow => "ACTIVITY_LO".to_string(),
         EventSeverity::WarningHigh => "WARNING_HI".to_string(),
         EventSeverity::WarningLow => "WARNING_LO".to_string(),
-        ref severity => severity.to_string().to_uppercase().replace(' ', "_"),
+        ref severity => to_upper_case(&severity.to_string()).replace(' ', "_"),
     }
 }
 

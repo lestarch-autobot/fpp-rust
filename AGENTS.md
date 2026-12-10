@@ -145,6 +145,8 @@ tests/supplemental/<tool>/<test>/
   env         environment variables to set, `NAME=value` per line (optional);
               the tools run in a locale of UTF-8 unless it sets another
               (`LC_ALL=C`: the Java runtime then writes `?` for non-ASCII)
+              `LOCPATH=$LOCALES` with `LC_ALL=tr_TR.UTF-8` makes that
+              locale with `localedef` (few systems have it installed)
   dirs        empty directories to make before the tool runs, one per line
               (optional; git does not track them)
   platforms     the platforms on which `expected/` holds, one per line (`linux`,

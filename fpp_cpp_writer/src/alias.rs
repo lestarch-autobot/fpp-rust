@@ -78,7 +78,7 @@ impl<'a> AliasCppWriter<'a> {
         let include_guard = self.s.include_guard_with_extension(
             &self.symbol,
             &self.file_name,
-            &extension.to_uppercase(),
+            &extension.to_ascii_uppercase(),
         );
         cpp_writer::create_cpp_doc_with_extensions(
             &format!("{} alias", self.name),

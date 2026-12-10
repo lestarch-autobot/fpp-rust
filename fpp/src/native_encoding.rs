@@ -40,6 +40,10 @@
 //! names that differ from those of the GNU C library are not recorded, and
 //! the tools write UTF-8 in such a locale.
 //!
+//! The locale also has a language, by whose rules the runtime converts
+//! text to upper and lower case where the reference names no locale
+//! (`fpp_core::to_upper_case`): [`case_language`].
+//!
 //! Provenance: written from the documented behaviour of the Java runtime
 //! (the system properties above, `java.lang.String`, `java.nio.file.Path`)
 //! and from what a running JVM does in locales made with `localedef`.
@@ -132,18 +136,23 @@ const LOCALE_UTILITY: &str = "/usr/bin/locale";
 /// finds. So when it warns and `LOCPATH` is set, and when it cannot be
 /// run, the directories of locales are read as the C library reads them.
 fn character_map(locale: &OsStr) -> String {
-    let answer = std::process::Command::new(LOCALE_UTILITY)
+    let has_locale_path = std::env::var_os("LOCPATH").is_some();
+    character_map_of(locale, ask_utility(), has_locale_path, || {
+        codeset_in_locale_path(locale)
+    })
+}
+
+/// What the utility `locale` says of the locale of the environment, if it
+/// can be run.
+fn ask_utility() -> Option<Answer> {
+    let output = std::process::Command::new(LOCALE_UTILITY)
         .arg("charmap")
         .output()
-        .ok()
-        .map(|output| Answer {
-            charmap: String::from_utf8_lossy(&output.stdout).trim().to_string(),
-            // "locale: Cannot set LC_CTYPE to default locale: ..."
-            warns: String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_"),
-        });
-    let has_locale_path = std::env::var_os("LOCPATH").is_some();
-    character_map_of(locale, answer, has_locale_path, || {
-        codeset_in_locale_path(locale)
+        .ok()?;
+    Some(Answer {
+        charmap: String::from_utf8_lossy(&output.stdout).trim().to_string(),
+        // "locale: Cannot set LC_CTYPE to default locale: ..."
+        warns: String::from_utf8_lossy(&output.stderr).contains("Cannot set LC_"),
     })
 }
 
@@ -254,20 +263,35 @@ fn codeset_in_directories(
     locale: &OsStr,
     variable: impl Fn(&str) -> Option<OsString>,
 ) -> Option<String> {
-    let variable = |name: &str| variable(name).filter(|value| !value.is_empty());
-    let is_c = |name: &OsStr| name == "C" || name == "POSIX";
     // the runtime sets every category: one that is missing fails
-    let complete = CATEGORIES.iter().all(|category| {
-        let name = variable("LC_ALL")
-            .or_else(|| variable(category))
-            .or_else(|| variable("LANG"));
-        name.is_none_or(|name| is_c(&name) || category_file(directories, &name, category).is_some())
-    });
-    if !complete {
+    if !has_every_category(directories, variable, "") {
         return None;
     }
     let ctype = std::fs::read(category_file(directories, locale, "LC_CTYPE")?).ok()?;
     codeset_of_ctype(&ctype)
+}
+
+/// Whether every category of the locale of the environment is `C` or is in
+/// one of `directories`. `variable` gives the value of an environment
+/// variable, `aliases` is the text of [`LOCALE_ALIASES`].
+fn has_every_category(
+    directories: &[PathBuf],
+    variable: impl Fn(&str) -> Option<OsString>,
+    aliases: &str,
+) -> bool {
+    let variable = |name: &str| variable(name).filter(|value| !value.is_empty());
+    let is_installed = |name: &OsStr, category: &str| {
+        let name = name
+            .to_str()
+            .map_or(name, |name| OsStr::new(without_alias(name, aliases)));
+        name == "C" || name == "POSIX" || category_file(directories, name, category).is_some()
+    };
+    CATEGORIES.iter().all(|category| {
+        let name = variable("LC_ALL")
+            .or_else(|| variable(category))
+            .or_else(|| variable("LANG"));
+        name.is_none_or(|name| is_installed(&name, category))
+    })
 }
 
 /// The files of a locale of the GNU C library (`LC_MESSAGES` is a directory).
@@ -410,9 +434,86 @@ fn encode_ascii(text: &str) -> Vec<u8> {
     text.chars().map(ascii).collect()
 }
 
+/// The aliases of locales of the GNU C library (`turkish` is
+/// `tr_TR.ISO-8859-9`).
+const LOCALE_ALIASES: &str = "/usr/share/locale/locale.alias";
+
+/// The name of the locale that `name` is an alias of in the file `aliases`
+/// (`tr_TR.ISO-8859-9` of `turkish`), or `name`.
+fn without_alias<'a>(name: &'a str, aliases: &'a str) -> &'a str {
+    aliases
+        .lines()
+        .filter_map(|line| line.split_once(char::is_whitespace))
+        .find(|(alias, _)| *alias == name)
+        .map_or(name, |(_, locale)| locale.trim())
+}
+
+/// The language of the locale `name` (`tr` of `tr_TR.UTF-8` and of `TR`),
+/// as the Java runtime reads it from the name that the C library gives the
+/// locale.
+fn language_of_locale(name: &str) -> String {
+    let end = name.find(['_', '.', '@']).unwrap_or(name.len());
+    name[..end].to_ascii_lowercase()
+}
+
+/// Whether the C library can set the locale of the environment. The Java
+/// runtime sets every category at once (`setlocale(LC_ALL, "")`) and is in
+/// the locale `C` if one of them fails, a category that no conversion looks
+/// at (`LC_TIME`) included. The utility `locale` says so; where it does not
+/// decide (see [`character_map`]), the directories of locales do.
+fn locale_is_installed(aliases: &str) -> bool {
+    let in_directories = || {
+        let path = std::env::var_os("LOCPATH").unwrap_or_default();
+        has_every_category(
+            &locale_directories(&path),
+            |name| std::env::var_os(name),
+            aliases,
+        )
+    };
+    match ask_utility() {
+        Some(Answer { warns: false, .. }) => true,
+        Some(_) if std::env::var_os("LOCPATH").is_none() => false,
+        _ => in_directories(),
+    }
+}
+
+/// The rules of upper and lower case of the default locale of the Java
+/// runtime (`user.language`): on Linux the language of the locale of
+/// messages, if the C library can set the locale of the environment.
+///
+/// On macOS the runtime takes the language from the settings of the user
+/// and not from the environment; they are not read, and the rules are
+/// those of the root locale, which is what the runtime has wherever the
+/// language of the user is not Turkish, Azerbaijani or Lithuanian
+/// (`scripts/differential-locales.py --system` compares the tools there
+/// with `LC_ALL` and `LANG` naming a Turkish and a Lithuanian locale).
+fn case_language() -> fpp_core::CaseLanguage {
+    use fpp_core::CaseLanguage;
+    if !cfg!(unix) || cfg!(target_os = "macos") {
+        return CaseLanguage::Root;
+    }
+    let variable = |name| std::env::var_os(name).filter(|value| !value.is_empty());
+    // the first that is set names the locale of messages
+    let Some(name) = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .find_map(variable)
+    else {
+        return CaseLanguage::Root;
+    };
+    let aliases = std::fs::read_to_string(LOCALE_ALIASES).unwrap_or_default();
+    let language = language_of_locale(without_alias(&name.to_string_lossy(), &aliases));
+    match CaseLanguage::of_code(&language) {
+        CaseLanguage::Root => CaseLanguage::Root,
+        language if locale_is_installed(&aliases) => language,
+        _ => CaseLanguage::Root,
+    }
+}
+
 /// Make the parts of the tools that open files encode and decode their
-/// names as the Java runtime does in the locale.
+/// names as the Java runtime does in the locale, and those that convert
+/// case convert as it does in the language of the locale.
 pub fn install() {
+    fpp_core::set_case_language(case_language);
     fpp_core::set_native_paths(fpp_core::NativePaths {
         encode: encode_file_name,
         encode_lossy: encode_file_name_lossy,
@@ -599,6 +700,21 @@ mod tests {
         assert_eq!(codeset(&all), None);
         assert!(category_file(&directories, OsStr::new("xx_YY"), "LC_CTYPE").is_none());
         std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn the_language_of_a_locale_is_the_start_of_its_name() {
+        let aliases = "# comment\nturkish         tr_TR.ISO-8859-9\n";
+        assert_eq!(
+            language_of_locale(without_alias("tr_TR.UTF-8", aliases)),
+            "tr"
+        );
+        assert_eq!(language_of_locale(without_alias("TR_tr", aliases)), "tr");
+        assert_eq!(language_of_locale(without_alias("az", aliases)), "az");
+        assert_eq!(language_of_locale(without_alias("lt@x", aliases)), "lt");
+        assert_eq!(language_of_locale(without_alias("turkish", aliases)), "tr");
+        assert_eq!(language_of_locale(without_alias("tr-TR", aliases)), "tr-tr");
+        assert_eq!(language_of_locale(without_alias("_tr", aliases)), "");
     }
 
     #[test]

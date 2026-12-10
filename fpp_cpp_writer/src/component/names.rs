@@ -4,6 +4,7 @@
 use super::message_type::MessageType;
 use super::utils::{capitalize, get_cmd_param_kind_string, port_direction_string};
 use fpp_analysis::semantics::{Command, ParamKind, PortInstance, PortInstanceType};
+use fpp_core::to_upper_case;
 
 fn get_port_type_base_name(p: &PortInstance) -> String {
     match p.get_type() {
@@ -15,31 +16,30 @@ fn get_port_type_base_name(p: &PortInstance) -> String {
 
 /// The name of the message type constant of a general port.
 pub fn port_cpp_constant_name(p: &PortInstance) -> String {
-    format!(
+    to_upper_case(&format!(
         "{}_{}",
         p.get_unqualified_name(),
         get_port_type_base_name(p)
-    )
-    .to_uppercase()
+    ))
 }
 
 /// The name of the constant for the number of ports of an instance.
 pub fn num_ports_constant_name(p: &PortInstance) -> String {
     format!(
         "NUM_{}_{}_PORTS",
-        p.get_unqualified_name().to_uppercase(),
-        port_direction_string(p).to_uppercase()
+        to_upper_case(p.get_unqualified_name()),
+        to_upper_case(port_direction_string(p))
     )
 }
 
 /// The name of the message type constant of an internal port.
 pub fn internal_port_cpp_constant_name(p: &PortInstance) -> String {
-    format!("INT_IF_{}", p.get_unqualified_name().to_uppercase())
+    format!("INT_IF_{}", to_upper_case(p.get_unqualified_name()))
 }
 
 /// The name of the message type constant of a command.
 pub fn command_cpp_constant_name(cmd: &Command) -> String {
-    format!("CMD_{}", cmd.get_name().to_uppercase())
+    format!("CMD_{}", to_upper_case(&cmd.get_name()))
 }
 
 /// The name of the function that gets the number of ports of an instance.
@@ -127,7 +127,7 @@ pub fn command_handler_base_name(name: &str) -> String {
 /// The name of the opcode constant of a command.
 pub fn command_constant_name(cmd: &Command) -> String {
     match cmd {
-        Command::NonParam { .. } => format!("OPCODE_{}", cmd.get_name().to_uppercase()),
+        Command::NonParam { .. } => format!("OPCODE_{}", to_upper_case(&cmd.get_name())),
         Command::Param { node, kind } => param_command_constant_name(&node.name.data, kind),
     }
 }
@@ -136,8 +136,8 @@ pub fn command_constant_name(cmd: &Command) -> String {
 pub fn param_command_constant_name(name: &str, kind: &ParamKind) -> String {
     format!(
         "OPCODE_{}_{}",
-        name.to_uppercase(),
-        get_cmd_param_kind_string(kind).to_uppercase()
+        to_upper_case(name),
+        to_upper_case(get_cmd_param_kind_string(kind))
     )
 }
 
@@ -153,7 +153,7 @@ pub fn event_throttle_time_name(name: &str) -> String {
 
 /// The name of the identifier constant of an event.
 pub fn event_id_constant_name(name: &str) -> String {
-    format!("EVENTID_{}", name.to_uppercase())
+    format!("EVENTID_{}", to_upper_case(name))
 }
 
 /// The name of the first-update flag of a channel.
@@ -168,7 +168,7 @@ pub fn channel_storage_name(name: &str) -> String {
 
 /// The name of the identifier constant of a channel.
 pub fn channel_id_constant_name(name: &str) -> String {
-    format!("CHANNELID_{}", name.to_uppercase())
+    format!("CHANNELID_{}", to_upper_case(name))
 }
 
 /// The name of the set or save handler of a parameter.
@@ -186,7 +186,7 @@ pub fn param_validity_flag_name(name: &str) -> String {
 
 /// The name of the identifier constant of a parameter.
 pub fn param_id_constant_name(name: &str) -> String {
-    format!("PARAMID_{}", name.to_uppercase())
+    format!("PARAMID_{}", to_upper_case(name))
 }
 
 #[cfg(test)]

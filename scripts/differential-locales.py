@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
 """The tools against the reference in locales whose character set is not
-UTF-8: the Java runtime of the reference decodes the arguments of the
-process, encodes and decodes file names, and encodes the standard streams in
-the character set of the locale (fpp/src/native_encoding.rs).
+UTF-8 or whose language has another upper case: the Java runtime of the
+reference decodes the arguments of the process, encodes and decodes file
+names, and encodes the standard streams in the character set of the locale
+(fpp/src/native_encoding.rs), and converts case by the rules of its
+language (fpp_core/src/jvm_case.rs).
 
 usage: scripts/differential-locales.py [--self-test | --system]
 
 The locales are made here with `localedef` of the C library (into
 target/locales, used through LOCPATH): ISO-8859-1, EUC-JP, German in UTF-8,
-and `C`, which every system has. Each case of scripts/locale-cases runs in
+Turkish, Azerbaijani and Lithuanian (the languages of other case), and `C`,
+which every system has. Each case of scripts/locale-cases runs in
 every environment of ENVIRONMENTS, in a directory that also has files whose
 names are not ASCII, in UTF-8 and in ISO-8859-1. The exit status, the
 standard output, the standard error (of a JVM stack trace, the first line)
-and the files written must be identical.
+and the files written must be identical. One case, whose output has names
+in upper case, also runs in the environments of CASE_ENVIRONMENTS: the
+variables, aliases and missing locales that decide which language the
+runtime takes.
 
 One deviation is declared (STATUS.md, "Messages of the XML parser"): the
 Java runtime has the messages of its XML parser in ten languages, we have
@@ -21,7 +27,8 @@ and in nothing else; if it agrees or differs in more, the run fails.
 
 `--self-test` shows that the comparison fails where it should: our tool in a
 UTF-8 locale against the reference in ISO-8859-1 (what a tool that ignores
-the locale does) must be reported as different.
+the locale does) must be reported as different, and so must our tool in
+German against the reference in Turkish (a tool that ignores the language).
 
 `--system` is the reduced form for a system without `localedef` of the GNU
 C library (macOS): the same cases in the environments of SYSTEM, whose
@@ -57,7 +64,10 @@ WORK = ROOT / "target" / "differential-locales"
 
 # name of the locale, character map, source of the locale
 MADE = [("en_US.ISO-8859-1", "ISO-8859-1", "en_US"), ("en_US.eucJP", "EUC-JP", "en_US"),
-        ("de_DE.UTF-8", "UTF-8", "de_DE")]
+        ("de_DE.UTF-8", "UTF-8", "de_DE"),
+        # the languages whose upper and lower case differ
+        ("tr_TR.UTF-8", "UTF-8", "tr_TR"), ("az_AZ.UTF-8", "UTF-8", "az_AZ"),
+        ("lt_LT.UTF-8", "UTF-8", "lt_LT"), ("tr_TR.ISO-8859-9", "ISO-8859-9", "tr_TR")]
 
 # a directory to put first on PATH, with a program `locale` that is not the
 # one of the C library: the tools must not ask it
@@ -74,7 +84,57 @@ ENVIRONMENTS = [
     ("one-category-missing", {"LANG": "en_US.ISO-8859-1", "LC_TIME": "xx_YY"}),
     ("not-installed", {"LC_ALL": "xx_YY.UTF-8"}),
     ("other-locale-on-path", {"LC_ALL": "en_US.ISO-8859-1", "PATH": "fake"}),
+    ("tr_TR.UTF-8", {"LC_ALL": "tr_TR.UTF-8"}),
+    ("az_AZ.UTF-8", {"LC_ALL": "az_AZ.UTF-8"}),
+    ("lt_LT.UTF-8", {"LC_ALL": "lt_LT.UTF-8"}),
+    ("tr_TR.ISO-8859-9", {"LC_ALL": "tr_TR.ISO-8859-9"}),
 ]
+
+# How the Java runtime finds the language of its default locale: the
+# variables that name the locale of messages, aliases of the C library,
+# locales that the C library does not have.
+CASE_ENVIRONMENTS = [
+    {"LANG": "tr_TR.UTF-8"},
+    {"LC_MESSAGES": "tr_TR.UTF-8"},
+    {"LC_CTYPE": "tr_TR.UTF-8"},
+    {"LC_COLLATE": "tr_TR.UTF-8"},
+    {"LANG": "tr_TR.UTF-8", "LC_MESSAGES": "de_DE.UTF-8"},
+    {"LANG": "tr_TR.UTF-8", "LC_CTYPE": "de_DE.UTF-8"},
+    {"LANG": "de_DE.UTF-8", "LC_MESSAGES": "tr_TR.UTF-8"},
+    {"LANG": "de_DE.UTF-8", "LC_CTYPE": "tr_TR.UTF-8"},
+    {"LANG": "de_DE.UTF-8", "LC_ALL": "az_AZ.UTF-8"},
+    {"LANG": "az_AZ.UTF-8", "LC_ALL": "de_DE.UTF-8"},
+    {"LANG": "tr_TR.UTF-8", "LC_ALL": ""},
+    {"LANG": "tr_TR.UTF-8", "LC_MESSAGES": ""},
+    {"LANG": "tr_TR.UTF-8", "LC_ALL": "C"},
+    {"LANG": "tr_TR.UTF-8", "LC_MESSAGES": "C"},
+    {"LANG": "tr_TR.UTF-8", "LC_MESSAGES": "POSIX"},
+    {"LANG": "tr_TR.UTF-8", "LC_CTYPE": "C"},
+    {"LANG": "C", "LC_MESSAGES": "tr_TR.UTF-8"},
+    {"LANG": "tr_TR.UTF-8", "LC_MESSAGES": "none_NONE.UTF-8"},
+    {"LANG": "tr_TR.UTF-8", "LC_CTYPE": "none_NONE.UTF-8"},
+    {"LANG": "tr_TR.UTF-8", "LC_TIME": "none_NONE.UTF-8"},
+    {"LANG": "tr_TR.UTF-8", "LC_CTYPE": "none_NONE.UTF-8", "LC_TIME": "none_NONE.UTF-8"},
+    {"LANG": "de_DE.UTF-8", "LC_MESSAGES": "tr_TR.UTF-8", "LC_CTYPE": "none_NONE"},
+    {"LANG": "tr_TR.UTF-8", "LC_PAPER": "none_NONE.UTF-8"},
+    {"LANG": "none_NONE.UTF-8", "LC_MESSAGES": "tr_TR.UTF-8", "LC_CTYPE": "tr_TR.UTF-8"},
+    {"LANG": "none_NONE.UTF-8", "LC_ALL": "tr_TR.UTF-8"},
+    {"LANG": "none_NONE.UTF-8", "LC_MESSAGES": "tr_TR.UTF-8"},
+    {"LANG": "tr_TR"},
+    {"LANG": "tr_TR.utf8"},
+    {"LANG": "tr_TR.UTF-8@euro"},
+    {"LANG": "tr"},
+    {"LANG": "TR_TR.UTF-8"},
+    {"LANG": "tr_CY.UTF-8"},
+    {"LANG": "turkish"},
+    {"LANG": "lithuanian"},
+    {"LANG": "az_AZ.UTF-8"},
+    {"LANG": "lt_LT.UTF-8"},
+    {"LANG": "de_DE.UTF-8", "LANGUAGE": "tr"},
+    {},
+]
+# the case that runs in them: a component, whose constants are in upper case
+CASE_OF_ENVIRONMENT = ("fpp-to-cpp", ["-d", "made", "case.fpp"])
 
 # the environments of `--system`: locales that macOS ships, and none
 SYSTEM = [
@@ -82,6 +142,11 @@ SYSTEM = [
     ("unset", {}),
     ("en_US.UTF-8", {"LC_ALL": "en_US.UTF-8"}),
     ("en_US.ISO8859-1", {"LC_ALL": "en_US.ISO8859-1"}),
+    # the languages of other case: the runtime on macOS takes the language
+    # from the settings of the user, not from these
+    ("tr_TR.UTF-8", {"LC_ALL": "tr_TR.UTF-8"}),
+    ("lang-tr", {"LANG": "tr_TR.UTF-8"}),
+    ("lt_LT.UTF-8", {"LC_ALL": "lt_LT.UTF-8"}),
 ]
 
 # environment, tool, arguments of the cases of the declared deviation: a
@@ -133,6 +198,14 @@ CASES = [
     ("fpp-to-dict", ["none" + E_ACUTE + ".fpp"]),
     ("fpp-to-layout", [UTF8_NAME + b".fpp"]),
     ("fpp-to-layout", ["none" + E_ACUTE + ".fpp"]),
+    # names in upper case: of a component, of the commands of a parameter,
+    # of the severity of an event in a dictionary
+    CASE_OF_ENVIRONMENT,
+    ("fpp-to-cpp", ["-d", "made", "-u", "case.fpp"]),
+    ("fpp-to-cpp", ["-d", "made", "-t", "case.fpp"]),
+    ("fpp-check", ["case-param.fpp"]),
+    ("fpp-to-dict", ["-d", "made", "-i", "case-dict/builtin.fpp,case-dict/config.fpp",
+                     "-f", "v1", "case-dict/model.fpp"]),
 ]
 
 
@@ -236,10 +309,12 @@ def only_message_differs(scala, rust):
     return scala[2] != rust[2] and position(scala[2]) is not None and position(scala[2]) == position(rust[2])
 
 
-def differences(environments):
+def differences(environments, cases):
+    """The number of `cases` (tool, arguments) that differ in one of
+    `environments` (name, variables)."""
     count = 0
     for name, variables in environments:
-        for tool, arguments in CASES:
+        for tool, arguments in cases:
             scala = run(SCALA, tool, arguments, variables)
             rust = run(RUST, tool, arguments, variables)
             declared = (name, tool, arguments) in DECLARED
@@ -304,6 +379,13 @@ def main():
         if scala == rust:
             sys.exit("error: the comparison does not see a tool that writes UTF-8 in an ISO-8859-1 locale")
         print("self-test: a tool that ignores the locale is reported")
+        # the reference in Turkish against ours in German must differ, in a
+        # case where nothing but the language does
+        turkish = run(SCALA, *CASE_OF_ENVIRONMENT, {"LC_ALL": "tr_TR.UTF-8"})
+        german = run(RUST, *CASE_OF_ENVIRONMENT, {"LC_ALL": "de_DE.UTF-8"})
+        if turkish == german or run(SCALA, *CASE_OF_ENVIRONMENT, {"LC_ALL": "de_DE.UTF-8"}) != german:
+            sys.exit("error: the comparison does not see a tool that ignores the language of the locale")
+        print("self-test: a tool that ignores the language of the locale is reported")
         # the declared deviation: the same message is not one, nor is another status
         german = run(SCALA, *MALFORMED, {"LC_ALL": "de_DE.UTF-8"})
         english = run(SCALA, *MALFORMED, latin1)
@@ -325,8 +407,14 @@ def main():
         print("self-test: a tool that does nothing is reported on every listed supplemental test")
         return
     report_locales(environments)
-    count = differences(environments)
-    print(f"{len(environments) * len(CASES)} cases in {len(environments)} environments, {count} differences")
+    count = differences(environments, CASES)
+    total = len(environments) * len(CASES)
+    if environments is ENVIRONMENTS:
+        named = [(str(variables), variables) for variables in CASE_ENVIRONMENTS]
+        count += differences(named, [CASE_OF_ENVIRONMENT])
+        total += len(named)
+        environments = environments + named
+    print(f"{total} cases in {len(environments)} environments, {count} differences")
     tests = listed_tests()
     listed = listed_differences(tests)
     print(f"{len(tests)} supplemental tests of {ratchet.PLATFORM_DIFFERENTIALS.relative_to(ROOT)} "

@@ -137,6 +137,8 @@ jobs:
           git fetch --depth=1 origin "$BASE_SHA"
           echo "arguments=--base $BASE_SHA" >> "$GITHUB_OUTPUT"
           echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+      - name: Install what localedef makes the locales of the tests from
+        run: scripts/ci-locales.sh
       # First, so that the reports below are those of the run after it. A
       # change cannot weaken the ratchet and the tests in one commit: the
       # rules of the base commit are applied to this tree. (This workflow
@@ -319,7 +321,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-bin: false
       - name: Measure coverage of the unit tests and the reference and supplemental suites
-        run: scripts/coverage.sh
+        run: scripts/ci-locales.sh && scripts/coverage.sh
       - name: Report
         if: always()
         run: |

@@ -9,6 +9,7 @@ use fpp_analysis::semantics::{
     RecordEntry, Throttle, TlmChannelEntry, TlmPacketSet,
 };
 use fpp_ast::{EventSeverity, FormalParam, FormalParamKind, TlmChannelLimit, TypeName};
+use fpp_core::to_upper_case;
 use fpp_scala::collections::collection_order;
 use num_bigint::BigInt;
 
@@ -111,7 +112,7 @@ impl DictionaryJsonEncoder<'_> {
             EventSeverity::ActivityLow => "ACTIVITY_LO".to_string(),
             EventSeverity::WarningHigh => "WARNING_HI".to_string(),
             EventSeverity::WarningLow => "WARNING_LO".to_string(),
-            severity => severity.to_string().to_uppercase().replace(' ', "_"),
+            severity => to_upper_case(&severity.to_string()).replace(' ', "_"),
         };
         let json = Json::obj([
             (
