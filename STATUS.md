@@ -783,13 +783,19 @@ native image, and nothing else: a difference not in this table is a defect.
    `tests/corpus/syntax-productions/review5-parens.fpp` does, the self-test
    plants that commit, and `conformance/unobservable-commits.txt` states the
    rule for its list.
-7. *Speed floors* came from runs against the 4.0.0a2 wheel. Those of Linux
-   are now set from native-image medians (`conformance/speed-floors.txt`);
+7. *Speed floors* came from runs against the 4.0.0a2 wheel. The x20 floors
+   of Linux are now set from native-image medians
+   (`conformance/speed-floors.txt`). Its per-file floors are not: since
+   db740a64 every tool runs `locale charmap` at start-up, a start of
+   `fpp-syntax` went from 1.8 ms to 3.0 ms (medians of 500 runs, Linux
+   x86-64) and per file from 3.0x to 1.9x of the native reference, so the
+   native medians of before no longer hold; they keep their floors until
+   five runs exist on one start-up.
    macOS has three such runs (in the CI runs of dd70d69f, 2d8c3ca8 and
    d251bd09) and keeps its floors until there are five: two more successful
    `Conformance (macos)` jobs whose log says `reference native build:`.
    Then set `darwin-arm64` to 0.6 of the per-file median and 0.65 of the
-   x20 median, as for Linux.
+   x20 median.
 
 ### Analysis (unit B)
 
@@ -1767,13 +1773,12 @@ largest depth accepted):
   two lines. The restart happens only where the variable is set
   (any value), costs 0.7 ms (a start of `fpp-syntax` takes 1.2 ms without
   the variable and 1.9 ms with it, medians of 400 runs on Linux x86-64),
-  which is most of the lead over the reference where a build runs one
-  process per file with the variable set: in the Conformance jobs of CI,
-  which set it, `per file` of `scripts/bench-syntax.py` fell from 2.9x to
-  1.2x of the native reference on Linux x86-64 and from 2.7x to 1.2x on
-  aarch64. The script therefore times the tools without the variable (the
-  floors are for that case) and prints the case with it as a fourth
-  workload without a floor,
+  which matters where a build runs one process per file with the variable
+  set: on Linux x86-64 `per file` of `scripts/bench-syntax.py` is 1.7x of
+  the native reference without the variable and 1.3x with it (the
+  Conformance job of CI, which sets it). The script therefore times the
+  tools without the variable (the floors are for that case) and prints the
+  case with it as a fourth workload without a floor,
   and replaces the program in the same process, so the name, the
   arguments, the standard streams, the status and the effect of signals
   are unchanged; where the program cannot be started again, the tool goes

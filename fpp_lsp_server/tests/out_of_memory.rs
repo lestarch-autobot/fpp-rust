@@ -12,6 +12,13 @@ fn a_server_without_memory_for_its_threads_says_so_and_exits_with_status_1() {
     for limit in (12_000..40_000).step_by(2_000) {
         let output = Command::new("sh")
             .env("RUST_BACKTRACE", "full")
+            // An instrumented server writes its coverage profile as it
+            // exits; one that the runtime aborts meanwhile (see below)
+            // leaves half a profile, which no report can read
+            .env(
+                "LLVM_PROFILE_FILE",
+                concat!(env!("CARGO_TARGET_TMPDIR"), "/out_of_memory.coverage"),
+            )
             .arg("-c")
             .arg(format!("ulimit -v {limit} && exec \"$0\""))
             .arg(env!("CARGO_BIN_EXE_fpp_lsp_server"))

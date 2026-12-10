@@ -97,18 +97,13 @@ def floors_of(file):
 
 
 BACKTRACE = "RUST_BACKTRACE"
-PLAIN = {name: value for name, value in os.environ.items() if name != BACKTRACE}
 
 
-def run(command, files, environment=None):
+def run(command, files):
     """Seconds one run of `command` on `files` takes; the run must succeed."""
     start = time.perf_counter()
     done = subprocess.run(
-        [*command, *files],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        check=False,
-        env=PLAIN if environment is None else environment,
+        [*command, *files], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=False
     )
     elapsed = time.perf_counter() - start
     if done.returncode != 0:
@@ -151,7 +146,7 @@ def main():
         "per file": lambda tool: sum(run(tool, [file]) for file in files),
         "all files": lambda tool: run(tool, files),
         "x20": lambda tool: run(tool, files * 20),
-        TRACED: lambda tool: sum(run(tool, [file], {**PLAIN, BACKTRACE: "1"}) for file in files),
+        TRACED: lambda tool: sum(run(tool, [file]) for file in files),
     }
 
     print(f"reference native build: {build}")
@@ -160,6 +155,12 @@ def main():
     for name, workload in workloads.items():
         # The tools are run in turn, so that a slow moment of the machine
         # meets both; the best time of each is the one least disturbed
+        # The variable is set or removed in this process, which the tools
+        # inherit: an environment given to each run costs both tools the
+        # same time per process, and so lowers the ratio
+        os.environ.pop(BACKTRACE, None)
+        if name == TRACED:
+            os.environ[BACKTRACE] = "1"
         times = dict.fromkeys(tools, float("inf"))
         for _ in range(args.runs):
             for tool, command in tools.items():
