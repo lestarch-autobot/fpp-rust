@@ -61,8 +61,12 @@ echo "before: AppleLanguages=$(echo "$languages_before" | tr -d '\n ') AppleLoca
 
 differences=0
 # measure NAME: in the settings of now, in each environment
+# (and in those of MORE_ENVIRONMENTS, a line each)
 measure() {
-    for environment in "" "LANG=en_US.UTF-8" "LC_ALL=tr_TR.UTF-8" "LANG=tr_TR.UTF-8" "LC_ALL=C" "LC_ALL=lt_LT.UTF-8"; do
+    echo "$1: defaults read -g AppleLanguages: $(defaults read -g AppleLanguages 2>&1 | tr -d '\n '), AppleLocale: $(defaults read -g AppleLocale 2>&1 | tr -d '\n')"
+    printf '%s\n' "" "LANG=en_US.UTF-8" "LC_ALL=tr_TR.UTF-8" "LANG=tr_TR.UTF-8" "LC_ALL=C" "LC_ALL=lt_LT.UTF-8" > "$out/environments"
+    printf '%s' "${MORE_ENVIRONMENTS:-}" >> "$out/environments"
+    while IFS= read -r environment <&3; do
         # shellcheck disable=SC2086
         runtime=$(env -u LANG -u LC_ALL -u LC_CTYPE -u LC_MESSAGES -u JDK_JAVA_OPTIONS $environment \
             "$java" -XX:-UsePerfData -cp "$out" LanguageProbe 2>&1)
@@ -80,7 +84,7 @@ measure() {
             differences=$((differences + 1))
         fi
         echo "$1 | env '$environment' | $runtime | fpp-check: scala $scala, rust $rust, $verdict"
-    done
+    done 3< "$out/environments"
 }
 
 measure "as found"
@@ -101,17 +105,36 @@ defaults write -g AppleLocale en_US
 measure "AppleLanguages=(tr-TR) AppleLocale=en_US"
 
 # no languages at all: the region, or nothing
-defaults delete -g AppleLanguages
+defaults delete "Apple Global Domain" AppleLanguages
 for region in tr_TR en_US; do
     defaults write -g AppleLocale "$region"
     measure "no AppleLanguages, AppleLocale=$region"
 done
-defaults delete -g AppleLocale
+defaults delete "Apple Global Domain" AppleLocale
 measure "no AppleLanguages, no AppleLocale"
+# an empty list: the environment decides; which variable, and must the
+# locale be one of the system?
+MORE_ENVIRONMENTS='LC_MESSAGES=tr_TR.UTF-8
+LC_CTYPE=tr_TR.UTF-8
+LC_ALL=en_US.UTF-8 LC_MESSAGES=tr_TR.UTF-8
+LC_MESSAGES=en_US.UTF-8 LANG=tr_TR.UTF-8
+LC_CTYPE=en_US.UTF-8 LANG=tr_TR.UTF-8
+LC_ALL=tr_XX.UTF-8
+LC_ALL=tr
+LC_ALL=TR_TR
+LC_ALL=az_AZ.UTF-8
+LC_ALL=tr_TR.ISO8859-9
+LANG=tr_TR
+LC_ALL=tr_TR.FOO
+LC_ALL=tr@x
+LC_COLLATE=tr_TR.UTF-8
+LC_TIME=nonesuch LANG=tr_TR.UTF-8
+'
 defaults write -g AppleLanguages -array
 measure "AppleLanguages=()"
 defaults write -g AppleLanguages tr-TR
 measure "AppleLanguages=tr-TR, not a list"
+MORE_ENVIRONMENTS=
 
 echo "$differences differences between the reference and the tools"
 test "$differences" = 0

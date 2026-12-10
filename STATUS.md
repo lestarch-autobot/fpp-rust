@@ -1241,7 +1241,9 @@ is not a test:
   AppleLanguages` (by its path; no `unsafe`, no native dependency), a
   process, and only when a tool first converts a text with `i`; where it
   cannot be run or the setting is missing, the case is that of the root
-  locale. Not reproduced:
+  locale; where the setting is an empty list or no list, the runtime
+  takes the language of the environment, and the tools that of the name
+  of the locale of messages. Not reproduced:
   - on macOS, the tests `locale_case_*`: their expected output is that of
     Linux, where the environment names the language, and on macOS the
     settings of the user do, which a test cannot set; so their file

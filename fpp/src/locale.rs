@@ -104,8 +104,9 @@ fn ask_languages() -> Option<String> {
 }
 
 /// The language code of the first of the languages that macOS prints as
-/// `languages` (`tr` of `tr-TR`).
+/// `languages` (`tr` of `tr-TR`); `None` if it is no list or an empty one.
 fn first_language(languages: &str) -> Option<String> {
+    let languages = languages.trim_start().strip_prefix('(')?;
     let is_mark = |c: char| c.is_whitespace() || "(),\"".contains(c);
     let first = languages.split(is_mark).find(|word| !word.is_empty())?;
     let language = first.split(['-', '_']).next()?;
@@ -230,13 +231,19 @@ impl Locale {
     /// user and never from the environment: it is the first of the
     /// preferred languages (`AppleLanguages`), whatever the region
     /// (`AppleLocale`) is (measured with the reference on macOS,
-    /// `scripts/macos-languages.sh`). The settings are asked for with the
+    /// `scripts/macos-languages.sh`). Only where that setting is an empty
+    /// list or no list, the language is that of the name of the locale of
+    /// messages. The settings are asked for with the
     /// utility `defaults` of the system, a process, and only when a tool
     /// first converts a text that these languages convert otherwise; where
     /// it cannot be run, the rules are those of the root locale.
     pub fn case_language(&self) -> CaseLanguage {
         if self.macos {
-            let language = (self.languages)().and_then(|l| first_language(&l));
+            let Some(languages) = (self.languages)() else {
+                return CaseLanguage::Root;
+            };
+            let named = || self.name_of("LC_MESSAGES").map(language_of);
+            let language = first_language(&languages).or_else(named);
             return language.map_or(CaseLanguage::Root, |l| CaseLanguage::of_code(&l));
         }
         let Some(name) = self.name_of("LC_MESSAGES") else {
@@ -434,7 +441,19 @@ mod tests {
         assert_eq!(of(second, &[("LC_ALL", "tr_TR.UTF-8")], true), root);
         // the settings cannot be asked for, or have no languages
         assert_eq!(of(|| None, &[], true), root);
-        assert_eq!(of(|| Some("(\n)\n".to_string()), &[], true), root);
+        let turkish_locale = [("LC_ALL", "tr_TR.UTF-8")];
+        assert_eq!(of(|| None, &turkish_locale, true), root);
+        // an empty list, or no list: the name of the locale of messages
+        for languages in [
+            || Some("(\n)\n".to_string()),
+            || Some("tr-TR\n".to_string()),
+        ] {
+            assert_eq!(of(languages, &[], true), root);
+            assert_eq!(of(languages, &english, true), root);
+            assert_eq!(of(languages, &turkish_locale, true), turkic);
+            assert_eq!(of(languages, &[("LANG", "az_AZ.UTF-8")], true), turkic);
+            assert_eq!(of(languages, &[("LC_ALL", "C")], true), root);
+        }
         // Linux does not ask
         assert_eq!(of(|| panic!("not macOS"), &english, false), root);
 
@@ -444,6 +463,7 @@ mod tests {
         assert_eq!(first("(\n    \"TR_tr\",\n    lt\n)").as_deref(), Some("tr"));
         assert_eq!(first("(\n    \"lt-LT\"\n)").as_deref(), Some("lt"));
         assert_eq!(first("(\n)"), None);
+        assert_eq!(first("tr-TR\n"), None);
         assert_eq!(first(""), None);
     }
 
