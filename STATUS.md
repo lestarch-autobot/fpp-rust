@@ -1145,8 +1145,10 @@ is not a test:
   and so for a locale that `LOCPATH` hides in the archive and for a name
   with `/`, which the library refuses. The utility `/usr/bin/locale` (by
   its path, never from `PATH`) is asked only where the files do not decide
-  (a name whose codeset the directory spells in another way), and on
-  macOS; where it cannot be run, the files decide.
+  (a name whose codeset the directory spells in another way and that
+  neither the names built into the library nor the aliases of its
+  converters, `gconv-modules` and `gconv-modules.d/*.conf`, settle), and
+  on macOS; where it cannot be run, the files decide.
   Tests: `scripts/differential-locale-lookup.py` (part `locales`) compares
   the lookup with the C library (its utility) in a mount namespace on
   seeded directories of locales and names: 4,000 cases of two seeds in CI,
@@ -1226,12 +1228,24 @@ is not a test:
   (`fpp_core/tests/case-probe`; in Lithuanian of ASCII only), and without
   `/usr/bin/locale` the environments `case-*` of
   `scripts/differential-no-locale-utility.py`. Not reproduced:
-  - macOS, where the runtime takes the language from the settings of the
-    user and not from the environment: the tools have the case of the
-    root locale there, which differs from the runtime only for a user
-    whose language is Turkish, Azerbaijani or Lithuanian (not measured).
-    The expected output of the tests `locale_case_*` is that of Linux, so
-    their file `platforms` names Linux only; the job `Locales (macos)`
+  On macOS the runtime takes the language from the settings of the user
+  and never from the environment (measured on the macOS runner of CI with
+  the pinned JDK, `scripts/macos-languages.sh` in the job `Locales
+  (macos)`: with `AppleLanguages` set to `tr-TR`, `tr`, `az`, `az-AZ` or
+  `az-Latn-AZ`, `Locale.getDefault()` is `tr_TR`, `tr_US`, `az_US`,
+  `az_AZ`, and `pin` becomes `PİN` in every environment, `LC_ALL=C` and
+  `LANG=en_US.UTF-8` included; with `lt`, `lt-LT`, `en`, `en-US`, `en-TR`
+  or `en` before `tr-TR` it stays `PIN`, also with `LC_ALL=tr_TR.UTF-8`;
+  the region `AppleLocale` changes the country only). The tools ask for
+  the first preferred language with `/usr/bin/defaults read -g
+  AppleLanguages` (by its path; no `unsafe`, no native dependency), a
+  process, and only when a tool first converts a text with `i`; where it
+  cannot be run or the setting is missing, the case is that of the root
+  locale. Not reproduced:
+  - on macOS, the tests `locale_case_*`: their expected output is that of
+    Linux, where the environment names the language, and on macOS the
+    settings of the user do, which a test cannot set; so their file
+    `platforms` names Linux only. The job `Locales (macos)`
     runs the reference on their inputs there and compares
     (`conformance/platform-differentials.txt`), also in the locales
     `tr_TR.UTF-8` and `lt_LT.UTF-8` of macOS;

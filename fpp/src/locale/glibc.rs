@@ -25,11 +25,13 @@
 //!    passed over as if it were missing.
 //! 6. If the name has a character set, the file found must be of that
 //!    character set, else the category is not set. The C library compares
-//!    the two names through the aliases of its converters (`UTF8` is
-//!    `UTF-8`, `LATIN5` is `ISO-8859-9`), which are not read here: the same
-//!    name in any case of letters, and `UTF8` for `UTF-8`, are known to
-//!    agree, and any other pair is [`Found::Unsure`], for the caller to ask
-//!    the utility.
+//!    the two names, in any case of letters, through the aliases of its
+//!    converters: those it has built in for UTF-8 and US-ASCII (`UTF8`),
+//!    and those of the files `gconv-modules` and `gconv-modules.d/*.conf`
+//!    of its directory of converters (`LATIN5` is `ISO-8859-9`, `UJIS` is
+//!    `EUC-JP`). Where these files are not found, or `GCONV_PATH` names
+//!    others, a pair of names that differ and are not built in is
+//!    [`Found::Unsure`], for the caller to ask the utility.
 //!
 //! Provenance: measured on the GNU C library 2.35, 2.39 and 2.44 with the
 //! utility `locale` in directories made with `localedef` (which files it
@@ -42,6 +44,7 @@ use super::archive;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// A category of a locale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -165,13 +168,25 @@ pub struct Locales {
     archive: Option<File>,
     /// The text of `locale.alias`
     aliases: String,
+    /// The directories where the converters of character sets may be
+    charsets: Vec<PathBuf>,
+    /// The lines of the files of aliases of character sets, once asked
+    /// for; `None`: no directory has them
+    charset_aliases: OnceLock<Option<String>>,
 }
 
 impl Locales {
     /// The locales in the directories of `locale_path` (the value of
     /// `LOCPATH`, if it is set and not empty) and in `directory`, that of
-    /// the system, with the aliases of the file `aliases`.
-    pub fn new(locale_path: Option<&str>, directory: &Path, aliases: &Path) -> Locales {
+    /// the system, with the aliases of the file `aliases` and the
+    /// converters of character sets of the first of `charsets` that has
+    /// any.
+    pub fn new(
+        locale_path: Option<&str>,
+        directory: &Path,
+        aliases: &Path,
+        charsets: &[PathBuf],
+    ) -> Locales {
         let of_path = locale_path.unwrap_or_default().split(':');
         Locales {
             directories: of_path
@@ -184,7 +199,39 @@ impl Locales {
                 None => File::open(directory.join(archive::FILE)).ok(),
             },
             aliases: std::fs::read_to_string(aliases).unwrap_or_default(),
+            charsets: charsets.to_vec(),
+            charset_aliases: OnceLock::new(),
         }
+    }
+
+    /// Whether the C library takes the names `asked` and `codeset` for one
+    /// character set; `None`: its files of aliases are not there to tell.
+    fn is_same_codeset(&self, asked: &str, codeset: &str) -> Option<bool> {
+        let (asked, codeset) = (&charset_name(asked), &charset_name(codeset));
+        if asked == codeset {
+            return Some(true);
+        }
+        if let (Some(one), Some(other)) = (built_in(asked), built_in(codeset)) {
+            return Some(one == other);
+        }
+        let aliases = self.charset_aliases.get_or_init(|| {
+            let directory = self.charsets.iter().find(|d| d.join(CHARSETS).is_file())?;
+            let mut text = std::fs::read_to_string(directory.join(CHARSETS)).ok()?;
+            let more = std::fs::read_dir(directory.join(MORE_CHARSETS)).ok();
+            for file in more.into_iter().flatten().flatten() {
+                if file.path().extension().is_some_and(|e| e == "conf") {
+                    text.push('\n');
+                    text.push_str(&std::fs::read_to_string(file.path()).ok()?);
+                }
+            }
+            Some(text)
+        });
+        let aliases = aliases.as_deref()?;
+        let of = |name: &str| match built_in(name) {
+            Some(charset) => charset.to_string(),
+            None => charset_of(name, aliases),
+        };
+        Some(of(asked) == of(codeset))
     }
 
     /// The locale that `name` is an alias of, or `name`.
@@ -219,10 +266,13 @@ impl Locales {
         };
         match parts.codeset {
             None => Found::Yes { codeset },
-            Some(asked) if is_same_codeset(asked, &codeset) => Found::Yes { codeset },
-            Some(asked) => Found::Unsure {
-                agree: short_form(asked) == short_form(&codeset),
-                codeset,
+            Some(asked) => match self.is_same_codeset(asked, &codeset) {
+                Some(true) => Found::Yes { codeset },
+                Some(false) => Found::No,
+                None => Found::Unsure {
+                    agree: short_form(asked) == short_form(&codeset),
+                    codeset,
+                },
             },
         }
     }
@@ -253,11 +303,54 @@ fn codeset_of_file(locale: &Path, category: Category) -> Option<String> {
     codeset_of(&mut file, 0, size, category)
 }
 
-/// Whether a locale of the character set `asked` is surely one whose files
-/// name the character set `codeset`.
-fn is_same_codeset(asked: &str, codeset: &str) -> bool {
-    asked.eq_ignore_ascii_case(codeset)
-        || (codeset == "UTF-8" && asked.eq_ignore_ascii_case("UTF8"))
+/// The file of the converters and aliases of character sets, in the
+/// directory of the converters, and the directory of further such files.
+const CHARSETS: &str = "gconv-modules";
+const MORE_CHARSETS: &str = "gconv-modules.d";
+
+/// The name of a character set as the C library compares it: in upper
+/// case, without the characters that are not letters, digits or one of
+/// `-_.,:` (`utf+8` is `UTF8`, and `UTF_8` is not).
+fn charset_name(name: &str) -> String {
+    let kept = |c: &char| c.is_ascii_alphanumeric() || "-_.,:".contains(*c);
+    let name = name.chars().filter(kept);
+    name.map(|c| c.to_ascii_uppercase()).collect()
+}
+
+/// The character set that the C library has `name` built in for (measured with the utility `locale`, glibc 2.35).
+fn built_in(name: &str) -> Option<&'static str> {
+    const UTF8: [&str; 4] = ["UTF-8", "UTF8", "ISO-IR-193", "OSF05010001"];
+    const ASCII: [&str; 12] = [
+        "ANSI_X3.4-1968",
+        "ASCII",
+        "US-ASCII",
+        "ISO-IR-6",
+        "ANSI_X3.4-1986",
+        "ISO_646.IRV:1991",
+        "ISO646-US",
+        "US",
+        "IBM367",
+        "CP367",
+        "CSASCII",
+        "OSF00010020",
+    ];
+    let is_in = |names: &[&str]| names.contains(&name);
+    match () {
+        () if is_in(&UTF8) => Some(UTF8[0]),
+        () if is_in(&ASCII) => Some(ASCII[0]),
+        () => None,
+    }
+}
+
+/// The character set that `name` is an alias of in the lines `aliases`
+/// (`alias UJIS// EUC-JP//`), or `name`.
+fn charset_of(name: &str, aliases: &str) -> String {
+    let of = aliases.lines().find_map(|line| {
+        let mut words = line.split_ascii_whitespace();
+        let alias = words.next()? == "alias" && words.next()?.strip_suffix("//")? == name;
+        alias.then(|| words.next()?.strip_suffix("//")).flatten()
+    });
+    of.map_or(name.to_string(), str::to_ascii_uppercase)
 }
 
 /// The short form of the name of a character set, which `localedef` gives
@@ -432,7 +525,12 @@ mod tests {
         let path: Vec<&str> = directories.iter().map(|d| d.to_str().unwrap()).collect();
         let path = path.join(":");
         let path = (!directories.is_empty()).then_some(path.as_str());
-        Locales::new(path, system, &system.join("locale.alias"))
+        Locales::new(
+            path,
+            system,
+            &system.join("locale.alias"),
+            &[system.join("gconv")],
+        )
     }
 
     #[test]
@@ -558,6 +656,36 @@ mod tests {
         assert_eq!(find("tr_TR.UTF_8"), unsure("UTF-8", true));
         assert_eq!(find("tr_XX.latin5"), unsure("ISO-8859-9", false));
         assert_eq!(find("tr_TR."), unsure("ISO-8859-9", false));
+        // names that the C library has built in need no file
+        assert_eq!(charset_name("utf+8 "), "UTF8");
+        assert_eq!(charset_name("iso_8859-9:1989"), "ISO_8859-9:1989");
+        install(&first, "lt_LT.isoir193", "UTF-8");
+        assert_eq!(find("lt_LT.ISO-IR-193"), yes("UTF-8"));
+        install(&first, "lt_LT.cp367", "UTF-8");
+        assert_eq!(find("lt_LT.CP367"), Found::No);
+        {
+            // with the aliases of the converters, the files decide
+            let converters = system.join("gconv");
+            std::fs::create_dir_all(converters.join(MORE_CHARSETS)).unwrap();
+            let aliases = "# aliases\nmodule A// B// C 1\nalias\tISO8859-9//\tISO-8859-9//\n";
+            std::fs::write(converters.join(CHARSETS), aliases).unwrap();
+            let more = "alias LATIN5// ISO-8859-9//\nalias UJIS// EUC-JP//\n";
+            std::fs::write(converters.join(MORE_CHARSETS).join("more.conf"), more).unwrap();
+            std::fs::write(
+                converters.join(MORE_CHARSETS).join("not.read"),
+                "alias X// UTF-8//",
+            )
+            .unwrap();
+            let with_converters = locales(&[&first, &second], &system);
+            let find = |name| with_converters.find(name, CTYPE);
+            assert_eq!(find("tr_XX.latin5"), yes("ISO-8859-9"));
+            assert_eq!(find("tr_XX.iso8859-9"), yes("ISO-8859-9"));
+            assert_eq!(find("tr_XX.ujis"), Found::No);
+            assert_eq!(find("tr_TR.UTF_8"), Found::No);
+            assert_eq!(find("tr_TR.X"), Found::No);
+            assert_eq!(find("tr_TR."), Found::No);
+            std::fs::remove_dir_all(converters).unwrap();
+        }
         // no language: the name as it is
         assert_eq!(find("_JP.utf8"), yes("EUC-JP"));
         assert_eq!(find("_JP.UTF-8"), Found::No);

@@ -18,8 +18,8 @@
 //! - where no variable names a locale, the character set is UTF-8;
 //! - the C library of macOS accepts what the utility `locale` there
 //!   accepts, and the utility is asked for the character set;
-//! - the language is not that of the environment: see
-//!   [`Locale::case_language`].
+//! - the language is not that of the environment but the first that the
+//!   user prefers in the settings: see [`Locale::case_language`].
 //!
 //! Provenance: written from what a running JVM does in locales made with
 //! `localedef` (`scripts/differential-locales.py`,
@@ -44,6 +44,16 @@ const DIRECTORY: &str = "/usr/lib/locale";
 /// The aliases of locales of the GNU C library (`turkish` is
 /// `tr_TR.ISO-8859-9`).
 const ALIASES: &str = "/usr/share/locale/locale.alias";
+
+/// The directories where the GNU C library may have the converters of
+/// character sets, with the aliases of their names: Debian and its like,
+/// then Fedora and its like.
+fn charsets() -> Vec<PathBuf> {
+    let of_machine = format!("/usr/lib/{}-linux-gnu/gconv", std::env::consts::ARCH);
+    [&of_machine, "/usr/lib64/gconv", "/usr/lib/gconv"]
+        .map(PathBuf::from)
+        .to_vec()
+}
 
 /// The AppArmor profile of the utility, where a system confines it.
 const CONFINEMENT: &str = "/etc/apparmor.d/locale";
@@ -80,6 +90,28 @@ fn ask_utility(variables: &[(String, String)]) -> Option<Answer> {
     })
 }
 
+/// The utility of macOS that prints the settings of the user.
+const SETTINGS: &str = "/usr/bin/defaults";
+
+/// What macOS prints for the preferred languages of the user (the setting
+/// `AppleLanguages`: `(`, `"tr-TR",`, `en`, `)` on a line each), if it can
+/// be asked and the setting is there.
+fn ask_languages() -> Option<String> {
+    let mut command = std::process::Command::new(SETTINGS);
+    let output = command.args(["read", "-g", "AppleLanguages"]).output();
+    let output = output.ok().filter(|output| output.status.success())?;
+    String::from_utf8(output.stdout).ok()
+}
+
+/// The language code of the first of the languages that macOS prints as
+/// `languages` (`tr` of `tr-TR`).
+fn first_language(languages: &str) -> Option<String> {
+    let is_mark = |c: char| c.is_whitespace() || "(),\"".contains(c);
+    let first = languages.split(is_mark).find(|word| !word.is_empty())?;
+    let language = first.split(['-', '_']).next()?;
+    Some(language.to_ascii_lowercase())
+}
+
 /// Whether the variable `name` of the environment names a locale or says
 /// where the locales are.
 fn names_locale(name: &str) -> bool {
@@ -98,10 +130,14 @@ pub struct Locale {
     directory: PathBuf,
     /// The file of aliases of locales
     aliases: PathBuf,
+    /// The directories where the converters of character sets may be
+    charsets: Vec<PathBuf>,
     /// The file that is there where the utility `locale` is confined
     confinement: PathBuf,
     /// Asks the utility `locale`
     utility: fn(&[(String, String)]) -> Option<Answer>,
+    /// Asks macOS for the preferred languages of the user
+    languages: fn() -> Option<String>,
     /// The character set of the locale that the C library sets, once asked
     /// for; `None`: it sets none
     set: OnceLock<Option<String>>,
@@ -128,6 +164,11 @@ impl Locale {
     /// The locale of a process with `variables` in its environment, on
     /// macOS or on Linux.
     pub fn new(variables: Vec<(String, String)>, macos: bool) -> Locale {
+        // with `GCONV_PATH` the C library has other converters
+        let charsets = match variables.iter().any(|(name, _)| name == "GCONV_PATH") {
+            true => Vec::new(),
+            false => charsets(),
+        };
         Locale {
             variables: variables
                 .into_iter()
@@ -136,9 +177,21 @@ impl Locale {
             macos,
             directory: PathBuf::from(DIRECTORY),
             aliases: PathBuf::from(ALIASES),
+            charsets,
             confinement: PathBuf::from(CONFINEMENT),
             utility: ask_utility,
+            languages: ask_languages,
             set: OnceLock::new(),
+        }
+    }
+
+    /// The locale of a process on Linux with `variables` in its
+    /// environment, as on a system where the utility `locale` cannot be
+    /// run: the files alone decide.
+    pub fn of_files(variables: Vec<(String, String)>) -> Locale {
+        Locale {
+            utility: |_| None,
+            ..Locale::new(variables, false)
         }
     }
 
@@ -174,12 +227,17 @@ impl Locale {
     /// messages, if the C library sets the locale of the environment.
     ///
     /// On macOS the runtime takes the language from the settings of the
-    /// user and not from the environment; they are not read, and the rules
-    /// are those of the root locale, which is what the runtime has wherever
-    /// the language of the user is not Turkish or Azerbaijani.
+    /// user and never from the environment: it is the first of the
+    /// preferred languages (`AppleLanguages`), whatever the region
+    /// (`AppleLocale`) is (measured with the reference on macOS,
+    /// `scripts/macos-languages.sh`). The settings are asked for with the
+    /// utility `defaults` of the system, a process, and only when a tool
+    /// first converts a text that these languages convert otherwise; where
+    /// it cannot be run, the rules are those of the root locale.
     pub fn case_language(&self) -> CaseLanguage {
         if self.macos {
-            return CaseLanguage::Root;
+            let language = (self.languages)().and_then(|l| first_language(&l));
+            return language.map_or(CaseLanguage::Root, |l| CaseLanguage::of_code(&l));
         }
         let Some(name) = self.name_of("LC_MESSAGES") else {
             return CaseLanguage::Root;
@@ -218,8 +276,9 @@ impl Locale {
                 None | Some("C" | "POSIX") => continue,
                 Some(name) => name,
             };
-            let locales =
-                locales.get_or_init(|| Locales::new(locale_path, &self.directory, &self.aliases));
+            let locales = locales.get_or_init(|| {
+                Locales::new(locale_path, &self.directory, &self.aliases, &self.charsets)
+            });
             let found = match locales.find(name, category) {
                 Found::No => return None,
                 Found::Yes { codeset } => codeset,
@@ -313,6 +372,7 @@ mod tests {
         Locale {
             directory: system.to_path_buf(),
             aliases: system.join("locale.alias"),
+            charsets: vec![system.join("gconv")],
             confinement: system.join("confined"),
             utility,
             ..Locale::new(variables.collect(), false)
@@ -327,6 +387,7 @@ mod tests {
                 .map(|(n, v)| (n.to_string(), v.to_string()));
             let locale = Locale {
                 utility,
+                languages: || None,
                 directory: PathBuf::from("/nonexistent"),
                 ..Locale::new(variables.collect(), macos)
             };
@@ -348,6 +409,42 @@ mod tests {
         assert_eq!(of(&latin1, true, missing).0, None);
         // the language of macOS is not that of the environment
         assert_eq!(of(&[("LC_ALL", "tr_TR.UTF-8")], true, sets).1, root);
+    }
+
+    #[test]
+    fn the_language_of_macos_is_the_first_that_the_user_prefers() {
+        let of = |languages: fn() -> Option<String>, variables: &[(&str, &str)], macos| {
+            let variables = variables
+                .iter()
+                .map(|(n, v)| (n.to_string(), v.to_string()));
+            let locale = Locale {
+                utility: unasked,
+                languages,
+                ..Locale::new(variables.collect(), macos)
+            };
+            locale.case_language()
+        };
+        let (root, turkic) = (CaseLanguage::Root, CaseLanguage::Turkic);
+        let english = [("LC_ALL", "en_US.UTF-8")];
+        let turkish: fn() -> _ = || Some("(\n    \"tr-TR\",\n    en\n)\n".to_string());
+        assert_eq!(of(turkish, &[], true), turkic);
+        assert_eq!(of(turkish, &english, true), turkic);
+        assert_eq!(of(turkish, &[("LC_ALL", "C")], true), turkic);
+        let second: fn() -> _ = || Some("(\n    en,\n    \"tr-TR\"\n)\n".to_string());
+        assert_eq!(of(second, &[("LC_ALL", "tr_TR.UTF-8")], true), root);
+        // the settings cannot be asked for, or have no languages
+        assert_eq!(of(|| None, &[], true), root);
+        assert_eq!(of(|| Some("(\n)\n".to_string()), &[], true), root);
+        // Linux does not ask
+        assert_eq!(of(|| panic!("not macOS"), &english, false), root);
+
+        let first = |languages| first_language(languages);
+        assert_eq!(first("(\n    tr\n)\n").as_deref(), Some("tr"));
+        assert_eq!(first("(\n    \"az-Latn-AZ\"\n)").as_deref(), Some("az"));
+        assert_eq!(first("(\n    \"TR_tr\",\n    lt\n)").as_deref(), Some("tr"));
+        assert_eq!(first("(\n    \"lt-LT\"\n)").as_deref(), Some("lt"));
+        assert_eq!(first("(\n)"), None);
+        assert_eq!(first(""), None);
     }
 
     /// The table of the seventh review: the runtime of the reference on a

@@ -84,7 +84,8 @@ measure() {
 }
 
 measure "as found"
-for languages in tr-TR tr az az-AZ az-Latn-AZ lt lt-LT en en-US en-TR "en tr-TR" "tr-TR en"; do
+for languages in tr-TR tr az az-AZ az-Latn-AZ az-Cyrl-AZ lt lt-LT en en-US en-TR "en tr-TR" "tr-TR en" \
+    TR tr_TR tr-Latn tr-u-nu-latn fr-TR; do
     # shellcheck disable=SC2086
     defaults write -g AppleLanguages -array $languages
     measure "AppleLanguages=($languages)"
@@ -98,6 +99,19 @@ done
 defaults write -g AppleLanguages -array tr-TR
 defaults write -g AppleLocale en_US
 measure "AppleLanguages=(tr-TR) AppleLocale=en_US"
+
+# no languages at all: the region, or nothing
+defaults delete -g AppleLanguages
+for region in tr_TR en_US; do
+    defaults write -g AppleLocale "$region"
+    measure "no AppleLanguages, AppleLocale=$region"
+done
+defaults delete -g AppleLocale
+measure "no AppleLanguages, no AppleLocale"
+defaults write -g AppleLanguages -array
+measure "AppleLanguages=()"
+defaults write -g AppleLanguages tr-TR
+measure "AppleLanguages=tr-TR, not a list"
 
 echo "$differences differences between the reference and the tools"
 test "$differences" = 0

@@ -65,7 +65,9 @@ LANGUAGES = ["tr", "ja", "lt", "de", "TR", "xx", ""]
 TERRITORIES = ["TR", "JP", "LT", "DE", "tr", "XX", ""]
 CODESETS = ["UTF-8", "utf8", "UTF8", "utf-8", "Utf8", "UTF_8", "u-t-f-8", "utf+8", "ISO-8859-9", "iso88599",
             "ISO8859-9", "ISO_8859-9", "8859_9", "88599", "latin5", "LATIN5", "L5", "EUC-JP", "eucJP", "eucjp",
-            "ujis", "EUC_JP", "ISO-8859-1", "iso88591", "FOO", "", "9", "utf8.x"]
+            "ujis", "EUC_JP", "ISO-8859-1", "iso88591", "FOO", "", "9", "utf8.x",
+            # aliases of the converters of the C library, built in and of its files
+            "ISO-IR-193", "OSF05010001", "iso-ir-148", "csISOLatin5", "CP367", "OSF00030010"]
 MODIFIERS = ["x", "euro", "latin", ""]
 # names that are not built of parts
 WHOLE = ["C", "POSIX", "C.UTF-8", "turkish", "Turkish", "TURKISH", "japanese", "japanese.euc", "lithuanian",
@@ -216,9 +218,9 @@ def c_library(utility, variables):
     return "C" if b"Cannot set LC_" in result.stderr or codeset == "ANSI_X3.4-1968" else codeset
 
 
-def ours(cases, probe=PROBE):
+def ours(cases, *options, probe=PROBE):
     lines = "".join("\t".join(f"{name}={value}" for name, value in variables.items()) + "\n" for variables in cases)
-    result = subprocess.run([str(probe)], input=lines.encode(), capture_output=True, check=True,
+    result = subprocess.run([str(probe), *options], input=lines.encode(), capture_output=True, check=True,
                             env=environment_of({}))
     return result.stdout.decode().splitlines()
 
@@ -241,13 +243,15 @@ def inside(seed, count, self_test):
             sys.exit("error: the comparison does not see a lookup that trusts the name of the locale")
         print(f"self-test: a lookup that trusts the name of the locale differs in {differences} of {count} cases")
         return
-    found = ours(cases)
     differences = 0
-    for variables, one, other in zip(cases, expected, found, strict=True):
-        if one != other:
-            differences += 1
-            if differences <= 20:
-                print(f"DIFFERENT {variables}: the C library {one}, ours {other}")
+    # with the utility where the files do not decide, and with the files
+    # alone, as where the utility cannot be run or may not read LOCPATH
+    for options in [], ["--files"]:
+        for variables, one, other in zip(cases, expected, ours(cases, *options), strict=True):
+            if one != other:
+                differences += 1
+                if differences <= 20:
+                    print(f"DIFFERENT {' '.join(options)} {variables}: the C library {one}, ours {other}")
     set_ = sum(1 for one in expected if one != "C")
     print(f"seed {seed}: {count} cases, the C library sets a locale in {set_}, {differences} differences")
     sys.exit(1 if differences else 0)
