@@ -239,10 +239,10 @@ impl Documents {
 /// Follows the messages of the client on a thread of its own. The channel
 /// holds nothing: a message is read from the client when the supervisor
 /// takes the one before it.
-pub(crate) fn follow(messages: Receiver<Message>) -> Receiver<ClientEvent> {
+pub(crate) fn follow(messages: Receiver<Message>) -> std::io::Result<Receiver<ClientEvent>> {
     let (events, followed) = crossbeam_channel::bounded(0);
-    std::thread::spawn(move || follow_messages(messages, events));
-    followed
+    crate::transport::spawn(move || follow_messages(messages, events))?;
+    Ok(followed)
 }
 
 fn follow_messages(messages: Receiver<Message>, events: Sender<ClientEvent>) {

@@ -176,7 +176,8 @@ fn closed_standard_input_is_still_seen_as_closed() {
 #[test]
 fn a_signal_ends_the_tool_that_started_again_as_it_ends_the_other() {
     for backtrace in [None, Some("1")] {
-        for (name, number) in [("TERM", 15), ("INT", 2), ("KILL", 9)] {
+        // Signals that no shell or `nohup` above the tests sets to be ignored
+        for (name, number) in [("TERM", 15), ("USR1", 10), ("KILL", 9)] {
             let mut child = start(backtrace, &[]);
             if backtrace.is_some() {
                 assert!(has_restarted(&child, 500));

@@ -150,7 +150,7 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
             memory: limits.memory,
         };
         let (sender, receiver, io_threads) = open(&arg)?;
-        let clean = supervisor::Supervisor::new(limits, options).run(sender, receiver);
+        let clean = supervisor::Supervisor::new(limits, options).run(sender, receiver)?;
         // The answers are with the thread that writes them. A client that
         // does not read them does not keep the server
         io_threads.join_within(limits.edit);
