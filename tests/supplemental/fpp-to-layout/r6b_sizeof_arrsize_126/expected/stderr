@@ -1,0 +1,6 @@
+fpp-to-layout
+[ local path prefix ]/a.fpp:127.12
+array B = [sizeof(A125)] U8
+           ^
+error: invalid integer value 85070591730234615865843651857942052864
+value out of range

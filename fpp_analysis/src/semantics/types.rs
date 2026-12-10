@@ -321,7 +321,7 @@ impl Type {
 
     /// Computes the serialized size of a type, as the `SerializedSize` type
     /// visitor does
-    pub fn serialized_size(&self, a: &crate::Analysis) -> Result<i128, SerializedSizeError> {
+    pub fn serialized_size(&self, a: &crate::Analysis) -> Result<BigInt, SerializedSizeError> {
         SerializedSize::new().ty(a, self)
     }
 }

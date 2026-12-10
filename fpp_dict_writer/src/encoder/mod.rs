@@ -54,6 +54,9 @@ pub struct DictionaryMetadata {
 pub enum EncodeError {
     /// The reference cannot print the dictionary: it is too large.
     TooLarge(OutOfMemoryError),
+    /// The reference cannot build the dictionary: it has more JSON values
+    /// than the memory of any machine holds.
+    HeapExhausted(OutOfMemoryError),
     /// The analysis does not hold what it guarantees; the text names the
     /// guarantee.
     Internal(String),
@@ -64,6 +67,16 @@ impl From<OutOfMemoryError> for EncodeError {
         EncodeError::TooLarge(error)
     }
 }
+
+/// The number of JSON values from which a dictionary ends the reference
+/// with `Java heap space` on every machine: a value takes 16 bytes or more,
+/// so 2^60 of them do not fit the 2^64 bytes that a 64-bit machine
+/// addresses. Below it the outcome of the reference depends on the heap of
+/// the machine, and the dictionary is treated as one that a heap holds
+/// ([`Json::printable`]). The line is that of the Java runtime of the jar;
+/// the native image has `Garbage-collected heap size exceeded. Consider
+/// increasing the maximum Java heap size, for example with '-Xmx'.`
+const UNADDRESSABLE_VALUES: u128 = 1 << 60;
 
 pub struct DictionaryJsonEncoder<'a> {
     /// The result of semantic analysis.
@@ -130,6 +143,13 @@ impl<'a> DictionaryJsonEncoder<'a> {
         ]);
         if let Some(guarantee) = self.violation.take() {
             return Err(EncodeError::Internal(guarantee));
+        }
+        // The reference builds a JSON value for every element of an array
+        // before it prints (`valueAsJson`), so it runs out of heap first
+        if json.values() >= UNADDRESSABLE_VALUES {
+            return Err(EncodeError::HeapExhausted(OutOfMemoryError(
+                "java.lang.OutOfMemoryError: Java heap space".to_string(),
+            )));
         }
         json.printable()?;
         Ok(json)

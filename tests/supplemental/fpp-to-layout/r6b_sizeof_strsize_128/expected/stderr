@@ -1,0 +1,5 @@
+fpp-to-layout
+[ local path prefix ]/a.fpp:130.22
+type T = string size sizeof(A127)
+                     ^
+error: invalid string size 340282366920938463463374607431768211456

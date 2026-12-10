@@ -41,7 +41,7 @@ impl<'ast> Visitor<'ast> for CheckComponentInstanceDefs {
             Ok(None) => return ControlFlow::Continue(()),
             Err(err) => {
                 err.emit();
-                return ControlFlow::Continue(());
+                return a.stop_after_error();
             }
         };
 
@@ -56,7 +56,7 @@ impl<'ast> Visitor<'ast> for CheckComponentInstanceDefs {
         {
             a.component_instance_map.insert(symbol, ci);
         }
-        ControlFlow::Continue(())
+        a.stop_after_error()
     }
 
     fn visit_spec_init(&self, a: &mut Self::State, node: &'ast SpecInit) -> ControlFlow<()> {

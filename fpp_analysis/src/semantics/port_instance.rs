@@ -158,10 +158,13 @@ impl PortInstance {
 
     /// Builds a topology port aliasing an underlying port instance. Rust-only,
     /// for [`Topology::add_port`](crate::semantics::Topology::add_port).
-    pub fn topology(node: Arc<SpecTopPort>, underlying_port: PortInstance) -> PortInstance {
+    pub(crate) fn topology(
+        node: Arc<SpecTopPort>,
+        underlying_port: Arc<PortInstance>,
+    ) -> PortInstance {
         PortInstance::Topology(TopologyPortInstance {
             node,
-            underlying_port: Box::new(underlying_port),
+            underlying_port,
         })
     }
 

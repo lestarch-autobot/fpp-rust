@@ -43,6 +43,7 @@ describes the workflows that use them.
 | `differential-cli.sh` | usage text and option errors of every tool |
 | `ci-differential.sh` | one part of the Differential check of CI: which of these scripts it runs, on what |
 | `differential-errors.sh` | the error paths of `fpp-check` and `fpp-to-cpp` on generated invalid models |
+| `differential-pass-boundaries.py` | `fpp-check` against the reference on an error of each pass of the semantic check, alone and before an error of each later pass (325 models) |
 | `differential-xml-buffers.py`, `differential-xml-charsets.py`, `differential-xml-charset-names.py` | `fpp-from-xml` around the read buffers of Xerces, in multi-byte character sets, and under every character set name and alias of the Java runtime |
 | `differential-xml-charset-names.py` | one document for every charset name and alias that the Java runtime lists (and the names that only Xerces knows), declared in `encoding="..."`: which names `fpp-from-xml` accepts and what it reads must be what the reference does |
 | `differential-xml-generated.py` | `fpp-from-xml` on the seeded documents of `xml-generators/` (XML syntax, F Prime XML semantics, malformed multi-byte input: the generators of the fifth review; `attributes.py`: tabs and line ends in attribute values of XML 1.0 and 1.1, of the sixth) |

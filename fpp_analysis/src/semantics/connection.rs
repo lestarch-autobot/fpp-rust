@@ -18,8 +18,9 @@ pub struct Endpoint {
     pub port: PortInstanceIdentifier,
     /// The port number
     pub port_number: Option<i128>,
-    /// Topology port this mapped to
-    pub topology_port: Option<Box<Endpoint>>,
+    /// Topology port this mapped to. Shared: an endpoint forwarded through
+    /// a chain of topologies holds one link per level, not a copy per level.
+    pub topology_port: Option<Arc<Endpoint>>,
 }
 
 impl std::fmt::Display for Endpoint {
@@ -54,6 +55,14 @@ impl Ord for Endpoint {
             (None, Some(_)) => Ordering::Less,
             (Some(_), None) => Ordering::Greater,
         }
+    }
+}
+
+/// Agrees with `Eq`: the qualified port name and the port number
+impl std::hash::Hash for Endpoint {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.port.name().hash(state);
+        self.port_number.hash(state);
     }
 }
 
@@ -114,7 +123,7 @@ impl Endpoint {
                     loc: self.loc,
                     port: tp.pii.clone(),
                     port_number: self.port_number,
-                    topology_port: Some(Box::new(self.clone())),
+                    topology_port: Some(Arc::new(self.clone())),
                 };
                 // Recursively resolve the endpoint to a component instance
                 next.get_underlying_endpoint(a)
@@ -211,6 +220,15 @@ impl Ord for Connection {
             .cmp(&other.from)
             .then_with(|| self.to.cmp(&other.to))
             .then_with(|| self.from.loc.compare(&other.from.loc))
+    }
+}
+
+/// Agrees with `Eq`: equal connections have equal endpoints. The location
+/// that `Eq` also compares is left out, which a hash may do.
+impl std::hash::Hash for Connection {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.from.hash(state);
+        self.to.hash(state);
     }
 }
 

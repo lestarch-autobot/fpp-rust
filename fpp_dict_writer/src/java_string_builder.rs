@@ -86,6 +86,16 @@ impl JavaStringBuilder {
         self.capacity - self.length
     }
 
+    /// How many texts of `units` code units, appended before, can be
+    /// appended without a change of the capacity, with the room that a
+    /// number asks for to spare.
+    pub fn copies_that_fit(&self, units: u64) -> u64 {
+        match units {
+            0 => u64::MAX,
+            _ => self.room().saturating_sub(DOUBLE_ROOM) / units,
+        }
+    }
+
     /// Append the characters of `text` in one call.
     pub fn append(&mut self, text: &str) -> Result<(), OutOfMemoryError> {
         let units = text.chars().map(|c| c.len_utf16() as u64).sum();

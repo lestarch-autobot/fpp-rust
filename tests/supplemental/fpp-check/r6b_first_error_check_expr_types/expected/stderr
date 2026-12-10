@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:14.17
+constant e2 = 1 + "a"
+                ^
+error: cannot compute common type of Integer and string

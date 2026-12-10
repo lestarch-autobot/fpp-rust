@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:12.13
+array E4 = [0] U32
+            ^
+error: invalid array size 0
+note: size must be greater than zero

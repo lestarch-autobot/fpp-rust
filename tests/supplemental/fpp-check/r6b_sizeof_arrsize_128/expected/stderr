@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:129.12
+array B = [sizeof(A127)] U8
+           ^
+error: invalid integer value 340282366920938463463374607431768211456
+value out of range

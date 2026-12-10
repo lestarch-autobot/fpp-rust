@@ -581,7 +581,7 @@ impl<'ast> EvalConstantExprs<'ast> {
                 value: Arc::new(Value::Integer(IntegerValue(0.into()))),
             }));
             if let Ok(length_size) = SerializedSize::new().ty(a, &empty) {
-                let v = BigInt::from(length_size) + size_v;
+                let v = length_size + size_v;
                 a.assign_value(node.node_id, Value::Integer(IntegerValue(v)));
             }
             return ControlFlow::Continue(());
@@ -594,20 +594,11 @@ impl<'ast> EvalConstantExprs<'ast> {
         // Use the finalized type to compute the size
         match SerializedSize::new().ty(a, &t_fin) {
             Ok(size) => {
-                a.assign_value(node.node_id, Value::Integer(IntegerValue(size.into())));
+                a.assign_value(node.node_id, Value::Integer(IntegerValue(size)));
             }
             // The size is unknown here; a type whose size is never
             // knowable is reported by `CheckExprTypes`
             Err(SerializedSizeError::Unavailable) => {}
-            Err(SerializedSizeError::TooLarge) => {
-                SemanticError::InvalidIntValue {
-                    loc: node.span(),
-                    v: None,
-                    msg: "serialized size is too large to represent".to_string(),
-                }
-                .emit();
-                return ControlFlow::Break(());
-            }
         }
         ControlFlow::Continue(())
     }

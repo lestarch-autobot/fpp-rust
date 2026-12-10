@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:7.38
+instance e8: EC base id 0 queue size 10
+                                     ^
+error: invalid component instance definition e8: passive component may not have queue size

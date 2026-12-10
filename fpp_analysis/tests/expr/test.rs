@@ -152,7 +152,10 @@ fn sizeof_error() {
     run_test("expr/sizeof_error")
 }
 
-/// A serialized size too large to represent is an error
+/// A serialized size above the range of an `i128` is a value like any other
+/// (2^128 here). Before the sixth review of the analysis this was an error
+/// that the reference does not have; the input is unchanged, so its leading
+/// comment still describes that error, and the expected output is now empty.
 #[test]
 fn sizeof_too_large() {
     run_test("expr/sizeof_too_large")
