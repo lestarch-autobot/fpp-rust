@@ -21,6 +21,9 @@ if test "$java" = java; then javac=javac; else javac=$(dirname "$java")/javac; f
 out=target/macos-languages
 mkdir -p "$out"
 "${FPP_JAVAC:-$javac}" -d "$out" scripts/jdk-probe/LanguageProbe.java || exit 2
+cargo build --release -p fpp --example languages-probe || exit 2
+probe=target/release/examples/languages-probe
+preferences=$HOME/Library/Preferences/.GlobalPreferences.plist
 
 # a parameter `pin` and a command of the name of its command: an error
 # unless the upper case of `pin` has a dotted I
@@ -54,15 +57,54 @@ restore() {
     if test "$locale_set" = 0; then defaults write -g AppleLocale "$locale_before"
     else defaults delete -g AppleLocale 2> /dev/null
     fi
+    defaults -currentHost delete -g AppleLanguages 2> /dev/null
+    if test -n "${system_set:-}"; then
+        if test "$system_set" = 0; then sudo defaults write /Library/Preferences/.GlobalPreferences AppleLanguages "$system_before"
+        else sudo defaults delete /Library/Preferences/.GlobalPreferences AppleLanguages 2> /dev/null
+        fi
+    fi
+    test -z "${managed:-}" || sudo rm -f "$managed"
     echo "restored: AppleLanguages=$(defaults read -g AppleLanguages 2>&1 | tr -d '\n ') AppleLocale=$(defaults read -g AppleLocale 2>&1)"
 }
 trap restore EXIT
 echo "before: AppleLanguages=$(echo "$languages_before" | tr -d '\n ') AppleLocale=$locale_before"
 
 differences=0
+now() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }
+# settle: wait until the file of the settings says what `defaults` does
+# (the daemon of the preferences writes the file); the delay is recorded
+late=0
+longest=0
+settle() {
+    test -z "${OTHER_DOMAIN:-}" || return 0
+    start=$(now)
+    while true; do
+        answer=$("$probe" "$preferences" | tr '\n' ' ')
+        delay=$(($(now) - start))
+        of_file=${answer#file=}
+        test "${of_file% defaults=*}" = "$(echo "${answer#*defaults=}" | tr -d ' ')" && break
+        if test "$delay" -gt 20000; then
+            echo "settle | NOT SETTLED after $delay ms: $answer ($(file -b "$preferences"))"
+            first_answer=
+            return 1
+        fi
+        first_answer=${first_answer:-$answer}
+        sleep 0.02
+    done
+    # the first probe itself takes the time of a run of `defaults`
+    if test -n "${first_answer:-}"; then
+        late=$((late + 1))
+        test "$delay" -le "$longest" || longest=$delay
+        echo "settle | LATE: the file agreed after $delay ms; first $first_answer"
+    else
+        echo "settle | the file agreed at once: $answer($(file -b "$preferences"))"
+    fi
+    first_answer=
+}
 # measure NAME: in the settings of now, in each environment
 # (and in those of MORE_ENVIRONMENTS, a line each)
 measure() {
+    settle
     echo "$1: defaults read -g AppleLanguages: $(defaults read -g AppleLanguages 2>&1 | tr -d '\n '), AppleLocale: $(defaults read -g AppleLocale 2>&1 | tr -d '\n')"
     printf '%s\n' "" "LANG=en_US.UTF-8" "LC_ALL=tr_TR.UTF-8" "LANG=tr_TR.UTF-8" "LC_ALL=C" "LC_ALL=lt_LT.UTF-8" > "$out/environments"
     printf '%s' "${MORE_ENVIRONMENTS:-}" >> "$out/environments"
@@ -168,23 +210,94 @@ defaults write -g AppleLanguages tr-TR
 measure "AppleLanguages=tr-TR, not a list"
 MORE_ENVIRONMENTS=
 
-# the cost of asking for the settings: 200 runs of fpp-check each, on a
-# model that has no `i` to convert (nothing is asked), on the model above
-# with a preferred language (`defaults`) and with none (`defaults`, `locale`)
-sed 's/pin/pan/; s/PIN/PAN/' "$out/case.fpp" > "$out/no-i.fpp"
-cost() {
-    start=$(perl -MTime::HiRes=time -e 'printf "%.6f", time')
-    for _ in $(seq 200); do
-        LANG=tr_TR.UTF-8 "${@:2}" > /dev/null 2>&1
-    done
-    perl -MTime::HiRes=time -e 'printf "cost | %s: %.2f ms a run\n", $ARGV[0], (time - $ARGV[1]) * 5' "$1" "$start"
-}
+# other places of settings: of this host only, of every user, managed; and
+# another home directory. Each with tr-TR where the user has en
+OTHER_DOMAIN=yes
+defaults write -g AppleLanguages -array en
+OTHER_DOMAIN='' settle
+defaults -currentHost write -g AppleLanguages -array tr-TR
+sleep 1
+echo "other | this host: defaults read -g: $(defaults read -g AppleLanguages 2>&1 | tr -d '\n '); -currentHost: $(defaults -currentHost read -g AppleLanguages 2>&1 | tr -d '\n '); files: $(echo "$HOME"/Library/Preferences/ByHost/.Global*)"
+measure "this host (tr-TR), user (en)"
+defaults -currentHost delete -g AppleLanguages
+system_before=$(defaults read /Library/Preferences/.GlobalPreferences AppleLanguages 2> /dev/null)
+system_set=$?
+echo "other | every user, as found: $(echo "$system_before" | tr -d '\n ') (status $system_set)"
+if sudo -n true 2> /dev/null; then
+    sudo defaults write /Library/Preferences/.GlobalPreferences AppleLanguages -array tr-TR
+    sleep 1
+    measure "every user (tr-TR), user (en)"
+    if test "$system_set" = 0; then sudo defaults write /Library/Preferences/.GlobalPreferences AppleLanguages "$system_before"
+    else sudo defaults delete /Library/Preferences/.GlobalPreferences AppleLanguages
+    fi
+    managed="/Library/Managed Preferences/$(id -un)/.GlobalPreferences.plist"
+    sudo mkdir -p "$(dirname "$managed")"
+    sudo defaults write "${managed%.plist}" AppleLanguages -array tr-TR
+    sudo chmod 644 "$managed"
+    sudo killall cfprefsd 2> /dev/null
+    sleep 2
+    echo "other | managed: defaults read -g: $(defaults read -g AppleLanguages 2>&1 | tr -d '\n ')"
+    measure "managed (tr-TR), user (en)"
+    sudo rm -f "$managed"
+    managed=
+    sudo killall cfprefsd 2> /dev/null
+    sleep 2
+else
+    echo "NOT MEASURED: the settings of every user, managed settings (no sudo)"
+fi
+# another home directory: without the file, and with one of tr-TR
+mkdir -p "$out/home/Library/Preferences" "$out/empty"
+printf '%s' '<plist version="1.0"><dict><key>AppleLanguages</key><array><string>tr-TR</string></array></dict></plist>' \
+    > "$out/home/Library/Preferences/.GlobalPreferences.plist"
+MORE_ENVIRONMENTS="HOME=$PWD/$out/empty
+HOME=$PWD/$out/home
+HOME=$PWD/$out/home LANG=en_US.UTF-8
+"
+measure "user (en), another home"
 defaults write -g AppleLanguages -array tr-TR
-cost "fpp-check, nothing asked" target/release/fpp-check "$out/no-i.fpp"
-cost "fpp-check, preferred language tr-TR" target/release/fpp-check "$out/case.fpp"
-cost "defaults read -g AppleLanguages alone" /usr/bin/defaults read -g AppleLanguages
+OTHER_DOMAIN='' settle
+measure "user (tr-TR), another home"
+MORE_ENVIRONMENTS=
+OTHER_DOMAIN=
+
+# the form of the file after each kind of write
+defaults write -g AppleLanguages -array tr-TR
+settle
+plutil -convert xml1 "$preferences" && echo "form | converted to XML: $(file -b "$preferences")"
+"$probe" "$preferences" | tr '\n' ' '; echo
+measure "AppleLanguages=(tr-TR), the file in XML"
+defaults write -g AppleLanguages -array en
+measure "AppleLanguages=(en), written after the file was XML"
+
+# the cost of reading the settings: fpp-check on a model that has no `i` to
+# convert (nothing is read), on the model above with a preferred language
+# (the file is read), and with a home directory that has no file
+# (`defaults` is asked); the runs alternate, 300 each
+sed 's/pin/pan/; s/PIN/PAN/' "$out/case.fpp" > "$out/no-i.fpp"
+defaults write -g AppleLanguages -array tr-TR
+settle
+perl -MTime::HiRes=time -e '
+    my ($home, @runs) = @ARGV;
+    my @names = ("nothing read", "the file read", "no file, defaults asked");
+    my @total = (0, 0, 0);
+    for my $round (1 .. 300) {
+        for my $case (0 .. 2) {
+            local $ENV{HOME} = $case == 2 ? $home : $ENV{HOME};
+            my $start = time;
+            system("LANG=tr_TR.UTF-8 $runs[$case == 0 ? 0 : 1] > /dev/null 2>&1");
+            $total[$case] += time - $start;
+        }
+    }
+    printf "cost | fpp-check, %s: %.2f ms a run\n", $names[$_], $total[$_] / 0.3 for 0 .. 2;
+    my $more = ($total[1] - $total[0]) / 0.3;
+    printf "cost | reading the file: %.2f ms a run more (target: within 1 ms)\n", $more;
+    exit($more > 1 ? 1 : 0);
+' "$PWD/$out/empty" "target/release/fpp-check $out/no-i.fpp" "target/release/fpp-check $out/case.fpp"
+cost=$?
 defaults write -g AppleLanguages -array
-cost "fpp-check, no preferred language" target/release/fpp-check "$out/case.fpp"
+settle
+echo "settle | $late writes after which the file was late, the longest delay $longest ms"
+test "$cost" = 0 || { echo "the file costs more than 1 ms a run"; differences=$((differences + 1)); }
 
 echo "$differences differences between the reference and the tools"
 test "$differences" = 0

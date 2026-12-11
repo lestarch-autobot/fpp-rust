@@ -28,6 +28,9 @@
 
 mod archive;
 mod glibc;
+mod plist;
+
+pub use plist::Preferred;
 
 use fpp_core::CaseLanguage;
 use glibc::{Found, Locales};
@@ -113,22 +116,65 @@ fn messages_of(categories: &str) -> Option<String> {
 /// The utility of macOS that prints the settings of the user.
 const SETTINGS: &str = "/usr/bin/defaults";
 
-/// What macOS prints for the preferred languages of the user (the setting
-/// `AppleLanguages`: `(`, `"tr-TR",`, `en`, `)` on a line each), if it can
-/// be asked and the setting is there.
-fn ask_languages() -> Option<String> {
-    let mut command = std::process::Command::new(SETTINGS);
-    let output = command.args(["read", "-g", "AppleLanguages"]).output();
-    let output = output.ok().filter(|output| output.status.success())?;
-    String::from_utf8(output.stdout).ok()
+/// The file of the settings of the user, below the home directory.
+const PREFERENCES: &str = "Library/Preferences/.GlobalPreferences.plist";
+
+/// The largest file of settings that is read (that of a user has a few
+/// thousand bytes).
+const PREFERENCES_LIMIT: u64 = 1 << 22;
+
+/// The preferred languages of the user of macOS (the setting
+/// `AppleLanguages`): read from the file of the settings; the utility
+/// `defaults`, a process, is asked only where that file is missing, cannot
+/// be read or has no such setting. `None` if neither has it.
+fn ask_languages() -> Option<Preferred> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let file = home.and_then(|home| read_languages(&home.join(PREFERENCES)));
+    file.or_else(|| ask_settings(SETTINGS))
 }
 
-/// The language code of the first of the languages that macOS prints as
-/// `languages` (`tr` of `tr-TR`); `None` if it is no list or an empty one.
-fn first_language(languages: &str) -> Option<String> {
-    let languages = languages.trim_start().strip_prefix('(')?;
-    let is_mark = |c: char| c.is_whitespace() || "(),\"".contains(c);
-    let first = languages.split(is_mark).find(|word| !word.is_empty())?;
+/// The preferred languages in the file `path` of settings, if it has them.
+pub fn read_languages(path: &std::path::Path) -> Option<Preferred> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    let file = std::fs::File::open(path).ok()?;
+    let read = file
+        .take(PREFERENCES_LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if read as u64 > PREFERENCES_LIMIT {
+        return None;
+    }
+    plist::preferred(&bytes)?
+}
+
+/// The preferred languages that the utility `settings` prints, if it can
+/// be run and the setting is there.
+pub fn ask_settings(settings: &str) -> Option<Preferred> {
+    let mut command = std::process::Command::new(settings);
+    let output = command.args(["read", "-g", "AppleLanguages"]).output();
+    let output = output.ok().filter(|output| output.status.success())?;
+    Some(printed_languages(&String::from_utf8(output.stdout).ok()?))
+}
+
+/// The preferred languages that `defaults` prints as `languages`: `(`,
+/// `"tr-TR",`, `en`, `)` on a line each.
+fn printed_languages(languages: &str) -> Preferred {
+    let first = languages.trim_start().strip_prefix('(').and_then(|list| {
+        let is_mark = |c: char| c.is_whitespace() || "(),\"".contains(c);
+        list.split(is_mark).find(|word| !word.is_empty())
+    });
+    first.map_or(Preferred::None, |name| {
+        Preferred::Language(name.to_string())
+    })
+}
+
+/// The language code of the preferred languages (`tr` of `tr-TR`); `None`
+/// if the setting is no list or an empty one.
+fn first_language(languages: &Preferred) -> Option<String> {
+    let Preferred::Language(first) = languages else {
+        return None;
+    };
     let language = first.split(['-', '_']).next()?;
     Some(language.to_ascii_lowercase())
 }
@@ -158,7 +204,7 @@ pub struct Locale {
     /// Asks the utility `locale`
     utility: fn(&[(String, String)]) -> Option<Answer>,
     /// Asks macOS for the preferred languages of the user
-    languages: fn() -> Option<String>,
+    languages: fn() -> Option<Preferred>,
     /// Asks the utility `locale` for the locale of messages
     messages: fn(&[(String, String)]) -> Option<String>,
     /// The character set of the locale that the C library sets, once asked
@@ -254,10 +300,11 @@ impl Locale {
     /// user: it is the first of the preferred languages (`AppleLanguages`),
     /// whatever the region (`AppleLocale`) and the environment are
     /// (measured with the reference on macOS, `scripts/macos-languages.sh`).
-    /// The settings are asked for with the utility `defaults` of the
-    /// system, a process, and only when a tool first converts a text that
-    /// these languages convert otherwise; where it cannot be run, the rules
-    /// are those of the root locale. Where that setting is an empty list or
+    /// The setting is read from the file of the settings of the user (the
+    /// utility `defaults` of the system, a process, is asked only where
+    /// the file does not answer), and only when a tool first converts a
+    /// text that these languages convert otherwise; where neither answers,
+    /// the rules are those of the root locale. Where that setting is an empty list or
     /// no list, see [`Locale::language_of_environment`].
     pub fn case_language(&self) -> CaseLanguage {
         if self.macos {
@@ -456,7 +503,7 @@ mod tests {
 
     #[test]
     fn the_language_of_macos_is_the_first_that_the_user_prefers() {
-        let of = |languages: fn() -> Option<String>, variables: &[(&str, &str)], macos| {
+        let of = |languages: fn() -> Option<Preferred>, variables: &[(&str, &str)], macos| {
             let variables = variables
                 .iter()
                 .map(|(n, v)| (n.to_string(), v.to_string()));
@@ -469,11 +516,11 @@ mod tests {
         };
         let (root, turkic) = (CaseLanguage::Root, CaseLanguage::Turkic);
         let english = [("LC_ALL", "en_US.UTF-8")];
-        let turkish: fn() -> _ = || Some("(\n    \"tr-TR\",\n    en\n)\n".to_string());
+        let turkish: fn() -> _ = || Some(printed_languages("(\n    \"tr-TR\",\n    en\n)\n"));
         assert_eq!(of(turkish, &[], true), turkic);
         assert_eq!(of(turkish, &english, true), turkic);
         assert_eq!(of(turkish, &[("LC_ALL", "C")], true), turkic);
-        let second: fn() -> _ = || Some("(\n    en,\n    \"tr-TR\"\n)\n".to_string());
+        let second: fn() -> _ = || Some(printed_languages("(\n    en,\n    \"tr-TR\"\n)\n"));
         assert_eq!(of(second, &[("LC_ALL", "tr_TR.UTF-8")], true), root);
         // the settings cannot be asked for, or have no languages
         assert_eq!(of(|| None, &[], true), root);
@@ -481,8 +528,8 @@ mod tests {
         assert_eq!(of(|| None, &turkish_locale, true), root);
         // an empty list, or no list: the environment, as measured
         for languages in [
-            || Some("(\n)\n".to_string()),
-            || Some("tr-TR\n".to_string()),
+            || Some(printed_languages("(\n)\n")),
+            || Some(printed_languages("tr-TR\n")),
         ] {
             type Messages = fn(&[(String, String)]) -> Option<String>;
             let of = |variables: &[(&str, &str)], messages: Messages| {
@@ -529,7 +576,7 @@ mod tests {
         // Linux does not ask
         assert_eq!(of(|| panic!("not macOS"), &english, false), root);
 
-        let first = |languages| first_language(languages);
+        let first = |languages| first_language(&printed_languages(languages));
         assert_eq!(first("(\n    tr\n)\n").as_deref(), Some("tr"));
         assert_eq!(first("(\n    \"az-Latn-AZ\"\n)").as_deref(), Some("az"));
         assert_eq!(first("(\n    \"TR_tr\",\n    lt\n)").as_deref(), Some("tr"));
@@ -537,6 +584,47 @@ mod tests {
         assert_eq!(first("(\n)"), None);
         assert_eq!(first("tr-TR\n"), None);
         assert_eq!(first(""), None);
+    }
+
+    /// The file of the settings answers; the utility where it does not.
+    #[test]
+    fn the_settings_are_read_from_the_file_then_asked_of_the_utility() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = std::env::temp_dir().join(format!("fpp-settings-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let file = directory.join("settings.plist");
+        let list = |items: &str| {
+            format!("<plist><dict><key>AppleLanguages</key><array>{items}</array></dict></plist>")
+        };
+        std::fs::write(&file, list("<string>tr-TR</string>")).unwrap();
+        let turkish = Some(Preferred::Language("tr-TR".to_string()));
+        assert_eq!(read_languages(&file), turkish);
+        std::fs::write(&file, list("")).unwrap();
+        assert_eq!(read_languages(&file), Some(Preferred::None));
+        std::fs::write(&file, "<plist><dict></dict></plist>").unwrap();
+        assert_eq!(read_languages(&file), None);
+        std::fs::write(&file, "bplist00").unwrap();
+        assert_eq!(read_languages(&file), None);
+        assert_eq!(read_languages(&directory.join("none")), None);
+        assert_eq!(read_languages(&directory), None);
+        let large = std::fs::File::create(&file).unwrap();
+        large.set_len(PREFERENCES_LIMIT + 1).unwrap();
+        assert_eq!(read_languages(&file), None);
+
+        let utility = directory.join("defaults");
+        let script = "#!/bin/sh\n[ \"$*\" = \"read -g AppleLanguages\" ] || exit 2\n\
+                      printf '(\\n    \"tr-TR\",\\n    en\\n)\\n'\n";
+        std::fs::write(&utility, script).unwrap();
+        std::fs::set_permissions(&utility, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(ask_settings(utility.to_str().unwrap()), turkish);
+        std::fs::write(&utility, "#!/bin/sh\nexit 1\n").unwrap();
+        assert_eq!(ask_settings(utility.to_str().unwrap()), None);
+        assert_eq!(ask_settings(directory.join("none").to_str().unwrap()), None);
+        std::fs::remove_dir_all(&directory).unwrap();
+        // this system: the file of the user if it is macOS, else nothing
+        if !cfg!(target_os = "macos") {
+            assert_eq!(ask_languages(), None);
+        }
     }
 
     /// The table of the seventh review: the runtime of the reference on a
