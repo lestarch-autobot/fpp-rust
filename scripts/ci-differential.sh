@@ -225,6 +225,12 @@ syntax)
     scripts/differential-syntax.py --allow-reference-crashes fpp-to-fpp -- tests/corpus/syntax-review
     cargo test --release -p fpp_lsp_parser --test corpus -- --ignored --nocapture
     ;;
+docs)
+    # The FPP examples of the user's guide and of the specification of the
+    # reference: the guide's own rule (a block passes fpp-check or is marked
+    # as an error), then every block against the reference tools
+    scripts/differential-docs.py -v
+    ;;
 supplemental)
     # The expected output of the supplemental tests is what the reference
     # tools generate: regenerate one test in every <shards>, from <shard>
@@ -239,7 +245,7 @@ supplemental)
     test -z "$(git status --porcelain tests/supplemental)"
     ;;
 *)
-    echo "usage: $0 cli|node-ids|oracles|audit|errors|xml|locales|dict-layout|cpp|jvm|syntax|supplemental <shard> <shards>" >&2
+    echo "usage: $0 cli|node-ids|oracles|audit|errors|xml|locales|dict-layout|cpp|jvm|syntax|docs|supplemental <shard> <shards>" >&2
     exit 2
     ;;
 esac
