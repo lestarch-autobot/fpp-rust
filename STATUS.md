@@ -1248,7 +1248,10 @@ is not a test:
   that of the locale of messages that the C library sets (asked of
   `/usr/bin/locale`, a second process); where it sets none or `C`, that
   of the name in `LANG`, even of a locale that is not installed
-  (`LANG=az_AZ`). Not measured: the setting removed (the runner cannot
+  (`LANG=az_AZ`). The cost, measured on the macOS runner of CI (200
+  runs of `fpp-check` each): 9.0 ms a run where nothing is asked, 22.2 ms
+  where `defaults` is (it alone takes 14.9 ms), 31.3 ms where `locale` is
+  asked too. Not measured: the setting removed (the runner cannot
   remove it). Not reproduced:
   - on macOS, the tests `locale_case_*`: their expected output is that of
     Linux, where the environment names the language, and on macOS the
