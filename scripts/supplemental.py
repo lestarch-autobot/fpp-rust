@@ -17,6 +17,10 @@ A test is a directory `tests/supplemental/<tool>/<test>/` with
               (`tool <&-`)
   null-stdin  if present, the standard input of the tool is the null device,
               open for reading and writing (`tool 0<>/dev/null`)
+  write-only-stdin  if present, the standard input of the tool cannot be
+              read; the file names how it is open: `null` (`tool 0>/dev/null`),
+              `append` (`tool 0>>file`) or `pipe`
+              (the write end of a pipe)
   java-options  options of the JVM that runs the reference tool (may be
               absent): `-Xss1g` gives it the stack that the native image of
               the reference has, which input nested hundreds deep needs
@@ -47,6 +51,7 @@ Usage:
 """
 
 import argparse
+import contextlib
 import filecmp
 import os
 import re
@@ -73,7 +78,7 @@ AUTHOR = rb"// \\author [user name]"
 JDK_FRAME = re.compile(rb"^(\tat java\.base/[^(\n]*)\([^)\n]*\)$", re.MULTILINE)
 JDK_FRAME_LOCATION = rb"\1([ location ])"
 FPRIME = ROOT / "reference" / "fpp" / "compiler" / "tools" / "fpp-to-cpp" / "test" / "fprime"
-RESERVED = {"args", "stdin", "closed-stdin", "null-stdin", "env", "dirs", "java-options", "platforms", "expected"}
+RESERVED = {"args", "stdin", "closed-stdin", "null-stdin", "write-only-stdin", "env", "dirs", "java-options", "platforms", "expected"}
 # The platforms of a test (its file `platforms`, one name per line): those on
 # which the Java runtime of the reference gives the output in expected/.
 # Linux, where expected/ is generated, is always one (scripts/ratchet.py).
@@ -119,6 +124,29 @@ def platforms_of(directory):
     return set(listed.read_text().split()) if listed.is_file() else set(PLATFORMS)
 
 
+@contextlib.contextmanager
+def write_only_descriptor(shape, scratch):
+    """A descriptor that is open for writing only, as `shape` names it."""
+    opened = []
+    try:
+        if shape == "null":
+            opened.append(os.open(os.devnull, os.O_WRONLY))
+        elif shape == "append":
+            path = scratch / "write-only-stdin.out"
+            opened.append(os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644))
+        elif shape == "pipe":
+            read_end, write_end = os.pipe()
+            opened += [write_end, read_end]
+        else:
+            raise OSError(f"write-only-stdin: unknown shape `{shape}`")
+        yield opened[0]
+    finally:
+        for descriptor in opened:
+            os.close(descriptor)
+        if shape == "append":
+            (scratch / "write-only-stdin.out").unlink(missing_ok=True)
+
+
 def run_tool(bin_dir, test, name, tests_dir=TESTS):
     """Run the tool of `test` in a scratch copy; return the directory holding
     stdout, stderr, status, files/ and written in the layout of expected/,
@@ -139,7 +167,7 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
         if directory.exists():
             shutil.rmtree(directory)
     result.mkdir(parents=True)
-    shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin", "null-stdin", PLATFORMS_FILE))
+    shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin", "null-stdin", "write-only-stdin", PLATFORMS_FILE))
     if (source / "dirs").exists():
         # Empty directories, which git does not track
         for directory in (source / "dirs").read_text().split():
@@ -170,6 +198,13 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
             with open(os.devnull, "r+b") as null:
                 process = subprocess.run(
                     [str(bin_dir / tool), *args], cwd=work, stdin=null,
+                    capture_output=True, timeout=TIMEOUT_SECONDS, env=environment,
+                )
+        elif (source / "write-only-stdin").exists():
+            shape = (source / "write-only-stdin").read_text().strip()
+            with write_only_descriptor(shape, result) as descriptor:
+                process = subprocess.run(
+                    [str(bin_dir / tool), *args], cwd=work, stdin=descriptor,
                     capture_output=True, timeout=TIMEOUT_SECONDS, env=environment,
                 )
         else:

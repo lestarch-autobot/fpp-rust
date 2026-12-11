@@ -60,7 +60,7 @@ fn code_units_started_by(byte: u8) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::read_text_up_to;
+    use super::{MAX_CODE_UNITS, read_text, read_text_up_to};
     use std::io::{ErrorKind, Read};
 
     #[test]
@@ -90,6 +90,16 @@ mod tests {
         let error = read_text_up_to(&mut zeros, 1000).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidData);
         assert_eq!(zeros.limit(), (1 << 40) - 1001);
+    }
+
+    /// The limit of the tools is the longest array of the Java runtime, not
+    /// a smaller round number (sixth review of unit A, finding 3).
+    #[test]
+    fn the_limit_is_the_longest_java_array() {
+        assert_eq!(MAX_CODE_UNITS, i32::MAX as u64 - 8);
+        // One code unit more than 16 MiB
+        let lines = std::io::repeat(b'\n').take((16 << 20) + 1);
+        assert_eq!(read_text(lines).unwrap().len(), (16 << 20) + 1);
     }
 
     #[test]

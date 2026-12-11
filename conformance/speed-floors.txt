@@ -1,7 +1,7 @@
 # Floors of the speed-up of fpp-syntax over the reference native build, per
 # platform (scripts/bench-syntax.py --floors, run by the Conformance jobs).
 #
-#   platform  per-process-floor  x20-floor  # medians the floors come from
+#   platform  per-process-floor  x20-floor  traced-floor  # medians the floors come from
 #
 # The x20 floor is 0.65 of the median that the Conformance job of that
 # platform measured against the native image of the pinned commit
@@ -28,6 +28,15 @@
 # medians of the nine runs from 3f3bd735 to 04787ed3 against the fprime-fpp
 # 4.0.0a2 wheel, and are set from five native runs when there are five (the
 # log line of each workload is `<workload> <ms> <ms> <N>x`).
-linux-x86_64   1.4  4.7   # per file: wheel median 2.8x; x20: native median 7.2x
-linux-aarch64  1.3  5.9   # per file: wheel median 2.6x; x20: native median 9.15x
-darwin-arm64   1.3  4.2   # wheel medians: per file 2.7x, x20 8.5x
+#
+# The traced floor is that of the per-process workload with RUST_BACKTRACE
+# set, where a tool starts twice (STATUS.md, "Limited address space"): 0.6
+# of what the Conformance jobs measured on `main` at 2943907c (1.2 on
+# linux-x86_64, 1.3 on linux-aarch64, 1.4 on darwin-arm64: one run each,
+# the first on `main` with that workload, so not a median), rounded down. So it is below 1: with
+# the variable set, a tool that takes 1.67 times as long to start fails,
+# and one that is a little slower per file than the reference does not.
+# These are set again with the per-process floors.
+linux-x86_64   1.4  4.7  0.7   # per file: wheel median 2.8x; x20: native median 7.2x
+linux-aarch64  1.3  5.9  0.75  # per file: wheel median 2.6x; x20: native median 9.15x
+darwin-arm64   1.3  4.2  0.8   # wheel medians: per file 2.7x, x20 8.5x

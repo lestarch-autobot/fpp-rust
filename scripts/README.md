@@ -59,6 +59,7 @@ describes the workflows that use them.
 | `differential-docs.py` | the FPP examples of the user's guide and the specification of the reference: the rule of the guide's `check.do`, and every block against the reference tools |
 | `differential-supplemental.sh`, `differential-generated.sh` | `fpp-to-dict` and `fpp-to-layout` on the supplemental tests and on generated models |
 | `differential-dict-layout-locales.py` | `fpp-to-dict` and `fpp-to-layout` on directory names, file names and text outside the character set of the locale, in 19 locales (UTF-8, `C`, none, not installed, ISO-8859-1, ISO-8859-15, EUC-JP, GB18030, no `locale` utility): what is written, created and deleted; `--self-test` shows that a tool that ignores the locale is reported |
+| `differential-input-shapes.sh` | the tools on standard input that is closed, write-only, a directory or the null device, on `/dev/zero` and on a valid model of more than 16 MiB (job "Conformance", every platform) |
 | `differential-oversized.sh` | `fpp-to-dict` at the lengths where the reference cannot print a dictionary (needs 26 GB; not run by CI) |
 | `differential-node-ids.py`, `differential-entry-hashes.py`, `differential-semantic-oracles.py` | the Scala hash codes that decide the order of output (`scala-oracle/`) |
 | `scala_oracle.py` | what these share: running an oracle, telling a rejected model from a failed run, retrying and keeping the evidence |

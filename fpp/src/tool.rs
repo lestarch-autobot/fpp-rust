@@ -129,13 +129,17 @@ fn probe_standard_input() {
 /// The environment variable by which a process that starts the tool in its
 /// own place (a launcher of the wheel in `multicall.rs`, the tool itself in
 /// `run_tool`) tells it that standard input was closed: the runtime of that
-/// process has opened the null device in its place.
+/// process has opened the null device in its place. Its value is the
+/// identifier of the process, which the tool that takes its place keeps: a
+/// variable that some other process has set, or that a user has, says
+/// nothing.
 pub(crate) const LAUNCHER_STDIN_CLOSED: &str = "FPP_LAUNCHER_STDIN_CLOSED";
 
-/// Tell the process that `command` starts that standard input was `closed`.
+/// Tell the process that `command` starts in place of this one that standard
+/// input was `closed`.
 pub(crate) fn name_closed_stdin(command: &mut std::process::Command, closed: bool) {
     if closed {
-        command.env(LAUNCHER_STDIN_CLOSED, "1");
+        command.env(LAUNCHER_STDIN_CLOSED, std::process::id().to_string());
     }
 }
 
@@ -143,36 +147,79 @@ pub(crate) fn name_closed_stdin(command: &mut std::process::Command, closed: boo
 /// which the reference reports as `cannot open file stdin`.
 #[cfg(unix)]
 pub(crate) fn stdin_was_closed() -> bool {
-    if STDIN_CLOSED_AT_START.load(std::sync::atomic::Ordering::Relaxed) {
-        return true;
-    }
-    if std::env::var_os(LAUNCHER_STDIN_CLOSED).is_some() {
-        return stdin_is_the_replacement_of_the_runtime();
-    }
-    false
+    STDIN_CLOSED_AT_START.load(std::sync::atomic::Ordering::Relaxed)
+        || closed_before_this_program(
+            std::env::var_os(LAUNCHER_STDIN_CLOSED).as_deref(),
+            std::process::id(),
+            access_mode(rustix::stdio::stdin()),
+            is_null_device(rustix::stdio::stdin()),
+        )
 }
 
-/// Whether standard input is what the Rust runtime opens in place of a
-/// closed descriptor: the null device, for reading and writing. A launcher
-/// that names a closed input in the environment has left this one; an input
-/// that is anything else is read, whatever the environment says.
+/// Whether the program that this one replaced found standard input closed:
+/// it named this process in `variable`, and standard input is what the Rust
+/// runtime opens in place of a closed descriptor, the null device for
+/// reading and writing. An input that is anything else is read, whatever
+/// the environment says.
 #[cfg(unix)]
-fn stdin_is_the_replacement_of_the_runtime() -> bool {
-    use rustix::fs::{OFlags, fcntl_getfl, fstat};
-    let stdin = std::io::stdin();
-    let read_write = fcntl_getfl(&stdin).is_ok_and(|flags| flags & OFlags::ACCMODE == OFlags::RDWR);
+fn closed_before_this_program(
+    variable: Option<&std::ffi::OsStr>,
+    process: u32,
+    mode: Option<rustix::fs::OFlags>,
+    is_null_device: bool,
+) -> bool {
+    let names_this_process = variable
+        .and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|value| value == process.to_string());
+    names_this_process && mode == Some(rustix::fs::OFlags::RDWR) && is_null_device
+}
+
+/// Whether `descriptor` is open for reading, for writing or for both
+#[cfg(unix)]
+fn access_mode(descriptor: impl std::os::fd::AsFd) -> Option<rustix::fs::OFlags> {
+    let flags = rustix::fs::fcntl_getfl(descriptor).ok()?;
+    Some(flags & rustix::fs::OFlags::ACCMODE)
+}
+
+/// Whether `descriptor` is the null device
+#[cfg(unix)]
+fn is_null_device(descriptor: impl std::os::fd::AsFd) -> bool {
+    use rustix::fs::fstat;
     let device = |stat: rustix::fs::Stat| (stat.st_dev, stat.st_ino);
     let null = std::fs::File::open("/dev/null")
         .ok()
         .and_then(|null| fstat(&null).ok());
-    let is_null =
-        null.is_some_and(|null| fstat(&stdin).is_ok_and(|stat| device(stat) == device(null)));
-    read_write && is_null
+    null.is_some_and(|null| fstat(descriptor).is_ok_and(|stat| device(stat) == device(null)))
 }
 
 #[cfg(not(unix))]
 pub(crate) fn stdin_was_closed() -> bool {
     false
+}
+
+/// Descriptor 0 as it is, read without the standard library: that one reads
+/// a descriptor that cannot be read (`0>/dev/null`, the write end of a pipe)
+/// as an empty input, and the reference cannot open it.
+#[cfg(unix)]
+struct StandardInput;
+
+#[cfg(unix)]
+impl std::io::Read for StandardInput {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        Ok(rustix::io::read(rustix::stdio::stdin(), buffer)?)
+    }
+}
+
+/// The text of standard input, or none where the reference cannot open it
+fn read_standard_input() -> Option<String> {
+    if stdin_was_closed() {
+        return None;
+    }
+    #[cfg(unix)]
+    let input = StandardInput;
+    #[cfg(not(unix))]
+    let input = std::io::stdin().lock();
+    fpp_fs::reference::read_text(input).ok()
 }
 
 /// Parse the input files of a tool into translation units.
@@ -184,11 +231,7 @@ pub(crate) fn stdin_was_closed() -> bool {
 pub fn parse_files(files: &[String], imports: &[String]) -> Result<Vec<TransUnit>, ToolError> {
     let mut tul = Vec::new();
     if files.is_empty() {
-        if stdin_was_closed() {
-            return Err(cannot_open("stdin"));
-        }
-        let content = fpp_fs::reference::read_text(std::io::stdin().lock())
-            .map_err(|_| cannot_open("stdin"))?;
+        let content = read_standard_input().ok_or_else(|| cannot_open("stdin"))?;
         tul.push(parse_source(SourceFile::new("stdin", content))?);
     }
     // As in the reference (Parser.scala, `parseFile`), each file is opened
@@ -313,9 +356,85 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(named(false), []);
+        let this_process = std::process::id().to_string();
         assert_eq!(
             named(true),
-            [(LAUNCHER_STDIN_CLOSED.into(), Some("1".into()))]
+            [(LAUNCHER_STDIN_CLOSED.into(), Some(this_process.into()))]
+        );
+    }
+
+    /// The variable says that standard input was closed only where it names
+    /// this process and the input is what the runtime opens for a closed one.
+    #[cfg(unix)]
+    #[test]
+    fn a_closed_standard_input_is_named_by_the_process_and_seen_in_the_descriptor() {
+        use rustix::fs::OFlags;
+        use std::ffi::OsStr;
+        let closed = |variable: Option<&str>, mode, null| {
+            closed_before_this_program(variable.map(OsStr::new), 4242, mode, null)
+        };
+        assert!(closed(Some("4242"), Some(OFlags::RDWR), true));
+        // What a user or another process has set
+        assert!(!closed(Some("1"), Some(OFlags::RDWR), true));
+        assert!(!closed(Some("4243"), Some(OFlags::RDWR), true));
+        assert!(!closed(Some(""), Some(OFlags::RDWR), true));
+        assert!(!closed(None, Some(OFlags::RDWR), true));
+        // `0</dev/null` and `0>/dev/null` are not the descriptor of the runtime
+        assert!(!closed(Some("4242"), Some(OFlags::RDONLY), true));
+        assert!(!closed(Some("4242"), Some(OFlags::WRONLY), true));
+        assert!(!closed(Some("4242"), None, true));
+        // `0<>file`
+        assert!(!closed(Some("4242"), Some(OFlags::RDWR), false));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_access_mode_and_the_null_device_are_those_of_the_descriptor() {
+        use rustix::fs::OFlags;
+        let open = |path: &str, read, write| {
+            std::fs::OpenOptions::new()
+                .read(read)
+                .write(write)
+                .open(path)
+                .expect("open")
+        };
+        let dir = scratch("tool_access_mode");
+        let file = dir.join("file");
+        std::fs::write(&file, "").expect("write");
+        let file = file.to_str().expect("path");
+        for (path, null) in [("/dev/null", true), (file, false)] {
+            for (read, write, mode) in [
+                (true, false, OFlags::RDONLY),
+                (false, true, OFlags::WRONLY),
+                (true, true, OFlags::RDWR),
+            ] {
+                let descriptor = open(path, read, write);
+                assert_eq!(access_mode(&descriptor), Some(mode), "{path}");
+                assert_eq!(is_null_device(&descriptor), null, "{path}");
+            }
+        }
+    }
+
+    /// A descriptor that cannot be read is an error, not an empty input.
+    #[cfg(unix)]
+    #[test]
+    fn reading_a_descriptor_that_is_open_for_writing_fails() {
+        use std::io::Read;
+        struct Descriptor(std::fs::File);
+        impl Read for Descriptor {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                Ok(rustix::io::read(&self.0, buffer)?)
+            }
+        }
+        let write_only = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/null")
+            .expect("open");
+        assert!(fpp_fs::reference::read_text(Descriptor(write_only)).is_err());
+        let readable = std::fs::File::open("/dev/null").expect("open");
+        assert_eq!(
+            fpp_fs::reference::read_text(Descriptor(readable)).ok(),
+            Some(String::new())
         );
     }
 

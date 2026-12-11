@@ -763,8 +763,22 @@ Known differences, all of them inputs on which the reference crashes:
   the executable (crate `ctor`, with `rustix` for the `fcntl`), which keeps
   `fpp` under `#![forbid(unsafe_code)]`. A process that starts the tool in
   its own place (the launchers of the wheel, the restart without
-  `RUST_BACKTRACE`) passes what it saw in `FPP_LAUNCHER_STDIN_CLOSED`.
-  Supplemental tests `rev5a_null_stdin` (Scala-generated).
+  `RUST_BACKTRACE`) passes what it saw in `FPP_LAUNCHER_STDIN_CLOSED`, whose
+  value is its process identifier, which the tool that takes its place has
+  too. The variable is believed only with that value and only where
+  standard input is the null device open for reading and writing, so a
+  value that a user sets (`FPP_LAUNCHER_STDIN_CLOSED=1 fpp-check
+  0<>/dev/null`) changes nothing. One case is left: a shell that sets the
+  variable to its own identifier and then replaces itself by the tool
+  (`FPP_LAUNCHER_STDIN_CLOSED=$$ exec fpp-check 0<>/dev/null`) is what a
+  launcher does, and is believed. Supplemental tests `rev5a_null_stdin`
+  (Scala-generated).
+- **Standard input that cannot be read** (`fpp-check 0>/dev/null`,
+  `0>>file`, `0>/dev/full`, the write end of a pipe) is `cannot open file
+  stdin`, as in the reference. The tools read descriptor 0 with `rustix`
+  and not through `std::io::stdin`, which reads such a descriptor (`EBADF`)
+  as an empty input. Supplemental tests `rev6a_write_only_stdin_*`
+  (Scala-generated; `full` on Linux only, macOS has no `/dev/full`).
 - **Large inputs to `fpp-to-fpp`.** `FppWriter` and `ExpandTemplates` of the
   reference recurse over lists and operator chains and overflow the JVM stack
   (observed with 20000 definitions in a file and with a chain of 3000 `+`);
@@ -787,6 +801,8 @@ native image, and nothing else: a difference not in this table is a defect.
 | `fpp-to-fpp` on 20,000 definitions or a chain of 3,000 `+` | `StackOverflowError` | output written | the reference crashes |
 | Out of memory | `OutOfMemoryError` and a JVM trace, or `Failed to create the main Isolate` | `memory allocation of N bytes failed`, a `note:` line, status 1 | the two lines are those of the Rust runtime; replacing them needs `unsafe` |
 | Input of more than 2,147,483,639 UTF-16 units, or that never ends (`/dev/zero`) | `cannot open file`, status 1, after 107 s and 4.2 GB | the same output and status, after 2.3 s and 2.1 GB | same result; only time and memory differ |
+| Peak memory on a large valid model (sixth review, 3) | 730 MB, 33.5 s on a model of 23,177,780 bytes (`fpp-syntax`, native image) | 1.75 GB, 7.7 s: 2.4 times the memory, same output | measured by the review, cause not investigated, not reduced |
+| `FPP_LAUNCHER_STDIN_CLOSED=$$ exec fpp-check 0<>/dev/null` (a shell that names itself as a launcher does) | empty input, status 0 | `cannot open file stdin` | the handover of a launcher; any other value of the variable changes nothing |
 | Writer indentation and array nesting of quadratic cost (fourth review, 6) | as slow | as slow | documented with measurements under "Deep nesting", not fixed |
 
 #### Fifth review of unit A: root causes
@@ -847,6 +863,52 @@ native image, and nothing else: a difference not in this table is a defect.
    `Conformance (macos)` jobs whose log says `reference native build:`.
    Then set `darwin-arm64` to 0.6 of the per-file median and 0.65 of the
    x20 median.
+
+#### Sixth review of unit A
+
+1. *Standard input that cannot be read was an empty input.* `std::io::stdin`
+   reads `EBADF` as the end of the input. The tools read descriptor 0 with
+   `rustix::io::read`; any error is `cannot open file stdin`. Supplemental
+   tests `rev6a_write_only_stdin_{null,append,pipe}` for seven tools.
+   `0>/dev/full` has no supplemental test: macOS has no such device, and
+   a test may leave out a platform only where a script compares its
+   inputs with the reference there. `scripts/differential-input-shapes.sh`
+   compares it with the jar on Linux, in CI.
+2. *The variable of the launchers was believed from any environment.* Its
+   value is now the identifier of the process that set it, and it is
+   believed only by that process (a launcher replaces itself by the tool);
+   tests `tool::tests::a_closed_standard_input_is_named_by_the_process_and_seen_in_the_descriptor`
+   (every access mode) and `a_user_cannot_name_standard_input_closed`.
+3. *The bound on the input was pinned by no test.*
+   `reference::tests::the_limit_is_the_longest_java_array` of `fpp_fs`
+   fails for a bound of 16 MiB, and `scripts/differential-input-shapes.sh`
+   compares a valid model of 16.8 MiB with the reference. The memory on
+   such a model is in the table of known deviations.
+4. *The out-of-memory test of the language server* requires, for every
+   limit, the whole of standard error to be one of three outputs and never
+   to hold `panicked`. A thread that the system refuses to the supervisor
+   (`EAGAIN`) is still worded `cannot start the worker: Resource
+   temporarily unavailable`: the wording is in files of the LSP unit.
+5. *`RUST_BACKTRACE`.* The workload with the variable set has a floor
+   (`conformance/speed-floors.txt`, third column). The second start stays:
+   without it the runtime follows `memory allocation of N bytes failed` by
+   a stack trace, and what would avoid both needs `unsafe` in the tools or
+   a nightly compiler (`std::env::remove_var` is `unsafe` since the 2024
+   edition; `std::panic::set_backtrace_style` and
+   `std::alloc::set_alloc_error_hook` are unstable; an allocator that
+   reports the failure itself is an `unsafe impl GlobalAlloc`).
+6. *macOS.* `Conformance (macos)` runs `scripts/differential-input-shapes.sh`:
+   the shapes of standard input and the 16.8 MiB model against the jar,
+   and `fpp-syntax` alone on `/dev/zero` (2.1 GB) against what the native
+   image wrote on Linux (`tests/corpus/endless-input`, generated by
+   `--record-endless`); the reference is not run on that input on macOS,
+   where it would take 4.2 GB. Linux generates that record again from the
+   native image, requires it unchanged and compares our tool with it.
+   **Out of memory is unverified on macOS**: the tests
+   `out_of_memory` of `fpp`, `fpp_format` and `fpp_lsp_server` are for
+   Linux only, because macOS does not enforce a limit on address space
+   (`ulimit -v`, `RLIMIT_AS`) and has no other limit per process that a
+   test can set.
 
 ### Analysis (unit B)
 
@@ -2192,8 +2254,8 @@ largest depth accepted):
   set: on Linux x86-64 `per file` of `scripts/bench-syntax.py` is 1.7x of
   the native reference without the variable and 1.3x with it (the
   Conformance job of CI, which sets it). The script therefore times the
-  tools without the variable (the floors are for that case) and prints the
-  case with it as a fourth workload without a floor,
+  tools without the variable (the first two floors are for that case) and
+  times the case with it as a fourth workload with a floor of its own,
   and replaces the program in the same process, so the name, the
   arguments, the standard streams, the status and the effect of signals
   are unchanged; where the program cannot be started again, the tool goes

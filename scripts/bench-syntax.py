@@ -4,7 +4,7 @@ native-image build of the Scala tools.
 
 usage: scripts/bench-syntax.py [--runs N] [--native FPP] [--markdown]
            [--accepted-only] [--min-speedup X] [--min-parser-speedup Y]
-           [--floors FILE] <directory> ...
+           [--min-traced-speedup Z] [--floors FILE] <directory> ...
 
   scripts/fetch-reference.sh               # the jar of the pinned commit
   FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh) scripts/build-reference-native.sh
@@ -27,7 +27,7 @@ slow moment of the machine meets both.
 the reference per file and on all files; process start-up dominates those, so
 X is a coarse floor. --min-parser-speedup Y is the floor of x20, where the
 time is that of the lexer and the parser: CI sets it so that a parser three
-times slower fails on each platform. --floors FILE takes both floors from
+times slower fails on each platform. --floors FILE takes the floors from
 the line of FILE for this platform (conformance/speed-floors.txt, which says
 how they were set). The tests of `speed` in fpp_lsp_parser are the guards
 that do not depend on the reference.
@@ -36,8 +36,8 @@ The tools are timed without RUST_BACKTRACE in the environment, whatever the
 caller has set (the workflows of CI set it): a tool of fpp-rust that finds
 the variable starts itself again without it (STATUS.md, "Limited address
 space"), which a build does not pay unless the user has set the variable. A
-fourth workload, "per file, RUST_BACKTRACE=1", measures that case and has no
-floor.
+fourth workload, "per file, RUST_BACKTRACE=1", measures that case; its floor
+is --min-traced-speedup Z, the third of the file of floors.
 
 The reference native build is the native image of the pinned commit of
 nasa/fpp, target/reference/native/fpp (scripts/build-reference-native.sh), or
@@ -88,11 +88,12 @@ def this_platform():
 
 
 def floors_of(file):
-    """The floors (per process, x20) of this platform in `file`."""
+    """The floors (per process, x20, per process with RUST_BACKTRACE) of
+    this platform in `file`."""
     for line in Path(file).read_text().splitlines():
         fields = line.split("#")[0].split()
         if fields and fields[0] == this_platform():
-            return float(fields[1]), float(fields[2])
+            return float(fields[1]), float(fields[2]), float(fields[3])
     sys.exit(f"{file} has no floors for {this_platform()}")
 
 
@@ -117,7 +118,7 @@ def accepts(tool, file):
     return done.returncode == 0
 
 
-# The workload that has no floor: one process per file with RUST_BACKTRACE set
+# One process per file with RUST_BACKTRACE set: the tool starts twice
 TRACED = "per file, RUST_BACKTRACE=1"
 
 
@@ -129,11 +130,14 @@ def main():
     parser.add_argument("--accepted-only", action="store_true")
     parser.add_argument("--min-speedup", type=float)
     parser.add_argument("--min-parser-speedup", type=float)
+    parser.add_argument("--min-traced-speedup", type=float)
     parser.add_argument("--floors")
     parser.add_argument("directories", nargs="+")
     args = parser.parse_args()
     if args.floors:
-        args.min_speedup, args.min_parser_speedup = floors_of(args.floors)
+        args.min_speedup, args.min_parser_speedup, args.min_traced_speedup = floors_of(
+            args.floors
+        )
 
     files = models(args.directories)
     rust_bin = Path(os.environ.get("FPP_RUST_BIN", ROOT / "target" / "release"))
@@ -179,7 +183,7 @@ def main():
         "per file": args.min_speedup,
         "all files": args.min_speedup,
         "x20": args.min_parser_speedup,
-        TRACED: None,
+        TRACED: args.min_traced_speedup,
     }
     slow = [
         f"{name} (below {floors[name]}x)"
