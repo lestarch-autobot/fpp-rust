@@ -123,14 +123,56 @@ const PREFERENCES: &str = "Library/Preferences/.GlobalPreferences.plist";
 /// thousand bytes).
 const PREFERENCES_LIMIT: u64 = 1 << 22;
 
+/// The directory of the settings of the user on one host, below the home
+/// directory, and how its file of global settings starts and ends (between
+/// them is the identifier of the host).
+const HOST_PREFERENCES: (&str, &str, &str) = (
+    "Library/Preferences/ByHost",
+    ".GlobalPreferences.",
+    ".plist",
+);
+
 /// The preferred languages of the user of macOS (the setting
-/// `AppleLanguages`): read from the file of the settings; the utility
-/// `defaults`, a process, is asked only where that file is missing, cannot
-/// be read or has no such setting. `None` if neither has it.
+/// `AppleLanguages`), as the runtime of the reference has them (measured,
+/// `scripts/macos-languages.sh`): those of the user on this host, else
+/// those of the user; the home directory is that of `HOME`. They are read
+/// from the files of the settings; the utility `defaults`, a process, is
+/// asked only where the file of the user is missing, cannot be read or has
+/// no such setting, and where the settings of a host have languages.
+/// `None` if none has it.
 fn ask_languages() -> Option<Preferred> {
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-    let file = home.and_then(|home| read_languages(&home.join(PREFERENCES)));
-    file.or_else(|| ask_settings(SETTINGS))
+    languages_of(home.as_deref(), SETTINGS)
+}
+
+/// [`ask_languages`] with the home directory `home` and the utility
+/// `settings`.
+fn languages_of(home: Option<&std::path::Path>, settings: &str) -> Option<Preferred> {
+    let of_host = home.and_then(|home| host_languages(home, settings));
+    let of_user = || home.and_then(|home| read_languages(&home.join(PREFERENCES)));
+    of_host
+        .or_else(of_user)
+        .or_else(|| ask_settings(settings, false))
+}
+
+/// The preferred languages of the user on this host. The file of a host
+/// has the identifier of the host in its name, which only the system
+/// knows: where a file of a host has the setting, the utility is asked.
+fn host_languages(home: &std::path::Path, settings: &str) -> Option<Preferred> {
+    let (directory, start, end) = HOST_PREFERENCES;
+    let is_global = |name: &std::ffi::OsStr| {
+        let name = name.to_str()?.strip_prefix(start)?.strip_suffix(end)?;
+        (!name.is_empty()).then_some(())
+    };
+    let entries = std::fs::read_dir(home.join(directory)).ok()?;
+    let files = entries.filter_map(|entry| {
+        let entry = entry.ok()?;
+        is_global(&entry.file_name()).map(|()| entry.path())
+    });
+    // rare: the languages are a setting of the user on every host
+    let mut languages = files.filter_map(|file| read_languages(&file));
+    languages.next()?;
+    ask_settings(settings, true)
 }
 
 /// The preferred languages in the file `path` of settings, if it has them.
@@ -148,10 +190,11 @@ pub fn read_languages(path: &std::path::Path) -> Option<Preferred> {
     plist::preferred(&bytes)?
 }
 
-/// The preferred languages that the utility `settings` prints, if it can
-/// be run and the setting is there.
-pub fn ask_settings(settings: &str) -> Option<Preferred> {
+/// The preferred languages that the utility `settings` prints (those of
+/// this host only if `host`), if it can be run and the setting is there.
+pub fn ask_settings(settings: &str, host: bool) -> Option<Preferred> {
     let mut command = std::process::Command::new(settings);
+    command.args(host.then_some("-currentHost"));
     let output = command.args(["read", "-g", "AppleLanguages"]).output();
     let output = output.ok().filter(|output| output.status.success())?;
     Some(printed_languages(&String::from_utf8(output.stdout).ok()?))
@@ -612,14 +655,58 @@ mod tests {
         assert_eq!(read_languages(&file), None);
 
         let utility = directory.join("defaults");
-        let script = "#!/bin/sh\n[ \"$*\" = \"read -g AppleLanguages\" ] || exit 2\n\
-                      printf '(\\n    \"tr-TR\",\\n    en\\n)\\n'\n";
+        let script = "#!/bin/sh\ncase \"$*\" in\n\
+                      'read -g AppleLanguages') printf '(\\n    \"tr-TR\",\\n    en\\n)\\n';;\n\
+                      '-currentHost read -g AppleLanguages') printf '(\\n    az\\n)\\n';;\n\
+                      *) exit 2;;\nesac\n";
         std::fs::write(&utility, script).unwrap();
         std::fs::set_permissions(&utility, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(ask_settings(utility.to_str().unwrap()), turkish);
-        std::fs::write(&utility, "#!/bin/sh\nexit 1\n").unwrap();
-        assert_eq!(ask_settings(utility.to_str().unwrap()), None);
-        assert_eq!(ask_settings(directory.join("none").to_str().unwrap()), None);
+        let fails = directory.join("fails");
+        std::fs::write(&fails, "#!/bin/sh\nexit 1\n").unwrap();
+        std::fs::set_permissions(&fails, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let (utility, fails) = (utility.to_str().unwrap(), fails.to_str().unwrap());
+        let azerbaijani = Some(Preferred::Language("az".to_string()));
+        assert_eq!(ask_settings(utility, false), turkish);
+        assert_eq!(ask_settings(utility, true), azerbaijani);
+        assert_eq!(ask_settings(fails, false), None);
+        assert_eq!(
+            ask_settings(directory.join("none").to_str().unwrap(), false),
+            None
+        );
+
+        // a home directory: the settings of this host, then of the user
+        let home = directory.join("home");
+        let of = |settings| languages_of(Some(&home), settings);
+        let lithuanian = Some(Preferred::Language("lt".to_string()));
+        assert_eq!(of(utility), turkish);
+        assert_eq!(of(fails), None);
+        assert_eq!(languages_of(None, utility), turkish);
+        let user = home.join(PREFERENCES);
+        let hosts = home.join(HOST_PREFERENCES.0);
+        std::fs::create_dir_all(&hosts).unwrap();
+        std::fs::write(&user, list("<string>lt</string>")).unwrap();
+        assert_eq!(of(fails), lithuanian);
+        // files of this host that are not the global settings
+        std::fs::write(
+            hosts.join(".GlobalPreferences.plist"),
+            list("<string>x</string>"),
+        )
+        .unwrap();
+        std::fs::write(
+            hosts.join("com.apple.x.A.plist"),
+            list("<string>x</string>"),
+        )
+        .unwrap();
+        assert_eq!(of(fails), lithuanian);
+        let host = |name: &str| hosts.join(format!(".GlobalPreferences.{name}.plist"));
+        std::fs::write(host("A"), "<plist><dict></dict></plist>").unwrap();
+        assert_eq!(of(fails), lithuanian);
+        // the file of a host has languages: the utility says if it is this one
+        std::fs::write(host("B"), list("<string>tr-TR</string>")).unwrap();
+        assert_eq!(of(utility), azerbaijani);
+        assert_eq!(of(fails), lithuanian);
+        std::fs::write(host("B"), list("")).unwrap();
+        assert_eq!(of(utility), azerbaijani);
         std::fs::remove_dir_all(&directory).unwrap();
         // this system: the file of the user if it is macOS, else nothing
         if !cfg!(target_os = "macos") {

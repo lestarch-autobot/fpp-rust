@@ -58,6 +58,7 @@ restore() {
     else defaults delete -g AppleLocale 2> /dev/null
     fi
     defaults -currentHost delete -g AppleLanguages 2> /dev/null
+    rm -f "$HOME"/Library/Preferences/ByHost/.GlobalPreferences.00000000-0000-0000-0000-000000000000.plist
     if test -n "${system_set:-}"; then
         if test "$system_set" = 0; then sudo defaults write /Library/Preferences/.GlobalPreferences AppleLanguages "$system_before"
         else sudo defaults delete /Library/Preferences/.GlobalPreferences AppleLanguages 2> /dev/null
@@ -125,6 +126,18 @@ measure() {
             verdict=DIFFERENT
             differences=$((differences + 1))
         fi
+        # declared: the runtime does not take the home directory from HOME,
+        # the tools do; so they follow the file of settings planted there
+        case "$environment" in
+            "HOME=$PWD/$out/home"*)
+                if test "$rust" = 0; then
+                    test "$verdict" = same || differences=$((differences - 1))
+                    verdict="DECLARED (the tools read the settings below HOME): $verdict"
+                else
+                    test "$verdict" = DIFFERENT || differences=$((differences + 1))
+                    verdict="DIFFERENT (the tools did not read the settings below HOME)"
+                fi ;;
+        esac
         # shellcheck disable=SC2086
         utility=$(env -u LANG -u LC_ALL -u LC_CTYPE -u LC_MESSAGES $environment /usr/bin/locale 2>&1 | grep -E 'LC_MESSAGES|LC_CTYPE|locale:' | tr '\n' ' ')
         echo "$1 | env '$environment' | locale: $utility | $runtime | fpp-check: scala $scala, rust $rust, $verdict"
@@ -219,7 +232,16 @@ defaults -currentHost write -g AppleLanguages -array tr-TR
 sleep 1
 echo "other | this host: defaults read -g: $(defaults read -g AppleLanguages 2>&1 | tr -d '\n '); -currentHost: $(defaults -currentHost read -g AppleLanguages 2>&1 | tr -d '\n '); files: $(echo "$HOME"/Library/Preferences/ByHost/.Global*)"
 measure "this host (tr-TR), user (en)"
+# the file of another host next to it, with lt
+other_host=$HOME/Library/Preferences/ByHost/.GlobalPreferences.00000000-0000-0000-0000-000000000000.plist
+printf '%s' '<plist version="1.0"><dict><key>AppleLanguages</key><array><string>lt</string></array></dict></plist>' > "$other_host"
+measure "this host (tr-TR), another host (lt), user (en)"
 defaults -currentHost delete -g AppleLanguages
+sleep 1
+echo "other | this host, deleted: $(defaults -currentHost read -g AppleLanguages 2>&1 | tr -d '\n '); files: $(echo "$HOME"/Library/Preferences/ByHost/.Global*)"
+printf '%s' '<plist version="1.0"><dict><key>AppleLanguages</key><array><string>tr-TR</string></array></dict></plist>' > "$other_host"
+measure "another host (tr-TR), user (en)"
+rm -f "$other_host"
 system_before=$(defaults read /Library/Preferences/.GlobalPreferences AppleLanguages 2> /dev/null)
 system_set=$?
 echo "other | every user, as found: $(echo "$system_before" | tr -d '\n ') (status $system_set)"
@@ -232,7 +254,9 @@ if sudo -n true 2> /dev/null; then
     fi
     managed="/Library/Managed Preferences/$(id -un)/.GlobalPreferences.plist"
     sudo mkdir -p "$(dirname "$managed")"
-    sudo defaults write "${managed%.plist}" AppleLanguages -array tr-TR
+    printf '%s' '<plist version="1.0"><dict><key>AppleLanguages</key><array><string>tr-TR</string></array></dict></plist>' \
+        | sudo tee "$managed" > /dev/null
+    sudo plutil -convert binary1 "$managed"
     sudo chmod 644 "$managed"
     sudo killall cfprefsd 2> /dev/null
     sleep 2

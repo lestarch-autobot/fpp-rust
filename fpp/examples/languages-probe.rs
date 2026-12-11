@@ -13,5 +13,8 @@ fn main() {
         Some(Preferred::Language(name)) => name,
     };
     println!("file={}", show(read_languages(std::path::Path::new(&path))));
-    println!("defaults={}", show(ask_settings("/usr/bin/defaults")));
+    println!(
+        "defaults={}",
+        show(ask_settings("/usr/bin/defaults", false))
+    );
 }
