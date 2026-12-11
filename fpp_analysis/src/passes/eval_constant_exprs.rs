@@ -590,7 +590,10 @@ impl<'ast> EvalConstantExprs<'ast> {
             let size_v =
                 match Analysis::convert_value_to_type(size.span(), v, &Arc::new(Type::Integer)) {
                     Ok(Value::Integer(IntegerValue(size_v))) => size_v,
-                    Ok(_) => return ControlFlow::Continue(()),
+                    Ok(_) => {
+                        a.skip("the integer value of a string size");
+                        return ControlFlow::Continue(());
+                    }
                     Err(err) => {
                         err.emit();
                         return ControlFlow::Break(());

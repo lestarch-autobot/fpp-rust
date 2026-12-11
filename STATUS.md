@@ -326,6 +326,21 @@ Notes on the numbers:
       `-Xmx128t` ends with `Error occurred during initialization of VM`).
       So from 2^43 values the jar ends with `Java heap space`, status 1,
       no file, on every heap it can be given, and fpp-rust prints that.
+      Against the native image, the build we replace, the bound holds
+      with room but the line is not the image's. The image is built with
+      compressed references and refuses every heap above 32 GiB
+      (measured, Linux x86_64: `fpp -Xmx32g check` starts, `-Xmx33g` ends
+      with `The specified maximum heap size (33g) must not be larger than
+      the largest possible heap address space (32g)`, as does every size
+      tried up to `8388607t`), so it cannot hold 2^43 values on any
+      machine, nor more than about 2^32. Its outcome there is
+      `java.lang.OutOfMemoryError: Garbage-collected heap size exceeded`,
+      status 1, after minutes (measured with `-Xmx4g`: 24 levels, 139 s,
+      an empty file; 28 levels, 122 s, no file), or no output when the
+      machine runs out first. So the number 2^43 is derived from the jar,
+      the line fpp-rust prints is the jar's, and against the native image
+      it is a declared difference in the line and in the time, not in
+      the status.
       Below it the outcome is a property of the heap. Nested pairs
       (`array A0 = [2] U8`, `array Ak = [2] A(k-1)`), `fpp-to-dict -d o -i
       prelude.fpp`, Linux x86_64; the columns of 512 MB and 4 GB are the

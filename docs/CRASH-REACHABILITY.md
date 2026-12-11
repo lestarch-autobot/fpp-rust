@@ -390,9 +390,10 @@ would differ from the reference in status.
 | `fpp_analysis/src/passes/eval_constant_exprs.rs:428` | the value of an array index |
 | `fpp_analysis/src/passes/eval_constant_exprs.rs:479` | the value of an operand |
 | `fpp_analysis/src/passes/eval_constant_exprs.rs:573` | the type of the operand of sizeof |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:641` | the value of a struct member |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:654` | the value of an operand |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:681` | the value of a struct whose member is selected |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:594` | the integer value of a string size |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:644` | the value of a struct member |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:657` | the value of an operand |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:684` | the value of a struct whose member is selected |
 | `fpp_analysis/src/passes/eval_implied_enum_consts.rs:43` | the enum type of an implied enum constant |
 | `fpp_analysis/src/passes/finalize_constant_exprs.rs:113` | the value of an array element |
 | `fpp_analysis/src/passes/finalize_constant_exprs.rs:151` | the value of a subscripted array |
@@ -405,6 +406,60 @@ would differ from the reference in status.
 | `fpp_analysis/src/semantics/component_instance.rs:178` | the symbol of a component instance |
 | `fpp_analysis/src/semantics/event.rs:103` | the value of an event throttle interval |
 | `fpp_analysis/src/semantics/resolve_topology/resolve_topology_instances.rs:26` | a component instance of a topology |
+
+## Early returns of a pass that record nothing
+
+Every `return ControlFlow::Continue(())` of `fpp_analysis/src/passes`
+that no `Analysis::skip` precedes, with the reason it needs none
+(`docs/rust-early-returns.tsv`; the check fails when a return has no
+reason there or a reason has no return). "Done": the work was done
+by an earlier visit or is not this visitor's. "Reported": an error
+was reported on this path or before it, and the reason says where.
+
+| Place | Condition | Why nothing is recorded |
+| --- | --- | --- |
+| `fpp_analysis/src/passes/check_expr_types.rs:78` | `let Symbol::TemplateConstantArg { param_def, value } = arg else {` | Done: not a constant argument; the caller passes every kind of bound parameter and the other kinds have no expression |
+| `fpp_analysis/src/passes/check_expr_types.rs:83` | `if !self.visited.borrow_mut().insert(value.node_id) {` | Done: the argument was typed by an earlier visit |
+| `fpp_analysis/src/passes/check_expr_types.rs:145` | `{` | Done: the constant was typed by an earlier visit (a use before the definition) |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:230` | `if Self::emit_error(result).is_none() {` | Reported: on the line above, the type of `sizeof` is not displayable |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:252` | `if no_duplicates.is_none() {` | Reported: four lines above, a duplicate struct member |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:303` | `if a.type_map.contains_key(&node.node_id) {` | Done: the dot expression is a use that `constant_use` typed |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:310` | `if a.use_def_map.contains_key(&node.node_id) {` | Reported: a use of a constant whose definition failed to type check, reported at the definition; a use that resolves is typed by the return above |
+| `fpp_analysis/src/passes/check_interface_defs.rs:29` | `if a.interface_map.contains_key(symbol) {` | Done: the interface was resolved by an earlier visit |
+| `fpp_analysis/src/passes/check_interface_defs.rs:32` | `let Symbol::Interface(node) = symbol.clone() else {` | Done: the only caller passes interface symbols |
+| `fpp_analysis/src/passes/check_interface_defs.rs:149` | `err.emit();` | Reported: on the line above |
+| `fpp_analysis/src/passes/check_template_expansions.rs:82` | `let Some(members) = &node.members else {` | Reported: an expansion that was not expanded; the call above reports it, or CheckTemplateUses reported that its name does not resolve |
+| `fpp_analysis/src/passes/check_topology_defs.rs:31` | `if a.topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit |
+| `fpp_analysis/src/passes/check_topology_instances.rs:30` | `if a.partial_topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit |
+| `fpp_analysis/src/passes/check_topology_instances.rs:112` | `err.emit();` | Reported: on the line above |
+| `fpp_analysis/src/passes/check_type_uses.rs:277` | `}` | Done: the type name has a type, the resolved one or the unknown type assigned on the lines above after CheckUses reported the name |
+| `fpp_analysis/src/passes/check_uses.rs:227` | `let Some(members) = &node.members else {` | Reported: the template name did not resolve and CheckTemplateUses reported it |
+| `fpp_analysis/src/passes/check_uses.rs:230` | `if !a.template_expansion_map.contains_key(&node.node_id) {` | Reported: EnterTemplateExpansionSymbols enters every expansion with members or ends the analysis; the map lacks one only in the language server, after that error |
+| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:120` | `if enum_use.is_empty() {` | Done: a name of one part cannot be an enum constant, as in the reference |
+| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:184` | `if a.input_file_set.contains(&file) {` | Done: the file is an input file, which the reference leaves out of the dependencies |
+| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:202` | `a.missing_dependency_file_set.insert(file);` | Recorded as a missing dependency file, which `fpp-depend -m` writes, as the reference does |
+| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:216` | `a.missing_dependency_file_set.insert(file); #2` | Recorded as a missing dependency file, as above |
+| `fpp_analysis/src/passes/construct_dictionary_map.rs:79` | `if !node.is_deployment {` | Done: only a deployment topology has a dictionary, as in the reference |
+| `fpp_analysis/src/passes/construct_implied_use_map.rs:93` | `if !node.is_deployment {` | Done: only a deployment topology has implied uses, as in the reference |
+| `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:55` | `let Some(members) = &node.members else {` | Reported: the template name did not resolve and CheckTemplateUses reported it |
+| `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:94` | `Ok(_) =>` | Reported: the template name did not resolve and CheckTemplateUses reported it; a name that resolves to another kind is the internal error of the arm above |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:72` | `let Symbol::TemplateConstantArg { param_def, value } = arg else {` | Done: not a constant argument |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:156` | `if a.value_map.contains_key(&node.node_id) {` | Done: the constant was evaluated by an earlier visit |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:210` | `if a.value_map.contains_key(&node.node_id) { #2` | Done: the enum constant was evaluated by an earlier visit |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:248` | `if a.value_map.contains_key(&node.node_id) { #3` | Done: the expression was evaluated by an earlier visit |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:253` | `if !a.type_map.contains_key(&node.node_id) && !self.in_alias.get() {` | Reported: an expression with no type failed in CheckExprTypes; the compiler tools stop after that pass |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:610` | `}` | Done: the value of `sizeof` of a string type was assigned on the lines above |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:678` | `if a.value_map.contains_key(&node.node_id) { #4` | Done: the dot expression is a use that `constant_use` evaluated |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:57` | `if !self.in_alias.get() \|\| a.type_map.contains_key(&node.node_id) {` | Done: the check applies only to an untyped expression of an alias type; otherwise there is nothing to check |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:222` | `if a.use_def_map.contains_key(&node.node_id) {` | Done: the dot expression is a use, finalized by the visit of the use |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:327` | `if !a.value_map.contains_key(&node.node_id) {` | Reported: an expression with no value failed in CheckExprTypes or EvalConstantExprs; the compiler tools stop after those passes |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:359` | `if !self.finalized_constants.borrow_mut().insert(node.node_id) {` | Done: the constant was finalized by an earlier visit |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:389` | `let Symbol::TemplateConstantArg { param_def, value } = arg else {` | Done: not a constant argument |
+| `fpp_analysis/src/passes/finalize_type_defs.rs:363` | `if a.visited_symbol_set.contains(&symbol) {` | Done: the definition was finalized by an earlier visit |
+| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:30` | `if sma.blocking_error {` | Reported: `blocking_error` is set only where CheckStateMachineUses emits an error |
+| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:39` | `if sma.blocking_error { #2` | Reported: set only where the check of the initial transitions emits an error |
+| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:45` | `if sma.blocking_error { #3` | Reported: set only where CheckTransitionGraph emits an error |
+| `fpp_analysis/src/passes/state_machine/check_transition_graph/check_choice_cycles.rs:29` | `let Some(first) = first else {` | Done: no choice reaches a cycle, so there is no error to report |
 
 ## `panic!`, `unreachable!`, `expect` and `unwrap` in `fpp/src/tools`
 

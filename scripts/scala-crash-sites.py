@@ -214,6 +214,50 @@ def rust_skips():
     return rows
 
 
+RETURNS = os.path.join(ROOT, "docs/rust-early-returns.tsv")
+
+
+def rust_early_returns():
+    """(file, key, file:line) of every `return ControlFlow::Continue(())` of
+    a pass that no `skip` precedes. The key is the condition of the return:
+    the nearest line above it that is no comment, with a number when a file
+    has the same one twice."""
+    rows = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "fpp_analysis/src/passes/**/*.rs"), recursive=True)):
+        with open(path) as source:
+            lines = source.read().split("\n")
+        name = os.path.relpath(path, os.path.join(ROOT, "fpp_analysis/src/passes"))
+        seen = {}
+        for index, line in enumerate(lines):
+            if "return ControlFlow::Continue(())" not in line:
+                continue
+            if any("skip(" in above for above in lines[max(0, index - 3):index + 1]):
+                continue
+            before = line.split("return ControlFlow::Continue(())")[0].strip()
+            key = before or next(
+                (above.strip() for above in reversed(lines[:index])
+                 if above.strip() and not above.strip().startswith("//")),
+                "",
+            )
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] > 1:
+                key = f"{key} #{seen[key]}"
+            rows.append((name, key, f"{os.path.relpath(path, ROOT)}:{index + 1}"))
+    return rows
+
+
+def early_return_reasons():
+    """{(file, key): reason} of docs/rust-early-returns.tsv"""
+    reasons = {}
+    if os.path.exists(RETURNS):
+        with open(RETURNS) as table:
+            for row in table.read().splitlines():
+                if row and not row.startswith("#"):
+                    name, key, reason = row.split("\t")
+                    reasons[(name, key)] = reason
+    return reasons
+
+
 def tool_panics():
     """(file:line, text) of every panic!, unreachable! and expect of the tools"""
     rows = []
@@ -281,6 +325,25 @@ def reachability(found, classes, traced, titles, arguments):
         "| --- | --- |",
     ]
     out += [f"| `{place}` | {what} |" for place, what in rust_skips()]
+    reasons = early_return_reasons()
+    out += [
+        "",
+        "## Early returns of a pass that record nothing",
+        "",
+        "Every `return ControlFlow::Continue(())` of `fpp_analysis/src/passes`",
+        "that no `Analysis::skip` precedes, with the reason it needs none",
+        "(`docs/rust-early-returns.tsv`; the check fails when a return has no",
+        "reason there or a reason has no return). \"Done\": the work was done",
+        "by an earlier visit or is not this visitor's. \"Reported\": an error",
+        "was reported on this path or before it, and the reason says where.",
+        "",
+        "| Place | Condition | Why nothing is recorded |",
+        "| --- | --- | --- |",
+    ]
+    out += [
+        f"| `{place}` | `{key.replace('|', chr(92) + '|')}` | {reasons.get((name, key), 'NO REASON')} |"
+        for name, key, place in rust_early_returns()
+    ]
     out += [
         "",
         "## `panic!`, `unreachable!`, `expect` and `unwrap` in `fpp/src/tools`",
@@ -323,6 +386,14 @@ def main():
     unproven = sorted(site for site, name in classes.items() if name == "reached" and site not in traced)
     for site in unproven:
         print(f"{site} is in the class reached, but no supplemental test has a stack trace that names it")
+    returns = {(name, key): place for name, key, place in rust_early_returns()}
+    reasons = early_return_reasons()
+    unreasoned = sorted(set(returns) - set(reasons))
+    for name, key in unreasoned:
+        print(f"{returns[(name, key)]} returns early and docs/rust-early-returns.tsv has no reason for: {name}\t{key}")
+    unused = sorted(set(reasons) - set(returns))
+    for name, key in unused:
+        print(f"docs/rust-early-returns.tsv has a reason for a return that is gone: {name}\t{key}")
     generated = reachability(found, classes, traced, class_titles(text), arguments)
     if "--write" in sys.argv:
         with open(REACHABILITY, "w") as out:
@@ -331,7 +402,7 @@ def main():
     if not current:
         print("docs/CRASH-REACHABILITY.md is not what this script generates: run it with --write")
     print(f"{len(found)} sites, {len(set(classes.values()))} classes")
-    return 1 if missing or stale or undocumented or unproven or unargued or not current else 0
+    return 1 if missing or stale or undocumented or unproven or unargued or unreasoned or unused or not current else 0
 
 
 if __name__ == "__main__":
