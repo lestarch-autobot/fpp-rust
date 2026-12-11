@@ -1,0 +1,45 @@
+# What fpp/src/locale/plist.rs reads of each file of this directory (the files of the
+# eighth external review of the unit, plist/sem and two of plist/inputs): the name of
+# the file, a tab, the outcome. "unreadable": the tools go on to the next place of
+# settings and at last ask /usr/bin/defaults. None of these forms is one that macOS
+# writes, and none was compared with the Java runtime; see the module and STATUS.md.
+after-nested-arrays.plist	language "tr-TR"
+ascii-nul.bplist	language "t\0"
+attr-on-tags.plist	unreadable
+bom.plist	language "tr-TR"
+cdata-key.plist	no setting
+cdata-string.plist	unreadable
+closing-mismatch.plist	language "tr-TR"
+comment-in-array.plist	language "en"
+crlf.plist	language "tr-TR"
+data-then.plist	language "tr-TR"
+dup-key.plist	language "en"
+empty-array-then.plist	language "tr-TR"
+empty-array.plist	no language
+empty-array2.plist	no language
+empty-dict-then.plist	language "tr-TR"
+empty-string.plist	language ""
+empty-string2.plist	unreadable
+entity-key.plist	no setting
+entity-string.plist	unreadable
+first-array.plist	unreadable
+first-dict.plist	unreadable
+first-not-string.plist	unreadable
+in-array-of-dicts.plist	no setting
+in-comment.plist	language "en"
+nested-only.plist	no setting
+nested-then-top.plist	language "en"
+no-prolog.plist	language "tr-TR"
+nonascii-string.plist	language "tr-é"
+pi.plist	language "tr-TR"
+plain.plist	language "tr-TR"
+string-value.plist	no language
+string-with-escaped.plist	language "tr-TR"
+string-with-gt.plist	language "tr-TR"
+top-array.plist	unreadable
+true-then.plist	language "tr-TR"
+uppercase-tags.plist	unreadable
+value-is-name.plist	no setting
+ws-key.plist	no setting
+ws-string.plist	language " tr "
+x-utf16.xml	unreadable
