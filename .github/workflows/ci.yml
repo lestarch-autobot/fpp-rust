@@ -194,6 +194,9 @@ jobs:
       # compiler/bin: no ratchet and no list between them, every test passes
       - name: Run compiler/test of nasa/fpp, unmodified, with the fpp-rust tools
         run: scripts/upstream-tests.sh
+      - name: Check that the run above fails on a tool that does nothing and on a skipped suite
+        if: matrix.name == 'linux-x86_64'
+        run: scripts/test-upstream-tests.sh
       - name: Report
         if: always()
         run: |

@@ -5,6 +5,9 @@
 # move the pin"). A scheduled workflow runs this; a pull request does not,
 # since the reference moving is no fault of a change.
 #
+# Exit status: 0 the pin is the head; 1 the head is another commit (the pin
+# has to move); 2 the head cannot be read (network, or the branch is gone).
+#
 # usage: scripts/check-reference-current.sh [repository URL, default https://github.com/nasa/fpp]
 set -eu
 cd "$(dirname "$0")/.."
@@ -12,7 +15,13 @@ cd "$(dirname "$0")/.."
 
 url=${1:-https://github.com/nasa/fpp}
 head=$(git ls-remote "$url" refs/heads/main | cut -f 1)
-test -n "$head" || { echo "error: cannot read refs/heads/main of $url" >&2; exit 2; }
+if test -z "$head"
+then
+    # Not a moved pin: nothing is known about the reference
+    echo "error: cannot read refs/heads/main of $url: the network, or the repository or its branch \`main\` was renamed or removed" >&2
+    echo "       this is not a moved pin: the head of the reference is unknown" >&2
+    exit 2
+fi
 if test "$head" = "$FPP_REFERENCE_COMMIT"
 then
     echo "the reference pin is the head of main of $url: $head"

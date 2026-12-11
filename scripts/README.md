@@ -23,8 +23,9 @@ describes the workflows that use them.
 | Script | Purpose |
 | --- | --- |
 | `conformance.py` | run the reference suites and the supplemental tests; the ratchet |
-| `upstream-tests.sh` | `compiler/test` of nasa/fpp, unmodified, with the fpp-rust tools in `compiler/bin` |
-| `check-reference-current.sh` | fail when `main` of nasa/fpp is ahead of the reference pin (scheduled: `.github/workflows/reference-current.yml`) |
+| `upstream-tests.sh` | `compiler/test` of nasa/fpp, unmodified, with the fpp-rust tools in `compiler/bin`; fails unless the lines `PASSED` are as many as the tests of `conformance/manifest.txt`, per tool, and on a group that skips its tests (but `lib/test/codegen/CppWriter`, which needs `scalac` and tests no tool) |
+| `test-upstream-tests.sh` | `upstream-tests.sh` itself: it fails with a tool that does nothing and without the Python package `jsonschema` |
+| `check-reference-current.sh` | exit 1 when `main` of nasa/fpp is ahead of the reference pin, 2 when its head cannot be read (scheduled: `.github/workflows/reference-current.yml`, which opens or updates an issue of this repository; GitHub disables the schedule after 60 days without activity in the repository) |
 | `reference_suites.py` | run the `run` scripts of the reference in a scratch copy (module) |
 | `supplemental.py` | run the supplemental tests, or regenerate their expected output from the reference tools |
 | `vacuous.py` | find the tests that a tool doing nothing passes (module) |

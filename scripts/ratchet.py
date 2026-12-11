@@ -48,6 +48,7 @@ KNOWN_FAILURES = DIRECTORY / "known-failures.txt"
 DEVIATIONS = DIRECTORY / "jvm-stack-traces.txt"
 RENAMES = DIRECTORY / "renamed-tests.txt"
 PLATFORM_DIFFERENTIALS = DIRECTORY / "platform-differentials.txt"
+VACUITY_FLOOR = DIRECTORY / "vacuity-floor.txt"
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 # The scripts that run every test listed in PLATFORM_DIFFERENTIALS against
 # the reference on the platform they run on
@@ -400,6 +401,58 @@ def default_base():
     `origin/main`. None if there is no such commit (a checkout without it)."""
     base = git("merge-base", "HEAD", "origin/main")
     return base.stdout.strip() if base.returncode == 0 else None
+
+
+def supplemental_tests_at(git_ref):
+    """The ids of the supplemental tests of the commit `git_ref`, as they are
+    there (known failures and deviations too)."""
+    files = git("ls-tree", "-r", "-z", "--name-only", git_ref, "--", SUPPLEMENTAL_TESTS)
+    if files.returncode != 0:
+        sys.exit(f"error: cannot read the commit {git_ref}: {files.stderr.strip()}")
+    return {
+        SUPPLEMENTAL + "/".join(parts[:2])
+        for parts in (line.removeprefix(SUPPLEMENTAL_TESTS).split("/")
+                      for line in files.stdout.split("\0"))
+        if len(parts) > 2
+    }
+
+
+def family_of(test):
+    """The family of a supplemental test: its tool and its name up to the
+    first `_`."""
+    tool, name = test.removeprefix(SUPPLEMENTAL).split("/")[:2]
+    return f"{tool}/{name.split('_')[0]}"
+
+
+def vacuity_floors(path=None):
+    """{family or `*`: percent} of `vacuity-floor.txt`."""
+    floors = {}
+    for line in content_lines((path or VACUITY_FLOOR).read_text()):
+        fields = line.split()
+        if len(fields) != 2 or not fields[1].isdigit() or int(fields[1]) > 100:
+            sys.exit(f"error: {VACUITY_FLOOR.name}: not `family percent`: {line}")
+        floors[fields[0]] = int(fields[1])
+    if "*" not in floors:
+        sys.exit(f"error: {VACUITY_FLOOR.name} has no line `*`")
+    return floors
+
+
+def hollow_families(added, vacuous, floors):
+    """The families of the supplemental tests `added` in which the share of
+    real passes (tests not in `vacuous`) is below the floor: one line of
+    text for each."""
+    families = {}
+    for test in added:
+        families.setdefault(family_of(test), []).append(test)
+    lines = []
+    for family, tests in sorted(families.items()):
+        real = sum(test not in vacuous for test in tests)
+        floor = floors.get(family, floors["*"])
+        if real * 100 < floor * len(tests):
+            hollow = sorted(test for test in tests if test in vacuous)
+            lines.append(f"{family}: {real} of {len(tests)} new tests are real passes "
+                         f"(floor {floor}%); vacuous: {' '.join(hollow)}")
+    return lines
 
 
 def tool_of(test):

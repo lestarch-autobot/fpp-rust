@@ -9,6 +9,7 @@ item is not buried in it.
 | Pull request | What it did |
 | --- | --- |
 | pin at `3dc4831` | The reference moved from nasa/fpp `55fe3cc` to `3dc48312f` (annotations on the connections of a direct graph, nasa/fpp #1190): parser, syntax tree, Scala hashes and the FPP writers follow; jar release `reference-3dc4831`; every supplemental `expected/` regenerated; 489 supplemental tests `connann_*` for the new syntax; CI runs `compiler/test` of nasa/fpp unmodified (`scripts/upstream-tests.sh`), compares the examples of the user's guide and the specification with the reference (`scripts/differential-docs.py`), and a scheduled workflow fails when `main` of nasa/fpp is ahead of the pin. |
+| review follow-up (harness) | `scripts/upstream-tests.sh` fails unless every test of `conformance/manifest.txt` prints `PASSED`, per tool, and on a group that skips its tests (allowed: `lib/test/codegen/CppWriter`, which needs `scalac`); `scripts/test-upstream-tests.sh` tests it. `scripts/differential-docs.py` also compares the three listings of the guide headed `[source.fpp]`. `conformance/vacuity-floor.txt`: half of the new supplemental tests of a family must be real passes. The stale-pin workflow opens or updates an issue, and tells an unreadable head (exit 2) from a moved pin. docs/BENCHMARKS.md measured again at `3dc48312f`, with peak memory. |
 
 ## `fpp-to-dict` and `fpp-to-layout` (unit D)
 

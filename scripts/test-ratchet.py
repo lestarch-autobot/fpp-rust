@@ -81,6 +81,19 @@ def make_vacuous(directory=DIRECTORY):
     (expected / "status").write_text("0\n")
 
 
+# A family that the base does not have
+FAMILY = [DIRECTORY.with_name(f"newfamily_{name}") for name in ("one", "two", "three")]
+HOLLOW_FAMILY = "are mostly vacuous"
+
+
+def add_hollow_family():
+    """Three new tests of one family, two of them vacuous."""
+    for directory in FAMILY:
+        shutil.copytree(DIRECTORY, directory)
+    for directory in FAMILY[1:]:
+        make_vacuous(directory)
+
+
 def break_and_list():
     break_expected_output()
     list_as_known_failure()
@@ -335,6 +348,7 @@ MUTATIONS = [
      "were deleted or made known failures"),
     ("a real pass is made vacuous", make_vacuous,
      "are vacuous now"),
+    ("a family of new tests is mostly vacuous", add_hollow_family, HOLLOW_FAMILY),
     ("a passing test is renamed", rename_test,
      "were deleted or made known failures"),
     ("the expected status of a passing test is edited", edit_expected_status,
@@ -561,11 +575,12 @@ def main():
             mutate()
             status, output = conformance()
         finally:
-            for path in [*changed, NEW]:
+            for path in [*changed, NEW, *FAMILY]:
                 remove_tree(path, below=supplemental.TESTS) if path.is_dir() else path.unlink(missing_ok=True)
             for path in changed:
                 copy(saved / path.name, path)
         test = (REFERENCE_TEST if mutate is list_reference_test
+                else f"{TOOL}/newfamily" if mutate is add_hollow_family
                 else TEST_ID if mutate in ON_TEST else DEVIATION_ID if "deviation" in name
                 else TEST_ID)
         caught = status != 0 and message in output and test in output

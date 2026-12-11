@@ -1,0 +1,13 @@
+# The share of real passes that a family of new supplemental tests must
+# have, in percent (scripts/conformance.py, against the base commit).
+#
+#   tool/family  percent      (`*`: every family without a line)
+#
+# A family is the tests of one tool whose names begin alike, up to the first
+# `_` (`fpp-to-dict/connann_*`). A test that a tool doing nothing passes is
+# vacuous (scripts/vacuous.py): no evidence about the tool. Among the tests
+# of a family that the base commit does not have, at least this share must
+# be real passes. The tests of the base are not counted: the rule is about
+# what a change adds. A line for one family is allowed (a tool that prints
+# nothing for correct input, tested on correct input), and is to say why.
+* 50
