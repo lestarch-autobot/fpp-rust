@@ -182,6 +182,10 @@ pub struct EntityDef {
     /// `identity qualified_name` iff the type has a no-arg
     /// `qualified_name(&self)->String`.
     identity_qualified: bool,
+    /// `identity raw_handle` iff the type has no qualified name and
+    /// implements both `Eq` and `Hash`: its Python wrapper then compares and
+    /// hashes by value, so it can be looked up in the maps it keys.
+    identity_value: bool,
 }
 
 /// A reflected `payload` struct (a union variant's bare payload).
@@ -485,7 +489,14 @@ const LISTS: &[&str] = &[
     "FxHashSet",
     "IndexSet",
 ];
-const MAPS: &[&str] = &["HashMap", "BTreeMap", "FxHashMap", "IndexMap"];
+const MAPS: &[&str] = &[
+    "HashMap",
+    "BTreeMap",
+    "FxHashMap",
+    "IndexMap",
+    "RedBlackTreeMap",
+    "RedBlackTreeMapSync",
+];
 
 /// The reflection-root struct in `fpp_analysis`: the entry point of the transitive
 /// closure. Every reflected union / entity / payload / leaf enum is reachable from
@@ -1600,12 +1611,15 @@ fn build_entity(ctx: &mut Ctx, id: Id, impl_id: Id) -> EntityDef {
     let mut methods = methods_for(ctx, impl_id, &mut enq);
     drop_field_shadowing_methods(ctx, &ctx.last_segment(id), &fields, &mut methods);
     let identity_qualified = has_qualified_name(ctx, impl_id);
+    let identity_value =
+        !identity_qualified && has_trait(ctx, impl_id, "Eq") && has_trait(ctx, impl_id, "Hash");
     EntityDef {
         id,
         impl_id,
         fields,
         methods,
         identity_qualified,
+        identity_value,
     }
 }
 
@@ -2358,7 +2372,7 @@ pub fn warn_identityless_map_keys(
     let entity_has_identity: BTreeMap<u32, bool> = r
         .entities
         .iter()
-        .map(|e| (e.id.0, e.identity_qualified))
+        .map(|e| (e.id.0, e.identity_qualified || e.identity_value))
         .collect();
 
     let mut key_unions: BTreeSet<u32> = BTreeSet::new();
@@ -2398,6 +2412,15 @@ fn has_no_arg_node(ctx: &Ctx, id: Id) -> bool {
 /// deliberately NOT used: it is derived, so it prints the whole owned subtree — a
 /// `Component` is ~35 KB and a component `Symbol` ~6 KB, which `repr` cannot afford
 /// (it is what a failing assert, a REPL echo, and `print(a_dict)` all call).
+/// Whether `id` implements the trait whose last path segment is `name`.
+fn has_trait(ctx: &Ctx, id: Id, name: &str) -> bool {
+    impls_on(ctx, id).iter().any(|imp| {
+        imp.trait_
+            .as_ref()
+            .is_some_and(|t| t.path.rsplit("::").next() == Some(name))
+    })
+}
+
 fn has_display(ctx: &Ctx, id: Id) -> bool {
     impls_on(ctx, id).iter().any(|imp| {
         imp.trait_.as_ref().is_some_and(|t| {
@@ -2607,6 +2630,8 @@ fn emit_entity(ctx: &Ctx, names: &Names, e: &EntityDef, out: &mut String, skips:
     let name = names.entity(e.id).to_string();
     let identity = if e.identity_qualified {
         " identity qualified_name(qualified_name)"
+    } else if e.identity_value {
+        " identity raw_handle"
     } else {
         ""
     };

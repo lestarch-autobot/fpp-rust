@@ -109,3 +109,85 @@ def test_type_map_is_populated(m):
 
 def test_symbol_value_equality(m):
     assert m.lookup("M.Arr") == m.lookup("M.Arr")
+
+
+def test_a_type_is_equal_to_itself():
+    """`==` is reflexive for every type and value; `identical()` is the
+    relation of the analysis, which is false for a type without a definition"""
+    import fpp
+
+    model = fpp.analyze(source=(
+        "array A = [3] U32\nstruct S { x: A, y: string size 4 }\n"
+        'constant c = { a = [1, 2], s = "x" }\nconstant d = { a = [1, 2], s = "x" }\n'
+    ))
+    types = list(model.analysis.type_map.values())
+    kinds = {type(ty) for ty in types}
+    assert {Type.AnonArray, Type.AnonStruct, Type.String, Type.Array} <= kinds
+    for ty in types:
+        assert ty == ty, ty
+        assert not ty != ty, ty
+        assert hash(ty) == hash(ty)
+        assert ty != 5
+    for again, ty in zip(model.analysis.type_map.values(), types):
+        # Two objects for one type of the model
+        assert again == ty and hash(again) == hash(ty)
+    anon = next(ty for ty in types if isinstance(ty, Type.AnonArray))
+    assert anon.identical(anon) is False
+    named = next(ty for ty in types if isinstance(ty, Type.Array))
+    assert named.identical(named) is True
+
+
+def test_model_objects_are_not_copied_or_pickled():
+    import copy
+    import pickle
+
+    import fpp
+
+    model = fpp.analyze(source="constant c = { a = [1, 2] }\n")
+    for obj in [model, *model.analysis.type_map.values(), *model.analysis.value_map.values()]:
+        for call in (copy.copy, copy.deepcopy, pickle.dumps):
+            with pytest.raises(TypeError):
+                call(obj)
+
+
+def test_equality_is_reflexive_and_agrees_with_hash_for_every_class():
+    """For every class that a model with a topology gives (the classes are
+    found by the walk, not listed): `==` is reflexive and symmetric, and
+    equal objects hash alike, whether the class compares by handle, by
+    value or by the relation of the analysis"""
+    import os
+    import sys
+
+    import fpp
+
+    sys.path.insert(0, os.path.dirname(__file__))
+    try:
+        import deep_walk
+    finally:
+        sys.path.pop(0)
+    model = fpp.analyze(source=(
+        "type FwSizeStoreType = U16\nport P\nenum E { A, B }\narray R = [2] E\nstruct S { x: R, s: string size 4 }\n"
+        "passive component C { sync input port i: [4] P\n output port o: [4] P\n"
+        " }\n"
+        "instance a: C base id 0x100\ninstance b: C base id 0x200\n"
+        "topology T { instance a\n instance b\n"
+        " connections K {\n  b.o -> a.i[0]\n  a.o[0] -> b.i\n } }\n"
+        'constant c = { a = [1, 2], s = "x", f = 1.5, e = E.A }\n'
+    ), uri="x.fpp")
+    assert not model.has_errors
+    panics = []
+    classes, _, _ = deep_walk.walk(model, panics)
+    # Open (STATUS.md, unit F): `Analysis.get_scope` and `get_symbol_scope`
+    # panic for a symbol that opens no scope. No other call may panic.
+    assert {panic.split()[0] + panic[panic.rindex(" does not") :] for panic in panics} <= {
+        "symbol does not have a scope"
+    }, panics
+    assert len(classes) > 30, classes
+    assert {"Connection", "Type.AnonArray", "Value.AnonStruct"} <= set(classes), classes
+    # The check finds a class that is not equal to itself
+    class Odd:
+        def __eq__(self, other):
+            return False
+    assert deep_walk.equality_defects([Odd()]) == [
+        "test_equality_is_reflexive_and_agrees_with_hash_for_every_class.<locals>.Odd: not equal to itself"
+    ]

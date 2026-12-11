@@ -14,6 +14,16 @@
 # token deleted, duplicated, replaced, inserted or swapped, or cut off at a
 # token; neither did the 15,108 mutated inputs of the fourth review
 # (tests/corpus/syntax-review4-mutations.tar.xz).
+#
+# The rule of this list. The check fails on a commit that it cannot observe
+# and that is not listed here. The answer to that failure is an input: find
+# one on which the commit changes the output, and add it to the sources of
+# scripts/syntax-productions.txt (the fifth review did so for a commit after
+# `(` in a subscript, which no source held: `constant a = x[( + 3]`,
+# tests/corpus/syntax-productions/review5-parens.fpp). A commit is listed
+# only when Parser.scala has it, no input was found, and the reason why none
+# exists is written above it and has been read against Parser.scala. A
+# commit that Parser.scala does not have is never listed: it is removed.
 
 # The commit is the last parser of a group that the production commits to as
 # a whole (`a ~! (b ~>! c)`): the failure of the group becomes the same error

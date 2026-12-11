@@ -80,53 +80,55 @@ pub enum Type {
 impl Type {
     /// Get the default value
     pub fn default_value(self: &Arc<Type>) -> Option<Value> {
-        match self.deref() {
-            Type::PrimitiveInt(kind) => Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                value: BigInt::ZERO,
-                kind: *kind,
-            })),
-            Type::Float(kind) => Some(Value::Float(FloatValue {
-                value: 0.0,
-                kind: *kind,
-            })),
-            Type::String(_) => Some(Value::String(StringValue(Default::default()))),
-            Type::Boolean => Some(Value::Boolean(BooleanValue(false))),
-            Type::Integer => Some(Value::Integer(IntegerValue(BigInt::ZERO))),
-            Type::Alias(ty) => ty.alias_type.default_value(),
-            // An abstract type always has a default value: the opaque value of
-            // the type itself.
-            Type::Abs(ty) => Some(Value::AbsType(AbsTypeValue { ty: ty.clone() })),
-            Type::Array(array) => array.default.clone().map(Value::Array),
-            // `size` copies of the element default, sharing one element: the
-            // element default is built once and the array holds `size`
-            // references to it, so a nested array default costs the SUM of the
-            // nested sizes rather than their PRODUCT. That matters because a
-            // legal array size is `1..=i32::MAX`
-            // (`FinalizeTypeDefs::visit_def_array` rejects anything outside the
-            // `i32` range with "value out of range" and anything `<= 0`) and
-            // array element types nest, so
-            //
-            //     array Inner = [n] U8
-            //     array Outer = [n] Inner
-            //
-            // holds 2n references rather than n^2 values.
-            Type::AnonArray(arr) => Some(Value::AnonArray(AnonArrayValue::repeated(
-                arr.elt_type.default_value()?,
-                arr.size?,
-            ))),
-            Type::Enum(ty) => ty.default.clone().map(Value::EnumConstant),
-            Type::Struct(def) => Some(Value::Struct(def.default.clone()?)),
-            Type::AnonStruct(struct_) => {
-                let mut members = vec![];
-                for (name, ty) in &struct_.members {
-                    members.push((name.clone(), ty.default_value()?))
-                }
+        fpp_core::stack::grow(|| {
+            match self.deref() {
+                Type::PrimitiveInt(kind) => Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
+                    value: BigInt::ZERO,
+                    kind: *kind,
+                })),
+                Type::Float(kind) => Some(Value::Float(FloatValue {
+                    value: 0.0,
+                    kind: *kind,
+                })),
+                Type::String(_) => Some(Value::String(StringValue(Default::default()))),
+                Type::Boolean => Some(Value::Boolean(BooleanValue(false))),
+                Type::Integer => Some(Value::Integer(IntegerValue(BigInt::ZERO))),
+                Type::Alias(ty) => ty.alias_type.default_value(),
+                // An abstract type always has a default value: the opaque value of
+                // the type itself.
+                Type::Abs(ty) => Some(Value::AbsType(AbsTypeValue { ty: ty.clone() })),
+                Type::Array(array) => array.default.clone().map(Value::Array),
+                // `size` copies of the element default, sharing one element: the
+                // element default is built once and the array holds `size`
+                // references to it, so a nested array default costs the SUM of the
+                // nested sizes rather than their PRODUCT. That matters because a
+                // legal array size is `1..=i32::MAX`
+                // (`FinalizeTypeDefs::visit_def_array` rejects anything outside the
+                // `i32` range with "value out of range" and anything `<= 0`) and
+                // array element types nest, so
+                //
+                //     array Inner = [n] U8
+                //     array Outer = [n] Inner
+                //
+                // holds 2n references rather than n^2 values.
+                Type::AnonArray(arr) => Some(Value::AnonArray(AnonArrayValue::repeated(
+                    arr.elt_type.default_value()?,
+                    arr.size?,
+                ))),
+                Type::Enum(ty) => ty.default.clone().map(Value::EnumConstant),
+                Type::Struct(def) => Some(Value::Struct(def.default.clone()?)),
+                Type::AnonStruct(struct_) => {
+                    let mut members = vec![];
+                    for (name, ty) in &struct_.members {
+                        members.push((name.clone(), ty.default_value()?))
+                    }
 
-                Some(Value::AnonStruct(AnonStructValue::from(
-                    IndexMap::from_iter(members),
-                )))
+                    Some(Value::AnonStruct(AnonStructValue::from(
+                        IndexMap::from_iter(members),
+                    )))
+                }
             }
-        }
+        })
     }
 
     /// Get the array size
@@ -167,10 +169,12 @@ impl Type {
 
     /// Get the underlying type
     pub fn underlying_type(ty: &Arc<Type>) -> Arc<Type> {
-        match ty.deref() {
-            Type::Alias(alias) => Type::underlying_type(&alias.alias_type),
-            _ => ty.clone(),
+        // A chain of aliases is as long as the model makes it
+        let mut ty = ty;
+        while let Type::Alias(alias) = ty.deref() {
+            ty = &alias.alias_type;
         }
+        ty.clone()
     }
 
     /// Does this type have numeric members?
@@ -178,7 +182,7 @@ impl Type {
     /// A type has numeric members if its underlying type does (spec, Types
     /// with Numeric Members), so this predicate looks through an alias type.
     pub fn has_numeric_members(&self) -> bool {
-        match self {
+        fpp_core::stack::grow(|| match self {
             Type::Alias(ty) => ty.alias_type.has_numeric_members(),
             Type::Array(ty) => ty.anon_array.elt_type.has_numeric_members(),
             Type::AnonArray(ty) => ty.elt_type.has_numeric_members(),
@@ -192,7 +196,7 @@ impl Type {
                 .iter()
                 .all(|(_, member)| member.has_numeric_members()),
             _ => self.is_numeric(),
-        }
+        })
     }
 
     /// Is this type convertible to a numeric type?
@@ -215,26 +219,28 @@ impl Type {
 
     /// Is this type displayable?
     pub fn is_displayable(&self) -> bool {
-        match self {
-            Type::PrimitiveInt(_) => true,
-            Type::Float(_) => true,
-            Type::String(_) => true,
-            Type::Boolean => true,
-            Type::Integer => false,
-            Type::Abs(_) => false,
-            Type::Alias(alias) => alias.alias_type.is_displayable(),
-            // A named array is displayable iff its element type is; anonymous
-            // aggregates (AnonArray/AnonStruct) inherit the base `false`.
-            Type::Array(arr) => arr.anon_array.elt_type.is_displayable(),
-            Type::AnonArray(_) => false,
-            Type::Enum(_) => true,
-            Type::Struct(ty) => ty
-                .anon_struct
-                .members
-                .iter()
-                .all(|(_, member)| member.is_displayable()),
-            Type::AnonStruct(_) => false,
-        }
+        fpp_core::stack::grow(|| {
+            match self {
+                Type::PrimitiveInt(_) => true,
+                Type::Float(_) => true,
+                Type::String(_) => true,
+                Type::Boolean => true,
+                Type::Integer => false,
+                Type::Abs(_) => false,
+                Type::Alias(alias) => alias.alias_type.is_displayable(),
+                // A named array is displayable iff its element type is; anonymous
+                // aggregates (AnonArray/AnonStruct) inherit the base `false`.
+                Type::Array(arr) => arr.anon_array.elt_type.is_displayable(),
+                Type::AnonArray(_) => false,
+                Type::Enum(_) => true,
+                Type::Struct(ty) => ty
+                    .anon_struct
+                    .members
+                    .iter()
+                    .all(|(_, member)| member.is_displayable()),
+                Type::AnonStruct(_) => false,
+            }
+        })
     }
 
     /// Is this type a float type?
@@ -303,7 +309,7 @@ impl Type {
     /// or enum of one. `None` for any other type; [`Type::serialized_size`]
     /// computes the size of every type that has one.
     pub fn primitive_serialized_size(&self) -> Option<i128> {
-        match self {
+        fpp_core::stack::grow(|| match self {
             Type::Alias(alias) => alias.alias_type.primitive_serialized_size(),
             Type::Boolean => Some(1),
             Type::Float(FloatKind::F32) => Some(4),
@@ -316,18 +322,27 @@ impl Type {
             }),
             Type::Enum(ty) => Type::PrimitiveInt(ty.rep_type).primitive_serialized_size(),
             _ => None,
-        }
+        })
     }
 
     /// Computes the serialized size of a type, as the `SerializedSize` type
     /// visitor does
-    pub fn serialized_size(&self, a: &crate::Analysis) -> Result<i128, SerializedSizeError> {
+    pub fn serialized_size(&self, a: &crate::Analysis) -> Result<BigInt, SerializedSizeError> {
         SerializedSize::new().ty(a, self)
     }
 }
 
 impl Display for Type {
+    /// A type is as deep as the model nests it, so each level gets more stack
+    /// where little is left ([`fpp_core::stack::grow`])
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        fpp_core::stack::grow(|| self.fmt_level(f))
+    }
+}
+
+impl Type {
+    /// One level of [`Display`]
+    fn fmt_level(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Type::PrimitiveInt(kind) => Debug::fmt(kind, f),
             Type::Float(kind) => Debug::fmt(kind, f),

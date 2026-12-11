@@ -60,16 +60,18 @@ impl Limits {
 #[cfg(target_os = "linux")]
 const RESERVED: u64 = 3 << 30;
 
-/// In the worker: a limit of the system on its memory, where the system has
-/// one that holds a process to it.
+/// In the worker: holds the process to `memory` bytes.
 ///
-/// Linux limits the address space, which is more than the memory in use by
-/// what is reserved; so the limit is `memory` plus [`RESERVED`]. An
-/// allocation beyond it fails and the worker ends at once, whatever the
-/// supervisor last saw. macOS has no such limit (it accepts the call and
-/// does not enforce it): there the bound is the supervisor looking at the
-/// worker, and `docs/lsp-robustness.md` says how far a worker gets past it.
+/// - The allocator of the process refuses the allocation that would take it
+///   beyond `memory` (`crate::memory`), and the worker ends at once. This
+///   holds on every platform, whatever the supervisor last saw.
+/// - Linux also limits the address space, which is more than the memory in
+///   use by what is reserved; so that limit is `memory` plus [`RESERVED`].
+///   It covers what is not an allocation (the stacks). macOS has no such
+///   limit (it accepts the call and does not enforce it): there the stack
+///   of the analysis is bounded by its size.
 pub(crate) fn set_hard_memory_limit(memory: u64) {
+    crate::memory::limit(memory);
     #[cfg(target_os = "linux")]
     {
         use nix::sys::resource::{Resource, getrlimit, setrlimit};
@@ -79,8 +81,6 @@ pub(crate) fn set_hard_memory_limit(memory: u64) {
             let _ = setrlimit(Resource::RLIMIT_AS, wanted.min(soft).min(hard), hard);
         }
     }
-    #[cfg(not(target_os = "linux"))]
-    let _ = memory;
 }
 
 #[cfg(test)]

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:8.24
+passive component E7 { async input port p: EP }
+                       ^
+error: passive component may not have async input

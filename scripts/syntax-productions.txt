@@ -17,3 +17,4 @@ reference/fpp/compiler/tools/fpp-check/test/connection_pattern/event_missing_sou
 reference/fpp/compiler/tools/fpp-check/test/connection_pattern/param_missing_source_port.fpp
 tests/corpus/syntax-productions/component.fpp
 tests/corpus/syntax-productions/review4-extra2.fpp
+tests/corpus/syntax-productions/review5-parens.fpp

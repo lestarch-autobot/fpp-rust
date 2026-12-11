@@ -1,4 +1,5 @@
 mod chars;
+mod identifier_part;
 mod lexer;
 mod token;
 

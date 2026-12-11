@@ -314,6 +314,29 @@ Notes on the numbers:
       `fpp-to-dict` gives the outcome of a reference with enough heap. Such
       inputs (the reviewer's `h_*`) have no supplemental test, because the
       expected output is a property of the heap and not of the input.
+    - The cut-off of 2^60 JSON values is fpp-rust's, not the reference's
+      (`UNADDRESSABLE_VALUES`, `fpp_dict_writer/src/encoder/mod.rs`); the
+      reference has no such number. What the reference does:
+      - Below 2^60 values its outcome depends on the heap. It allocates
+        one JSON value per element (`DictionaryJsonEncoder.valueAsJson`)
+        and either dies with `OutOfMemoryError: Java heap space` before it
+        opens the file, or, with heap enough, prints into one Java string
+        and dies at the limit of that string with an empty file. fpp-rust
+        gives the second outcome for every such input, also where no
+        machine that exists has the heap (above about 2^31 values the
+        string limit is reached in any case, so the first outcome differs
+        from the second only in the line and in the file being absent or
+        empty).
+      - From 2^60 values the reference cannot succeed nor reach the string
+        limit on any 64-bit machine: 2^60 values of 16 bytes or more exceed
+        the 2^64 bytes of an address space, so the jar always ends with
+        `Java heap space`, status 1, no file. fpp-rust prints that.
+      - Deviation against the native image, 2^126-byte type
+        (`r6b_sizeof_dict_126`, also 127 and 128): the native image wrote
+        no output and was killed by the machine at 26 GB after 360 s; when
+        its heap is capped its line is `OutOfMemoryError: Garbage-collected
+        heap size exceeded...`. fpp-rust prints the jar's line, status 1,
+        at once. Not matched and not shipped as a comparison.
     - Cost: the order of the dictionary needs the hash of every type and
       constant, and the hash that Scala gives a sequence of equal elements
       takes a step for each element of its outer level (3 s for 2^31 - 1
@@ -693,17 +716,16 @@ Known differences, all of them inputs on which the reference crashes:
   is expected to fail.
 - **Deeply nested input.** See "Deep nesting" below.
 - **Standard input opened on the null device for reading and writing**
-  (`fpp-check 0<>/dev/null`). The reference reads an empty input and exits
-  with status 0; fpp-rust reports `cannot open file stdin`, status 1, as
-  both do when standard input is closed (`fpp-check <&-`). The two cases
-  cannot be told apart after the Rust runtime has started: it replaces a
-  closed standard input by `open("/dev/null", O_RDWR)` before `main`, which
-  is the descriptor the shell makes for `0<>/dev/null` (`strace` shows the
-  same call; the flags, the device and the inode are equal, and
-  `/proc/self/fdinfo/0` is identical). Telling them apart needs code that
-  runs before the runtime, which is `unsafe` (a function in `.init_array`).
-  Closed standard input is the case that occurs (daemons, `cron`), so that
-  one matches. `</dev/null`, which opens for reading only, matches too.
+  (`fpp-check 0<>/dev/null`) is read as the empty input it is, as the
+  reference does; closed standard input (`fpp-check <&-`) is `cannot open
+  file stdin`. The Rust runtime replaces a closed standard input by
+  `open("/dev/null", O_RDWR)` before `main`, after which the two cannot be
+  told apart, so the tool asks before the runtime starts: a constructor of
+  the executable (crate `ctor`, with `rustix` for the `fcntl`), which keeps
+  `fpp` under `#![forbid(unsafe_code)]`. A process that starts the tool in
+  its own place (the launchers of the wheel, the restart without
+  `RUST_BACKTRACE`) passes what it saw in `FPP_LAUNCHER_STDIN_CLOSED`.
+  Supplemental tests `rev5a_null_stdin` (Scala-generated).
 - **Large inputs to `fpp-to-fpp`.** `FppWriter` and `ExpandTemplates` of the
   reference recurse over lists and operator chains and overflow the JVM stack
   (observed with 20000 definitions in a file and with a chain of 3000 `+`);
@@ -713,6 +735,79 @@ Open:
 
 - None: the lossless tree of the developer tools is recorded by `fpp_parser`
   itself (see ARCHITECTURE.md), so its errors are those of the compiler tools.
+
+#### Known deviations of unit A
+
+Every place where a syntax tool is known to differ from the reference
+native image, and nothing else: a difference not in this table is a defect.
+
+| Input | Reference | fpp-rust | Why it stays |
+| --- | --- | --- | --- |
+| Unterminated multi-line string at the end of input | dies, `NegativeArraySizeException`, after about 8 s and 4.3 GB | lexer error, status 1 | the reference crashes; test `fpp-syntax/unterminated_multiline_string` is a known failure |
+| Nesting beyond the JVM stack (modules, expressions; see "Deep nesting") | `StackOverflowError` | accepted | the reference crashes |
+| `fpp-to-fpp` on 20,000 definitions or a chain of 3,000 `+` | `StackOverflowError` | output written | the reference crashes |
+| Out of memory | `OutOfMemoryError` and a JVM trace, or `Failed to create the main Isolate` | `memory allocation of N bytes failed`, a `note:` line, status 1 | the two lines are those of the Rust runtime; replacing them needs `unsafe` |
+| Input of more than 2,147,483,639 UTF-16 units, or that never ends (`/dev/zero`) | `cannot open file`, status 1, after 107 s and 4.2 GB | the same output and status, after 2.3 s and 2.1 GB | same result; only time and memory differ |
+| Writer indentation and array nesting of quadratic cost (fourth review, 6) | as slow | as slow | documented with measurements under "Deep nesting", not fixed |
+
+#### Fifth review of unit A: root causes
+
+1. *Errors of a later included file were printed.* `ReferenceEmitter` kept
+   one state, "the last error was an invalid token", and its arm for every
+   other combination did nothing, so invalid tokens of a second file were
+   appended to those of the first. The reference lexes a file completely
+   (`Lexer.list`), reports all its invalid tokens and stops; an included
+   file is lexed when its specifier is resolved, after the including file
+   has parsed. The state is now `Progress` (`NoError`, `InvalidTokens` of
+   one file, `Stopped`) with every transition named. 100 Scala-generated
+   tests `rev5a_inc_*` over the eight tools; `fuzz-syntax.py
+   --lexer-includes` (two includes, nested, in modules) with a planted
+   defect.
+2. *`1.0` followed by U+0558.* The lexer asked `unicode-ident` and a list of
+   ranges written by hand; Scala asks `Character.isUnicodeIdentifierPart`
+   of one UTF-16 unit. The table is now generated from the pinned Java
+   runtime (`scripts/java-identifier-part.py`, checked in CI), and
+   `fuzz-syntax.py --code-points` runs every character of the Basic
+   Multilingual Plane and one in 257 of the others.
+3. *`0<>/dev/null`.* Fixed with a constructor; see the known differences
+   above. Verified on Linux x86-64 only until CI has run on macOS.
+4. *Memory per diagnostic.* Each diagnostic was rendered when it was
+   emitted, with its source line, into one string: 20,000 errors on one
+   line of 20,000 characters took 1.18 GB. Diagnostics are now kept as
+   they are (a span, no text) and rendered one at a time into standard
+   error: 15 MB and 0.9 s on that input (native image: 75 MB, 2.5 s),
+   byte-identical. They are still held until the tool ends, because a later
+   error can replace them. Input is read through `fpp_fs::reference`, which
+   stops at the largest text the reference can hold; the bound was measured
+   on the native image (2,147,483,639 bytes accepted, one more refused).
+   `/dev/zero` therefore still takes 2.1 GB before it is refused, and no
+   smaller bound gives the same results: the reference parses an input of
+   exactly 2,147,483,639 line feeds (status 0, after 204 s and 21.8 GB; `fpp-syntax` of this
+   repository: 14 s and 12.6 GB), so
+   an input that has not ended may still be one that the reference accepts
+   until that many code units are read, and what was read must be kept
+   for the parser. An endless input cannot be told from a long one before.
+   FIFOs and standard input are read as before.
+5. *Out of memory with `RUST_BACKTRACE`; thread of the language server.* See
+   "Deep nesting". The message is two lines, not one.
+6. *A commit after `(` was not observable.* No source of the production
+   coverage held an error inside parentheses inside a subscript.
+   `tests/corpus/syntax-productions/review5-parens.fpp` does, the self-test
+   plants that commit, and `conformance/unobservable-commits.txt` states the
+   rule for its list.
+7. *Speed floors* came from runs against the 4.0.0a2 wheel. The x20 floors
+   of Linux are now set from native-image medians
+   (`conformance/speed-floors.txt`). Its per-file floors are not: since
+   db740a64 every tool runs `locale charmap` at start-up, a start of
+   `fpp-syntax` went from 1.8 ms to 3.0 ms (medians of 500 runs, Linux
+   x86-64) and per file from 3.0x to 1.9x of the native reference, so the
+   native medians of before no longer hold; they keep their floors until
+   five runs exist on one start-up.
+   macOS has three such runs (in the CI runs of dd70d69f, 2d8c3ca8 and
+   d251bd09) and keeps its floors until there are five: two more successful
+   `Conformance (macos)` jobs whose log says `reference native build:`.
+   Then set `darwin-arm64` to 0.6 of the per-file median and 0.65 of the
+   x20 median.
 
 ### Analysis (unit B)
 
@@ -891,7 +986,10 @@ Open:
   | line continuation at the end of the file | | `ArrayIndexOutOfBoundsException` | `invalid token: expected line continuation` |
 
 - **Large models.** No shape of the fifth review grows faster than in the
-  reference, and none takes more memory. The analysis changes its data in
+  reference. Memory: the tables below compare with the JVM jar ("Reference")
+  as the fifth review did; against the native image, the build that fpp-rust
+  replaces, see "Memory against the native image" after them (one shape is
+  above it). The analysis changes its data in
   place (`insert_*` on `&mut self`; the methods that returned a changed copy
   are gone), a topology or interface shares what it imports (`Arc`,
   `ImportNodeIds`), and the choice cycle check is one depth-first search
@@ -927,12 +1025,53 @@ Open:
   four as its data leaves the processor cache. Its memory grows by four per
   doubling; that of the reference is bounded by the heap limit of the JVM
   (a quarter of the 31 GB of the machine), where it collects more often.
-  **Open:** on valid chains the memory of fpp-rust therefore passes that of
-  the reference at some larger n (between 4000 and 8000 by these figures:
-  about 16 GB against a heap limit near 8 GB, where the reference either
-  fits by collecting or dies with `OutOfMemoryError`; not measured). Removing
-  it means a topology referring to the connections, port numbers and
-  unconnected ports of what it imports instead of holding them, which the
+  That column is the jar, whose heap is large from the start; it is not
+  the build fpp-rust replaces.
+
+  **Memory against the native image** (sixth review, findings 2 and 4;
+  `perf/gen.py` of that review, `fpp-check`, time and peak resident memory;
+  native image of the pinned commit, `scripts/build-reference-native.sh`;
+  the native figures marked R are the review's, the others measured here):
+
+  | Shape | n | fpp-rust at `b36ddd77` | fpp-rust now | Native image |
+  | --- | ---: | --- | --- | --- |
+  | `achain` (import chain, the size of `topo_import_chain`) | 500 | 0.53 s, 81 MB (R) | 0.51 s, 70 MB | 5.27 s, 112 MB (R) |
+  | `achain` | 1000 | 2.53 s, 282 MB (R) | 2.73 s, 237 MB | 32.1 s, 252 MB (R) |
+  | `achain` | 2000 | 11.9 s, 1.06 GB (R) | 12.9 s, 867 MB | 251 s, 812 MB (R) |
+  | `adiamond` (the size of `topo_import_diamond_ok`) | 1000 | 4.92 s, 361 MB (R) | 5.00 s, 212 MB | 29.5 s, 368 MB (R) |
+  | `adiamond` | 2000 | 23.7 s, 1.37 GB (R) | 26.3 s, 770 MB | 327 s, 1.28 GB (R) |
+  | `nest` (topology as instance, two forwarded ports) | 500 | 0.40 s, 108 MB (R) | 0.06 s, 19 MB | 0.76 s, 83 MB (R) |
+  | `nest` | 1000 | 0.89 s, 393 MB | 0.23 s, 36 MB | 1.43 s, 113 MB |
+  | `nest` | 2000 | 3.51 s, 1.52 GB (R) | 0.97 s, 89 MB | 7.52 s, 211 MB |
+  | `nest` | 4000 | 16.3 s, 5.98 GB (R) | 4.27 s, 267 MB | 40.4 s, 585 MB |
+  | `nest` | 8000 | not measured | 19.4 s, 903 MB | 489 s, 2.35 GB |
+  | `nestw` (20 forwarded port pairs) | 200 | 0.63 s, 268 MB (R) | 0.07 s, 38 MB | 1.25 s, 85 MB (R) |
+  | `nestw` | 400 | 1.96 s, 985 MB | 0.16 s, 71 MB | 2.14 s, 106 MB |
+  | `nestw` | 800 | 6.28 s, 3.79 GB (R) | 0.42 s, 139 MB | 8.85 s, 188 MB |
+  | `ifacediamond` (an error in the first level; same output) | 2000 | 4.52 s, 1.86 GB | 0.06 s, 35 MB | 0.32 s, 88 MB |
+
+  What changed for the topology used as an instance: a forwarded port of a
+  topology refers to the port below it (`Arc<PortInstance>`,
+  `Arc<Endpoint>`) instead of holding a copy of the whole chain under it,
+  the instance map is a persistent map that a topology starts from the map
+  of the larger topology it imports (`Topology::add_shared_instances`), and
+  the set of transitive imports is a plain list. `fpp/tests/growth_rate.rs`
+  runs `nest` and `nestw` at two sizes and fails when the peak resident
+  memory is above that of the native image recorded in the test, or when
+  the time grows by more than 6.5 per doubling.
+
+  **Open (the true crossover).** On the valid import chain `achain` the
+  memory of fpp-rust is below the native image up to n = 1000 and above it
+  at n = 2000 (867 MB against 812 MB): it grows by 3.4 to 3.7 per doubling,
+  the native image by 2.3 to 3.2, so the crossover is between 1000 and 2000
+  levels and the gap widens after it (not measured beyond 2000, where the
+  native image takes more than four minutes). `adiamond` is below the
+  native image at both sizes measured, `nest` and `nestw` at every size
+  measured, but `nest` grows by 2.5 to 3.4 per doubling against 1.9 to 4.0,
+  so no bound is claimed beyond n = 8000. The time is quadratic in both
+  tools on all four shapes. What remains quadratic in an import chain is
+  that a topology holds the connections, port numbers and unconnected
+  ports of what it imports; removing it means referring to them, which the
   reference does not do either. The erroring `topo_import_diamond` is fast
   because its first level has an error (`import T0` twice) that ends the
   analysis in both tools: `growth_rate.rs` compares status and standard
@@ -983,6 +1122,132 @@ Open:
   matched: from a few hundred definitions the reference ends with
   `StackOverflowError` on these chains (the tools succeed), and
   `const_mul_grow` (3^(2^n)) is exponential in both.
+- **Serialized sizes are big integers (sixth review, finding 1).** The
+  reference computes a size as a `BigInt` (`Type.scala`, `SerializedSize`).
+  `Type::serialized_size` did so in an `i128` and reported a size above
+  2^127 - 1 with a message of its own (`serialized size is too large to
+  represent`), which rejected a model the reference accepts. It now returns
+  a `BigInt`; `SerializedSizeError::TooLarge` and the message are gone.
+  Tests generated by the reference at 2^126, 2^127 and 2^128
+  (`r6b_sizeof_{arr,arrsize,enum,id,strsize,struct,dict}_{126,127,128}` in
+  `fpp-check`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-layout` and
+  `fpp-locate-uses`; no `dict` case for `fpp-to-dict`, see below).
+  With a deployment topology in the model, `fpp-to-dict` of the reference
+  builds a JSON value for every element of the default value of every type
+  the dictionary uses (`DictionaryJsonEncoder.valueAsJson`, then
+  `Json.fromBigInt` per number) before it opens the file, and on a type of
+  2^126 bytes ends with `OutOfMemoryError: Java heap space`, status 1 and
+  no file: the jar after 45 s and 8.5 GB on its default heap, after 4 s
+  with `-Xmx256m`. fpp-rust looped: the printer of #118 skips the equal
+  elements of one run by the room of the Java string, but appended the
+  first element of every run piece by piece, so 126 nested runs of two took
+  a step for each innermost element until the string was full. Now the
+  printer keeps the length of each element it has appended (one step per
+  level), and a dictionary of 2^60 JSON values or more, which no 64-bit
+  heap holds (16 bytes each at least), ends at once with the line, the
+  status and the absent file of the jar: 0.03 s and 9 MB at 2^126, 2^127,
+  2^128 and 2^256 (`fpp/tests/dict_oversized.rs`, bounded at 10 s
+  and 256 MB). No Scala-generated test: the frames of the stack trace of
+  the jar differ from run to run (five runs, five traces), so the
+  Differential check could not regenerate `expected/`. Not matched:
+  - the native image on the same input was killed at 26 GB after 360 s
+    without a line, and its line for an exhausted heap is `Garbage-collected
+    heap size exceeded...`, not `Java heap space`; fpp-rust has the jar's;
+  - below 2^60 values the outcome of the reference depends on the heap
+    (the deviation "the heap" above): fpp-rust then gives the outcome of a
+    reference with enough heap (the limit of the Java string from about
+    2^31 characters).
+  `fpp-to-layout` and `fpp-to-cpp` on the same models: both tools and the
+  reference end with status 0 in under 0.1 s and 9 MB
+  (`r6b_sizeof_dict_*`, generated by the reference).
+- **Pass boundaries (sixth review).** `scripts/differential-pass-boundaries.py`
+  (in the `errors` part of the Differential check) has a model part for
+  each of the 25 passes of `CheckSemantics.scala` that can report an error
+  (`ConstructImpliedUseMap` cannot) and compares `fpp-check` with the jar,
+  standard output, standard error and status byte for byte, on each part
+  alone and on each of the 300 pairs with the later pass's error first in
+  the file. It also checks that the jar reports the earlier pass's message
+  on every pair, so the table is in the reference's order. 325 of 325
+  equal.
+  - What it detects, by planted defect in a throwaway build: with two
+    passes exchanged (`CheckExprTypes` after `CheckFrameworkDefs`) it
+    reports 16 models and exits with 1.
+  - What it cannot detect: a missing stop. With one stop removed (after
+    `CheckUses`) and with all of them off (`stop_after_error = None` in
+    `fpp/src/tool.rs`) it reports 0 of 325, because the tool prints only
+    the first error reported and the passes run in the reference's order
+    either way; a stop saves work, it does not change the output. A
+    missing stop is seen only as time and memory:
+    `the_shapes_of_the_sixth_review_stay_below_the_native_image`
+    (`fpp/tests/growth_rate.rs`) fails with all stops off (`ifacediamond`
+    at 2000: 1.86 GB against 88 MB of the native image). That test covers
+    the stops inside the interface pass only; no test fails when a stop
+    after another pass is removed.
+- **`fpp_analysis/tests/expr/sizeof_too_large`.** The input is unchanged
+  and its expected output is now empty: the jar and the native image print
+  nothing and exit with 0 on it. The test is a unit test of `fpp_analysis`
+  whose expected output was written by fpp-rust; it is not a test of the
+  reference suites nor a supplemental test, so the conformance ratchet
+  does not cover it (the comment in the input still calls the size an
+  error).
+- **Integers of the analysis against the reference (sixth review).** Every
+  field that the reference declares as `BigInt` is a `BigInt`: component
+  base and maximum identifiers, queue size, stack size, priority and CPU of
+  an instance, opcodes, event, channel, parameter, container, record and
+  packet identifiers and their defaults, priorities of ports, commands,
+  containers and state machine instances, integer values, and now
+  serialized sizes. The fixed-width fields left are those the reference
+  declares as `Int` or `Long`, read through its `getIntValue`, which
+  reports a value outside the 32-bit range (`i128` here holds a value
+  already checked to be in that range): array sizes and port numbers
+  (`PortInstance`, `Connection`, `Topology`, port numbering), the phase of
+  an init specifier, the group of a telemetry packet, the count and
+  interval of an event throttle, the size of a string type
+  (`Type.String.isValidSize`: 0 to 2^31 - 1). One more is ours: the
+  precision of a format field is kept as its digits and narrowed only
+  after the check against the maximum of 100, which the reference makes on
+  a `BigInt`.
+- **Diagnostics without a counterpart in the reference (sixth review).**
+  Listed by comparing the variants of `SemanticError` with the case classes
+  of `Error.scala` and every message literal of `fpp_analysis` with the
+  Scala sources:
+  - *Removed:* `serialized size is too large to represent`.
+  - *Printed by a compiler tool where the reference throws:* the messages
+    of the table "Messages that only fpp-rust prints" above reach only the
+    language server; the compiler tools print the exception line of the
+    reference (`SemanticError::ReferenceException`: `key not found`,
+    `MatchError`, `OutOfMemoryError`, `ArithmeticException`, `internal
+    error: ...`).
+  - *Internal error of fpp-rust:* `analysis left out <what> and reported
+    no error` (`tool::check_semantics`). No input of the six reviews
+    reaches it; it replaces a wrong success.
+  - *Editor notes* (`editor_note`, `span_editor_note`: `actual location is
+    here`, `<channel> is used here`, `<channel> is marked omitted here`,
+    `interface definition is here`, `initial transition defined here`, the
+    notes that explain a failed type conversion): the reference format
+    does not print them.
+  - *Variants named differently:* `TlmPacketSetChannelsNotCovered` and
+    `TlmPacketSetChannelsUsedAndOmitted` print the text of the reference's
+    `InvalidTlmPacketSet`.
+  - The messages of a format string (`'}' expected but ... found`) are
+    those of the Scala parser combinator library, not of the reference's
+    own sources.
+- **First error, pass by pass (sixth review, finding 3).** The reference
+  runs its passes as one chain of `Result`, so the first error ends the
+  analysis. A compiler tool now stops after every pass of
+  `CheckSemantics::check_expanded_tu_list` (the same 26 steps in the same
+  order), and inside the passes that resolve definitions recursively after
+  each interface, component, component instance, state machine and
+  topology. Before, interfaces, components and instances were all resolved
+  before the tool stopped (`ifacediamond` in the table above). The
+  language server sets no stop and collects every diagnostic. Tests
+  generated by the reference: `fpp-check/r6b_first_error_<pass>` (an error
+  of each of eleven passes placed after errors of all later passes) and
+  `fpp-check/r6b_iface_import_diamond_first_error`, which
+  `growth_rate.rs` also runs at n = 8000. Measured once, not kept as a
+  test: an error of each of those passes put before and after each of the
+  nine valid shapes of `perf/gen.py` (198 runs) gives the exit status of
+  the native image (standard error was not compared in that run).
 - **Panic sites of production code** (`scripts/panic-audit.py`; tests,
   `#[cfg(test)]` items and modules excluded):
 
@@ -1594,6 +1859,81 @@ Open:
   not excluded. Since then the Test step has a time limit, and a test server
   that is there for more than 300 s ends the test program with the name of
   the test (`fpp_lsp_server/tests/support/mod.rs`), so a next time has a log.
+  It happened a second time, on `main` at `6c3198f0` (job 147935576992):
+  again 47 minutes into the Test step, again no log, so the limits above did
+  not act; a machine that stops answering runs no time limit of its own
+  job. A re-run passed. The cause is still not found. What was tried on the
+  macOS runner (branch `devin/hunt-macos-loss`): one test thread, and
+  processor hogs next to the tests. The hogs starve the tests (59 to 86 MiB
+  of memory free, load 38, over 500 processes) but no runner was lost. Two
+  facts make memory the likely cause, as an inference: a growing worker
+  fills about 6 GiB per second, and with one test thread a worker with a
+  limit of 512 MiB was stopped at 751 MiB, so a supervisor that looks one
+  second late lets a worker take most of the 7 GB of the runner. What bounds
+  it now: the worker counts its own allocations and the one that would pass
+  the limit fails (it does not wait for the supervisor); test servers get
+  1 GiB at most; a supervisor whose client does not read ends (finding 3 of
+  the seventh review, a candidate cause: such a server stayed for ever);
+  and the Test step runs under `scripts/ci-watchdog.py`, which writes
+  memory, load, process counts and the largest processes every 2 s to an
+  artifact and every 30 s (every 2 s once memory is scarce) to the job log,
+  and ends the tests with the process table when memory is nearly gone for
+  five looks, when more than 120 servers run, or after 20 minutes. Whether
+  the streamed log of a lost runner is kept by GitHub is not known: the two
+  losses kept none.
+  It happened a third time, on pull request #130 (`Build & Test (macos)`,
+  51 minutes into the Test step, re-run green), on a commit without the
+  watchdog; GitHub keeps no log of that job either. Since then every test
+  runs in a process of its own (`scripts/test-each.py`): the job log has a
+  line when a test starts and one when it ends with its peak memory, and a
+  test whose processes hold more than 3 GiB together, looked at every
+  0.25 s, is ended and named. On Linux x86-64 the largest test holds
+  1065 MiB (`protocol frames_that_hold_no_message`), the documentation
+  tests 1687 MiB. Of the two test files named as suspects,
+  `fpp/tests/default_value_memory.rs` is compiled on Linux only, and the
+  worker of `fpp_lsp_server/tests/robustness.rs` ends itself at 512 MiB
+  (535 MiB resident measured for the test). The cause is still not found.
+  On the macOS runner the 1,977 tests take 632 s; the largest are the
+  documentation tests (1232 MiB) and
+  `nesting deep_nesting_is_accepted_with_and_without_the_tree` (1072 MiB).
+- **Equality in the Python bindings (seventh review, finding 8).** `==` is
+  reflexive and symmetric and equal objects hash alike for every class that
+  a model gives, whether it compares by handle, by value (`Eq` and `Hash`
+  of the analysis, #132) or by the relation of the analysis; `identical()`
+  is that relation as a method. A test walks the classes
+  (`test_equality_is_reflexive_and_agrees_with_hash_for_every_class`).
+  **Open:** that walk found that `Analysis.get_scope` and
+  `Analysis.get_symbol_scope` panic (`PanicException`, the interpreter
+  goes on) for a symbol that opens no scope, such as a component instance;
+  the generated wrapper calls `Analysis::get_scope`, which panics there.
+- **macOS keeps freed large blocks; the server turns that off for itself.**
+  The supervisor's resident memory on macOS was 515 to 1693 MiB at a count
+  of at most 224 MiB by its allocator, and grew with the traffic. `vmmap`
+  and `footprint` on the CI runner showed it to be `MALLOC_LARGE (empty)`:
+  freed blocks in the cache of the system allocator, dirty. With
+  `MallocLargeCache=0`, which the server now gives itself at its start on
+  macOS, the soak measured 332 to 381 MiB at most over 14 runs on the
+  macOS runner (median 362; the first two were 338 and 364) and no growth
+  from one to ten times the messages. Enforced by the soak: 384 MiB counted
+  on every platform; resident 384 MiB on Linux and 460 MiB on macOS (the
+  highest of the 14 runs and about 20% more); at most 64 MiB of growth at
+  ten times the messages on every platform (`docs/lsp-robustness.md`).
+  **Open risk: an undocumented interface.** Apple does not document
+  `MallocLargeCache`, so a later macOS may ignore or rename it. The server
+  cannot check that it took effect without `unsafe`; the soak on the macOS
+  runner is the only detector (its resident bound and growth rule fail),
+  and a user on such a macOS has a supervisor whose resident memory grows
+  with the traffic again until a release answers it. The restart itself is
+  checked by `scripts/lsp-restart.py`.
+- **Nested array values are analyzed in quadratic time.** `constant a =
+  [ [ ... 1 ... ] ]` with N brackets: `fpp-check` takes 0.6 s for 2,500
+  levels, 2.4 s for 5,000, 9.9 s for 10,000, 42 s for 20,000. The reference
+  is slower and grows faster on the same files (JVM with `-Xss1g`; it ends
+  with `StackOverflowError` at 300 levels without): 1.0 s for 300 levels,
+  2.1 s for 600, 10.6 s for 1,200, 62 s for 2,500, and no result within
+  120 s for 5,000. Both accept every file that they finish. So the test of
+  the bindings at 200,000 levels skips this one shape
+  (`test_every_method_of_every_class_on_a_deep_model`); the others run.
 - **A Python call that is interrupted leaves its compiler thread running.**
   `KeyboardInterrupt` ends the call; the thread (`fpp-compiler`) cannot be
   stopped and runs to the end of the compilation, then drops its model on a
@@ -1801,13 +2141,35 @@ largest depth accepted):
   and `fpp-diagram` included), whether the heap or a segment of the stack
   was refused: the message of the Rust runtime on standard error,
   `memory allocation of N bytes failed` and a `note:` line about
-  backtraces, and status 1 (where `RUST_BACKTRACE` is set, the runtime adds
-  a `stack backtrace:` line). (They used to abort with status 134, to report
+  backtraces, and status 1. Where `RUST_BACKTRACE` is set, the runtime
+  would follow the first line by a stack trace, for which it maps the debug
+  information of the program; the tools therefore start themselves again
+  without the variable before they do anything else
+  (`fpp_core::stack::restart_without_backtrace`), and the output is the same
+  two lines. The restart happens only where the variable is set
+  (any value), costs 0.7 ms (a start of `fpp-syntax` takes 1.2 ms without
+  the variable and 1.9 ms with it, medians of 400 runs on Linux x86-64),
+  which matters where a build runs one process per file with the variable
+  set: on Linux x86-64 `per file` of `scripts/bench-syntax.py` is 1.7x of
+  the native reference without the variable and 1.3x with it (the
+  Conformance job of CI, which sets it). The script therefore times the
+  tools without the variable (the floors are for that case) and prints the
+  case with it as a fourth workload without a floor,
+  and replaces the program in the same process, so the name, the
+  arguments, the standard streams, the status and the effect of signals
+  are unchanged; where the program cannot be started again, the tool goes
+  on in the process it has (tests `restart_without_backtrace` of `fpp` and
+  `stack::tests::restart` of `fpp_core`). One case is not handled: a tool
+  started through the dynamic loader by hand (`ld-linux.so fpp-check ...`)
+  with the variable set restarts the loader, not the tool. (They used to abort with status 134, to report
   an assertion of the stack library as an internal error, or to panic with
   status 101, depending on the tool and the limit.) The message cannot be
-  ours without `unsafe`: the runtime writes it before it aborts, and
-  replacing it needs an allocator or a hook that only `unsafe` code or a
-  nightly compiler can install. The tests `out_of_memory` of `fpp` and
+  ours, nor one line, without `unsafe`: the runtime writes both lines before
+  it aborts, and replacing them needs an allocator or a hook that only
+  `unsafe` code or a nightly compiler can install. The language server
+  starts its threads with `Builder::spawn` and reports a refused thread as
+  `fpp_lsp_server: out of memory`, status 1 (it used to panic, status 101).
+  The tests `out_of_memory` of `fpp` and
   `fpp_format` run the tools on 3,000 nested modules and module templates
   with 60, 100 and 150 MB. The
   reference does not run at all under such a limit: the native image fails

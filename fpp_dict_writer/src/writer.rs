@@ -158,6 +158,10 @@ fn write_dictionary(
     match json {
         Ok(json) => write_json_file(&path, &json).map_err(cannot_open),
         Err(EncodeError::Internal(guarantee)) => Err(DictionaryError::Internal(guarantee)),
+        // The reference has not opened the file yet
+        Err(EncodeError::HeapExhausted(OutOfMemoryError(exception))) => {
+            Err(DictionaryError::UncaughtException(exception))
+        }
         Err(EncodeError::TooLarge(OutOfMemoryError(exception))) => {
             // The reference opens the file, which empties it, and then
             // fails to print the dictionary

@@ -9,7 +9,6 @@ use crate::reference_emitter::{ReferenceEmitter, error_reported, render_message}
 use crate::scopt::{Matches, Parsed, Parser};
 use fpp_ast::TransUnit;
 use fpp_core::{File, SourceFile};
-use std::io::Read;
 
 /// Why a tool failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -57,55 +56,108 @@ impl Tool {
             Parsed::Matches(matches) => matches,
             Parsed::Exit(status) => return status,
         };
-        match self.error(&matches) {
-            None => 0,
-            Some(error) => {
-                crate::output::write_stderr(&error);
-                1
-            }
-        }
+        let mut failed = false;
+        let mut stderr = None;
+        self.errors(&matches, |error| {
+            failed = true;
+            stderr
+                .get_or_insert_with(crate::output::stderr)
+                .write(error);
+        });
+        i32::from(failed)
     }
 
     /// Run the tool on a parsed command line inside a compiler context and
-    /// return the text of its error, in the reference format, if it failed.
-    fn error(&self, matches: &Matches) -> Option<String> {
+    /// pass the text of each of its errors, in the reference format, to
+    /// `write`: none if the tool succeeded.
+    fn errors(&self, matches: &Matches, mut write: impl FnMut(&str)) {
         let mut emitter = ReferenceEmitter::new(self.name);
         let mut context = fpp_core::CompilerContext::new(&mut emitter);
         let result = fpp_core::run(&mut context, || (self.run)(matches));
         drop(context);
-        let message = match (emitter.rendered(), result) {
-            (Some(error), _) => return Some(error.to_string()),
-            (None, Ok(())) => return None,
-            (None, Err(ToolError::Message(message))) => message,
-            (None, Err(ToolError::Xml { file, message })) => {
-                return Some(format!("{}\nfile: {file}\nerror: {message}\n", self.name));
+        if emitter.has_error() {
+            return emitter.write_errors(write);
+        }
+        let message = match result {
+            Ok(()) => return,
+            Err(ToolError::Message(message)) => message,
+            Err(ToolError::Xml { file, message }) => {
+                return write(&format!("{}\nfile: {file}\nerror: {message}\n", self.name));
             }
-            (None, Err(ToolError::UncaughtException(exception))) => {
-                return Some(format!("Exception in thread \"main\" {exception}\n"));
+            Err(ToolError::UncaughtException(exception)) => {
+                return write(&format!("Exception in thread \"main\" {exception}\n"));
             }
-            (None, Err(ToolError::NotImplemented(what))) => {
+            Err(ToolError::NotImplemented(what)) => {
                 format!("{what} is not implemented yet in fpp-rust")
             }
-            (None, Err(ToolError::Reported)) => {
-                "internal error: failure without a diagnostic".to_string()
-            }
+            Err(ToolError::Reported) => "internal error: failure without a diagnostic".to_string(),
         };
-        Some(render_message(self.name, &message))
+        write(&render_message(self.name, &message))
+    }
+
+    /// The text of the errors of the tool, if it failed.
+    #[cfg(test)]
+    fn error(&self, matches: &Matches) -> Option<String> {
+        let mut text = None;
+        self.errors(matches, |error| {
+            text.get_or_insert_with(String::new).push_str(error)
+        });
+        text
+    }
+}
+
+/// Whether descriptor 0 was closed when the process started
+/// ([`probe_standard_input`])
+#[cfg(unix)]
+static STDIN_CLOSED_AT_START: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Record whether standard input is closed, before the Rust runtime starts.
+///
+/// Before `main`, the runtime opens `/dev/null` for reading and writing in
+/// place of a closed standard descriptor, which is the descriptor a shell
+/// makes for `0<>/dev/null`: after that the two cannot be told apart, and
+/// the reference reads an empty input from the one and cannot open the
+/// other. A constructor of the executable runs before the runtime.
+#[cfg(unix)]
+#[ctor::ctor]
+fn probe_standard_input() {
+    let closed = rustix::fs::fcntl_getfl(rustix::stdio::stdin()).is_err();
+    STDIN_CLOSED_AT_START.store(closed, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The environment variable by which a process that starts the tool in its
+/// own place (a launcher of the wheel in `multicall.rs`, the tool itself in
+/// `run_tool`) tells it that standard input was closed: the runtime of that
+/// process has opened the null device in its place.
+pub(crate) const LAUNCHER_STDIN_CLOSED: &str = "FPP_LAUNCHER_STDIN_CLOSED";
+
+/// Tell the process that `command` starts that standard input was `closed`.
+pub(crate) fn name_closed_stdin(command: &mut std::process::Command, closed: bool) {
+    if closed {
+        command.env(LAUNCHER_STDIN_CLOSED, "1");
     }
 }
 
 /// Whether the tool was started with standard input closed (`fpp-check <&-`),
 /// which the reference reports as `cannot open file stdin`.
-///
-/// Before `main`, the Rust runtime opens `/dev/null` for reading and writing
-/// in place of a closed standard descriptor, so that a read of it is an empty
-/// input and not an error. That replacement is recognized here: standard
-/// input is the null device, open for writing too. A shell that redirects
-/// input from `/dev/null` opens it for reading only.
-/// `fpp-check 0<>/dev/null` makes the same descriptor as the runtime does
-/// and is taken for closed input, unlike the reference (see STATUS.md).
 #[cfg(unix)]
-fn stdin_was_closed() -> bool {
+pub(crate) fn stdin_was_closed() -> bool {
+    if STDIN_CLOSED_AT_START.load(std::sync::atomic::Ordering::Relaxed) {
+        return true;
+    }
+    if std::env::var_os(LAUNCHER_STDIN_CLOSED).is_some() {
+        return stdin_is_the_replacement_of_the_runtime();
+    }
+    false
+}
+
+/// Whether standard input is what the Rust runtime opens in place of a
+/// closed descriptor: the null device, for reading and writing. A launcher
+/// that names a closed input in the environment has left this one; an input
+/// that is anything else is read, whatever the environment says.
+#[cfg(unix)]
+fn stdin_is_the_replacement_of_the_runtime() -> bool {
     use rustix::fs::{OFlags, fcntl_getfl, fstat};
     let stdin = std::io::stdin();
     let read_write = fcntl_getfl(&stdin).is_ok_and(|flags| flags & OFlags::ACCMODE == OFlags::RDWR);
@@ -119,7 +171,7 @@ fn stdin_was_closed() -> bool {
 }
 
 #[cfg(not(unix))]
-fn stdin_was_closed() -> bool {
+pub(crate) fn stdin_was_closed() -> bool {
     false
 }
 
@@ -135,9 +187,7 @@ pub fn parse_files(files: &[String], imports: &[String]) -> Result<Vec<TransUnit
         if stdin_was_closed() {
             return Err(cannot_open("stdin"));
         }
-        let mut content = String::new();
-        std::io::stdin()
-            .read_to_string(&mut content)
+        let content = fpp_fs::reference::read_text(std::io::stdin().lock())
             .map_err(|_| cannot_open("stdin"))?;
         tul.push(parse_source(SourceFile::new("stdin", content))?);
     }
@@ -145,9 +195,11 @@ pub fn parse_files(files: &[String], imports: &[String]) -> Result<Vec<TransUnit
     // and parsed in turn, so the first failure in argument order is reported
     for file in files.iter().chain(imports) {
         let path = File::get_path(file).to_string_lossy().into_owned();
-        // As in the reference, a file that is not UTF-8 "cannot be opened".
-        let content =
-            std::fs::read_to_string(fpp_core::os_path(&path)).map_err(|_| cannot_open(&path))?;
+        // As in the reference, a file that is not UTF-8, or that is longer
+        // than a Java array, "cannot be opened".
+        let content = std::fs::File::open(fpp_core::os_path(&path))
+            .and_then(fpp_fs::reference::read_text)
+            .map_err(|_| cannot_open(&path))?;
         tul.push(parse_source(SourceFile::new(&path, content))?);
     }
     Ok(tul)
@@ -248,6 +300,41 @@ mod tests {
             spec: || Parser::new("fpp-test", "v1").optional_arguments("file ...", "input files"),
             run,
         }
+    }
+
+    #[test]
+    fn only_a_closed_standard_input_is_named_to_the_next_process() {
+        let named = |closed| {
+            let mut command = std::process::Command::new("fpp-test");
+            name_closed_stdin(&mut command, closed);
+            command
+                .get_envs()
+                .map(|(name, value)| (name.to_owned(), value.map(ToOwned::to_owned)))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(named(false), []);
+        assert_eq!(
+            named(true),
+            [(LAUNCHER_STDIN_CLOSED.into(), Some("1".into()))]
+        );
+    }
+
+    /// The errors of an emitter as one text are those it writes one by one.
+    #[test]
+    fn the_rendered_errors_are_the_written_ones() {
+        let dir = scratch("tool_rendered_errors");
+        let model = dir.join("model.fpp");
+        std::fs::write(&model, "constant a = 1\nconstant a = 2\n").expect("write");
+        let matches = matches(&check::TOOL, &[model.to_str().expect("path")]);
+        let mut emitter = ReferenceEmitter::new("fpp-check");
+        let mut context = fpp_core::CompilerContext::new(&mut emitter);
+        let result = fpp_core::run(&mut context, || (check::TOOL.run)(&matches));
+        drop(context);
+        assert!(result.is_err());
+        let mut written = String::new();
+        emitter.write_errors(|error| written.push_str(error));
+        assert!(written.ends_with("constant a = 1\n^\n"), "{written}");
+        assert_eq!(emitter.rendered(), Some(written));
     }
 
     #[test]

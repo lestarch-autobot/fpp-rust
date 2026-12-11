@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/x_2_f.fpp:1.1
+~
+^
+  included at [ local path prefix ]/y_2.fpp:1.9
+error: invalid token: unicode value 126, hex 0x7e

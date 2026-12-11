@@ -6,6 +6,8 @@
 //! output match the reference tools byte for byte. See `ARCHITECTURE.md` at
 //! the root of the repository.
 
+#![forbid(unsafe_code)]
+
 pub mod implementation;
 pub mod locale;
 #[cfg(all(feature = "multicall", unix))]
@@ -53,6 +55,11 @@ pub fn fpp_main() -> ! {
 fn main(name: &'static str) -> ! {
     std::process::exit(status_of(name, move || {
         native_encoding::install();
+        // The new process cannot see that standard input was closed: the
+        // runtime of this one has opened the null device in its place
+        fpp_core::stack::restart_without_backtrace(|command| {
+            tool::name_closed_stdin(command, tool::stdin_was_closed())
+        });
         // after the panic hook of `status_of`, which it wraps
         fpp_core::stack::exit_when_out_of_memory();
         run(name, &arguments())
@@ -131,6 +138,11 @@ mod tests {
             "fpp-check\ninternal error: no scope (a.rs:7)\n\
              This is a bug in fpp-rust. Please report it with the input that caused it.\n"
         );
+    }
+
+    #[test]
+    fn a_name_that_is_no_tool_fails() {
+        assert_eq!(super::run("fpp-no-such-tool", &[]), 1);
     }
 
     #[test]

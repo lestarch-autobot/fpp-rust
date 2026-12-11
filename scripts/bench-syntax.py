@@ -32,6 +32,13 @@ the line of FILE for this platform (conformance/speed-floors.txt, which says
 how they were set). The tests of `speed` in fpp_lsp_parser are the guards
 that do not depend on the reference.
 
+The tools are timed without RUST_BACKTRACE in the environment, whatever the
+caller has set (the workflows of CI set it): a tool of fpp-rust that finds
+the variable starts itself again without it (STATUS.md, "Limited address
+space"), which a build does not pay unless the user has set the variable. A
+fourth workload, "per file, RUST_BACKTRACE=1", measures that case and has no
+floor.
+
 The reference native build is the native image of the pinned commit of
 nasa/fpp, target/reference/native/fpp (scripts/build-reference-native.sh), or
 the one given by --native or FPP_NATIVE. A release of the `fprime-fpp` Python
@@ -89,6 +96,9 @@ def floors_of(file):
     sys.exit(f"{file} has no floors for {this_platform()}")
 
 
+BACKTRACE = "RUST_BACKTRACE"
+
+
 def run(command, files):
     """Seconds one run of `command` on `files` takes; the run must succeed."""
     start = time.perf_counter()
@@ -105,6 +115,10 @@ def accepts(tool, file):
     """Whether `tool` accepts `file`."""
     done = subprocess.run([tool, file], capture_output=True, check=False)
     return done.returncode == 0
+
+
+# The workload that has no floor: one process per file with RUST_BACKTRACE set
+TRACED = "per file, RUST_BACKTRACE=1"
 
 
 def main():
@@ -132,6 +146,7 @@ def main():
         "per file": lambda tool: sum(run(tool, [file]) for file in files),
         "all files": lambda tool: run(tool, files),
         "x20": lambda tool: run(tool, files * 20),
+        TRACED: lambda tool: sum(run(tool, [file]) for file in files),
     }
 
     print(f"reference native build: {build}")
@@ -140,6 +155,12 @@ def main():
     for name, workload in workloads.items():
         # The tools are run in turn, so that a slow moment of the machine
         # meets both; the best time of each is the one least disturbed
+        # The variable is set or removed in this process, which the tools
+        # inherit: an environment given to each run costs both tools the
+        # same time per process, and so lowers the ratio
+        os.environ.pop(BACKTRACE, None)
+        if name == TRACED:
+            os.environ[BACKTRACE] = "1"
         times = dict.fromkeys(tools, float("inf"))
         for _ in range(args.runs):
             for tool, command in tools.items():
@@ -150,11 +171,16 @@ def main():
         print("| --- | ---: | ---: | ---: |")
         row = "| {} | {:.1f} | {:.1f} | {:.1f}x |"
     else:
-        print(f"{'workload':<10} {'reference ms':>13} {'fpp-rust ms':>12} {'speed-up':>9}")
-        row = "{:<10} {:>13.1f} {:>12.1f} {:>8.1f}x"
+        print(f"{'workload':<27} {'reference ms':>13} {'fpp-rust ms':>12} {'speed-up':>9}")
+        row = "{:<27} {:>13.1f} {:>12.1f} {:>8.1f}x"
     for name, reference, rust in rows:
         print(row.format(name, reference * 1e3, rust * 1e3, reference / rust))
-    floors = {"per file": args.min_speedup, "all files": args.min_speedup, "x20": args.min_parser_speedup}
+    floors = {
+        "per file": args.min_speedup,
+        "all files": args.min_speedup,
+        "x20": args.min_parser_speedup,
+        TRACED: None,
+    }
     slow = [
         f"{name} (below {floors[name]}x)"
         for name, reference, rust in rows

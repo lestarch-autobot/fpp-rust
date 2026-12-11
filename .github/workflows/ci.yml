@@ -30,6 +30,7 @@ jobs:
   fmt:
     name: Rustfmt
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -41,6 +42,7 @@ jobs:
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -58,6 +60,7 @@ jobs:
   build-test:
     name: Build & Test (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -75,11 +78,27 @@ jobs:
           cache-bin: false
       - name: Build
         run: cargo build --workspace
+      - name: Watchdog self-test
+        run: python3 scripts/ci-watchdog.py --self-test && python3 scripts/test-each.py --self-test
       - name: Test
-        # It takes about 5 minutes. A test that hangs ends the step with its
-        # log, not the job at its limit without one.
-        timeout-minutes: 30
-        run: cargo test --workspace
+        # It takes about 5 minutes. A test that hangs, or tests that take
+        # the memory of the runner, are ended by the watchdog with a log of
+        # what the machine held: a runner that is lost keeps no log
+        # (STATUS.md, "the loss of the macOS runner"). Every test runs in a
+        # process of its own (`scripts/test-each.py`): the log has a line
+        # when it starts and one when it ends, with its peak memory, and a
+        # test whose processes hold more than 3 GiB together is ended.
+        timeout-minutes: 22
+        run: python3 scripts/ci-watchdog.py --minutes 20 --log "$RUNNER_TEMP/ci-watchdog.log" -- python3 scripts/test-each.py --log "$RUNNER_TEMP/test-each.log"
+      - name: Keep the looks of the watchdog
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-watchdog-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/ci-watchdog.log
+            ${{ runner.temp }}/test-each.log
+          if-no-files-found: ignore
       # The lookup of locales reads files of the C library whose layout
       # follows the machine: compared with the library on this one too
       # (x86-64: the part `locales` of the Differential check)
@@ -97,6 +116,7 @@ jobs:
     # supported platform.
     name: Conformance (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 135
     strategy:
       fail-fast: false
       matrix:
@@ -228,6 +248,7 @@ jobs:
   differential-part:
     name: Differential part (${{ matrix.part }})
     runs-on: ubuntu-latest
+    timeout-minutes: 230
     strategy:
       fail-fast: false
       matrix:
@@ -285,6 +306,9 @@ jobs:
   locales-macos:
     name: Locales (macos, reference jar vs fpp-rust)
     runs-on: macos-latest
+    # No run of this job on `main` had ended when the bound was set: the
+    # same comparison on Linux takes 6 to 7 minutes
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -314,6 +338,7 @@ jobs:
   differential:
     name: Differential (reference jar vs fpp-rust)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [differential-part, locales-macos]
     if: always()
     steps:
@@ -328,6 +353,7 @@ jobs:
   coverage:
     name: Coverage (per crate)
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:

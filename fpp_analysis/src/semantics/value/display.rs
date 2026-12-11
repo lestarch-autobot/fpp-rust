@@ -12,7 +12,16 @@ use std::fmt;
 use std::fmt::Formatter;
 
 impl fmt::Display for Value {
+    /// A value is as deep as the model nests it, so each level gets more
+    /// stack where little is left ([`fpp_core::stack::grow`])
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        fpp_core::stack::grow(|| self.fmt_level(f))
+    }
+}
+
+impl Value {
+    /// One level of [`fmt::Display`]
+    fn fmt_level(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Value::PrimitiveInteger(PrimitiveIntegerValue { value, kind }) => {
                 write!(f, "{value}: {kind:?}")

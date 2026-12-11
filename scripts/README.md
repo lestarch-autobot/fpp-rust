@@ -43,6 +43,7 @@ describes the workflows that use them.
 | `differential-cli.sh` | usage text and option errors of every tool |
 | `ci-differential.sh` | one part of the Differential check of CI: which of these scripts it runs, on what |
 | `differential-errors.sh` | the error paths of `fpp-check` and `fpp-to-cpp` on generated invalid models |
+| `differential-pass-boundaries.py` | `fpp-check` against the reference on an error of each pass of the semantic check, alone and before an error of each later pass (325 models) |
 | `differential-xml-buffers.py`, `differential-xml-charsets.py`, `differential-xml-charset-names.py` | `fpp-from-xml` around the read buffers of Xerces, in multi-byte character sets, and under every character set name and alias of the Java runtime |
 | `differential-xml-charset-names.py` | one document for every charset name and alias that the Java runtime lists (and the names that only Xerces knows), declared in `encoding="..."`: which names `fpp-from-xml` accepts and what it reads must be what the reference does |
 | `differential-xml-generated.py` | `fpp-from-xml` on the seeded documents of `xml-generators/` (XML syntax, F Prime XML semantics, malformed multi-byte input: the generators of the fifth review; `attributes.py`: tabs and line ends in attribute values of XML 1.0 and 1.1, of the sixth; `identifiers.py`: line ends and `|` in the attributes that become names of FPP, of the seventh) |
@@ -58,7 +59,8 @@ describes the workflows that use them.
 | `differential-oversized.sh` | `fpp-to-dict` at the lengths where the reference cannot print a dictionary (needs 26 GB; not run by CI) |
 | `differential-node-ids.py`, `differential-entry-hashes.py`, `differential-semantic-oracles.py` | the Scala hash codes that decide the order of output (`scala-oracle/`) |
 | `scala_oracle.py` | what these share: running an oracle, telling a rejected model from a failed run, retrying and keeping the evidence |
-| `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token, each token changed, sequences of lexer errors (`--lexer-errors`); `--productions` takes the sources of `syntax-productions.txt` |
+| `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token, each token changed, sequences of lexer errors (`--lexer-errors`), pairs of included files (`--lexer-includes`), every character class (`--code-points`); `--productions` takes the sources of `syntax-productions.txt` |
+| `java-identifier-part.py` | writes the table of the characters Java takes as part of an identifier (`fpp_lexer/src/identifier_part.rs`); `--check` compares it with the Java runtime |
 | `production-coverage.py` | those sources and their mutants run every call of the grammar and tell every commit from its absence, but those of `conformance/unobservable-commits.txt` |
 | `test-syntax-differential.sh` | plant a defect in the error selection of the parser, in each grammar area, and require that the check above reports it |
 | `audit-scala-collections.py` | the hashed collections of the reference against `docs/SCALA-COLLECTIONS.md` (`scala-audit/`) |
@@ -84,8 +86,13 @@ describes the workflows that use them.
 
 | Script | Purpose |
 | --- | --- |
-| `lsp-smoke.py`, `lsp-fuzz.py`, `lsp-lifecycle-fuzz.py` | the language server on the Ref deployment; on half-typed input; on files opened, edited, deleted and reopened |
+| `lsp-smoke.py`, `lsp-fuzz.py`, `lsp-lifecycle-fuzz.py` | the language server on the Ref deployment; on half-typed input; on files opened, edited, deleted and reopened (`--self-test`: it fails on planted faults) |
 | `python-fuzz.py` | the Python bindings on half-finished and very long input |
+| `lsp-attacks.py` | the supervisor of the language server under thousands of worker restarts (descriptors, threads, memory), a removed program, an address-space limit and a starved processor |
+| `lsp-restart.py` | the language server is the same process (identifier, streams, arguments, status, signals) however it is started: by absolute or relative path, through a link, from `PATH`, by Node, as the entry point of a wheel (`--server`); on macOS the supervisor and its worker have `MallocLargeCache=0` and the compiler tools do not |
+| `check-job-timeouts.py` | fails unless every job of every workflow has `timeout-minutes` (CI, with the workflow lint) |
+| `test-each.py` | run every test of the workspace in a process of its own, as the `Test` step of CI does: a line when each starts and ends, its peak memory, and an end to a test that passes its time or memory bound (`--self-test`) |
+| `ci-watchdog.py` | run a command of CI under a watch on memory, processes and time, and end it with a log before the runner is lost (`--self-test`) |
 | `robustness-soak.py`, `robustness_shapes.py` | the language server and the Python bindings on hostile input (the shapes of the reviews, special files, injected faults) under memory and time limits |
 | `diagram-smoke.py`, `fpp_text_model.py`, `fprime_model.py` | diagrams of the Ref deployment, checked against an independent reading of the model |
 | `wheel-smoke.py` | install a built wheel of a developer tool and run it |

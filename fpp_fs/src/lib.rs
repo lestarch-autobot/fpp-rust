@@ -3,16 +3,19 @@ use std::fs;
 
 mod bounded;
 pub mod fprime;
+pub mod reference;
 
 pub use bounded::{MAX_FILE_BYTES, read_text};
 
-/// A file reader for the file system
+/// The file reader of the compiler tools: any file that can be read to its
+/// end, as the reference reads it. See [`reference::read_text`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FsReader {}
 
 impl FileReader for FsReader {
     fn read(&self, path: &str) -> Result<String, Error> {
-        fs::read_to_string(fpp_core::os_path(path))
+        fs::File::open(fpp_core::os_path(path))
+            .and_then(reference::read_text)
             .map_err(|err| format!("cannot open file {path}: {err}").into())
     }
 }

@@ -7,7 +7,8 @@ use crate::semantics::{
 };
 use fpp_ast::{self as ast, ConnectionPatternKind, QualIdent};
 use fpp_core::{Span, Spanned};
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexMap;
+use rpds::RedBlackTreeMapSync;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
@@ -29,10 +30,15 @@ pub struct Topology {
     pub direct_template_args: IndexMap<Symbol, Span>,
     /// The transitively imported topologies, in the iteration order of the
     /// Scala `Set` of the reference
-    pub transitive_import_set: IndexSet<Symbol>,
-    /// The instances of this topology. An instance is shared with the
-    /// topologies that import this one.
-    pub instance_map: BTreeMap<Arc<InterfaceInstance>, Span>,
+    pub transitive_import_set: Vec<Symbol>,
+    /// The instances of this topology and where each was added, ordered by
+    /// instance. An instance is shared with the topologies that import this
+    /// one, and so is the map: it is persistent (a copy shares its nodes with
+    /// the original, an insertion makes a path of new nodes), and a topology
+    /// that imports a larger one starts from its map. A chain of n
+    /// topologies, each holding the instances of the one before, then takes
+    /// n log n nodes, not n^2 entries.
+    pub instance_map: RedBlackTreeMapSync<Arc<InterfaceInstance>, Span>,
     /// List of the ports in the topology to resolve later
     pub ports: Vec<Arc<ast::SpecTopPort>>,
     /// The direct connection graph specifiers of this topology, in source
@@ -80,8 +86,8 @@ impl Topology {
             direct_topologies: IndexMap::default(),
             direct_component_instances: IndexMap::default(),
             direct_template_args: IndexMap::default(),
-            transitive_import_set: IndexSet::default(),
-            instance_map: BTreeMap::new(),
+            transitive_import_set: Vec::new(),
+            instance_map: RedBlackTreeMapSync::new_sync(),
             ports: Vec::new(),
             raw_direct_graphs: Vec::new(),
             raw_patterns: Vec::new(),
@@ -163,7 +169,7 @@ impl Topology {
             });
         }
         let topology_pi =
-            PortInstance::topology(node.clone(), (*underlying_port.port_instance).clone());
+            PortInstance::topology(node.clone(), underlying_port.port_instance.clone());
         if let Some(prev_port) = self.port_map.get(&name)
             && !self.port_interface.port_map.contains_key(&name)
         {
@@ -247,7 +253,29 @@ impl Topology {
     /// Add an instance imported from another topology, sharing its storage
     pub(crate) fn add_shared_instance(&mut self, instance: Arc<InterfaceInstance>, loc: Span) {
         // Use the previous location, if it exists
-        self.instance_map.entry(instance).or_insert(loc);
+        if !self.instance_map.contains_key(&*instance) {
+            self.instance_map.insert_mut(instance, loc);
+        }
+    }
+
+    /// Add the instances of an imported topology. An instance that is already
+    /// there keeps its location.
+    pub(crate) fn add_shared_instances(
+        &mut self,
+        from: &RedBlackTreeMapSync<Arc<InterfaceInstance>, Span>,
+    ) {
+        if self.instance_map.size() < from.size() {
+            // Start from the larger map, which stays shared with the
+            // imported topology, and put the entries of this one over it
+            let own = std::mem::replace(&mut self.instance_map, from.clone());
+            for (instance, loc) in &own {
+                self.instance_map.insert_mut(instance.clone(), *loc);
+            }
+        } else {
+            for (instance, loc) in from {
+                self.add_shared_instance(instance.clone(), *loc);
+            }
+        }
     }
 
     /// Add an instance that must be unique

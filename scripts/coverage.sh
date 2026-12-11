@@ -42,9 +42,11 @@ python3 scripts/conformance.py --bin-dir "${CARGO_TARGET_DIR:-$root/target}/debu
 
 out="$root/target/coverage"
 mkdir -p "$out"
-cargo llvm-cov report $branch --json --summary-only --output-path "$out/summary.json"
-cargo llvm-cov report $branch --lcov --output-path "$out/lcov.info"
-cargo llvm-cov report $branch --html --output-dir "$out"
+# A server that a test ends by signal may leave a profile cut short; the
+# others are merged
+cargo llvm-cov report $branch --failure-mode all --json --summary-only --output-path "$out/summary.json"
+cargo llvm-cov report $branch --failure-mode all --lcov --output-path "$out/lcov.info"
+cargo llvm-cov report $branch --failure-mode all --html --output-dir "$out"
 # No pipe: a coverage below the floor must fail this script.
 if python3 scripts/coverage-summary.py "$out/summary.json" --floor conformance/coverage-floor.txt > "$out/summary.txt"
 then status=0; else status=$?; fi

@@ -2,60 +2,46 @@
 
 use super::size_of::{SizeOf, size_of};
 use crate::semantics::spec::*;
-use crate::semantics::{SerializedSizeError, Type, Value};
+use crate::semantics::{Type, Value};
 
 // ---------------------------------------------------------------------------
 // Rust-only
 // ---------------------------------------------------------------------------
 
 /// A serialized size is a product over the type's nesting depth, so it outgrows
-/// an `i128` long before any single array size runs out of room: `array A = [2]
-/// B` nested 128 deep is 2^128 bytes. Such a size is reported rather than
-/// wrapping.
+/// any fixed-width integer long before a single array size does: `array A = [2]
+/// B` nested 128 deep is 2^128 bytes. Sizes are big integers, as in the
+/// reference, so no size is too large.
 #[test]
-fn size_of_too_large_to_represent() {
+fn size_of_beyond_128_bits() {
     with_test_ctx(|| {
         let SizeOf { a, .. } = size_of();
+        let two = |n: u32| num_bigint::BigInt::from(2).pow(n);
 
-        // 2^126 still fits in an i128; one more doubling (2^127) does not
         let mut ty = boolean();
         for id in 0..126 {
             ty = array("A", anon_array(Some(2), ty), 200 + id);
         }
-        assert_eq!(ty.serialized_size(&a), Ok(1i128 << 126));
+        assert_eq!(ty.serialized_size(&a), Ok(two(126)));
 
-        let too_large = array("A", anon_array(Some(2), ty.clone()), 400);
-        assert_eq!(
-            too_large.serialized_size(&a),
-            Err(SerializedSizeError::TooLarge)
-        );
+        // 2^127 is the first size that does not fit in an i128
+        let large = array("A", anon_array(Some(2), ty.clone()), 400);
+        assert_eq!(large.serialized_size(&a), Ok(two(127)));
+        let larger = array("A", anon_array(Some(2), large), 401);
+        assert_eq!(larger.serialized_size(&a), Ok(two(128)));
 
-        // An overflow anywhere below the top is reported at the top, not lost
-        let outer = array("A", anon_array(Some(1), too_large), 401);
-        assert_eq!(
-            outer.serialized_size(&a),
-            Err(SerializedSizeError::TooLarge)
-        );
-
-        // The struct arms accumulate with the same care: two members of 2^126
-        // bytes each overflow their sum
+        // The members of a struct add up without a limit ...
         let two_members = struct_(
             "S",
             anon_struct(&[("m1", ty.clone()), ("m2", ty.clone())]),
             402,
             &[],
         );
-        assert_eq!(
-            two_members.serialized_size(&a),
-            Err(SerializedSizeError::TooLarge)
-        );
+        assert_eq!(two_members.serialized_size(&a), Ok(two(127)));
 
         // ... and so does one member repeated, which is a product
         let repeated_member = struct_("S2", anon_struct(&[("m1", ty)]), 403, &[("m1", 4)]);
-        assert_eq!(
-            repeated_member.serialized_size(&a),
-            Err(SerializedSizeError::TooLarge)
-        );
+        assert_eq!(repeated_member.serialized_size(&a), Ok(two(128)));
     });
 }
 
@@ -301,6 +287,9 @@ fn size_of_shared_member_types() {
                 &[],
             );
         }
-        assert_eq!(ty.serialized_size(&a), Ok(1i128 << 100));
+        assert_eq!(
+            ty.serialized_size(&a),
+            Ok(num_bigint::BigInt::from(2).pow(100))
+        );
     });
 }

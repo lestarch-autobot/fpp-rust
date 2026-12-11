@@ -66,6 +66,6 @@ impl<'ast> Visitor<'ast> for CheckStateMachineDefs {
         a.state_machine_map.insert(symbol, state_machine);
         // Do not descend into the state machine members; they are handled by
         // the state machine semantics.
-        ControlFlow::Continue(())
+        a.stop_after_error()
     }
 }

@@ -379,7 +379,7 @@ impl Analysis {
     /// The hash of the `Type` that `ty` is, named by `name` if it comes from
     /// a type name
     fn type_hash(&self, ty: &Type, name: Option<&TypeName>) -> i32 {
-        match ty {
+        fpp_core::stack::grow(|| match ty {
             Type::PrimitiveInt(kind) => product_hash("PrimitiveInt", &[kind.scala_hash()]),
             Type::Float(kind) => product_hash("Float", &[kind.scala_hash()]),
             Type::Boolean => case_object_hash("Boolean"),
@@ -401,7 +401,7 @@ impl Analysis {
             Type::Enum(ty) => self.enum_type_hash(ty),
             Type::Struct(ty) => self.struct_type_hash(ty),
             Type::AnonStruct(ty) => self.anon_struct_type_hash(ty, &[]),
-        }
+        })
     }
 
     /// The hash of a `Type.Array`
@@ -475,7 +475,7 @@ impl Analysis {
 
     /// The hash of a `Value`
     fn value_hash(&self, value: &Value) -> i32 {
-        match value {
+        fpp_core::stack::grow(|| match value {
             Value::PrimitiveInteger(v) => product_hash(
                 "PrimitiveInt",
                 &[big_int_scala_hash(&v.value), v.kind.scala_hash()],
@@ -493,7 +493,7 @@ impl Analysis {
             Value::EnumConstant(v) => self.enum_constant_hash(v),
             Value::AnonStruct(v) => self.anon_struct_value_hash(v),
             Value::Struct(v) => self.struct_value_hash(v),
-        }
+        })
     }
 
     /// The hash of a `Value.AnonArray`

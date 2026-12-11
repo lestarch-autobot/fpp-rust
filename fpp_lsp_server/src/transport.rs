@@ -82,37 +82,70 @@ impl Outgoing for Message {
     }
 }
 
+/// Something that is received from the client
+pub trait Incoming: Send + 'static {
+    fn message(message: Message) -> Self;
+
+    /// The answer to a frame that held no message, as the body of a frame,
+    /// for the server to send in its turn. `Err`: the thread that reads
+    /// writes it itself, and reads on when the client has taken it.
+    fn rejection(answer: Vec<u8>) -> Result<Self, Vec<u8>>
+    where
+        Self: Sized;
+}
+
+impl Incoming for Message {
+    fn message(message: Message) -> Self {
+        message
+    }
+
+    fn rejection(answer: Vec<u8>) -> Result<Self, Vec<u8>> {
+        Err(answer)
+    }
+}
+
 /// Where the server sends what is for the client, where it receives the
 /// messages of the client, and the threads between them and the stream
-pub type Channels<M> = (Sender<M>, Receiver<Message>, IoThreads);
+pub type Channels<M, I = Message> = (Sender<M>, Receiver<I>, IoThreads);
 
 /// A connection over standard input and output
-pub fn stdio<M: Outgoing>() -> Channels<M> {
+pub fn stdio<M: Outgoing, I: Incoming>() -> io::Result<Channels<M, I>> {
     connection(io::stdin(), io::stdout())
 }
 
 /// A connection to the socket that the client listens on
-pub fn connect<M: Outgoing>(address: impl ToSocketAddrs) -> io::Result<Channels<M>> {
+pub fn connect<M: Outgoing, I: Incoming>(
+    address: impl ToSocketAddrs,
+) -> io::Result<Channels<M, I>> {
     let stream = TcpStream::connect(address)?;
-    Ok(connection(stream.try_clone()?, stream))
+    connection(stream.try_clone()?, stream)
 }
 
 /// A connection that reads the frames of `input` and writes to `output`
-fn connection<M: Outgoing>(
+fn connection<M: Outgoing, I: Incoming>(
     input: impl Read + Send + 'static,
     output: impl Write + Send + 'static,
-) -> Channels<M> {
+) -> io::Result<Channels<M, I>> {
     // The reader answers a frame that is no message itself
     let output = Arc::new(Mutex::new(output));
     let (sender, outgoing) = bounded::<M>(0);
-    let (incoming, receiver) = bounded::<Message>(0);
+    let (incoming, receiver) = bounded::<I>(0);
     let writer = {
         let output = Arc::clone(&output);
-        thread::spawn(move || write_messages(outgoing, &output))
+        spawn(move || write_messages(outgoing, &output))?
     };
-    let reader =
-        thread::spawn(move || read_messages(&mut BufReader::new(input), &incoming, &output));
-    (sender, receiver, IoThreads { reader, writer })
+    let reader = spawn(move || read_messages(&mut BufReader::new(input), &incoming, &output))?;
+    Ok((sender, receiver, IoThreads { reader, writer }))
+}
+
+/// Start a thread. The system refuses one where it has no memory for its
+/// stack, which is reported as that and not as a panic of `thread::spawn`.
+pub fn spawn<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> io::Result<thread::JoinHandle<T>> {
+    thread::Builder::new()
+        .spawn(work)
+        .map_err(|_| io::Error::new(io::ErrorKind::OutOfMemory, "out of memory"))
 }
 
 /// Write the messages of the server until it sends no more.
@@ -129,21 +162,28 @@ fn write_messages<M: Outgoing>(
 
 /// Pass the messages of the client on until the stream ends or the client
 /// sends `exit`. A frame that holds no message is answered with an error.
-fn read_messages(
+fn read_messages<I: Incoming>(
     input: &mut impl BufRead,
-    incoming: &Sender<Message>,
+    incoming: &Sender<I>,
     output: &Mutex<impl Write>,
 ) -> io::Result<()> {
     while let Some(frame) = read_frame(input)? {
         let message = match frame {
             Frame::Message(message) => message,
-            Frame::Rejected { code, message } => {
-                reject(output, code, &message)?;
+            Frame::Rejected { code, message, id } => {
+                match I::rejection(rejection(code, &message, &id)) {
+                    Ok(rejection) => {
+                        if incoming.send(rejection).is_err() {
+                            break;
+                        }
+                    }
+                    Err(answer) => write_rejection(output, &answer)?,
+                }
                 continue;
             }
         };
         let is_exit = matches!(&message, Message::Notification(n) if n.method == "exit");
-        if incoming.send(message).is_err() {
+        if incoming.send(I::message(message)).is_err() {
             // The server has ended
             break;
         }
@@ -161,6 +201,9 @@ enum Frame {
     Rejected {
         code: i32,
         message: String,
+        /// The `id` of the request the frame holds, where it can be read;
+        /// null otherwise
+        id: serde_json::Value,
     },
 }
 
@@ -179,6 +222,7 @@ fn read_frame(input: &mut impl BufRead) -> io::Result<Option<Frame>> {
             return Frame::Rejected {
                 code: INVALID_REQUEST,
                 message: format!("a message of more than {MAX_VALUES} JSON values"),
+                id: request_id_of_head(&text[..text.len().min(HEAD)]),
             };
         }
         parse(&text)
@@ -191,18 +235,22 @@ fn read_content(
     input: &mut impl BufRead,
     longest: u64,
 ) -> io::Result<Option<Result<Vec<u8>, Frame>>> {
-    let rejected = |code, message| Ok(Some(Err(Frame::Rejected { code, message })));
+    let null = serde_json::Value::Null;
+    let rejected = |code, message, id| Ok(Some(Err(Frame::Rejected { code, message, id })));
     let length = match read_header(input)? {
         None => return Ok(None),
         Some(Ok(length)) => length,
-        Some(Err(message)) => return rejected(PARSE_ERROR, message),
+        Some(Err(message)) => return rejected(PARSE_ERROR, message, null),
     };
     let mut content = input.take(length);
     if length > longest {
-        // Skip the content, so that the next frame is read
+        // Skip the content, so that the next frame is read. Its first bytes
+        // say which request it is, if it is one: that request is answered
+        let mut head = Vec::new();
+        (&mut content).take(HEAD as u64).read_to_end(&mut head)?;
         io::copy(&mut content, &mut io::sink())?;
         let message = format!("a message of {length} bytes is longer than {longest} bytes");
-        return rejected(INVALID_REQUEST, message);
+        return rejected(INVALID_REQUEST, message, request_id_of_head(&head));
     }
     // The buffer grows with what arrives, not with what the header claims
     let mut text = Vec::new();
@@ -227,6 +275,99 @@ pub(crate) fn read_from_worker(
             Frame::Message(_) => String::new(),
         })
     }))
+}
+
+/// How much of a frame that is not read is looked at for the `id` of the
+/// request it holds
+const HEAD: usize = 1 << 12;
+
+/// The longest `id` that is read from the head of a frame
+const MAX_HEAD_ID: usize = 256;
+
+/// The `id` of the request whose text starts with `head`, or null: the
+/// value of the member `id` of the object, if it is a string or an integer
+/// of 32 bits that ends within `head`, and no member before it says that the
+/// object is a response (`result`, `error`).
+fn request_id_of_head(head: &[u8]) -> serde_json::Value {
+    head_id(head).unwrap_or(serde_json::Value::Null)
+}
+
+fn head_id(head: &[u8]) -> Option<serde_json::Value> {
+    let mut at = 0;
+    let space = |at: &mut usize| {
+        while head.get(*at).is_some_and(u8::is_ascii_whitespace) {
+            *at += 1;
+        }
+    };
+    // The end of the string that starts at `at`, after its closing quote
+    let string_end = |at: usize| {
+        let mut end = at + 1;
+        loop {
+            match head.get(end)? {
+                b'\\' => end += 2,
+                b'"' => return Some(end + 1),
+                _ => end += 1,
+            }
+        }
+    };
+    space(&mut at);
+    if *head.get(at)? != b'{' {
+        return None;
+    }
+    at += 1;
+    loop {
+        space(&mut at);
+        if *head.get(at)? != b'"' {
+            return None;
+        }
+        let key_end = string_end(at)?;
+        let key = &head[at + 1..key_end - 1];
+        at = key_end;
+        space(&mut at);
+        if *head.get(at)? != b':' {
+            return None;
+        }
+        at += 1;
+        space(&mut at);
+        // The end of the value: of a string, of what is nested, or of a
+        // number or a name
+        let start = at;
+        let mut depth = 0usize;
+        loop {
+            match head.get(at)? {
+                b'"' => at = string_end(at)?,
+                b'{' | b'[' => {
+                    depth += 1;
+                    at += 1;
+                }
+                b'}' | b']' if depth > 0 => {
+                    depth -= 1;
+                    at += 1;
+                }
+                b',' | b'}' if depth == 0 => break,
+                _ => at += 1,
+            }
+            if depth == 0 && matches!(head[start], b'"' | b'{' | b'[') {
+                break;
+            }
+        }
+        let value = &head[start..at];
+        match key {
+            b"result" | b"error" => return None,
+            b"id" if value.len() <= MAX_HEAD_ID => {
+                let id = serde_json::from_slice::<serde_json::Value>(value).ok()?;
+                let is_id = id.is_string() || is_integer_id(&id);
+                return is_id.then_some(id);
+            }
+            b"id" => return None,
+            _ => {}
+        }
+        space(&mut at);
+        if *head.get(at)? != b',' {
+            return None;
+        }
+        at += 1;
+    }
 }
 
 /// Whether a JSON text holds more than `most` values. Counts what starts or
@@ -329,6 +470,7 @@ fn parse(text: &[u8]) -> Frame {
             return Frame::Rejected {
                 code: PARSE_ERROR,
                 message: format!("malformed LSP payload: {error}"),
+                id: serde_json::Value::Null,
             };
         }
     };
@@ -339,37 +481,66 @@ fn parse(text: &[u8]) -> Frame {
     let has = |name: &str| value.get(name).is_some();
     let (has_id, has_method) = (has("id"), has("method"));
     let has_outcome = has("result") || has("error");
+    // What is refused is answered with its `id`, if it has one that can be
+    // one and is not itself an answer
+    let id = match value.get("id") {
+        Some(id) if !has_outcome && (id.is_string() || is_integer_id(id)) => id.clone(),
+        _ => serde_json::Value::Null,
+    };
     match serde_json::from_value(value) {
         Ok(Message::Notification(_)) if has_id => Frame::Rejected {
             code: INVALID_REQUEST,
             message: "the id of a request is a string or an integer of 32 bits".to_string(),
+            id,
         },
         Ok(Message::Response(_)) if has_method || !has_outcome => Frame::Rejected {
             code: INVALID_REQUEST,
             message: "neither a request (a method that is a string) nor a response (a result \
                       or an error)"
                 .to_string(),
+            id,
         },
         Ok(message) => Frame::Message(message),
         Err(error) => Frame::Rejected {
             code: INVALID_REQUEST,
             message: format!("not a JSON-RPC message: {error}"),
+            id,
         },
     }
 }
 
-/// Answer a frame that holds no message. JSON-RPC 2.0: the `id` of the
-/// answer is null when the request could not be read.
-fn reject(output: &Mutex<impl Write>, code: i32, message: &str) -> io::Result<()> {
+fn is_integer_id(id: &serde_json::Value) -> bool {
+    id.as_i64().is_some_and(|id| i32::try_from(id).is_ok())
+}
+
+/// Answer a frame that holds no message, with the `id` of the request it
+/// holds. JSON-RPC 2.0: the `id` of the answer is null when that of the
+/// request could not be read.
+#[cfg(test)]
+fn reject(
+    output: &Mutex<impl Write>,
+    code: i32,
+    message: &str,
+    id: &serde_json::Value,
+) -> io::Result<()> {
+    write_rejection(output, &rejection(code, message, id))
+}
+
+/// The answer to a frame that held no message, as the body of a frame
+fn rejection(code: i32, message: &str, id: &serde_json::Value) -> Vec<u8> {
     tracing::warn!("rejected a frame: {message}");
     let answer = serde_json::json!({
         "jsonrpc": "2.0",
-        "id": null,
+        "id": id,
         "error": {"code": code, "message": message},
-    })
-    .to_string();
+    });
+    answer.to_string().into_bytes()
+}
+
+fn write_rejection(output: &Mutex<impl Write>, answer: &[u8]) -> io::Result<()> {
     let mut output = output.lock().map_err(|_| io::Error::other("output lock"))?;
-    write!(output, "Content-Length: {}\r\n\r\n{answer}", answer.len())?;
+    write!(output, "Content-Length: {}\r\n\r\n", answer.len())?;
+    output.write_all(answer)?;
     output.flush()
 }
 
@@ -521,9 +692,53 @@ mod tests {
     }
 
     #[test]
+    fn the_id_of_a_request_that_is_not_read() {
+        let id = |head: &str| request_id_of_head(head.as_bytes()).to_string();
+        assert_eq!(
+            id(r#"{"jsonrpc":"2.0","id":777,"method":"m","params":{"x":"aaa"#),
+            "777"
+        );
+        assert_eq!(id(r#" { "id" : "a\"b" , "method""#), r#""a\"b""#);
+        assert_eq!(
+            id(r#"{"method":"m","params":{"a":[1,{"id":3}],"b":"}"},"id":-5,"#),
+            "-5"
+        );
+        // Not within the head, not an id, an answer, or no object
+        assert_eq!(id(r#"{"method":"m","params":{"id":3,"x":"aaa"#), "null");
+        assert_eq!(id(r#"{"id":77"#), "null");
+        assert_eq!(id(r#"{"id":4294967296,"method":"m"}"#), "null");
+        assert_eq!(id(r#"{"id":1.5,"method":"m"}"#), "null");
+        assert_eq!(id(r#"{"id":[1],"method":"m"}"#), "null");
+        assert_eq!(id(r#"{"result":{},"id":1}"#), "null");
+        assert_eq!(id(r#"[{"id":1}]"#), "null");
+        assert_eq!(id(""), "null");
+        let long = format!(r#"{{"id":"{}","method":"m"}}"#, "a".repeat(MAX_HEAD_ID));
+        assert_eq!(id(&long), "null");
+        // Every prefix of a request: its id or null, and no panic
+        let request = r#"{"jsonrpc":"2.0","id":"q\\","method":"m\"","params":[{"a":"]"}]}"#;
+        for end in 0..=request.len() {
+            let found = id(&request[..end]);
+            assert!(found == "null" || found == r#""q\\""#, "{end}: {found}");
+        }
+        // The frames that are refused are answered with it
+        let body = r#"{"jsonrpc":"2.0","id":7,"method":5}"#;
+        let frame = format!("Content-Length: {}\r\n\r\n{body}", body.len());
+        let answered = |mut frame: &[u8]| match read_frame(&mut frame) {
+            Ok(Some(Frame::Rejected { id, .. })) => id.to_string(),
+            _ => "no rejection".to_string(),
+        };
+        assert_eq!(answered(frame.as_bytes()), "7");
+        let long = format!(
+            "Content-Length: {}\r\n\r\n{{\"id\":8,\"method\":\"m\",\"params\":\"",
+            MAX_CONTENT_LENGTH + 1
+        );
+        assert_eq!(answered(long.as_bytes()), "8");
+    }
+
+    #[test]
     fn rejection_is_a_json_rpc_error_without_id() {
         let output = Mutex::new(Vec::new());
-        reject(&output, PARSE_ERROR, "no").unwrap();
+        reject(&output, PARSE_ERROR, "no", &serde_json::Value::Null).unwrap();
         let written = String::from_utf8(output.into_inner().unwrap()).unwrap();
         let (header, body) = written.split_once("\r\n\r\n").unwrap();
         assert_eq!(header, format!("Content-Length: {}", body.len()));

@@ -37,9 +37,9 @@ fn a_tool_that_runs_out_of_memory_says_so_once_and_exits_with_status_1() {
     for tool in tools {
         for limit in LIMITS_KB {
             let output = Command::new("sh")
-                // A backtrace is not part of the message: the runtime adds one
-                // where the variable asks for it (CI sets it)
-                .env_remove("RUST_BACKTRACE")
+                // A backtrace is not part of the message, even where the
+                // variable asks the runtime for one (fifth review, finding 5)
+                .env("RUST_BACKTRACE", "full")
                 .current_dir(&dir)
                 .arg("-c")
                 .arg(format!("ulimit -v {limit} && exec \"$0\" model.fpp"))

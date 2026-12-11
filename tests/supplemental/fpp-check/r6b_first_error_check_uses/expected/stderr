@@ -1,0 +1,6 @@
+fpp-check
+[ local path prefix ]/a.fpp:16.15
+constant e0 = undefinedSym
+              ^
+error: symbol undefinedSym is not defined
+note: looking for a constant here

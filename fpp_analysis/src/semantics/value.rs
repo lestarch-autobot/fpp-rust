@@ -48,115 +48,117 @@ impl Value {
     /// Check whether a value is zero for purposes of division. A float is zero
     /// when it is nearer zero than [`FloatValue::EPSILON`].
     pub fn is_zero(&self) -> bool {
-        match self {
+        fpp_core::stack::grow(|| match self {
             Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. })
             | Value::Integer(IntegerValue(value)) => value.is_zero(),
             Value::Float(FloatValue { value, .. }) => value.abs() < FloatValue::EPSILON,
             Value::EnumConstant(EnumConstantValue { value: (_, v), .. }) => v.is_zero(),
             _ => false,
-        }
+        })
     }
 
     /// Convert this value to a distinct type
     fn convert_to_distinct_type(&self, t: &Arc<Type>) -> Option<Value> {
-        let ty = Type::underlying_type(t);
+        fpp_core::stack::grow(|| {
+            let ty = Type::underlying_type(t);
 
-        match &self {
-            Value::PrimitiveInteger(PrimitiveIntegerValue { value: from, .. })
-            | Value::Integer(IntegerValue(from)) => match ty.deref() {
-                Type::PrimitiveInt(to_kind) => {
-                    Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                        value: from.clone(),
-                        kind: *to_kind,
-                    }))
-                }
-                Type::Float(to_kind) => Some(Value::Float(FloatValue {
-                    value: int_to_double(from),
-                    kind: *to_kind,
-                })),
-                Type::Integer => Some(Value::Integer(IntegerValue(from.clone()))),
-                _ => None,
-            },
-
-            Value::Float(from) => match ty.deref() {
-                Type::PrimitiveInt(to_kind) => {
-                    Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                        value: float_to_int(from.value),
-                        kind: *to_kind,
-                    }))
-                }
-                Type::Float(to_kind) => Some(Value::Float(FloatValue {
-                    value: from.value,
-                    kind: *to_kind,
-                })),
-                Type::Integer => Some(Value::Integer(IntegerValue(float_to_int(from.value)))),
-                _ => None,
-            },
-
-            Value::Boolean(BooleanValue(_)) => match ty.deref() {
-                Type::Boolean => Some(self.clone()),
-                _ => None,
-            },
-
-            Value::String(StringValue(_)) => match ty.deref() {
-                Type::String(_) => Some(self.clone()),
-                _ => None,
-            },
-
-            // A value whose type is a named definition converts to itself when
-            // the type converted to is the same definition
-            Value::Array(ArrayValue { ty: from_ty, .. })
-                if ty.def_node_id() == Some(from_ty.node.node_id) =>
-            {
-                Some(self.clone())
-            }
-            Value::Struct(StructValue { ty: from_ty, .. })
-                if ty.def_node_id() == Some(from_ty.node.node_id) =>
-            {
-                Some(self.clone())
-            }
-            Value::EnumConstant(EnumConstantValue { ty: from_ty, .. })
-                if ty.def_node_id() == Some(from_ty.node.node_id) =>
-            {
-                Some(self.clone())
-            }
-            Value::AbsType(AbsTypeValue { ty: from_ty })
-                if ty.def_node_id() == Some(from_ty.node.node_id) =>
-            {
-                Some(self.clone())
-            }
-
-            // An enum constant converts through its representation type
-            Value::EnumConstant(value) => value.convert_to_rep_type().convert(t),
-
-            // An array value converts as its anonymous array value
-            Value::AnonArray(anon_array) | Value::Array(ArrayValue { anon_array, .. }) => {
-                match ty.deref() {
-                    Type::AnonArray(anon_array_type) => anon_array
-                        .convert_to_anon_array(anon_array_type)
-                        .map(Value::AnonArray),
-                    Type::Array(array_type) => {
-                        anon_array.convert_to_array(array_type).map(Value::Array)
+            match &self {
+                Value::PrimitiveInteger(PrimitiveIntegerValue { value: from, .. })
+                | Value::Integer(IntegerValue(from)) => match ty.deref() {
+                    Type::PrimitiveInt(to_kind) => {
+                        Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
+                            value: from.clone(),
+                            kind: *to_kind,
+                        }))
                     }
+                    Type::Float(to_kind) => Some(Value::Float(FloatValue {
+                        value: int_to_double(from),
+                        kind: *to_kind,
+                    })),
+                    Type::Integer => Some(Value::Integer(IntegerValue(from.clone()))),
                     _ => None,
-                }
-            }
+                },
 
-            // A struct value converts as its anonymous struct value
-            Value::AnonStruct(anon_struct) | Value::Struct(StructValue { anon_struct, .. }) => {
-                match ty.deref() {
-                    Type::AnonStruct(anon_struct_type) => anon_struct
-                        .convert_to_anon_struct(anon_struct_type)
-                        .map(Value::AnonStruct),
-                    Type::Struct(struct_type) => anon_struct
-                        .convert_to_struct(struct_type)
-                        .map(Value::Struct),
+                Value::Float(from) => match ty.deref() {
+                    Type::PrimitiveInt(to_kind) => {
+                        Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
+                            value: float_to_int(from.value),
+                            kind: *to_kind,
+                        }))
+                    }
+                    Type::Float(to_kind) => Some(Value::Float(FloatValue {
+                        value: from.value,
+                        kind: *to_kind,
+                    })),
+                    Type::Integer => Some(Value::Integer(IntegerValue(float_to_int(from.value)))),
                     _ => None,
-                }
-            }
+                },
 
-            _ => None,
-        }
+                Value::Boolean(BooleanValue(_)) => match ty.deref() {
+                    Type::Boolean => Some(self.clone()),
+                    _ => None,
+                },
+
+                Value::String(StringValue(_)) => match ty.deref() {
+                    Type::String(_) => Some(self.clone()),
+                    _ => None,
+                },
+
+                // A value whose type is a named definition converts to itself when
+                // the type converted to is the same definition
+                Value::Array(ArrayValue { ty: from_ty, .. })
+                    if ty.def_node_id() == Some(from_ty.node.node_id) =>
+                {
+                    Some(self.clone())
+                }
+                Value::Struct(StructValue { ty: from_ty, .. })
+                    if ty.def_node_id() == Some(from_ty.node.node_id) =>
+                {
+                    Some(self.clone())
+                }
+                Value::EnumConstant(EnumConstantValue { ty: from_ty, .. })
+                    if ty.def_node_id() == Some(from_ty.node.node_id) =>
+                {
+                    Some(self.clone())
+                }
+                Value::AbsType(AbsTypeValue { ty: from_ty })
+                    if ty.def_node_id() == Some(from_ty.node.node_id) =>
+                {
+                    Some(self.clone())
+                }
+
+                // An enum constant converts through its representation type
+                Value::EnumConstant(value) => value.convert_to_rep_type().convert(t),
+
+                // An array value converts as its anonymous array value
+                Value::AnonArray(anon_array) | Value::Array(ArrayValue { anon_array, .. }) => {
+                    match ty.deref() {
+                        Type::AnonArray(anon_array_type) => anon_array
+                            .convert_to_anon_array(anon_array_type)
+                            .map(Value::AnonArray),
+                        Type::Array(array_type) => {
+                            anon_array.convert_to_array(array_type).map(Value::Array)
+                        }
+                        _ => None,
+                    }
+                }
+
+                // A struct value converts as its anonymous struct value
+                Value::AnonStruct(anon_struct) | Value::Struct(StructValue { anon_struct, .. }) => {
+                    match ty.deref() {
+                        Type::AnonStruct(anon_struct_type) => anon_struct
+                            .convert_to_anon_struct(anon_struct_type)
+                            .map(Value::AnonStruct),
+                        Type::Struct(struct_type) => anon_struct
+                            .convert_to_struct(struct_type)
+                            .map(Value::Struct),
+                        _ => None,
+                    }
+                }
+
+                _ => None,
+            }
+        })
     }
 
     /// Convert this value to a type
@@ -381,50 +383,52 @@ impl Value {
 
     /// Get the type of the value
     pub fn get_type(&self) -> Arc<Type> {
-        match self {
-            Value::PrimitiveInteger(PrimitiveIntegerValue { kind, .. }) => {
-                Arc::new(Type::PrimitiveInt(*kind))
-            }
-            Value::Integer(_) => Arc::new(Type::Integer),
-            Value::Float(FloatValue { kind, .. }) => Arc::new(Type::Float(*kind)),
-            Value::Boolean(_) => Arc::new(Type::Boolean),
-            Value::String(_) => Arc::new(Type::String(None)),
-            Value::EnumConstant(v) => Arc::new(Type::Enum(v.ty.clone())),
-            Value::AbsType(AbsTypeValue { ty }) => Arc::new(Type::Abs(ty.clone())),
-            Value::Array(ArrayValue { ty, .. }) => Arc::new(Type::Array(ty.clone())),
-            Value::Struct(StructValue { ty, .. }) => Arc::new(Type::Struct(ty.clone())),
-            Value::AnonArray(anon_array) => {
-                match (&anon_array.scalar, anon_array.get(0)) {
-                    // A scalar value promoted to an array whose size is not yet
-                    // known
-                    (Some(scalar), _) => Arc::new(Type::AnonArray(AnonArrayType {
-                        size: None,
-                        elt_type: scalar.get_type(),
-                    })),
-                    (None, Some(elt)) => Arc::new(Type::AnonArray(AnonArrayType {
-                        size: Some(anon_array.len()),
-                        elt_type: elt.get_type(),
-                    })),
-                    // An empty array value has no element type
-                    // This case cannot arise when analyzing a model: an array
-                    // expression may not be empty, and an array size may not be
-                    // zero
-                    (None, None) => Arc::new(Type::AnonArray(AnonArrayType {
-                        size: Some(0),
-                        elt_type: Arc::new(Type::Integer),
-                    })),
+        fpp_core::stack::grow(|| {
+            match self {
+                Value::PrimitiveInteger(PrimitiveIntegerValue { kind, .. }) => {
+                    Arc::new(Type::PrimitiveInt(*kind))
+                }
+                Value::Integer(_) => Arc::new(Type::Integer),
+                Value::Float(FloatValue { kind, .. }) => Arc::new(Type::Float(*kind)),
+                Value::Boolean(_) => Arc::new(Type::Boolean),
+                Value::String(_) => Arc::new(Type::String(None)),
+                Value::EnumConstant(v) => Arc::new(Type::Enum(v.ty.clone())),
+                Value::AbsType(AbsTypeValue { ty }) => Arc::new(Type::Abs(ty.clone())),
+                Value::Array(ArrayValue { ty, .. }) => Arc::new(Type::Array(ty.clone())),
+                Value::Struct(StructValue { ty, .. }) => Arc::new(Type::Struct(ty.clone())),
+                Value::AnonArray(anon_array) => {
+                    match (&anon_array.scalar, anon_array.get(0)) {
+                        // A scalar value promoted to an array whose size is not yet
+                        // known
+                        (Some(scalar), _) => Arc::new(Type::AnonArray(AnonArrayType {
+                            size: None,
+                            elt_type: scalar.get_type(),
+                        })),
+                        (None, Some(elt)) => Arc::new(Type::AnonArray(AnonArrayType {
+                            size: Some(anon_array.len()),
+                            elt_type: elt.get_type(),
+                        })),
+                        // An empty array value has no element type
+                        // This case cannot arise when analyzing a model: an array
+                        // expression may not be empty, and an array size may not be
+                        // zero
+                        (None, None) => Arc::new(Type::AnonArray(AnonArrayType {
+                            size: Some(0),
+                            elt_type: Arc::new(Type::Integer),
+                        })),
+                    }
+                }
+                Value::AnonStruct(AnonStructValue { members }) => {
+                    let member_types = members
+                        .iter()
+                        .map(|(name, v)| (name.clone(), v.get_type()))
+                        .collect();
+                    Arc::new(Type::AnonStruct(AnonStructType {
+                        members: member_types,
+                    }))
                 }
             }
-            Value::AnonStruct(AnonStructValue { members }) => {
-                let member_types = members
-                    .iter()
-                    .map(|(name, v)| (name.clone(), v.get_type()))
-                    .collect();
-                Arc::new(Type::AnonStruct(AnonStructType {
-                    members: member_types,
-                }))
-            }
-        }
+        })
     }
 
     /// Multiply two values
@@ -481,46 +485,50 @@ impl Value {
     /// its underlying type. A boolean and an enumerated constant do (see
     /// [`Value::convert`]).
     fn promote_to_aggregate(&self, t: &Arc<Type>) -> Option<Value> {
-        let promote_to_anon_array = |anon_array: &AnonArrayType| {
-            if self.get_type().is_promotable_to_array() {
-                let elt = self.convert(&anon_array.elt_type)?;
-                Some(anon_array_of_element(elt, anon_array.size))
-            } else {
-                None
-            }
-        };
-        let promote_to_array = |array: &Arc<ArrayType>| {
-            Some(ArrayValue {
-                anon_array: promote_to_anon_array(&array.anon_array)?,
-                ty: array.clone(),
-            })
-        };
-        let promote_to_anon_struct = |anon_struct: &AnonStructType| {
-            if self.get_type().is_promotable_to_struct() {
-                let mut members = IndexMap::new();
-                for (name, member_type) in &anon_struct.members {
-                    members.insert(name.clone(), self.convert(member_type)?);
+        fpp_core::stack::grow(|| {
+            let promote_to_anon_array = |anon_array: &AnonArrayType| {
+                if self.get_type().is_promotable_to_array() {
+                    let elt = self.convert(&anon_array.elt_type)?;
+                    Some(anon_array_of_element(elt, anon_array.size))
+                } else {
+                    None
                 }
-                Some(AnonStructValue::from(members))
-            } else {
-                None
+            };
+            let promote_to_array = |array: &Arc<ArrayType>| {
+                Some(ArrayValue {
+                    anon_array: promote_to_anon_array(&array.anon_array)?,
+                    ty: array.clone(),
+                })
+            };
+            let promote_to_anon_struct = |anon_struct: &AnonStructType| {
+                if self.get_type().is_promotable_to_struct() {
+                    let mut members = IndexMap::new();
+                    for (name, member_type) in &anon_struct.members {
+                        members.insert(name.clone(), self.convert(member_type)?);
+                    }
+                    Some(AnonStructValue::from(members))
+                } else {
+                    None
+                }
+            };
+            let promote_to_struct = |struct_type: &Arc<StructType>| {
+                Some(StructValue {
+                    anon_struct: promote_to_anon_struct(&struct_type.anon_struct)?,
+                    ty: struct_type.clone(),
+                })
+            };
+            match t.deref() {
+                Type::AnonArray(anon_array) => {
+                    promote_to_anon_array(anon_array).map(Value::AnonArray)
+                }
+                Type::Array(array) => promote_to_array(array).map(Value::Array),
+                Type::AnonStruct(anon_struct) => {
+                    promote_to_anon_struct(anon_struct).map(Value::AnonStruct)
+                }
+                Type::Struct(struct_type) => promote_to_struct(struct_type).map(Value::Struct),
+                _ => None,
             }
-        };
-        let promote_to_struct = |struct_type: &Arc<StructType>| {
-            Some(StructValue {
-                anon_struct: promote_to_anon_struct(&struct_type.anon_struct)?,
-                ty: struct_type.clone(),
-            })
-        };
-        match t.deref() {
-            Type::AnonArray(anon_array) => promote_to_anon_array(anon_array).map(Value::AnonArray),
-            Type::Array(array) => promote_to_array(array).map(Value::Array),
-            Type::AnonStruct(anon_struct) => {
-                promote_to_anon_struct(anon_struct).map(Value::AnonStruct)
-            }
-            Type::Struct(struct_type) => promote_to_struct(struct_type).map(Value::Struct),
-            _ => None,
-        }
+        })
     }
 
     /// Subtract one value from another
@@ -541,7 +549,7 @@ impl Value {
     /// single precision, and aggregates truncate elementwise. Other values are
     /// unchanged.
     pub fn truncate(&self) -> Value {
-        match self {
+        fpp_core::stack::grow(|| match self {
             Value::PrimitiveInteger(PrimitiveIntegerValue { value, kind }) => {
                 Value::PrimitiveInteger(PrimitiveIntegerValue {
                     value: truncate_int(value, *kind),
@@ -566,7 +574,7 @@ impl Value {
                 ty: ty.clone(),
             }),
             _ => self.clone(),
-        }
+        })
     }
 
     // Rust helpers

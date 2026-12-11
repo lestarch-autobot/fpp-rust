@@ -1,0 +1,10 @@
+fpp-filenames
+[ local path prefix ]/x_2_g.fpp:1.1
+~ ~
+^
+error: invalid token: unicode value 126, hex 0x7e
+fpp-filenames
+[ local path prefix ]/x_2_g.fpp:1.3
+~ ~
+  ^
+error: invalid token: unicode value 126, hex 0x7e

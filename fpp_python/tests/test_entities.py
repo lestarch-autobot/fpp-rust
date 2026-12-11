@@ -181,3 +181,39 @@ def test_topology_instance_get_port_instance_identifier(nested_m):
     with pytest.raises(f.DiagnosticError) as excinfo:
         inst.get_port_instance_identifier("pIn")
     assert "pIn" in excinfo.value.diagnostic.message
+
+
+def test_connection_value_identity():
+    """Two handles of one connection are equal and hash alike, so the maps
+    keyed by `Connection` can be indexed with the connections of the other
+    accessors (sixth review of the analysis, finding 5)."""
+    source = (
+        "port P\n"
+        "passive component C { sync input port i: [20] P\n output port o: [20] P }\n"
+        "instance a: C base id 0x100\n"
+        "instance b0: C base id 0x200\n"
+        "instance b1: C base id 0x300\n"
+        "topology T { instance a\n instance b0\n instance b1\n"
+        " connections K {\n  b0.o -> a.i[0]\n  b1.o -> a.i[0]\n  a.o[0] -> b0.i\n } }\n"
+    )
+    model = f.analyze(source=source, uri="x.fpp")
+    assert not model.has_errors
+    (top,) = model.analysis.topology_map.values()
+    connections = top.connection_map["K"]
+    assert len(connections) == 3
+    for c in connections:
+        assert c in top.from_port_number_map
+        assert c == c
+        assert hash(c) == hash(c)
+    assert connections[0] != connections[1]
+    assert len(set(connections) | set(top.connection_map["K"])) == 3
+    for key, value in top.input_connection_map.items():
+        payload = (
+            [value.connection]
+            if isinstance(value, f.ConnectionSet.One)
+            else value.value
+        )
+        assert sorted(payload, key=repr) == sorted(
+            top.get_connections_to(key), key=repr
+        )
+        assert set(payload) == set(top.get_connections_to(key))

@@ -111,6 +111,13 @@ def lsp(binary, directory):
     assert [edit["newText"] for edit in by_id[2]["result"]] == [FORMATTED], by_id[2]
     assert '"M.C"' in json.dumps(by_id[3]["result"]), by_id[3]
     assert '"p"' in json.dumps(by_id[3]["result"]), by_id[3]
+    # The installed entry point is the same process however it is started
+    # (on macOS the server starts itself once more: lsp-restart.py, which
+    # reads the processes as POSIX systems show them)
+    if platform.system() == "Windows":
+        return
+    restart = pathlib.Path(__file__).resolve().parent / "lsp-restart.py"
+    subprocess.run([sys.executable, str(restart), "--server", str(binary)], check=True, timeout=600)
 
 
 def formatter(binary, directory):

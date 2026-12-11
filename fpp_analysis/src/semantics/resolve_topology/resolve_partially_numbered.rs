@@ -4,15 +4,12 @@ use super::pattern_resolver;
 use crate::Analysis;
 use crate::errors::SemanticResult;
 use crate::semantics::{
-    ComponentInstance, Connection, ConnectionPattern, Endpoint, InterfaceInstance, Symbol,
-    Topology, TopologyPort,
+    ComponentInstance, Connection, ConnectionPattern, Endpoint, Symbol, Topology, TopologyPort,
 };
-use fpp_core::Span;
 use fpp_scala::collections::{Collection, collection_order, string_map_values};
 use fpp_scala::hash::{case_object_hash, string_hash};
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexMap;
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::Arc;
 
 /// Check that connection instances are legal
 fn check_connection_instances(t: &Topology) -> SemanticResult {
@@ -66,7 +63,7 @@ fn check_pattern_instances(t: &Topology, pattern: &ConnectionPattern) -> Semanti
 fn compute_transitive_imports(a: &Analysis, t: &mut Topology) {
     // The reference folds `tis.union(t.transitiveImportSet) + ts` over the
     // imported topologies (ResolvePartiallyNumbered.scala)
-    let set_of = |symbols: &IndexSet<Symbol>| {
+    let set_of = |symbols: &[Symbol]| {
         let mut set = Collection::new();
         for symbol in symbols {
             set.insert(symbol.clone(), a.topology_map[symbol].symbol_hash);
@@ -79,7 +76,10 @@ fn compute_transitive_imports(a: &Analysis, t: &mut Topology) {
         let hash = a.topology_map[&ts].symbol_hash;
         tis.insert(ts, hash);
     }
-    t.transitive_import_set = tis.into_ordered().into_iter().collect();
+    // The set of every topology stays in memory, and the reference builds
+    // each anew as well: keep it as small as its elements
+    t.transitive_import_set = tis.into_ordered();
+    t.transitive_import_set.shrink_to_fit();
 }
 
 /// Resolve the connection patterns of t
@@ -122,7 +122,7 @@ fn resolve_imported_connections(a: &Analysis, t: &mut Topology) {
         endpoint_exists(t, &connection.from) && endpoint_exists(t, &connection.to)
     };
     // Import connections from transitively imported topologies
-    let symbols: Vec<Symbol> = t.transitive_import_set.iter().cloned().collect();
+    let symbols: Vec<Symbol> = t.transitive_import_set.to_vec();
     for s in symbols {
         let graphs = &a.topology_map[&s].local_connection_map;
         for (name, cs) in collection_order(graphs.iter().collect(), |(name, _)| string_hash(name)) {
@@ -183,17 +183,8 @@ fn resolve_interfaces_to_component_instances(a: &Analysis, t: &mut Topology) -> 
 
 /// Resolve the instances of t
 fn resolve_instances(a: &Analysis, t: &mut Topology) {
-    fn import_instance(t: &mut Topology, map_entry: (&Arc<InterfaceInstance>, &Span)) {
-        let (instance, loc) = map_entry;
-        t.add_shared_instance(instance.clone(), *loc);
-    }
-    fn import_instances(a: &Analysis, into: &mut Topology, from_symbol: &Symbol) {
-        for map_entry in &a.topology_map[from_symbol].instance_map {
-            import_instance(into, map_entry);
-        }
-    }
     for from_symbol in t.get_imported_topology_symbols(a) {
-        import_instances(a, t, &from_symbol);
+        t.add_shared_instances(&a.topology_map[&from_symbol].instance_map);
     }
 }
 
