@@ -110,6 +110,7 @@ jobs:
           python3 scripts/differential-locale-lookup.py --self-test
           python3 scripts/differential-locale-lookup.py 1 2000
           python3 scripts/differential-locale-lookup.py 2 2000
+          python3 scripts/differential-locale-lookup.py --archives
 
   conformance:
     # The release build of the tools and the full conformance run, on every

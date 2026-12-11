@@ -156,6 +156,8 @@ locales)
     for seed in ${FPP_LOCALE_SEEDS:-1 2}; do
         python3 scripts/differential-locale-lookup.py "$seed" 2000
     done
+    # and on damaged archives
+    python3 scripts/differential-locale-lookup.py --archives
     ;;
 dict-layout)
     scripts/differential-supplemental.sh fpp-to-dict fpp-to-layout

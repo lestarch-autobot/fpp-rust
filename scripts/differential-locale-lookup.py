@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The lookup of locales of the tools against the GNU C library.
 
-usage: scripts/differential-locale-lookup.py [--self-test] [SEED [CASES]]
+usage: scripts/differential-locale-lookup.py [--self-test | --archives] [SEED [CASES]]
 
 The tools find the locale of the process in the files of the C library
 themselves (fpp/src/locale/glibc.rs), where the Java runtime of the
@@ -24,7 +24,7 @@ a directory of one, so that the archive, its being hidden by `LOCPATH` and
 the order of the two are compared as well. Nothing outside the namespace
 changes.
 
-Then the archive is damaged in turn (eighth review): the magic number
+With `--archives` the archive is damaged in turn instead (eighth review): the magic number
 zeroed, the file cut to half and elsewhere, ranges of bytes zeroed, each
 word of the header and each offset and length of the records of the locales
 set to values at and beyond the end of the file; on each damaged archive
@@ -340,13 +340,19 @@ def ours(cases, *options, probe=PROBE):
     return result.stdout.decode().splitlines()
 
 
-def inside(seed, count, self_test):
+def inside(seed, count, mode):
     """In the namespace, as the user: compare."""
+    self_test = mode == ["--self-test"]
     rng = random.Random(seed)
     # a copy of the utility: where AppArmor confines the utility by its path,
     # the copy reads the directories of LOCPATH as the Java runtime does
     utility = WORK / "locale"
     shutil.copy(UTILITY, utility)
+    if mode == ["--archives"]:
+        count, differences, deaths = damaged(rng, utility)
+        print(f"seed {seed}: {count} cases on damaged archives, {differences} differences "
+              f"({deaths} archives not compared: the utility dies or does not end on them)")
+        sys.exit(1 if differences else 0)
     cases = [make_case(rng, index) for index in range(count)]
     expected = [c_library(utility, variables) for variables in cases]
     if self_test:
@@ -374,20 +380,16 @@ def inside(seed, count, self_test):
                     print(f"DIFFERENT {' '.join(options)} {variables}: the C library {one}, ours {other}")
     set_ = sum(1 for one in expected if one != "C")
     print(f"seed {seed}: {count} cases, the C library sets a locale in {set_}, {differences} differences")
-    count, more, deaths = damaged(rng, utility)
-    print(f"seed {seed}: {count} cases on damaged archives, {more} differences "
-          f"({deaths} archives not compared: the utility dies or does not end on them)")
-    differences += more
     sys.exit(1 if differences else 0)
 
 
 def main():
     arguments = sys.argv[1:]
     if arguments[:1] == ["--inside"]:
-        inside(int(arguments[1]), int(arguments[2]), arguments[3:] == ["--self-test"])
+        inside(int(arguments[1]), int(arguments[2]), arguments[3:])
         return
-    self_test = arguments[:1] == ["--self-test"]
-    numbers = arguments[1:] if self_test else arguments
+    mode = arguments[:1] if arguments[:1] in (["--self-test"], ["--archives"]) else []
+    numbers = arguments[len(mode):]
     if len(numbers) > 2 or not all(number.isdigit() for number in numbers):
         sys.exit(__doc__.split("\n\n")[1])
     seed, count = (numbers + ["1", "2000"][len(numbers):])
@@ -397,7 +399,7 @@ def main():
     command = ["sudo", "-E", "unshare", "-m", "bash", "-c", script, "bash", str(locales), DIRECTORY,
                str(os.getuid()), str(os.getgid()), "env", f"PATH={os.environ['PATH']}",
                sys.executable, str(Path(__file__).resolve()), "--inside", seed, count,
-               *(["--self-test"] if self_test else [])]
+               *mode]
     sys.exit(subprocess.run(command, check=False).returncode)
 
 
