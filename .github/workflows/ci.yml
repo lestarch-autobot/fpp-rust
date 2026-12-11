@@ -226,6 +226,29 @@ jobs:
           # The jar is checked with the pinned release of the JDK
           FPP_REF_JAVA=$FPP_GRAALVM_JAVA_HOME/bin/java scripts/fetch-reference.sh
           scripts/build-reference-native.sh
+      # Standard input that is closed, that cannot be read, a directory or
+      # the null device, and a valid model of more than 16 MiB, against the
+      # jar, on every platform: the descriptors and the devices are those of
+      # the system (macOS has no /dev/full).
+      - name: Compare the inputs that are not files of text with the reference
+        timeout-minutes: 10
+        run: FPP_REF_JAVA=$(scripts/fetch-reference-graalvm.sh)/bin/java scripts/differential-input-shapes.sh --no-endless
+      # An input without end. The native image takes 4.2 GB for it (the JVM
+      # 6.6 GB), which the macOS runners are not given: there our tool alone
+      # runs (2.1 GB), against what the native image wrote on Linux.
+      - name: Compare an input without end with the reference native build
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          # The record that macOS compares with is what the native image writes
+          FPP_REFERENCE_BIN=$PWD/target/reference/native scripts/differential-input-shapes.sh --record-endless
+          git diff --exit-code -- tests/corpus/endless-input
+          test -z "$(git status --porcelain -- tests/corpus/endless-input)"
+          scripts/differential-input-shapes.sh --recorded-endless
+      - name: Compare an input without end with the record of the reference
+        if: runner.os != 'Linux'
+        timeout-minutes: 5
+        run: scripts/differential-input-shapes.sh --recorded-endless
       - name: Check that lexing and parsing are faster than the reference native build
         run: |
           python3 scripts/bench-syntax.py --runs 7 --accepted-only --floors conformance/speed-floors.txt reference/fpp/compiler/tools/fpp-to-cpp/test

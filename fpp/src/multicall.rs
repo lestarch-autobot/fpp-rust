@@ -25,9 +25,7 @@ pub fn run_fpp_as(name: &str) -> ! {
     command.arg0(name).args(std::env::args_os().skip(1));
     // The runtime of this process has opened the null device in place of a
     // closed standard input, so `fpp` cannot see that it was closed
-    if crate::tool::stdin_was_closed() {
-        command.env(crate::tool::LAUNCHER_STDIN_CLOSED, "1");
-    }
+    crate::tool::name_closed_stdin(&mut command, crate::tool::stdin_was_closed());
     let error = command.exec();
     fail(
         name,

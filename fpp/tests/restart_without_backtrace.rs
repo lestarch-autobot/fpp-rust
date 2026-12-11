@@ -175,6 +175,41 @@ fn closed_standard_input_is_still_seen_as_closed() {
     }
 }
 
+/// The variable by which a launcher names a closed standard input is not
+/// believed from the environment of a user (sixth review, finding 2), nor
+/// where the input is not the descriptor that the runtime opens.
+#[test]
+fn a_user_cannot_name_standard_input_closed() {
+    for backtrace in [None, Some("1")] {
+        for value in ["1", "$$"] {
+            for (input, status, stderr) in [
+                ("0<>/dev/null", "0", ""),
+                ("0</dev/null", "0", ""),
+                (
+                    "0>/dev/null",
+                    "1",
+                    "fpp-syntax\nerror: cannot open file stdin\n",
+                ),
+            ] {
+                let mut command = Command::new("sh");
+                command.env_remove("RUST_BACKTRACE");
+                if let Some(value) = backtrace {
+                    command.env("RUST_BACKTRACE", value);
+                }
+                let script = format!("FPP_LAUNCHER_STDIN_CLOSED={value} \"$0\" {input}; echo $?");
+                let output = command.args(["-c", &script, TOOL]).output().expect("sh");
+                let case = format!("{value} {input} {backtrace:?}");
+                assert_eq!(
+                    String::from_utf8_lossy(&output.stdout),
+                    format!("{status}\n"),
+                    "{case}"
+                );
+                assert_eq!(String::from_utf8_lossy(&output.stderr), stderr, "{case}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_signal_ends_the_tool_that_started_again_as_it_ends_the_other() {
     for backtrace in [None, Some("1")] {
