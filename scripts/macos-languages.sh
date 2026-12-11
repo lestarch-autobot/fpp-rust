@@ -168,5 +168,23 @@ defaults write -g AppleLanguages tr-TR
 measure "AppleLanguages=tr-TR, not a list"
 MORE_ENVIRONMENTS=
 
+# the cost of asking for the settings: 200 runs of fpp-check each, on a
+# model that has no `i` to convert (nothing is asked), on the model above
+# with a preferred language (`defaults`) and with none (`defaults`, `locale`)
+sed 's/pin/pan/; s/PIN/PAN/' "$out/case.fpp" > "$out/no-i.fpp"
+cost() {
+    start=$(perl -MTime::HiRes=time -e 'printf "%.6f", time')
+    for _ in $(seq 200); do
+        LANG=tr_TR.UTF-8 "${@:2}" > /dev/null 2>&1
+    done
+    perl -MTime::HiRes=time -e 'printf "cost | %s: %.2f ms a run\n", $ARGV[0], (time - $ARGV[1]) * 5' "$1" "$start"
+}
+defaults write -g AppleLanguages -array tr-TR
+cost "fpp-check, nothing asked" target/release/fpp-check "$out/no-i.fpp"
+cost "fpp-check, preferred language tr-TR" target/release/fpp-check "$out/case.fpp"
+cost "defaults read -g AppleLanguages alone" /usr/bin/defaults read -g AppleLanguages
+defaults write -g AppleLanguages -array
+cost "fpp-check, no preferred language" target/release/fpp-check "$out/case.fpp"
+
 echo "$differences differences between the reference and the tools"
 test "$differences" = 0
