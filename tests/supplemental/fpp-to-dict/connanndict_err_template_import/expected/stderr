@@ -1,0 +1,11 @@
+fpp-to-dict
+[ local path prefix ]/m.fpp:30.17
+      unmatched a1.pOut[0] -> a2.pIn[0] @< Post without
+                ^
+  expanded at [ local path prefix ]/m.fpp:40.3
+error: duplicate connection at output port 0
+previous occurrence is here:
+[ local path prefix ]/m.fpp:30.17
+      unmatched a1.pOut[0] -> a2.pIn[0] @< Post without
+                ^
+  expanded at [ local path prefix ]/m.fpp:37.1
