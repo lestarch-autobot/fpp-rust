@@ -35,6 +35,7 @@
 # chance, and still fail a generator that stops reaching the writer.
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 generators=$root/tests/generators/unit-d
 reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
@@ -83,7 +84,7 @@ compare() {
     echo "DIFFERENT: $tool $options -i prelude.fpp model.fpp, model from: $generator.py $*"
     cat "$work.log"
   fi
-  rm -rf "$work" "$work.log"
+  "$root/scripts/remove-tree.sh" "$work" "$work.log"
 }
 
 # sweep_size <n>: a number of definitions from 1 to $max_sweep

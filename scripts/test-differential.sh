@@ -6,9 +6,10 @@
 #
 # usage: scripts/test-differential.sh   (needs both tool sets; see AGENTS.md)
 # ----------------------------------------------------------------------
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-test.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
-trap 'rm -rf "$work"' EXIT
+trap 'cd "$root" && "$root/scripts/remove-tree.sh" "$work"' EXIT
 failures=0
 
 # expect <status> <description> <tool arguments ...>: run differential.sh in

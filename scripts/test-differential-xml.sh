@@ -10,10 +10,11 @@
 #
 # usage: scripts/test-differential-xml.sh   (needs both tool sets; see AGENTS.md)
 # ----------------------------------------------------------------------
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 real=${FPP_RUST_BIN:-$root/target/release}
 work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-xml-test.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
-trap 'rm -rf "$work"' EXIT
+trap '"$root/scripts/remove-tree.sh" "$work"' EXIT
 failures=0
 
 mkdir "$work/silent" "$work/near"

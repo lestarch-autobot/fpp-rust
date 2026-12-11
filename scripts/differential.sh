@@ -38,6 +38,7 @@
 #   FPP_RUST_BIN       fpp-rust tools   (default: target/release)
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
 # The reference is the pinned release of the JDK only
@@ -115,7 +116,7 @@ mkdir "$work/snapshot"
 if ! cp -R -P "$here/." "$work/snapshot"
 then
   echo "error: cannot copy $here" 1>&2
-  rm -rf "$work"
+  "$root/scripts/remove-tree.sh" "$work"
   exit 2
 fi
 
@@ -140,7 +141,7 @@ run()
 
 run reference "$reference_bin" "$@"
 run rust "$rust_bin" "$@"
-rm -rf "$work/snapshot"
+"$root/scripts/remove-tree.sh" "$work/snapshot"
 if ! $frames
 then
   tab=$(printf '\t')
@@ -157,5 +158,5 @@ else
   status=1
 fi
 
-if $keep; then echo "results kept in $work"; else rm -rf "$work"; fi
+if $keep; then echo "results kept in $work"; else "$root/scripts/remove-tree.sh" "$work"; fi
 exit $status

@@ -310,6 +310,17 @@ Coverage. A harness that looks for defects has a `--self-test` that plants
 each kind of defect and fails unless it is found; CI runs it next to the
 harness. Add the plant when you add a check.
 
+No script deletes recursively by itself. A shell script calls
+`scripts/remove-tree.sh` (and has `set -u`), a Python script `remove_tree`
+of `scripts/scratch.py`: both remove a path only below the directory of
+temporary files or `target/`, or below a directory the caller names, and
+never an empty path, the current directory, this repository or a checkout.
+`rm -rf "$work"` with `work` empty after a failed `mktemp` (a full disk)
+once removed a checkout. Rust and JavaScript delete recursively in test code
+only, as often per file as `scripts/recursive-deletes.txt` lists; read a new
+site before counting it. `scripts/check-recursive-deletes.py` (CI, with its
+`--self-test`) fails on anything else.
+
 ## Conventions
 
 - **One implementation.** The compiler tools and the developer tools (LSP,

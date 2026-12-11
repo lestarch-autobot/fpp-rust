@@ -36,7 +36,7 @@ native=${1:-}
 # its own, see scripts/build-reference-native.sh)
 test -n "$native" || "$root/scripts/check-reference-jdk.sh" || exit 1
 base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-oversized.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
-trap 'rm -rf "$base"' EXIT
+trap '"$root/scripts/remove-tree.sh" "$base"' EXIT
 failed=0
 count=0
 
@@ -49,7 +49,7 @@ compare() {
   for side in reference rust
   do
     work=$base/work
-    rm -rf "$work"
+    "$root/scripts/remove-tree.sh" "$work"
     mkdir -p "$work"
     cp "$generators/prelude.fpp" "$work"
     python3 "$generators/dict_boundary.py" "$@" > "$work/model.fpp" || exit 2

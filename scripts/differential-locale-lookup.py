@@ -53,6 +53,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scratch import remove_tree
+
 ROOT = Path(__file__).resolve().parent.parent
 PROBE = ROOT / "target" / "release" / "examples" / "locale-probe"
 WORK = ROOT / "target" / "differential-locale-lookup"
@@ -156,7 +158,7 @@ def damage(rng, locale):
         (file / f"SYS_{category}").write_bytes(data)
     elif kind == 7 and category == "LC_MESSAGES":
         data = file.read_bytes()
-        shutil.rmtree(locale / category)
+        remove_tree(locale / category)
         (locale / category).write_bytes(data)
 
 
@@ -168,7 +170,7 @@ def localedef(*arguments):
 def make_pool():
     """The locales that the cases copy, and the system to mount."""
     if WORK.is_dir():
-        shutil.rmtree(WORK)
+        remove_tree(WORK)
     (WORK / "pool").mkdir(parents=True)
     for name, source, charmap in POOL:
         localedef("--no-archive", "-i", source, "-f", charmap, str(WORK / "pool" / name))

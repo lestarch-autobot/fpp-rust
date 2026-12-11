@@ -222,7 +222,7 @@ syntax)
         # token of the reference test sources of the state machines, the
         # topologies, the components and the definitions deleted, doubled,
         # replaced, swapped, or cut off)
-        rm -rf target/syntax-review4-mutations
+        scripts/remove-tree.sh target/syntax-review4-mutations
         mkdir -p target/syntax-review4-mutations
         tar -xJf tests/corpus/syntax-review4-mutations.tar.xz -C target/syntax-review4-mutations
         scripts/differential-syntax.py --allow-reference-crashes fpp-syntax -- target/syntax-review4-mutations

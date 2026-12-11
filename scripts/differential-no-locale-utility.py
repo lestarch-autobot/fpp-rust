@@ -35,11 +35,11 @@ status: 0 if every case agrees, 1 otherwise.
 """
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+from scratch import remove_tree
 import supplemental
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -147,7 +147,7 @@ passive component C {
 def make_system():
     """The directory to mount over DIRECTORY."""
     if SYSTEM.is_dir():
-        shutil.rmtree(SYSTEM)
+        remove_tree(SYSTEM)
     locales = SYSTEM / DIRECTORY.lstrip("/")
     locales.mkdir(parents=True)
 
@@ -182,7 +182,7 @@ def run(tools, tool, arguments, variables):
     """Status, output, error (a JVM trace as its first line) and files written."""
     directory = WORK / "run"
     if directory.exists():
-        shutil.rmtree(directory)
+        remove_tree(directory)
     directory.mkdir(parents=True)
     (directory / "in.xml").write_bytes(XML)
     (directory / f"n{E_ACUTE}.xml").write_bytes(XML)

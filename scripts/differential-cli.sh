@@ -9,6 +9,7 @@
 # Uses scripts/differential.sh; see there for the environment variables.
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/scripts/reference.sh"
 
@@ -58,7 +59,7 @@ check fpp-check -ufile
 check fpp-check --unconnected
 check fpp-check missing.fpp
 
-cd "$root" && rm -rf "$work"
+cd "$root" && "$root/scripts/remove-tree.sh" "$work"
 if test $failures -ne 0
 then
   echo "$failures command lines differ from the reference"

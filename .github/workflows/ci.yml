@@ -139,6 +139,11 @@ jobs:
         run: |
           python3 scripts/check-case-collisions.py --self-test
           python3 scripts/check-case-collisions.py
+      # `rm -rf "$work"` with an empty `work` once removed a checkout
+      - name: Check that no script deletes recursively without a guard
+        run: |
+          python3 scripts/check-recursive-deletes.py --self-test
+          python3 scripts/check-recursive-deletes.py
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
