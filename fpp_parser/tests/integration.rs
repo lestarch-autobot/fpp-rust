@@ -318,6 +318,11 @@ fn dangling_annotation() {
 }
 
 #[test]
+fn direct_graph_lone_separator() {
+    run_test("direct-graph-lone-separator")
+}
+
+#[test]
 fn element_sequence() {
     run_test("element-sequence")
 }

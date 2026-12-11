@@ -10,7 +10,7 @@ alone, file by file.
 | Name | What it is |
 | --- | --- |
 | fpp-rust | this repository: the `fprime-fpp` wheel (`scripts/fprime/wheel.sh`) installed by pip in an environment of its own |
-| scala-native | the GraalVM native image of the nasa/fpp tools built from the pinned commit `55fe3cc` (`scripts/build-reference-native.sh`, GraalVM CE 25.0.1, the command line of the release script of nasa/fpp): the native build that fpp-rust replaces |
+| scala-native | the GraalVM native image of the nasa/fpp tools built from `55fe3cc`, the pinned commit when this was measured (the pin is now `3dc48312f`; not measured again) (`scripts/build-reference-native.sh`, GraalVM CE 25.0.1, the command line of the release script of nasa/fpp): the native build that fpp-rust replaces |
 | upstream-native | the native image that users of F Prime have: the executable `fprime_fpp/fpp` of the `fprime-fpp` 4.0.0a2 wheel of nasa/fpp on PyPI (`manylinux_2_28_x86_64`), started directly. It implements the release, nine commits before `55fe3cc` |
 | scala-jvm | `fpp.jar` built from the same commit (`scripts/fetch-reference.sh`), on the JVM of GraalVM CE 25.0.1 |
 

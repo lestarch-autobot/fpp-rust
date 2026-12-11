@@ -473,7 +473,7 @@ the connections of a direct connection graph).
   and is not now; see "Identity hashes" in docs/SCALA-COLLECTIONS.md).
   `fpp-from-xml` builds connections without annotations, as before.
 - **Expected output that changed** when every `expected/` was regenerated
-  from the new jar (179 tests): 126 print the version; 40 are JVM stack
+  from the new jar (178 tests): 125 print the version; 40 are JVM stack
   traces whose frames have other line numbers; 13 differ in substance:
   `fpp-syntax/element_sequence` (`connections C { , }` is now rejected with
   `} expected`: a separator needs a connection before it), and
@@ -483,10 +483,15 @@ the connections of a direct connection graph).
   (the Scala hash of a topology now covers the annotations of its
   connections, so hashed collections of topologies iterate in another
   order). The Rust tools pass all of them.
-- **Not measured again at the new pin:** the benchmarks
-  (docs/BENCHMARKS.md, docs/PERFORMANCE.md), the oversized dictionaries
-  and the comparisons with the native image quoted below with `55fe3cc`.
-  The numbers there are those of the old pin.
+- **Speed at the new pin:** the table of docs/PERFORMANCE.md (lexing and
+  parsing against the native image) is measured again against the native
+  image of `3dc48312f`, Linux x86-64. Not measured again, and each quoted
+  with the pin `55fe3cc` where it stands: the builds of docs/BENCHMARKS.md,
+  the oversized dictionaries, and the memory of `fpp-from-xml` against the
+  native image. The floors of `conformance/speed-floors.txt` are medians
+  of CI runs against the native image of `55fe3cc`; the Conformance jobs
+  build the native image of the pin of the tree, so they hold against
+  `3dc48312f` on the three platforms.
 
 ### F Prime integration (unit E)
 
