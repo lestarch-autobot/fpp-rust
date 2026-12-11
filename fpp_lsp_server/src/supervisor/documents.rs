@@ -24,6 +24,46 @@ use std::sync::Arc;
 /// document that does not fit is not analyzed.
 const MAX_OPEN_BYTES: usize = 8 * fpp_fs::MAX_FILE_BYTES as usize;
 
+/// The longest URI of a document that is opened, in bytes: a path of the
+/// longest length the systems of the tools take (4096), with every byte
+/// percent-encoded, and room for the scheme. A longer one is not opened.
+pub(crate) const MAX_URI_BYTES: usize = 3 * 4096 + 64;
+
+/// The most that is kept of the `languageId` of a document, in bytes. No
+/// tool reads it.
+pub(crate) const MAX_LANGUAGE_BYTES: usize = 256;
+
+/// The most the open documents are charged beyond their texts, in bytes. A
+/// document that does not fit is not opened.
+const MAX_CHARGE_BYTES: usize = 64 << 20;
+
+/// What a document is charged beyond its text: the supervisor and the
+/// thread that follows the edits each keep it under its URI, and each
+/// worker that replaces another is sent it
+fn charge_of(item: &TextDocumentItem) -> usize {
+    const TABLES: usize = 512;
+    TABLES + 3 * item.uri.as_str().len() + 2 * item.language_id.len()
+}
+
+/// What is received from the client
+pub(crate) enum FromClient {
+    Message(Message),
+    /// The answer to a frame that held no message
+    Rejection(Vec<u8>),
+}
+
+impl crate::transport::Incoming for FromClient {
+    fn message(message: Message) -> Self {
+        FromClient::Message(message)
+    }
+
+    /// The supervisor sends it: the thread that reads the client never
+    /// waits for the client to read
+    fn rejection(answer: Vec<u8>) -> Result<Self, Vec<u8>> {
+        Ok(FromClient::Rejection(answer))
+    }
+}
+
 /// A message of the client, and what it does to the open documents
 pub(crate) struct ClientEvent {
     /// The message as the worker is to get it. The parameters of a
@@ -32,6 +72,8 @@ pub(crate) struct ClientEvent {
     pub(crate) message: Message,
     /// The document the message opens, changes or closes
     pub(crate) document: Option<Change>,
+    /// The message is none: the answer to a frame that held no message
+    pub(crate) rejection: Option<Vec<u8>>,
 }
 
 /// The state of a document after a message of the client
@@ -80,6 +122,9 @@ pub(crate) struct Documents {
     open: BTreeMap<String, Document>,
     /// The bytes of the texts that are kept
     kept: usize,
+    /// What the documents are charged beyond their texts ([`charge_of`]),
+    /// at most [`MAX_CHARGE_BYTES`]
+    charged: usize,
     large: usize,
     most: usize,
 }
@@ -90,6 +135,7 @@ impl Default for Documents {
             encoding: ClientCapabilities::new(Default::default()).negotiated_encoding(),
             open: BTreeMap::new(),
             kept: 0,
+            charged: 0,
             large: fpp_fs::MAX_FILE_BYTES as usize,
             most: MAX_OPEN_BYTES,
         }
@@ -123,7 +169,11 @@ impl Documents {
             }
             response => (response, None),
         };
-        ClientEvent { message, document }
+        ClientEvent {
+            message,
+            document,
+            rejection: None,
+        }
     }
 
     fn notification(&mut self, mut notification: Notification) -> (Notification, Option<Change>) {
@@ -133,9 +183,24 @@ impl Documents {
                 let Ok(open) = serde_json::from_value::<DidOpenTextDocumentParams>(params) else {
                     return (notification, None);
                 };
-                let uri = open.text_document.uri.as_str().to_string();
+                let mut item = open.text_document;
+                let uri = item.uri.as_str().to_string();
                 self.close(&uri);
-                self.keep(uri.clone(), open.text_document);
+                let end = (0..=MAX_LANGUAGE_BYTES.min(item.language_id.len()))
+                    .rev()
+                    .find(|end| item.language_id.is_char_boundary(*end));
+                item.language_id.truncate(end.unwrap_or(0));
+                if uri.len() > MAX_URI_BYTES || self.charged + charge_of(&item) > MAX_CHARGE_BYTES {
+                    // Not opened: the worker is not told of it, and what the
+                    // client says of it later is about a document that is
+                    // not open
+                    eprintln!(
+                        "fpp_lsp_server: a document is not opened: its URI is longer than \
+                         {MAX_URI_BYTES} bytes, or too many documents are open"
+                    );
+                    return (notification, None);
+                }
+                self.keep(uri.clone(), item);
                 uri
             }
             DidChangeTextDocument::METHOD => {
@@ -154,6 +219,7 @@ impl Documents {
                 item.version = change.text_document.version;
                 if document.dropped && !whole {
                     // The text the changes apply to is gone
+                    self.charged += charge_of(&item);
                     let item = Arc::new(item);
                     let dropped = true;
                     self.open.insert(uri.clone(), Document { item, dropped });
@@ -224,7 +290,12 @@ impl Documents {
         if dropped {
             item.text = String::new();
         }
+        // What is kept is what is charged: a string that was cut or grown
+        // holds more than its length
+        item.text.shrink_to_fit();
+        item.language_id.shrink_to_fit();
         self.kept += item.text.len();
+        self.charged += charge_of(&item);
         let item = Arc::new(item);
         self.open.insert(uri, Document { item, dropped });
     }
@@ -232,6 +303,7 @@ impl Documents {
     fn close(&mut self, uri: &str) -> Option<Document> {
         let document = self.open.remove(uri)?;
         self.kept -= document.item.text.len();
+        self.charged -= charge_of(&document.item);
         Some(document)
     }
 }
@@ -239,15 +311,29 @@ impl Documents {
 /// Follows the messages of the client on a thread of its own. The channel
 /// holds nothing: a message is read from the client when the supervisor
 /// takes the one before it.
-pub(crate) fn follow(messages: Receiver<Message>) -> std::io::Result<Receiver<ClientEvent>> {
+pub(crate) fn follow(messages: Receiver<FromClient>) -> std::io::Result<Receiver<ClientEvent>> {
     let (events, followed) = crossbeam_channel::bounded(0);
     crate::transport::spawn(move || follow_messages(messages, events))?;
     Ok(followed)
 }
 
-fn follow_messages(messages: Receiver<Message>, events: Sender<ClientEvent>) {
+fn follow_messages(messages: Receiver<FromClient>, events: Sender<ClientEvent>) {
     let mut documents = Documents::default();
     for message in messages {
+        let message = match message {
+            FromClient::Message(message) => message,
+            FromClient::Rejection(answer) => {
+                let event = ClientEvent {
+                    message: Message::Notification(Notification::new(String::new(), ())),
+                    document: None,
+                    rejection: Some(answer),
+                };
+                if events.send(event).is_err() {
+                    return;
+                }
+                continue;
+            }
+        };
         // A defect here must not end the server: the message is passed on
         // as it is, and the worker says what it thinks of it
         let kept = match &message {
@@ -265,6 +351,7 @@ fn follow_messages(messages: Receiver<Message>, events: Sender<ClientEvent>) {
                 ClientEvent {
                     message,
                     document: None,
+                    rejection: None,
                 }
             }
             (Err(_), None) => continue,

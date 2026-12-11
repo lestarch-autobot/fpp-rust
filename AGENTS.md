@@ -10,8 +10,7 @@ git submodule update --init      # reference/fpp: nasa/fpp at the pinned commit
 cargo build --release -p fpp     # the compiler tools, in target/release
 ```
 
-Rust stable (edition 2024) is the only requirement for building. (On macOS,
-`fpp_lsp_server` also needs libclang, from the Xcode command line tools.) Python 3.12 or later
+Rust stable (edition 2024) is the only requirement for building. Python 3.12 or later
 runs the conformance harness, the scripts and the generators (they nest
 quotes in f-strings, which older releases reject). A Java runtime is needed only to run the
 reference tools: JDK 25.0.5.1 exactly (see "Differential testing"). The `fpp-to-dict` reference tests need the Python package
@@ -285,6 +284,26 @@ of a tool that is not installed, without a word, so
 `scripts/test-workflow-lint.sh` requires both tools and requires the lint to
 reject the planted workflows of `tests/workflow-lint`. Check a new workflow
 with `SHELLCHECK_OPTS='-S warning' actionlint` before pushing.
+
+Every job of every workflow has `timeout-minutes` (`scripts/check-job-timeouts.py`,
+run by CI); give a new job one, of about twice its slowest successful run on
+`main` (measure it; do not guess). The
+`Test` step of CI runs under `scripts/ci-watchdog.py`, which ends the tests
+with a log before they take the memory of the runner (a runner that is lost
+keeps no log). Under it, `scripts/test-each.py` runs every test in a process
+of its own and prints when it starts and ends and its peak memory; a test
+whose processes hold more than 3 GiB together, or that runs for more than
+10 minutes, is ended and fails. Tests of one program therefore share no
+state: do not serialise tests through a `static`.
+
+The checks that branch protection of `main` requires (read them with
+`GET /repos/{owner}/{repo}/branches/main/protection`): Rustfmt; Clippy;
+Build & Test, Conformance, End to end (the Developer tools workflow, which
+runs the robustness soak, the lifecycle fuzz and their `--self-test`) and
+F Prime, each on Linux x86_64, Linux aarch64 and macOS; Differential;
+Coverage. A harness that looks for defects has a `--self-test` that plants
+each kind of defect and fails unless it is found; CI runs it next to the
+harness. Add the plant when you add a check.
 
 ## Conventions
 

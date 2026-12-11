@@ -26,6 +26,7 @@ jobs:
   e2e:
     name: End to end (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -77,6 +78,9 @@ jobs:
       - name: Opening, editing, closing, deleting and reopening files does not kill the language server
         run: python3 scripts/lsp-lifecycle-fuzz.py --count 500 --seed "$GITHUB_RUN_NUMBER"
 
+      - name: The lifecycle fuzz fails on a planted leak, hang, orphan, crash, duplicate and dropped answer
+        run: python3 scripts/lsp-lifecycle-fuzz.py --self-test
+
       - name: Diagrams of the Ref deployment
         run: python3 scripts/diagram-smoke.py --fprime fprime-model --out target/diagrams
 
@@ -91,8 +95,17 @@ jobs:
       - name: Hostile input under memory and time limits (language server and Python bindings)
         run: python3 scripts/robustness-soak.py
 
-      - name: The soak fails on a planted leak, hang, orphan and crash
+      - name: The soak fails on a planted leak, hang, orphan, crash, duplicate and dropped answer
+        if: ${{ !cancelled() }}
         run: python3 scripts/robustness-soak.py --self-test
+
+      - name: Restarts, a removed program, an address-space limit and a starved processor do not end the supervisor
+        if: ${{ !cancelled() }}
+        run: python3 scripts/lsp-attacks.py --restarts 2000
+
+      - name: The server is the same process however it is started (the restart on macOS)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/lsp-restart.py
 
       - name: Build the VS Code extension
         working-directory: editors/code

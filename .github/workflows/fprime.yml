@@ -48,6 +48,7 @@ jobs:
   fprime:
     name: F Prime (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 160
     strategy:
       fail-fast: false
       matrix:
@@ -183,6 +184,7 @@ jobs:
   unit-tests:
     name: F Prime unit tests (linux-x86_64)
     runs-on: ubuntu-latest
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -221,6 +223,7 @@ jobs:
     name: F Prime Ref integration tests with the GDS (linux-x86_64)
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -275,6 +278,7 @@ jobs:
   wheel-macos-x86_64:
     name: Wheel (macos-x86_64)
     runs-on: macos-15-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

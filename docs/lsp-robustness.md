@@ -95,44 +95,138 @@ outside, and a failed allocation ends the whole process.
   never holds it as a JSON value, which would be many times its text. A
   worker that writes a longer one, or something that is no message, is
   stopped like one that ended.
+- **One rule for the memory of the supervisor: the allocator counts it.**
+  The queues above weigh what they were written to weigh, and six reviews
+  each found a part that was not weighed (the URI, the `languageId`, the
+  table of open requests, the overhead of a small message). So the bound is
+  no longer the sum of the weights: the allocator of the process
+  (`fpp_lsp_server/src/memory.rs`) counts every byte the supervisor has
+  allocated, whatever holds it, and the loop reads that count in one place
+  on every turn. At 768 MiB the flow is held: nothing more is taken from
+  the worker or asked of it, and requests of the client are refused. At
+  1 GiB the session ends. On top comes only what the two reading threads
+  are reading, one message each of at most 64 MiB. Not counted: allocator
+  fragmentation and the stacks of the threads. Two lengths are bounded
+  before anything is kept: the URI of a document (12,352 bytes, a path of
+  4096 bytes with every byte percent-encoded; a longer one is not opened,
+  which the server says on its standard error, and the worker is not told
+  of the document) and its `languageId` (256 bytes are kept). What is kept
+  per open document beyond its text (the URI, the `languageId`, the
+  tables) is charged, 64 MiB in all; a document beyond that is not opened. The soak attacks the bound
+  with many small messages, few huge ones and messages that are all
+  metadata (long URIs, long `languageId`, many open requests), with a
+  client that reads and one that does not, and fails on a supervisor whose
+  allocator counted more than 384 MiB at any time (exact: the supervisor
+  says the most it counted when it ends, under `--fault-injection`) or
+  whose resident memory is seen above 384 MiB on Linux and above 460 MiB
+  on macOS (the macOS figure, from the runs below). For
+  four of the shapes (few huge messages, huge documents, long
+  `languageId`, long URIs) the soak also sends ten times the messages and
+  fails if the resident memory, at the end or at its highest, is more than
+  64 MiB above what it is after one time: memory that grows with the
+  traffic is a leak, counted or not.
+- **macOS: freed memory goes back to the system.** The allocator of macOS
+  keeps freed blocks of megabytes in a cache; they stay written and are
+  part of the physical footprint. A supervisor that had passed 64 MiB
+  messages on held at most 224 MiB by its own count and 1693 MiB resident
+  (`vmmap`: 312 to 480 MiB of `MALLOC_LARGE (empty)`, dirty, in 14 to 21
+  regions after one time the messages; stacks 208 KiB, nothing swapped,
+  nothing mapped by a dependency), and that grew with the traffic (659 MiB
+  after one time, 1299 to 1669 MiB after ten). The allocator reads
+  `MallocLargeCache` when a process starts, so on macOS the server starts
+  itself once more with `MallocLargeCache=0` (`memory::give_freed_memory_back`;
+  same process, same streams; a client that sets the variable is left its
+  value), and its workers inherit it. Measured in CI with that, over 14
+  runs of the soak on the macOS runner: the first two read 338 and 364 MiB
+  resident at most (297 and 331 MiB counted), the twelve that followed
+  332, 338, 341, 358, 359, 361, 362, 363, 365, 369, 380 and 381 MiB (290
+  to 337 MiB counted): 332 to 381 MiB, median 362. The four shapes end at
+  10 to 131 MiB after one and after ten times the messages. (Linux:
+  269 MiB on aarch64 and 295 MiB on x86_64, 224 MiB counted.) The bounds
+  that the soak enforces: 384 MiB counted on every platform; resident
+  384 MiB on Linux and 460 MiB on macOS, which is the highest of the 14
+  runs and about 20% more (two of them were within 4 MiB of 384); 64 MiB
+  of growth at ten times the messages on every platform. The highest
+  figure after one time is that of ten sessions, since it is one of
+  readings every 50 ms and the long session is read ten times as often:
+  against one short session it was 67 MiB higher once in six runs (34 MiB
+  where the others read 58 to 90), with nothing that grew.
+- **What the restart changes, and what tells that it works.** Nothing but
+  the variable: `scripts/lsp-restart.py` (CI, three platforms, and on the
+  entry point of the installed wheel) checks that the server keeps its
+  process identifier, streams, arguments and exit status and is ended by a
+  signal as before, started by absolute or relative path, through a
+  symbolic link, by name from `PATH` and by Node as the VS Code extension
+  starts it; that on macOS the supervisor and its worker have the
+  variable; that a client's own value is kept; and that the compiler
+  tools, which never name the variable, do not get it. The variable is its
+  own guard, so the server starts itself once; a start that fails leaves
+  the server running as it was (a unit test on macOS). The server cannot
+  ask the allocator whether the setting took effect without `unsafe`, so
+  it does not check: **the soak is the detector.** `MallocLargeCache` is
+  not an interface that Apple documents; on a macOS that ignores it the
+  resident bound and the growth rule fail on the macOS runner, and until
+  then nothing in the product says so.
 - **The clock is the worker's.** While the worker waits because the client
   does not read, its clock stands still: a client that reads slowly does not
   get its worker stopped, and a worker that is slow is stopped whether or
   not the client reads.
 
-### Memory: a limit of the system on Linux, a measurement elsewhere
+### Memory: counted by the allocator of the worker, on every platform
 
-| Platform | How rule 3 is enforced | How far a worker gets past the limit |
-| --- | --- | --- |
-| Linux | `RLIMIT_AS` on the worker: the memory limit plus 3 GiB of address space that the worker reserves and does not use (the 1 GiB stack of the analysis, allocator arenas). An allocation beyond it fails and the worker ends at once. In addition the supervisor reads the resident memory (see below how often) and stops the worker at the limit. | Resident memory: what it allocates between two readings, and never more than 3 GiB |
-| macOS | No limit of the system holds a process there (`RLIMIT_AS` is accepted and not enforced). The supervisor reads the physical footprint of the worker (`proc_pid_rusage`, through the `libproc` crate) and stops the worker at the limit. The footprint counts the memory the system has compressed; the resident memory that `ps` prints leaves it out, so a worker whose memory compresses well never reaches a limit on it. If the system does not tell the footprint, the supervisor says so on standard error and reads the resident memory with `ps` every 100 ms instead. | What it allocates between two readings; no limit of the system is behind it. The error of the refused requests says what the supervisor read when it stopped the worker ("it held 4173 MiB, more than the memory limit of 4096 MiB"); on every CI run the soak grows a worker with memory that compresses well under the default limit, requires that the memory limit is what stops it, prints that reading, and fails beyond 3 GiB over the limit. |
+**First line, every platform: the allocator.** The worker process counts
+every byte its allocator hands out (the `cap` crate around the system
+allocator, `fpp_lsp_server/src/memory.rs`; no `unsafe` in this crate). The
+allocation that would take the count beyond the memory limit is refused, and
+a process whose allocation is refused ends at once. The worker therefore
+never holds more allocated memory than its limit, however fast it allocates
+and however late the supervisor gets its turn (a worker fills about 6 GiB
+per second; on a starved macOS runner the supervisor once looked 0.4 s
+late). The supervisor reads "memory allocation of N bytes failed" on the
+standard error of the worker (it never reaches the client), answers the
+open requests with "the worker was stopped: it reached the memory limit of
+N MiB" and starts one new worker, as after any other end
+(`a_worker_at_its_memory_limit_ends_cleanly`, on Linux and macOS).
 
-**How far past the limit: measured, not guaranteed.** The supervisor reads
-the memory of the worker every 50 ms, and every 5 ms once the worker holds
-more than half of its limit. A worker is stopped at the first reading above
-the limit, so it gets past the limit by what it allocates between two
-readings: the interval times its allocation rate, plus what it allocates
-until the signal arrives. Nothing bounds the allocation rate, so the figures
-are measurements of one fault (a worker that grows as fast as it can under
-the default limit of 4096 MiB) on the CI machines, not a bound:
+The allocator is in the `fpp_lsp_server` binary only. The compiler tools
+(`fpp-*`), the other developer tools and the Python package do not depend
+on `cap` (`cargo tree -i cap` names `fpp_lsp_server` alone) and keep the
+system allocator.
 
-| Platform | Reading every 50 ms | Every 5 ms above half of the limit |
-| --- | --- | --- |
-| Linux x86_64 | 77 to 86 MiB over | 3 MiB over in CI (2 to 6 MiB on the development machine) |
-| Linux aarch64 | 55 to 162 MiB over | 11 MiB over |
-| macOS (arm64) | 300 MiB over (footprint 4396 MiB, resident 2641 MiB) | 5 MiB over |
+**What the count leaves out.**
 
-On Linux the address-space limit is the guarantee behind the measurement; on
-macOS there is none, and a machine that is too busy to run the supervisor
-lets the worker grow for as long as the supervisor does not run. The `ps`
-fallback is read every 100 ms and is that much coarser.
+| Not counted | Bound on it |
+| --- | --- |
+| Fragmentation and bookkeeping of the system allocator (memory it has from the system and has not handed out) | none from the count; Linux: the second line |
+| Stacks of the threads | their sizes: the analysis runs on a stack of 1 GiB of which it touches what it needs (`fpp_core::stack`), the other threads have the default of the platform |
+| Memory mapped outside the allocator (the program and its libraries, mappings of the system) | fixed by the program; the server maps no file |
+
+**Second line, Linux only.** `RLIMIT_AS` on the worker: the memory limit
+plus 3 GiB of address space that the worker reserves and does not use (the
+stack of the analysis, allocator arenas). It bounds what the count leaves
+out. In addition the supervisor reads the resident memory of the worker
+(`VmRSS`, every 50 ms) and stops a worker above the limit ("it held N MiB,
+more than the memory limit of M MiB"). macOS has no second line: it accepts
+`RLIMIT_AS` and does not enforce it, and the supervisor reads nothing there
+(reading the footprint of another process needs `libproc`, which is
+`unsafe` or generated by `bindgen`; both were removed).
+
+**Measured gap between the count and the resident memory** (the planted
+fault that grows as fast as it can, default limit of 4096 MiB; the soak
+prints it on every CI run, these are single measurements and no bound):
+
+| Platform | At the refusal |
+| --- | --- |
+| Linux x86_64 | resident 4121 MiB, 25 MiB above the count (3 of 3 runs on the development machine): the program, the stacks touched and the allocator's bookkeeping. The supervisor's reading of the resident memory is what stops this worker there, since resident memory passes the limit just before the count does. |
+| Linux aarch64 | resident 4119 MiB, 23 MiB above the count (one CI run) |
+| macOS (arm64) | resident memory is far below the count when the memory compresses (measured before the allocator: footprint 4396 MiB, resident 2641 MiB; with it, one CI run: 2765 MiB resident at a count of 4096 MiB); the soak prints what it sees |
 
 ### No worker outlives the supervisor (rule 11)
 
 | The supervisor ends by | What stops the worker |
 | --- | --- |
 | `exit`, the end of its input | the supervisor stops it before it leaves |
-| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`); if it was started to ignore the signal (`nohup`) it ends all the same, with the status 128 plus the signal |
+| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`); if it was started to ignore the signal (`nohup`) it ends all the same on Linux, with the status 128 plus the signal (the kernel keeps the signal for the thread that waits for it); macOS drops an ignored signal, so there the supervisor and its worker go on, as `nohup` asks (both measured in CI: `scripts/lsp-restart.py` prints which). Tested with SIGHUP ignored (`no_worker_outlives_a_supervisor_that_ignores_hangup`), and the tests pass under `nohup` |
 | SIGKILL, a crash | Linux: the kernel sends the worker SIGKILL (`PR_SET_PDEATHSIG`). Every platform: a thread of the worker looks every 200 ms whether its parent is still the supervisor and ends the process if not |
 
 `Drop` of the worker handle covers none of these: it runs only when the
@@ -207,9 +301,44 @@ Python exception, and Ctrl-C interrupts the call.
   during the edits.
 - `scripts/robustness-soak.py --self-test` (same job): the soak is run on a
   server with a planted leak, a planted hang of the supervisor, a planted
-  orphan and a planted crash, and must fail on each for that reason.
+  orphan, a planted crash, an answer sent twice and an answer dropped
+  (`FPP_LSP_FAULT_PLANT`, read only with `--fault-injection`), and must fail
+  on each for that reason. The soak counts the answers of every request id:
+  none twice, none missing, none to an id it did not use.
 - `scripts/lsp-lifecycle-fuzz.py`: random ranges, inverted ones included, on
-  every request that takes a range.
+  every request that takes a range; `--self-test` plants the same six
+  faults. `supervisor_states.rs` has them too (`planted_faults_are_found`).
+- `scripts/lsp-attacks.py` (same job, three platforms): the attacks below.
+- `scripts/ci-watchdog.py`: the `Test` step of CI runs under it. It looks at
+  the machine every 2 s, keeps the looks as an artifact, and ends the tests
+  with the process table when memory is nearly gone, when more than 120
+  servers run, or after 20 minutes.
+- `scripts/test-each.py`: under the watchdog, every test of the workspace
+  runs in a process group of its own. The job log has `start` and `end`
+  lines with the peak memory of each test, so the tests that started and
+  did not end are those that ran when a runner was lost. A test whose
+  processes hold more than 3 GiB together (looked at every 0.25 s), or that
+  runs for more than 10 minutes, is ended and fails by name. This is the
+  memory bound of the tests on macOS, where `RLIMIT_AS` is not enforced.
+
+### Attacks of the seventh review's "Not done" list
+
+Measured on the development machine (Linux x86_64, 8 processors) at the
+commit that added this section; CI prints its own figures on each platform.
+
+| Attack | Result |
+| --- | --- |
+| 3,000 workers ended one after the other (`lsp-attacks.py`) | each replaced and serving in 3 ms; supervisor 6 file descriptors, 8 threads, 5 to 6 MiB after 50 and after 3,000 |
+| The program of the server removed while it runs, then the worker ended | every request answered with an error ("it did not start", then "the language server keeps failing on this project"), no restart loop, `exit` ends the supervisor with status 0 |
+| `RLIMIT_AS` of 64 MiB, 512 MiB, 2 GiB on server and worker (below the 3 GiB a worker reserves; its own `setrlimit` then keeps the lower limit) | hover answered, exit status 0 |
+| 32 busy processes, server at `nice 19` | first hover after 1.1 s; a growing worker stopped at 516 MiB against a limit of 512 MiB (on the 4 processors of the CI runner it is the time limit of 20 s that stops it) |
+| Python: `fork` (child uses the parent's model, analyses anew, with a thread of the parent compiling at the fork, with `timeout=`) | 41 of 41 children end with status 0 (`test_a_forked_child_can_use_the_package`) |
+| Python: subinterpreters | an interpreter with its own GIL is refused with `ImportError` (PyO3); one that shares the GIL is served; the first interpreter is not affected (`test_a_subinterpreter_is_refused_or_served`) |
+| Python: Ctrl-C | `KeyboardInterrupt` is raised within the call (`test_a_call_can_be_interrupted`); the compiler thread runs to its end, as documented |
+| Compiler mode against recording mode of the parser (`fpp_lsp_parser/tests/corpus.rs`, `FPP_SYNTAX_MUTATIONS=300`) | 5,021,700 mutated files (1,065,071 accepted): the same verdict and the same first error in both modes, the tree lossless; CI runs 10 mutations per file |
+| `fpp-check` on 1,000,000 levels against the reference (jar, default stack and `-Xss1g`) | a chain of 1,000,000 alias types: both accept, no output (16 s against 30 s). A struct value and parentheses nested 1,000,000 deep: fpp-rust accepts (15 s, 7 s); the reference ends with `StackOverflowError`, as it does from a few thousand levels (STATUS.md), so there is no output to be identical to. Time and memory are those of before #123 |
+| Node identifiers, `fpp-check` and `fpp-syntax` before #123 (b36ddd77) and now, on every `.fpp` file under 200 KB of the reference and of `tests/` | 17,479 files, 7.9 GiB of output: no difference in output or exit status |
+| Speed of the compiler tools before #123 and now (`scripts/fprime/bench.py`, 15 runs, Ref model) | the same within the spread of the runs: `fpp-check` 131.1 against 131.6 ms, `fpp-to-cpp` 383.4 against 375.1 ms |
 
 ## Methods of the analysis in Python
 

@@ -42,6 +42,8 @@ cli)
     # is inline in a workflow; the one file left out re-exports the native
     # module with a star import, which pyflakes cannot follow)
     git ls-files '*.py' ':!fpp_python/python/fpp/__init__.py' | xargs python3 -m pyflakes
+    # A job without a time limit runs for six hours when a test hangs
+    python3 scripts/check-job-timeouts.py
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;

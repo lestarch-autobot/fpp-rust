@@ -6,6 +6,19 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 
+/// Writes `input` to a child. One that ended without reading it all (an
+/// option it refuses, say) closed the pipe: that is its answer, not a
+/// failure of the test, which looks at its status and output next.
+fn feed(child: &mut std::process::Child, input: &[u8]) {
+    let mut stdin = child.stdin.take().expect("standard input is piped");
+    match stdin.write_all(input) {
+        Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+            panic!("the input is not written: {error}")
+        }
+        _ => {}
+    }
+}
+
 /// Run `fpp-diagram` with `args`, feeding `model` on stdin.
 fn run(args: &[&str], model: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_fpp-diagram"))
@@ -15,12 +28,7 @@ fn run(args: &[&str], model: &str) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(model.as_bytes())
-        .unwrap();
+    feed(&mut child, model.as_bytes());
     child.wait_with_output().unwrap()
 }
 

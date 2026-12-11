@@ -12,7 +12,7 @@ use std::sync::Arc;
 impl Type {
     /// Check for type identity
     pub fn identical(t1: &Type, t2: &Type) -> bool {
-        match (t1, t2) {
+        fpp_core::stack::grow(|| match (t1, t2) {
             (Type::PrimitiveInt(k1), Type::PrimitiveInt(k2)) => k1 == k2,
             (Type::Float(k1), Type::Float(k2)) => k1 == k2,
             (Type::Integer, Type::Integer) => true,
@@ -21,7 +21,7 @@ impl Type {
                 (Some(n1), Some(n2)) => n1 == n2,
                 _ => false,
             },
-        }
+        })
     }
 
     /// Check for type convertibility: whether `from` is convertible to `to`,
@@ -39,106 +39,118 @@ impl Type {
     /// numeric, string, array, and struct rules applies to them and accepts
     /// them. A rule that applies but rejects the pair gives the reason.
     fn may_be_converted(t1: &Type, t2: &Type) -> TypeConversionResult {
-        assert!(t1.is_canonical());
-        assert!(t2.is_canonical());
+        fpp_core::stack::grow(|| {
+            assert!(t1.is_canonical());
+            assert!(t2.is_canonical());
 
-        let numeric = || (t1.is_convertible_to_numeric() && t2.is_numeric()).then_some(Ok(()));
-        let string = || matches!((t1, t2), (Type::String(_), Type::String(_))).then_some(Ok(()));
-        let array = || match (t1.as_anon_array(), t2.as_anon_array()) {
-            (Some(anon_array1), Some(anon_array2)) => Some(
-                if ArrayType::sizes_match(anon_array1.size, anon_array2.size) {
-                    Type::convert(&anon_array1.elt_type, &anon_array2.elt_type)
-                        .map_err(|err| TypeConversionError::ArrayElement(Box::new(err)))
-                } else {
-                    Err(TypeConversionError::ArraySizeMismatch {
-                        from: anon_array1.size.expect("an unequal size"),
-                        to: anon_array2.size.expect("an unequal size"),
-                    })
-                },
-            ),
-            (_, Some(anon_array2)) => Some(if t1.is_promotable_to_array() {
-                Type::may_be_converted(t1, Type::underlying_type(&anon_array2.elt_type).deref())
-                    .map_err(|err| TypeConversionError::ArrayElementDuringPromotion(Box::new(err)))
-            } else {
-                Err(TypeConversionError::NotPromotableToArray(Box::new(
-                    t1.clone(),
-                )))
-            }),
-            _ => None,
-        };
-        let struct_ = || {
-            // A member of t1 exists in the members of t2, with a type that it
-            // converts to
-            let member_exists_in =
-                |members: &AnonStructType, (name, member_type1): &StructMember| {
-                    let Some(member_type2) = members.get_member(name) else {
-                        return Err(TypeConversionError::MissingStructMember(name.clone()));
-                    };
-                    Type::convert(member_type1, member_type2).map_err(|err| {
-                        TypeConversionError::StructMember {
-                            name: name.clone(),
-                            err: Box::new(err),
-                        }
-                    })
-                };
-            match (t1.as_anon_struct(), t2.as_anon_struct()) {
-                (Some(anon_struct1), Some(anon_struct2)) => Some(
-                    anon_struct1
-                        .members
-                        .iter()
-                        .try_for_each(|member| member_exists_in(anon_struct2, member)),
+            let numeric = || (t1.is_convertible_to_numeric() && t2.is_numeric()).then_some(Ok(()));
+            let string =
+                || matches!((t1, t2), (Type::String(_), Type::String(_))).then_some(Ok(()));
+            let array = || match (t1.as_anon_array(), t2.as_anon_array()) {
+                (Some(anon_array1), Some(anon_array2)) => Some(
+                    if ArrayType::sizes_match(anon_array1.size, anon_array2.size) {
+                        Type::convert(&anon_array1.elt_type, &anon_array2.elt_type)
+                            .map_err(|err| TypeConversionError::ArrayElement(Box::new(err)))
+                    } else {
+                        Err(TypeConversionError::ArraySizeMismatch {
+                            from: anon_array1.size.expect("an unequal size"),
+                            to: anon_array2.size.expect("an unequal size"),
+                        })
+                    },
                 ),
-                (_, Some(anon_struct2)) => Some(if t1.is_promotable_to_struct() {
-                    // t1 converts to the type of every member of t2
-                    anon_struct2
-                        .members
-                        .iter()
-                        .try_for_each(|(name, member_type2)| {
-                            Type::may_be_converted(t1, Type::underlying_type(member_type2).deref())
-                                .map_err(|err| TypeConversionError::StructMember {
-                                    name: name.clone(),
-                                    err: Box::new(err),
-                                })
+                (_, Some(anon_array2)) => Some(if t1.is_promotable_to_array() {
+                    Type::may_be_converted(t1, Type::underlying_type(&anon_array2.elt_type).deref())
+                        .map_err(|err| {
+                            TypeConversionError::ArrayElementDuringPromotion(Box::new(err))
                         })
                 } else {
-                    Err(TypeConversionError::NotPromotableToStruct(Box::new(
+                    Err(TypeConversionError::NotPromotableToArray(Box::new(
                         t1.clone(),
                     )))
                 }),
                 _ => None,
-            }
-        };
+            };
+            let struct_ = || {
+                // A member of t1 exists in the members of t2, with a type that it
+                // converts to
+                let member_exists_in =
+                    |members: &AnonStructType, (name, member_type1): &StructMember| {
+                        let Some(member_type2) = members.get_member(name) else {
+                            return Err(TypeConversionError::MissingStructMember(name.clone()));
+                        };
+                        Type::convert(member_type1, member_type2).map_err(|err| {
+                            TypeConversionError::StructMember {
+                                name: name.clone(),
+                                err: Box::new(err),
+                            }
+                        })
+                    };
+                match (t1.as_anon_struct(), t2.as_anon_struct()) {
+                    (Some(anon_struct1), Some(anon_struct2)) => Some(
+                        anon_struct1
+                            .members
+                            .iter()
+                            .try_for_each(|member| member_exists_in(anon_struct2, member)),
+                    ),
+                    (_, Some(anon_struct2)) => Some(if t1.is_promotable_to_struct() {
+                        // t1 converts to the type of every member of t2
+                        anon_struct2
+                            .members
+                            .iter()
+                            .try_for_each(|(name, member_type2)| {
+                                Type::may_be_converted(
+                                    t1,
+                                    Type::underlying_type(member_type2).deref(),
+                                )
+                                .map_err(|err| {
+                                    TypeConversionError::StructMember {
+                                        name: name.clone(),
+                                        err: Box::new(err),
+                                    }
+                                })
+                            })
+                    } else {
+                        Err(TypeConversionError::NotPromotableToStruct(Box::new(
+                            t1.clone(),
+                        )))
+                    }),
+                    _ => None,
+                }
+            };
 
-        if Type::identical(t1, t2) {
-            return Ok(());
-        }
-        numeric()
-            .or_else(string)
-            .or_else(array)
-            .or_else(struct_)
-            .unwrap_or_else(|| {
-                Err(TypeConversionError::Mismatch {
-                    from: Box::new(t1.clone()),
-                    to: Box::new(t2.clone()),
+            if Type::identical(t1, t2) {
+                return Ok(());
+            }
+            numeric()
+                .or_else(string)
+                .or_else(array)
+                .or_else(struct_)
+                .unwrap_or_else(|| {
+                    Err(TypeConversionError::Mismatch {
+                        from: Box::new(t1.clone()),
+                        to: Box::new(t2.clone()),
+                    })
                 })
-            })
+        })
     }
 
     /// Compute the common type for a pair of types
     ///
     /// The rules are tried in order, and the first one that gives a type wins.
     pub fn common_type(t1_a: &Arc<Type>, t2_a: &Arc<Type>) -> Option<Arc<Type>> {
-        let (t1, t2) = (t1_a, t2_a);
-        let rules: [CommonTypeRule; 7] = [
-            Type::common_type_identical,
-            Type::common_type_alias,
-            Type::common_type_numeric,
-            Type::common_type_string,
-            Type::common_type_enumeration,
-            Type::common_type_array,
-            Type::common_type_struct,
-        ];
-        rules.iter().find_map(|rule| rule(t1, t2))
+        fpp_core::stack::grow(|| {
+            let (t1, t2) = (t1_a, t2_a);
+            let rules: [CommonTypeRule; 7] = [
+                Type::common_type_identical,
+                Type::common_type_alias,
+                Type::common_type_numeric,
+                Type::common_type_string,
+                Type::common_type_enumeration,
+                Type::common_type_array,
+                Type::common_type_struct,
+            ];
+            rules.iter().find_map(|rule| rule(t1, t2))
+        })
     }
 
     fn common_type_identical(t1: &Arc<Type>, t2: &Arc<Type>) -> Option<Arc<Type>> {

@@ -83,8 +83,13 @@ describes the workflows that use them.
 
 | Script | Purpose |
 | --- | --- |
-| `lsp-smoke.py`, `lsp-fuzz.py`, `lsp-lifecycle-fuzz.py` | the language server on the Ref deployment; on half-typed input; on files opened, edited, deleted and reopened |
+| `lsp-smoke.py`, `lsp-fuzz.py`, `lsp-lifecycle-fuzz.py` | the language server on the Ref deployment; on half-typed input; on files opened, edited, deleted and reopened (`--self-test`: it fails on planted faults) |
 | `python-fuzz.py` | the Python bindings on half-finished and very long input |
+| `lsp-attacks.py` | the supervisor of the language server under thousands of worker restarts (descriptors, threads, memory), a removed program, an address-space limit and a starved processor |
+| `lsp-restart.py` | the language server is the same process (identifier, streams, arguments, status, signals) however it is started: by absolute or relative path, through a link, from `PATH`, by Node, as the entry point of a wheel (`--server`); on macOS the supervisor and its worker have `MallocLargeCache=0` and the compiler tools do not |
+| `check-job-timeouts.py` | fails unless every job of every workflow has `timeout-minutes` (CI, with the workflow lint) |
+| `test-each.py` | run every test of the workspace in a process of its own, as the `Test` step of CI does: a line when each starts and ends, its peak memory, and an end to a test that passes its time or memory bound (`--self-test`) |
+| `ci-watchdog.py` | run a command of CI under a watch on memory, processes and time, and end it with a log before the runner is lost (`--self-test`) |
 | `robustness-soak.py`, `robustness_shapes.py` | the language server and the Python bindings on hostile input (the shapes of the reviews, special files, injected faults) under memory and time limits |
 | `diagram-smoke.py`, `fpp_text_model.py`, `fprime_model.py` | diagrams of the Ref deployment, checked against an independent reading of the model |
 | `wheel-smoke.py` | install a built wheel of a developer tool and run it |

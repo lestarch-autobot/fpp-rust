@@ -3,11 +3,18 @@
 use super::queue::ToWorker;
 use super::wire::FromWorker;
 use crossbeam_channel::{Receiver, Sender};
-use std::io::{self, BufReader};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+
+/// How long the supervisor waits for the end of the standard error of a
+/// worker that has ended
+const ERRORS_WAIT: Duration = Duration::from_millis(200);
+
+/// The most of a line of the standard error of a worker that is passed on
+const MAX_ERROR_LINE: u64 = 1 << 16;
 
 /// How the supervisor starts its workers
 #[derive(Clone, Debug)]
@@ -53,6 +60,10 @@ pub(crate) struct Worker {
     /// the output of the worker does.
     output: Receiver<FromWorker>,
     memory: Option<MemoryProbe>,
+    /// From the thread that passes on what the worker writes to standard
+    /// error: whether an allocation of the worker failed. It ends when that
+    /// stream does.
+    errors: Receiver<bool>,
 }
 
 fn locked(process: &Mutex<Process>) -> MutexGuard<'_, Process> {
@@ -88,7 +99,8 @@ impl Worker {
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit());
+            .stderr(Stdio::piped());
+        let (failed, errors) = crossbeam_channel::bounded::<bool>(1);
         let (input, messages) = crossbeam_channel::bounded::<ToWorker>(0);
         let (events, output) = crossbeam_channel::bounded::<FromWorker>(1);
         let process = Arc::new(Mutex::new(Process::Starting));
@@ -106,7 +118,10 @@ impl Worker {
                     return;
                 }
             };
-            let (mut stdin, stdout) = pipes;
+            let (mut stdin, stdout, stderr) = pipes;
+            let _ = std::thread::Builder::new().spawn(move || {
+                let _ = failed.send(pass_errors(stderr));
+            });
             let reader = std::thread::Builder::new().spawn(move || read(stdout, &events));
             if let Err(error) = reader {
                 // The output of the worker ends here; the supervisor stops it
@@ -124,6 +139,7 @@ impl Worker {
             input,
             output,
             memory: None,
+            errors,
         })
     }
 
@@ -146,13 +162,14 @@ impl Worker {
     }
 
     /// Waits up to `grace` for the worker to end by itself, then ends it.
-    /// Returns how it ended, for a message.
-    pub(crate) fn stop_after(&mut self, grace: Duration) -> String {
+    /// Returns how it ended, for a message, and whether it ended because
+    /// its allocator refused an allocation: it had reached its memory limit.
+    pub(crate) fn stop_after(&mut self, grace: Duration) -> (String, bool) {
         let mut process = locked(&self.process);
         let Process::Running(child) = &mut *process else {
             // The thread that starts it ends it when it has started
             *process = Process::GivenUp;
-            return "it did not start".to_string();
+            return ("it did not start".to_string(), false);
         };
         let until = Instant::now() + grace;
         while Instant::now() < until {
@@ -164,7 +181,11 @@ impl Worker {
         let _ = child.kill();
         let status = child.wait();
         let _ = RUNNING.compare_exchange(child.id(), 0, Ordering::SeqCst, Ordering::SeqCst);
-        status.map_or_else(|error| error.to_string(), |status| status.to_string())
+        // The process has ended and so has its standard error; the thread
+        // that reads it says what it saw
+        let failed = self.errors.recv_timeout(ERRORS_WAIT).unwrap_or(false);
+        let status = status.map_or_else(|error| error.to_string(), |status| status.to_string());
+        (status, failed)
     }
 }
 
@@ -173,11 +194,11 @@ impl Worker {
 fn run(
     mut command: Command,
     process: &Mutex<Process>,
-) -> io::Result<Option<(ChildStdin, ChildStdout)>> {
+) -> io::Result<Option<(ChildStdin, ChildStdout, ChildStderr)>> {
     let mut child = command.spawn()?;
-    let pipes = (child.stdin.take(), child.stdout.take());
+    let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
     let mut process = locked(process);
-    let (Process::Starting, (Some(stdin), Some(stdout))) = (&*process, pipes) else {
+    let (Process::Starting, (Some(stdin), Some(stdout), Some(stderr))) = (&*process, pipes) else {
         let _ = child.kill();
         let _ = child.wait();
         return match &*process {
@@ -187,7 +208,7 @@ fn run(
     };
     RUNNING.store(child.id(), Ordering::SeqCst);
     *process = Process::Running(child);
-    Ok(Some((stdin, stdout)))
+    Ok(Some((stdin, stdout, stderr)))
 }
 
 /// Passes on what the worker writes, until its output ends or is no message
@@ -206,6 +227,26 @@ fn read(stdout: ChildStdout, events: &Sender<FromWorker>) {
     }
 }
 
+/// Passes on what the worker writes to standard error, line by line, until
+/// that ends. Returns whether an allocation of the worker failed.
+fn pass_errors(stderr: ChildStderr) -> bool {
+    let mut errors = BufReader::new(stderr);
+    let mut failed = false;
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        match (&mut errors)
+            .take(MAX_ERROR_LINE)
+            .read_until(b'\n', &mut line)
+        {
+            Ok(0) | Err(_) => return failed,
+            Ok(_) => {}
+        }
+        failed |= line.starts_with(crate::memory::ALLOCATION_FAILED.as_bytes());
+        let _ = io::stderr().write_all(&line);
+    }
+}
+
 impl Drop for Worker {
     fn drop(&mut self) {
         // Runs when the supervisor stops a worker or returns. When the
@@ -217,92 +258,24 @@ impl Drop for Worker {
     }
 }
 
-/// Reads the memory a process holds, on a system that tells:
-///
-/// - Linux: the resident memory, from `/proc`.
-/// - macOS: the physical footprint, from the system (`proc_pid_rusage`). It
-///   counts the memory the system has compressed, which the resident memory
-///   leaves out: a worker whose memory compresses well would never reach a
-///   limit on its resident memory.
-/// - Where neither answers: the resident memory from `ps`, which is asked
-///   less often and on a thread of its own (the supervisor does not wait for
-///   another program). The supervisor says so once on standard error.
+/// Reads the resident memory of a process from `/proc`, where there is one
+/// (Linux). It counts what the allocator of the worker does not: the stacks.
+/// Elsewhere the allocator of the worker is the bound (`crate::memory`).
 struct MemoryProbe {
-    process: u32,
     status: std::path::PathBuf,
-    /// Without `/proc`: the last answer of `ps` in bytes, or zero
-    polled: Option<Arc<AtomicU64>>,
 }
-
-/// How long an answer of `ps` is used
-const PS_INTERVAL: Duration = Duration::from_millis(100);
 
 impl MemoryProbe {
     fn new(process: u32) -> MemoryProbe {
         MemoryProbe {
-            process,
             status: format!("/proc/{process}/status").into(),
-            polled: None,
         }
     }
 
     fn read(&mut self) -> Option<u64> {
-        if let Ok(status) = std::fs::read_to_string(&self.status) {
-            return resident_of_status(&status);
-        }
-        if self.polled.is_none()
-            && let Some(footprint) = footprint(self.process)
-        {
-            return Some(footprint);
-        }
-        let polled = match &self.polled {
-            Some(polled) => polled,
-            None => {
-                eprintln!(
-                    "fpp_lsp_server: the system does not tell the memory of the worker; \
-                     its resident memory is read with `ps` instead"
-                );
-                let polled = Arc::new(AtomicU64::new(0));
-                let (process, answer) = (self.process, Arc::downgrade(&polled));
-                // Ends with this probe, or with the process
-                std::thread::Builder::new()
-                    .spawn(move || {
-                        while let Some(answer) = answer.upgrade()
-                            && let Some(memory) = resident_of_ps(process)
-                        {
-                            answer.store(memory, Ordering::SeqCst);
-                            drop(answer);
-                            std::thread::sleep(PS_INTERVAL);
-                        }
-                    })
-                    .ok()?;
-                self.polled.insert(polled)
-            }
-        };
-        Some(polled.load(Ordering::SeqCst)).filter(|memory| *memory != 0)
+        let status = std::fs::read_to_string(&self.status).ok()?;
+        resident_of_status(&status)
     }
-}
-
-/// The physical footprint of a process in bytes, where the system has one
-#[cfg(target_os = "macos")]
-fn footprint(process: u32) -> Option<u64> {
-    use libproc::pid_rusage::{RUsageInfoV2, pidrusage};
-    let usage = pidrusage::<RUsageInfoV2>(i32::try_from(process).ok()?).ok()?;
-    Some(usage.ri_phys_footprint).filter(|footprint| *footprint != 0)
-}
-
-#[cfg(not(target_os = "macos"))]
-fn footprint(_process: u32) -> Option<u64> {
-    None
-}
-
-fn resident_of_ps(process: u32) -> Option<u64> {
-    let output = Command::new("ps")
-        .args(["-o", "rss=", "-p", &process.to_string()])
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    kilobytes(&String::from_utf8_lossy(&output.stdout))
 }
 
 /// The `VmRSS` line of `/proc/<pid>/status`, in bytes
@@ -328,17 +301,9 @@ mod tests {
         assert_eq!(resident_of_status("Name:\tfpp\n"), None);
         assert_eq!(kilobytes(" 512\n"), Some(512 * 1024));
         assert_eq!(kilobytes(""), None);
-        // This process holds some memory, on every platform of the tools
-        let mut probe = MemoryProbe::new(std::process::id());
-        let own = (0..100).find_map(|_| {
-            // Without `/proc` the first answer of `ps` takes a moment
-            std::thread::sleep(std::time::Duration::from_millis(10));
-            probe.read()
-        });
-        assert!(own.is_some_and(|bytes| bytes > 0), "{own:?}");
-        assert!(super::resident_of_ps(std::process::id()).is_some_and(|bytes| bytes > 0));
-        // macOS tells the footprint: `ps` is not what the probe reads there
-        #[cfg(target_os = "macos")]
-        assert!(super::footprint(std::process::id()).is_some_and(|bytes| bytes > 0));
+        if cfg!(target_os = "linux") {
+            let own = MemoryProbe::new(std::process::id()).read();
+            assert!(own.is_some_and(|bytes| bytes > 0), "{own:?}");
+        }
     }
 }

@@ -45,8 +45,10 @@ mod unix {
     /// is nothing that must be safe to run in one.
     ///
     /// A signal that the process was started to ignore (`nohup`) ends it all
-    /// the same, with the status 128 plus the signal: a blocked signal is
-    /// not ignored, and the disposition cannot be read without `unsafe`.
+    /// the same on Linux, with the status 128 plus the signal: the kernel
+    /// keeps a blocked signal for the thread that waits for it, and the
+    /// disposition cannot be read without `unsafe`. macOS drops an ignored
+    /// signal, so there the supervisor and its worker go on.
     pub(crate) fn end_on_signals() {
         let signals = ending();
         if signals.thread_block().is_err() {

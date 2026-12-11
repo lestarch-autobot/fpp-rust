@@ -32,6 +32,9 @@ url = "2"
 percent-encoding = "2"
 ignore = "0.4"
 clap = { version = "4.5.60", features = ["derive"] }
+# The allocator that counts and limits the memory of the process
+# (`src/memory.rs`): the limit of the worker, the accounting of the supervisor
+cap = { version = "=0.1.2", features = ["stats"] }
 ropey = { version = "1.6", default-features = false, features = ["cr_lines", "simd"] }
 
 [dev-dependencies]
@@ -39,9 +42,3 @@ fpp_errors = { path = "../fpp_errors" }
 
 [target."cfg(unix)".dependencies]
 nix = { version = "0.29", features = ["process", "signal", "resource"] }
-
-# The memory a worker really holds on macOS, which `ps` does not tell: its
-# resident memory leaves out what the system has compressed. Building it
-# needs libclang (bindgen), which the Xcode command line tools have.
-[target.'cfg(target_os = "macos")'.dependencies]
-libproc = "=0.15.0"

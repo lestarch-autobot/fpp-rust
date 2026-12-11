@@ -310,6 +310,7 @@ pub mod semantics {
     mod value;
     pub use value::*;
     mod anon_array_value;
+    mod release;
     pub use anon_array_value::*;
 
     mod format;

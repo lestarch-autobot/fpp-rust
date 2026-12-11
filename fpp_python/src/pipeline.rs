@@ -24,7 +24,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString};
 use pyo3_stub_gen::derive::gen_stub_pyfunction;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 /// One or more `.fpp` file paths: `str` for a single file, any iterable of `str`
@@ -281,18 +281,26 @@ fn run_off_gil(
     inputs: Vec<UnitInput>,
     depth: Depth,
 ) -> PyResult<(ModelData, Vec<OwnedDiagnostic>)> {
-    let (sender, receiver) = mpsc::channel::<Outcome>();
+    // Where the thread leaves its result. A mutex and a condition, not a
+    // channel: on macOS a forked child was ended by a trap in its first
+    // analysis after one of the parent. A channel parks the waiting thread
+    // with a semaphore of the system made in the parent, which is the
+    // suspected cause (the fork test of the bindings is the check)
+    let slot = Arc::new((Mutex::new(None::<Outcome>), Condvar::new()));
     // `spawn` consumes its closure even when it fails, so the attempts share
     // the work and the thread that starts takes it
-    let work = Arc::new(Mutex::new(Some((inputs, sender))));
+    let work = Arc::new(Mutex::new(Some((inputs, slot.clone()))));
     let started = STACK_BYTES.iter().find_map(|stack_bytes| {
         let work = work.clone();
         let run = move || {
             let taken = work.lock().ok().and_then(|mut work| work.take());
-            if let Some((inputs, sender)) = taken {
+            if let Some((inputs, slot)) = taken {
                 let outcome = catch_unwind(AssertUnwindSafe(|| run_pipeline(inputs, depth)));
                 // The caller may have given up
-                let _ = sender.send(outcome);
+                if let Ok(mut left) = slot.0.lock() {
+                    *left = Some(outcome);
+                }
+                slot.1.notify_all();
             }
         };
         // The name tells the thread apart in a listing of the process
@@ -304,25 +312,33 @@ fn run_off_gil(
     let Some(thread) = started else {
         return Err(PyRuntimeError::new_err("cannot start the compiler thread"));
     };
-    let mut receiver = receiver;
+    let panic = || PyRuntimeError::new_err("internal FPP compiler panic");
     loop {
-        // The receiver is moved into the wait and back: it cannot be shared
-        let (returned, received) = py.detach(move || {
-            let received = receiver.recv_timeout(POLL);
-            (receiver, received)
+        let waiting = slot.clone();
+        let received = py.detach(move || {
+            let (left, arrives) = &*waiting;
+            let left = left.lock().ok()?;
+            let (mut left, _) = arrives
+                .wait_timeout_while(left, POLL, |left| left.is_none())
+                .ok()?;
+            Some(left.take())
         });
-        receiver = returned;
         let result = match received {
-            Ok(Ok(result)) => Ok(result),
-            Ok(Err(_)) | Err(mpsc::RecvTimeoutError::Disconnected) => {
-                Err(PyRuntimeError::new_err("internal FPP compiler panic"))
+            Some(Some(Ok(result))) => Ok(result),
+            Some(Some(Err(_))) | None => Err(panic()),
+            // A thread that has ended has left its result
+            Some(None) if thread.is_finished() => {
+                match slot.0.lock().ok().and_then(|mut left| left.take()) {
+                    Some(Ok(result)) => Ok(result),
+                    _ => Err(panic()),
+                }
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {
+            Some(None) => {
                 py.check_signals()?;
                 continue;
             }
         };
-        // The thread has sent its result and ends: the call leaves no
+        // The thread has left its result and ends: the call leaves no
         // thread behind when it returns
         let _ = py.detach(move || thread.join());
         return result;
@@ -365,8 +381,11 @@ fn compile(
 /// runs in a child process (`fpp.isolated.diagnostics`) with a memory limit,
 /// which is killed when the time is up, and the call then raises
 /// `TimeoutError` or `MemoryError` and leaves nothing running. Only an input
-/// the child process has finished is compiled in this process, so such a call
-/// compiles twice. Without `timeout` neither time nor memory is bounded, and
+/// the child process has finished is compiled in this process, so a call with
+/// `timeout` compiles twice and starts a Python process: it takes more than
+/// twice the time of the call without (the model cannot be handed over from
+/// the child process: it is not picklable). Without `timeout` neither time
+/// nor memory is bounded, and
 /// a compiler thread that is interrupted finishes in the background.
 ///
 /// Raises `OSError` if a path cannot be read, `ValueError` if no input is given.
@@ -412,8 +431,11 @@ fn parse(
 /// runs in a child process (`fpp.isolated.diagnostics`) with a memory limit,
 /// which is killed when the time is up, and the call then raises
 /// `TimeoutError` or `MemoryError` and leaves nothing running. Only an input
-/// the child process has finished is compiled in this process, so such a call
-/// compiles twice. Without `timeout` neither time nor memory is bounded, and
+/// the child process has finished is compiled in this process, so a call with
+/// `timeout` compiles twice and starts a Python process: it takes more than
+/// twice the time of the call without (the model cannot be handed over from
+/// the child process: it is not picklable). Without `timeout` neither time
+/// nor memory is bounded, and
 /// a compiler thread that is interrupted finishes in the background.
 ///
 /// Raises `OSError` if a path cannot be read, `ValueError` if no source is given.

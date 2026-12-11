@@ -282,14 +282,18 @@ fn the_tree_of_each_mutation_is_lossless_and_has_the_errors_of_the_compiler() {
 }
 
 fn check_each_mutation() {
-    const MUTATIONS_PER_FILE: usize = 10;
+    // More with `FPP_SYNTAX_MUTATIONS`, for a longer run by hand
+    let mutations_per_file = env::var("FPP_SYNTAX_MUTATIONS")
+        .ok()
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(10);
     let (mut inputs, mut accepted, mut disagreements) = (0, 0, vec![]);
     for (index, (file, text)) in corpus().iter().enumerate() {
         if text.is_empty() || text.len() > 6000 {
             continue;
         }
         let mut random = Random(index as u64);
-        for mutation in 0..MUTATIONS_PER_FILE {
+        for mutation in 0..mutations_per_file {
             let mut mutated = mutate(text, &mut random);
             if random.below(3) == 0 && !mutated.is_empty() {
                 mutated = mutate(&mutated, &mut random);

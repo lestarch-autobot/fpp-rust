@@ -79,6 +79,10 @@ impl<T: fmt::Display> fmt::Display for Shown<'_, T> {
 /// Whether `value` has at most `room` values, none of them an integer of
 /// more than [`MAX_INTEGER_BITS`]. Visits no more than `room` values.
 fn written_out(value: &Value, room: &mut usize) -> bool {
+    fpp_core::stack::grow(|| parts_written_out(value, room))
+}
+
+fn parts_written_out(value: &Value, room: &mut usize) -> bool {
     if *room == 0 {
         return false;
     }
