@@ -1,0 +1,5 @@
+fpp-to-fpp
+stdin:25.5
+    unmatched @ after the keyword
+    ^
+error: } expected

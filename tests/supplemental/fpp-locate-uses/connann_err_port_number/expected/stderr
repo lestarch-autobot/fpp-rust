@@ -1,0 +1,9 @@
+fpp-locate-uses
+[ local path prefix ]/m.fpp:26.13
+    b1.pOut[4] -> b2.pIn @< out of range
+            ^
+error: invalid port number 4 for port b1.pOut (max is 3)
+port instance is specified here:
+[ local path prefix ]/m.fpp:10.3
+  output port pOut: [4] P
+  ^

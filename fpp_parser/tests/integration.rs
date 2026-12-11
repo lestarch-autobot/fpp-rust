@@ -269,6 +269,11 @@ fn topology() {
     run_test("topology")
 }
 
+#[test]
+fn connection_annotations() {
+    run_test("connection-annotations")
+}
+
 // Rust-only: the template forms that `template` leaves out
 #[test]
 fn template_forms() {
@@ -310,6 +315,11 @@ fn stray_brace() {
 #[test]
 fn dangling_annotation() {
     run_test("dangling-annotation")
+}
+
+#[test]
+fn direct_graph_lone_separator() {
+    run_test("direct-graph-lone-separator")
 }
 
 #[test]

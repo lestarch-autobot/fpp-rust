@@ -1,0 +1,5 @@
+fpp-filenames
+[ local path prefix ]/m.fpp:26.9
+    c1, @< post of a target
+        ^
+error: } expected

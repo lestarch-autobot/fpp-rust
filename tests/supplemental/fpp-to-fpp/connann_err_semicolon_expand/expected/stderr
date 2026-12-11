@@ -1,0 +1,5 @@
+fpp-to-fpp
+[ local path prefix ]/m.fpp:31.22
+    b1.pOut -> b1.pIn; @< post c after the semicolon
+                     ^
+error: } expected

@@ -1,0 +1,8 @@
+locate component A at "m.fpp"
+locate component B at "m.fpp"
+locate instance Base at "m.fpp"
+locate instance a1 at "m.fpp"
+locate instance a2 at "m.fpp"
+locate instance b1 at "m.fpp"
+locate instance b2 at "m.fpp"
+locate port P at "m.fpp"

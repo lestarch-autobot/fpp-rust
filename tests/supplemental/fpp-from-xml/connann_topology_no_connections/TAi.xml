@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="T">
+  <!-- No connection: no graph -->
+  <instance namespace="M" name="a" type="A" base_id="256" base_id_window="20"/>
+</assembly>

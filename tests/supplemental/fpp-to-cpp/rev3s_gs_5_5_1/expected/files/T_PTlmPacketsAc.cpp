@@ -247,13 +247,13 @@ namespace T_PTlmPackets {
       { ChannelIds::instXx_TlAa, ChannelSizes::instXx_TlAa },
       { ChannelIds::instCc_TlAa, ChannelSizes::instCc_TlAa },
       { ChannelIds::instXx_TlBBAa, ChannelSizes::instXx_TlBBAa },
-      { ChannelIds::instXx_Tlc, ChannelSizes::instXx_Tlc },
       { ChannelIds::instCc_Tlc, ChannelSizes::instCc_Tlc },
       { ChannelIds::instww_Tlc, ChannelSizes::instww_Tlc },
+      { ChannelIds::instXx_Tlc, ChannelSizes::instXx_Tlc },
       { ChannelIds::instXx_Tldd, ChannelSizes::instXx_Tldd },
-      { ChannelIds::instww_Tlj0, ChannelSizes::instww_Tlj0 },
       { ChannelIds::instXx_Tlj0, ChannelSizes::instXx_Tlj0 },
       { ChannelIds::instCc_Tlj0, ChannelSizes::instCc_Tlj0 },
+      { ChannelIds::instww_Tlj0, ChannelSizes::instww_Tlj0 },
     };
 
   }

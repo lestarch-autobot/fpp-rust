@@ -22,22 +22,31 @@ Each number is the best wall-clock time of the runs. The script skips build
 directories, virtual environments and cookiecutter templates (which are not
 FPP), and checks that both tools accept every file.
 
-Measured on nasa/fprime `devel` at `83221ba82a`: 342 model files, 0.53 MB.
-Linux x86-64, 8 cores (Intel Xeon), best of 5 runs. The reference is the native
-image of the pinned commit `55fe3cc` (`fpp v4.0.0a2-9-g55fe3cc69`), built with
-the command line of the release script of nasa/fpp; the script prints which
+Measured on nasa/fprime at `6d76adb952` (the commit of
+`conformance/fprime-commit.txt`): 345 model files, 0.53 MB. Linux x86-64, 8
+cores (Intel Xeon), best of 5 runs. The reference is the native image of the
+pinned commit `3dc48312f` (`fpp v4.0.0a2-17-g3dc48312f`), built with the
+command line of the release script of nasa/fpp; the script prints which
 build it measured against:
 
 | Workload | Reference native (ms) | fpp-rust (ms) | Speed-up |
 | --- | ---: | ---: | ---: |
-| per file: one process per model file, as a build runs the tool | 1887.4 | 450.0 | 4.2x |
-| all files: one process for all model files | 469.0 | 38.8 | 12.1x |
-| x20: one process, every model file twenty times | 12434.7 | 922.4 | 13.5x |
+| per file: one process per model file, as a build runs the tool | 1723.9 | 730.7 | 2.4x |
+| all files: one process for all model files | 457.4 | 42.4 | 10.8x |
+| x20: one process, every model file twenty times | 11728.0 | 968.8 | 12.1x |
 
-The first row is dominated by process start-up (about 1 ms per process for
+The first row is dominated by process start-up (about 2 ms per process for
 fpp-rust, about 5 ms for the native image); the last row is the lexer and
-parser alone: about 14 MB/s for fpp-rust against about 1 MB/s for the
-reference.
+parser alone: about 11 MB/s for fpp-rust against about 1 MB/s for the
+reference. On the models of the reference tests of fpp-to-cpp (185 files,
+0.09 MB, best of 7 runs, the workload of the floors of CI) the same build
+measured 1.8x per file, 8.5x for all files and 7.3x for x20.
+
+At the pin `55fe3cc`, on nasa/fprime `83221ba82a` (342 files), the rows
+were 4.2x, 12.1x and 13.5x (450.0 ms, 38.8 ms and 922.4 ms for fpp-rust).
+The first row was measured before every tool asked `locale charmap` for the
+character set at start-up (#126), which is what it lost; the pin did not
+change the speed of either tool beyond the noise of the other two rows.
 
 Giving the nodes the identifiers of the reference (unit S; needed for the
 order of its hash collections) costs about 4% of the last row: 733 ms before

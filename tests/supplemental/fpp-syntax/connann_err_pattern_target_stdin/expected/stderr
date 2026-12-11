@@ -1,0 +1,5 @@
+fpp-syntax
+stdin:26.5
+    @ pre of a target
+    ^
+error: } expected

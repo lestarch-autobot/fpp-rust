@@ -46,9 +46,9 @@ pub struct PortInstanceIdentifier {
     pub port_name: Ident,
 }
 
-/// Connection
+/// Connection, with the annotations it has in a direct connection graph
 #[ast]
-#[derive(Debug, Clone, Replicate, VisitorWalkable, serde::Serialize)]
+#[derive(AstAnnotated, Clone, Replicate, VisitorWalkable, serde::Serialize)]
 pub struct Connection {
     #[visitable(ignore)]
     pub is_unmatched: bool,

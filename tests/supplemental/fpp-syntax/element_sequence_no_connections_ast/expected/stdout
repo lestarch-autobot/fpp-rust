@@ -1,0 +1,32 @@
+def constant
+  ident a
+  expr array
+def constant
+  ident b
+  expr struct
+expand
+  qual ident T
+def state machine
+  ident S
+  spec initial
+    target qual ident A
+  def state
+    ident A
+def topology
+  ident T
+  spec connection graph pattern
+    kind command
+    source qual ident a
+  spec tlm packet set
+    ident P
+    members
+      spec tlm packet
+        ident A
+        group literal int 0
+    omitted
+def component
+  kind passive
+  ident C
+  spec tlm channel
+    ident T
+    type name U32

@@ -1,0 +1,5 @@
+ --> [ local path prefix ]/direct-graph-lone-separator.fpp:5:19
+  |
+5 |   connections C { , }
+  |                   ^ } expected
+

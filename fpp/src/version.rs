@@ -2,11 +2,11 @@
 
 /// The version of the reference FPP tools that this implementation tracks:
 /// `git describe --tags --always` at the pinned nasa/fpp commit.
-const REFERENCE_VERSION: &str = "v4.0.0a2-9-g55fe3cc69";
+const REFERENCE_VERSION: &str = "v4.0.0a2-17-g3dc48312f";
 
 /// The pinned nasa/fpp commit: the one whose tools these reproduce
 /// (`FPP_REFERENCE_COMMIT` of `scripts/reference.sh`).
-pub const REFERENCE_COMMIT: &str = "55fe3cc69a6ca10865f87deb9efa7cd0afc9c177";
+pub const REFERENCE_COMMIT: &str = "3dc48312f81b4b284530cb575aa8292b6d4b6fc8";
 
 /// The version string printed in usage text and by `fpp --version`.
 ///

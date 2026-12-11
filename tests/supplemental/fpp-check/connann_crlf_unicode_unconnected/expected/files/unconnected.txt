@@ -1,0 +1,6 @@
+Topology T:
+  b1.pIn
+  b1.pOut
+  b2.pIn
+  b2.pOut
+

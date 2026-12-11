@@ -1,0 +1,5 @@
+fpp-locate-uses
+[ local path prefix ]/m.fpp:26.5
+    @ pre
+    ^
+error: } expected

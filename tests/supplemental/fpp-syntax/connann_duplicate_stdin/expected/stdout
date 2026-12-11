@@ -1,0 +1,85 @@
+def port
+  ident P
+def component
+  kind passive
+  ident A
+  spec port instance general
+    kind output
+    ident pOut
+    array size literal int 4
+    port type qual ident P
+  spec port instance general
+    kind sync input
+    ident pIn
+    array size literal int 4
+    port type qual ident P
+  spec port matching
+    ident pOut
+    ident pIn
+def component
+  kind passive
+  ident B
+  spec port instance general
+    kind output
+    ident pOut
+    array size literal int 4
+    port type qual ident P
+  spec port instance general
+    kind sync input
+    ident pIn
+    array size literal int 4
+    port type qual ident P
+def component instance
+  ident a1
+  component qual ident A
+  base id literal int 0x100
+def component instance
+  ident a2
+  component qual ident A
+  base id literal int 0x200
+def component instance
+  ident b1
+  component qual ident B
+  base id literal int 0x300
+def component instance
+  ident b2
+  component qual ident B
+  base id literal int 0x400
+def topology
+  ident T
+  spec interface instance
+    qual ident a1
+  spec interface instance
+    qual ident a2
+  spec interface instance
+    qual ident b1
+  spec interface instance
+    qual ident b2
+  spec connection graph direct
+    ident C
+    @ first
+    connection
+      from port qual ident b1.pOut
+      index literal int 0
+      to port qual ident b2.pIn
+      index literal int 0
+    @< first post
+    @ second
+    connection
+      from port qual ident b1.pOut
+      index literal int 1
+      to port qual ident b2.pIn
+      index literal int 0
+    @< second post
+    @ third
+    connection
+      from port qual ident b1.pOut
+      index literal int 2
+      to port qual ident b2.pIn
+      index literal int 0
+  spec connection graph direct
+    ident C
+    @ same graph again
+    connection
+      from port qual ident b2.pOut
+      to port qual ident b1.pIn

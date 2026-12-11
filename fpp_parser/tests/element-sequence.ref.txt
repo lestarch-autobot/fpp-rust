@@ -144,48 +144,34 @@ TransUnit(
                 },
             },
             members: [
-                SpecDirectConnectionGraph {
-                    name: Name {
-                        data: "C",
-                        node_id: Span {
-                            start: [ local path prefix ]/element-sequence.fpp:11:15,
-                            end: [ local path prefix ]/element-sequence.fpp:11:16,
-                        },
-                    },
-                    connections: [],
-                    node_id: Span {
-                        start: [ local path prefix ]/element-sequence.fpp:11:3,
-                        end: [ local path prefix ]/element-sequence.fpp:11:22,
-                    },
-                },
                 SpecPatternConnectionGraph {
                     kind: Command,
                     source: Unqualified {
                         name: Ident {
                             data: "a",
                             node_id: Span {
-                                start: [ local path prefix ]/element-sequence.fpp:12:32,
-                                end: [ local path prefix ]/element-sequence.fpp:12:33,
+                                start: [ local path prefix ]/element-sequence.fpp:11:32,
+                                end: [ local path prefix ]/element-sequence.fpp:11:33,
                             },
                         },
                         is_absolute: false,
                         node_id: Span {
-                            start: [ local path prefix ]/element-sequence.fpp:12:32,
-                            end: [ local path prefix ]/element-sequence.fpp:12:33,
+                            start: [ local path prefix ]/element-sequence.fpp:11:32,
+                            end: [ local path prefix ]/element-sequence.fpp:11:33,
                         },
                     },
                     targets: [],
                     node_id: Span {
-                        start: [ local path prefix ]/element-sequence.fpp:12:3,
-                        end: [ local path prefix ]/element-sequence.fpp:12:39,
+                        start: [ local path prefix ]/element-sequence.fpp:11:3,
+                        end: [ local path prefix ]/element-sequence.fpp:11:39,
                     },
                 },
                 SpecTlmPacketSet {
                     name: Name {
                         data: "P",
                         node_id: Span {
-                            start: [ local path prefix ]/element-sequence.fpp:13:21,
-                            end: [ local path prefix ]/element-sequence.fpp:13:22,
+                            start: [ local path prefix ]/element-sequence.fpp:12:21,
+                            end: [ local path prefix ]/element-sequence.fpp:12:22,
                         },
                     },
                     members: [
@@ -193,8 +179,8 @@ TransUnit(
                             name: Name {
                                 data: "A",
                                 node_id: Span {
-                                    start: [ local path prefix ]/element-sequence.fpp:14:12,
-                                    end: [ local path prefix ]/element-sequence.fpp:14:13,
+                                    start: [ local path prefix ]/element-sequence.fpp:13:12,
+                                    end: [ local path prefix ]/element-sequence.fpp:13:13,
                                 },
                             },
                             id: None,
@@ -203,28 +189,28 @@ TransUnit(
                                     "0",
                                 ),
                                 node_id: Span {
-                                    start: [ local path prefix ]/element-sequence.fpp:14:20,
-                                    end: [ local path prefix ]/element-sequence.fpp:14:21,
+                                    start: [ local path prefix ]/element-sequence.fpp:13:20,
+                                    end: [ local path prefix ]/element-sequence.fpp:13:21,
                                 },
                             },
                             members: [],
                             node_id: Span {
-                                start: [ local path prefix ]/element-sequence.fpp:14:5,
-                                end: [ local path prefix ]/element-sequence.fpp:14:27,
+                                start: [ local path prefix ]/element-sequence.fpp:13:5,
+                                end: [ local path prefix ]/element-sequence.fpp:13:27,
                             },
                         },
                     ],
                     omitted: [],
                     node_id: Span {
-                        start: [ local path prefix ]/element-sequence.fpp:13:3,
-                        end: [ local path prefix ]/element-sequence.fpp:15:15,
+                        start: [ local path prefix ]/element-sequence.fpp:12:3,
+                        end: [ local path prefix ]/element-sequence.fpp:14:15,
                     },
                 },
             ],
             implements: [],
             node_id: Span {
                 start: [ local path prefix ]/element-sequence.fpp:10:1,
-                end: [ local path prefix ]/element-sequence.fpp:16:2,
+                end: [ local path prefix ]/element-sequence.fpp:15:2,
             },
         },
         DefComponent {
@@ -232,8 +218,8 @@ TransUnit(
             name: Name {
                 data: "C",
                 node_id: Span {
-                    start: [ local path prefix ]/element-sequence.fpp:17:19,
-                    end: [ local path prefix ]/element-sequence.fpp:17:20,
+                    start: [ local path prefix ]/element-sequence.fpp:16:19,
+                    end: [ local path prefix ]/element-sequence.fpp:16:20,
                 },
             },
             members: [
@@ -241,8 +227,8 @@ TransUnit(
                     name: Name {
                         data: "T",
                         node_id: Span {
-                            start: [ local path prefix ]/element-sequence.fpp:18:13,
-                            end: [ local path prefix ]/element-sequence.fpp:18:14,
+                            start: [ local path prefix ]/element-sequence.fpp:17:13,
+                            end: [ local path prefix ]/element-sequence.fpp:17:14,
                         },
                     },
                     type_name: TypeName {
@@ -250,8 +236,8 @@ TransUnit(
                             U32,
                         ),
                         node_id: Span {
-                            start: [ local path prefix ]/element-sequence.fpp:18:16,
-                            end: [ local path prefix ]/element-sequence.fpp:18:19,
+                            start: [ local path prefix ]/element-sequence.fpp:17:16,
+                            end: [ local path prefix ]/element-sequence.fpp:17:19,
                         },
                     },
                     id: None,
@@ -260,14 +246,14 @@ TransUnit(
                     low: [],
                     high: [],
                     node_id: Span {
-                        start: [ local path prefix ]/element-sequence.fpp:18:3,
-                        end: [ local path prefix ]/element-sequence.fpp:18:29,
+                        start: [ local path prefix ]/element-sequence.fpp:17:3,
+                        end: [ local path prefix ]/element-sequence.fpp:17:29,
                     },
                 },
             ],
             node_id: Span {
-                start: [ local path prefix ]/element-sequence.fpp:17:1,
-                end: [ local path prefix ]/element-sequence.fpp:19:2,
+                start: [ local path prefix ]/element-sequence.fpp:16:1,
+                end: [ local path prefix ]/element-sequence.fpp:18:2,
             },
         },
     ],

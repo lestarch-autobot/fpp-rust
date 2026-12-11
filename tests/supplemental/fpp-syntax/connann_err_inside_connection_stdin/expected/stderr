@@ -1,0 +1,5 @@
+fpp-syntax
+stdin:25.13
+    a1.pOut @ inside
+            ^
+error: -> expected

@@ -1,4 +1,4 @@
-fpp-locate-defs v4.0.0a2-9-g55fe3cc69
+fpp-locate-defs v4.0.0a2-17-g3dc48312f
 Usage: fpp-locate-defs [options] [file ...]
 
   -d, --directory <dir>  base directory

@@ -1,0 +1,6 @@
+fpp-locate-uses
+[ local path prefix ]/m.fpp:26.16
+    a1.pOut -> a3.pIn @< no such instance
+               ^
+error: symbol a3 is not defined
+note: looking for a component instance or topology here

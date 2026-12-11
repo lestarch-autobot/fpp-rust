@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="T">
+  <!-- Instances -->
+  <instance namespace="M" name="a" type="A" base_id="256" base_id_window="20"/>
+  <instance namespace="M" name="b" type="B" base_id="512" base_id_window="20"/>
+  <!-- A comment before the first connection -->
+  <connection name="C1">
+    <!-- A comment inside the connection -->
+    <source component="a" port="pOut" type="P" num="0"/>
+    <target component="b" port="pIn" type="P" num="0"/>
+  </connection> <!-- A comment after the first connection -->
+  <!-- @ Not an annotation -->
+  <connection name="C2">
+    <source component="b" port="pOut" type="P" num="1"/>
+    <target component="a" port="pIn" type="P" num="2"/>
+  </connection>
+  <!-- @< A comment after the last connection -->
+</assembly>

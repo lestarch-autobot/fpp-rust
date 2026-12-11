@@ -1,9 +1,9 @@
 Exception in thread "main" java.util.NoSuchElementException: key not found: o
 	at scala.collection.immutable.Map$Map1.apply(Map.scala:290)
-	at fpp.compiler.analysis.Connection$Endpoint.underlyingEndpointHelper$1(Connection.scala:223)
-	at fpp.compiler.analysis.Connection$Endpoint.getUnderlyingEndpoint(Connection.scala:240)
-	at fpp.compiler.analysis.Connection$Endpoint.underlyingEndpointHelper$1(Connection.scala:228)
-	at fpp.compiler.analysis.Connection$Endpoint.getUnderlyingEndpoint(Connection.scala:240)
+	at fpp.compiler.analysis.Connection$Endpoint.underlyingEndpointHelper$1(Connection.scala:231)
+	at fpp.compiler.analysis.Connection$Endpoint.getUnderlyingEndpoint(Connection.scala:248)
+	at fpp.compiler.analysis.Connection$Endpoint.underlyingEndpointHelper$1(Connection.scala:236)
+	at fpp.compiler.analysis.Connection$Endpoint.getUnderlyingEndpoint(Connection.scala:248)
 	at fpp.compiler.analysis.ResolvePartiallyNumbered$.visitConnection$1(ResolvePartiallyNumbered.scala:129)
 	at fpp.compiler.analysis.ResolvePartiallyNumbered$.visitConnectionGraph$1$$anonfun$1(ResolvePartiallyNumbered.scala:135)
 	at scala.collection.immutable.List.foldLeft(List.scala:83)

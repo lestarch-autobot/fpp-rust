@@ -215,14 +215,17 @@ impl<'a> Parser<'a> {
     /// `directGraph | patternGraph | failure("connection graph expected")`
     pub(super) fn spec_connection_graph(&mut self) -> ParseResult<TopologyMember> {
         self.scope(|p| {
-            /// `(connections ~> ident) ~! (lbrace ~>! elementSequence(connection, comma) <~! rbrace)`
+            /// ```text
+            /// (connections ~> ident) ~!
+            ///   (lbrace ~>! annotatedElementSequence(connection, comma, { case x => x }) <~! rbrace)
+            /// ```
             fn direct_graph(p: &mut P) -> ParseResult<SpecDirectConnectionGraph> {
                 let start = p.pos;
                 p.keyword(Connections)?;
                 let name = p.name()?;
                 let connections = p
                     .list(CONNECTION_MEMBER_LIST, LeftCurly, RightCurly, |p| {
-                        p.element_sequence(P::connection, Comma)
+                        p.annotated_element_sequence(P::connection, Comma)
                     })
                     .commit(p)?;
                 Ok(SpecDirectConnectionGraph {

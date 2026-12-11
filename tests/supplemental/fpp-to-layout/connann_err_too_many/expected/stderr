@@ -1,0 +1,9 @@
+fpp-to-layout
+[ local path prefix ]/m.fpp:10.3
+  output port pOut: [4] P
+  ^
+error: too many ports connected here (found 5, max is 4)
+for this component instance:
+[ local path prefix ]/m.fpp:16.1
+instance b1: B base id 0x300
+^

@@ -1,0 +1,16 @@
+instance a: M.A base id 256
+
+instance b: M.B base id 512
+
+topology T {
+
+  instance a
+
+  instance b
+
+  connections XML {
+    a.pOut[0] -> b.pIn[0]
+    b.pOut[1] -> a.pIn[2]
+  }
+
+}

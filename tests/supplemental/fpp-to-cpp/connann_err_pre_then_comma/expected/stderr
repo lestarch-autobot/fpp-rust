@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:27.5
+    , a2.pOut -> a1.pIn
+    ^
+error: identifier expected

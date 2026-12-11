@@ -1,9 +1,9 @@
-Topology T1:
-  i5.pOut
-
 Topology T0:
   i2.pOut
   i3.pIn
   i5.pIn
+  i5.pOut
+
+Topology T1:
   i5.pOut
 

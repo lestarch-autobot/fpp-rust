@@ -3,7 +3,7 @@
 The numbers are the pass matrix that `python3 scripts/conformance.py` prints
 (and writes to `target/conformance/summary.txt`; the Conformance jobs of CI
 show it in their summary): tests passed per tool for the reference suites of
-nasa/fpp `55fe3cc` (run as written against `target/release`) and for the
+nasa/fpp `3dc4831` (run as written against `target/release`) and for the
 supplemental tests. The matrix is derived from the run and from the checked-in
 ratchet (`conformance/known-failures.txt`: every other test must pass, enforced by CI),
 so it is not checked in. "real" counts the passes that need a working tool;
@@ -454,6 +454,45 @@ and `fpp-to-layout`" under "State per tool". Open:
   built with a JDK other than 25.0.5.1 (one message line differs for
   dictionaries over 2 GB with 25.0.4 and older).
 
+### Reference pin at nasa/fpp `3dc4831` (unit P)
+
+The pin moved from `55fe3cc` to `3dc48312f81b4b284530cb575aa8292b6d4b6fc8`
+(`v4.0.0a2-17-g3dc48312f`, pull request #1190 of nasa/fpp: annotations on
+the connections of a direct connection graph).
+
+- **What changed in the tools:** the connections of a direct graph are an
+  annotated element sequence (`fpp_parser`), `Connection` is an annotated
+  node (`fpp_ast`), its annotations are part of the Scala hash and string
+  of the graph, and `fpp-syntax -a` and `fpp-to-fpp` write them. The LSP
+  parser and the formatter already accepted and kept them.
+- **Not ported, on purpose:** the field `astOpt` of the semantic
+  `Connection` of the reference. Nothing in the reference reads it; it
+  takes part only in the equality and hash of a connection, whose endpoints
+  hold source locations and so already tell two connections of the source
+  apart (the order of `unmatchedConnectionSet` was not deterministic before
+  and is not now; see "Identity hashes" in docs/SCALA-COLLECTIONS.md).
+  `fpp-from-xml` builds connections without annotations, as before.
+- **Expected output that changed** when every `expected/` was regenerated
+  from the new jar (178 tests): 125 print the version; 40 are JVM stack
+  traces whose frames have other line numbers; 13 differ in substance:
+  `fpp-syntax/element_sequence` (`connections C { , }` is now rejected with
+  `} expected`: a separator needs a connection before it), and
+  `fpp-check/rev3s_g_1_34`, `fpp-check/rev4s_small_only_t2`,
+  `fpp-to-cpp/rev3s_g_1_34`, `rev3s_g_1_5`, `rev3s_g_2_9`, `rev3s_g_3_9`,
+  `rev3s_gs_4_9_1`, `_2`, `rev3s_gs_5_5_1`, `_2`, `rev3s_gs_6_12_1`, `_2`
+  (the Scala hash of a topology now covers the annotations of its
+  connections, so hashed collections of topologies iterate in another
+  order). The Rust tools pass all of them.
+- **Speed at the new pin:** the table of docs/PERFORMANCE.md (lexing and
+  parsing against the native image) is measured again against the native
+  image of `3dc48312f`, Linux x86-64. Not measured again, and each quoted
+  with the pin `55fe3cc` where it stands: the builds of docs/BENCHMARKS.md,
+  the oversized dictionaries, and the memory of `fpp-from-xml` against the
+  native image. The floors of `conformance/speed-floors.txt` are medians
+  of CI runs against the native image of `55fe3cc`; the Conformance jobs
+  build the native image of the pin of the tree, so they hold against
+  `3dc48312f` on the three platforms.
+
 ### F Prime integration (unit E)
 
 - **No F Prime build on macOS x86-64**: the wheel is built, installed and
@@ -493,7 +532,7 @@ and `fpp-to-layout`" under "State per tool". Open:
   external review): no macOS or aarch64 numbers.
 - **F Prime `devel` needs `scripts/fprime/patches` for a build inside its
   repository** (`-Wshadow -Werror`), as with the reference tools at
-  `55fe3cc`; see the deviation below.
+  `3dc4831`; see the deviation below.
 - **Not run in CI:** FppTest with direct port calls (by hand), the
   cross-compilation and embedded-platform jobs of F Prime, its RHEL 8
   build, the fprime-community reference projects, `fprime-bootstrap`.
@@ -517,15 +556,15 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   pin of F Prime and its tools version check without options.
 - **Deviation: the pinned reference is newer than the FPP that F Prime
   pins.** F Prime `devel` pins `fprime-fpp` 4.0.0a2; this repository tracks
-  nasa/fpp nine commits later, where `46fd4cdc4` names the enumerations
+  nasa/fpp 17 commits later, where `46fd4cdc4` names the enumerations
   `Opcode`, `EventId`, `ChannelId` and `ParamId` of component base classes.
   Against the v4.0.0a2 tools the generated files therefore differ in those
   lines of `*ComponentAc.hpp` and in nothing else, and `Svc/CmdDispatcher` of an unmodified F Prime `devel` does
-  not compile with either the reference tools at `55fe3cc` or fpp-rust (an
+  not compile with either the reference tools at `3dc4831` or fpp-rust (an
   event parameter `Opcode` shadows the enumeration). The builds above apply
   `scripts/fprime/patches/cmd-dispatcher-opcode.patch` (a rename in the
-  model). The wheel reports `v4.0.0a2` although it implements `55fe3cc`.
-  The nine commits from tag `v4.0.0a2` to `55fe3cc` are listed in
+  model). The wheel reports `v4.0.0a2` although it implements `3dc4831`.
+  The 17 commits from tag `v4.0.0a2` to `3dc4831` are listed in
   docs/FPRIME.md; only `46fd4cdc4` changes generated output.
   `scripts/fprime/compare-release.py` checks, file by file, that the
   differences from the release are that one change and nothing else
@@ -536,17 +575,17 @@ Details, commands and tables: [docs/FPRIME.md](docs/FPRIME.md); timings:
   generated code for a component whose command, event, telemetry and
   parameter names are those enumeration names (the F Prime case).
   So the wheel is a drop-in replacement for the nasa/fpp native build of
-  `55fe3cc`, not for the 4.0.0a2 release whose number it carries: a stock
+  `3dc4831`, not for the 4.0.0a2 release whose number it carries: a stock
   F Prime `devel` needs the patch. The patch renames the argument `Opcode`
   of seven events of `Svc/CmdDispatcher` to `opCode`, which is visible in
   the dictionary (the argument names that a ground system shows).
 - **Deviation: `--help` of the wheel names the release, not the commit.**
   The version is the first line of `--help` (the tools have no `--version`
   option). A plain `cargo build` prints the version of the reference,
-  `v4.0.0a2-9-g55fe3cc69`, as a native build of nasa/fpp `55fe3cc` does. The
+  `v4.0.0a2-17-g3dc48312f`, as a native build of nasa/fpp `3dc4831` does. The
   wheel is built with `FPP_VERSION=v4.0.0a2`, because F Prime accepts no
   other: so the wheel's output differs from that of a native build of
-  `55fe3cc` in this one line (65 of 216 command lines of the fourth external
+  `3dc4831` in this one line (65 of 216 command lines of the fourth external
   review, for no other reason) and is identical to that of the nasa/fpp
   4.0.0a2 package. Not byte-identical to the pinned reference, on purpose.
 - **Known difference from the nasa/fpp (Scala) wheel: the version of the
@@ -2229,5 +2268,5 @@ the reference, the others are several megabytes.
 - `fpp::scopt` reproduces the scopt behavior that the differential CLI check
   exercises (help, version, unknown and repeated options, missing values,
   option groups, `--`). Combinations beyond that are unverified.
-- The version string is the reference version (`v4.0.0a2-9-g55fe3cc69`) unless
+- The version string is the reference version (`v4.0.0a2-17-g3dc48312f`) unless
   `FPP_VERSION` is set at build time; unit E decides the release value.

@@ -1,0 +1,64 @@
+def module
+  ident Fw
+  def port
+    ident Time
+def port
+  ident P
+def component
+  kind passive
+  ident C
+  spec port instance special
+    kind time get
+    ident timeGetOut
+  spec port instance general
+    kind output
+    ident pOut
+    port type qual ident P
+  spec port instance general
+    kind sync input
+    ident pIn
+    port type qual ident P
+def component
+  kind passive
+  ident S
+  spec port instance general
+    kind sync input
+    ident timeGetIn
+    array size literal int 2
+    port type qual ident Fw.Time
+def component instance
+  ident c1
+  component qual ident C
+  base id literal int 0x100
+def component instance
+  ident c2
+  component qual ident C
+  base id literal int 0x200
+def component instance
+  ident s
+  component qual ident S
+  base id literal int 0x300
+def topology
+  ident T
+  spec interface instance
+    qual ident c1
+  spec interface instance
+    qual ident c2
+  spec interface instance
+    qual ident s
+  @ Pre of the pattern with targets
+  spec connection graph pattern
+    kind time
+    source qual ident s
+    target qual ident c1
+    target qual ident c2
+  @< Post of the pattern with targets
+  @ Pre of the graph
+  spec connection graph direct
+    ident G
+    @ Pre of the connection
+    connection
+      from port qual ident c1.pOut
+      to port qual ident c2.pIn
+    @< Post of the connection
+  @< Post of the graph

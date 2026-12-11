@@ -1,0 +1,5 @@
+fpp-locate-defs
+[ local path prefix ]/m.fpp:25.5
+    @< a post annotation with no connection
+    ^
+error: } expected

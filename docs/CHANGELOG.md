@@ -4,6 +4,12 @@ What changed, by unit, newest first. [STATUS.md](../STATUS.md) describes the
 present state and lists the open items; history goes here, so that an open
 item is not buried in it.
 
+## Reference pin (unit P)
+
+| Pull request | What it did |
+| --- | --- |
+| pin at `3dc4831` | The reference moved from nasa/fpp `55fe3cc` to `3dc48312f` (annotations on the connections of a direct graph, nasa/fpp #1190): parser, syntax tree, Scala hashes and the FPP writers follow; jar release `reference-3dc4831`; every supplemental `expected/` regenerated; 489 supplemental tests `connann_*` for the new syntax; CI runs `compiler/test` of nasa/fpp unmodified (`scripts/upstream-tests.sh`), compares the examples of the user's guide and the specification with the reference (`scripts/differential-docs.py`), and a scheduled workflow fails when `main` of nasa/fpp is ahead of the pin. |
+
 ## `fpp-to-dict` and `fpp-to-layout` (unit D)
 
 | Pull request | What it did |
