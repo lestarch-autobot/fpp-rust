@@ -391,7 +391,17 @@ def frame_rule_cases():
     line = b'Exception in thread "main" java.lang.Error: no\n'
     report = b"fpp-from-xml\nfile: %s/a.xml\nerror: java.lang.Error: no\n" % supplemental.PATH_PREFIX.encode()
     xml, check = "fpp-from-xml", "fpp-check"
+    # A message of several lines (an internal error that quotes a location)
+    long_line = b'Exception in thread "main" internal error: no: a.fpp:1.1\nmodule T {}\n^)\n'
+    long_trace = long_line + b"\tat a.b(C.java:1)\n"
     return [
+        ("a message of several lines without the frames", check, long_trace, long_line, True),
+        ("a message of several lines, the first only", check, long_trace,
+         long_line.split(b"\n")[0] + b"\n", False),
+        ("a message of several lines, a line changed", check, long_trace,
+         long_line.replace(b"module T", b"module U"), False),
+        ("a reference with a line after the frames of a long message", check,
+         long_trace + b"^)\n", long_line, False),
         ("the exception without the frames, of fpp-from-xml", xml, trace, line, True),
         ("the exception without the frames, of another tool", check, trace, line, True),
         ("the frames themselves", check, trace, trace, False),
