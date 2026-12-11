@@ -96,8 +96,8 @@ do
   fi
 done
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential.XXXXXX")
-work=$(cd "$work" && pwd -P)
+work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
+work=$(cd "$work" && pwd -P) || exit 2
 cat > "$work/stdin"
 
 # Redirect the paths below the current directory to the copy.

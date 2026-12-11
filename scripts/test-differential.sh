@@ -7,7 +7,7 @@
 # usage: scripts/test-differential.sh   (needs both tool sets; see AGENTS.md)
 # ----------------------------------------------------------------------
 root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-test.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-test.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 trap 'rm -rf "$work"' EXIT
 failures=0
 

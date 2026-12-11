@@ -40,7 +40,7 @@ rust_bin=${FPP_RUST_BIN:-$root/target/release}
 # differences are printed). With the option -f the frames of the JVM stack
 # trace of the reference are left out, as differential.sh -f does.
 compare_in_root() {
-  base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-root.XXXXXX")
+  base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-root.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
   for side in reference rust
   do
     if test $side = reference; then bin=$reference_bin; else bin=$rust_bin; fi
@@ -74,7 +74,7 @@ do
   for dir in "$tests/$tool"/*/
   do
     name=$tool/$(basename "$dir")
-    work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-supplemental.XXXXXX")
+    work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-supplemental.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
     cp -R "$dir." "$work"
     rm -rf "$work/expected" "$work/args" "$work/stdin" "$work/java-options"
     args=$(cat "$dir/args" 2> /dev/null)

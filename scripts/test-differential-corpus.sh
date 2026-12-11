@@ -6,7 +6,7 @@
 # usage: scripts/test-differential-corpus.sh
 # ----------------------------------------------------------------------
 root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-corpus-test.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-corpus-test.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 trap 'rm -rf "$work"' EXIT
 failures=0
 mkdir "$work/reference" "$work/rust" "$work/models" "$work/empty"

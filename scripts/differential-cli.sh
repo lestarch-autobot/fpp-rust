@@ -12,7 +12,7 @@
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/scripts/reference.sh"
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-cli.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-cli.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 cd "$work" || exit 2
 failures=0
 

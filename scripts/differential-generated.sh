@@ -55,7 +55,7 @@ min_valid() {
     *) echo "error: no floor for the valid models of $1.py" >&2; echo 101 ;;
   esac
 }
-counts=$(mktemp "${TMPDIR:-/tmp}/fpp-differential-generated-counts.XXXXXX")
+counts=$(mktemp "${TMPDIR:-/tmp}/fpp-differential-generated-counts.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 
 identical=0
 different=0
@@ -66,7 +66,7 @@ compare() {
   options=$2
   generator=$4
   shift 4
-  work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-generated.XXXXXX")
+  work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-generated.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
   cp "$generators/prelude.fpp" "$work"
   python3 "$generators/$generator.py" "$@" > "$work/model.fpp" || exit 2
   if (cd "$work" && "$reference_bin/fpp-check" prelude.fpp model.fpp > /dev/null 2>&1)

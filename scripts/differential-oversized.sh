@@ -35,7 +35,7 @@ native=${1:-}
 # The reference is the pinned release of the JDK only (the native image has
 # its own, see scripts/build-reference-native.sh)
 test -n "$native" || "$root/scripts/check-reference-jdk.sh" || exit 1
-base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-oversized.XXXXXX")
+base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-oversized.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 trap 'rm -rf "$base"' EXIT
 failed=0
 count=0

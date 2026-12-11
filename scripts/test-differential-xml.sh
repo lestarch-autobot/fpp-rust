@@ -12,7 +12,7 @@
 # ----------------------------------------------------------------------
 root=$(cd "$(dirname "$0")/.." && pwd)
 real=${FPP_RUST_BIN:-$root/target/release}
-work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-xml-test.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-xml-test.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 trap 'rm -rf "$work"' EXIT
 failures=0
 
