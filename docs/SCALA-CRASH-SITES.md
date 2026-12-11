@@ -46,7 +46,7 @@ the lexer.
 
 | Class | Sites | |
 | --- | ---: | --- |
-| `reached` | 21 | an input reaches the site |
+| `reached` | 22 | an input reaches the site |
 | `valuemap` | 39 | `valueMap(id)` of an expression |
 | `typemap` | 65 | `typeMap(id)` of an expression or type name |
 | `usedef` | 33 | `useDefMap(id)` of a use, and resolving uses again |
@@ -54,7 +54,7 @@ the lexer.
 | `current` | 31 | the definition being visited (`a.component.get` and the like) |
 | `defmap` | 18 | the maps of checked definitions |
 | `direction` | 4 | `getDirection.get` of an endpoint |
-| `kind` | 30 | patterns on the kind of a type, value or symbol |
+| `kind` | 29 | patterns on the kind of a type, value or symbol |
 | `shape` | 14 | shapes that the parser guarantees |
 | `checked` | 17 | partial operations behind a check in the same function |
 | `literal` | 9 | arithmetic and number parsing |
@@ -87,6 +87,7 @@ this class has no such test.
 | `Analyzers/UseAnalyzer.scala:22` | 2 | `fpp-check/advb2_ns12`, `fpp-check/crashline_43` |
 | `CheckSemantics/CheckExprTypes.scala:272` | 2 | `fpp-check/advb2_ns7`, `fpp-check/advb3_n_qual_const_as_mod2` |
 | `CheckSemantics/CheckUses.scala:29` | 12 | `fpp-check/advb3_n_qual_enum3`, `fpp-check/crashline_47` |
+| `CheckSemantics/EnterTemplateExpansionSymbols.scala:43` | 30 | `fpp-check/r7_expand_m_inner`, `fpp-locate-uses/r7_expand_p_tmpl_in_mod` |
 | `CheckSemantics/EvalConstantExprs.scala:115` | 4 | `fpp-check/r4_probe_30`, `fpp-check/strsize_a_arr` |
 | `CheckSemantics/EvalConstantExprs.scala:138` | 15 | `fpp-check/r4_f1_subscript_int`, `fpp-to-layout/r4_f1_subscript_struct` |
 | `CheckSemantics/EvalConstantExprs.scala:146` | 7 | `fpp-check/advb_num_idx3`, `fpp-to-cpp/c1r_x_subscript_float` |
@@ -191,9 +192,12 @@ enum definition is an enum type (`CheckTypeUses` enters it), a conversion to
 `Analysis.scala:750`, class `reached`), a converted default has the kind of
 the type it was converted to, and the name groups of a state machine are
 separate maps, so an action is never found where a guard or signal is looked
-up. The template patterns (`CheckUses.scala:194`,
-`EnterTemplateExpansionSymbols.scala:43`) repeat a resolution that
-`CheckTemplateUses` did. Attacks: `r4_guard_t05` to `t16`,
+up. The template pattern of `CheckUses.scala:194` repeats the lookup of
+`EnterTemplateExpansionSymbols.scala:43`, which runs first and throws when
+the name of an expansion with a body resolves to a symbol that is no
+template (class `reached`; until the seventh review this document said that
+`CheckTemplateUses` had resolved it, which holds only for the kind of name
+group, and a module is in the same group). Attacks: `r4_guard_t05` to `t16`,
 `r5b_site_sm_action_as_guard`, `sm_guard_as_action`, `sm_state_as_signal`,
 `sm_signal_as_state`, `r5b_site_tmpl_*`, `r5b_site_enum_*`.
 
@@ -326,6 +330,7 @@ internal error if something was skipped and no error was reported
 | `Analysis.scala:267` | `internal error: negation failed` | `string size -true` | `r4_probe_17` to `19` |
 | `Analysis.scala:455` (`getBigIntValue`), `:750` (`convertValueToType`), `FinalizeTypeDefs.scala:221` | `internal error: cannot convert value <value> to type Integer` | `base id { x = 1 }`, `id [ 1, 2 ]`, `string size true` | `advb2_base_id_struct`, `advb2_base_id_array`, `advb2_id_struct`, `strsize_a_constbool`, `strsize_alias_neg_after`, `r4_l1`; `fpp-to-dict/r3_pan_strsize`; `fpp-to-layout/r3_strsize_alias_bool`, `r3_strsize_alias_string` |
 | `Analysis.scala:750` from `FinalizeTypeDefs.scala:62`, `:127` and `Param.scala` (default values) | `internal error: cannot convert value <value> to type <type>` | a scalar default for a member whose type is an alias of an array type; the sum of two enum constants as an element of an array of that enum | `component_adv2_x01_alias_array_promotion` (also `fpp-to-cpp/`), `r4_alias_promote_array`, `r4_alias_promote_struct`, `r4_probe_47` |
+| `EnterTemplateExpansionSymbols.scala:43` | `internal error: template symbol should already be resolved: InvalidSymbol(<name>,<location of the use>,not a template symbol,<location of the definition>)` | `module T {}` and `expand T { constant a = 0 }`: the name of an expansion with a body resolves to a module (the form without a body is an ordinary error) | `r7_expand_p_mod*`, `r7_expand_p_tmpl_in_mod`, `r7_expand_m_mod`, `m_inner`, `m_qual` (also `fpp-locate-defs`, `fpp-locate-uses`) |
 | `UseAnalyzer.scala:22` | `internal error: expected a constant use` | `constant d = A.B`, `B` a module | `advb2_ns12`, `crashline_43` |
 | `EvalConstantExprs.scala:20` | `internal error: invalid constant use symbol <Scala text of the symbol> (<class>)` | `string size M`, `M` a module, enum or component | `r4_f1_use_module`, `r4_f1_use_enum`, `r4_f1_use_component` (each also for `fpp-locate-uses`, `fpp-to-cpp`, `fpp-to-dict`, `fpp-to-layout`) |
 | `EvalConstantExprs.scala:138`, `FinalizeConstantExprs.scala:48` | `internal error: expected array value` | `string size s[0]`, `s` not an array | `r4_f1_subscript_struct`, `r4_f1_subscript_string`, `r4_f1_subscript_int` (same five tools) |
@@ -380,7 +385,8 @@ inputs are not shipped as tests.
 | `FinalizeTypeDefs.scala:62`, `:67`, `:97`, `:127`, `:132` | a converted default has the kind of its type | guarded for enums and plain arrays and structs (`r4_guard_t11` to `t16`); the conversion itself is the matched row above | |
 | `EvalConstantExprs.scala:75`, `:85`, `:118` | enum constants convert to integers; array expressions have array types | guarded by `CheckExprTypes` (`r4_guard_t05` to `t10`); `:118` is behind the missing node value of the row above in an alias string size | |
 | `CheckUses.scala:95`, `:110`, `:124`, `:279` | the parser gives uses the shape of qualified identifiers | invariant (parser) | |
-| `CheckUses.scala:194`, `:217`, `EnterTemplateExpansionSymbols.scala:42` | template symbols are resolved before expansion | invariant: resolved or reported by `CheckUses` | |
+| `EnterTemplateExpansionSymbols.scala:42` | the name of an expansion with a body resolves to a template | **reached** when it resolves to another symbol of the same name group (a module): `r7_expand_*` | `internal error: template symbol should already be resolved: InvalidSymbol(...)` |
+| `CheckUses.scala:194`, `:217` | the template of an expansion that was entered is a template | invariant: `EnterTemplateExpansionSymbols` threw otherwise | |
 | `Semantics/Name.scala:55`, `ImpliedUse.scala:17`, `:25`, `GenericNestedScope.scala:65` | a name has an identifier; the scope stack is not empty | invariant (names come from the parser or from constants of the sources) | |
 | `Semantics/Format.scala:119` | the format parser returns one of two cases | invariant | |
 | `Semantics/Component.scala:386`, `ComponentCppWriterUtils.scala:526`, `:616`, `ComponentTesterBaseWriter.scala:1517` | a component has no topology port | invariant: only topologies create them | |

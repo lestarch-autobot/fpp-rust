@@ -54,14 +54,6 @@ impl<'ast> Visitor<'ast> for EnterTemplateExpansionSymbols {
             // resolve unexpanded, so there is nothing to enter
             return ControlFlow::Continue(());
         };
-        let Ok(Some(Symbol::Template(tmpl))) = a.get_template_symbol(node.template.id()) else {
-            // CheckTemplateUses reports a template name that does not resolve,
-            // and the analysis goes on past that error. The members of an
-            // expansion written in the source as `expand T { ... }` have no
-            // parameters to bind then, so there is nothing to enter.
-            return ControlFlow::Continue(());
-        };
-
         if a.template_expansion_map.contains_key(&node.node_id) {
             // We already entered this expansion
             // Make sure we recursively enter all the symbols
@@ -72,6 +64,35 @@ impl<'ast> Visitor<'ast> for EnterTemplateExpansionSymbols {
             a.nested_scope.pop();
             return result;
         }
+
+        let tmpl = match a.get_template_symbol(node.template.id()) {
+            Ok(Some(Symbol::Template(tmpl))) => tmpl,
+            // The name resolved to a symbol that is not a template (a module
+            // is in the name group of the templates). The reference throws
+            // here (EnterTemplateExpansionSymbols.scala:40-45).
+            Err(error) => {
+                let exception = match &error {
+                    SemanticError::InvalidSymbol {
+                        name,
+                        loc,
+                        msg,
+                        def_loc,
+                    } => format!(
+                        "template symbol should already be resolved: InvalidSymbol({name},{},{msg},{})",
+                        loc.reference_location(),
+                        def_loc.reference_location()
+                    ),
+                    _ => "template symbol should already be resolved".to_string(),
+                };
+                error.reference_internal_error(exception).emit();
+                return ControlFlow::Break(());
+            }
+            // CheckTemplateUses reports a template name that does not resolve,
+            // and the analysis goes on past that error. The members of an
+            // expansion written in the source as `expand T { ... }` have no
+            // parameters to bind then, so there is nothing to enter.
+            Ok(_) => return ControlFlow::Continue(()),
+        };
 
         if let Err(err) = self.enter_expansion(a, &tmpl, node, members) {
             err.emit();
@@ -154,7 +175,7 @@ impl EnterTemplateExpansionSymbols {
 
         // Duplicate the symbols entries into the outer scope
         let owner = a.nested_scope.inner_scope().clone();
-        let mut dest = a.get_scope(&owner).clone();
+        let mut dest = a.open_scope(&owner).clone();
         let result = Self::merge_scope(a, &mut dest, &template_scope);
         *a.get_scope_mut(&owner) = dest;
         result

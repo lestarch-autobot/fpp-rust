@@ -57,6 +57,7 @@ impl<'ast> CheckExprTypes<'ast> {
         self.super_visit(a, Node::Expr(node))?;
         // An element with no type failed to type check
         if elts.iter().any(|e| !a.type_map.contains_key(&e.node_id)) {
+            a.skip("the type of an array element");
             return ControlFlow::Continue(());
         }
         let empty_list_error = SemanticError::EmptyArray { loc: node.span() };
@@ -89,6 +90,7 @@ impl<'ast> CheckExprTypes<'ast> {
         // Visit e1 and check that it is an array before visiting e2
         e1.visit(a, self)?;
         let Some(t1) = a.type_map.get(&e1.node_id) else {
+            a.skip("the type of an operand");
             return ControlFlow::Continue(());
         };
         let elt_type = match Type::underlying_type(t1).as_anon_array() {
@@ -106,6 +108,7 @@ impl<'ast> CheckExprTypes<'ast> {
 
         e2.visit(a, self)?;
         if !a.type_map.contains_key(&e2.node_id) {
+            a.skip("the type of an operand");
             return ControlFlow::Continue(());
         }
         if Self::emit_error(Self::convert_node_to_numeric(a, e2)).is_some() {
@@ -126,6 +129,7 @@ impl<'ast> CheckExprTypes<'ast> {
         self.super_visit(a, Node::Expr(node))?;
         // An operand with no type failed to type check
         if !a.type_map.contains_key(&e1.node_id) || !a.type_map.contains_key(&e2.node_id) {
+            a.skip("the type of an operand");
             return ControlFlow::Continue(());
         }
         let t = match op {
@@ -252,7 +256,10 @@ impl<'ast> CheckExprTypes<'ast> {
             match a.type_map.get(&member.value.node_id) {
                 Some(t) => struct_members.push((member.name.data.clone(), t.clone())),
                 // A member with no type failed to type check
-                None => return ControlFlow::Continue(()),
+                None => {
+                    a.skip("the type of a struct member");
+                    return ControlFlow::Continue(());
+                }
             }
         }
         a.assign_type(
@@ -306,6 +313,7 @@ impl<'ast> CheckExprTypes<'ast> {
         // The type was not resolved, this is some sort of member selection
         // Look at the left-hand side of the dot expression to determine the type
         let Some(e_type) = a.type_map.get(&e.node_id) else {
+            a.skip("the type of the expression of a member selection");
             return ControlFlow::Continue(());
         };
         let result = match Type::underlying_type(e_type).deref() {

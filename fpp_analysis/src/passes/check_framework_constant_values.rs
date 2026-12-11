@@ -50,6 +50,7 @@ fn value_of(a: &Analysis, s: &Symbol) -> Option<(BigInt, fpp_core::Span)> {
 
 fn require_nonnegative_integer_constant(a: &Analysis, name: &str, s: &Symbol) -> CheckResult {
     let Some((v, loc)) = value_of(a, s) else {
+        a.skip("the value of a framework constant");
         return Ok(());
     };
     if !v.is_negative() {
@@ -69,6 +70,7 @@ fn require_nonnegative_integer_constant(a: &Analysis, name: &str, s: &Symbol) ->
 
 fn require_positive_integer_constant(a: &Analysis, name: &str, s: &Symbol) -> CheckResult {
     let Some((v, loc)) = value_of(a, s) else {
+        a.skip("the value of a framework constant");
         return Ok(());
     };
     if v.is_positive() {
@@ -88,6 +90,7 @@ fn require_positive_integer_constant(a: &Analysis, name: &str, s: &Symbol) -> Ch
 
 fn require_string_size_constant(a: &Analysis, name: &str, s: &Symbol) -> CheckResult {
     let Some((v, loc)) = value_of(a, s) else {
+        a.skip("the value of a framework constant");
         return Ok(());
     };
     if v.to_i128().is_some_and(Type::is_valid_string_size) {

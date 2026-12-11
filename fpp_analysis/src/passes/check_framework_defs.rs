@@ -86,6 +86,7 @@ impl<'ast> Visitor<'ast> for CheckFrameworkDefs {
         node: &'ast DefConstant,
     ) -> ControlFlow<Self::Break> {
         let Some(s) = a.get_symbol(node) else {
+            a.skip("the symbol of a definition");
             return ControlFlow::Continue(());
         };
         let name = a.get_qualified_name(&s);
@@ -202,6 +203,7 @@ fn report(result: SemanticResult) -> bool {
 
 fn analyze_type<N: AstNode>(a: &mut Analysis, node: &N) {
     let Some(s) = a.get_symbol(node) else {
+        a.skip("the symbol of a definition");
         return;
     };
     let name = a.get_qualified_name(&s);

@@ -79,6 +79,7 @@ impl<'ast> Visitor<'ast> for ConstructDictionaryMap {
             return ControlFlow::Continue(());
         }
         let Some(symbol) = a.get_symbol(node) else {
+            a.skip("the symbol of a topology");
             return ControlFlow::Continue(());
         };
         // A topology that failed to resolve has no entry

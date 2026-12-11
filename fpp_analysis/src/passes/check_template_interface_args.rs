@@ -68,7 +68,10 @@ impl CheckTemplateInterfaceArgs {
             // A use that did not resolve, or that names an instance whose
             // definition failed to check, was already reported
             Ok(None) => return Ok(()),
-            Err(_) if resolved_by_topology => return Ok(()),
+            Err(_) if resolved_by_topology => {
+                a.skip("a template argument that its topology failed to resolve");
+                return Ok(());
+            }
             Err(err) => return Err(err),
         };
         // An interface instance is built from an entry of the component

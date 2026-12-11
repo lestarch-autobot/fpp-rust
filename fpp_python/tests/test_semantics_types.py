@@ -177,11 +177,7 @@ def test_equality_is_reflexive_and_agrees_with_hash_for_every_class():
     assert not model.has_errors
     panics = []
     classes, _, _ = deep_walk.walk(model, panics)
-    # Open (STATUS.md, unit F): `Analysis.get_scope` and `get_symbol_scope`
-    # panic for a symbol that opens no scope. No other call may panic.
-    assert {panic.split()[0] + panic[panic.rindex(" does not") :] for panic in panics} <= {
-        "symbol does not have a scope"
-    }, panics
+    assert not panics, panics
     assert len(classes) > 30, classes
     assert {"Connection", "Type.AnonArray", "Value.AnonStruct"} <= set(classes), classes
     # The check finds a class that is not equal to itself

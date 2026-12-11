@@ -314,23 +314,45 @@ Notes on the numbers:
       `fpp-to-dict` gives the outcome of a reference with enough heap. Such
       inputs (the reviewer's `h_*`) have no supplemental test, because the
       expected output is a property of the heap and not of the input.
-    - The cut-off of 2^60 JSON values is fpp-rust's, not the reference's
-      (`UNADDRESSABLE_VALUES`, `fpp_dict_writer/src/encoder/mod.rs`); the
-      reference has no such number. What the reference does:
-      - Below 2^60 values its outcome depends on the heap. It allocates
-        one JSON value per element (`DictionaryJsonEncoder.valueAsJson`)
-        and either dies with `OutOfMemoryError: Java heap space` before it
-        opens the file, or, with heap enough, prints into one Java string
-        and dies at the limit of that string with an empty file. fpp-rust
-        gives the second outcome for every such input, also where no
-        machine that exists has the heap (above about 2^31 values the
-        string limit is reached in any case, so the first outcome differs
-        from the second only in the line and in the file being absent or
-        empty).
-      - From 2^60 values the reference cannot succeed nor reach the string
-        limit on any 64-bit machine: 2^60 values of 16 bytes or more exceed
-        the 2^64 bytes of an address space, so the jar always ends with
-        `Java heap space`, status 1, no file. fpp-rust prints that.
+    - The cut-off of 2^43 JSON values is fpp-rust's, not the reference's
+      (`UNHOLDABLE_VALUES`, `fpp_dict_writer/src/encoder/mod.rs`); the
+      reference has no such number. It was 2^60 until the seventh review,
+      which found that arbitrary. The bound: the reference holds one JSON
+      value per element (`DictionaryJsonEncoder.valueAsJson`) before it
+      opens the file, an object of the Java runtime takes 16 bytes or
+      more, and 2^43 of them need 2^47 bytes (128 TiB), the user address
+      space of x86-64 and the first heap that the pinned JVM refuses
+      (measured on Linux x86_64: `java -Xmx64t -version` starts,
+      `-Xmx128t` ends with `Error occurred during initialization of VM`).
+      So from 2^43 values the jar ends with `Java heap space`, status 1,
+      no file, on every heap it can be given, and fpp-rust prints that.
+      Below it the outcome is a property of the heap. Nested pairs
+      (`array A0 = [2] U8`, `array Ak = [2] A(k-1)`), `fpp-to-dict -d o -i
+      prelude.fpp`, Linux x86_64; the columns of 512 MB and 4 GB are the
+      reviewer's, the column of 22 GB is measured here
+      (`FPP_REF_JAVA_OPTIONS=-Xmx22g`):
+
+      | Levels | fpp-rust | Jar `-Xmx512m` | Jar `-Xmx4g` | Jar `-Xmx22g` |
+      | --- | --- | --- | --- | --- |
+      | 20 | status 0, 274738034 bytes | `Java heap space`, empty file | status 0, 274738034 bytes | |
+      | 24 | `Required length exceeds implementation limit`, empty file | `Java heap space`, no file | `Java heap space`, no file | `Requested array size exceeds VM limit`, empty file (11 GB) |
+      | 25, 26 | the same | the same | the same | `Required length exceeds implementation limit`, empty file (18 GB, 23 GB) |
+      | 28, 34 | the same | the same | the same | not run: the heap doubles with each level (about 90 GB at 28, 6 TB at 34) |
+      | 41 and more | `Java heap space`, no file | the same | the same | the same on any heap |
+
+      - The band that remains, declared: from the first size that a heap
+        of the machine does not hold up to 2^43 values (40 levels of the
+        table), fpp-rust prints the line of the string limit and leaves an
+        empty file, where a reference on that machine prints `Java heap
+        space` and leaves no file. Status 1 on both sides. The outcome of
+        fpp-rust is one that the reference produces when it has the heap
+        (the column of 22 GB), not one that no run produces; above about
+        33 levels (3 TB) no machine we know has that heap, and the rule
+        still gives it, because a bound below the address space would be
+        a guess about machines.
+      - At 24 levels the jar's line is `Requested array size exceeds VM
+        limit` and fpp-rust's is the native image's (the table of jar and
+        native image above).
       - Deviation against the native image, 2^126-byte type
         (`r6b_sizeof_dict_126`, also 127 and 128): the native image wrote
         no output and was killed by the machine at 26 GB after 360 s; when
@@ -415,6 +437,36 @@ Notes on the numbers:
   a bug in fpp-rust. Please report it with the input that caused it.`, and
   status 1. The messages of the `expect` sites differ in wording; they are
   not unified.
+
+## Declared differences from the reference
+
+One place for what a tool of fpp-rust does that the reference does not, by
+unit. A row is a difference that is known and kept; the section named has
+the measurements. A unit without a table here still has its differences
+in its section below ("Known deviations of unit A", "Known deviations of
+`fpp-to-dict` and `fpp-to-layout`", `fpp-from-xml`, F Prime builds).
+
+### Analysis and its tools (unit B)
+
+`fpp-check`, `fpp-depend`, `fpp-filenames`, `fpp-locate-defs`,
+`fpp-locate-uses`, and the analysis inside `fpp-to-cpp`, `fpp-to-dict` and
+`fpp-to-layout`. "Jar" and "native image" are the two builds of the
+reference at the pinned commit.
+
+| Input | Reference | fpp-rust | Where |
+| --- | --- | --- | --- |
+| Any input on which the reference ends with an uncaught exception | `Exception in thread "main" <line>`, then the frames of the stack | the same line, status, standard output and files; no frames (program decision) | "Analysis (unit B)"; `conformance/jvm-stack-traces.txt` |
+| The same inputs in the language server and the Python bindings | no such tools | a diagnostic with a location, the exception line as its child | ARCHITECTURE.md, "Errors and locations" |
+| Deep nesting of expressions, modules, states (jar from about 40 to 150 levels, native image from about 1,700) | `StackOverflowError`, status 1 | accepted; no limit | "Deep nesting" |
+| Chains of imported topologies and of topologies used as instances, 400 deep and more | `StackOverflowError` (jar, default stack) | accepted | "Analysis (unit B)", fifth and sixth review |
+| A model whose analysis needs more heap than the machine has (`array A = [2147483647] U8` used by a channel) | `OutOfMemoryError: Java heap space`, status 1 | the outcome of a reference with enough heap | "Huge arrays", "the heap" |
+| `fpp-to-dict`, a dictionary of fewer than 2^43 JSON values that the heap of the machine does not hold | `Java heap space`, no file | the outcome of a reference with that heap: the dictionary, or the line of the string limit and an empty file | "Huge arrays", the table of levels |
+| `fpp-to-dict`, 2^43 JSON values and more | jar: `Java heap space`, status 1, no file; native image: no output, killed at 26 GB, or `Garbage-collected heap size exceeded...` under a capped heap | the jar's line, status 1, no file, at once | "Huge arrays" |
+| `fpp-to-dict`, a dictionary at the limit of the Java string where jar and native image print different lines (`Requested array size exceeds VM limit` and `Required length exceeds implementation limit`) | two lines | the native image's | "Huge arrays", the table of jar and native image |
+| A lookup that a pass leaves out and no error reported (no input known; conformance and 38,700 generated models reach none) | cannot happen, or an exception | `internal error: the analysis left out ... and reported no error. This is a bug in fpp-rust.`, status 1 | [docs/CRASH-REACHABILITY.md](docs/CRASH-REACHABILITY.md) |
+| Two used symbols whose structural hashes are equal (no input known) | ordered by the order of the uses | ordered by the order of the definitions | "State per tool", known deviations of `fpp-to-dict` |
+| Errors that no reference or supplemental test reaches | | ported from `Error.scala` by reading; unverified | "Analysis (unit B)" |
+| Time and memory | | not a difference in output: `achain` memory passes the native image between n=1000 and 2000; `const_mul_grow` is exponential in both | "Analysis (unit B)", growth tables |
 
 ## Open items
 
@@ -1244,20 +1296,19 @@ native image, and nothing else: a difference not in this table is a defect.
   first element of every run piece by piece, so 126 nested runs of two took
   a step for each innermost element until the string was full. Now the
   printer keeps the length of each element it has appended (one step per
-  level), and a dictionary of 2^60 JSON values or more, which no 64-bit
-  heap holds (16 bytes each at least), ends at once with the line, the
+  level), and a dictionary of 2^43 JSON values or more (2^60 until the
+  seventh review; the bound is under "Huge arrays" above), which no heap
+  of the JVM holds, ends at once with the line, the
   status and the absent file of the jar: 0.03 s and 9 MB at 2^126, 2^127,
   2^128 and 2^256 (`fpp/tests/dict_oversized.rs`, bounded at 10 s
-  and 256 MB). No Scala-generated test: the frames of the stack trace of
+  and 32 MB, between three and four times the measurement). No Scala-generated test: the frames of the stack trace of
   the jar differ from run to run (five runs, five traces), so the
   Differential check could not regenerate `expected/`. Not matched:
   - the native image on the same input was killed at 26 GB after 360 s
     without a line, and its line for an exhausted heap is `Garbage-collected
     heap size exceeded...`, not `Java heap space`; fpp-rust has the jar's;
-  - below 2^60 values the outcome of the reference depends on the heap
-    (the deviation "the heap" above): fpp-rust then gives the outcome of a
-    reference with enough heap (the limit of the Java string from about
-    2^31 characters).
+  - below 2^43 values the outcome of the reference depends on the heap
+    (the band declared under "Huge arrays" above).
   `fpp-to-layout` and `fpp-to-cpp` on the same models: both tools and the
   reference end with status 0 in under 0.1 s and 9 MB
   (`r6b_sizeof_dict_*`, generated by the reference).
@@ -2003,10 +2054,10 @@ Open:
   of the analysis, #132) or by the relation of the analysis; `identical()`
   is that relation as a method. A test walks the classes
   (`test_equality_is_reflexive_and_agrees_with_hash_for_every_class`).
-  **Open:** that walk found that `Analysis.get_scope` and
-  `Analysis.get_symbol_scope` panic (`PanicException`, the interpreter
-  goes on) for a symbol that opens no scope, such as a component instance;
-  the generated wrapper calls `Analysis::get_scope`, which panics there.
+  That walk found that `Analysis.get_scope` and
+  `Analysis.get_symbol_scope` panicked for a symbol that opens no scope,
+  such as a component instance; they return `None` there now, as
+  `Analysis.lookup_scope` does, and the walk allows no panic.
 - **macOS keeps freed large blocks; the server turns that off for itself.**
   The supervisor's resident memory on macOS was 515 to 1693 MiB at a count
   of at most 224 MiB by its allocator, and grew with the traffic. `vmmap`

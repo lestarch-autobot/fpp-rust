@@ -38,7 +38,10 @@ impl<'ast> Visitor<'ast> for CheckComponentInstanceDefs {
     ) -> ControlFlow<Self::Break> {
         let ci = match ComponentInstance::from_def_component_instance(a, node) {
             Ok(Some(ci)) => ci,
-            Ok(None) => return ControlFlow::Continue(()),
+            Ok(None) => {
+                a.skip("a component instance");
+                return ControlFlow::Continue(());
+            }
             Err(err) => {
                 err.emit();
                 return a.stop_after_error();
@@ -61,6 +64,7 @@ impl<'ast> Visitor<'ast> for CheckComponentInstanceDefs {
 
     fn visit_spec_init(&self, a: &mut Self::State, node: &'ast SpecInit) -> ControlFlow<()> {
         let Some(mut ci) = a.component_instance.take() else {
+            a.skip("the component instance being checked");
             return ControlFlow::Continue(());
         };
         // An init specifier error drops the instance under construction

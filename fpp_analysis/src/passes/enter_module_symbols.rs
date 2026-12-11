@@ -20,7 +20,7 @@ pub(crate) trait EnterModuleSymbols<'ast>:
         let parent_symbol = a.parent_symbol.clone();
 
         let existing_symbol = a
-            .get_scope(a.nested_scope.inner_scope())
+            .open_scope(a.nested_scope.inner_scope())
             .get(NameGroup::Value, name);
         let symbol = match existing_symbol {
             Some(symbol @ Symbol::Module(_)) => {

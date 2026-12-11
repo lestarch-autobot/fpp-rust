@@ -324,12 +324,23 @@ fn huge_arrays_are_not_held_in_memory() {
 }
 
 #[test]
+fn a_dictionary_that_no_heap_holds_is_a_heap_error() {
+    // 10^18 numbers, more than the 2^43 values of `UNHOLDABLE_VALUES`: the
+    // reference runs out of heap before it prints, on every heap
+    let types = "array A0 = [1000000] U8; array A1 = [1000000] A0; array S = [1000000] A1";
+    let source = format!("{types}\n{}", deployment("telemetry t: S"));
+    let Err(EncodeError::HeapExhausted(OutOfMemoryError(exception))) = try_encoded(&source) else {
+        panic!("{types}")
+    };
+    assert_eq!(exception, "java.lang.OutOfMemoryError: Java heap space");
+}
+
+#[test]
 fn a_dictionary_longer_than_a_java_string_is_an_exception() {
-    // 10^9, 10^12 and 10^18 numbers: none is built, hashed or written
+    // 10^9 and 10^12 numbers: none is built, hashed or written
     for types in [
         "array A0 = [1000] U8; array A1 = [1000] A0; array S = [1000] A1",
         "struct S0 { x: [1000000] U8 }; struct S { x: [1000000] S0 }",
-        "array A0 = [1000000] U8; array A1 = [1000000] A0; array S = [1000000] A1",
     ] {
         let source = format!("{types}\n{}", deployment("telemetry t: S"));
         let Err(EncodeError::TooLarge(OutOfMemoryError(exception))) = try_encoded(&source) else {

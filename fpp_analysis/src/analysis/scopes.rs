@@ -114,8 +114,9 @@ impl Analysis {
         self.symbol_map.get(&node.id()).cloned()
     }
 
-    /// The scope of a definition, or the global scope
-    pub fn get_symbol_scope(&self, symbol: &Option<Symbol>) -> &Scope {
+    /// The scope of a definition, or the global scope; `None` if the symbol
+    /// opens no scope (a component instance, a constant)
+    pub fn get_symbol_scope(&self, symbol: &Option<Symbol>) -> Option<&Scope> {
         self.get_scope(&symbol.clone().into())
     }
 
@@ -128,16 +129,26 @@ impl Analysis {
             .or_else(|| self.symbol_scope_map.get(symbol))
     }
 
-    /// The scope open at one level of the nested scope stack
-    pub fn get_scope(&self, owner: &ScopeOwner) -> &Scope {
+    /// The scope that `owner` opens, or `None` if it opens none: a symbol
+    /// without a scope, or a node that is no template expansion specifier
+    pub fn get_scope(&self, owner: &ScopeOwner) -> Option<&Scope> {
         match owner {
-            ScopeOwner::Global => &self.global_scope,
-            ScopeOwner::Symbol(s) => self
-                .lookup_scope(s)
-                .unwrap_or_else(|| panic!("symbol {} does not have a scope", s.name().data)),
-            ScopeOwner::TemplateParams(node) => &self.expansion_at(*node).param_scope,
-            ScopeOwner::TemplateExpansion(node) => &self.expansion_at(*node).scope,
+            ScopeOwner::Global => Some(&self.global_scope),
+            ScopeOwner::Symbol(s) => self.lookup_scope(s),
+            ScopeOwner::TemplateParams(node) => {
+                Some(&self.template_expansion_map.get(node)?.param_scope)
+            }
+            ScopeOwner::TemplateExpansion(node) => {
+                Some(&self.template_expansion_map.get(node)?.scope)
+            }
         }
+    }
+
+    /// The scope open at one level of the nested scope stack: the analysis
+    /// opens a level only for an owner with a scope
+    pub(crate) fn open_scope(&self, owner: &ScopeOwner) -> &Scope {
+        self.get_scope(owner)
+            .expect("an open level of the nested scope stack has a scope")
     }
 
     /// The scope open at one level of the nested scope stack, for entering
@@ -164,7 +175,7 @@ impl Analysis {
         name: &str,
     ) -> Option<Symbol> {
         self.nested_scope.get(is_absolute, |owner| {
-            self.get_scope(owner).get(name_group, name)
+            self.open_scope(owner).get(name_group, name)
         })
     }
 
