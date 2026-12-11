@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:27.3
+  }
+  ^
+error: identifier expected

@@ -1,0 +1,5 @@
+fpp-to-fpp
+stdin:26.5
+    @ pre
+    ^
+error: } expected

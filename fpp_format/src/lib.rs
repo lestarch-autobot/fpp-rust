@@ -654,6 +654,7 @@ module Outer {
             "binary-expressions.fpp",
             // New fixtures
             "annotations.fpp",
+            "connection-annotations.fpp",
             "array-struct.fpp",
             "component.fpp",
             "port.fpp",

@@ -3,11 +3,11 @@
 
 # The pinned nasa/fpp commit that defines the behavior fpp-rust must match.
 # Keep in sync with the reference/fpp submodule (CI checks this).
-FPP_REFERENCE_COMMIT=55fe3cc69a6ca10865f87deb9efa7cd0afc9c177
+FPP_REFERENCE_COMMIT=3dc48312f81b4b284530cb575aa8292b6d4b6fc8
 # `git describe --tags --always` at that commit; the version the tools report.
-FPP_REFERENCE_VERSION=v4.0.0a2-9-g55fe3cc69
+FPP_REFERENCE_VERSION=v4.0.0a2-17-g3dc48312f
 # Release of lestarch-autobot/fpp-rust that carries the pre-built fpp.jar.
-FPP_REFERENCE_RELEASE=reference-55fe3cc
+FPP_REFERENCE_RELEASE=reference-3dc4831
 FPP_REFERENCE_JAR_URL="https://github.com/lestarch-autobot/fpp-rust/releases/download/$FPP_REFERENCE_RELEASE/fpp.jar"
 
 # The release of the JDK that runs the reference tools and builds their
@@ -79,7 +79,7 @@ WRAPPER
 }
 
 # SHA-256 of that fpp.jar.
-FPP_REFERENCE_JAR_SHA256=b1475339590d045da52f6031323e4649b399fe0af74a077e243291a98c06a272
+FPP_REFERENCE_JAR_SHA256=8d59df45b451a05704dc8be9a99f737d56a11e7725abe20af582c0f72c20588c
 
 # The reference tools, as "fpp-<name>" executables, plus the multi-tool.
 FPP_REFERENCE_TOOLS="check depend filenames from-xml locate-defs locate-uses syntax to-cpp to-dict to-fpp to-layout"

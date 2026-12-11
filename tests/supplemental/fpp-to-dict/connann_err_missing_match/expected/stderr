@@ -1,0 +1,9 @@
+fpp-to-dict
+[ local path prefix ]/m.fpp:26.5
+    a1.pOut -> a2.pIn @< no counterpart
+    ^
+error: no match for this connection
+port matching is specified here:
+[ local path prefix ]/m.fpp:6.3
+  match pOut with pIn
+  ^

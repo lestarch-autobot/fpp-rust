@@ -13,5 +13,5 @@ checks the tools on PATH.
 IMPLEMENTATION = "fpp-rust"
 """The implementation of the tools; the nasa/fpp package has no such name."""
 
-FPP_COMMIT = "55fe3cc69a6ca10865f87deb9efa7cd0afc9c177"
+FPP_COMMIT = "3dc48312f81b4b284530cb575aa8292b6d4b6fc8"
 """The nasa/fpp commit whose tools these reproduce (not the 4.0.0a2 tag)."""

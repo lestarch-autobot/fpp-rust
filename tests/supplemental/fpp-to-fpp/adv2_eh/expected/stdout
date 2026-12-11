@@ -1,4 +1,4 @@
-fpp-to-fpp v4.0.0a2-9-g55fe3cc69
+fpp-to-fpp v4.0.0a2-17-g3dc48312f
 Usage: fpp-to-fpp [options] [file ...]
 
   -e, --expand             expand syntax

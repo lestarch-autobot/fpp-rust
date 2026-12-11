@@ -4,7 +4,7 @@ A native Rust implementation of [FPP (F Prime Prime)](https://github.com/nasa/fp
 the modeling language of NASA's [F Prime](https://github.com/nasa/fprime) flight
 software framework. The goal is a drop-in replacement for the `nasa/fpp` tools
 that produces byte-identical output and runs much faster. Where it stands
-against that goal, at nasa/fpp `55fe3cc`:
+against that goal, at nasa/fpp `3dc4831`:
 
 - In an F Prime build (framework, Ref, FppTest and their unit-test builds at
   the pinned nasa/fprime commit) every generated file is byte-identical to
@@ -55,7 +55,7 @@ fprime-util generate && fprime-util build
 ```
 
 **The wheel is numbered 4.0.0a2 but generates the code of nasa/fpp
-`55fe3cc`**, nine commits after that release (the local version label
+`3dc4831`**, 17 commits after that release (the local version label
 `+rust.<n>` tells it from the nasa/fpp package; F Prime's pin
 `fprime-fpp==4.0.0a2` accepts it). With it, `fprime-util` prints on each
 build, and then builds:
@@ -69,7 +69,7 @@ runs fpp-rust. The wheel does not replace the published 4.0.0a2 wheel unchanged:
 build inside the F Prime repository at `devel` (framework, Ref, FppTest,
 which compile with `-Wshadow -Werror`) fails in `Svc/CmdDispatcher` until
 `scripts/fprime/patches/cmd-dispatcher-opcode.patch` is applied, exactly as
-with the Scala tools built from `55fe3cc`. A project outside the F Prime
+with the Scala tools built from `3dc4831`. A project outside the F Prime
 repository, without those flags, builds unpatched.
 
 The generated files of the F Prime framework, the Ref deployment and the unit
@@ -106,7 +106,7 @@ python3 scripts/conformance.py # the nasa/fpp test suites, run against target/re
 ## Reference
 
 The behavior to match is `nasa/fpp` at commit
-`55fe3cc69a6ca10865f87deb9efa7cd0afc9c177` (the `reference/fpp` submodule).
+`3dc48312f81b4b284530cb575aa8292b6d4b6fc8` (the `reference/fpp` submodule).
 
 ## License
 

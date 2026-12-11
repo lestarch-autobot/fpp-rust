@@ -8,7 +8,6 @@ state machine S {
   state A
 }
 topology T implements , {
-  connections C { , }
   command connections instance a { , }
   telemetry packets P {
     packet A group 0 { , }

@@ -269,6 +269,11 @@ fn topology() {
     run_test("topology")
 }
 
+#[test]
+fn connection_annotations() {
+    run_test("connection-annotations")
+}
+
 // Rust-only: the template forms that `template` leaves out
 #[test]
 fn template_forms() {

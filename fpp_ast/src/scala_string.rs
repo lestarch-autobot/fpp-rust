@@ -660,7 +660,7 @@ case_class!(Connection as "Connection", |d| [
 ]);
 case_class!(SpecDirectConnectionGraph as "Direct", |d| [
     d.name.scala_string(),
-    list(&d.connections, ScalaString::scala_string),
+    list(&d.connections, |c| annotated(c.id(), c.scala_string())),
 ]);
 case_class!(SpecPatternConnectionGraph as "Pattern", |d| [
     d.kind.scala_string(),

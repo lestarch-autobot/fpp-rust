@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:26.5
+    @ pre of a target
+    ^
+error: } expected

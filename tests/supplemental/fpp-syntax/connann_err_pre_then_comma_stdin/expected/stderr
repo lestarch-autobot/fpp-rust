@@ -1,0 +1,5 @@
+fpp-syntax
+stdin:27.5
+    , a2.pOut -> a1.pIn
+    ^
+error: identifier expected

@@ -125,6 +125,7 @@ fmt_test!(comments, "comments");
 fmt_test!(multiple_definitions, "multiple-definitions");
 fmt_test!(binary_expressions, "binary-expressions");
 fmt_test!(annotations, "annotations");
+fmt_test!(connection_annotations, "connection-annotations");
 fmt_test!(array_struct, "array-struct");
 fmt_test!(component, "component");
 fmt_test!(port, "port");

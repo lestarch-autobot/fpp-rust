@@ -1,0 +1,5 @@
+fpp-to-fpp
+stdin:29.5
+    , b1.pOut -> b2.pIn, b2.pOut -> b1.pIn @< post of the last one on the line
+    ^
+error: } expected

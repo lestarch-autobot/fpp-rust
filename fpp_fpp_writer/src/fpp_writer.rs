@@ -711,7 +711,12 @@ pub fn topology_member(member: &TopologyMember) -> Vec<Line> {
         TopologyMember::SpecDirectConnectionGraph(g) => {
             lines(&format!("connections {}", ident(&g.name.data))).join_no_indent(
                 " ",
-                add_braces(g.connections.iter().flat_map(connection).collect()),
+                add_braces(
+                    g.connections
+                        .iter()
+                        .flat_map(|c| annotate(c, connection(c)))
+                        .collect(),
+                ),
             )
         }
         TopologyMember::SpecPatternConnectionGraph(g) => Line::add_prefix(

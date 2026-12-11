@@ -1,0 +1,13 @@
+fpp-to-layout
+[ local path prefix ]/m.fpp:28.5
+    a1.pIn -> a2.pOut @< wrong direction
+    ^
+error: invalid directions input -> output (should be output -> input)
+from port is specified here:
+[ local path prefix ]/m.fpp:5.3
+  sync input port pIn: [4] P
+  ^
+to port is specified here:
+[ local path prefix ]/m.fpp:4.3
+  output port pOut: [4] P
+  ^

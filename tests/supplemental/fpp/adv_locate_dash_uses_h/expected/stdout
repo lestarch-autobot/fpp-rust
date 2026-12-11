@@ -1,4 +1,4 @@
-fpp-locate-uses v4.0.0a2-9-g55fe3cc69
+fpp-locate-uses v4.0.0a2-17-g3dc48312f
 Usage: fpp-locate-uses [options] [file ...]
 
   -d, --directory <dir>    base directory

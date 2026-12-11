@@ -1,0 +1,5 @@
+fpp-syntax
+stdin:25.5
+    @< a post annotation with no connection
+    ^
+error: } expected

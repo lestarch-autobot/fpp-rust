@@ -709,7 +709,10 @@ fn topology_member(member: &TopologyMember) -> Vec<Line> {
             "spec connection graph direct",
             concat([
                 ident(&g.name.data),
-                g.connections.iter().flat_map(connection).collect(),
+                g.connections
+                    .iter()
+                    .flat_map(|c| annotate(c, connection(c)))
+                    .collect(),
             ]),
         ),
         TopologyMember::SpecPatternConnectionGraph(g) => node(

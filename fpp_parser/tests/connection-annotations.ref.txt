@@ -1,0 +1,486 @@
+TransUnit(
+    [
+        DefTopology {
+            is_deployment: false,
+            name: Name {
+                data: "T",
+                node_id: Span {
+                    start: [ local path prefix ]/connection-annotations.fpp:2:10,
+                    end: [ local path prefix ]/connection-annotations.fpp:2:11,
+                },
+            },
+            members: [
+                SpecInstance {
+                    instance: Unqualified {
+                        name: Ident {
+                            data: "a",
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:4:12,
+                                end: [ local path prefix ]/connection-annotations.fpp:4:13,
+                            },
+                        },
+                        is_absolute: false,
+                        node_id: Span {
+                            start: [ local path prefix ]/connection-annotations.fpp:4:12,
+                            end: [ local path prefix ]/connection-annotations.fpp:4:13,
+                        },
+                    },
+                    node_id: Span {
+                        start: [ local path prefix ]/connection-annotations.fpp:4:3,
+                        end: [ local path prefix ]/connection-annotations.fpp:4:13,
+                    },
+                },
+                SpecInstance {
+                    instance: Unqualified {
+                        name: Ident {
+                            data: "b",
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:5:12,
+                                end: [ local path prefix ]/connection-annotations.fpp:5:13,
+                            },
+                        },
+                        is_absolute: false,
+                        node_id: Span {
+                            start: [ local path prefix ]/connection-annotations.fpp:5:12,
+                            end: [ local path prefix ]/connection-annotations.fpp:5:13,
+                        },
+                    },
+                    node_id: Span {
+                        start: [ local path prefix ]/connection-annotations.fpp:5:3,
+                        end: [ local path prefix ]/connection-annotations.fpp:5:13,
+                    },
+                },
+                SpecDirectConnectionGraph {
+                    name: Name {
+                        data: "C",
+                        node_id: Span {
+                            start: [ local path prefix ]/connection-annotations.fpp:8:15,
+                            end: [ local path prefix ]/connection-annotations.fpp:8:16,
+                        },
+                    },
+                    connections: [
+                        Connection {
+                            is_unmatched: false,
+                            from_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "a",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:10:5,
+                                            end: [ local path prefix ]/connection-annotations.fpp:10:6,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:10:5,
+                                        end: [ local path prefix ]/connection-annotations.fpp:10:6,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "p",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:10:7,
+                                        end: [ local path prefix ]/connection-annotations.fpp:10:8,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:10:5,
+                                    end: [ local path prefix ]/connection-annotations.fpp:10:8,
+                                },
+                            },
+                            from_index: None,
+                            to_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "b",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:10:12,
+                                            end: [ local path prefix ]/connection-annotations.fpp:10:13,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:10:12,
+                                        end: [ local path prefix ]/connection-annotations.fpp:10:13,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "p",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:10:14,
+                                        end: [ local path prefix ]/connection-annotations.fpp:10:15,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:10:12,
+                                    end: [ local path prefix ]/connection-annotations.fpp:10:15,
+                                },
+                            },
+                            to_index: None,
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:10:5,
+                                end: [ local path prefix ]/connection-annotations.fpp:10:15,
+                            },
+                            pre_annotation: [
+                                "Pre",
+                            ],
+                            post_annotation: [
+                                "Post",
+                            ],
+                        },
+                        Connection {
+                            is_unmatched: true,
+                            from_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "a",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:13:15,
+                                            end: [ local path prefix ]/connection-annotations.fpp:13:16,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:13:15,
+                                        end: [ local path prefix ]/connection-annotations.fpp:13:16,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "p",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:13:17,
+                                        end: [ local path prefix ]/connection-annotations.fpp:13:18,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:13:15,
+                                    end: [ local path prefix ]/connection-annotations.fpp:13:18,
+                                },
+                            },
+                            from_index: Some(
+                                Expr {
+                                    kind: LiteralInt(
+                                        "0",
+                                    ),
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:13:19,
+                                        end: [ local path prefix ]/connection-annotations.fpp:13:20,
+                                    },
+                                },
+                            ),
+                            to_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "b",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:13:25,
+                                            end: [ local path prefix ]/connection-annotations.fpp:13:26,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:13:25,
+                                        end: [ local path prefix ]/connection-annotations.fpp:13:26,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "p",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:13:27,
+                                        end: [ local path prefix ]/connection-annotations.fpp:13:28,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:13:25,
+                                    end: [ local path prefix ]/connection-annotations.fpp:13:28,
+                                },
+                            },
+                            to_index: Some(
+                                Expr {
+                                    kind: LiteralInt(
+                                        "1",
+                                    ),
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:13:29,
+                                        end: [ local path prefix ]/connection-annotations.fpp:13:30,
+                                    },
+                                },
+                            ),
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:13:5,
+                                end: [ local path prefix ]/connection-annotations.fpp:13:31,
+                            },
+                            pre_annotation: [
+                                "Pre 1",
+                                "Pre 2",
+                            ],
+                            post_annotation: [
+                                "Post 1",
+                                "Post 2",
+                            ],
+                        },
+                        Connection {
+                            is_unmatched: false,
+                            from_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "a",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:15:5,
+                                            end: [ local path prefix ]/connection-annotations.fpp:15:6,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:15:5,
+                                        end: [ local path prefix ]/connection-annotations.fpp:15:6,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "q",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:15:7,
+                                        end: [ local path prefix ]/connection-annotations.fpp:15:8,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:15:5,
+                                    end: [ local path prefix ]/connection-annotations.fpp:15:8,
+                                },
+                            },
+                            from_index: None,
+                            to_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "b",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:15:12,
+                                            end: [ local path prefix ]/connection-annotations.fpp:15:13,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:15:12,
+                                        end: [ local path prefix ]/connection-annotations.fpp:15:13,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "q",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:15:14,
+                                        end: [ local path prefix ]/connection-annotations.fpp:15:15,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:15:12,
+                                    end: [ local path prefix ]/connection-annotations.fpp:15:15,
+                                },
+                            },
+                            to_index: None,
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:15:5,
+                                end: [ local path prefix ]/connection-annotations.fpp:15:15,
+                            },
+                        },
+                        Connection {
+                            is_unmatched: false,
+                            from_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "b",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:16:5,
+                                            end: [ local path prefix ]/connection-annotations.fpp:16:6,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:16:5,
+                                        end: [ local path prefix ]/connection-annotations.fpp:16:6,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "q",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:16:7,
+                                        end: [ local path prefix ]/connection-annotations.fpp:16:8,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:16:5,
+                                    end: [ local path prefix ]/connection-annotations.fpp:16:8,
+                                },
+                            },
+                            from_index: None,
+                            to_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "a",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:16:12,
+                                            end: [ local path prefix ]/connection-annotations.fpp:16:13,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:16:12,
+                                        end: [ local path prefix ]/connection-annotations.fpp:16:13,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "q",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:16:14,
+                                        end: [ local path prefix ]/connection-annotations.fpp:16:15,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:16:12,
+                                    end: [ local path prefix ]/connection-annotations.fpp:16:15,
+                                },
+                            },
+                            to_index: None,
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:16:5,
+                                end: [ local path prefix ]/connection-annotations.fpp:16:15,
+                            },
+                            pre_annotation: [
+                                "Pre after a comma",
+                            ],
+                        },
+                        Connection {
+                            is_unmatched: false,
+                            from_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "b",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:18:5,
+                                            end: [ local path prefix ]/connection-annotations.fpp:18:6,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:18:5,
+                                        end: [ local path prefix ]/connection-annotations.fpp:18:6,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "p",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:18:7,
+                                        end: [ local path prefix ]/connection-annotations.fpp:18:8,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:18:5,
+                                    end: [ local path prefix ]/connection-annotations.fpp:18:8,
+                                },
+                            },
+                            from_index: None,
+                            to_port: PortInstanceIdentifier {
+                                interface_instance: Unqualified {
+                                    name: Ident {
+                                        data: "a",
+                                        node_id: Span {
+                                            start: [ local path prefix ]/connection-annotations.fpp:18:12,
+                                            end: [ local path prefix ]/connection-annotations.fpp:18:13,
+                                        },
+                                    },
+                                    is_absolute: false,
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:18:12,
+                                        end: [ local path prefix ]/connection-annotations.fpp:18:13,
+                                    },
+                                },
+                                port_name: Ident {
+                                    data: "p",
+                                    node_id: Span {
+                                        start: [ local path prefix ]/connection-annotations.fpp:18:14,
+                                        end: [ local path prefix ]/connection-annotations.fpp:18:15,
+                                    },
+                                },
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:18:12,
+                                    end: [ local path prefix ]/connection-annotations.fpp:18:15,
+                                },
+                            },
+                            to_index: None,
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:18:5,
+                                end: [ local path prefix ]/connection-annotations.fpp:18:15,
+                            },
+                            pre_annotation: [
+                                "Pre after a comment",
+                            ],
+                            post_annotation: [
+                                "Post of the last connection",
+                            ],
+                        },
+                    ],
+                    node_id: Span {
+                        start: [ local path prefix ]/connection-annotations.fpp:8:3,
+                        end: [ local path prefix ]/connection-annotations.fpp:19:4,
+                    },
+                    pre_annotation: [
+                        "Graph",
+                    ],
+                    post_annotation: [
+                        "Graph post",
+                    ],
+                },
+                SpecPatternConnectionGraph {
+                    kind: Time,
+                    source: Unqualified {
+                        name: Ident {
+                            data: "a",
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:22:29,
+                                end: [ local path prefix ]/connection-annotations.fpp:22:30,
+                            },
+                        },
+                        is_absolute: false,
+                        node_id: Span {
+                            start: [ local path prefix ]/connection-annotations.fpp:22:29,
+                            end: [ local path prefix ]/connection-annotations.fpp:22:30,
+                        },
+                    },
+                    targets: [
+                        Unqualified {
+                            name: Ident {
+                                data: "b",
+                                node_id: Span {
+                                    start: [ local path prefix ]/connection-annotations.fpp:22:33,
+                                    end: [ local path prefix ]/connection-annotations.fpp:22:34,
+                                },
+                            },
+                            is_absolute: false,
+                            node_id: Span {
+                                start: [ local path prefix ]/connection-annotations.fpp:22:33,
+                                end: [ local path prefix ]/connection-annotations.fpp:22:34,
+                            },
+                        },
+                    ],
+                    node_id: Span {
+                        start: [ local path prefix ]/connection-annotations.fpp:22:3,
+                        end: [ local path prefix ]/connection-annotations.fpp:22:36,
+                    },
+                    pre_annotation: [
+                        "Pattern",
+                    ],
+                    post_annotation: [
+                        "Pattern post",
+                    ],
+                },
+            ],
+            implements: [],
+            node_id: Span {
+                start: [ local path prefix ]/connection-annotations.fpp:2:1,
+                end: [ local path prefix ]/connection-annotations.fpp:24:2,
+            },
+            pre_annotation: [
+                "Annotations on the connections of a direct connection graph",
+            ],
+        },
+    ],
+)

@@ -244,12 +244,12 @@ namespace T_PTlmPackets {
 
     // The omitted channel entries
     constexpr Svc::TlmPacketizerChannelEntry omittedArray[omittedArraySize] = {
-      { ChannelIds::instCc_TlAa, ChannelSizes::instCc_TlAa },
       { ChannelIds::instXx_TlAa, ChannelSizes::instXx_TlAa },
+      { ChannelIds::instCc_TlAa, ChannelSizes::instCc_TlAa },
       { ChannelIds::instXx_TlBBAa, ChannelSizes::instXx_TlBBAa },
+      { ChannelIds::instCc_Tlc, ChannelSizes::instCc_Tlc },
       { ChannelIds::instXx_Tlc, ChannelSizes::instXx_Tlc },
       { ChannelIds::instww_Tlc, ChannelSizes::instww_Tlc },
-      { ChannelIds::instCc_Tlc, ChannelSizes::instCc_Tlc },
       { ChannelIds::instXx_Tldd, ChannelSizes::instXx_Tldd },
       { ChannelIds::instXx_Tlj0, ChannelSizes::instXx_Tlj0 },
       { ChannelIds::instww_Tlj0, ChannelSizes::instww_Tlj0 },

@@ -1,0 +1,1 @@
+<assembly name="T"><instance namespace="M" name="a" type="A" base_id="256" base_id_window="20"/><connection name="@ pre"><source component="a" port="pOut" type="P" num="3"/><target component="a" port="pIn" type="P" num="3"/></connection></assembly>

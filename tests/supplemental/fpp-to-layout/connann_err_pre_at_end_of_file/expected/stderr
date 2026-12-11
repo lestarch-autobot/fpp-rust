@@ -1,0 +1,5 @@
+fpp-to-layout
+[ local path prefix ]/m.fpp:26.5
+    @ pre
+    ^
+error: } expected

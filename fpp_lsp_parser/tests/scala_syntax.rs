@@ -92,6 +92,38 @@ const CASES: &[(TopEntryPoint, &str, bool)] = &[
     (
         Module,
         "module M { topology T { connections C {\n @ x\n a.b -> c.d\n } } }\n",
+        true,
+    ),
+    // A connection has annotations (nasa/fpp #1190); its separator is the
+    // comma, after the connection and on its line
+    (
+        Module,
+        "module M { topology T { connections C { a.b -> c.d @< x\n @< y\n } } }\n",
+        true,
+    ),
+    (
+        Module,
+        "module M { topology T { connections C { a.b -> c.d, @< x\n e.f -> g.h } } }\n",
+        true,
+    ),
+    (
+        Module,
+        "module M { topology T { connections C { a.b -> c.d; e.f -> g.h } } }\n",
+        false,
+    ),
+    (
+        Module,
+        "module M { topology T { connections C { a.b -> c.d\n , e.f -> g.h } } }\n",
+        false,
+    ),
+    (
+        Module,
+        "module M { topology T { connections C {\n @< x\n } } }\n",
+        false,
+    ),
+    (
+        Module,
+        "module M { topology T { connections C { , } } }\n",
         false,
     ),
     (

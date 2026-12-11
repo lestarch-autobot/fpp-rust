@@ -6,10 +6,10 @@ F Prime build finds and accepts it without any option.
 
 **One limitation first.** The wheel carries the version number that F Prime
 pins (4.0.0a2) but generates the code of the newer nasa/fpp commit that
-fpp-rust implements (`55fe3cc`). With it, a build inside the F Prime
+fpp-rust implements (`3dc4831`). With it, a build inside the F Prime
 repository (framework, Ref, FppTest: the builds that compile with
 `-Wshadow -Werror`) does not compile `Svc/CmdDispatcher` until a seven-line
-model patch is applied; the nasa/fpp tools built from `55fe3cc` fail in the
+model patch is applied; the nasa/fpp tools built from `3dc4831` fail in the
 same way. A project of its own that does not turn those flags on builds
 unpatched. The wheel is a drop-in replacement for the nasa/fpp native build
 of that commit, not for
@@ -70,7 +70,7 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
   that `fprime-version-check` reads from `requirements.txt`. The tools of the
   wheel are compiled with `FPP_VERSION=v4.0.0a2` and print it. A plain `cargo
   build` reports the version of the pinned nasa/fpp commit instead
-  (`v4.0.0a2-9-g55fe3cc69`, as the reference tools built from that commit do),
+  (`v4.0.0a2-17-g3dc48312f`, as the reference tools built from that commit do),
   which F Prime rejects unless the check is skipped.
 - **`fpp-to-json`**: nasa/fpp removed the tool; its package keeps the name
   for a launcher that prints `[ERROR] fpp-to-json is no longer supported.
@@ -129,7 +129,7 @@ To go back: `pip install --force-reinstall --no-deps fprime-fpp==4.0.0a2`.
 
 ## The FPP version of the wheel is newer than its number
 
-fpp-rust implements nasa/fpp at commit `55fe3cc`, nine commits after
+fpp-rust implements nasa/fpp at commit `3dc4831`, 17 commits after
 v4.0.0a2. One of them changes generated code: nasa/fpp `46fd4cdc4` names the
 four enumerations of identifiers in a component base class, which were
 anonymous in v4.0.0a2:
@@ -146,7 +146,7 @@ still targets v4.0.0a2:
    tools in exactly these lines (measured below), and in nothing else.
 2. `Svc/CmdDispatcher` does not compile where shadowing is an error: its
    events have a parameter named `Opcode`, which now shadows `enum Opcode`.
-   This is a property of FPP at `55fe3cc`: the reference Scala tools built
+   This is a property of FPP since `46fd4cdc4`: the reference Scala tools built
    from that commit fail in the same way (7 errors in
    `CommandDispatcherComponentAc.cpp`, same messages).
 
@@ -172,7 +172,7 @@ too. Only the pinned commit is built and compared here.
 
 `scripts/fprime/checkout.sh` checks out the pinned commit and applies it.
 
-The nine commits of nasa/fpp from tag `v4.0.0a2` to `55fe3cc`:
+The 17 commits of nasa/fpp from tag `v4.0.0a2` to `3dc4831`:
 
 | Commit | Subject | Changes generated output |
 | --- | --- | --- |
@@ -185,6 +185,13 @@ The nine commits of nasa/fpp from tag `v4.0.0a2` to `55fe3cc`:
 | `e72f4d90c` | Merge pull request #1196 | merge of the above |
 | `ce4d20e99` | Add deployment, implements, system to reserved words | no (specification text only) |
 | `55fe3cc69` | Merge pull request #1197 | merge of the above |
+| `701fadace` | Allow annotations on individual topology connections | no (syntax: `fpp-syntax`, `fpp-to-fpp` and `fpp-format` keep the annotations; no code generator reads them) |
+| `fc8602aa8` | Pass an identity function to annotatedElementSequence | no (refactoring) |
+| `c4f8d6af1` | Update test outputs for annotated connections | no (expected output of tests) |
+| `609556a9d`, `2bdca38c1` | Merge remote-tracking branch 'nasa/main' | merges |
+| `a98042ecf` | Document annotations on topology connections | no (specification and user's guide) |
+| `18fcab5f6` | Regenerate the HTML for the spec and the User's Guide | no (documents) |
+| `3dc48312f` | Merge pull request #1190 | merge of the above |
 
 ## Evidence
 

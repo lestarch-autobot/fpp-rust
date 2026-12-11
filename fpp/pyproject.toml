@@ -24,7 +24,7 @@ name = "fprime-fpp"
 # (FPP_VERSION below). fprime-util compares the installed version with the
 # pin as text and prints a warning ("unexpected version"); the build goes on.
 version = "4.0.0a2+rust.1"
-description = "FPP (F Prime Prime) compiler tools: the native Rust implementation (fpp-rust) of nasa/fpp at commit 55fe3cc, newer than the 4.0.0a2 release whose version it carries"
+description = "FPP (F Prime Prime) compiler tools: the native Rust implementation (fpp-rust) of nasa/fpp at commit 3dc4831, newer than the 4.0.0a2 release whose version it carries"
 requires-python = ">=3.9"
 license = "Apache-2.0"
 # Copies of LICENSE and NOTICE of the repository (scripts/fprime/wheel.sh

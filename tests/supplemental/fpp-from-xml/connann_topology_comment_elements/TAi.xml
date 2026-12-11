@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly name="T">
+  <comment>A comment element of the assembly</comment>
+  <instance namespace="M" name="a" type="A" base_id="256" base_id_window="20"/>
+  <connection name="C1" comment="An attribute of the connection">
+    <comment>A comment element of the connection</comment>
+    <source component="a" port="pOut" type="P" num="0" comment="An attribute of the source"/>
+    <target component="a" port="pIn" type="P" num="0" comment="An attribute of the target"/>
+  </connection>
+</assembly>

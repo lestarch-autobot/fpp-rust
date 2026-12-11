@@ -1,0 +1,5 @@
+fpp-filenames
+[ local path prefix ]/m.fpp:25.13
+    a1.pOut @ inside
+            ^
+error: -> expected
