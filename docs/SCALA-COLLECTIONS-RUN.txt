@@ -1,4 +1,4 @@
-# scripts/audit-scala-collections.py --record, reference 55fe3cc69a6ca10865f87deb9efa7cd0afc9c177
+# scripts/audit-scala-collections.py --record, reference 3dc48312f81b4b284530cb575aa8292b6d4b6fc8
 145 sites, 0 without a row
 small only: AliasCppWriter.scala:59 AbstractIterable.toList Set$Set1.filter Set$Set1.map
 small only: BasicUseAnalyzer.scala:293 AbstractIterable.toList
@@ -9,10 +9,7 @@ small only: CppWriterState.scala:191 AbstractIterable.toList Set$Set1.flatMap Se
 small only: CppWriterState.scala:197 AbstractIterable.toList Set$Set1.flatMap Set$Set2.flatMap
 small only: DictionaryJsonEncoder.scala:492 AbstractMap.map
 small only: DictionaryJsonEncoder.scala:644 AbstractIterable.foldLeft
-small only: MatchedPortNumbering.scala:166 AbstractIterable.toList
-small only: MatchedPortNumbering.scala:188 AbstractSet.$plus$plus
 small only: PortInterface.scala:45 AbstractIterable.toList
-small only: TopComponentCppWriter.scala:234 AbstractIterable.toList
 small only: TopComponents.scala:23 AbstractIterable.toList
 small only: Value.scala:90 AbstractIterable.toList
 small only: Value.scala:487 Map$Map1.map Map$Map2.map
