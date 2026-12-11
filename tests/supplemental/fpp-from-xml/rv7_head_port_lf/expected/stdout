@@ -1,0 +1,11 @@
+module A
+B {
+
+  port P(
+          ref a
+          b: X
+             .Y
+        ) -> U
+             32
+
+}

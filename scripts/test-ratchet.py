@@ -229,8 +229,41 @@ def platform_rule_cases():
     test = f"{ratchet.SUPPLEMENTAL}{TOOL}/case"
     script = "scripts/differential-locales.py"
     line = (test, "macos", script)
-    job = "jobs:\n  locales:\n    runs-on: macos-latest\n    steps:\n      - run: python3 %s --system\n"
+    job = ("jobs:\n  locales:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v4\n"
+           "      - name: Compare\n        run: python3 %s --system\n"
+           "  differential:\n    runs-on: ubuntu-latest\n    needs: [part, locales]\n    if: always()\n"
+           "    steps:\n      - run: test \"${{ needs.part.result }}\" = success\n"
+           "      - name: macOS\n        run: test \"${{ needs.locales.result }}\" = success\n")
     workflow = job % script
+    compare = f"        run: python3 {script} --system\n"
+    gate = '        run: test "${{ needs.locales.result }}" = success\n'
+
+    def changed(old, new):
+        assert old in workflow
+        return workflow.replace(old, new)
+
+    # the workflows that the seventh review got accepted, and their kin: the
+    # job that compares is there, and does not compare or does not gate
+    no_comparison = [
+        ("the job has a condition", changed("    runs-on: macos-latest\n", "    runs-on: macos-latest\n    if: false\n")),
+        ("the job may fail", changed("    runs-on: macos-latest\n",
+                                     "    runs-on: macos-latest\n    continue-on-error: true\n")),
+        ("the step may fail", changed(compare, compare + "        continue-on-error: true\n")),
+        ("the step has a condition", changed(compare, "        if: false\n" + compare)),
+        ("the step prints the name of the script", changed(compare, f"        run: echo {script}\n")),
+        ("the step runs the self-test only", changed(compare, f"        run: python3 {script} --self-test\n")),
+        ("the step ignores the failure", changed(compare, f"        run: python3 {script} --system || true\n")),
+        ("the step runs more than the comparison", changed(compare, f"        run: true; python3 {script} --system\n")),
+        ("the command is in a block with others",
+         changed(compare, f"        run: |\n          python3 {script} --system || true\n")),
+        ("the step is a comment", changed(compare, "        run: true\n        # " + compare.strip() + "\n")),
+        ("the required job does not need the job", changed("needs: [part, locales]", "needs: [part]")),
+        ("the required job needs the job and does not test its result", changed(gate, "        run: true\n")),
+        ("the required job tests the result and may fail",
+         changed(gate, gate + "        continue-on-error: true\n")),
+        ("the required job does not run when the job failed", changed("    if: always()\n", "    if: success()\n")),
+        ("another job than the required one needs the job", changed("  differential:", "  other:")),
+    ]
     return [
         ("a test without the file", None, [], workflow, None),
         ("every platform", "linux\nmacos\n", [], workflow, None),
@@ -251,12 +284,13 @@ def platform_rule_cases():
          workflow.replace("macos", "ubuntu"), "no job of"),
         ("a script that another job runs than the one on macOS", "linux\n", [line],
          job % "scripts/other.py" + "  more:\n    runs-on: ubuntu-latest\n    steps:\n"
-         f"      - run: python3 {script}\n", "no job of"),
+         f"      - run: python3 {script} --system\n", "no job of"),
         ("a line for a test that leaves nothing out", "linux\nmacos\n", [line], workflow,
          "does not leave out that platform"),
         ("a line for a test that does not exist", None,
          [(test + "_gone", "macos", script)], workflow, "does not leave out that platform"),
-    ]
+        ("the required job without a condition", "linux\n", [line], changed("    if: always()\n", ""), None),
+    ] + [(f"no comparison: {name}", "linux\n", [line], text, "no job of") for name, text in no_comparison]
 
 
 def check_platform_rule():

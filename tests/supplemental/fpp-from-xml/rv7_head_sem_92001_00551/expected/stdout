@@ -1,0 +1,39 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      active component x1 {
+
+        @ FPP from XML: could not translate format string "%lg"
+        event 9x \
+          severity activity high \
+          id １ \
+          format "{}"
+
+        enum $struct {
+          $block = 0 @< @&lt;
+        }
+
+        param $type: I64 id q \
+          set opcode 0b1 \
+          save opcode 
+
+        param $F64: I32 default 340282366920938463463374607431768211456 id - \
+          set opcode 0x 1 \
+          save opcode 017
+
+        @ &quot;&quot;&quot;
+        param out: I32 default &quot;\&quot; \
+          set opcode +3 \
+          save opcode 0o7
+
+      }
+
+    }
+
+  }
+
+}

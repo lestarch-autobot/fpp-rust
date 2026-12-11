@@ -1,0 +1,6 @@
+<?xml version="1.0"?><assembly name="async" namespace='A::&#10;::B'><instance name="inst" type="U64" base_id='A' base_id_window="18446744073709551616" namespace="A::&#10;::B"></instance>
+  <instance name="c" type='FwSizeType' base_id='0x'></instance>
+  <connection><source component="a" num="q" type="U8" port="$"></source>	<target component="b" port='default' type="" num='0x'></target></connection>
+  <connection name="id"><source component='A::b' port='every' type="F32" num="3e2"/>	<target type="F64" num="-3" port="dictionary" component='b'></target></connection>
+  <connection name="x1"><target component="a" port='high' type="U8" num='0xZ'/> <source component='inst' port='enum' type='U16' num='&#9;3'></source></connection></assembly>
+<!-- t -->

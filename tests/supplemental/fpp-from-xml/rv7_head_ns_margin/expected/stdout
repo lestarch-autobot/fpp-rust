@@ -1,0 +1,17 @@
+module A {
+
+  module 
+  |x {
+
+    module B {
+
+      enum E
+      F {
+        x = 1
+      }
+
+    }
+
+  }
+
+}

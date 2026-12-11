@@ -1,0 +1,13 @@
+module N {
+
+  @ x
+  @ | y
+  active component C
+ | D {
+
+    output port p
+    q: A
+
+  }
+
+}

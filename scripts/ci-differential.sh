@@ -111,8 +111,9 @@ xml)
     # this run, so that every run tries documents that no run has tried (the
     # scripts print the seed). Then the benchmark on three large documents
     # (valid, mostly comments, rejected at its end), within the limits of
-    # scripts/bench-from-xml.py against the reference on the JVM. First, the
-    # scripts themselves: each must fail on a defective tool.
+    # scripts/bench-from-xml.py against the reference on the JVM and against
+    # its native image (built here from the jar, as in the part `syntax`).
+    # First, the scripts themselves: each must fail on a defective tool.
     seed=${GITHUB_RUN_ID:-$$}
     scripts/test-differential-xml.sh
     python3 scripts/differential-xml-buffers.py --seed 1 --cases 300
@@ -122,7 +123,12 @@ xml)
     python3 scripts/differential-xml-charset-names.py
     python3 scripts/differential-xml-generated.py --seed 1
     python3 scripts/differential-xml-generated.py --seed "$seed"
-    python3 scripts/bench-from-xml.py --gate
+    if ! [ -x target/reference/native/fpp-from-xml ]; then
+        FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+        export FPP_GRAALVM_JAVA_HOME
+        scripts/build-reference-native.sh
+    fi
+    python3 scripts/bench-from-xml.py --gate --native target/reference/native --gate-native
     ;;
 locales)
     # Every tool in locales made here with localedef (ISO-8859-1, EUC-JP,
@@ -134,6 +140,18 @@ locales)
     scripts/ci-locales.sh
     python3 scripts/differential-locales.py --self-test
     python3 scripts/differential-locales.py
+    # The same on a system without /usr/bin/locale, made in a mount
+    # namespace: the tools then look for the locale as the C library does,
+    # in the directories and in the archive
+    python3 scripts/differential-no-locale-utility.py --self-test
+    python3 scripts/differential-no-locale-utility.py
+    # The lookup itself against the C library (its utility `locale`), on
+    # generated directories of locales and names of every spelling
+    cargo build --quiet --release -p fpp --example locale-probe
+    python3 scripts/differential-locale-lookup.py --self-test
+    for seed in ${FPP_LOCALE_SEEDS:-1 2}; do
+        python3 scripts/differential-locale-lookup.py "$seed" 2000
+    done
     ;;
 dict-layout)
     scripts/differential-supplemental.sh fpp-to-dict fpp-to-layout

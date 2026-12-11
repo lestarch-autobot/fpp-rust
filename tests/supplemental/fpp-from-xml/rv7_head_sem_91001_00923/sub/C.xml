@@ -1,0 +1,4 @@
+<!-- c -->
+<array name="enum" namespace='A::&#10;::B'><size>-2147483649</size>	<include_header>h</include_header>	<type size="0x">ENUM </type>	<comment>p\
+</comment>	<default><value>"a</value>
+  <value>1E5F</value></default>	<format>%lld%</format></array>

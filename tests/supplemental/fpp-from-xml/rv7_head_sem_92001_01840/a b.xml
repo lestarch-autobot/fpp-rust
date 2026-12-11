@@ -1,0 +1,1 @@
+<serializable name="set" namespace="A::&#10;::B"><members><member name="n" type="I128" size="18446744073709551616" default=''><!-- c --></member> <member name='entry' type="A::B" size=' 3' format="%7d"><comment>"""</comment></member> <member name="n" type="I128" size="18446744073709551616" default=''><!-- c --></member></members></serializable>

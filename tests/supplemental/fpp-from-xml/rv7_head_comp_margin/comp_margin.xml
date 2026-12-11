@@ -1,0 +1,1 @@
+<component namespace="N" name="C&#10; | D" kind="active"><comment>x&#10;  | y</comment><ports><port name="p&#10;  |q" data_type="A" kind="output"/></ports></component>

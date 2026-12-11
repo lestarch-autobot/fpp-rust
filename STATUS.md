@@ -396,18 +396,10 @@ Notes on the numbers:
   only one side creates are differences. They are no supplemental tests
   because they need locales and names that are not UTF-8. Residual, not
   compared with the reference:
-  - **The codeset is asked of the utility `locale` (`locale charmap`),
-    which is found through `PATH`**; the Java runtime asks the C library.
-    Without the utility the tools read the locale from `LOCPATH`, take a
-    locale named `*.UTF-8` or `*.utf8` for UTF-8, and take any other
-    locale for US-ASCII. So for a locale that is installed in the system
-    (not in `LOCPATH`), is not UTF-8, and is used with a `PATH` without
-    `locale`, the tools refuse a `-d` directory outside US-ASCII that the
-    reference creates, keep stale layout files with such names that the
-    reference deletes, and write `?` in the dictionary where the reference
-    writes the character. They never delete a file or create a directory
-    that the reference does not. (No such locale is installed on the
-    machines used; the case with `LOCPATH` is compared.)
+  - **The locale is looked up in the files of the C library**
+    (`fpp/src/locale.rs`); the Java runtime asks the C library. The lookup
+    is compared with the C library, not with the reference, on generated
+    names ("Locales" of unit D2 below, with what is left).
   - A codeset outside `fpp/src/native_codesets.txt`, and macOS: as for all
     tools (unit D2).
 - `scripts/differential-supplemental.sh` runs a test whose arguments leave
@@ -443,10 +435,7 @@ and `fpp-to-layout`" under "State per tool". Open:
   `fpp-from-xml` and the sixth review of unit D), against the native image
   of `55fe3cc` built with GraalVM CE for JDK 25.0.5.1, Linux x86-64, 31 GB:
   13 identical, 0 different.
-- **Locales that the utility `locale` cannot be asked for** (no `locale` on
-  `PATH`, locale not in `LOCPATH` and not UTF-8) are taken for US-ASCII: the
-  tools then do less than the reference, never something else. macOS and
-  codesets outside `fpp/src/native_codesets.txt` are not compared.
+- **Codesets outside `fpp/src/native_codesets.txt`** are not compared.
 - **The heap of the reference**: inputs on which Scala dies of `Java heap
   space` (the reviewers' `h_*`) have no test; `fpp-to-dict` gives the
   outcome of a reference with enough heap.
@@ -1401,17 +1390,48 @@ is not a test:
   in German and in `C`: 240 cases in 8 environments, no difference but the
   declared one of the messages. 5 supplemental tests run with
   `LC_ALL=C` (`rv4_cli_non_ascii_name_c_locale` and `c_locale_*`). The
-  locale is asked for (`locale charmap`; where that utility may not read
-  a locale of `LOCPATH` that the runtime finds, as on Ubuntu 26.04, whose
-  AppArmor profile `/etc/apparmor.d/locale` confines it to the locales of
-  the system, the file `LC_CTYPE` of the locale is read) only when an
-  argument or the output has a byte above 0x7F. The conformance scripts run the tools in a
-  locale of UTF-8 unless a test sets another. The utility is run by its
-  path, `/usr/bin/locale`, never from `PATH` (no audited crate asks the C
-  library without `unsafe`); as the runtime sets all categories at once,
-  the character set is US-ASCII when the utility warns that it cannot set
-  one, and also when it cannot be run and the directories of locales
-  (`LOCPATH`, `/usr/lib/locale`) do not hold every category. The part has
+  locale is looked up only when an argument or the output has a byte
+  above 0x7F, or a name that is converted to upper case has an `i`. The
+  conformance scripts run the tools in a locale of UTF-8 unless a test
+  sets another. One module answers "which locale is the process in" for
+  the character set and for the language of upper case
+  (`fpp/src/locale.rs`), and it reads the files of the GNU C library as
+  the library does (`fpp/src/locale/glibc.rs`, `archive.rs`), with no
+  process and no call of the library (no audited crate asks it without
+  `unsafe`): the aliases of `/usr/share/locale/locale.alias`, the
+  directories of `LOCPATH` and `/usr/lib/locale` under every name that the
+  library tries (codeset normalized, without codeset, territory or
+  modifier), and, when `LOCPATH` is not set or is empty, the archive
+  `/usr/lib/locale/locale-archive`, whose table of names is read. As the
+  runtime sets all categories at once, every category that is set must be
+  installed, with a file that the library accepts; else the locale is `C`:
+  US-ASCII and the upper case of the root locale, whatever the name says
+  (`de_DE.UTF-8` or `tr_TR.UTF-8` on a system that has only `en_US.utf8`),
+  and so for a locale that `LOCPATH` hides in the archive and for a name
+  with `/`, which the library refuses. The utility `/usr/bin/locale` (by
+  its path, never from `PATH`) is asked only where the files do not decide
+  (a name whose codeset the directory spells in another way and that
+  neither the names built into the library nor the aliases of its
+  converters, `gconv-modules` and `gconv-modules.d/*.conf`, settle), and
+  on macOS; where it cannot be run, the files decide.
+  Tests: `scripts/differential-locale-lookup.py` (part `locales`) compares
+  the lookup with the C library (its utility) in a mount namespace on
+  seeded directories of locales and names: 4,000 cases of two seeds in CI,
+  no difference (glibc 2.39 on x86-64, and on aarch64 in the job `Build &
+  Test (linux-aarch64)`; by hand in containers of Ubuntu 22.04 with glibc
+  2.35, Rocky Linux 9 with 2.34 and Fedora with 2.44). The 2,887
+  environments of the review of the locale case (`envs1.json`,
+  `envs2.json`, among them 108 names with `/`) were run by hand against
+  the runtime: no difference.
+  `scripts/differential-no-locale-utility.py` (part `locales`) compares the
+  tools with the reference on a system without the utility, made in a
+  mount namespace: 344 cases in 43 environments, no difference, among them
+  Turkish and Azerbaijani locales of the archive only, a Lithuanian one of
+  a directory only, the same not installed or hidden, and names with `/`.
+  Cost: 0.3 ms a run in a locale of UTF-8 where it was 0.9 ms with the
+  utility, and 0.2 ms in a Turkish locale where it was 2.2 ms (`fpp-check`
+  on a model with a parameter, median of 500 runs, Linux x86-64). The part
+  `locales` has
   environments for these: one category not installed, a locale not
   installed, another `locale` first on `PATH`. Not reproduced:
   - a locale whose codeset the runtime does not know (outside the table
@@ -1422,10 +1442,6 @@ is not a test:
     supported` on every run and goes on; for IBM1047 it does not start
     (`Error occurred during initialization of VM`). fpp-rust writes UTF-8
     and no warning (sixth review: every case differs in these locales);
-  - a locale that is only in the archive of the C library
-    (`/usr/lib/locale/locale-archive`) on a system without
-    `/usr/bin/locale`: the archive is not read, so the character set is
-    US-ASCII;
   - the messages of the XML parser in other languages ("Messages of the XML
     parser" below);
   - macOS: the job `Locales (macos)` of CI compares the tools with the
@@ -1456,7 +1472,12 @@ is not a test:
   C++ and in the dictionary (`DIAGNOSTIC`), and in the names of the commands
   of a parameter (`PIN_PRM_SET`, checked for duplicates), so in Turkish and
   Azerbaijani a port `pin` has `NUM_PİN_İNPUT_PORTS`. The tools do the
-  same; Lithuanian changes nothing in an identifier, which is ASCII.
+  same; Lithuanian changes nothing in an identifier, which is ASCII, so
+  the tools have the root locale for it (the tests `locale_case_lt_*` and
+  the Lithuanian lines of the recorded conversions hold that nothing
+  changes). Only what a tool can reach is implemented: upper case, and
+  `i` in Turkish and Azerbaijani; the reference converts nothing to lower
+  case that depends on the locale.
   `capitalize` of Scala, the hexadecimal digits of `BigInt` and the one
   system header that is sorted by lower case (`atomic`) do not depend on
   the locale. The language is that of the locale of messages (`LC_ALL`,
@@ -1468,20 +1489,81 @@ is not a test:
   the Differential check (the locales `tr_TR.UTF-8`, `az_AZ.UTF-8`,
   `lt_LT.UTF-8`, `tr_TR.ISO-8859-9`, and 40 environments of variables,
   aliases and missing locales), and the
-  conversions of 3,000 strings recorded from the runtime
-  (`fpp_core/tests/case-probe`). Not reproduced:
-  - macOS, where the runtime takes the language from the settings of the
-    user and not from the environment: the tools have the case of the
-    root locale there, which differs from the runtime only for a user
-    whose language is Turkish, Azerbaijani or Lithuanian (not measured).
-    The expected output of the tests `locale_case_*` is that of Linux, so
-    their file `platforms` names Linux only; the job `Locales (macos)`
+  upper case of 3,000 strings recorded from the runtime
+  (`fpp_core/tests/case-probe`; in Lithuanian of ASCII only), and without
+  `/usr/bin/locale` the environments `case-*` of
+  `scripts/differential-no-locale-utility.py`. Not reproduced:
+  On macOS the runtime takes the language from the settings of the user
+  and never from the environment (measured on the macOS runner of CI with
+  the pinned JDK, `scripts/macos-languages.sh` in the job `Locales
+  (macos)`: with `AppleLanguages` set to `tr-TR`, `tr`, `az`, `az-AZ` or
+  `az-Latn-AZ`, `Locale.getDefault()` is `tr_TR`, `tr_US`, `az_US`,
+  `az_AZ`, and `pin` becomes `PİN` in every environment, `LC_ALL=C` and
+  `LANG=en_US.UTF-8` included; with `lt`, `lt-LT`, `en`, `en-US`, `en-TR`
+  or `en` before `tr-TR` it stays `PIN`, also with `LC_ALL=tr_TR.UTF-8`;
+  the region `AppleLocale` changes the country only). The tools read the
+  first preferred language from the files of the settings with a reader
+  of their own (`fpp/src/locale/plist.rs`: the binary form and the XML
+  form of a property list, the one key `AppleLanguages`; no process, no
+  `unsafe`, no dependency, a file of at most 4 MiB, 300,000 mutated files
+  read in bounds by a unit test), and only when a tool first converts a
+  text with `i`. The places, in the order measured against the runtime
+  (each with `tr-TR` where the user has `en`): the managed settings of
+  the user (`/Library/Managed Preferences/USER/.GlobalPreferences.plist`;
+  the runtime follows them, `defaults read -g` does not show them); the
+  settings of the user on this host (`~/Library/Preferences/ByHost`; the
+  runtime follows them, `defaults read -g` does not show them; the name
+  of the file has the identifier of the host, so where a file of global
+  settings there has the key, `/usr/bin/defaults -currentHost read -g
+  AppleLanguages` is asked, a process, in that case only; the file of
+  another host is not followed, by neither); the settings of the user
+  (`~/Library/Preferences/.GlobalPreferences.plist`). The settings of
+  every user (`/Library/Preferences`) are not followed by the runtime
+  where the user has the key, nor by the tools. `/usr/bin/defaults read
+  -g AppleLanguages` (by its path) is asked only where the file of the
+  user is missing, cannot be read or has no such key; where it cannot be
+  run or the setting is missing, the case is that of the root
+  locale; where the setting is an empty list or no list (a state macOS
+  does not make itself), the runtime takes the language of the
+  environment, and so do the tools, by the rule measured in 34
+  environments: none unless `LC_ALL`, `LC_CTYPE` or `LANG` is set; else
+  that of the locale of messages that the C library sets (asked of
+  `/usr/bin/locale`, a process); where it sets none or `C`, that
+  of the name in `LANG`, even of a locale that is not installed
+  (`LANG=az_AZ`). The cost, measured on the macOS runner of CI (300
+  alternating runs of `fpp-check` each, started by a shell): 16.2 ms a
+  run where nothing is read, 15.9 ms where the file is read, 26.6 ms
+  where there is no file and `defaults` is asked (when `defaults` was
+  asked in every run it was 22.2 ms against 9.0 ms). The file agreed
+  with `defaults` at the first read after each of the writes of the
+  measurement (no delay of the daemon of the preferences was seen; a
+  write by `plutil` to the XML form was read as well). Declared
+  difference: the runtime does not take the home directory from `HOME`
+  and the tools do (as they take the name of the user from `USER`), so
+  with `HOME` set to a directory that has a file of settings of its own
+  the tools follow that file and the runtime the settings of the user
+  (measured: `AppleLanguages` `en`, the file below `HOME` `tr-TR`: the
+  runtime `en_US`, the tools Turkish); with a `HOME` without such a file
+  `defaults` is asked and they agree. Not measured: the setting removed
+  (the runner cannot remove it); managed settings of the computer
+  (`/Library/Managed Preferences/.GlobalPreferences.plist`), which the
+  tools do not read. Not reproduced:
+  - on macOS, the tests `locale_case_*`: their expected output is that of
+    Linux, where the environment names the language, and on macOS the
+    settings of the user do, which a test cannot set; so their file
+    `platforms` names Linux only. The job `Locales (macos)`
     runs the reference on their inputs there and compares
     (`conformance/platform-differentials.txt`), also in the locales
     `tr_TR.UTF-8` and `lt_LT.UTF-8` of macOS;
-  - letters that have a case since Unicode 17 (97 code points), and the
-    lower case of a capital sigma at the end of a word; neither can be in
-    a text that the reference converts.
+  - text outside ASCII, which the reference never converts (an identifier
+    and the name of a severity are ASCII): letters that have an upper case
+    since Unicode 17 (49 code points), the rules of Lithuanian for
+    combining marks, and lower case altogether. They were implemented
+    with the first version and are removed, with the dependency
+    `unicode-normalization` that only they needed (review of the locale
+    case, finding 4). The recorded conversions are narrowed with them, to
+    upper case, and in Lithuanian to ASCII: the lines that are gone were
+    of code that no tool can reach.
 - The reference crashes with a JVM stack trace (422 tests, listed in
   `conformance/jvm-stack-traces.txt`, which holds 650 tests of all tools
   and 4 comment lines). By decision of the program the frames
@@ -1529,14 +1611,18 @@ messages are formatted for the locale. fpp-rust has the English messages
 only. The translations are not in Apache Xerces-J (its source branches and
 the releases 2.11.0, 2.12.0 and 2.12.2 have English only), so they are an
 addition of the JDK, whose licence for them was not examined; nothing of
-them is copied or transcribed here, from source or from output. In a
+them is copied or transcribed here, from source or from output. **Program
+ruling (sixth review): the messages stay English only**, as a declared
+deviation, and no text of the JDK is copied or harvested. In a
 locale of German, French, Italian, Spanish, Swedish, Portuguese (Brazil),
 Japanese, Korean or Chinese (simplified, traditional), the standard error
 of `fpp-from-xml` for a document that is not well-formed therefore differs
 from the reference in the text of the message; the position, the exit
-status and the output are the same. `scripts/differential-locales.py` has
-such a document and a German locale, and requires of those cases that the
-message differs and nothing else does.
+status and the output are the same. Of the ten languages **only German is
+measured**: `scripts/differential-locales.py` has such a document and a
+German locale (`LC_ALL`, and `LC_MESSAGES` alone), in CI, and requires of
+those cases that the message differs and nothing else does. The other nine
+are declared from the list of bundles of the runtime, not measured.
 
 Charsets. The reference reads every charset of its JVM. The reader has
 UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, the 104 single-byte
@@ -1663,38 +1749,60 @@ numbers and names removed) is kept, with up to two of each; the 19 cases of
 UCS-4 in unusual byte orders are `ucs4_*`. The rest repeat those outcomes
 and are reproduced by the generators.
 
+Line ends and `|` in names (seventh review). An attribute of XML that
+becomes an identifier of FPP may hold any character, as a character
+reference: a line end, or a `|` after one. `FppWriter` of the reference
+writes the head of a module, component, interface, state machine and state
+with `line`, which keeps the text as it is, and the other definitions with
+`lines`, which splits at line feeds and strips the margin (`stripMargin`:
+at a line feed, a carriage return or both). We wrote the three heads with
+`lines`, and our `lines` knew the line feed only: both are corrected
+(`fpp_fpp_writer/src/fpp_writer.rs`, `fpp_codegen/src/line_utils.rs`). The
+10 minimal documents of the review and its 14 generated ones are the tests
+`rv7_head_*`, and `scripts/xml-generators/identifiers.py` (line feed,
+carriage return, both, NEL, U+2028 and tab, with and without `|` and
+blanks, in every attribute that becomes a name, of every kind of file, XML
+1.0 and 1.1) runs in CI: 300 documents at seed 1 and at a seed of the run.
+Measured here: 7,500 documents of 3 seeds, 237 of the first 1,500 differed
+before the correction, none after.
+
 Review inputs of the third review not shipped as tests: the 7,022 `sem*`
 and `sv_*` documents (random mutations, 90 MB), on which the reviewer found
 no difference outside the stack traces.
 
 Large input (`scripts/bench-from-xml.py`): three documents of 700,000
-items, best of 3 runs on one machine, time and peak resident memory against
-the reference on the JVM (JDK 25.0.5.1):
+items, best of 3 runs on one machine (Linux x86-64), time and peak resident
+memory against the reference on the JVM (JDK 25.0.5.1) and against its
+native image (`55fe3cc`, GraalVM CE 25.0.5.1,
+`scripts/build-reference-native.sh`). The part `xml` of the Differential
+check runs it with both gates (`--gate --native DIR --gate-native`); a tool
+that cannot be started ends it with an error.
 
-| Document | fpp-rust | Reference (JVM) | Time | Memory | Gate of CI (time, memory) |
-| --- | --- | --- | --- | --- | --- |
-| a valid enumeration (54 MB) | 3.8 s, 903 MB | 6.5 s, 1787 MB | 0.59 | 0.51 | 0.75, 0.75 |
-| one constant after comments, processing instructions and CDATA sections (38 MB) | 0.8 s, 275 MB | 2.6 s, 652 MB | 0.31 | 0.42 | 0.75, 0.75 |
-| constants, then an end tag that does not match (33 MB) | 1.3 s, 538 MB | 1.8 s, 387 MB | 0.70 | 1.39 | 0.9, 1.6 |
+| Document | fpp-rust | Reference (JVM) | Time, memory of the JVM | Gate | Native image | Time, memory of the native image | Gate |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| a valid enumeration (54 MB) | 3.6 s, 775 MB | 5.9 s, 1730 MB | 0.61, 0.45 | 0.75, 0.75 | 11.7 s, 860 MB | 0.31, 0.90 | 0.75, 1.0 |
+| one constant after comments, processing instructions and CDATA sections (38 MB) | 0.8 s, 243 MB | 2.3 s, 643 MB | 0.37, 0.38 | 0.75, 0.75 | 2.3 s, 351 MB | 0.36, 0.69 | 0.75, 0.9 |
+| constants, then an end tag that does not match (33 MB) | 1.1 s, 366 MB | 1.4 s, 389 MB | 0.81, 0.94 | 0.9, 1.25 | 2.1 s, 302 MB | 0.55, 1.22 | 0.9, 1.4 |
 
-So fpp-rust is faster than the JVM on each, and needs less memory where
-the document is translated; **on a document that is rejected at its end it
-needs more memory than the JVM** (1.39 here; the sixth review measured 1.35,
-and 1.12 on an error of the entity limit), about 770 bytes for each
-element of the tree. The gate of the third row only keeps that from
-growing. The valid document is still held as a tree, then as FPP syntax,
-then as lines, about 1.3 kB per constant. Since the sixth review an
-element is boxed in its node, which halved the memory of the document of
-comments (531 MB before).
-
-Against the native image of the reference (`55fe3cc`, GraalVM CE 25.0.5.1,
-`scripts/build-reference-native.sh`; `--native DIR`), measured on the valid
-enumeration at the fifth review: 0.31 of the time, 1.12 of the peak memory
-(918 MB against 821 MB). The sixth review measured 1.0 to 2.1 of the
-memory of the native image over seven shapes of document. There is no gate
-against the native image. Before the reader read in blocks and the syntax
-tree shared one location fpp-rust took 10.8 s and 1.8 GB. The largest file
-of the reference suite takes 7 ms, against 0.4 s for the reference.
+So fpp-rust is faster than both on each document, and needs less memory
+than the JVM on each. **Known difference: on a document that is rejected
+at its end it needs more memory than the native image, 1.22 times** (the
+seventh review measured 1.78 before the change below, and 1.07 on the
+valid enumeration, now 0.90): the whole file is read before it is parsed
+(33 MB here), and the tree is complete when the document is rejected,
+about 480 bytes for each element with its two attributes and the text
+after it. The gates of the third row only keep that from growing. The
+valid document is still held as a tree, then as FPP syntax, then as lines,
+about 1.1 kB per constant. Since the sixth review an element is boxed in
+its node, which halved the memory of the document of comments (531 MB
+before); since the seventh the names and texts of the tree are `Box<str>`
+and its lists have no spare room (late document 538 MB before, valid
+enumeration 903 MB). Not measured: other shapes of document against the
+native image (the sixth review measured 1.0 to 2.1 of its memory over
+seven shapes, before these changes). Before the reader read in blocks and
+the syntax tree shared one location fpp-rust took 10.8 s and 1.8 GB. The
+largest file of the reference suite takes 7 ms, against 0.4 s for the
+reference.
 
 ### Components (unit C2)
 

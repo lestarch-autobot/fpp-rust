@@ -1,0 +1,32 @@
+module A {
+
+  module B {
+
+    @ FPP from XML: could not translate array value [ \q ]
+    @ #
+    array $fatal = [#3] ENUM 
+                        ENUM  format "$$"
+
+  }
+
+}
+
+module A {
+
+  module 
+ {
+
+    module B {
+
+      struct $set {
+        n: I128
+        @ FPP from XML: could not translate format string "%7d"
+        $entry: A.B
+        n: I128
+      }
+
+    }
+
+  }
+
+}

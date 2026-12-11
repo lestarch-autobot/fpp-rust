@@ -99,6 +99,17 @@ jobs:
             ${{ runner.temp }}/ci-watchdog.log
             ${{ runner.temp }}/test-each.log
           if-no-files-found: ignore
+      # The lookup of locales reads files of the C library whose layout
+      # follows the machine: compared with the library on this one too
+      # (x86-64: the part `locales` of the Differential check)
+      - name: Compare the lookup of locales with the C library
+        if: matrix.name == 'linux-aarch64'
+        run: |
+          scripts/ci-locales.sh
+          cargo build --release -p fpp --example locale-probe
+          python3 scripts/differential-locale-lookup.py --self-test
+          python3 scripts/differential-locale-lookup.py 1 2000
+          python3 scripts/differential-locale-lookup.py 2 2000
 
   conformance:
     # The release build of the tools and the full conformance run, on every
@@ -290,6 +301,8 @@ jobs:
   # The locales part in its reduced form on macOS, whose Java runtime and C
   # library choose the character set of a locale in their own way: the
   # locales that the system ships (C, none, en_US.UTF-8, en_US.ISO8859-1).
+  # The required check `Differential` below needs this job, so it gates the
+  # merge; scripts/ratchet.py requires the step that compares, as it is.
   locales-macos:
     name: Locales (macos, reference jar vs fpp-rust)
     runs-on: macos-latest
@@ -316,16 +329,26 @@ jobs:
         run: scripts/fetch-reference.sh
       - name: Compare with the reference tools in the locales of the system
         run: python3 scripts/differential-locales.py --system
+      # The runtime on macOS takes its language, and with it the upper case,
+      # from the settings of the user: each is set, measured and put back
+      - name: Compare with the reference tools in the languages of a user
+        if: always()
+        run: scripts/macos-languages.sh
 
   differential:
     name: Differential (reference jar vs fpp-rust)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: differential-part
+    needs: [differential-part, locales-macos]
     if: always()
     steps:
       - name: Every part passed
         run: test "${{ needs.differential-part.result }}" = success
+      # the tests that leave out macOS are compared with the reference there
+      # (conformance/platform-differentials.txt): scripts/ratchet.py requires
+      # this step, as it is
+      - name: The locales of macOS passed
+        run: test "${{ needs.locales-macos.result }}" = success
 
   coverage:
     name: Coverage (per crate)

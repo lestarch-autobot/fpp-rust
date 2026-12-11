@@ -1,0 +1,12 @@
+module AB {
+
+  module C D {
+
+    queued component CD {
+
+
+    }
+
+  }
+
+}

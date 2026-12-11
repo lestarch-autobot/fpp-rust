@@ -4,7 +4,7 @@ of scripts/xml-generators (XML syntax, F Prime XML semantics, malformed
 multi-byte input, white space in attribute values).
 
 usage: scripts/differential-xml-generated.py [--seed N] [--syntax N]
-           [--semantics N] [--charsets N] [--attributes N] [--keep DIR]
+           [--semantics N] [--charsets N] [--attributes N] [--identifiers N] [--keep DIR]
 
 Runs each generator with the seed, then both tools on every case, each in a
 fresh copy of the case at the same path. The exit status, the standard
@@ -79,6 +79,7 @@ def main():
     parser.add_argument("--semantics", type=int, default=300, help="documents of the semantics generator")
     parser.add_argument("--charsets", type=int, default=2, help="documents for each charset")
     parser.add_argument("--attributes", type=int, default=300, help="documents of the attributes generator")
+    parser.add_argument("--identifiers", type=int, default=300, help="documents of the identifiers generator")
     parser.add_argument("--keep", help="directory to write the cases to (default: temporary)")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temporary:
@@ -86,7 +87,7 @@ def main():
         scratch = Path(temporary) / "work"
         scratch.mkdir()
         for name, count in (("syntax", args.syntax), ("semantics", args.semantics), ("charsets", args.charsets),
-                            ("attributes", args.attributes)):
+                            ("attributes", args.attributes), ("identifiers", args.identifiers)):
             if count:
                 subprocess.run([sys.executable, str(GENERATORS / f"{name}.py"), str(args.seed), str(count),
                                 str(cases_dir / name)], check=True)

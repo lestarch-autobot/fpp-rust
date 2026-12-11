@@ -127,6 +127,10 @@ fpp/src/
   tool.rs                Tool, ToolError, the run frame, input-file parsing
   reference_emitter.rs   diagnostics rendered in the reference format
   version.rs             the version string
+  locale.rs              the locale of the process as the Java runtime sees it: one
+                         answer for the character set and the language of upper case
+  locale/{glibc,archive}.rs   the lookup of a locale in the files of the GNU C library
+  native_encoding.rs     arguments, file names and streams in the character set of the locale
   tools/<tool>.rs        one module per tool: TOOL = name + command line + run()
   tools/multi.rs         the `fpp <command>` multi-tool
 ```

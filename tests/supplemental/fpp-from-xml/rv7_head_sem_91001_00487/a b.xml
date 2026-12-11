@@ -1,0 +1,3 @@
+<?xml version="1.0"?><enum name='param' namespace='A::&#10;::B'><comment> x </comment>
+<item name='size' value="－3" comment="&#10;"/>
+<item name='telemetry' value='0x' comment="&#10;"/></enum>

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Cases for CaseProbe.java: strings whose upper or lower case depends on
-the language of the locale.
+"""Cases for CaseProbe.java: strings whose upper case depends on the
+language of the locale. Only upper case, which is what the tools convert to
+(fpp_core/src/jvm_case.rs); in Lithuanian only ASCII.
 
 usage: case-cases.py SEED COUNT   random strings of the characters below
        case-cases.py all          every code point alone, in the root locale
@@ -19,8 +20,7 @@ ALPHABET = [
     0x268, 0x456, 0x458, 0x1D62, 0x1E2D, 0x1ECB, 0x2071, 0x1D4D2,
     0xDF, 0x3A3, 0x3C3, 0x3C2, 0x1C5, 0x149, 0xFB01, 0x10400,
 ]
-
-SIGMA = 0x3A3
+ASCII = [point for point in ALPHABET if point < 0x80]
 
 
 def points(text):
@@ -31,18 +31,15 @@ def main():
     if sys.argv[1] == "all":
         for point in range(0x110000):
             if not 0xD800 <= point < 0xE000:
-                for conversion in ("upper", "lower"):
-                    print("root", conversion, f"{point:x}")
+                print("root", "upper", f"{point:x}")
         return
     rng = random.Random(int(sys.argv[1]))
     for _ in range(int(sys.argv[2])):
-        text = [rng.choice(ALPHABET) for _ in range(rng.randint(0, 5))]
-        conversion = rng.choice(["upper", "lower"])
-        if conversion == "lower":
-            # the lower case of a capital sigma depends on where the Java
-            # runtime finds the end of a word (fpp_core/src/jvm_case.rs)
-            text = [point for point in text if point != SIGMA]
-        print(rng.choice(LANGUAGES), conversion, points(text))
-
+        language = rng.choice(LANGUAGES)
+        # what the tools convert is ASCII, where Lithuanian changes nothing;
+        # outside ASCII fpp_core/src/jvm_case.rs does not have its rules
+        alphabet = ASCII if language == "lt" else ALPHABET
+        text = [rng.choice(alphabet) for _ in range(rng.randint(0, 5))]
+        print(language, "upper", points(text))
 
 main()

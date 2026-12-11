@@ -183,7 +183,7 @@ fn string(s: &str) -> Vec<Line> {
         parts.pop();
     }
     match parts.as_slice() {
-        [part] => vec![line(format!("\"{part}\""))],
+        [part] => lines(&format!("\"{part}\"")),
         parts => concat([
             vec![line("\"\"\"")],
             parts.iter().map(|part| line(*part)).collect(),
@@ -327,7 +327,11 @@ fn module_member(member: &ModuleMember) -> Vec<Line> {
             ModuleMember::DefAliasType(d) => def_alias_type(d),
             ModuleMember::DefArray(d) => def_array(d),
             ModuleMember::DefComponent(d) => block(
-                lines(&format!("{} component {} {{", d.kind, ident(&d.name.data))),
+                vec![line(format!(
+                    "{} component {} {{",
+                    d.kind,
+                    ident(&d.name.data)
+                ))],
                 component_member,
                 &d.members,
             ),
@@ -335,12 +339,12 @@ fn module_member(member: &ModuleMember) -> Vec<Line> {
             ModuleMember::DefConstant(d) => def_constant(d),
             ModuleMember::DefEnum(d) => def_enum(d),
             ModuleMember::DefInterface(d) => block(
-                lines(&format!("interface {} {{", ident(&d.name.data))),
+                vec![line(format!("interface {} {{", ident(&d.name.data)))],
                 interface_member,
                 &d.members,
             ),
             ModuleMember::DefModule(d) => block(
-                lines(&format!("module {} {{", ident(&d.name.data))),
+                vec![line(format!("module {} {{", ident(&d.name.data)))],
                 module_member,
                 &d.members,
             ),
@@ -600,7 +604,7 @@ fn spec_tlm_channel(s: &SpecTlmChannel) -> Vec<Line> {
 fn def_state_machine(d: &DefStateMachine) -> Vec<Line> {
     let name = ident(&d.name.data);
     let Some(members) = &d.members else {
-        return lines(&format!("state machine {name}"));
+        return vec![line(format!("state machine {name}"))];
     };
     // Leave out the state enum added during syntax expansion
     let members: Vec<&StateMachineMember> = members
@@ -608,7 +612,7 @@ fn def_state_machine(d: &DefStateMachine) -> Vec<Line> {
         .filter(|m| !matches!(m, StateMachineMember::DefEnum(e) if is_state_enum(e)))
         .collect();
     block(
-        lines(&format!("state machine {name} {{")),
+        vec![line(format!("state machine {name} {{"))],
         |m: &&StateMachineMember| state_machine_member(m),
         &members,
     )
@@ -653,7 +657,11 @@ fn def_state(d: &DefState) -> Vec<Line> {
     if d.members.is_empty() {
         return lines(&format!("state {name}"));
     }
-    block(lines(&format!("state {name} {{")), state_member, &d.members)
+    block(
+        vec![line(format!("state {name} {{"))],
+        state_member,
+        &d.members,
+    )
 }
 
 fn spec_initial_transition(s: &SpecInitialTransition) -> Vec<Line> {

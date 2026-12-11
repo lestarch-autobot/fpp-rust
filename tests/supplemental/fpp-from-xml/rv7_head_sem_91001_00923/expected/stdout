@@ -1,0 +1,17 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      @ FPP from XML: could not translate array value [ "a, 1E5F ]
+      @ FPP from XML: could not translate format string "%lld%"
+      @ p\
+      array $enum = [-2147483649] ENUM 
+
+    }
+
+  }
+
+}

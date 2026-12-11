@@ -1,0 +1,15 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      enum in {
+      }
+
+    }
+
+  }
+
+}

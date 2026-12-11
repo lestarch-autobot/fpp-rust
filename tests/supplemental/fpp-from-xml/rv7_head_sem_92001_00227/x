@@ -1,0 +1,5 @@
+<!-- d -->
+<assembly name="x1" namespace='A::&#10;::B'><instance name="b" type='Fw::Time' base_id="0" namespace=""></instance>
+<instance name="a" type="U16" base_id="0Xff" namespace='::A'/>
+<instance name="é" type="U32" base_id='0Xff' namespace='N::'></instance></assembly>
+<!-- t -->

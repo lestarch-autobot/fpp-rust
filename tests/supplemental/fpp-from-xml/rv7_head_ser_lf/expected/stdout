@@ -1,0 +1,20 @@
+module A {
+
+  module  {
+
+    module B {
+
+      struct S {
+        m
+        n: U
+           8
+        o: string size 3
+                       4
+        p: F32 format "{f}"
+      }
+
+    }
+
+  }
+
+}

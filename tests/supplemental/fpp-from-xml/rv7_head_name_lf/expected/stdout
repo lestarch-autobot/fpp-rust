@@ -1,0 +1,15 @@
+module A {
+
+  module B {
+
+    enum E
+    F {
+      x
+      y = 1
+          2 @< c
+            @< d
+    }
+
+  }
+
+}

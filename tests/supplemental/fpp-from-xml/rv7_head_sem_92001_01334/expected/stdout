@@ -1,0 +1,19 @@
+@ FPP from XML: could not translate format string "%+d"
+array out = [a.b] U16 default [
+                              ]
+
+module A {
+
+  module 
+ {
+
+    module B {
+
+      enum $type {
+      }
+
+    }
+
+  }
+
+}

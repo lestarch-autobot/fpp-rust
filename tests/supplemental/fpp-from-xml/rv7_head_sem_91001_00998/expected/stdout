@@ -1,0 +1,16 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      @ FPP from XML: could not translate array value [ "p"q", 
+ ]
+      array $priority = [－3] Fw.Time format "\\{{"
+
+    }
+
+  }
+
+}

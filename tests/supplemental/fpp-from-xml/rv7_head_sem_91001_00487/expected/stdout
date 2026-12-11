@@ -1,0 +1,17 @@
+module A {
+
+  module 
+ {
+
+    module B {
+
+      enum $param {
+        $size = －3
+        $telemetry = 0x
+      }
+
+    }
+
+  }
+
+}

@@ -60,11 +60,15 @@ impl Document<'_> {
                 });
             } else if prefix.as_deref() == Some("xmlns") {
                 elem.namespaces.push(Namespace {
-                    prefix: Some(key),
+                    prefix: Some(key.into()),
                     uri: value,
                 });
             } else {
-                elem.attributes.push(Attribute { prefix, key, value });
+                elem.attributes.push(Attribute {
+                    prefix,
+                    key,
+                    value: value.into(),
+                });
             }
             names.push(attribute);
             if names.len() > MAX_ATTRIBUTES {
