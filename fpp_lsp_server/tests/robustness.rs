@@ -239,6 +239,31 @@ fn a_failing_worker_is_replaced() {
     }
 }
 
+/// A worker whose allocation is refused at the memory limit ends like one
+/// the supervisor stops there: the request has an error that names the
+/// limit, nothing but messages is on the stream of the client, one worker
+/// replaces it (no loop of restarts) and the open documents are served.
+#[test]
+fn a_worker_at_its_memory_limit_ends_cleanly() {
+    let workspace = Workspace::new("robust_refused", &[("a.fpp", A)]);
+    let a = workspace.uri("a.fpp");
+    let mut client = start(&workspace, &["--fault-injection"]);
+    client.open(&a, A);
+    let before = client.workers();
+    let response = within_bound(&mut client, "$/fpp/fault", json!({"kind": "grow"}));
+    let message = response["error"]["message"].to_string();
+    assert!(message.contains("memory limit of 512 MiB"), "{response}");
+    // The stream is read as frames: an abort message on it fails the read
+    assert_serves(&mut client, &a);
+    let after = client.workers();
+    assert_eq!(after.len(), 1, "{after:?}");
+    assert_ne!(before, after);
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(client.workers(), after, "the worker was restarted again");
+    assert_serves(&mut client, &a);
+    client.stop();
+}
+
 /// Without `--fault-injection` the request for a fault is refused.
 #[test]
 fn faults_are_refused_by_default() {
@@ -280,12 +305,16 @@ fn a_client_that_does_not_wait_is_answered() {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    server
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
+    // A server that ended early closed the pipe: its status and answers,
+    // checked next, say so better than a failed write
+    let mut stdin = server.stdin.take().unwrap();
+    match stdin.write_all(input.as_bytes()) {
+        Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+            panic!("the input is not written: {error}")
+        }
+        _ => {}
+    }
+    drop(stdin);
     let output = server.wait_with_output().unwrap();
     let text = String::from_utf8(output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(0), "{text}");

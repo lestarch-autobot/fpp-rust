@@ -1751,6 +1751,81 @@ Open:
   not excluded. Since then the Test step has a time limit, and a test server
   that is there for more than 300 s ends the test program with the name of
   the test (`fpp_lsp_server/tests/support/mod.rs`), so a next time has a log.
+  It happened a second time, on `main` at `6c3198f0` (job 147935576992):
+  again 47 minutes into the Test step, again no log, so the limits above did
+  not act; a machine that stops answering runs no time limit of its own
+  job. A re-run passed. The cause is still not found. What was tried on the
+  macOS runner (branch `devin/hunt-macos-loss`): one test thread, and
+  processor hogs next to the tests. The hogs starve the tests (59 to 86 MiB
+  of memory free, load 38, over 500 processes) but no runner was lost. Two
+  facts make memory the likely cause, as an inference: a growing worker
+  fills about 6 GiB per second, and with one test thread a worker with a
+  limit of 512 MiB was stopped at 751 MiB, so a supervisor that looks one
+  second late lets a worker take most of the 7 GB of the runner. What bounds
+  it now: the worker counts its own allocations and the one that would pass
+  the limit fails (it does not wait for the supervisor); test servers get
+  1 GiB at most; a supervisor whose client does not read ends (finding 3 of
+  the seventh review, a candidate cause: such a server stayed for ever);
+  and the Test step runs under `scripts/ci-watchdog.py`, which writes
+  memory, load, process counts and the largest processes every 2 s to an
+  artifact and every 30 s (every 2 s once memory is scarce) to the job log,
+  and ends the tests with the process table when memory is nearly gone for
+  five looks, when more than 120 servers run, or after 20 minutes. Whether
+  the streamed log of a lost runner is kept by GitHub is not known: the two
+  losses kept none.
+  It happened a third time, on pull request #130 (`Build & Test (macos)`,
+  51 minutes into the Test step, re-run green), on a commit without the
+  watchdog; GitHub keeps no log of that job either. Since then every test
+  runs in a process of its own (`scripts/test-each.py`): the job log has a
+  line when a test starts and one when it ends with its peak memory, and a
+  test whose processes hold more than 3 GiB together, looked at every
+  0.25 s, is ended and named. On Linux x86-64 the largest test holds
+  1065 MiB (`protocol frames_that_hold_no_message`), the documentation
+  tests 1687 MiB. Of the two test files named as suspects,
+  `fpp/tests/default_value_memory.rs` is compiled on Linux only, and the
+  worker of `fpp_lsp_server/tests/robustness.rs` ends itself at 512 MiB
+  (535 MiB resident measured for the test). The cause is still not found.
+  On the macOS runner the 1,977 tests take 632 s; the largest are the
+  documentation tests (1232 MiB) and
+  `nesting deep_nesting_is_accepted_with_and_without_the_tree` (1072 MiB).
+- **Equality in the Python bindings (seventh review, finding 8).** `==` is
+  reflexive and symmetric and equal objects hash alike for every class that
+  a model gives, whether it compares by handle, by value (`Eq` and `Hash`
+  of the analysis, #132) or by the relation of the analysis; `identical()`
+  is that relation as a method. A test walks the classes
+  (`test_equality_is_reflexive_and_agrees_with_hash_for_every_class`).
+  **Open:** that walk found that `Analysis.get_scope` and
+  `Analysis.get_symbol_scope` panic (`PanicException`, the interpreter
+  goes on) for a symbol that opens no scope, such as a component instance;
+  the generated wrapper calls `Analysis::get_scope`, which panics there.
+- **macOS keeps freed large blocks; the server turns that off for itself.**
+  The supervisor's resident memory on macOS was 515 to 1693 MiB at a count
+  of at most 224 MiB by its allocator, and grew with the traffic. `vmmap`
+  and `footprint` on the CI runner showed it to be `MALLOC_LARGE (empty)`:
+  freed blocks in the cache of the system allocator, dirty. With
+  `MallocLargeCache=0`, which the server now gives itself at its start on
+  macOS, the soak measured 332 to 381 MiB at most over 14 runs on the
+  macOS runner (median 362; the first two were 338 and 364) and no growth
+  from one to ten times the messages. Enforced by the soak: 384 MiB counted
+  on every platform; resident 384 MiB on Linux and 460 MiB on macOS (the
+  highest of the 14 runs and about 20% more); at most 64 MiB of growth at
+  ten times the messages on every platform (`docs/lsp-robustness.md`).
+  **Open risk: an undocumented interface.** Apple does not document
+  `MallocLargeCache`, so a later macOS may ignore or rename it. The server
+  cannot check that it took effect without `unsafe`; the soak on the macOS
+  runner is the only detector (its resident bound and growth rule fail),
+  and a user on such a macOS has a supervisor whose resident memory grows
+  with the traffic again until a release answers it. The restart itself is
+  checked by `scripts/lsp-restart.py`.
+- **Nested array values are analyzed in quadratic time.** `constant a =
+  [ [ ... 1 ... ] ]` with N brackets: `fpp-check` takes 0.6 s for 2,500
+  levels, 2.4 s for 5,000, 9.9 s for 10,000, 42 s for 20,000. The reference
+  is slower and grows faster on the same files (JVM with `-Xss1g`; it ends
+  with `StackOverflowError` at 300 levels without): 1.0 s for 300 levels,
+  2.1 s for 600, 10.6 s for 1,200, 62 s for 2,500, and no result within
+  120 s for 5,000. Both accept every file that they finish. So the test of
+  the bindings at 200,000 levels skips this one shape
+  (`test_every_method_of_every_class_on_a_deep_model`); the others run.
 - **A Python call that is interrupted leaves its compiler thread running.**
   `KeyboardInterrupt` ends the call; the thread (`fpp-compiler`) cannot be
   stopped and runs to the end of the compilation, then drops its model on a

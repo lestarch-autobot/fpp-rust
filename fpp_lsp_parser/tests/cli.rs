@@ -3,6 +3,19 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+/// Writes `input` to a child. One that ended without reading it all (an
+/// option it refuses, say) closed the pipe: that is its answer, not a
+/// failure of the test, which looks at its status and output next.
+fn feed(child: &mut std::process::Child, input: &[u8]) {
+    let mut stdin = child.stdin.take().expect("standard input is piped");
+    match stdin.write_all(input) {
+        Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+            panic!("the input is not written: {error}")
+        }
+        _ => {}
+    }
+}
+
 /// Run the executable with `args` on `input`: whether it succeeded, its
 /// standard output and its standard error.
 fn run(args: &[&str], input: &[u8]) -> (bool, String, String) {
@@ -13,12 +26,7 @@ fn run(args: &[&str], input: &[u8]) -> (bool, String, String) {
         .stderr(Stdio::piped())
         .spawn()
         .expect("the executable starts");
-    child
-        .stdin
-        .take()
-        .expect("standard input is piped")
-        .write_all(input)
-        .expect("the input is written");
+    feed(&mut child, input);
     let output = child.wait_with_output().expect("the executable ends");
     (
         output.status.success(),

@@ -2481,8 +2481,13 @@ fn emit_union_identity(u: &UnionDecl) -> TokenStream {
         Identity::Identical(eq_fn, node_id) => quote! {
             fn __eq__(&self, other: &::pyo3::Bound<'_, ::pyo3::PyAny>) -> bool {
                 match other.cast::<#base>() {
+                    // The same object is equal to itself, whatever the
+                    // native relation says of it (`Type::identical` is false
+                    // for a type without a definition)
                     ::std::result::Result::Ok(o) => {
-                        #native::#eq_fn(&self.#accessor, &o.borrow().#accessor)
+                        let other = o.borrow();
+                        ::std::ptr::eq::<#native>(&*self.#accessor, &*other.#accessor)
+                            || #native::#eq_fn(&self.#accessor, &other.#accessor)
                     }
                     ::std::result::Result::Err(_) => false,
                 }

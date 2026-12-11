@@ -21,20 +21,28 @@
 //!   and the memory of the worker are looked at every [`TICK`], whatever the
 //!   client and the worker do.
 //! - **Its memory is bounded.** What the client or the worker has not taken
-//!   waits in a queue that knows its weight (`queue`). While a queue is over
-//!   its budget the supervisor does not read from the side that fills it:
-//!   the worker waits while the client does not read its answers, and the
-//!   client waits while the worker does not read or answer its requests.
+//!   waits in a queue that knows its weight (`queue`), and the allocator
+//!   counts every byte the process holds (`crate::memory`). While the
+//!   supervisor holds its budget ([`Flow::Held`]) it takes nothing from the
+//!   worker for a client that does not read, and it refuses what the client
+//!   asks. Beyond [`MOST`] it ends the session.
+//! - **The client is always read.** `shutdown`, `exit`, `$/cancelRequest`
+//!   and the end of the input are acted on whatever the supervisor holds,
+//!   and what follows them is bounded on the wall clock, which never stands
+//!   still.
+//! - **Its state is explicit** (`state`): the session, the worker, the flow.
 
 mod documents;
 mod limits;
+mod plant;
 mod queue;
+mod state;
 mod wire;
 mod worker;
 
 use crate::lsp_ext::{SetAnalysis, SetAnalysisParams, SupervisorSync};
 use crossbeam_channel::{Receiver, Select, Sender};
-use documents::{Change, ClientEvent, Unread};
+use documents::{Change, ClientEvent, FromClient, Unread};
 pub(crate) use limits::{Limits, set_hard_memory_limit};
 use lsp_server::{ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::TextDocumentItem;
@@ -42,6 +50,7 @@ use lsp_types::notification::Notification as _;
 use lsp_types::request::Request as _;
 use queue::{Queue, ToWorker, Weight};
 use rustc_hash::{FxHashMap, FxHashSet};
+use state::{Analysis, Client, Flow, Session, State, Work};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -51,13 +60,6 @@ pub(crate) use worker::{WorkerOptions, running as running_worker};
 
 /// How often the supervisor looks at the clock and at the memory of the worker
 const TICK: Duration = Duration::from_millis(50);
-
-/// How often the supervisor looks at the memory of a worker that holds more
-/// than half of its limit. What a worker gets past the limit is what it
-/// allocates between two looks; a worker far below the limit does not reach
-/// it within a [`TICK`], and a supervisor that waits for the client is not
-/// woken more often than that.
-const NEAR_TICK: Duration = Duration::from_millis(5);
 
 /// How long the worker may be left alone before it is asked whether it is
 /// alive: an analysis that never ends is found even if the client is silent.
@@ -70,12 +72,28 @@ const MAX_FAILED_STARTS: u32 = 3;
 /// The budget of a queue, in bytes. With more than this
 ///
 /// - waiting for the client, nothing is read from the worker; with twice as
-///   much (the answers of the supervisor itself), nothing from the client;
-/// - waiting for the worker, or in requests it has not answered, nothing is
-///   read from the client.
+///   much (the answers of the supervisor itself), the flow is held;
+/// - waiting for the worker, or in requests it has not answered, the flow
+///   is held.
 ///
 /// A queue is over its budget by at most the message that took it there.
 const BUDGET: usize = 64 << 20;
+
+/// With this much waiting for the client, the client does not read: the
+/// session ends. Only the answers of the supervisor itself get a queue
+/// there, each to a request the client made without reading.
+const CLIENT_GONE: usize = 4 * BUDGET;
+
+/// The bytes the supervisor may hold in all, by the count of the allocator,
+/// before the flow is held: the open documents (`documents`), the queues
+/// and the messages that are being read.
+const HELD_AT: usize = 768 << 20;
+
+/// The bytes the supervisor holds at most, by the count of the allocator:
+/// with more it ends the session. On top of it comes only what the threads
+/// that read are reading: one message of the client and one of the worker,
+/// each of a bounded length.
+const MOST: usize = 1 << 30;
 
 /// The most requests of the worker that may wait for the client
 const MAX_ASKED: usize = 1024;
@@ -87,6 +105,9 @@ enum Stop {
     Time,
     /// It grew beyond the memory limit
     Memory,
+    /// Its allocator refused an allocation beyond the memory limit, which
+    /// ended it
+    OutOfMemory,
     /// It ended by itself: a crash
     Ended,
     /// It wrote something that is no message, or one that is too long to
@@ -97,6 +118,9 @@ enum Stop {
     Edit,
     /// The client asked for the shutdown while it was busy
     Shutdown,
+    /// The supervisor could not pass on what the client said: the flow was
+    /// held
+    Held,
 }
 
 /// Something the worker has not answered yet
@@ -155,24 +179,34 @@ pub(crate) struct Supervisor {
 
     /// For the client, until the thread that writes to it takes them
     to_client: Queue<ToClient>,
-    /// The client does not take what is written to it any more
-    client_gone: bool,
+
+    /// How far the session with the client is
+    session: Session,
+    /// What there is of a worker; `worker` is one unless this is
+    /// [`Work::Absent`] or [`Work::Behind`]
+    work: Work,
+    /// On the wall clock: when a worker that has not answered `shutdown` is
+    /// stopped, and when the supervisor ends after the input of the client
+    shutdown_by: Option<Instant>,
+    leave_by: Option<Instant>,
+    /// When the client last took something, or was first given something
+    /// after it had taken all
+    client_took: Instant,
+    /// The `initialize` the supervisor sent to the current worker itself
+    worker_initialize: Option<RequestId>,
+    /// The state that was last reported (`--fault-injection`)
+    said: Option<State>,
 
     worker: Option<Worker>,
     /// For the worker, until the thread that writes to it takes them
     to_worker: Queue<ToWorker>,
-    /// The worker has answered nothing since it started
-    starting: bool,
     failed_starts: u32,
-    /// The semantic analysis is on in the current worker
-    analysis: bool,
+    /// Whether the semantic analysis is on in the current worker
+    analysis: Analysis,
     last_contact: Duration,
 
     /// The parameters of the `initialize` of the client, for the next worker
     initialize: Option<serde_json::Value>,
-    /// The client has sent `initialized`. Until then a worker is sent its
-    /// `initialize` and nothing else: it expects `initialized` next.
-    initialized: bool,
     /// The open documents as the worker is to see them, and why it does not
     /// see their text if it does not
     documents: BTreeMap<String, (Arc<TextDocumentItem>, Option<Unread>)>,
@@ -195,30 +229,40 @@ pub(crate) struct Supervisor {
     /// Counts the edits of the client
     edits: u64,
 
-    shutdown: bool,
     /// What the last worker that was stopped for its memory held, in bytes
     over_memory: u64,
-    /// Whether the worker held more than half of its memory limit at the
-    /// last look: its memory is looked at every [`NEAR_TICK`] then
-    near_limit: bool,
+    /// The resident memory of the worker when it was last read, if the
+    /// system tells it
+    resident: Option<u64>,
+
+    /// The fault planted for the tests of the tests, and how many answers
+    /// of the worker went to the client
+    plant: Option<plant::Plant>,
+    answers: u64,
 }
 
 impl Supervisor {
     pub(crate) fn new(limits: Limits, options: WorkerOptions) -> Self {
         Supervisor {
+            plant: plant::Plant::from_environment(options.fault_injection),
+            answers: 0,
             limits,
             options,
             clock: Clock::new(),
             to_client: Queue::default(),
-            client_gone: false,
+            session: Session::Fresh,
+            work: Work::Absent,
+            shutdown_by: None,
+            leave_by: None,
+            client_took: Instant::now(),
+            said: None,
+            worker_initialize: None,
             worker: None,
             to_worker: Queue::default(),
-            starting: true,
             failed_starts: 0,
-            analysis: true,
+            analysis: Analysis::On,
             last_contact: Duration::ZERO,
             initialize: None,
-            initialized: false,
             documents: BTreeMap::new(),
             reported: FxHashSet::default(),
             open: BTreeMap::new(),
@@ -229,9 +273,8 @@ impl Supervisor {
             asked: FxHashMap::default(),
             next_id: 0,
             edits: 0,
-            shutdown: false,
             over_memory: 0,
-            near_limit: false,
+            resident: None,
         }
     }
 
@@ -242,32 +285,35 @@ impl Supervisor {
     pub(crate) fn run(
         mut self,
         client: Sender<ToClient>,
-        messages: Receiver<Message>,
+        messages: Receiver<FromClient>,
     ) -> std::io::Result<bool> {
         // The edits of the client are applied on a thread of their own
         let messages = documents::follow(messages)?;
         self.start_worker(None);
         let ticks = crossbeam_channel::tick(TICK);
-        let near_ticks = crossbeam_channel::tick(NEAR_TICK);
-        let mut client_done = false;
-        let mut done_since = None;
         loop {
-            if client_done && self.open.values().all(|open| open.request.is_none()) {
-                // A client may send all it has to say at once, `exit`
-                // included: the requests it made were answered first, each
-                // within its bound. Now it gets the edit limit to take
-                // the answers.
-                let since = *done_since.get_or_insert_with(Instant::now);
-                if self.to_client.is_empty() || since.elapsed() >= self.limits.edit {
-                    break;
-                }
+            let leaves = self.may_leave();
+            self.say_state();
+            if leaves {
+                break;
             }
             let for_client = self.to_client.weight();
-            let take_worker = for_client < BUDGET;
-            let take_client = !client_done
-                && for_client < 2 * BUDGET
-                && self.to_worker.weight() < BUDGET
-                && self.open_weight < BUDGET;
+            if for_client >= CLIENT_GONE || crate::memory::allocated() >= MOST {
+                eprintln!(
+                    "fpp_lsp_server: the client does not read: {for_client} bytes wait for it"
+                );
+                break;
+            }
+            if self.work == Work::Behind && self.flow() == Flow::Free {
+                self.start_worker(None);
+            }
+            let take_worker = for_client < BUDGET && crate::memory::allocated() < HELD_AT;
+            // The client is always read: what it says ends the session
+            // or a request, whatever the supervisor holds
+            let take_client = !matches!(
+                self.session,
+                Session::Leaving { .. } | Session::Draining { .. }
+            );
             let worker = self.worker.as_ref();
             let output = worker.map(|worker| worker.output().clone());
             let input = worker.map(|worker| worker.input().clone());
@@ -276,7 +322,6 @@ impl Supervisor {
 
             let mut select = Select::new();
             let tick = select.recv(&ticks);
-            let near_tick = self.near_limit.then(|| select.recv(&near_ticks));
             let from_client = take_client.then(|| select.recv(&messages));
             let from_worker = output
                 .as_ref()
@@ -292,13 +337,10 @@ impl Supervisor {
             if index == Some(tick) {
                 let _ = ready.recv(&ticks);
                 self.check();
-            } else if index == near_tick {
-                let _ = ready.recv(&near_ticks);
-                self.check_memory();
             } else if index == from_client {
                 match ready.recv(&messages) {
                     Ok(event) => self.on_client(event),
-                    Err(_) => client_done = true,
+                    Err(_) => self.leave(),
                 }
             } else if let Some(output) = output.as_ref().filter(|_| index == from_worker) {
                 let message = ready.recv(output).ok();
@@ -308,10 +350,10 @@ impl Supervisor {
                 if let Some(message) = self.to_client.pop()
                     && ready.send(&client, message).is_err()
                 {
-                    // The client does not read any more; its input ends too
-                    self.client_gone = true;
-                    self.to_client.clear();
+                    // The client does not take what is written to it any more
+                    break;
                 }
+                self.client_took = Instant::now();
             } else if let Some(input) = input.as_ref().filter(|_| index == to_worker)
                 && let Some(message) = self.to_worker.pop()
             {
@@ -319,10 +361,107 @@ impl Supervisor {
                 let _ = ready.send(input, message);
             }
         }
+        if self.options.fault_injection {
+            // For the soak: resident memory above its bound is told apart
+            // from memory that the supervisor holds
+            let most = crate::memory::most_allocated() >> 20;
+            eprintln!("fpp_lsp_server: counted at most {most} MiB");
+        }
         if let Some(mut worker) = self.worker.take() {
             worker.stop_after(Duration::from_secs(1));
         }
-        Ok(self.shutdown)
+        Ok(self.session.is_shut_down())
+    }
+
+    /// Whether the supervisor can hold more
+    fn flow(&self) -> Flow {
+        let held = self.to_client.weight() >= 2 * BUDGET
+            || self.to_worker.weight() >= BUDGET
+            || self.open_weight >= BUDGET
+            || crate::memory::allocated() >= HELD_AT;
+        match held {
+            true => Flow::Held,
+            false => Flow::Free,
+        }
+    }
+
+    /// Whether the client takes what is written to it: nothing waits for
+    /// it, or it took something within the edit limit of the wall clock
+    fn client(&self) -> Client {
+        match self.to_client.is_empty() || self.client_took.elapsed() < self.limits.edit {
+            true => Client::Reading,
+            false => Client::Stalled,
+        }
+    }
+
+    fn client_reads(&self) -> bool {
+        self.client() == Client::Reading
+    }
+
+    /// The state of the supervisor
+    fn state(&self) -> State {
+        State {
+            session: self.session,
+            work: self.work,
+            analysis: self.analysis,
+            client: self.client(),
+            flow: self.flow(),
+        }
+    }
+
+    /// Says the state when it has changed, for the test of the states
+    fn say_state(&mut self) {
+        let state = self.state();
+        if self.options.fault_injection && self.said != Some(state) {
+            eprintln!("{}", state.line());
+            self.said = Some(state);
+        }
+    }
+
+    /// The input of the client has ended. What it asked is still answered,
+    /// each request within its bound; a client that does not read gets
+    /// nothing more, and the supervisor ends once it has not read for the
+    /// edit limit.
+    fn leave(&mut self) {
+        let clean = self.session.is_shut_down();
+        self.session = Session::Leaving { clean };
+        self.leave_by = Some(Instant::now() + self.limits.time);
+    }
+
+    /// Whether the supervisor ends now: the input of the client has ended,
+    /// and its requests are answered and written, or their time is over.
+    /// A client may send all it has to say at once, `exit` included: once
+    /// its requests are answered it gets the edit limit to take the answers.
+    fn may_leave(&mut self) -> bool {
+        let Some(leave_by) = self.leave_by else {
+            return false;
+        };
+        let now = Instant::now();
+        if self.open.values().all(|open| open.request.is_none()) {
+            if self.to_client.is_empty() {
+                return true;
+            }
+            if let Session::Leaving { clean } = self.session {
+                self.session = Session::Draining { clean };
+                self.leave_by = Some(now + self.limits.edit);
+            }
+        }
+        if !self.client_reads() {
+            // Nothing more gets to this client
+            return true;
+        }
+        if now < self.leave_by.unwrap_or(leave_by) {
+            return false;
+        }
+        let Session::Leaving { clean } = self.session else {
+            return true;
+        };
+        // The time of the requests is over: they are answered so, and the
+        // client gets the edit limit to take the answers
+        self.session = Session::Draining { clean };
+        self.leave_by = Some(now + self.limits.edit);
+        self.stop_worker(Stop::Time);
+        false
     }
 
     fn send_client(&mut self, message: impl Into<Message>) {
@@ -330,9 +469,11 @@ impl Supervisor {
     }
 
     fn pass_client(&mut self, message: ToClient) {
-        if !self.client_gone {
-            self.to_client.push(message);
+        if self.to_client.is_empty() {
+            // The time the client has for it starts now
+            self.client_took = Instant::now();
         }
+        self.to_client.push(message);
     }
 
     fn fresh_id(&mut self) -> RequestId {
@@ -347,10 +488,11 @@ impl Supervisor {
     /// `initialize` is the request of the client, if the worker before this
     /// one ended over it.
     fn start_worker(&mut self, initialize: Option<Arc<Request>>) {
-        self.starting = true;
+        self.work = Work::Starting;
         self.last_contact = self.clock.now();
+        self.resident = None;
         let options = WorkerOptions {
-            analysis: self.analysis,
+            analysis: self.analysis == Analysis::On,
             memory: self.limits.memory,
             ..self.options.clone()
         };
@@ -358,9 +500,10 @@ impl Supervisor {
             Ok(worker) => self.worker = Some(worker),
             Err(error) => {
                 eprintln!("fpp_lsp_server: cannot start the worker: {error}");
+                self.work = Work::Absent;
                 self.failed_starts = MAX_FAILED_STARTS;
                 if let Some(request) = initialize {
-                    self.initialize = None;
+                    self.forget_initialize();
                     self.refuse(request.id.clone(), ErrorCode::RequestFailed, NO_WORKER);
                 }
                 return;
@@ -370,10 +513,19 @@ impl Supervisor {
             self.forward(request);
         } else if let Some(params) = self.initialize.clone() {
             let id = self.fresh_id();
+            self.worker_initialize = Some(id.clone());
             self.ask(id, lsp_types::request::Initialize::METHOD, params);
         }
-        if self.initialized {
+        if self.session >= Session::Serving {
             self.serve();
+        }
+    }
+
+    /// The `initialize` of the client was refused: it may send another
+    fn forget_initialize(&mut self) {
+        self.initialize = None;
+        if self.session == Session::Initializing {
+            self.session = Session::Fresh;
         }
     }
 
@@ -452,7 +604,11 @@ impl Supervisor {
         let Some(mut worker) = self.worker.take() else {
             return;
         };
-        let status = worker.stop_after(Duration::ZERO);
+        let (status, out_of_memory) = worker.stop_after(Duration::ZERO);
+        let why = match why {
+            Stop::Ended if out_of_memory => Stop::OutOfMemory,
+            why => why,
+        };
         let reason = self.reason(why, &status);
         eprintln!("fpp_lsp_server: the worker was stopped: {reason}");
         self.to_worker.clear();
@@ -460,10 +616,19 @@ impl Supervisor {
         self.open_weight = 0;
         self.hurry = None;
         self.asked.clear();
-        if self.starting && why != Stop::Shutdown {
+        let asked = !matches!(why, Stop::Shutdown | Stop::Held);
+        if self.work == Work::Starting && asked {
             self.failed_starts += 1;
         }
-        let restart = why != Stop::Shutdown && self.failed_starts < MAX_FAILED_STARTS;
+        self.work = match why {
+            Stop::Held => Work::Behind,
+            _ => Work::Absent,
+        };
+        let closed = matches!(
+            self.session,
+            Session::ShuttingDown | Session::Leaving { clean: true } | Session::Draining { .. }
+        );
+        let restart = asked && !closed && self.failed_starts < MAX_FAILED_STARTS;
         let mut initialize = None;
         let mut again = Vec::new();
         for open in std::mem::take(&mut self.open).into_values() {
@@ -478,10 +643,10 @@ impl Supervisor {
                 if restart {
                     initialize = Some(request);
                 } else {
-                    self.initialize = None;
+                    self.forget_initialize();
                     self.refuse(open.id, ErrorCode::RequestFailed, &not_answered(&reason));
                 }
-            } else if why == Stop::Edit && open.edits == self.edits && !self.shutdown {
+            } else if why == Stop::Edit && open.edits == self.edits && !self.session.is_closing() {
                 again.push(request);
             } else if why == Stop::Edit {
                 let message = "the document changed before the request was answered";
@@ -494,12 +659,12 @@ impl Supervisor {
         for uri in std::mem::take(&mut self.reported) {
             self.publish(&uri, vec![]);
         }
-        if why == Stop::Shutdown {
+        if !asked {
             return;
         }
         if why != Stop::Edit {
             // Most likely the analysis of the current text; do not repeat it
-            self.analysis = false;
+            self.analysis = Analysis::Off;
             self.send_client(Notification::new(
                 lsp_types::notification::ShowMessage::METHOD.to_string(),
                 lsp_types::ShowMessageParams {
@@ -532,6 +697,17 @@ impl Supervisor {
                 self.over_memory >> 20,
                 self.limits.memory >> 20
             ),
+            Stop::OutOfMemory => {
+                let limit = self.limits.memory >> 20;
+                // What the system counted against what the allocator did
+                match self.resident {
+                    Some(resident) => format!(
+                        "it reached the memory limit of {limit} MiB (resident memory last read: {} MiB)",
+                        resident >> 20
+                    ),
+                    None => format!("it reached the memory limit of {limit} MiB"),
+                }
+            }
             Stop::Ended => format!("it ended unexpectedly ({status})"),
             Stop::Output => format!(
                 "it wrote something that is not a message of at most {} bytes",
@@ -539,17 +715,25 @@ impl Supervisor {
             ),
             Stop::Edit => "a document changed while it was busy".to_string(),
             Stop::Shutdown => "the client asked for the shutdown while it was busy".to_string(),
+            Stop::Held => HELD.to_string(),
         }
     }
 
     // ---- messages of the client -------------------------------------------
 
     fn on_client(&mut self, event: ClientEvent) {
+        if let Some(answer) = event.rejection {
+            return self.pass_client(ToClient::Frame(answer.into()));
+        }
         match event.message {
             Message::Request(request) => self.request(Arc::new(request)),
             Message::Response(response) => {
                 // An answer to a worker that is gone is dropped
                 if let Some(id) = self.asked.remove(&response.id) {
+                    if self.flow() == Flow::Held {
+                        // The worker waits for an answer it cannot be given
+                        return self.stop_worker(Stop::Held);
+                    }
                     self.send_worker(Message::Response(Response {
                         id,
                         ..with_result(response)
@@ -569,10 +753,14 @@ impl Supervisor {
         let id = request.id.clone();
         let is_shutdown = request.method == lsp_types::request::Shutdown::METHOD;
         if request.method == lsp_types::request::Initialize::METHOD {
-            if self.initialize.is_some() {
+            if self.session != Session::Fresh {
                 let message = "initialize was sent before";
                 return self.refuse(id, ErrorCode::InvalidRequest, message);
             }
+            if self.flow() == Flow::Held {
+                return self.refuse(id, ErrorCode::RequestFailed, HELD);
+            }
+            self.session = Session::Initializing;
             self.initialize = Some(request.params.clone());
             return match self.worker {
                 Some(_) => self.forward(request),
@@ -583,31 +771,40 @@ impl Supervisor {
                 }
             };
         }
-        if self.initialize.is_none() {
+        if self.session == Session::Fresh {
             let message = "initialize has not been sent";
             return self.refuse(id, ErrorCode::ServerNotInitialized, message);
         }
         if is_shutdown {
-            let first = !self.shutdown;
-            self.shutdown = true;
-            if self.worker.is_none() || !first {
+            let before = self.session;
+            self.session = Session::ShuttingDown;
+            if self.worker.is_none() || before == Session::ShuttingDown {
                 return self.send_client(Response::new_ok(id, ()));
             }
-            if !self.initialized {
-                // The worker waits for `initialized` and takes nothing else
+            if before == Session::Initializing || self.flow() == Flow::Held || !self.client_reads()
+            {
+                // The worker waits for `initialized` and takes nothing
+                // else, cannot be told, or waits for a client that does
+                // not read
                 self.send_client(Response::new_ok(id, ()));
                 return self.stop_worker(Stop::Shutdown);
             }
+            // The worker gets the edit limit of the wall clock to answer:
+            // its own clock stands still while the client does not read
+            self.shutdown_by = Some(Instant::now() + self.limits.edit);
             self.forward(request);
             return self.hurry();
         }
-        if self.shutdown {
+        if self.session == Session::ShuttingDown {
             let message = "the server is shutting down";
             return self.refuse(id, ErrorCode::InvalidRequest, message);
         }
-        if !self.initialized {
+        if self.session == Session::Initializing {
             let message = "initialized has not been sent";
             return self.refuse(id, ErrorCode::ServerNotInitialized, message);
+        }
+        if self.flow() == Flow::Held {
+            return self.refuse(id, ErrorCode::RequestFailed, HELD);
         }
         if self.worker.is_none() {
             return self.refuse(id, ErrorCode::RequestFailed, NO_WORKER);
@@ -632,14 +829,21 @@ impl Supervisor {
             document.is_some() || method == lsp_types::notification::DidChangeWatchedFiles::METHOD;
         // The document as the worker is to see it, where it still is open
         let seen = document.and_then(|change| self.follow(change));
+        let held = self.flow() == Flow::Held;
         if method == lsp_types::notification::Initialized::METHOD {
-            if self.initialize.is_some() && !self.initialized {
-                self.initialized = true;
-                self.serve();
+            if self.session == Session::Initializing {
+                self.session = Session::Serving;
+                match held {
+                    true => self.stop_worker(Stop::Held),
+                    false => self.serve(),
+                }
             }
             return;
         }
-        if !self.initialized {
+        if method == lsp_types::notification::Cancel::METHOD && held {
+            return self.cancel(notification.params);
+        }
+        if self.session < Session::Serving {
             // Before `initialized` the worker takes nothing. What is said of
             // the documents is kept, the rest has no meaning yet. `exit`
             // ends the input, and with it the worker.
@@ -648,7 +852,11 @@ impl Supervisor {
         if is_edit {
             self.edits += 1;
         }
-        if is_edit && !self.shutdown {
+        if held {
+            // The worker cannot be told: the next one is, of all of it
+            return self.stop_worker(Stop::Held);
+        }
+        if is_edit && self.session == Session::Serving {
             if self.worker.is_none() {
                 // One more attempt on the new text, still without the analysis
                 self.start_worker(None);
@@ -656,7 +864,7 @@ impl Supervisor {
             }
             // A worker that is starting is reading the project and is left
             // to do so
-            if !self.starting {
+            if self.work != Work::Starting {
                 self.hurry();
             }
         }
@@ -670,12 +878,40 @@ impl Supervisor {
         }
         // After the edit: the analysis is for the new text, not for the one
         // it was switched off over
-        if is_edit && !self.shutdown && !self.analysis {
-            self.analysis = true;
+        if is_edit && self.session == Session::Serving && self.analysis == Analysis::Off {
+            self.analysis = Analysis::On;
             self.tell(SetAnalysis::METHOD, SetAnalysisParams { enabled: true });
         }
         if self.worker.is_some() && !is_cancel {
             self.sync();
+        }
+    }
+
+    /// With the flow held: the request the client cancels is answered as
+    /// cancelled here, and what the worker answers to it later is dropped.
+    /// The worker is not told. `initialize` and `shutdown` are not
+    /// cancelled: the session depends on their answers.
+    fn cancel(&mut self, params: serde_json::Value) {
+        let Ok(params) = serde_json::from_value::<lsp_types::CancelParams>(params) else {
+            return;
+        };
+        let id = match params.id {
+            lsp_types::NumberOrString::Number(id) => RequestId::from(id),
+            lsp_types::NumberOrString::String(id) => RequestId::from(id),
+        };
+        let session = [
+            lsp_types::request::Initialize::METHOD,
+            lsp_types::request::Shutdown::METHOD,
+        ];
+        let Some(&at) = self.open_ids.get(&id) else {
+            return;
+        };
+        let cancels = self.open.get(&at).and_then(|open| open.request.as_ref());
+        if cancels.is_some_and(|request| !session.contains(&request.method.as_str())) {
+            self.open_ids.remove(&id);
+            self.forget(at);
+            let message = "the request was cancelled";
+            self.refuse(id, ErrorCode::RequestCanceled, message);
         }
     }
 
@@ -737,7 +973,7 @@ impl Supervisor {
     fn on_worker(&mut self, message: Option<FromWorker>) {
         let Some(message) = message else {
             // After `shutdown` the worker ends as it should
-            let why = match self.shutdown {
+            let why = match self.session.is_shut_down() {
                 true => Stop::Shutdown,
                 false => Stop::Ended,
             };
@@ -749,10 +985,29 @@ impl Supervisor {
                 let Some(at) = self.open_ids.remove(&id) else {
                     return;
                 };
-                self.starting = false;
-                self.failed_starts = 0;
-                if self.forget(at).is_some_and(|open| open.request.is_some()) {
-                    self.pass_client(ToClient::Frame(frame));
+                let open = self.forget(at);
+                let request = open.and_then(|open| open.request);
+                let is_initialize = self.worker_initialize.take_if(|own| *own == id).is_some()
+                    || request.as_ref().is_some_and(|request| {
+                        request.method == lsp_types::request::Initialize::METHOD
+                    });
+                if !is_initialize {
+                    // It got through what the client has said so far. The
+                    // answer to `initialize` does not show that: a worker
+                    // that ends over the documents every time is not
+                    // started without end
+                    self.work = Work::Answering;
+                    self.failed_starts = 0;
+                }
+                if request.is_some() {
+                    self.answers += u64::from(!is_initialize);
+                    let copies = match self.plant.filter(|_| !is_initialize) {
+                        Some(plant) => plant.copies(self.answers),
+                        None => 1,
+                    };
+                    for _ in 0..copies {
+                        self.pass_client(ToClient::Frame(frame.clone()));
+                    }
                 }
             }
             FromWorker::Request { id, method, params } => {
@@ -793,15 +1048,16 @@ impl Supervisor {
     /// there is a worker after it.
     fn check_memory(&mut self) -> bool {
         let used = self.worker.as_mut().map(|worker| worker.memory());
-        self.near_limit = used.flatten().unwrap_or(0) > self.limits.memory / 2;
         match used {
             Some(Some(used)) if used > self.limits.memory => {
                 self.over_memory = used;
-                self.near_limit = false;
                 self.stop_worker(Stop::Memory);
                 false
             }
-            Some(_) => true,
+            Some(used) => {
+                self.resident = used.or(self.resident);
+                true
+            }
             None => false,
         }
     }
@@ -809,6 +1065,11 @@ impl Supervisor {
     fn check(&mut self) {
         if !self.check_memory() {
             return;
+        }
+        // On the wall clock: the worker has not answered `shutdown`
+        if self.shutdown_by.is_some_and(|by| Instant::now() >= by) {
+            self.shutdown_by = None;
+            return self.stop_worker(Stop::Shutdown);
         }
         let now = self.clock.now();
         let hurried = self
@@ -822,7 +1083,7 @@ impl Supervisor {
             .next()
             .is_some_and(|open| open.deadline <= now);
         if hurried || late {
-            let why = match (self.shutdown, hurried) {
+            let why = match (self.session.is_shut_down(), hurried) {
                 (true, _) => Stop::Shutdown,
                 (false, true) => Stop::Edit,
                 (false, false) => Stop::Time,
@@ -830,7 +1091,7 @@ impl Supervisor {
             return self.stop_worker(why);
         }
         let idle = now.saturating_sub(self.last_contact) >= IDLE_CHECK;
-        if self.initialized && self.open.is_empty() && idle {
+        if self.session >= Session::Serving && self.open.is_empty() && idle {
             self.last_contact = now;
             self.sync();
         }
@@ -839,6 +1100,9 @@ impl Supervisor {
 
 const NO_WORKER: &str =
     "the language server keeps failing on this project; it starts again when a document changes";
+
+const HELD: &str = "the language server holds all it may: the client does not read what is \
+                    written to it, or asks faster than it is answered";
 
 fn not_answered(reason: &str) -> String {
     format!("the request was not answered: {reason}")

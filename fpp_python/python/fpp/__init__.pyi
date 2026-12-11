@@ -2533,8 +2533,11 @@ def analyze(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] =
     runs in a child process (`fpp.isolated.diagnostics`) with a memory limit,
     which is killed when the time is up, and the call then raises
     `TimeoutError` or `MemoryError` and leaves nothing running. Only an input
-    the child process has finished is compiled in this process, so such a call
-    compiles twice. Without `timeout` neither time nor memory is bounded, and
+    the child process has finished is compiled in this process, so a call with
+    `timeout` compiles twice and starts a Python process: it takes more than
+    twice the time of the call without (the model cannot be handed over from
+    the child process: it is not picklable). Without `timeout` neither time
+    nor memory is bounded, and
     a compiler thread that is interrupted finishes in the background.
 
     Raises `OSError` if a path cannot be read, `ValueError` if no source is given.
@@ -2564,8 +2567,11 @@ def parse(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = N
     runs in a child process (`fpp.isolated.diagnostics`) with a memory limit,
     which is killed when the time is up, and the call then raises
     `TimeoutError` or `MemoryError` and leaves nothing running. Only an input
-    the child process has finished is compiled in this process, so such a call
-    compiles twice. Without `timeout` neither time nor memory is bounded, and
+    the child process has finished is compiled in this process, so a call with
+    `timeout` compiles twice and starts a Python process: it takes more than
+    twice the time of the call without (the model cannot be handed over from
+    the child process: it is not picklable). Without `timeout` neither time
+    nor memory is bounded, and
     a compiler thread that is interrupted finishes in the background.
 
     Raises `OSError` if a path cannot be read, `ValueError` if no input is given.

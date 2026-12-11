@@ -33,7 +33,8 @@ pub fn reference_id(node: fpp_core::Node) -> i32 {
 
 /// The hash of the `AstNode` that holds `data`
 pub fn node<T: ScalaHash + AstNode>(data: &T) -> i32 {
-    node_hash(data.id(), data.scala_hash())
+    // A syntax tree is as deep as the model nests it
+    node_hash(data.id(), fpp_core::stack::grow(|| data.scala_hash()))
 }
 
 /// The hash of the `AstNode` with the identity `node` whose data hashes to

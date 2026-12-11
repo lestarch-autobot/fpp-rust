@@ -68,7 +68,7 @@ pub(crate) trait TypeVisitor {
     }
 
     fn ty(&self, input: Self::In<'_>, t: &Type) -> Self::Out {
-        self.match_type(input, t)
+        fpp_core::stack::grow(|| self.match_type(input, t))
     }
 
     /// Dispatch a type to the hook of its case. Visitors do not override this.

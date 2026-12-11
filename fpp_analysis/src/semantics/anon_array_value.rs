@@ -10,7 +10,7 @@ use std::sync::Arc;
 #[derive(Debug, Clone)]
 pub struct AnonArrayValue {
     /// The elements, in order
-    elements: Elements,
+    pub(super) elements: Elements,
     /// The single element that this value was promoted from, when the array
     /// size was not known.
     pub scalar: Option<Arc<Value>>,
@@ -22,13 +22,13 @@ pub struct AnonArrayValue {
 /// scalar promoted to an array) stores the element once, whatever its size:
 /// the size of an array may be as large as 2^31 - 1.
 #[derive(Debug, Clone)]
-enum Elements {
+pub(super) enum Elements {
     /// One value per element. Shared, as the values of the reference are: an
     /// array expression whose elements name one constant holds references to
     /// its value, so a chain of constants that are each `[c, c]` of the next
     /// one is a graph of as many lists as there are constants, not a tree
     /// of 2^n.
-    List(Arc<[Value]>),
+    List(Arc<Vec<Value>>),
     /// `size` copies of one element
     Repeated { element: Arc<Value>, size: usize },
 }
@@ -37,7 +37,7 @@ impl AnonArrayValue {
     /// An anonymous array value with the given elements
     pub fn new(elements: Vec<Value>) -> AnonArrayValue {
         AnonArrayValue {
-            elements: Elements::List(elements.into()),
+            elements: Elements::List(Arc::new(elements)),
             scalar: None,
         }
     }
@@ -57,7 +57,7 @@ impl AnonArrayValue {
     /// the element is recorded as the array's scalar and there are no elements
     pub fn promoted(elt: Value) -> AnonArrayValue {
         AnonArrayValue {
-            elements: Elements::List(Arc::new([])),
+            elements: Elements::List(Arc::new(Vec::new())),
             scalar: Some(Arc::new(elt)),
         }
     }
@@ -190,9 +190,9 @@ impl AnonArrayValue {
     /// whatever the array's size. Returns `None` as soon as `f` does.
     fn try_map_elements(&self, mut f: impl FnMut(&Value) -> Option<Value>) -> Option<Elements> {
         Some(match &self.elements {
-            Elements::List(elements) => {
-                Elements::List(elements.iter().map(f).collect::<Option<Arc<[Value]>>>()?)
-            }
+            Elements::List(elements) => Elements::List(Arc::new(
+                elements.iter().map(f).collect::<Option<Vec<Value>>>()?,
+            )),
             Elements::Repeated { element, size } => Elements::Repeated {
                 element: Arc::new(f(element)?),
                 size: *size,

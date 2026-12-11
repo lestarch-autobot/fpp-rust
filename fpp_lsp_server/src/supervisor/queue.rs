@@ -2,6 +2,11 @@
 //! take it, with the memory it costs: the supervisor stops reading from the
 //! one side while the other does not take what it is owed, so that its own
 //! memory is bounded whatever the two of them do.
+//!
+//! The weights say which side fills the supervisor. They are about the
+//! memory, not the memory: what the supervisor holds in all, the tables and
+//! the allocator's own share included, is counted by the allocator
+//! (`crate::memory`), and that count is what bounds it.
 
 use lsp_server::{Message, Request, RequestId};
 use lsp_types::TextDocumentItem;
@@ -93,7 +98,7 @@ impl Weight for ToWorker {
             ToWorker::Message(message) => message.weight(),
             ToWorker::Request(request) => request.weight(),
             ToWorker::Open(document) | ToWorker::Change(document) => {
-                document.text.len() + document.uri.as_str().len()
+                document.text.len() + document.uri.as_str().len() + document.language_id.len()
             }
         }
     }

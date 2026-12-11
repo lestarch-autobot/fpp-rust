@@ -393,3 +393,164 @@ def test_a_method_on_deeply_nested_structs_has_the_stack_it_needs():
     structs nested 4,000 deep ended it with a segmentation fault."""
     done = subprocess.run([sys.executable, "-c", DEEP_STRUCTS], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+DEEP_WALK = os.path.join(os.path.dirname(__file__), "deep_walk.py")
+DEEP_SHAPES = ["struct-value", "array-value", "alias-chain", "struct-chain", "array-chain", "every-kind"]
+
+
+def deep_walk(shape, levels):
+    """Runs deep_walk.py on a thread with a stack of 64 KiB, in a process of
+    its own that is ended with all it started when it takes too long"""
+    child = subprocess.Popen(
+        [sys.executable, DEEP_WALK, shape, str(levels), str(64 << 10)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+    )
+    try:
+        out, err = child.communicate(timeout=600)
+    except subprocess.TimeoutExpired:
+        os.killpg(child.pid, signal.SIGKILL)
+        out, err = child.communicate()
+        pytest.fail(f"deep_walk.py {shape} {levels} did not end:\n{out}\n{err}")
+    assert child.returncode == 0, f"status {child.returncode}:\n{out}\n{err}"
+    lines = out.splitlines()
+    assert lines[-1] == "done", out
+    return lines[-3].split()[1:]
+
+
+@pytest.mark.parametrize("levels", [3_000, 200_000])
+@pytest.mark.parametrize("shape", DEEP_SHAPES)
+def test_every_method_of_every_class_on_a_deep_model(shape, levels):
+    if (shape, levels) == ("array-value", 200_000):
+        # The analysis converts a nested array value in quadratic time
+        # (fpp-check takes 160 s for 40,000 levels; the reference takes 62 s
+        # for 2,500: STATUS.md, unit F), so this does not end
+        pytest.skip("analysis of nested array values is quadratic")
+    classes = deep_walk(shape, levels)
+    if shape == "every-kind":
+        # The walk is over what the model gives, so it is checked against
+        # what the bindings declare: every kind of type and of value
+        for base in (fpp.Type, fpp.Value):
+            kinds = {
+                kind.__qualname__ for kind in vars(base).values()
+                if isinstance(kind, type) and issubclass(kind, base)
+            }
+            assert len(kinds) >= 10
+            assert kinds <= set(classes), kinds - set(classes)
+
+
+def own_process(script, within=120, errors=False):
+    """Runs `script` in an interpreter of its own and returns what it printed
+    (with `errors`, also what it wrote to the standard error)."""
+    done = subprocess.run([sys.executable, "-W", "ignore", "-c", script], capture_output=True, text=True, timeout=within)
+    assert done.returncode == 0, done.stdout + done.stderr
+    return done.stdout + (done.stderr if errors else "")
+
+
+FORKS = """
+import faulthandler, os, signal, sys, threading, time
+# A child that analyses in a process that has not analysed before
+if len(sys.argv) > 1:
+    pid = os.fork()
+    if pid == 0:
+        faulthandler.enable()
+        faulthandler.register(signal.SIGTRAP, chain=True)
+        import fpp
+        fpp.analyze(source="constant a = 1\\n")
+        os._exit(0)
+    print("first", os.waitpid(pid, 0)[1])
+    sys.exit(0)
+import fpp
+model = fpp.analyze(source="constant a = 1\\n")
+
+def child(work):
+    pid = os.fork()
+    if pid == 0:
+        try:
+            faulthandler.enable()
+            faulthandler.register(signal.SIGTRAP, chain=True)
+            work()
+            os._exit(0)
+        except BaseException as error:
+            print("child:", type(error).__name__, error, flush=True)
+            os._exit(1)
+    for _ in range(600):
+        done, status = os.waitpid(pid, os.WNOHANG)
+        if done:
+            return status
+        time.sleep(0.05)
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+    return "hangs"
+
+def use():
+    repr(model)
+    assert fpp.analyze(source="constant b = 2\\n").diagnostics == []
+
+# A child that does nothing, one that reads the model of its parent, one
+# that analyses
+print("nothing", {child(lambda: None) for _ in range(3)})
+print("reads", {child(lambda: repr(model)) for _ in range(3)})
+def thread():
+    thread = threading.Thread(target=lambda: None)
+    thread.start()
+    thread.join()
+print("starts a thread", {child(thread) for _ in range(3)})
+print("analyses", {child(lambda: fpp.analyze(source="constant b = 2\\n")) for _ in range(3)})
+# A child uses the model of its parent and analyses anew
+print({child(use) for _ in range(10)})
+# ... also when another thread of the parent is compiling at the fork
+stop = False
+def spin():
+    while not stop:
+        fpp.analyze(source="constant c = 3\\n")
+thread = threading.Thread(target=spin)
+thread.start()
+try:
+    print({child(use) for _ in range(30)})
+finally:
+    stop = True
+    thread.join()
+# ... and a call with a time limit, which starts a process of its own
+print({child(lambda: fpp.analyze(source="constant d = 4\\n", timeout=30))})
+# The parent is not affected
+use()
+print("parent serves")
+"""
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="no fork")
+def test_a_forked_child_can_use_the_package():
+    lines = own_process(FORKS).splitlines()
+    assert lines[-1] == "parent serves" and "hangs" not in " ".join(lines), lines
+    first = subprocess.run([sys.executable, "-c", FORKS, "first"], capture_output=True, text=True, timeout=120)
+    assert first.stdout == "first 0\n", first.stdout + first.stderr
+    if lines[:7] != ["nothing {0}", "reads {0}", "starts a thread {0}", "analyses {0}", "{0}", "{0}", "{0}"]:
+        # With what the children wrote to the standard error
+        pytest.fail(own_process(FORKS, errors=True))
+
+
+SUBINTERPRETERS = """
+import sys, fpp
+try:
+    import _interpreters as interpreters
+except ImportError:
+    import _xxsubinterpreters as interpreters
+interpreter = interpreters.create()
+try:
+    failed = interpreters.run_string(interpreter, "import fpp\\nfpp.analyze(source='constant a = 1\\\\n')")
+    print("refused" if failed else "ran")
+except Exception as error:
+    print("refused" if "subinterpreter" in str(error) else f"failed: {error}")
+interpreters.destroy(interpreter)
+# The interpreter that loaded the package first is not affected
+print(fpp.analyze(source="constant a = 1\\n").diagnostics)
+"""
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="no module for subinterpreters")
+def test_a_subinterpreter_is_refused_or_served():
+    """PyO3 refuses a second interpreter with an ImportError; nothing crashes."""
+    first, second = own_process(SUBINTERPRETERS).splitlines()
+    assert first in ("refused", "ran"), first
+    assert second == "[]"

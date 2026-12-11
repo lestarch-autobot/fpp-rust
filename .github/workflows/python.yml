@@ -18,6 +18,7 @@ jobs:
   pytest:
     name: "Pytest (Python ${{ matrix.python-version }}, ${{ matrix.runner }})"
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -58,6 +59,7 @@ jobs:
   codegen:
     name: "Codegen drift"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Regenerates the checked-in declarations to validate they are up to date
     steps:
       - name: Checkout
@@ -100,6 +102,7 @@ jobs:
   mypy:
     name: "Mypy"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4

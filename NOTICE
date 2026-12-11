@@ -91,3 +91,16 @@ included or ported. That code is written from public specifications and
 from the answers of a running Java runtime to calls of its public API, and
 the tables (src/xml/charsets.rs, src/xml/multibyte.bin, src/collation.bin)
 record such answers. docs/PROVENANCE.md has the details.
+
+Dependencies that are not derived works are used as published, under their
+own licences (Cargo.lock names each version). One is recorded here because
+it replaces the allocator of a program: fpp_lsp_server alone links cap
+0.1.2 (https://github.com/alecmocatta/cap, Copyright Alec Mocatta, MIT OR
+Apache-2.0; used under Apache-2.0), pinned to that version in
+fpp_lsp_server/Cargo.toml. It counts the memory the language server
+allocates and refuses an allocation beyond a limit. It was read before it
+was pinned: one file of 478 lines, no dependencies, no build script; its
+unsafe code is the implementation of GlobalAlloc, which forwards to the
+system allocator. No compiler tool, and not the Python package, links it.
+This repository has no cargo-deny configuration; this paragraph and
+docs/lsp-robustness.md ("Memory") are the vetting record.

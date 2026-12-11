@@ -5,6 +5,7 @@ mod dispatcher;
 mod global_state;
 mod handlers;
 mod lsp_ext;
+mod memory;
 mod notification;
 mod parent;
 mod request;
@@ -88,6 +89,7 @@ struct Args {
 }
 
 fn main() {
+    memory::give_freed_memory_back();
     fpp_core::stack::exit_when_out_of_memory();
     // An error ends the server with one line, like the other tools
     if let Err(error) = run(Args::parse()) {
@@ -240,7 +242,9 @@ fn serve(
 mod workspace_tests;
 
 /// The connection to the client that the arguments ask for
-fn open<M: transport::Outgoing>(arg: &Args) -> std::io::Result<transport::Channels<M>> {
+fn open<M: transport::Outgoing, I: transport::Incoming>(
+    arg: &Args,
+) -> std::io::Result<transport::Channels<M, I>> {
     if let Some(socket) = arg.socket {
         transport::connect(("localhost", socket))
     } else if let Some(pipe) = &arg.pipe {
