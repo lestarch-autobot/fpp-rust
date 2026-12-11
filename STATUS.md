@@ -1236,23 +1236,53 @@ is not a test:
   `az_AZ`, and `pin` becomes `PİN` in every environment, `LC_ALL=C` and
   `LANG=en_US.UTF-8` included; with `lt`, `lt-LT`, `en`, `en-US`, `en-TR`
   or `en` before `tr-TR` it stays `PIN`, also with `LC_ALL=tr_TR.UTF-8`;
-  the region `AppleLocale` changes the country only). The tools ask for
-  the first preferred language with `/usr/bin/defaults read -g
-  AppleLanguages` (by its path; no `unsafe`, no native dependency), a
-  process, and only when a tool first converts a text with `i`; where it
-  cannot be run or the setting is missing, the case is that of the root
+  the region `AppleLocale` changes the country only). The tools read the
+  first preferred language from the files of the settings with a reader
+  of their own (`fpp/src/locale/plist.rs`: the binary form and the XML
+  form of a property list, the one key `AppleLanguages`; no process, no
+  `unsafe`, no dependency, a file of at most 4 MiB, 300,000 mutated files
+  read in bounds by a unit test), and only when a tool first converts a
+  text with `i`. The places, in the order measured against the runtime
+  (each with `tr-TR` where the user has `en`): the managed settings of
+  the user (`/Library/Managed Preferences/USER/.GlobalPreferences.plist`;
+  the runtime follows them, `defaults read -g` does not show them); the
+  settings of the user on this host (`~/Library/Preferences/ByHost`; the
+  runtime follows them, `defaults read -g` does not show them; the name
+  of the file has the identifier of the host, so where a file of global
+  settings there has the key, `/usr/bin/defaults -currentHost read -g
+  AppleLanguages` is asked, a process, in that case only; the file of
+  another host is not followed, by neither); the settings of the user
+  (`~/Library/Preferences/.GlobalPreferences.plist`). The settings of
+  every user (`/Library/Preferences`) are not followed by the runtime
+  where the user has the key, nor by the tools. `/usr/bin/defaults read
+  -g AppleLanguages` (by its path) is asked only where the file of the
+  user is missing, cannot be read or has no such key; where it cannot be
+  run or the setting is missing, the case is that of the root
   locale; where the setting is an empty list or no list (a state macOS
   does not make itself), the runtime takes the language of the
   environment, and so do the tools, by the rule measured in 34
   environments: none unless `LC_ALL`, `LC_CTYPE` or `LANG` is set; else
   that of the locale of messages that the C library sets (asked of
-  `/usr/bin/locale`, a second process); where it sets none or `C`, that
+  `/usr/bin/locale`, a process); where it sets none or `C`, that
   of the name in `LANG`, even of a locale that is not installed
-  (`LANG=az_AZ`). The cost, measured on the macOS runner of CI (200
-  runs of `fpp-check` each): 9.0 ms a run where nothing is asked, 22.2 ms
-  where `defaults` is (it alone takes 14.9 ms), 31.3 ms where `locale` is
-  asked too. Not measured: the setting removed (the runner cannot
-  remove it). Not reproduced:
+  (`LANG=az_AZ`). The cost, measured on the macOS runner of CI (300
+  alternating runs of `fpp-check` each, started by a shell): 16.2 ms a
+  run where nothing is read, 15.9 ms where the file is read, 26.6 ms
+  where there is no file and `defaults` is asked (when `defaults` was
+  asked in every run it was 22.2 ms against 9.0 ms). The file agreed
+  with `defaults` at the first read after each of the writes of the
+  measurement (no delay of the daemon of the preferences was seen; a
+  write by `plutil` to the XML form was read as well). Declared
+  difference: the runtime does not take the home directory from `HOME`
+  and the tools do (as they take the name of the user from `USER`), so
+  with `HOME` set to a directory that has a file of settings of its own
+  the tools follow that file and the runtime the settings of the user
+  (measured: `AppleLanguages` `en`, the file below `HOME` `tr-TR`: the
+  runtime `en_US`, the tools Turkish); with a `HOME` without such a file
+  `defaults` is asked and they agree. Not measured: the setting removed
+  (the runner cannot remove it); managed settings of the computer
+  (`/Library/Managed Preferences/.GlobalPreferences.plist`), which the
+  tools do not read. Not reproduced:
   - on macOS, the tests `locale_case_*`: their expected output is that of
     Linux, where the environment names the language, and on macOS the
     settings of the user do, which a test cannot set; so their file

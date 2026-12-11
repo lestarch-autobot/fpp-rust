@@ -132,6 +132,13 @@ const HOST_PREFERENCES: (&str, &str, &str) = (
     ".plist",
 );
 
+/// The directory of the settings that an administrator manages, with a
+/// directory for each user (as `USER` names it), and the file of the global
+/// settings in it. Measured: the runtime of the reference takes the
+/// languages there before any other, and `defaults read` does not show
+/// them.
+const MANAGED: (&str, &str) = ("/Library/Managed Preferences", ".GlobalPreferences.plist");
+
 /// The preferred languages of the user of macOS (the setting
 /// `AppleLanguages`), as the runtime of the reference has them (measured,
 /// `scripts/macos-languages.sh`): those of the user on this host, else
@@ -142,12 +149,22 @@ const HOST_PREFERENCES: (&str, &str, &str) = (
 /// `None` if none has it.
 fn ask_languages() -> Option<Preferred> {
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-    languages_of(home.as_deref(), SETTINGS)
+    let user = std::env::var("USER").ok();
+    let user = user.filter(|user| !user.is_empty() && !user.contains('/'));
+    let managed = user.map(|user| std::path::Path::new(MANAGED.0).join(user).join(MANAGED.1));
+    languages_of(home.as_deref(), managed.as_deref(), SETTINGS)
 }
 
-/// [`ask_languages`] with the home directory `home` and the utility
-/// `settings`.
-fn languages_of(home: Option<&std::path::Path>, settings: &str) -> Option<Preferred> {
+/// [`ask_languages`] with the home directory `home`, the file `managed` of
+/// the managed settings of the user and the utility `settings`.
+fn languages_of(
+    home: Option<&std::path::Path>,
+    managed: Option<&std::path::Path>,
+    settings: &str,
+) -> Option<Preferred> {
+    if let Some(languages) = managed.and_then(read_languages) {
+        return Some(languages);
+    }
     let of_host = home.and_then(|home| host_languages(home, settings));
     let of_user = || home.and_then(|home| read_languages(&home.join(PREFERENCES)));
     of_host
@@ -676,11 +693,12 @@ mod tests {
 
         // a home directory: the settings of this host, then of the user
         let home = directory.join("home");
-        let of = |settings| languages_of(Some(&home), settings);
+        let managed = directory.join("managed.plist");
+        let of = |settings| languages_of(Some(&home), Some(&managed), settings);
         let lithuanian = Some(Preferred::Language("lt".to_string()));
         assert_eq!(of(utility), turkish);
         assert_eq!(of(fails), None);
-        assert_eq!(languages_of(None, utility), turkish);
+        assert_eq!(languages_of(None, None, utility), turkish);
         let user = home.join(PREFERENCES);
         let hosts = home.join(HOST_PREFERENCES.0);
         std::fs::create_dir_all(&hosts).unwrap();
@@ -707,6 +725,11 @@ mod tests {
         assert_eq!(of(fails), lithuanian);
         std::fs::write(host("B"), list("")).unwrap();
         assert_eq!(of(utility), azerbaijani);
+        // managed settings come before those of this host and of the user
+        std::fs::write(&managed, "<plist><dict></dict></plist>").unwrap();
+        assert_eq!(of(utility), azerbaijani);
+        std::fs::write(&managed, list("<string>en</string>")).unwrap();
+        assert_eq!(of(utility), Some(Preferred::Language("en".to_string())));
         std::fs::remove_dir_all(&directory).unwrap();
         // this system: the file of the user if it is macOS, else nothing
         if !cfg!(target_os = "macos") {
