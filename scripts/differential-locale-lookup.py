@@ -24,8 +24,20 @@ a directory of one, so that the archive, its being hidden by `LOCPATH` and
 the order of the two are compared as well. Nothing outside the namespace
 changes.
 
+Then the archive is damaged in turn (eighth review): the magic number
+zeroed, the file cut to half and elsewhere, ranges of bytes zeroed, each
+word of the header and each offset and length of the records of the locales
+set to values at and beyond the end of the file; on each damaged archive
+the environments that name its locales are compared. The C library does
+not look at the magic number, and it has a locale only if the file of
+every category of its record lies inside the archive. An archive on which
+the utility dies or does not end (a record that points outside the file in a way that the
+library does not see) is counted and not compared.
+
 `--self-test` shows that the comparison fails where it should: against a
-lookup that trusts the name of the locale.
+lookup that trusts the name of the locale, and, on the damaged archives,
+against one that wants the magic number and else reads the archive as if
+it were whole.
 
 Needs `sudo` without a password, `unshare`, `localedef` with the character
 maps of the C library (the package `locales` of Debian and Ubuntu) and a
@@ -36,6 +48,7 @@ locale-probe`). Exit status: 0 if every case agrees, 1 otherwise.
 import os
 import random
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -218,6 +231,108 @@ def c_library(utility, variables):
     return "C" if b"Cannot set LC_" in result.stderr or codeset == "ANSI_X3.4-1968" else codeset
 
 
+def c_library_or_death(utility, variables):
+    """As `c_library`, or None if the utility dies of a signal or does not end."""
+    try:
+        result = subprocess.run([utility, "charmap"], env=environment_of(variables), capture_output=True,
+                                check=False, timeout=5)
+    except subprocess.TimeoutExpired:
+        return None
+    if result.returncode < 0:
+        return None
+    codeset = result.stdout.decode().strip()
+    return "C" if b"Cannot set LC_" in result.stderr or codeset == "ANSI_X3.4-1968" else codeset
+
+
+def records_of(archive):
+    """The offsets of the records of the locales of the bytes `archive`."""
+    word = lambda offset: struct.unpack_from("=I", archive, offset)[0]
+    names, entries = word(8), word(16)
+    return sorted({word(names + 12 * entry + 8) for entry in range(entries) if word(names + 12 * entry)})
+
+
+def damaged_archives(rng, archive):
+    """Damaged copies of the bytes `archive`, each with what was done."""
+    size = len(archive)
+
+    def with_words(*words):
+        data = bytearray(archive)
+        for offset, value in words:
+            struct.pack_into("=I", data, offset, value & 0xffffffff)
+        return bytes(data)
+
+    yield "the magic number zeroed", with_words((0, 0))
+    yield "cut to half", archive[:size // 2]
+    yield "empty", b""
+    yield "one byte short", archive[:-1]
+    records = records_of(archive)
+    for record in records:
+        # the end of the record, and of the last file of a category
+        yield f"cut in the record at {record}", archive[:record + 4 + 8 * 13 - 1]
+        yield f"cut after the record at {record}", archive[:record + 4 + 8 * 13]
+    for _ in range(40):
+        length = rng.randrange(size)
+        yield f"cut to {length} bytes", archive[:length]
+    for _ in range(60):
+        data = bytearray(archive)
+        count = rng.choice([1, 8, 200, 200, 4096])
+        start = rng.randrange(size - count)
+        data[start:start + count] = bytes(count)
+        yield f"{count} bytes zeroed at {start}", bytes(data)
+    values = [0, 1, size - 1, size, size + 1, 0x7fffffff, 0x80000000, 0xffffffff]
+    for index in range(14):
+        old = struct.unpack_from("=I", archive, 4 * index)[0]
+        for value in values + [old - 1, old + 1, size - old, size - old + 1, rng.randrange(size)]:
+            yield f"word {index} of the header {value & 0xffffffff:#x}", with_words((4 * index, value))
+    for record in records:
+        for category in range(13):
+            offset, length = record + 4 + 8 * category, record + 8 + 8 * category
+            old = struct.unpack_from("=II", archive, offset)
+            for start, count in [(size + 16, old[1]), (old[0], size), (0, 0), (size, 0), (size + 1, 0),
+                                 (size - 1, 1), (size - 1, 2), (0, size), (0, size + 1),
+                                 (old[0], size - old[0]), (old[0], size - old[0] + 1)]:
+                yield (f"category {category} of the record at {record}: {start}, {count}",
+                       with_words((offset, start), (length, count)))
+
+
+def damaged_cases():
+    """The environments that ask for the locales of the archive."""
+    names = [name for _, _, name in ARCHIVE] + ["tr_TR.utf8", "ja_JP.eucjp", "de_DE", "lt_LT.UTF-8", "turkish"]
+    return [{variable: name} for name in names for variable in ("LC_ALL", "LANG", "LC_CTYPE", "LC_MESSAGES")] + [
+        {"LANG": "tr_TR.UTF-8", "LC_TIME": "ja_JP.eucJP"}, {"LC_CTYPE": "tr_TR.UTF-8", "LC_ALL": ""}]
+
+
+def damaged(rng, utility, self_test=False):
+    """Compare on damaged archives; the number of cases and of differences."""
+    file = Path(DIRECTORY) / "locale-archive"
+    archive = file.read_bytes()
+    cases = damaged_cases()
+    whole = [c_library(utility, variables) for variables in cases]
+    count = differences = deaths = 0
+    try:
+        for what, data in damaged_archives(rng, archive):
+            file.write_bytes(data)
+            expected = [c_library_or_death(utility, variables) for variables in cases]
+            if None in expected:
+                deaths += 1
+                print(f"not compared, the archive {what}: the utility dies or does not end", flush=True)
+                continue
+            if self_test:
+                # wants the magic number, and else takes the archive for whole
+                found = whole if data[:4] == archive[:4] else ["C"] * len(cases)
+            else:
+                found = ours(cases, "--files")
+            count += len(cases)
+            for variables, one, other in zip(cases, expected, found, strict=True):
+                if one != other:
+                    differences += 1
+                    if differences <= 20 and not self_test:
+                        print(f"DIFFERENT, the archive {what}, {variables}: the C library {one}, ours {other}")
+    finally:
+        file.write_bytes(archive)
+    return count, differences, deaths
+
+
 def ours(cases, *options, probe=PROBE):
     lines = "".join("\t".join(f"{name}={value}" for name, value in variables.items()) + "\n" for variables in cases)
     result = subprocess.run([str(probe), *options], input=lines.encode(), capture_output=True, check=True,
@@ -242,6 +357,11 @@ def inside(seed, count, self_test):
         if not differences:
             sys.exit("error: the comparison does not see a lookup that trusts the name of the locale")
         print(f"self-test: a lookup that trusts the name of the locale differs in {differences} of {count} cases")
+        count, differences, _ = damaged(rng, utility, self_test=True)
+        if differences < 100:
+            sys.exit("error: the comparison does not see a lookup that takes a damaged archive for whole")
+        print(f"self-test: a lookup that wants the magic number and takes the archive for whole "
+              f"differs in {differences} of {count} cases on damaged archives")
         return
     differences = 0
     # with the utility where the files do not decide, and with the files
@@ -254,6 +374,10 @@ def inside(seed, count, self_test):
                     print(f"DIFFERENT {' '.join(options)} {variables}: the C library {one}, ours {other}")
     set_ = sum(1 for one in expected if one != "C")
     print(f"seed {seed}: {count} cases, the C library sets a locale in {set_}, {differences} differences")
+    count, more, deaths = damaged(rng, utility)
+    print(f"seed {seed}: {count} cases on damaged archives, {more} differences "
+          f"({deaths} archives not compared: the utility dies or does not end on them)")
+    differences += more
     sys.exit(1 if differences else 0)
 
 

@@ -103,6 +103,12 @@ python3 scripts/conformance.py # the nasa/fpp test suites, run against target/re
 - [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and
   [docs/PERFORMANCE.md](docs/PERFORMANCE.md): timings against the Scala tools.
 
+Platform note: on macOS the tools read the user's and the managed global
+preferences (`AppleLanguages`) for the preferred language, as the JVM of the
+reference tools does; it decides the upper case of `i` (Turkish,
+Azerbaijani). On Linux the locale of the environment decides. See
+[STATUS.md](STATUS.md).
+
 ## Reference
 
 The behavior to match is `nasa/fpp` at commit
