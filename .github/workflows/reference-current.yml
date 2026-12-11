@@ -1,0 +1,25 @@
+name: Reference pin is current
+
+# fpp-rust implements nasa/fpp as it is now: when the branch `main` of
+# nasa/fpp moves past the pinned commit (scripts/reference.sh), this run
+# fails, and the pin has to move (AGENTS.md, "To move the pin:"). Not a check
+# of pull requests: the reference moving is no fault of a change.
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  current:
+    name: nasa/fpp main is the pinned commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the head of nasa/fpp main with the pin
+        run: scripts/check-reference-current.sh

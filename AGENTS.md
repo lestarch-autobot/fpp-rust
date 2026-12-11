@@ -221,6 +221,9 @@ scripts/bench-from-xml.py --gate --native target/reference/native --gate-native 
 scripts/differential-corpus.py reference/fpp   # analysis tools and fpp-to-cpp on every .fpp below a directory
 scripts/differential-errors.sh         # error paths of fpp-check and fpp-to-cpp on seeded invalid models
 scripts/ci-differential.sh <part>      # one part of the Differential check of CI
+scripts/differential-docs.py           # the FPP examples of the user's guide and the specification of the reference
+scripts/upstream-tests.sh              # compiler/test of nasa/fpp, unmodified, with the fpp-rust tools
+scripts/check-reference-current.sh     # fails when main of nasa/fpp is ahead of the pin (scheduled in CI)
 scripts/differential-cpp-corpus.py reference/fpp/compiler/tools   # fpp-to-cpp on every .fpp file
 scripts/differential-node-ids.py reference/fpp   # node identifiers and Scala hashes of the syntax tree
 scripts/differential-semantic-oracles.py tests/supplemental/fpp-to-dict   # symbols, implied uses, used symbols and their Scala hashes

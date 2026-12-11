@@ -23,6 +23,8 @@ describes the workflows that use them.
 | Script | Purpose |
 | --- | --- |
 | `conformance.py` | run the reference suites and the supplemental tests; the ratchet |
+| `upstream-tests.sh` | `compiler/test` of nasa/fpp, unmodified, with the fpp-rust tools in `compiler/bin` |
+| `check-reference-current.sh` | fail when `main` of nasa/fpp is ahead of the reference pin (scheduled: `.github/workflows/reference-current.yml`) |
 | `reference_suites.py` | run the `run` scripts of the reference in a scratch copy (module) |
 | `supplemental.py` | run the supplemental tests, or regenerate their expected output from the reference tools |
 | `vacuous.py` | find the tests that a tool doing nothing passes (module) |
@@ -54,6 +56,7 @@ describes the workflows that use them.
 | `differential-locale-lookup.py` | the lookup of locales of the tools (`fpp/src/locale/glibc.rs`, through the example `locale-probe`) against the utility `locale` of the C library, in a mount namespace: seeded directories of locales (names with and without territory, character set and modifier; categories missing, cut short or of another locale), an archive, and environments that name locales in every spelling, with aliases and with `/`; `--self-test` requires that a lookup that trusts the name is reported |
 | `macos-languages.sh` | on macOS: sets the preferred languages (`AppleLanguages`) and the region (`AppleLocale`) of the user in turn, records the default locale of the Java runtime and its upper case in each (`jdk-probe/LanguageProbe.java`) and compares `fpp-check` of the reference and ours on a model whose error depends on the upper case; puts the settings back; fails where they differ (job `Locales (macos)`) |
 | `differential-corpus.py`, `differential-syntax.py`, `differential-cpp-corpus.py` | the analysis tools, the syntax tools and `fpp-to-cpp` on every file of a corpus |
+| `differential-docs.py` | the FPP examples of the user's guide and the specification of the reference: the rule of the guide's `check.do`, and every block against the reference tools |
 | `differential-supplemental.sh`, `differential-generated.sh` | `fpp-to-dict` and `fpp-to-layout` on the supplemental tests and on generated models |
 | `differential-dict-layout-locales.py` | `fpp-to-dict` and `fpp-to-layout` on directory names, file names and text outside the character set of the locale, in 19 locales (UTF-8, `C`, none, not installed, ISO-8859-1, ISO-8859-15, EUC-JP, GB18030, no `locale` utility): what is written, created and deleted; `--self-test` shows that a tool that ignores the locale is reported |
 | `differential-oversized.sh` | `fpp-to-dict` at the lengths where the reference cannot print a dictionary (needs 26 GB; not run by CI) |

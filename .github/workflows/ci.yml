@@ -166,6 +166,11 @@ jobs:
             BASE_SHA=$(git rev-parse "$GITHUB_SHA~1")
           fi
           git fetch --depth=1 origin "$BASE_SHA"
+          # The reference commit that the base pins: when the pin moves, the
+          # run measures the vacuous tests of the suites of the old pin
+          base_pin=$(git ls-tree "$BASE_SHA" reference/fpp | awk '{print $3}')
+          git -C reference/fpp cat-file -e "$base_pin^{commit}" 2>/dev/null ||
+            git -C reference/fpp fetch --depth=1 origin "$base_pin"
           echo "arguments=--base $BASE_SHA" >> "$GITHUB_OUTPUT"
           echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
       - name: Install what localedef makes the locales of the tests from
@@ -179,6 +184,10 @@ jobs:
         run: scripts/base-ratchet.sh ${{ steps.base.outputs.sha }} --results target/conformance/base-ratchet-results.txt
       - name: Run the reference and supplemental suites against the known failures
         run: python3 scripts/conformance.py ${{ steps.base.outputs.arguments }}
+      # The test driver of nasa/fpp as it is, with the tools above in its
+      # compiler/bin: no ratchet and no list between them, every test passes
+      - name: Run compiler/test of nasa/fpp, unmodified, with the fpp-rust tools
+        run: scripts/upstream-tests.sh
       - name: Report
         if: always()
         run: |
@@ -264,6 +273,7 @@ jobs:
           - cpp
           - jvm
           - syntax
+          - docs
           - supplemental 0 4
           - supplemental 1 4
           - supplemental 2 4
