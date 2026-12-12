@@ -40,6 +40,8 @@ set -euo pipefail
 fprime=$(cd "$1" && pwd)
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
+# The only recursive delete: below the output directory or the project
+remove=$(cd "$(dirname "$0")/.." && pwd)/remove-tree.sh
 shift 2
 builds=${*:-framework ref framework-ut ref-ut fpptest-ut}
 jobs=${FPRIME_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN)}
@@ -57,7 +59,7 @@ tools="fpp fpp-check fpp-depend fpp-filenames fpp-from-xml fpp-locate-defs
 record_tools()
 {
   local shims=$out/.shims tool real
-  rm -rf "$shims"
+  "$remove" --below "$out" "$shims"
   mkdir -p "$shims"
   for tool in $tools
   do
@@ -99,7 +101,7 @@ EOF
 collect()
 {
   local cache=$1 dest=$2
-  rm -rf "$dest"
+  "$remove" --below "$out" "$dest"
   mkdir -p "$dest"
   (cd "$cache" && find . -type f \
       -not -path '*/CMakeFiles/*' -not -path './bin/*' -not -path './lib/*' \
@@ -127,7 +129,8 @@ run_build()
   esac
   cache=$dir/build-fprime-automatic-native
   case "$name" in *-ut) ut=--ut; cache=$cache-ut ;; esac
-  rm -rf "$cache" "$out/.record"
+  "$remove" --below "$dir" "$cache"
+  "$remove" --below "$out" "$out/.record"
   export FPP_RECORD=$out/.record
   echo "== $name: generate and build with $real_tool"
   if ! (
@@ -156,7 +159,7 @@ run_build()
     fi
     grep 'tests passed' "$out/$name.check.log"
   fi
-  test -n "${FPRIME_KEEP_CACHE:-}" || rm -rf "$cache"
+  test -n "${FPRIME_KEEP_CACHE:-}" || "$remove" --below "$dir" "$cache"
 }
 
 real_tool=$(command -v fpp-to-cpp)

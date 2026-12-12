@@ -35,6 +35,7 @@
 # chance, and still fail a generator that stops reaching the writer.
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 generators=$root/tests/generators/unit-d
 reference_bin=${FPP_REFERENCE_BIN:-$root/target/reference/bin}
@@ -55,7 +56,7 @@ min_valid() {
     *) echo "error: no floor for the valid models of $1.py" >&2; echo 101 ;;
   esac
 }
-counts=$(mktemp "${TMPDIR:-/tmp}/fpp-differential-generated-counts.XXXXXX")
+counts=$(mktemp "${TMPDIR:-/tmp}/fpp-differential-generated-counts.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 
 identical=0
 different=0
@@ -66,7 +67,7 @@ compare() {
   options=$2
   generator=$4
   shift 4
-  work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-generated.XXXXXX")
+  work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-generated.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
   cp "$generators/prelude.fpp" "$work"
   python3 "$generators/$generator.py" "$@" > "$work/model.fpp" || exit 2
   if (cd "$work" && "$reference_bin/fpp-check" prelude.fpp model.fpp > /dev/null 2>&1)
@@ -83,7 +84,7 @@ compare() {
     echo "DIFFERENT: $tool $options -i prelude.fpp model.fpp, model from: $generator.py $*"
     cat "$work.log"
   fi
-  rm -rf "$work" "$work.log"
+  "$root/scripts/remove-tree.sh" "$work" "$work.log"
 }
 
 # sweep_size <n>: a number of definitions from 1 to $max_sweep

@@ -61,6 +61,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scratch import remove_tree
+
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests" / "supplemental"
 SCRATCH = ROOT / "target" / "supplemental"
@@ -165,7 +167,7 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
     work = SCRATCH / "work" / test
     for directory in (result, work):
         if directory.exists():
-            shutil.rmtree(directory)
+            remove_tree(directory)
     result.mkdir(parents=True)
     shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin", "null-stdin", "write-only-stdin", PLATFORMS_FILE))
     if (source / "dirs").exists():
@@ -242,7 +244,7 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
             (files / relative).write_bytes(normalize(path.read_bytes()))
     if written:
         (result / WRITTEN).write_text("\n".join(written) + "\n")
-    shutil.rmtree(work)
+    remove_tree(work)
     return result
 
 
@@ -328,7 +330,7 @@ def matches_jvm_trace(source, expected, actual):
     for side, source in (("expected", expected), ("actual", actual)):
         # Everything but the standard error; git keeps no empty files/
         if (scratch / side).exists():
-            shutil.rmtree(scratch / side)
+            remove_tree(scratch / side)
         shutil.copytree(source, scratch / side, ignore=shutil.ignore_patterns("stderr"))
     return same_tree(scratch / "expected", scratch / "actual")
 
@@ -408,7 +410,7 @@ def update(selected):
             sys.exit(f"error: the reference tool did not run for {test}: expected/ is unchanged")
         expected = TESTS / test / "expected"
         if expected.exists():
-            shutil.rmtree(expected)
+            remove_tree(expected, below=TESTS)
         shutil.copytree(result, expected)
         print(f"updated {test}")
     PINNED_COMMIT_FILE.write_text(

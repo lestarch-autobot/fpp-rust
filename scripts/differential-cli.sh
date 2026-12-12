@@ -9,10 +9,11 @@
 # Uses scripts/differential.sh; see there for the environment variables.
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/scripts/reference.sh"
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-cli.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-cli.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 cd "$work" || exit 2
 failures=0
 
@@ -58,7 +59,7 @@ check fpp-check -ufile
 check fpp-check --unconnected
 check fpp-check missing.fpp
 
-cd "$root" && rm -rf "$work"
+cd "$root" && "$root/scripts/remove-tree.sh" "$work"
 if test $failures -ne 0
 then
   echo "$failures command lines differ from the reference"

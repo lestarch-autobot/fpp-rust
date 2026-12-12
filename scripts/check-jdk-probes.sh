@@ -8,10 +8,10 @@
 #   scripts/check-jdk-probes.sh            # recorded runs are current; seeds 2 to 5 and the corpora agree
 #   scripts/check-jdk-probes.sh --update   # record the runs again
 #   FPP_PROBE_SEEDS="7 8 9" FPP_PROBE_CASES=20000 scripts/check-jdk-probes.sh
-set -e
+set -eu
 cd "$(dirname "$0")/.."
-if test -n "$FPP_REF_JAVA"; then java=$FPP_REF_JAVA
-elif test -n "$JAVA_HOME"; then java=$JAVA_HOME/bin/java
+if test -n "${FPP_REF_JAVA-}"; then java=$FPP_REF_JAVA
+elif test -n "${JAVA_HOME-}"; then java=$JAVA_HOME/bin/java
 else java=java
 fi
 unset JDK_JAVA_OPTIONS
@@ -40,7 +40,7 @@ compare() {
 "$probes/reader-cases.py" 1 700 > "$out/cases.txt"
 "$java" -XX:-UsePerfData -cp "$out" ReaderProbe < "$out/cases.txt" > "$out/trace.txt"
 for file in cases.txt trace.txt; do
-  if test "$1" = --update; then
+  if test "${1-}" = --update; then
     cp "$out/$file" "$recorded/reader-probe/$file"
   elif ! cmp -s "$out/$file" "$recorded/reader-probe/$file"; then
     echo "$recorded/reader-probe/$file differs from what the probe records" >&2
@@ -70,7 +70,7 @@ cargo build --quiet --release -p fpp_core --example case_probe
 "$probes/case-cases.py" 1 3000 > "$out/case-cases.txt"
 "$java" -XX:-UsePerfData -cp "$out" CaseProbe < "$out/case-cases.txt" > "$out/case-trace.txt"
 for file in cases.txt trace.txt; do
-  if test "$1" = --update; then
+  if test "${1-}" = --update; then
     cp "$out/case-$file" "fpp_core/tests/case-probe/$file"
   elif ! cmp -s "$out/case-$file" "fpp_core/tests/case-probe/$file"; then
     echo "fpp_core/tests/case-probe/$file differs from what the probe records" >&2
@@ -94,11 +94,11 @@ done
 # of the runtime (run as a user that permissions apply to, not as root)
 files=fpp_layout_writer/tests/files-probe
 if test -d target/files-probe; then chmod -R u+rwx target/files-probe; fi
-rm -rf target/files-probe
+scripts/remove-tree.sh target/files-probe
 mkdir -p target/files-probe
 (cd fpp_layout_writer && "$java" -XX:-UsePerfData -cp "../$out" FilesProbe ../target/files-probe \
   < tests/files-probe/cases.txt > "../$out/files.txt")
-if test "$1" = --update; then
+if test "${1-}" = --update; then
   cp "$out/files.txt" "$files/expected.txt"
 elif ! cmp -s "$out/files.txt" "$files/expected.txt"; then
   echo "$files/expected.txt differs from what the probe records" >&2

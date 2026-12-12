@@ -64,7 +64,6 @@ version that F Prime pins).
 import argparse
 import platform
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -73,6 +72,7 @@ from pathlib import Path
 from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scratch import remove_tree
 from fprime_model import copy_model  # noqa: E402
 
 REF_TOPOLOGY = "TestDeploymentsProject/Ref/Top/topology.fpp"
@@ -141,7 +141,7 @@ def time_workload(tool_sets, tool, arguments, model, out, runs, cold):
         for index, tool_set in enumerate(tool_sets):
             if times[index] is None:
                 continue
-            shutil.rmtree(out, ignore_errors=True)
+            remove_tree(out, ignore_errors=True)
             out.mkdir()
             if cold:
                 drop_page_cache()
@@ -258,7 +258,7 @@ def time_end_to_end(tool_sets, fprime, runs):
             sys.exit(f"error: --end-to-end: {tool_set.name} must be a directory")
     for _ in range(runs):
         for index, tool_set in enumerate(tool_sets):
-            shutil.rmtree(cache, ignore_errors=True)
+            remove_tree(cache, below=project, ignore_errors=True)
             environment = dict(os.environ, PATH=f"{tool_set.path}{os.pathsep}{os.environ['PATH']}")
             for (name, command), (_, times) in zip(steps, rows):
                 if times[index] is None:
@@ -275,7 +275,7 @@ def time_end_to_end(tool_sets, fprime, runs):
                     for _, failed in rows[[n for n, _ in steps].index(name):]:
                         failed[index] = None
                 print(f"timed {name} with {tool_set.name}", file=sys.stderr)
-            shutil.rmtree(cache, ignore_errors=True)
+            remove_tree(cache, below=project, ignore_errors=True)
     return rows
 
 

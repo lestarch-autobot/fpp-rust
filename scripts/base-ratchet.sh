@@ -18,9 +18,12 @@ shift
 # A directory at the root: the modules find the repository two levels above
 # themselves, as from `scripts`
 copy=.base-ratchet
-rm -rf "$copy"
+# Only a directory that this script made is removed: it has the marker
+made=.made-by-base-ratchet
+scripts/remove-tree.sh --marker "$made" "$copy"
 mkdir "$copy"
-trap 'rm -rf "$copy"' EXIT
+: > "$copy/$made"
+trap 'scripts/remove-tree.sh --marker "$made" "$copy"' EXIT
 if ! git archive "$base" -- scripts | tar -x -C "$copy" --strip-components=1 --wildcards 'scripts/*.py'
 then
     echo "error: cannot read the scripts of the base commit $base" >&2

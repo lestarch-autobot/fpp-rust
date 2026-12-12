@@ -57,6 +57,8 @@ import subprocess
 import sys
 import tempfile
 
+from scratch import remove_tree
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE_BIN = pathlib.Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin")).resolve()
 RUST_BIN = pathlib.Path(os.environ.get("FPP_RUST_BIN", ROOT / "target/release")).resolve()
@@ -377,7 +379,7 @@ def main():
                     keep = pathlib.Path(args.keep)
                     keep.mkdir(parents=True, exist_ok=True)
                     (keep / f"{name}.fpp").write_text(text)
-    shutil.rmtree(scratch, ignore_errors=True)
+    remove_tree(scratch, ignore_errors=True)
     print(f"{len(jobs)} models, {len(tools)} tools: {different} commands differ")
     # The places where the reference throws: evidence that the models reach them
     for (site, exception), count in sorted(thrown.items()):

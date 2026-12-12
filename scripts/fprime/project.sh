@@ -17,13 +17,17 @@ set -euo pipefail
 
 fprime=$(cd "$1" && pwd)
 project=$2
-rm -rf "$project"
+remove=$(cd "$(dirname "$0")/.." && pwd)/remove-tree.sh
+# Only a project that this script made is replaced: it has the marker
+made=.made-by-fpp-rust-project
+"$remove" --marker "$made" "$project"
 mkdir -p "$project/lib/fprime"
 project=$(cd "$project" && pwd)
+: > "$project/$made"
 
 git -C "$fprime" archive HEAD | tar -x -C "$project/lib/fprime"
 cp -R "$project/lib/fprime/TestDeploymentsProject/Ref" "$project/Ref"
-rm -rf "$project/lib/fprime/TestDeploymentsProject" "$project/lib/fprime/FppTestProject"
+"$remove" --below "$project" "$project/lib/fprime/TestDeploymentsProject" "$project/lib/fprime/FppTestProject"
 
 cat > "$project/settings.ini" <<'EOF'
 [fprime]

@@ -37,8 +37,8 @@ esac
 recorded=$root/tests/corpus/endless-input
 test -n "${FPP_REFERENCE_BIN:-}" || test $endless = recorded ||
   "$root/scripts/check-reference-jdk.sh" || exit 1
-base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-input-shapes.XXXXXX")
-trap 'rm -rf "$base"' EXIT
+base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-input-shapes.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
+trap 'cd "$root" && "$root/scripts/remove-tree.sh" "$base"' EXIT
 mkdir "$base/directory"
 failed=0
 count=0
@@ -51,7 +51,7 @@ test "$(wc -c < "$base/large.fpp")" -gt 16777216 || { echo "the model is too sma
 # run <side> <bin> <tool> <shell words after the tool: arguments and redirections>
 run() {
   out=$base/$1
-  rm -rf "$out"
+  "$root/scripts/remove-tree.sh" "$out"
   mkdir "$out"
   (
     cd "$base" || exit 1
@@ -103,7 +103,7 @@ endless() {
   yes) compare fpp-syntax "$2" ;;
   record)
     run reference "$reference_bin" fpp-syntax "$2"
-    rm -rf "${recorded:?}/$1"
+    "$root/scripts/remove-tree.sh" --below "$recorded" "$recorded/${1:?}"
     mkdir -p "$recorded/$1"
     cp "$base/reference/"* "$recorded/$1"
     echo "recorded: fpp-syntax $2 (status $(cat "$recorded/$1/status"))"

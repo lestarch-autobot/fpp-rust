@@ -24,6 +24,7 @@
 # name is /dev/null.
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 tests=$root/tests/supplemental
 known_failures=$root/conformance/known-failures.txt
@@ -40,7 +41,7 @@ rust_bin=${FPP_RUST_BIN:-$root/target/release}
 # differences are printed). With the option -f the frames of the JVM stack
 # trace of the reference are left out, as differential.sh -f does.
 compare_in_root() {
-  base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-root.XXXXXX")
+  base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-root.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
   for side in reference rust
   do
     if test $side = reference; then bin=$reference_bin; else bin=$rust_bin; fi
@@ -48,7 +49,7 @@ compare_in_root() {
     run=$base/root/sub/$(basename "$2")
     mkdir -p "$run" "$base/$side"
     cp -R "$2." "$run"
-    rm -rf "$run/expected" "$run/args" "$run/stdin" "$run/java-options"
+    "$root/scripts/remove-tree.sh" "$run/expected" "$run/args" "$run/stdin" "$run/java-options"
     (cd "$run" && eval "FPP_REF_JAVA_OPTIONS=\$6 \"$bin/$1\" $3" < "$4" > "$base/$side/stdout" 2> "$base/$side/stderr"
       echo $? > "$base/$side/status")
     mv "$base/root" "$base/$side/root"
@@ -61,7 +62,7 @@ compare_in_root() {
   fi
   diff -r --no-dereference "$base/reference" "$base/rust"
   result=$?
-  rm -rf "$base"
+  "$root/scripts/remove-tree.sh" "$base"
   return $result
 }
 
@@ -74,9 +75,9 @@ do
   for dir in "$tests/$tool"/*/
   do
     name=$tool/$(basename "$dir")
-    work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-supplemental.XXXXXX")
+    work=$(mktemp -d "${TMPDIR:-/tmp}/fpp-differential-supplemental.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
     cp -R "$dir." "$work"
-    rm -rf "$work/expected" "$work/args" "$work/stdin" "$work/java-options"
+    "$root/scripts/remove-tree.sh" "$work/expected" "$work/args" "$work/stdin" "$work/java-options"
     args=$(cat "$dir/args" 2> /dev/null)
     # The options of the JVM of the reference that the test needs, e.g. its heap
     java_options=${FPP_REF_JAVA_OPTIONS:-}
@@ -114,7 +115,7 @@ do
       echo "DIFFERENT: $name"
       cat "$work.log"
     fi
-    rm -rf "$work" "$work.log"
+    "$root/scripts/remove-tree.sh" "$work" "$work.log"
   done
 done
 

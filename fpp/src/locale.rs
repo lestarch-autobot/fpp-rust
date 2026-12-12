@@ -193,10 +193,16 @@ fn host_languages(home: &std::path::Path, settings: &str) -> Option<Preferred> {
 }
 
 /// The preferred languages in the file `path` of settings, if it has them.
+/// Only a regular file is opened: a named pipe without a writer would
+/// hold the tool for ever, and a device has no end.
 pub fn read_languages(path: &std::path::Path) -> Option<Preferred> {
     use std::io::Read;
     let mut bytes = Vec::new();
+    let is_regular = |data: std::fs::Metadata| data.is_file().then_some(());
+    std::fs::metadata(path).ok().and_then(is_regular)?;
     let file = std::fs::File::open(path).ok()?;
+    // the file may have been replaced since
+    file.metadata().ok().and_then(is_regular)?;
     let read = file
         .take(PREFERENCES_LIMIT + 1)
         .read_to_end(&mut bytes)
@@ -670,6 +676,12 @@ mod tests {
         let large = std::fs::File::create(&file).unwrap();
         large.set_len(PREFERENCES_LIMIT + 1).unwrap();
         assert_eq!(read_languages(&file), None);
+        // a named pipe that nobody writes to, a device: not opened
+        let pipe = directory.join("pipe.plist");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        assert_eq!(read_languages(&pipe), None);
+        assert_eq!(read_languages(Path::new("/dev/zero")), None);
 
         let utility = directory.join("defaults");
         let script = "#!/bin/sh\ncase \"$*\" in\n\

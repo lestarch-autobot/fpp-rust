@@ -26,6 +26,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from scratch import remove_tree
 import supplemental
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +43,7 @@ def snapshot(directory):
 def run(tool, case, work):
     """Status, output, error and files of `tool` on a copy of `case`."""
     if work.exists():
-        shutil.rmtree(work)
+        remove_tree(work)
     shutil.copytree(case, work, ignore=shutil.ignore_patterns("args"))
     environment = dict(os.environ, LC_ALL="C.UTF-8")
     environment.pop("JDK_JAVA_OPTIONS", None)
@@ -68,7 +69,7 @@ def compare(arguments):
     work = scratch / case.name
     scala = run(SCALA, case, work)
     rust = run(RUST, case, work)
-    shutil.rmtree(work, ignore_errors=True)
+    remove_tree(work, ignore_errors=True)
     return case, scala, rust
 
 

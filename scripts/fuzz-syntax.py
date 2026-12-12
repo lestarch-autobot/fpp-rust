@@ -51,10 +51,11 @@ import argparse
 import itertools
 import random
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from scratch import remove_tree
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "target" / "fuzz-syntax"
@@ -242,7 +243,7 @@ def main():
     pool = token_pool(texts)
 
     rng = random.Random(args.seed)
-    shutil.rmtree(OUT, ignore_errors=True)
+    remove_tree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     if args.deletions or args.truncations or args.changes:
         texts = unannotated(texts)
