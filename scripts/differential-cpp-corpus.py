@@ -28,11 +28,12 @@ import argparse
 import concurrent.futures
 import filecmp
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from scratch import remove_tree
 
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_BIN = Path(os.environ.get("FPP_REFERENCE_BIN", ROOT / "target/reference/bin"))
@@ -150,7 +151,7 @@ def main():
     if not cases:
         sys.exit("error: no .fpp file found")
     scratch = ROOT / "target/differential-corpus"
-    shutil.rmtree(scratch, ignore_errors=True)
+    remove_tree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
 
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:

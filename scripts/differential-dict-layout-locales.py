@@ -37,6 +37,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scratch import remove_tree
 import supplemental
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -169,7 +170,7 @@ def run(tools, case, locale):
     _, tool, arguments, model, files = case
     directory = WORK / "run"
     if directory.exists():
-        shutil.rmtree(directory)
+        remove_tree(directory)
     fill(directory, model, files)
     environment = {name: value for name, value in os.environ.items()
                    if name not in LOCALE_VARIABLES + ("JDK_JAVA_OPTIONS",)}

@@ -34,11 +34,11 @@ checked in.
 import hashlib
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+from scratch import remove_tree
 import supplemental
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -375,7 +375,7 @@ def known_failures_at(git_ref):
 def export_supplemental(git_ref, directory):
     """Write the supplemental tests of the commit `git_ref` below `directory`
     (emptied first); return the directory that holds them."""
-    shutil.rmtree(directory, ignore_errors=True)
+    remove_tree(directory, ignore_errors=True)
     directory.mkdir(parents=True)
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", git_ref, "--", SUPPLEMENTAL_TESTS],
                              capture_output=True, check=False)

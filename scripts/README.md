@@ -32,6 +32,8 @@ describes the workflows that use them.
 | `base-ratchet.sh` | run the conformance check of this tree with the Python modules of the base commit, so that one change cannot weaken the ratchet and lose a test |
 | `test-ratchet.py` | mutate a test and require that the ratchet reports it |
 | `check-case-collisions.py` | fail if two paths differ only in case or in the normal form of Unicode (one vanishes on macOS and Windows) |
+| `check-recursive-deletes.py` | fail on a recursive delete (`rm -r`, `find -delete`, `git clean`, `shutil.rmtree`, `remove_dir_all`) outside the two helpers below and the counted test code of `recursive-deletes.txt`; `--self-test` plants each kind (CI) |
+| `remove-tree.sh`, `scratch.py` | the only recursive deletes of the shell and Python scripts: a path is removed only below the directory of temporary files, `target/`, or a directory the caller names or marked; never an empty path, the current directory, the repository or a checkout |
 | `coverage.sh`, `coverage-summary.py` | line coverage per crate under the tests, and its floor |
 
 ## Differential tests against the reference tools

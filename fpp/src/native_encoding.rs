@@ -169,20 +169,23 @@ pub fn is_file_name(name: &str) -> bool {
 /// `text`: `?` for a character that the character set of the locale does
 /// not have.
 fn encode_lossy(text: &str) -> Vec<u8> {
-    encode_lossy_in(streams(), text)
+    encode_lossy_in(streams, text)
 }
 
 /// The bytes of the file name `name` for the operating system, `?` for a
 /// character that the Java runtime cannot encode (`java.io.File`).
 fn encode_file_name_lossy(name: &str) -> Vec<u8> {
-    encode_lossy_in(paths(), name)
+    encode_lossy_in(paths, name)
 }
 
-fn encode_lossy_in(native: &Native, text: &str) -> Vec<u8> {
+/// `text` in the character set that `native` gives, which is asked for
+/// only if `text` is not of US-ASCII alone: every character set of a
+/// locale has US-ASCII as it is, and finding the locale reads its files.
+fn encode_lossy_in(native: fn() -> &'static Native, text: &str) -> Vec<u8> {
     if text.is_ascii() {
         return text.into();
     }
-    match native {
+    match native() {
         Native::Utf8 => text.into(),
         Native::Ascii => encode_ascii(text),
         Native::Other(charset) => charset.encode_lossy(text),

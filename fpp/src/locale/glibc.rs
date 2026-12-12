@@ -133,12 +133,16 @@ pub fn codeset_of<R: Read + Seek>(
         let word = bytes.get(4 * index..4 * index + 4)?;
         Some(u32::from_ne_bytes(word.try_into().ok()?))
     };
-    let header = read(0, 8)?;
+    // one read for the header and, of most files, the offsets too
+    let mut header = read(0, size.min(START) as usize)?;
     let count = word(&header, 1)? as usize;
     if word(&header, 0)? != category.magic() || count <= category.codeset || count > MAX_FIELDS {
         return None;
     }
-    let offsets = read(8, 4 * count)?;
+    let offsets = match header.len() >= 8 + 4 * count {
+        true => header.split_off(8),
+        false => read(8, 4 * count)?,
+    };
     if (0..count).any(|index| word(&offsets, index).is_none_or(|offset| u64::from(offset) > size)) {
         return None;
     }
@@ -154,6 +158,9 @@ pub fn codeset_of<R: Read + Seek>(
     String::from_utf8(name[..end].to_vec()).ok()
 }
 
+/// As many bytes as the header and the offsets of most files have.
+const START: u64 = 512;
+
 /// More fields than any category has: a file that claims more is not read.
 const MAX_FIELDS: usize = 4096;
 
@@ -165,7 +172,7 @@ pub struct Locales {
     /// The directories of `LOCPATH`, then that of the system
     directories: Vec<PathBuf>,
     /// The archive, without `LOCPATH`
-    archive: Option<File>,
+    archive: Option<archive::Archive<File>>,
     /// The text of `locale.alias`
     aliases: String,
     /// The directories where the converters of character sets may be
@@ -196,7 +203,9 @@ impl Locales {
                 .collect(),
             archive: match locale_path {
                 Some(_) => None,
-                None => File::open(directory.join(archive::FILE)).ok(),
+                None => File::open(directory.join(archive::FILE))
+                    .ok()
+                    .map(archive::Archive::new),
             },
             aliases: std::fs::read_to_string(aliases).unwrap_or_default(),
             charsets: charsets.to_vec(),
@@ -279,13 +288,13 @@ impl Locales {
 
     /// `category` of the locale `name` in the archive, if it is there.
     fn in_archive(&self, name: &str, category: Category) -> Option<Found> {
-        let mut archive = self.archive.as_ref()?;
+        let archive = self.archive.as_ref()?;
         let parts = Parts::of(name);
         let short = parts.short.as_ref().map(|_| parts.file(ALL & !CODESET));
         let names = [Some(name.to_string()), short];
         names.into_iter().flatten().find_map(|name| {
-            let (start, size) = archive::category(&mut archive, &name, category.number)?;
-            let codeset = codeset_of(&mut archive, start, size, category)?;
+            let (start, size) = archive.category(&name, category.number)?;
+            let codeset = codeset_of(&mut *archive.file(), start, size, category)?;
             Some(Found::Yes { codeset })
         })
     }

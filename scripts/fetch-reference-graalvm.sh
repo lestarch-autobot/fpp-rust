@@ -13,6 +13,7 @@
 #   FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh) scripts/build-reference-native.sh
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/scripts/reference.sh"
 
@@ -27,6 +28,7 @@ case "$(uname -s)-$(uname -m)" in
 esac
 
 dest=${1:-$root/target/reference/graalvm}
+made=.made-by-fetch-reference-graalvm
 mkdir -p "$dest"
 dest=$(cd "$dest" && pwd)
 
@@ -51,8 +53,13 @@ home()
 
 if ! home > /dev/null || ! test -f "$dest/$checksum"
 then
-  rm -rf "$dest"
+  # Only a directory that this script filled is emptied: it has the marker
+  if test -n "$(ls -A "$dest")"
+  then
+    "$root/scripts/remove-tree.sh" --marker "$made" "$dest"
+  fi
   mkdir -p "$dest"
+  : > "$dest/$made"
   url="${FPP_REFERENCE_GRAALVM_URL}_${platform}_bin.tar.gz"
   curl --fail --location --silent --show-error --retry 3 -o "$dest/graalvm.tar.gz" "$url"
   if test "$(sha256 "$dest/graalvm.tar.gz")" != "$checksum"

@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scratch import remove_tree
+
 ROOT = Path(__file__).resolve().parent.parent
 SUBMODULE = ROOT / "reference" / "fpp"
 REFERENCE = SUBMODULE / "compiler"
@@ -47,7 +49,7 @@ def export_reference(commit, directory):
     """Write the `compiler` tree of the nasa/fpp commit `commit` below
     `directory` (emptied first); return it. None if the reference checkout
     does not have the commit."""
-    shutil.rmtree(directory, ignore_errors=True)
+    remove_tree(directory, ignore_errors=True)
     directory.mkdir(parents=True)
     archive = subprocess.run(["git", "-C", str(SUBMODULE), "archive", commit, "--", "compiler"],
                              capture_output=True, check=False)
@@ -63,7 +65,7 @@ def prepare_scratch(bin_dir, reference=None):
     if reference is None:
         check_submodule()
     if SCRATCH.exists():
-        shutil.rmtree(SCRATCH)
+        remove_tree(SCRATCH)
     compiler = SCRATCH / "compiler"
     shutil.copytree(reference or REFERENCE, compiler, symlinks=True)
     (compiler / "bin").mkdir()

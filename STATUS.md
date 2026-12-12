@@ -1574,7 +1574,14 @@ is not a test:
   directories of `LOCPATH` and `/usr/lib/locale` under every name that the
   library tries (codeset normalized, without codeset, territory or
   modifier), and, when `LOCPATH` is not set or is empty, the archive
-  `/usr/lib/locale/locale-archive`, whose table of names is read. As the
+  `/usr/lib/locale/locale-archive`, whose table of names is read. Of a
+  damaged archive the tools take what the library takes (measured against
+  it on archives cut, zeroed in ranges, and with each word of the header
+  and each offset and length of a record moved, in
+  `scripts/differential-locale-lookup.py`): the magic number is not
+  looked at; the tables of names, of strings and of records must lie
+  inside the file; and a locale is there only if the file of every one of
+  its categories lies inside the archive (an empty one too). As the
   runtime sets all categories at once, every category that is set must be
   installed, with a file that the library accepts; else the locale is `C`:
   US-ASCII and the upper case of the root locale, whatever the name says
@@ -1716,7 +1723,30 @@ is not a test:
   the tools follow that file and the runtime the settings of the user
   (measured: `AppleLanguages` `en`, the file below `HOME` `tr-TR`: the
   runtime `en_US`, the tools Turkish); with a `HOME` without such a file
-  `defaults` is asked and they agree. Not measured: the setting removed
+  `defaults` is asked and they agree. Three further cases of `USER` and
+  `HOME` follow from the same difference and are declared, not measured
+  (the runtime is taken to ignore both variables, as measured for `HOME`):
+  with `USER` naming another user the tools read the managed settings of
+  that user, the runtime those of the user who runs it; with `USER` not
+  set, empty or with `/` the tools read no managed settings and the
+  runtime still follows them; with `HOME` not set the tools read neither
+  the settings of this host nor the file of the user and ask `defaults`,
+  so they miss a language that is set for this host only. The XML form
+  is scanned, not parsed, as far as the system writes it: UTF-8, a root
+  `dict`, the key `AppleLanguages` exactly, an `array` whose first
+  element is a `string` of plain text; a file with attributes on these
+  tags, tags in capital letters, a reference (`&`), a CDATA section or a
+  tag in the language, `<string/>`, UTF-16, or a root that is no `dict`
+  is not readable, and `defaults` is asked (right, at the cost of a
+  process). The exact subset is in the documentation of
+  `fpp/src/locale/plist.rs`; the 40 files of the eighth review are
+  fixtures with their outcomes (`fpp/tests/plist/outcomes.txt`).
+  Declared, not compared with the runtime (macOS writes none of them): a
+  first language that is empty or has white space around it, and in the
+  binary form one with a NUL character, are taken as they stand, which
+  gives the case of the root locale; a key written with a reference or
+  CDATA is another key. A file of settings is read only if it is a
+  regular file (a named pipe would hold the tool). Not measured: the setting removed
   (the runner cannot remove it); managed settings of the computer
   (`/Library/Managed Preferences/.GlobalPreferences.plist`), which the
   tools do not read. Not reproduced:
@@ -2506,6 +2536,31 @@ Not shipped: `link.fpp` and `subl/ok.fpp` (symbolic links), `~/nonexistent.fpp`
 and `//tmp/../nonexistent/x.fpp` (paths outside the test directory), and the
 generated inputs of `gen_large.py`: the nested ones overflow the JVM stack of
 the reference, the others are several megabytes.
+
+### Scripts that delete
+
+`rm -rf "$work"` of `scripts/differential.sh` removed a checkout on a full
+disk: `mktemp -d` failed, `work` was empty, and `cd "$work" && pwd -P` made
+it the current directory. Reproduced on a full ext4 file system in a mount
+namespace, with the system calls traced. Since then
+
+- the shell and Python scripts delete recursively only through
+  `scripts/remove-tree.sh` and `remove_tree` of `scripts/scratch.py`, which
+  remove a path only below the directory of temporary files, `target/`, a
+  directory that the caller names, or one that holds the marker file the
+  script wrote; `scripts/check-recursive-deletes.py` fails CI on any other
+  recursive delete. The helpers check where a path is, not that it holds
+  anything.
+- Rust and JavaScript delete recursively in test code only (75 and 2 sites,
+  counted per file in `scripts/recursive-deletes.txt`). Each was read: the
+  path is a compile-time directory of `target/` with a literal name, a
+  directory that `mkdtemp` made, or `std::env::temp_dir()` with a name
+  `fpp-<literal>-<process>`. **Not changed:** with `TMPDIR` set and empty
+  `temp_dir()` is empty, so those 51 sites remove a directory of that name
+  in the working directory, which the test then makes; they cannot remove
+  the working directory or anything else in it.
+  `fpp_layout_writer/src/java_files.rs` removes `../target/files-probe`
+  relative to the working directory, which is the crate under `cargo test`.
 
 ### Command-line layer (foundation)
 

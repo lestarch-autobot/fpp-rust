@@ -5,6 +5,43 @@
 //! text of the file makes the reader recurse or allocate more than one
 //! short string.
 //!
+//! # The XML that is read
+//!
+//! The XML form is scanned, not parsed: it is read as far as the system
+//! writes it (`plutil -convert xml1`; the daemon of the preferences
+//! writes the binary form), and a file of anything else is either not
+//! readable, so that the caller asks `/usr/bin/defaults` (right, at the
+//! cost of a process), or read as said here. Exactly:
+//!
+//! - The file is UTF-8 (a byte order mark may start it). UTF-16: not
+//!   readable.
+//! - What is before the first `<plist` is skipped, and so is each comment
+//!   `<!-- -->`. A tag is what is between `<` and the next `>`, without
+//!   the white space around it: a processing instruction is a tag that
+//!   means nothing.
+//! - The first tag after `<plist ...>` must be `dict`; in it the key is
+//!   looked for among the tags `key` that are in no inner `dict` or
+//!   `array`. Its text must be `AppleLanguages` exactly: with white space
+//!   around it, a character reference or a CDATA section it is another
+//!   key. The first such key counts. No such key before the end of the
+//!   dictionary: the file has no setting. The closing tags are counted,
+//!   not matched with the opening ones.
+//! - The value: `<array>` then `</array>`, or `<array/>`: no language.
+//!   `<array>` then `<string>`, text, `</string>`: the text is the
+//!   language as it stands, white space included, and may be empty. Any
+//!   other tag after `<array>` (`<string/>` too): not readable. A value
+//!   that is no array: no language.
+//! - Not readable as well: a tag with attributes or in capital letters
+//!   where `dict`, `array` or `string` must be; a language with `&` (any
+//!   reference), with a tag or a CDATA section in it, or of more than 255
+//!   bytes.
+//!
+//! Declared, not compared with the Java runtime (no system writes them):
+//! an empty language or one with white space around it (taken as it is,
+//! which is no language of another case: the root rules) and, in the
+//! binary form, a language with a NUL character (taken as it is). The
+//! files of `tests/plist` hold each of these with what is read of it.
+//!
 //! Provenance: written from the description that Apple publishes of the
 //! formats (the manual page plist(5) and the DTD `PropertyList-1.0.dtd`
 //! for XML; the comment on the binary format in `CFBinaryPList.c` of the
@@ -437,5 +474,38 @@ mod tests {
         // most mutations leave the setting readable
         assert!(read > 10_000, "{read}");
         assert!(start.elapsed().as_secs() < 60);
+    }
+
+    /// The files of a review (`tests/plist`): what is read of each is what
+    /// `outcomes.txt` says, so that the XML that is read and the XML that
+    /// is left to the utility stay as the module says.
+    #[test]
+    fn the_files_of_the_review_are_read_as_listed() {
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plist");
+        let listed = std::fs::read_to_string(directory.join("outcomes.txt")).unwrap();
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(&directory).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            if name == "outcomes.txt" {
+                continue;
+            }
+            let outcome = match preferred(&std::fs::read(directory.join(&name)).unwrap()) {
+                None => "unreadable".to_string(),
+                Some(None) => "no setting".to_string(),
+                Some(Some(Preferred::None)) => "no language".to_string(),
+                Some(Some(Preferred::Language(language))) => format!("language {language:?}"),
+            };
+            found.push(format!("{name}\t{outcome}\n"));
+        }
+        found.sort();
+        if std::env::var_os("FPP_PRINT_OUTCOMES").is_some() {
+            print!("{}", found.concat());
+        }
+        let listed: Vec<&str> = listed
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect();
+        let found: Vec<&str> = found.iter().map(|line| line.trim_end()).collect();
+        assert_eq!(found, listed);
     }
 }

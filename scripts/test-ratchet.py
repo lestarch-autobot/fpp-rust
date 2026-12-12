@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 
+from scratch import remove_tree
 import ratchet
 import supplemental
 import vacuous
@@ -123,13 +124,13 @@ def rename(*pairs):
 
 def rename_to_existing_test():
     """Delete the test and call it a rename to a test that passes already."""
-    shutil.rmtree(DIRECTORY)
+    remove_tree(DIRECTORY, below=supplemental.TESTS)
     rename((TEST_ID, OTHER_ID))
 
 
 def rename_two_tests_to_one():
     shutil.move(DIRECTORY, NEW)
-    shutil.rmtree(DIRECTORY.with_name(OTHER))
+    remove_tree(DIRECTORY.with_name(OTHER), below=supplemental.TESTS)
     rename((TEST_ID, NEW_ID), (OTHER_ID, NEW_ID))
 
 
@@ -160,7 +161,7 @@ def unlist_deviation():
 def delete_deviation():
     """Delete a test that differs only in the frames of a JVM stack trace: it
     is no pass, but it checks everything else."""
-    shutil.rmtree(DIRECTORY.with_name(DEVIATION))
+    remove_tree(DIRECTORY.with_name(DEVIATION), below=supplemental.TESTS)
     unlist_deviation()
 
 
@@ -179,7 +180,7 @@ OTHER_INPUTS = "have other inputs or arguments now"
 
 def overwrite(test):
     """Put the files of the passing test TRIVIAL in the place of those of `test`."""
-    shutil.rmtree(DIRECTORY.with_name(test))
+    remove_tree(DIRECTORY.with_name(test), below=supplemental.TESTS)
     shutil.copytree(DIRECTORY.with_name(TRIVIAL), DIRECTORY.with_name(test), symlinks=True)
 
 
@@ -300,7 +301,7 @@ def check_platform_rule():
     scratch = SCRATCH / "platform-rule"
     directory = scratch / TOOL / "case"
     for name, platforms, listed, workflow, message in platform_rule_cases():
-        shutil.rmtree(scratch, ignore_errors=True)
+        remove_tree(scratch, ignore_errors=True)
         directory.mkdir(parents=True)
         (directory / "args").write_text("a.fpp\n")
         if platforms is not None:
@@ -328,7 +329,7 @@ MUTATIONS = [
      "REGRESSIONS: tests fail that are not known failures"),
     ("a passing test is listed as a known failure", list_as_known_failure,
      "known failures pass or do not exist"),
-    ("a passing test is deleted", lambda: shutil.rmtree(DIRECTORY),
+    ("a passing test is deleted", lambda: remove_tree(DIRECTORY, below=supplemental.TESTS),
      "were deleted or made known failures"),
     ("a passing test is broken and listed", break_and_list,
      "were deleted or made known failures"),
@@ -433,7 +434,7 @@ def check_frame_rule():
     cases.append(("another standard output", "fpp-check", cases[1][2], cases[1][3], False, b"more\n"))
     for name, tool, reference, ours, accepted, stdout in cases:
         scratch = SCRATCH / "frame-rule"
-        shutil.rmtree(scratch, ignore_errors=True)
+        remove_tree(scratch, ignore_errors=True)
         source, actual = scratch / tool / "case", scratch / "actual"
         expected = source / "expected"
         for directory, stderr, out in ((expected, reference, b""), (actual, ours, stdout)):
@@ -511,16 +512,16 @@ def check_base_ratchet():
     for name, (line, replacement) in weakened.items():
         if line not in original:
             sys.exit(f"error: scripts/conformance.py has no line to weaken for: {name}")
-        shutil.rmtree(saved, ignore_errors=True)
+        remove_tree(saved, ignore_errors=True)
         shutil.copytree(DIRECTORY, saved)
         try:
             script.write_text(original.replace(line, replacement))
-            shutil.rmtree(DIRECTORY)
+            remove_tree(DIRECTORY, below=supplemental.TESTS)
             own_status, own_output = conformance()
             status, output = base_ratchet()
         finally:
             script.write_text(original)
-            shutil.rmtree(DIRECTORY, ignore_errors=True)
+            remove_tree(DIRECTORY, below=supplemental.TESTS, ignore_errors=True)
             shutil.copytree(saved, DIRECTORY)
         # The weakened ratchet must pass, or this case shows nothing
         caught = (own_status == 0 and status != 0 and TEST_ID in output
@@ -552,7 +553,7 @@ def main():
     print(f"{'PASSED' if unknown else 'FAILED'} a base that pins an unknown reference commit ends the run")
     failures += 0 if unknown else 1
     for name, mutate, message in MUTATIONS:
-        shutil.rmtree(saved, ignore_errors=True)
+        remove_tree(saved, ignore_errors=True)
         saved.mkdir()
         for path in changed:
             copy(path, saved / path.name)
@@ -561,7 +562,7 @@ def main():
             status, output = conformance()
         finally:
             for path in [*changed, NEW]:
-                shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
+                remove_tree(path, below=supplemental.TESTS) if path.is_dir() else path.unlink(missing_ok=True)
             for path in changed:
                 copy(saved / path.name, path)
         test = (REFERENCE_TEST if mutate is list_reference_test

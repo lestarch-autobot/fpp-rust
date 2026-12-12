@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 
 bin=$(cd "${1:-target/release}" && pwd)
 scratch=target/upstream-tests
-rm -rf "$scratch"
+scripts/remove-tree.sh "$scratch"
 mkdir -p "$scratch"
 git -C reference/fpp archive "$FPP_REFERENCE_COMMIT" compiler | tar -x -C "$scratch"
 

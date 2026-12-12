@@ -54,6 +54,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scratch import remove_tree
 import ratchet
 import supplemental
 
@@ -284,7 +285,7 @@ def run(tools, tool, arguments, variables):
     """Status, output, error (a JVM trace as its first line) and files written."""
     directory = WORK / "run"
     if directory.exists():
-        shutil.rmtree(directory)
+        remove_tree(directory)
     fill(directory)
     environment = environment_of(variables)
     command = [os.fsencode(tools / tool)] + [os.fsencode(a) if isinstance(a, str) else a for a in arguments]

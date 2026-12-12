@@ -20,6 +20,7 @@
 # the pre-built jar published as a release asset of this repository.
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/scripts/reference.sh"
 
@@ -34,7 +35,7 @@ then
   exit 1
 fi
 
-if test -z "$FPP_JAVA_HOME" && test -n "$JAVA_HOME"
+if test -z "${FPP_JAVA_HOME-}" && test -n "${JAVA_HOME-}"
 then
   FPP_JAVA_HOME=$JAVA_HOME
   export FPP_JAVA_HOME
@@ -47,7 +48,7 @@ unset JDK_JAVA_OPTIONS
 # Build in a scratch copy so that the submodule stays pristine. The copy
 # keeps no git metadata, so the version is patched in explicitly below.
 work="$root/target/reference/build"
-rm -rf "$work"
+"$root/scripts/remove-tree.sh" "$work"
 mkdir -p "$work"
 (cd "$ref" && git archive HEAD) | tar -x -C "$work"
 

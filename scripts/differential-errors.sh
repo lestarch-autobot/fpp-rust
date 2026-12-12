@@ -20,7 +20,7 @@ count=${1:-200}
 first=${2:-1}
 window=${3:-${FPP_ERRORS_WINDOW:-${GITHUB_RUN_ID:-$(date +%s)}}}
 models=target/differential-errors
-rm -rf "$models"
+scripts/remove-tree.sh "$models"
 generate() {
     seed=$1
     while [ "$seed" -lt $(($1 + count)) ]; do

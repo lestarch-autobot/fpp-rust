@@ -67,7 +67,6 @@ import queue
 import random
 import re
 import resource
-import shutil
 import signal
 import subprocess
 import sys
@@ -77,6 +76,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from scratch import remove_tree
 import robustness_shapes  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -451,7 +451,7 @@ def with_server(binary, flags, body, limits=(TIME_MS, EDIT_MS, MEMORY_MB), stop=
             server.watch.done.set()
             SEEN["supervisor"] = max(SEEN["supervisor"], server.watch.supervisor_mb)
             SEEN["worker"] = max(SEEN["worker"], server.watch.worker_mb)
-        shutil.rmtree(root, ignore_errors=True)
+        remove_tree(root, ignore_errors=True)
 
 
 def lsp_shape(binary, text):

@@ -11,6 +11,7 @@
 # Install it with "Extensions: Install from VSIX...".
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 
 case "$(uname -s)-$(uname -m)" in
@@ -25,10 +26,10 @@ out=${1:-$root/editors/code/fpp-$target.vsix}
 cd "$root"
 cargo build --release -p fpp_lsp_server
 cd editors/code
-rm -rf server
+"$root/scripts/remove-tree.sh" --below "$root/editors/code" server
 mkdir server
 cp "${CARGO_TARGET_DIR:-$root/target}/release/fpp_lsp_server" server/
 yarn install --frozen-lockfile
 yarn vsix --target "$target" --out "$out"
-rm -rf server
+"$root/scripts/remove-tree.sh" --below "$root/editors/code" server
 echo "$out"

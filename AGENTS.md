@@ -216,7 +216,7 @@ scripts/differential-xml-generated.py       # fpp-from-xml on the seeded documen
 scripts/test-differential-xml.sh            # the scripts of the xml part fail on a planted defect
 scripts/differential-locales.py             # every tool in ISO-8859-1, EUC-JP, German and C locales made with localedef (--system: the locales of macOS)
 scripts/differential-no-locale-utility.py   # every tool on a system without /usr/bin/locale (a mount namespace; needs sudo): locales of the archive, of a directory, hidden by LOCPATH, not installed, named with `/`; character set and upper case
-scripts/differential-locale-lookup.py       # the lookup of locales (fpp/src/locale) against the C library on generated directories of locales and names (a mount namespace; needs sudo)
+scripts/differential-locale-lookup.py       # the lookup of locales (fpp/src/locale) against the C library on generated directories of locales and names, and with `--archives` on damaged archives (a mount namespace; needs sudo)
 scripts/bench-from-xml.py --gate --native target/reference/native --gate-native   # time and peak memory of fpp-from-xml on three large documents, within its limits against the reference on the JVM and its native image
 scripts/differential-corpus.py reference/fpp   # analysis tools and fpp-to-cpp on every .fpp below a directory
 scripts/differential-errors.sh         # error paths of fpp-check and fpp-to-cpp on seeded invalid models
@@ -309,6 +309,17 @@ F Prime, each on Linux x86_64, Linux aarch64 and macOS; Differential;
 Coverage. A harness that looks for defects has a `--self-test` that plants
 each kind of defect and fails unless it is found; CI runs it next to the
 harness. Add the plant when you add a check.
+
+No script deletes recursively by itself. A shell script calls
+`scripts/remove-tree.sh` (and has `set -u`), a Python script `remove_tree`
+of `scripts/scratch.py`: both remove a path only below the directory of
+temporary files or `target/`, or below a directory the caller names, and
+never an empty path, the current directory, this repository or a checkout.
+`rm -rf "$work"` with `work` empty after a failed `mktemp` (a full disk)
+once removed a checkout. Rust and JavaScript delete recursively in test code
+only, as often per file as `scripts/recursive-deletes.txt` lists; read a new
+site before counting it. `scripts/check-recursive-deletes.py` (CI, with its
+`--self-test`) fails on anything else.
 
 ## Conventions
 

@@ -31,10 +31,11 @@ fails the check.
 import argparse
 import importlib.util
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from scratch import remove_tree
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "target" / "production-coverage"
@@ -107,7 +108,7 @@ def main():
     for path in args.corpus or fuzz.listed_sources():
         files.extend(sorted(path.rglob("*.fpp")) if path.is_dir() else [path])
     texts = [file.read_text(errors="replace") for file in files]
-    shutil.rmtree(OUT, ignore_errors=True)
+    remove_tree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     paths = []
     for mutant in fuzz.corpus_mutants(texts):
