@@ -69,14 +69,18 @@ impl From<OutOfMemoryError> for EncodeError {
 }
 
 /// The number of JSON values from which a dictionary ends the reference
-/// with `Java heap space` on every machine: a value takes 16 bytes or more,
-/// so 2^60 of them do not fit the 2^64 bytes that a 64-bit machine
-/// addresses. Below it the outcome of the reference depends on the heap of
-/// the machine, and the dictionary is treated as one that a heap holds
-/// ([`Json::printable`]). The line is that of the Java runtime of the jar;
-/// the native image has `Garbage-collected heap size exceeded. Consider
-/// increasing the maximum Java heap size, for example with '-Xmx'.`
-const UNADDRESSABLE_VALUES: u128 = 1 << 60;
+/// with `Java heap space` on every machine. The reference holds every value
+/// at once before it prints, and an object of the Java runtime takes 16
+/// bytes or more (its header, aligned), so 2^43 values need 2^47 bytes: 128
+/// TiB, the user address space of x86-64 and the first heap that the pinned
+/// JVM refuses to start with (measured: `-Xmx64t` starts, `-Xmx128t` does
+/// not). Below it the outcome of the reference depends on the heap of the
+/// machine, and the dictionary is treated as one that a heap holds
+/// ([`Json::printable`]); STATUS.md, "Declared differences from the
+/// reference", declares that band. The line is that of the Java runtime of
+/// the jar; the native image has `Garbage-collected heap size exceeded.
+/// Consider increasing the maximum Java heap size, for example with '-Xmx'.`
+const UNHOLDABLE_VALUES: u128 = 1 << 43;
 
 pub struct DictionaryJsonEncoder<'a> {
     /// The result of semantic analysis.
@@ -146,7 +150,7 @@ impl<'a> DictionaryJsonEncoder<'a> {
         }
         // The reference builds a JSON value for every element of an array
         // before it prints (`valueAsJson`), so it runs out of heap first
-        if json.values() >= UNADDRESSABLE_VALUES {
+        if json.values() >= UNHOLDABLE_VALUES {
             return Err(EncodeError::HeapExhausted(OutOfMemoryError(
                 "java.lang.OutOfMemoryError: Java heap space".to_string(),
             )));

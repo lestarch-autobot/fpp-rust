@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m_tmpl_ok.fpp:3.19
+module U { expand T2(constant 1) }
+                  ^
+error: invalid use of symbol T2: not a template symbol
+symbol is defined here:
+[ local path prefix ]/m_tmpl_ok.fpp:2.1
+module T2 {}
+^

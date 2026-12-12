@@ -5,7 +5,7 @@ use crate::semantics::{
     PortInstanceType,
 };
 use fpp_ast as ast;
-use fpp_core::{Span, Spanned};
+use fpp_core::{Span, SpanData, Spanned};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
@@ -98,7 +98,7 @@ impl Endpoint {
     /// and template interface parameters
     ///
     /// The reference looks the port up with `top.portMap(name)`
-    /// (`Connection.scala:223`), which throws when the topology has no port
+    /// (`Connection.scala:231`), which throws when the topology has no port
     /// of that name: a topology bound to an instance parameter of a template
     /// that does not implement the interface of the parameter.
     pub fn get_underlying_endpoint(&self, a: &Analysis) -> SemanticResult<Endpoint> {
@@ -183,6 +183,17 @@ impl Endpoint {
 /// The connection is shared: a clone costs a reference count. A topology
 /// holds each of its connections in several maps, and a topology that imports
 /// another holds the connections of that one, so they all point at one copy.
+///
+/// # Identity
+///
+/// A connection has one identity, the one of the reference
+/// (`Connection.compare`): the qualified name and the port number of the
+/// `from` endpoint, the same of the `to` endpoint, and the location of the
+/// `from` endpoint (the file name, line, column and the chains of includes
+/// and expansions). `Eq`, `Ord` and `Hash` all read exactly that, and none of
+/// them needs the compiler context: the location is held as data. So the same
+/// connection written in two connection graphs is two connections, and the
+/// connections of two models built from the same sources are equal.
 #[derive(Debug, Clone)]
 pub struct Connection {
     /// The from endpoint
@@ -191,6 +202,8 @@ pub struct Connection {
     pub to: Arc<Endpoint>,
     /// Whether the connection is marked `unmatched`
     pub is_unmatched: bool,
+    /// The data of `from.loc`, the location part of the identity
+    loc: Arc<SpanData>,
 }
 
 impl std::fmt::Display for Connection {
@@ -213,22 +226,18 @@ impl PartialOrd for Connection {
 impl Ord for Connection {
     /// Compare two connections
     fn cmp(&self, other: &Self) -> Ordering {
-        if Arc::ptr_eq(&self.from, &other.from) && Arc::ptr_eq(&self.to, &other.to) {
-            return Ordering::Equal;
-        }
         self.from
             .cmp(&other.from)
             .then_with(|| self.to.cmp(&other.to))
-            .then_with(|| self.from.loc.compare(&other.from.loc))
+            .then_with(|| self.loc.compare(&other.loc))
     }
 }
 
-/// Agrees with `Eq`: equal connections have equal endpoints. The location
-/// that `Eq` also compares is left out, which a hash may do.
 impl std::hash::Hash for Connection {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.from.hash(state);
         self.to.hash(state);
+        self.loc.hash_position(state);
     }
 }
 
@@ -357,10 +366,12 @@ impl Connection {
 
     /// Creates a connection
     pub fn with_unmatched(from: Endpoint, to: Endpoint, is_unmatched: bool) -> Connection {
+        let loc = Arc::new(from.loc.data());
         Connection {
             from: Arc::new(from),
             to: Arc::new(to),
             is_unmatched,
+            loc,
         }
     }
 

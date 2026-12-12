@@ -175,6 +175,7 @@ impl ComponentInstance {
         )?;
 
         let Some(symbol) = a.get_symbol(node) else {
+            a.skip("the symbol of a component instance");
             return Ok(None);
         };
         let qualified_name = a.get_qualified_name(&symbol);

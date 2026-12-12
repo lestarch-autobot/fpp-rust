@@ -110,6 +110,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         let mut shared = crate::semantics::SharedConversions::default();
         for elt in elts {
             let Some(v) = a.value_map.get(&elt.node_id) else {
+                a.skip("the value of an array element");
                 return ControlFlow::Continue(());
             };
             match shared.convert(v, &elt_type).map_or_else(
@@ -146,14 +147,20 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         let anon_array = match a.value_map.get(&e1.node_id) {
             Some(Value::AnonArray(anon_array))
             | Some(Value::Array(ArrayValue { anon_array, .. })) => anon_array.clone(),
-            _ => return ControlFlow::Continue(()),
+            _ => {
+                a.skip("the value of a subscripted array");
+                return ControlFlow::Continue(());
+            }
         };
 
         // `EvalConstantExprs` has reported an index that is not an integer
         let index = match a.value_map.get(&e2.node_id) {
             Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }))
             | Some(Value::Integer(IntegerValue(value))) => value,
-            _ => return ControlFlow::Continue(()),
+            _ => {
+                a.skip("the value of an array index");
+                return ControlFlow::Continue(());
+            }
         };
 
         // Check if the index is in bounds
@@ -272,6 +279,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
     /// Recompute the type and value of a use of a constant symbol
     fn constant_use_node(&self, a: &mut Analysis, node: fpp_core::Node) -> ControlFlow<()> {
         let Some(symbol) = a.use_def_map.get(&node).cloned() else {
+            a.skip("the definition of a use");
             return ControlFlow::Continue(());
         };
         match &symbol {
@@ -387,9 +395,11 @@ impl<'ast> UseAnalysisPass<'ast> for FinalizeConstantExprs<'ast> {
         visit_template_arg(self, a, arg)?;
 
         let Some(ty) = a.type_map.get(&param_def.type_name.node_id).cloned() else {
+            a.skip("the type of a template parameter");
             return ControlFlow::Continue(());
         };
         let Some(v) = a.value_map.get(&value.node_id).cloned() else {
+            a.skip("the value of a template argument");
             return ControlFlow::Continue(());
         };
         match v.convert(&ty) {

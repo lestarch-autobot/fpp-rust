@@ -102,6 +102,10 @@ errors)
     # fpp-check at every boundary between two passes of the semantic check:
     # an error of each pass alone and before an error of each later pass
     scripts/differential-pass-boundaries.py
+    # Every use written with the name of a definition of every kind, and
+    # token mutants of the reference models: the reference throws on some,
+    # and at no site that the inventory says is not reached
+    scripts/differential-wrong-kinds.py --tools fpp-check,fpp-locate-uses --mutants 500
     ;;
 xml)
     # fpp-from-xml on generated documents: around the buffer bounds of

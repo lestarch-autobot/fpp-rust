@@ -91,6 +91,7 @@ impl<'ast> UseAnalysisPass<'ast> for CheckExprTypes<'ast> {
             a.type_map.get(&value.node_id),
             a.type_map.get(&param_def.type_name.node_id),
         ) else {
+            a.skip("the type of a template argument or of its parameter");
             return ControlFlow::Continue(());
         };
         match Analysis::convert_types(value.span(), value_ty, param_ty) {

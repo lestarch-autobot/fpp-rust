@@ -100,6 +100,7 @@ fn get_every_interval_value(a: &Analysis, every: &Expr) -> SemanticResult<Option
         ],
     }));
     let Some(value) = a.value_map.get(&every.node_id) else {
+        a.skip("the value of an event throttle interval");
         return Ok(None);
     };
     let interval_value = match value.convert(&interval_type) {

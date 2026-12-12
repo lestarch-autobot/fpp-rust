@@ -82,7 +82,10 @@ impl<'ast> CheckUseDefCycles<'ast> {
     ) -> ControlFlow<()> {
         let symbol = match a.use_def_map.get(&node) {
             // The use did not resolve, which CheckUses reported
-            None => return ControlFlow::Continue(()),
+            None => {
+                a.skip("a use that did not resolve");
+                return ControlFlow::Continue(());
+            }
             Some(symbol) => symbol.clone(),
         };
 

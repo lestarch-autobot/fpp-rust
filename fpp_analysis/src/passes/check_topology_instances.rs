@@ -22,6 +22,7 @@ impl CheckTopologyInstances {
     /// symbol holds, which has the same node identities as the one in the model.
     fn def_topology(&self, a: &mut Analysis, node: &DefTopology) -> ControlFlow<()> {
         let Some(symbol) = a.get_symbol(node) else {
+            a.skip("the symbol of a topology");
             return ControlFlow::Continue(());
         };
         if a.partial_topology_map.contains_key(&symbol) {
@@ -102,7 +103,10 @@ impl<'ast> Visitor<'ast> for CheckTopologyInstances {
         let symbol = match a.get_interface_instance_symbol(node.instance.id()) {
             Ok(Some(symbol)) => symbol,
             // The use is unresolved: CheckUses reported it
-            Ok(None) => return ControlFlow::Continue(()),
+            Ok(None) => {
+                a.skip("the instance of a topology");
+                return ControlFlow::Continue(());
+            }
             Err(err) => {
                 err.emit();
                 return ControlFlow::Continue(());

@@ -1,4 +1,4 @@
-# site	kinds	class (section of SCALA-CRASH-SITES.md); checked by scripts/scala-crash-sites.py
+# site	kinds	class (section of SCALA-CRASH-SITES.md)	argument of the site, where the class has one per site; checked by scripts/scala-crash-sites.py
 analysis/Analysis.scala:156	apply	typemap
 analysis/Analysis.scala:168	apply	typemap
 analysis/Analysis.scala:176	apply	typemap
@@ -35,7 +35,7 @@ analysis/Analysis.scala:414	apply	usedef
 analysis/Analysis.scala:428	apply	usedef
 analysis/Analysis.scala:443	apply	defmap
 analysis/Analysis.scala:448	apply	defmap
-analysis/Analysis.scala:452	pattern	kind
+analysis/Analysis.scala:452	pattern	kind	a value converted to `Type.Integer` is a `Value.Integer` or the conversion throws first at `Analysis.scala:750` (reached)
 analysis/Analysis.scala:453	apply	valuemap
 analysis/Analysis.scala:557	apply	typemap
 analysis/Analysis.scala:566	apply	typemap
@@ -118,7 +118,7 @@ analysis/CheckSemantics/CheckUses.scala:124	throw	shape
 analysis/CheckSemantics/CheckUses.scala:143	apply	scope
 analysis/CheckSemantics/CheckUses.scala:158	apply	scope
 analysis/CheckSemantics/CheckUses.scala:193	apply	defmap
-analysis/CheckSemantics/CheckUses.scala:194	pattern	kind
+analysis/CheckSemantics/CheckUses.scala:194	pattern	kind	the same lookup as `EnterTemplateExpansionSymbols.scala:43` (reached), which runs in an earlier pass on every expansion and throws first
 analysis/CheckSemantics/CheckUses.scala:217	pattern	shape
 analysis/CheckSemantics/CheckUses.scala:237	apply	defmap
 analysis/CheckSemantics/CheckUses.scala:250	apply	scope
@@ -135,22 +135,22 @@ analysis/CheckSemantics/ConstructDictionaryMap.scala:69	get	current
 analysis/CheckSemantics/ConstructDictionaryMap.scala:72	get	current
 analysis/CheckSemantics/EnterModuleSymbols.scala:27	apply	scope
 analysis/CheckSemantics/EnterTemplateExpansionSymbols.scala:17	get	shape
-analysis/CheckSemantics/EnterTemplateExpansionSymbols.scala:43	throw	kind
+analysis/CheckSemantics/EnterTemplateExpansionSymbols.scala:43	throw	reached
 analysis/CheckSemantics/EvalConstantExprs.scala:10	apply	usedef
 analysis/CheckSemantics/EvalConstantExprs.scala:20	throw	reached
 analysis/CheckSemantics/EvalConstantExprs.scala:23	apply	valuemap
 analysis/CheckSemantics/EvalConstantExprs.scala:34	apply	valuemap
 analysis/CheckSemantics/EvalConstantExprs.scala:49	apply	valuemap
 analysis/CheckSemantics/EvalConstantExprs.scala:73	apply	valuemap
-analysis/CheckSemantics/EvalConstantExprs.scala:75	throw	kind
+analysis/CheckSemantics/EvalConstantExprs.scala:75	throw	kind	as `Analysis.scala:452`: the conversion throws first at `Analysis.scala:750`
 analysis/CheckSemantics/EvalConstantExprs.scala:77	apply	typemap
-analysis/CheckSemantics/EvalConstantExprs.scala:79	throw	kind
+analysis/CheckSemantics/EvalConstantExprs.scala:79	throw	kind	the type of the node of an enum constant is set by `CheckExprTypes.defEnumConstantAnnotatedNode` to the enum type, from the definition and not from a name
 analysis/CheckSemantics/EvalConstantExprs.scala:85	throw	asserted
 analysis/CheckSemantics/EvalConstantExprs.scala:99	apply	typemap
 analysis/CheckSemantics/EvalConstantExprs.scala:101	apply	typemap
 analysis/CheckSemantics/EvalConstantExprs.scala:102	apply	valuemap
 analysis/CheckSemantics/EvalConstantExprs.scala:115	apply	reached
-analysis/CheckSemantics/EvalConstantExprs.scala:118	throw	kind
+analysis/CheckSemantics/EvalConstantExprs.scala:118	throw	kind	the type of an array expression node is set by `CheckExprTypes.exprArrayNode`, always to an `AnonArray` (an empty array is a syntax error)
 analysis/CheckSemantics/EvalConstantExprs.scala:121	apply	valuemap
 analysis/CheckSemantics/EvalConstantExprs.scala:135	apply	valuemap
 analysis/CheckSemantics/EvalConstantExprs.scala:138	throw	reached
@@ -172,13 +172,13 @@ analysis/CheckSemantics/EvalConstantExprs.scala:278	apply	reached
 analysis/CheckSemantics/EvalConstantExprs.scala:280	apply	checked
 analysis/CheckSemantics/EvalConstantExprs.scala:352	apply	typemap
 analysis/CheckSemantics/EvalImpliedEnumConsts.scala:29	apply	typemap
-analysis/CheckSemantics/EvalImpliedEnumConsts.scala:31	throw	kind
+analysis/CheckSemantics/EvalImpliedEnumConsts.scala:31	throw	kind	the type of the node of an enum definition is set by `CheckExprTypes.defEnumAnnotatedNode` to `Type.Enum`
 analysis/CheckSemantics/FinalizeConstantExprs.scala:19	apply	typemap
 analysis/CheckSemantics/FinalizeConstantExprs.scala:30	apply	valuemap
 analysis/CheckSemantics/FinalizeConstantExprs.scala:45	apply	valuemap
-analysis/CheckSemantics/FinalizeConstantExprs.scala:48	throw	kind
+analysis/CheckSemantics/FinalizeConstantExprs.scala:48	throw	kind	the same test on the same value as `EvalConstantExprs.scala:138` (reached), which runs in an earlier pass and throws first
 analysis/CheckSemantics/FinalizeConstantExprs.scala:53	apply	valuemap
-analysis/CheckSemantics/FinalizeConstantExprs.scala:56	throw	kind
+analysis/CheckSemantics/FinalizeConstantExprs.scala:56	throw	kind	the same test on the same value as `EvalConstantExprs.scala:146` (reached), which runs in an earlier pass and throws first
 analysis/CheckSemantics/FinalizeConstantExprs.scala:81	apply	typemap
 analysis/CheckSemantics/FinalizeConstantExprs.scala:84	apply	typemap
 analysis/CheckSemantics/FinalizeConstantExprs.scala:86	apply	checked
@@ -194,27 +194,27 @@ analysis/CheckSemantics/FinalizeConstantExprs.scala:165	apply	valuemap
 analysis/CheckSemantics/FinalizeConstantExprs.scala:177	apply	typemap
 analysis/CheckSemantics/FinalizeConstantExprs.scala:178	apply	valuemap
 analysis/CheckSemantics/FinalizeTypeDefs.scala:15	apply	typemap
-analysis/CheckSemantics/FinalizeTypeDefs.scala:26	apply,pattern	kind
-analysis/CheckSemantics/FinalizeTypeDefs.scala:44	apply,pattern	kind
+analysis/CheckSemantics/FinalizeTypeDefs.scala:26	apply,pattern	kind	the visitor is called on the node of an alias definition, whose type `CheckTypeUses` sets to `Type.AliasType`; the kind is that of the definition, not of a name
+analysis/CheckSemantics/FinalizeTypeDefs.scala:44	apply,pattern	kind	as line 26, array definition and `Type.Array`
 analysis/CheckSemantics/FinalizeTypeDefs.scala:58	apply	valuemap
-analysis/CheckSemantics/FinalizeTypeDefs.scala:62	pattern	kind
-analysis/CheckSemantics/FinalizeTypeDefs.scala:67	pattern	kind
-analysis/CheckSemantics/FinalizeTypeDefs.scala:92	apply,pattern	kind
+analysis/CheckSemantics/FinalizeTypeDefs.scala:62	pattern	kind	the line before requires that the types convert; a value converted to an array type is a `Value.Array`
+analysis/CheckSemantics/FinalizeTypeDefs.scala:67	pattern	kind	the default of an anonymous array is absent only when its size is absent, and the size of the array of a definition is set by `CheckTypeUses` or an error is reported
+analysis/CheckSemantics/FinalizeTypeDefs.scala:92	apply,pattern	kind	as line 26, enum definition and `Type.Enum`
 analysis/CheckSemantics/FinalizeTypeDefs.scala:94	apply	valuemap
 analysis/CheckSemantics/FinalizeTypeDefs.scala:95	apply,head	checked
-analysis/CheckSemantics/FinalizeTypeDefs.scala:97	pattern	kind
-analysis/CheckSemantics/FinalizeTypeDefs.scala:110	apply,pattern	kind
-analysis/CheckSemantics/FinalizeTypeDefs.scala:116	pattern	kind
+analysis/CheckSemantics/FinalizeTypeDefs.scala:97	pattern	kind	`CheckExprTypes.defEnumAnnotatedNode` converts the default to the enum type or reports an error, and an enum has a constant (syntax); the value of either is an enum constant
+analysis/CheckSemantics/FinalizeTypeDefs.scala:110	apply,pattern	kind	as line 26, struct definition and `Type.Struct`
+analysis/CheckSemantics/FinalizeTypeDefs.scala:116	pattern	kind	`TypeVisitor.ty` of an anonymous struct type returns an anonymous struct type (`anonStruct` of the visitor)
 analysis/CheckSemantics/FinalizeTypeDefs.scala:123	apply	valuemap
-analysis/CheckSemantics/FinalizeTypeDefs.scala:127	pattern	kind
-analysis/CheckSemantics/FinalizeTypeDefs.scala:132	pattern	kind
+analysis/CheckSemantics/FinalizeTypeDefs.scala:127	pattern	kind	as line 62, struct
+analysis/CheckSemantics/FinalizeTypeDefs.scala:132	pattern	kind	every member type of a struct has a default value after `FinalizeTypeDefs` of the member types, which runs first (use before definition is a cycle, reported by `CheckUseDefCycles`)
 analysis/CheckSemantics/FinalizeTypeDefs.scala:143	get	checked
 analysis/CheckSemantics/FinalizeTypeDefs.scala:150	apply	checked
 analysis/CheckSemantics/FinalizeTypeDefs.scala:159	get	checked
 analysis/CheckSemantics/FinalizeTypeDefs.scala:200	apply	typemap
 analysis/CheckSemantics/FinalizeTypeDefs.scala:204	apply	typemap
 analysis/CheckSemantics/FinalizeTypeDefs.scala:212	apply	typemap
-analysis/CheckSemantics/FinalizeTypeDefs.scala:218	pattern	kind
+analysis/CheckSemantics/FinalizeTypeDefs.scala:218	pattern	kind	as `Analysis.scala:452`; a size that does not convert throws there (the alias string size classes, reached)
 analysis/CheckSemantics/FinalizeTypeDefs.scala:219	apply	valuemap
 analysis/CheckSemantics/FinalizeTypeDefs.scala:233	apply	typemap
 analysis/CheckSemantics/StateMachine/CheckInitialTransitions.scala:43	apply	usedef
@@ -227,16 +227,16 @@ analysis/CheckSemantics/StateMachine/CheckTransitionGraph/CheckTGReachability.sc
 analysis/CheckSemantics/StateMachine/CheckTransitionGraph/CheckTGReachability.scala:39	apply	graph
 analysis/CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:43	get	graph
 analysis/CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:84	apply	usedef
-analysis/CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:90	throw	kind
-analysis/CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:71	pattern	kind
+analysis/CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:90	throw	kind	a transition target is resolved in the name group of states, which holds states and choices only
+analysis/CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:71	pattern	kind	the symbol comes from a use resolved in the name group of actions, which holds actions only
 analysis/CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:72	apply	typemap
-analysis/CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:85	pattern	kind
+analysis/CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:85	pattern	kind	as line 71, guards
 analysis/CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:86	apply	typemap
 analysis/CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:100	apply	graph
 analysis/CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:104	apply	usedef
 analysis/CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:24	apply	graph
 analysis/CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:35	apply	graph
-analysis/CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:72	apply,pattern	kind
+analysis/CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:72	apply,pattern	kind	as line 71, signals
 analysis/CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:74	apply	typemap
 analysis/ComputeDependencies/AddDependencies.scala:65	get	shape
 analysis/ComputeDependencies/AddDependencies.scala:90	get	shape
@@ -246,9 +246,9 @@ analysis/Semantics/Component.scala:87	head	checked
 analysis/Semantics/Component.scala:333	head	checked
 analysis/Semantics/Component.scala:342	head	checked
 analysis/Semantics/Component.scala:386	throw	asserted
-analysis/Semantics/Connection.scala:141	get	direction
-analysis/Semantics/Connection.scala:150	get	direction
-analysis/Semantics/Connection.scala:223	apply	reached
+analysis/Semantics/Connection.scala:143	get	direction
+analysis/Semantics/Connection.scala:152	get	direction
+analysis/Semantics/Connection.scala:231	apply	reached
 analysis/Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:14	apply	usedef
 analysis/Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:70	pattern	usedef
 analysis/Semantics/Event.scala:50	apply,pattern	event
@@ -285,15 +285,15 @@ analysis/Semantics/StateMachine/State.scala:17	throw	reached
 analysis/Semantics/StateMachine/StateMachine.scala:56	throw	graph
 analysis/Semantics/StateMachine/StateMachineAnalysis.scala:64	apply	graph
 analysis/Semantics/StateMachine/StateMachineAnalysis.scala:102	apply	usedef
-analysis/Semantics/StateMachine/StateMachineAnalysis.scala:103	pattern	kind
+analysis/Semantics/StateMachine/StateMachineAnalysis.scala:103	pattern	kind	`getStateSymbol` has no caller in the reference
 analysis/Semantics/StateMachine/StateMachineAnalysis.scala:110	apply	usedef
-analysis/Semantics/StateMachine/StateMachineAnalysis.scala:111	pattern	kind
+analysis/Semantics/StateMachine/StateMachineAnalysis.scala:111	pattern	kind	a use resolved in the name group of actions, which holds actions only
 analysis/Semantics/StateMachine/StateMachineAnalysis.scala:118	apply	usedef
-analysis/Semantics/StateMachine/StateMachineAnalysis.scala:119	pattern	kind
+analysis/Semantics/StateMachine/StateMachineAnalysis.scala:119	pattern	kind	as line 111, guards
 analysis/Semantics/StateMachine/StateMachineAnalysis.scala:126	apply	usedef
-analysis/Semantics/StateMachine/StateMachineAnalysis.scala:127	pattern	kind
+analysis/Semantics/StateMachine/StateMachineAnalysis.scala:127	pattern	kind	as line 111, signals
 analysis/Semantics/StateMachine/StateMachineAnalysis.scala:134	apply	usedef
-analysis/Semantics/StateMachine/StateMachineAnalysis.scala:137	throw	kind
+analysis/Semantics/StateMachine/StateMachineAnalysis.scala:137	throw	kind	as `ConstructTransitionGraph.scala:90`
 analysis/Semantics/StateMachine/StateMachineInstance.scala:41	apply	usedef
 analysis/Semantics/TlmChannel.scala:35	apply	typemap
 analysis/Semantics/TlmChannel.scala:64	apply	valuemap
@@ -314,5 +314,5 @@ analysis/Semantics/Value.scala:164	arith	literal
 analysis/Semantics/Value.scala:189	arith	literal
 analysis/UsedSymbols.scala:31	apply	usedef
 analysis/UsedSymbols.scala:92	apply	usedef
-analysis/UsedSymbols.scala:105	apply,pattern	kind
+analysis/UsedSymbols.scala:105	apply,pattern	kind	the symbol is an enum constant by the case above it, and the type of its node is the enum type (`EvalConstantExprs.scala:79`)
 analysis/UsedSymbols.scala:111	pattern	usedef

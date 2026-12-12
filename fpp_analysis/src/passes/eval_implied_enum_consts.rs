@@ -39,7 +39,10 @@ impl<'ast> Visitor<'ast> for EvalImpliedEnumConsts {
                     Some(Type::Enum(enum_type)) => enum_type.clone(),
                     // The enum type failed to resolve, and that error is
                     // already reported
-                    _ => return ControlFlow::Continue(()),
+                    _ => {
+                        a.skip("the enum type of an implied enum constant");
+                        return ControlFlow::Continue(());
+                    }
                 };
                 let value =
                     EnumConstantValue::new(constant.name.data.clone(), int_value.into(), enum_type);

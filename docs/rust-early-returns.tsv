@@ -1,0 +1,43 @@
+# pass file, condition of the early return (scripts/scala-crash-sites.py prints it), why the return records nothing
+check_expr_types.rs	if !self.visited.borrow_mut().insert(value.node_id) {	Done: the argument was typed by an earlier visit
+check_expr_types.rs	let Symbol::TemplateConstantArg { param_def, value } = arg else {	Done: not a constant argument; the caller passes every kind of bound parameter and the other kinds have no expression
+check_expr_types.rs	{	Done: the constant was typed by an earlier visit (a use before the definition)
+check_expr_types/exprs.rs	if Self::emit_error(result).is_none() {	Reported: on the line above, the type of `sizeof` is not displayable
+check_expr_types/exprs.rs	if a.type_map.contains_key(&node.node_id) {	Done: the dot expression is a use that `constant_use` typed
+check_expr_types/exprs.rs	if a.use_def_map.contains_key(&node.node_id) {	Reported: a use of a constant whose definition failed to type check, reported at the definition; a use that resolves is typed by the return above
+check_expr_types/exprs.rs	if no_duplicates.is_none() {	Reported: four lines above, a duplicate struct member
+check_interface_defs.rs	err.emit();	Reported: on the line above
+check_interface_defs.rs	if a.interface_map.contains_key(symbol) {	Done: the interface was resolved by an earlier visit
+check_interface_defs.rs	let Symbol::Interface(node) = symbol.clone() else {	Done: the only caller passes interface symbols
+check_template_expansions.rs	let Some(members) = &node.members else {	Reported: an expansion that was not expanded; the call above reports it, or CheckTemplateUses reported that its name does not resolve
+check_topology_defs.rs	if a.topology_map.contains_key(&symbol) {	Done: the topology was resolved by an earlier visit
+check_topology_instances.rs	err.emit();	Reported: on the line above
+check_topology_instances.rs	if a.partial_topology_map.contains_key(&symbol) {	Done: the topology was resolved by an earlier visit
+check_type_uses.rs	}	Done: the type name has a type, the resolved one or the unknown type assigned on the lines above after CheckUses reported the name
+check_uses.rs	if !a.template_expansion_map.contains_key(&node.node_id) {	Reported: EnterTemplateExpansionSymbols enters every expansion with members or ends the analysis; the map lacks one only in the language server, after that error
+check_uses.rs	let Some(members) = &node.members else {	Reported: the template name did not resolve and CheckTemplateUses reported it
+compute_dependencies/add_dependencies.rs	a.missing_dependency_file_set.insert(file);	Recorded as a missing dependency file, which `fpp-depend -m` writes, as the reference does
+compute_dependencies/add_dependencies.rs	a.missing_dependency_file_set.insert(file); #2	Recorded as a missing dependency file, as above
+compute_dependencies/add_dependencies.rs	if a.input_file_set.contains(&file) {	Done: the file is an input file, which the reference leaves out of the dependencies
+compute_dependencies/add_dependencies.rs	if enum_use.is_empty() {	Done: a name of one part cannot be an enum constant, as in the reference
+construct_dictionary_map.rs	if !node.is_deployment {	Done: only a deployment topology has a dictionary, as in the reference
+construct_implied_use_map.rs	if !node.is_deployment {	Done: only a deployment topology has implied uses, as in the reference
+enter_template_expansion_symbols.rs	Ok(_) =>	Reported: the template name did not resolve and CheckTemplateUses reported it; a name that resolves to another kind is the internal error of the arm above
+enter_template_expansion_symbols.rs	let Some(members) = &node.members else {	Reported: the template name did not resolve and CheckTemplateUses reported it
+eval_constant_exprs.rs	if !a.type_map.contains_key(&node.node_id) && !self.in_alias.get() {	Reported: an expression with no type failed in CheckExprTypes; the compiler tools stop after that pass
+eval_constant_exprs.rs	if a.value_map.contains_key(&node.node_id) {	Done: the constant was evaluated by an earlier visit
+eval_constant_exprs.rs	if a.value_map.contains_key(&node.node_id) { #2	Done: the enum constant was evaluated by an earlier visit
+eval_constant_exprs.rs	if a.value_map.contains_key(&node.node_id) { #3	Done: the expression was evaluated by an earlier visit
+eval_constant_exprs.rs	if a.value_map.contains_key(&node.node_id) { #4	Done: the dot expression is a use that `constant_use` evaluated
+eval_constant_exprs.rs	let Symbol::TemplateConstantArg { param_def, value } = arg else {	Done: not a constant argument
+eval_constant_exprs.rs	}	Done: the value of `sizeof` of a string type was assigned on the lines above
+finalize_constant_exprs.rs	if !a.value_map.contains_key(&node.node_id) {	Reported: an expression with no value failed in CheckExprTypes or EvalConstantExprs; the compiler tools stop after those passes
+finalize_constant_exprs.rs	if !self.finalized_constants.borrow_mut().insert(node.node_id) {	Done: the constant was finalized by an earlier visit
+finalize_constant_exprs.rs	if !self.in_alias.get() || a.type_map.contains_key(&node.node_id) {	Done: the check applies only to an untyped expression of an alias type; otherwise there is nothing to check
+finalize_constant_exprs.rs	if a.use_def_map.contains_key(&node.node_id) {	Done: the dot expression is a use, finalized by the visit of the use
+finalize_constant_exprs.rs	let Symbol::TemplateConstantArg { param_def, value } = arg else {	Done: not a constant argument
+finalize_type_defs.rs	if a.visited_symbol_set.contains(&symbol) {	Done: the definition was finalized by an earlier visit
+state_machine/check_state_machine_semantics.rs	if sma.blocking_error {	Reported: `blocking_error` is set only where CheckStateMachineUses emits an error
+state_machine/check_state_machine_semantics.rs	if sma.blocking_error { #2	Reported: set only where the check of the initial transitions emits an error
+state_machine/check_state_machine_semantics.rs	if sma.blocking_error { #3	Reported: set only where CheckTransitionGraph emits an error
+state_machine/check_transition_graph/check_choice_cycles.rs	let Some(first) = first else {	Done: no choice reaches a cycle, so there is no error to report

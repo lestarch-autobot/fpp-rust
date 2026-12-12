@@ -45,6 +45,7 @@ describes the workflows that use them.
 | `differential-cli.sh` | usage text and option errors of every tool |
 | `ci-differential.sh` | one part of the Differential check of CI: which of these scripts it runs, on what |
 | `differential-errors.sh` | the error paths of `fpp-check` and `fpp-to-cpp` on generated invalid models |
+| `differential-wrong-kinds.py` | `fpp-check`, `fpp-locate-defs`, `fpp-locate-uses` and `fpp-depend` against the reference on every use written with the name of a definition of every kind, state machine members included (2,868 models; in the `errors` part of the Differential check with 500 mutants) and on seeded token mutants of the reference models (`--mutants N`); fails also when the reference throws at a site that `docs/scala-crash-sites.tsv` does not list as reached |
 | `differential-pass-boundaries.py` | `fpp-check` against the reference on an error of each pass of the semantic check, alone and before an error of each later pass (325 models) |
 | `differential-xml-buffers.py`, `differential-xml-charsets.py`, `differential-xml-charset-names.py` | `fpp-from-xml` around the read buffers of Xerces, in multi-byte character sets, and under every character set name and alias of the Java runtime |
 | `differential-xml-charset-names.py` | one document for every charset name and alias that the Java runtime lists (and the names that only Xerces knows), declared in `encoding="..."`: which names `fpp-from-xml` accepts and what it reads must be what the reference does |
@@ -68,7 +69,7 @@ describes the workflows that use them.
 | `production-coverage.py` | those sources and their mutants run every call of the grammar and tell every commit from its absence, but those of `conformance/unobservable-commits.txt` |
 | `test-syntax-differential.sh` | plant a defect in the error selection of the parser, in each grammar area, and require that the check above reports it |
 | `audit-scala-collections.py` | the hashed collections of the reference against `docs/SCALA-COLLECTIONS.md` (`scala-audit/`) |
-| `scala-crash-sites.py` | the partial operations of the reference (from its bytecode) against `docs/scala-crash-sites.tsv` and `docs/SCALA-CRASH-SITES.md` |
+| `scala-crash-sites.py` | the partial operations of the reference (from its bytecode) against `docs/scala-crash-sites.tsv` and `docs/SCALA-CRASH-SITES.md`; generates `docs/CRASH-REACHABILITY.md` (`--write`) |
 | `panic-audit.py` | count the `panic!`, `unreachable!`, `.expect(` and `.unwrap()` sites of production code per crate (the table of `STATUS.md`); `--check` fails on a site without a message |
 
 ## F Prime (`fprime/`, see [docs/FPRIME.md](../docs/FPRIME.md))

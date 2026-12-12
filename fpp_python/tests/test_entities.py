@@ -217,3 +217,133 @@ def test_connection_value_identity():
             top.get_connections_to(key), key=repr
         )
         assert set(payload) == set(top.get_connections_to(key))
+
+
+_DUPLICATE_CONNECTIONS = (
+    "module Fw { port Tlm\n port Time }\n"
+    "port P\n"
+    "passive component C { sync input port i: [20] P\n output port o: [20] P\n"
+    " telemetry port tlmOut\n time get port timeGetOut\n"
+    " telemetry t: U32\n telemetry u: U32 }\n"
+    "instance a: C base id 0x100\ninstance b0: C base id 0x200\n"
+    "deployment topology T { instance a\n instance b0\n"
+    " connections K {\n  b0.o -> a.i[0]\n }\n"
+    " connections L {\n  b0.o -> a.i[0]\n }\n}\n"
+    "system Sys: T\n"
+    "state machine S { initial enter A\n signal s\n state A { on s enter B }\n state B }\n"
+)
+
+
+def _two_models():
+    return (
+        f.analyze(source=_DUPLICATE_CONNECTIONS, uri="x.fpp"),
+        f.analyze(source=_DUPLICATE_CONNECTIONS, uri="x.fpp"),
+    )
+
+
+def _topology(model):
+    (top,) = model.analysis.topology_map.values()
+    return top
+
+
+def test_duplicate_connections_in_two_graphs_are_two_connections():
+    """The same connection written in two graphs of one model: two
+    connections (the location is part of the identity), and comparing them
+    raises nothing (seventh review of the analysis, finding 2)."""
+    model, _ = _two_models()
+    assert not model.has_errors
+    top = _topology(model)
+    k, l = top.connection_map["K"][0], top.connection_map["L"][0]
+    assert repr(k) == repr(l)
+    assert k != l
+    assert not (k == l)
+    assert len({k, l}) == 2
+    assert k in {k: 1} and k not in {l: 1}
+    assert {k: "K", l: "L"}[top.connection_map["L"][0]] == "L"
+    # The endpoints carry no location: they are equal
+    assert k.from_ == l.from_ and k.to == l.to
+    assert hash(k.from_) == hash(l.from_)
+    assert len({k.from_, l.from_, k.to, l.to}) == 2
+
+
+def test_connections_of_two_models_compare_by_value():
+    """Handles of two models of the same sources are equal: same endpoints
+    at the same file, line and column."""
+    m1, m2 = _two_models()
+    t1, t2 = _topology(m1), _topology(m2)
+    for graph in ("K", "L"):
+        c1, c2 = t1.connection_map[graph][0], t2.connection_map[graph][0]
+        assert c1 == c2 and hash(c1) == hash(c2)
+        assert len({c1, c2}) == 1
+        assert c1 in t2.from_port_number_map or not t2.from_port_number_map
+    assert t1.connection_map["K"][0] != t2.connection_map["L"][0]
+    # A model of the same text under another file name: another location
+    other = f.analyze(source=_DUPLICATE_CONNECTIONS, uri="y.fpp")
+    c1, c3 = t1.connection_map["K"][0], _topology(other).connection_map["K"][0]
+    assert c1 != c3
+    assert len({c1, c3}) == 2
+    assert c1.from_ == c3.from_
+    # A handle outlives the variables of its model
+    del other
+    assert c3 == c3 and c3 != c1 and hash(c3) == hash(c3)
+
+
+def test_other_value_identities_across_handles_and_models():
+    """`Endpoint`, `QualifiedName`, `TlmChannelEntry` and
+    `TransitionGraphNode` compare by value between handles of one model and
+    of two models, in sets and as dictionary keys."""
+    m1, m2 = _two_models()
+    t1, t2 = _topology(m1), _topology(m2)
+
+    # Endpoint
+    e1, e2 = t1.connection_map["K"][0].to, t2.connection_map["L"][0].to
+    assert e1 == e2 and hash(e1) == hash(e2) and len({e1, e2}) == 1
+    assert e1 != t1.connection_map["K"][0].from_
+    assert {e1: 1}[e2] == 1
+
+    # QualifiedName
+    def names(model):
+        return [
+            use.name
+            for uses in model.analysis.implied_use_map.values()
+            for use in uses.constants + uses.ports + uses.types
+        ]
+
+    n1, n2 = names(m1), names(m2)
+    assert n1 and len(n1) == len(n2)
+    for x, y in zip(n1, n2):
+        assert x == y and hash(x) == hash(y) and {x: 1}[y] == 1
+    assert len(set(n1)) == len(set(n1) | set(n2)) == len({str(n) for n in n1})
+
+    # TlmChannelEntry
+    (d1,) = m1.analysis.dictionary_map.values()
+    (d2,) = m2.analysis.dictionary_map.values()
+    entries1 = d1.tlm_channel_entry_map
+    entries2 = d2.tlm_channel_entry_map
+    assert len(entries1) == 4
+    for ident, entry in entries1.items():
+        assert d1.reverse_tlm_channel_entry_map[entry] == ident
+        assert d2.reverse_tlm_channel_entry_map[entry] == ident
+        assert entry == entries2[ident] and hash(entry) == hash(entries2[ident])
+    assert len(set(entries1.values()) | set(entries2.values())) == 4
+
+    # TransitionGraphNode
+    def graph(model):
+        (sm,) = model.analysis.state_machine_map.values()
+        return sm.sma.transition_graph
+
+    g1, g2 = graph(m1), graph(m2)
+    assert len(g1.nodes) == len(g2.nodes) >= 2
+    assert len(set(g1.nodes)) == len(g1.nodes)
+    for node in g1.nodes:
+        assert node in g1.arc_map or not g1.arcs(node)
+        assert node == node and hash(node) == hash(node)
+    assert g1.initial_node == g1.initial_node
+    assert g1.initial_node in set(g1.nodes)
+    # Nodes of two models: the result is defined (no exception) and agrees
+    # with the hash
+    for n1 in g1.nodes:
+        for n2 in g2.nodes:
+            if n1 == n2:
+                assert hash(n1) == hash(n2)
+    assert len(set(g1.nodes) | set(g2.nodes)) in (len(g1.nodes), 2 * len(g1.nodes))

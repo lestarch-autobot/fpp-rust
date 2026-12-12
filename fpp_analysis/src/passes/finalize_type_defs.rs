@@ -141,6 +141,7 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
             let elt_type = self.type_name_node(a, &node.elt_type)?;
             // Update the size and element type in A
             if a.get_big_int_value(node.size.node_id).is_none() {
+                a.skip("the size of an array type");
                 return ControlFlow::Continue(());
             }
             let size = match a.get_array_size(node.size.node_id, node.size.span()) {
@@ -355,6 +356,7 @@ impl<'ast> FinalizeTypeDefs<'ast> {
         visitor: impl FnOnce(&mut Analysis) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
         let Some(symbol) = a.get_symbol(node) else {
+            a.skip("the symbol of a definition");
             return ControlFlow::Continue(());
         };
         if a.visited_symbol_set.contains(&symbol) {

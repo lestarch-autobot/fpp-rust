@@ -109,6 +109,7 @@ impl<'ast> Visitor<'ast> for CheckInterfaceDefs<'ast> {
         node: &'ast DefInterface,
     ) -> ControlFlow<Self::Break> {
         let Some(symbol) = a.get_symbol(node) else {
+            a.skip("the symbol of an interface");
             return ControlFlow::Continue(());
         };
         self.def_interface(a, &symbol)
@@ -139,7 +140,10 @@ impl<'ast> Visitor<'ast> for CheckInterfaceDefs<'ast> {
     ) -> ControlFlow<Self::Break> {
         let iface = match a.get_interface_symbol(node.interface.id()) {
             Ok(Some(iface)) => iface,
-            Ok(None) => return ControlFlow::Continue(()),
+            Ok(None) => {
+                a.skip("an imported interface");
+                return ControlFlow::Continue(());
+            }
             Err(err) => {
                 err.emit();
                 return ControlFlow::Continue(());

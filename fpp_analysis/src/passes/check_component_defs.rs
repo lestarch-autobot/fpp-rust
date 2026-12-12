@@ -28,6 +28,7 @@ pub struct CheckComponentDefs<'ast> {
 /// and it never reaches the component map.
 fn update(a: &mut Analysis, f: impl FnOnce(&Analysis, &mut Component) -> SemanticResult<()>) {
     let Some(mut component) = a.component.take() else {
+        a.skip("the component being checked");
         return;
     };
     match f(a, &mut component) {
@@ -65,6 +66,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs<'ast> {
         node: &'ast DefComponent,
     ) -> ControlFlow<Self::Break> {
         let Some(symbol) = a.get_symbol(node) else {
+            a.skip("the symbol of a component");
             return ControlFlow::Continue(());
         };
         let saved = a.component.take();

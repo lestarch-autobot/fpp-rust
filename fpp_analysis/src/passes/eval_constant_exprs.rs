@@ -86,6 +86,7 @@ impl<'ast> UseAnalysisPass<'ast> for EvalConstantExprs<'ast> {
         let ty = FinalizeTypeDefs::new().type_name_node(a, &param_def.type_name)?;
 
         let Some(v) = a.value_map.get(&value.node_id).cloned() else {
+            a.skip("the value of a template argument");
             return ControlFlow::Continue(());
         };
         match v.convert(&ty) {
@@ -211,6 +212,7 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
         // An implied enum constant with no value belongs to an enum whose
         // constants are invalid, and that error is already reported
         let Some(e) = &node.value else {
+            a.skip("the value of an implied enum constant");
             return ControlFlow::Continue(());
         };
 
@@ -223,11 +225,17 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
             .and_then(|v| v.convert(&Arc::new(Type::Integer)))
         {
             Some(Value::Integer(IntegerValue(int_value))) => int_value,
-            _ => return ControlFlow::Continue(()),
+            _ => {
+                a.skip("the integer value of an enum constant");
+                return ControlFlow::Continue(());
+            }
         };
         let enum_type = match a.type_map.get(&node.node_id).map(|t| t.deref()) {
             Some(Type::Enum(enum_type)) => enum_type.clone(),
-            _ => return ControlFlow::Continue(()),
+            _ => {
+                a.skip("the enum type of an enum constant");
+                return ControlFlow::Continue(());
+            }
         };
         let enum_value = EnumConstantValue::new(node.name.data.clone(), int_value, enum_type);
         a.assign_value(node.node_id, Value::EnumConstant(enum_value));
@@ -301,7 +309,10 @@ impl<'ast> EvalConstantExprs<'ast> {
                     .emit();
                 return ControlFlow::Break(());
             }
-            None => return ControlFlow::Continue(()),
+            None => {
+                a.skip("the definition of a constant use");
+                return ControlFlow::Continue(());
+            }
         };
 
         if let Some(v) = a.value_map.get(&symbol.node()).cloned() {
@@ -348,6 +359,7 @@ impl<'ast> EvalConstantExprs<'ast> {
         for elt in elts {
             // An element with no value failed to evaluate
             let Some(v) = a.value_map.get(&elt.node_id) else {
+                a.skip("the value of an array element");
                 return ControlFlow::Continue(());
             };
             match shared.convert(v, &elt_type).map_or_else(
@@ -390,7 +402,10 @@ impl<'ast> EvalConstantExprs<'ast> {
                 .emit();
                 return ControlFlow::Break(());
             }
-            None => return ControlFlow::Continue(()),
+            None => {
+                a.skip("the value of a subscripted array");
+                return ControlFlow::Continue(());
+            }
         };
 
         // The type of the index is convertible to Integer (spec, Array
@@ -409,7 +424,10 @@ impl<'ast> EvalConstantExprs<'ast> {
                 .emit();
                 return ControlFlow::Break(());
             }
-            None => return ControlFlow::Continue(()),
+            None => {
+                a.skip("the value of an array index");
+                return ControlFlow::Continue(());
+            }
         };
 
         // Check if the index is in bounds
@@ -458,6 +476,7 @@ impl<'ast> EvalConstantExprs<'ast> {
         self.super_visit(a, Node::Expr(node))?;
         // An operand with no value failed to evaluate
         if !a.value_map.contains_key(&e1.node_id) || !a.value_map.contains_key(&e2.node_id) {
+            a.skip("the value of an operand");
             return ControlFlow::Continue(());
         }
         let (id1, id2) = (e1.node_id, e2.node_id);
@@ -551,6 +570,7 @@ impl<'ast> EvalConstantExprs<'ast> {
     ) -> ControlFlow<()> {
         self.super_visit(a, Node::Expr(node))?;
         let Some(t) = a.type_map.get(&type_name.node_id).cloned() else {
+            a.skip("the type of the operand of sizeof");
             return ControlFlow::Continue(());
         };
         // Finalize the type so we can compute the size
@@ -570,7 +590,10 @@ impl<'ast> EvalConstantExprs<'ast> {
             let size_v =
                 match Analysis::convert_value_to_type(size.span(), v, &Arc::new(Type::Integer)) {
                     Ok(Value::Integer(IntegerValue(size_v))) => size_v,
-                    Ok(_) => return ControlFlow::Continue(()),
+                    Ok(_) => {
+                        a.skip("the integer value of a string size");
+                        return ControlFlow::Continue(());
+                    }
                     Err(err) => {
                         err.emit();
                         return ControlFlow::Break(());
@@ -617,7 +640,10 @@ impl<'ast> EvalConstantExprs<'ast> {
                     member_values.insert(member.name.data.clone(), v.clone());
                 }
                 // A member with no value failed to evaluate
-                None => return ControlFlow::Continue(()),
+                None => {
+                    a.skip("the value of a struct member");
+                    return ControlFlow::Continue(());
+                }
             }
         }
         let v = Value::AnonStruct(AnonStructValue::from(member_values));
@@ -628,6 +654,7 @@ impl<'ast> EvalConstantExprs<'ast> {
     fn expr_unop_node(&self, a: &mut Analysis, node: &'ast Expr, e: &'ast Expr) -> ControlFlow<()> {
         self.super_visit(a, Node::Expr(node))?;
         if !a.value_map.contains_key(&e.node_id) {
+            a.skip("the value of an operand");
             return ControlFlow::Continue(());
         }
         let v = a.neg(e.node_id);
@@ -653,7 +680,10 @@ impl<'ast> EvalConstantExprs<'ast> {
         // The value is not already resolved, this is some sort of
         // member selection.
         let member_value = match a.value_map.get(&e.node_id) {
-            None => return ControlFlow::Continue(()),
+            None => {
+                a.skip("the value of a struct whose member is selected");
+                return ControlFlow::Continue(());
+            }
             Some(Value::AnonStruct(anon_struct))
             | Some(Value::Struct(StructValue { anon_struct, .. })) => {
                 match anon_struct.members.get(&id.data) {

@@ -229,7 +229,11 @@ impl<'ast> Visitor<'ast> for CheckUses<'ast> {
         if !a.template_expansion_map.contains_key(&node.node_id) {
             return ControlFlow::Continue(());
         }
+        // EnterTemplateExpansionSymbols entered this expansion, so it resolved
+        // the template; anything else is left out and verified by the tool
+        // (the reference has a pattern that fails, CheckUses.scala:194)
         let Ok(Some(tmpl)) = a.get_template_symbol(node.template.id()) else {
+            a.skip("the template of an expansion that was entered");
             return ControlFlow::Continue(());
         };
 
@@ -314,6 +318,7 @@ impl<'ast> UseAnalysisPass<'ast> for CheckUses<'ast> {
     ) -> ControlFlow<Self::Break> {
         // A use that does not resolve has been reported already
         let Some(sym) = a.use_def_map.get(&iu.id()).cloned() else {
+            a.skip("the definition of an implied use");
             return ControlFlow::Continue(());
         };
         let iu_name = iu.name().to_string();

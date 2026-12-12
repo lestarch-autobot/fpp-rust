@@ -1,3 +1,4 @@
+use crate::context::SpanData;
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic::Level;
 use crate::file::SourceFile;
@@ -118,19 +119,13 @@ impl Span {
 
     /// Compare two locations: by file, then by line and column, then by the
     /// location where each is included, then by the location where each is
-    /// expanded
+    /// expanded. See [`SpanData::compare`], which needs no compiler context.
     pub fn compare(&self, other: &Span) -> Ordering {
-        let file_compare = self.file().to_string().cmp(&other.file().to_string());
-        if file_compare != Ordering::Equal {
-            return file_compare;
+        if self == other {
+            return Ordering::Equal;
         }
-        let (start, other_start) = (self.start(), other.start());
-        start
-            .line()
-            .cmp(&other_start.line())
-            .then(start.column().cmp(&other_start.column()))
-            .then_with(|| Span::compare_opt(self.including_span(), other.including_span()))
-            .then_with(|| Span::compare_opt(self.expanding_span(), other.expanding_span()))
+        let (data, other_data) = with(|w| (w.span_data(self), w.span_data(other)));
+        data.compare(&other_data)
     }
 
     /// Compare two optional locations, ordering None before Some
@@ -141,6 +136,12 @@ impl Span {
             (Some(_), None) => Ordering::Greater,
             (Some(s1), Some(s2)) => s1.compare(&s2),
         }
+    }
+
+    /// The data of the location, which outlives the run and compares
+    /// without a compiler context
+    pub fn data(&self) -> SpanData {
+        with(|w| w.span_data(self))
     }
 
     diagnostic_method!(error, Level::Error);
@@ -197,6 +198,57 @@ impl Debug for Position {
             self.line + 1,
             self.column + 1
         ))
+    }
+}
+
+impl SpanData {
+    /// Calls `f` with the name of the file, and the zero-based line and
+    /// column of the start
+    fn with_position<R>(&self, f: impl FnOnce(&str, u32, u32) -> R) -> R {
+        match self.file.upgrade() {
+            Some(file) => {
+                let position = file.position(self.start);
+                f(&file.uri, position.line, position.column)
+            }
+            // The compiler context of the location is gone
+            None => f("", 0, 0),
+        }
+    }
+
+    /// Compare two locations as [`Span::compare`] does. This reads the data
+    /// only, so it needs no compiler context and compares locations of
+    /// different contexts: by the name of the file, the line and the column,
+    /// then the same of the chains of includes and of expansions.
+    pub fn compare(&self, other: &SpanData) -> Ordering {
+        fn compare_opt(
+            a: &Option<std::sync::Arc<SpanData>>,
+            b: &Option<std::sync::Arc<SpanData>>,
+        ) -> Ordering {
+            match (a, b) {
+                (None, None) => Ordering::Equal,
+                (None, Some(_)) => Ordering::Less,
+                (Some(_), None) => Ordering::Greater,
+                (Some(a), Some(b)) => a.compare(b),
+            }
+        }
+        if std::ptr::eq(self, other) {
+            return Ordering::Equal;
+        }
+        self.with_position(|file, line, column| {
+            other.with_position(|other_file, other_line, other_column| {
+                (file, line, column).cmp(&(other_file, other_line, other_column))
+            })
+        })
+        .then_with(|| compare_opt(&self.include_span, &other.include_span))
+        .then_with(|| compare_opt(&self.expand_span, &other.expand_span))
+    }
+
+    /// Hash what [`SpanData::compare`] compares first: the name of the file,
+    /// the line and the column. Locations that compare equal hash equal.
+    pub fn hash_position<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.with_position(|file, line, column| {
+            std::hash::Hash::hash(&(file, line, column), state)
+        });
     }
 }
 

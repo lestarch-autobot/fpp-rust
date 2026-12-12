@@ -41,7 +41,10 @@ impl<'ast> CheckTypeUses<'ast> {
     fn visit_use(&self, a: &mut Analysis, node: &TypeName) -> ControlFlow<()> {
         let symbol = match a.use_def_map.get(&node.node_id) {
             // The use did not resolve, which CheckUses reported
-            None => return ControlFlow::Continue(()),
+            None => {
+                a.skip("a type use that did not resolve");
+                return ControlFlow::Continue(());
+            }
             Some(symbol) => symbol.clone(),
         };
 

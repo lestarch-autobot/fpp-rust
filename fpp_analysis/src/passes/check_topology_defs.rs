@@ -23,6 +23,7 @@ impl CheckTopologyDefs {
     /// symbol holds, which has the same node identities as the one in the model.
     fn def_topology(&self, a: &mut Analysis, node: &DefTopology) -> ControlFlow<()> {
         let Some(symbol) = a.get_symbol(node) else {
+            a.skip("the symbol of a topology");
             return ControlFlow::Continue(());
         };
         if a.topology_map.contains_key(&symbol) {
