@@ -364,9 +364,20 @@ pub enum ExprKind {
 
 /// Expression
 #[ast]
-#[derive(Debug, Clone, Replicate, VisitorWalkable, serde::Serialize)]
+#[derive(Debug, Replicate, VisitorWalkable, serde::Serialize)]
 pub struct Expr {
     pub kind: ExprKind,
+}
+
+/// A chain of operators is as deep as it is long (the parser reads it in a
+/// loop): the copy takes more stack where little is left
+impl Clone for Expr {
+    fn clone(&self) -> Self {
+        fpp_core::stack::more_stack(|| Expr {
+            node_id: self.node_id,
+            kind: self.kind.clone(),
+        })
+    }
 }
 
 impl Expr {

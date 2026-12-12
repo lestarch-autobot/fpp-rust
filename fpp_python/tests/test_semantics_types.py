@@ -189,6 +189,29 @@ def test_equality_is_reflexive_and_agrees_with_hash_for_every_class():
     ]
 
 
+@pytest.mark.parametrize(
+    "definition",
+    [
+        "struct T{k} {{ x: T{n} }}",
+        "array T{k} = [2] T{n}",
+        "type T{k} = T{n}",
+    ],
+)
+def test_the_scala_hash_of_a_chain_of_types_is_taken_once_per_type(definition):
+    """A type holds its default value, which holds the types of its members:
+    hashed where they are met, a chain of 100 takes 2^100 steps."""
+    import time
+
+    source = "".join(definition.format(k=k, n=k + 1) + "\n" for k in range(100))
+    model = f.analyze(source=source + "type T100 = U32\n", uri="chain.fpp")
+    assert not model.has_errors, [d.message for d in model.diagnostics]
+    start = time.monotonic()
+    first = model.analysis.type_scala_hash(rtype(model, "T0"))
+    assert model.analysis.type_scala_hash(rtype(model, "T0")) == first
+    assert model.analysis.type_scala_hash(rtype(model, "T1")) != first
+    assert time.monotonic() - start < 5
+
+
 def test_a_symbol_that_opens_no_scope_has_no_scope():
     """`Analysis.get_symbol_scope` gives `None` for a symbol that opens no
     scope (it panicked), and a scope for one that does. `get_scope` takes a

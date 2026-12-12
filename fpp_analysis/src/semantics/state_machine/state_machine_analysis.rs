@@ -31,7 +31,7 @@ pub struct StateMachineAnalysis {
     /// The state machine symbol
     pub symbol: Symbol,
     /// A list of unqualified names representing the enclosing scope names
-    pub scope_name_list: Vec<String>,
+    pub scope_name_list: std::collections::VecDeque<String>,
     /// The current state machine nested scope for symbol lookup
     pub nested_scope: StateMachineNestedScope,
     /// The current parent state
@@ -78,7 +78,7 @@ impl StateMachineAnalysis {
     pub fn new(symbol: Symbol) -> StateMachineAnalysis {
         StateMachineAnalysis {
             symbol,
-            scope_name_list: Vec::new(),
+            scope_name_list: std::collections::VecDeque::new(),
             nested_scope: StateMachineNestedScope::empty(),
             parent_state: None,
             parent_state_map: HashMap::default(),

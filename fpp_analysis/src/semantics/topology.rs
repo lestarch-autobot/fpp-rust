@@ -77,6 +77,14 @@ pub struct Topology {
 }
 
 impl Topology {
+    /// The number of members of the resolved topology, imported ones
+    /// included: its instances, connections and ports. The unit of work of
+    /// resolving it ([`crate::Analysis::spend`]).
+    pub fn members(&self) -> u64 {
+        let connections: usize = self.connection_map.values().map(|c| c.len()).sum();
+        (self.instance_map.size() + connections + self.port_map.len()) as u64
+    }
+
     /// Creates a topology with no members from the symbol of its definition
     pub fn new(symbol: Symbol, qualified_name: String) -> Topology {
         Topology {

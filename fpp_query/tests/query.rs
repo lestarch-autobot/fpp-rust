@@ -67,6 +67,78 @@ fn annotations_are_queryable_three_ways() {
     assert_eq!(select(r#"!($@ contains "static-tlm")"#), ["ActAc.cpp"]);
 }
 
+/// The annotations of the connections of a direct connection graph
+/// (nasa/fpp 3dc4831) are those of the `Connection` nodes; a query that does
+/// not ask for them selects what it selects without them.
+#[test]
+fn the_annotations_of_a_connection_are_queryable() {
+    let dir = TempDir::new("connection_annotations");
+    let model = |connections: &str| {
+        format!(
+            "topology T {{\n  instance a\n  instance b\n  connections C {{\n{connections}  }}\n}}\n"
+        )
+    };
+    let with = model(
+        "      @ Pre\n    a.p -> b.q @< Post\n  @ Pre 1\n        @ Pre 2\n    \
+         unmatched a.p[1]->b.q[1] @< Post 1\n        @< Post 2\n    \
+         b.p -> a.q, @ Pre after a comma\n    b.p -> a.q # A comment\n    \
+         @ Pre of the last connection\n    b.p -> b.q\n    @< Post of the last connection\n",
+    );
+    let without = model(
+        "    a.p -> b.q\n    unmatched a.p[1]->b.q[1]\n    b.p -> a.q\n    b.p -> a.q\n    b.p -> b.q\n",
+    );
+    let select = |where_: &str, name: &str, model: &str| {
+        let out = group(
+            &dir,
+            &format!(
+                "node = \"Connection\"\nwhere = '{where_}'\nname = '{name}'\ngenerate = [\".x\"]"
+            ),
+            model,
+        );
+        names(&out, dir.path())
+    };
+    // By the line of the connection, which is not that of its first annotation
+    let line = r#""c" + $@line"#;
+    assert_eq!(
+        select("true", line, &with),
+        ["c11.x", "c12.x", "c14.x", "c6.x", "c9.x"]
+    );
+    assert_eq!(
+        select(
+            r#""Pre 2" in $@pre && $@post contains "Post 2""#,
+            line,
+            &with
+        ),
+        ["c9.x"]
+    );
+    assert_eq!(
+        select(r#"$@ contains "after a comma""#, line, &with),
+        ["c12.x"]
+    );
+    assert_eq!(select("len($@) == 0", line, &with), ["c11.x"]);
+    assert_eq!(
+        select("len($@pre) == 1 && len($@post) == 1", line, &with),
+        ["c14.x", "c6.x"]
+    );
+    assert_eq!(
+        select(r#"$@ contains "A comment""#, line, &with),
+        [] as [&str; 0]
+    );
+    // Without a word on annotations: the same connections of both models
+    let port = r#"$.from_port.port_name + "_" + $.to_port.port_name"#;
+    for where_ in [
+        "true",
+        "$.is_unmatched",
+        "!$.is_unmatched",
+        "$^DefTopology != null",
+    ] {
+        let selected = select(where_, port, &with);
+        assert_eq!(selected, select(where_, port, &without), "{where_}");
+        assert!(!selected.is_empty(), "{where_}");
+    }
+    assert_eq!(select("len($@) == 0", line, &without).len(), 5);
+}
+
 #[test]
 fn leaf_enum_compares_against_its_variant_name() {
     let dir = TempDir::new("enumkind");

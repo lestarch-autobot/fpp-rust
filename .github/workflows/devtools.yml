@@ -78,6 +78,11 @@ jobs:
       - name: Opening, editing, closing, deleting and reopening files does not kill the language server
         run: python3 scripts/lsp-lifecycle-fuzz.py --count 500 --seed "$GITHUB_RUN_NUMBER"
 
+      # The Test step of CI runs it in a debug build. The optimizer removed
+      # the planted leak once (eighth review): the build users run is tested too
+      - name: The state tests fail on a planted fault, in an optimized build as well
+        run: cargo test --release -p fpp_lsp_server --test supervisor_states planted_faults_are_found
+
       - name: The lifecycle fuzz fails on a planted leak, hang, orphan, crash, duplicate and dropped answer
         run: python3 scripts/lsp-lifecycle-fuzz.py --self-test
 
@@ -149,3 +154,74 @@ jobs:
         with:
           name: ref-diagrams
           path: target/diagrams
+
+  # One implementation, one answer: the first error of fpp-check is the first
+  # error that the language server publishes for the same file
+  diagnostics:
+    name: Editor diagnostics against fpp-check (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, runner: ubuntu-latest }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
+          - { name: macos, runner: macos-latest }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: devtools-${{ matrix.name }}
+          save-if: false
+          cache-bin: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the tools
+        run: cargo build --release -p fpp -p fpp_lsp_server
+      - name: Every model of tests/supplemental/fpp-check and of the fpp-check tests of the reference
+        run: python3 scripts/lsp-diagnostics-vs-check.py --known conformance/lsp-diagnostics-known.txt
+
+  depth:
+    name: Depth bound of the developer tools (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, runner: ubuntu-latest }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
+          - { name: macos, runner: macos-latest }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: devtools-${{ matrix.name }}
+          save-if: false
+          cache-bin: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the tools and the bindings
+        run: |
+          cargo build --release -p fpp -p fpp_lsp_server -p fpp_format -p fpp_diagram -p fpp_query
+          python -m pip install ./fpp_python
+      # One run takes up to 3.9 GiB (100,000 topology imports,
+      # docs/depth-bound.md): one at a time on the macOS runner, which has 7 GB
+      - name: The 38 shapes at the bound and one over it, through every entry
+        run: python scripts/depth-bound.py --sizes at,over --jobs ${{ matrix.name == 'macos' && 1 || 2 }} --deadline 60
+      - name: fpp-format on 200,000 nested arrays (the writer, without the bound)
+        run: cargo test --release -p fpp_format --test nesting
+      # A file of 16 MiB of one construct takes up to 4.3 GB (docs/depth-bound.md):
+      # one run at a time, on the runner that has the memory
+      - name: The 38 shapes at the file limit, through every entry
+        if: matrix.name == 'linux-x86_64'
+        run: python scripts/depth-bound.py --sizes limit --jobs 1 --deadline 60

@@ -24,8 +24,13 @@ pub use id_map::IdMap;
 pub struct Analysis {
     /// Whether the tool that runs the analysis has reported an error and
     /// stops there, as the reference does. An editor leaves it unset: its
-    /// analysis carries on and reports every error.
-    pub stop_after_error: Option<fn() -> bool>,
+    /// analysis carries on and reports every error, as far as its budget of
+    /// work goes. The argument is the work done so far
+    /// ([`Analysis::spend`]): a rule that depends on it and on nothing else
+    /// stops at the same place on every machine.
+    pub stop_after_error: Option<fn(u64) -> bool>,
+    /// The work done so far, in units: see [`Analysis::spend`]
+    work: std::sync::atomic::AtomicU64,
     /// What the analysis first left out because an earlier pass had failed
     /// on it, if anything: see [`Analysis::skip`]
     skipped: std::sync::OnceLock<&'static str>,
@@ -59,7 +64,7 @@ pub struct Analysis {
     /// with the innermost name at the head of the list. For example, inside
     /// module B where B is inside A and A is at the top level, the module name
     /// list is [ B, A ].
-    pub(crate) scope_name_list: Vec<String>,
+    pub(crate) scope_name_list: std::collections::VecDeque<String>,
     /// Whether dictionary generation is required
     pub dictionary_generation: bool,
     /// The current nested scope for symbol lookup
@@ -175,9 +180,26 @@ impl Analysis {
     /// what the tool prints.
     pub fn stop_after_error(&self) -> std::ops::ControlFlow<()> {
         match self.stop_after_error {
-            Some(reported) if reported() => std::ops::ControlFlow::Break(()),
+            Some(reported) if reported(self.work()) => std::ops::ControlFlow::Break(()),
             _ => std::ops::ControlFlow::Continue(()),
         }
+    }
+
+    /// Count `units` of work. The passes whose cost is not linear in the
+    /// size of the model count what they do: a unit is one member of a
+    /// topology or of an interface that is resolved (an instance, a
+    /// connection, a port), imported members included, and one for the
+    /// definition itself. The count depends on the model only, not on the
+    /// machine or its load, so a tool that goes on after an error can bound
+    /// that work without a clock ([`Analysis::stop_after_error`]).
+    pub fn spend(&self, units: u64) {
+        self.work
+            .fetch_add(units, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// The work counted so far ([`Analysis::spend`])
+    pub fn work(&self) -> u64 {
+        self.work.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// What the analysis first left out ([`Analysis::skip`]), if anything
@@ -193,6 +215,7 @@ impl Analysis {
         Analysis {
             skipped: Default::default(),
             stop_after_error: None,
+            work: std::sync::atomic::AtomicU64::new(0),
             port_instance_identifiers: Default::default(),
             include_context_map: Default::default(),
             input_file_set: Default::default(),
@@ -203,7 +226,7 @@ impl Analysis {
             dependency_tu_map: Default::default(),
             include_dictionary_deps: false,
             location_specifier_map: Default::default(),
-            scope_name_list: Vec::new(),
+            scope_name_list: std::collections::VecDeque::new(),
             dictionary_generation: false,
             nested_scope: NestedScope::empty(),
             global_scope: Scope::empty(),

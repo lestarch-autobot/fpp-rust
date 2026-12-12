@@ -53,3 +53,7 @@ jobs:
 
       - name: Smoke test
         run: yarn test:smoke
+
+      # The IntelliJ plugin ships the same grammar file
+      - name: The TextMate grammar on annotated connections
+        run: yarn test:grammar

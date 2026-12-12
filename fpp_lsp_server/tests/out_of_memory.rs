@@ -14,6 +14,20 @@ const OUT_OF_MEMORY: &str = "fpp_lsp_server: out of memory";
 const NO_WORKER: &str =
     "fpp_lsp_server: cannot start the worker: Resource temporarily unavailable (os error 11)";
 
+/// The supervisor started the worker and could not start the thread that
+/// reads its output, so it stops the worker
+const NO_READER: &str =
+    "fpp_lsp_server: cannot read from the worker: Resource temporarily unavailable (os error 11)";
+
+/// The supervisor stopped its worker; the line goes on with how it ended
+const WORKER_STOPPED: &str = "fpp_lsp_server: the worker was stopped: ";
+
+/// The input ended while the supervisor was starting a worker
+const NO_INITIALIZATION: &str = "fpp_lsp_server: the connection ended during the initialization";
+
+/// The supervisor starts no further worker until the client changes something
+const KEEPS_FAILING: &str = "fpp_lsp_server: the worker keeps failing; waiting for a change";
+
 /// The server had the memory to serve, and its input was empty
 const NO_SHUTDOWN: &str = "fpp_lsp_server: the connection ended without a shutdown request";
 
@@ -25,12 +39,25 @@ enum Outcome {
     Served,
 }
 
-/// The outcome that `stderr` is the whole output of, if it is one
+/// The outcome that `stderr` is the whole output of, if it is one. A
+/// supervisor that is refused a thread for its worker says so, once per
+/// worker that it tries, and what else it says depends on which thread was
+/// refused and on whether the input ended first: every line must be one of
+/// its own
 fn outcome(stderr: &str) -> Option<Outcome> {
-    match stderr.lines().collect::<Vec<_>>()[..] {
+    let lines = stderr.lines().collect::<Vec<_>>();
+    let refused = |line: &&str| [NO_WORKER, NO_READER].contains(line);
+    let supervisor = |line: &&str| {
+        refused(line)
+            || [NO_INITIALIZATION, KEEPS_FAILING, NO_SHUTDOWN].contains(line)
+            || line.starts_with(WORKER_STOPPED)
+    };
+    match lines[..] {
         [OUT_OF_MEMORY] => Some(Outcome::OutOfMemory),
-        [NO_WORKER, NO_SHUTDOWN] => Some(Outcome::NoWorker),
         [NO_SHUTDOWN] => Some(Outcome::Served),
+        _ if lines.first().is_some_and(refused) && lines.iter().all(supervisor) => {
+            Some(Outcome::NoWorker)
+        }
         _ => None,
     }
 }
@@ -45,10 +72,32 @@ fn the_outcomes_are_told_apart_by_the_whole_of_standard_error() {
         outcome(&format!("{NO_WORKER}\n{NO_SHUTDOWN}\n")),
         Some(Outcome::NoWorker)
     );
+    // Seen on the runners: which thread is refused, and when, is a race
+    for seen in [
+        format!("{NO_READER}\n{NO_SHUTDOWN}\n"),
+        format!("{NO_READER}\n{NO_INITIALIZATION}\n{NO_SHUTDOWN}\n"),
+        format!(
+            "{NO_READER}\n{WORKER_STOPPED}it ended unexpectedly (signal: 9 (SIGKILL))\n{NO_SHUTDOWN}\n"
+        ),
+        format!(
+            "{NO_READER}\n{WORKER_STOPPED}it ended unexpectedly (signal: 9 (SIGKILL))\n{NO_WORKER}\n"
+        ),
+    ] {
+        assert_eq!(outcome(&seen), Some(Outcome::NoWorker), "{seen}");
+    }
     assert_eq!(outcome(&format!("{NO_SHUTDOWN}\n")), Some(Outcome::Served));
+    assert_eq!(outcome(&format!("{NO_SHUTDOWN}\n{NO_SHUTDOWN}\n")), None);
+    assert_eq!(
+        outcome(&format!("{NO_INITIALIZATION}\n{NO_SHUTDOWN}\n")),
+        None
+    );
     let panic = "thread 'main' panicked at src/main.rs:1:1:\n";
     assert_eq!(outcome(&format!("{OUT_OF_MEMORY}\n{panic}")), None);
     assert_eq!(outcome(&format!("{panic}{NO_SHUTDOWN}\n")), None);
+    assert_eq!(
+        outcome(&format!("{NO_READER}\n{panic}{NO_SHUTDOWN}\n")),
+        None
+    );
     assert_eq!(outcome(""), None);
 }
 

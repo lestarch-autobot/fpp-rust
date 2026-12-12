@@ -52,6 +52,7 @@ impl<'ast> CheckInterfaceDefs<'ast> {
         if let Err(err) = resolve_interface::resolve(a, &mut iface) {
             err.emit();
         }
+        a.spend(iface.members() + 1);
 
         a.interface_map.insert(symbol.clone(), iface);
         a.stop_after_error()

@@ -49,6 +49,7 @@ impl CheckTopologyInstances {
             };
             self.def_topology(a, &def)?;
         }
+        a.spend(top.members() + 1);
         a.partial_topology_map.insert(symbol, top);
         ControlFlow::Continue(())
     }

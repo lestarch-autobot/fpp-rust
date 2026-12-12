@@ -524,6 +524,40 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         self.reference_id_count = first.saturating_add(ids.len());
     }
 
+    /// Number the nodes again from zero, as a new run of the reference
+    /// would: the nodes that hold the identifiers of `ranges[0]` come
+    /// first, then those of `ranges[1]`, and so on, each range keeping its
+    /// length and the place of each node in it. The result is the new range
+    /// of each. Nodes outside the ranges keep stale identifiers and are no
+    /// longer counted, so the ranges must cover every node that is still
+    /// hashed.
+    ///
+    /// A driver that keeps parsed files across analyses (the language
+    /// server) calls this before each analysis with the ranges of its files
+    /// in the order in which the tools would have parsed them: the order of
+    /// the reference's hash collections depends on the identifiers.
+    pub(crate) fn reference_ids_restart(&mut self, ranges: &[Range<usize>]) -> Vec<Range<usize>> {
+        let old = std::mem::take(&mut self.reference_holders);
+        let mut next = 0usize;
+        let mut fresh_ranges = Vec::with_capacity(ranges.len());
+        for ids in ranges {
+            let from = old.partition_point(|(id, _)| *id < ids.start);
+            let to = old.partition_point(|(id, _)| *id < ids.end);
+            for (id, handle) in &old[from..to] {
+                let fresh = next.saturating_add(id - ids.start);
+                if let Some(data) = self.nodes.try_get_mut(*handle) {
+                    data.reference_id = Some(fresh);
+                    self.reference_holders.push((fresh, *handle));
+                }
+            }
+            let end = next.saturating_add(ids.len());
+            fresh_ranges.push(next..end);
+            next = end;
+        }
+        self.reference_id_count = next;
+        fresh_ranges
+    }
+
     /// The reference identifiers in use, in order, each with the location
     /// of the node that holds it, but for the nodes that were collected. The
     /// identifiers that a replay superseded are not there: the reference

@@ -66,20 +66,35 @@ impl GlobalState {
         // Produce the initial AST
         let file = SourceFile::new(uri, content);
 
-        let mut ast = fpp_ast::TransUnit(fpp_parser::parse(
-            file,
-            |p: &mut fpp_parser::Parser| p.module_members(),
-            None,
-        ));
+        let first = fpp_core::reference_id_count();
+        let (mut parsed, mut included) = (first, first);
+        let syntax = fpp_core::stack::with_depth_bound(|| {
+            let mut ast = fpp_ast::TransUnit(fpp_parser::parse(
+                file,
+                |p: &mut fpp_parser::Parser| p.module_members(),
+                None,
+            ));
 
-        let mut include_context_map = Default::default();
-        let _ =
-            ResolveIncludes::new(&self.vfs).visit_trans_unit(&mut include_context_map, &mut ast);
+            parsed = fpp_core::reference_id_count();
+            let mut include_context_map = Default::default();
+            let _ = ResolveIncludes::new(&self.vfs)
+                .visit_trans_unit(&mut include_context_map, &mut ast);
+            included = fpp_core::reference_id_count();
 
-        // Synthesize the `State` enum for each state machine. This must run once,
-        // here, so it is baked into the cached AST rather than re-applied on every
-        // analysis pass.
-        fpp_analysis::add_state_enums(&mut ast);
+            // Synthesize the `State` enum for each state machine. This must run once,
+            // here, so it is baked into the cached AST rather than re-applied on every
+            // analysis pass.
+            fpp_analysis::add_state_enums(&mut ast);
+            (ast, include_context_map)
+        });
+        // A file that is nested deeper than the developer tools accept is
+        // in the analysis as an empty file with that one error
+        let (ast, include_context_map) = syntax.unwrap_or_else(|too_deep| {
+            let start = fpp_core::Span::new(file, 0, 0, None);
+            fpp_core::Diagnostic::new(start, fpp_core::Level::Error, too_deep.to_string()).emit();
+            included = included.max(parsed);
+            (fpp_ast::TransUnit(Vec::new()), Default::default())
+        });
 
         tracing::debug!(file = %file, file_dbg = ?file, "computed translation unit cache");
 
@@ -87,6 +102,11 @@ impl GlobalState {
             file,
             ast,
             include_context_map,
+            node_ids: std::sync::Mutex::new([
+                first..parsed,
+                parsed..included,
+                included..fpp_core::reference_id_count(),
+            ]),
             gc: GarbageCollectionSet::finish(),
             diagnostics: self.diagnostics.finish_garbage_collection(),
         })
@@ -517,6 +537,9 @@ impl GlobalState {
 
                     let mut files = FxHashMap::default();
                     let mut analysis = Analysis::new();
+                    crate::diagnostics::analysis_starts();
+                    analysis.stop_after_error =
+                        Some(crate::diagnostics::budget_after_first_error_is_spent);
 
                     for (file, cache) in &self.cache {
                         for (included, include_context) in &cache.include_context_map {
@@ -559,6 +582,27 @@ impl GlobalState {
                     // project is checked out.
                     let mut units: Vec<_> = self.cache.values().collect();
                     units.sort_by_cached_key(|unit| unit.file.uri());
+                    let first_file = units.first().map(|unit| unit.file);
+                    // The order of the reference's hash collections, and so
+                    // which of several errors `fpp-check` reports first,
+                    // depends on the identifiers of the nodes. The tools
+                    // parse all files, then resolve the includes of each,
+                    // then add the state enums of each; the units were
+                    // parsed one by one, whenever they changed. Number them
+                    // as the tools would have.
+                    let mut ids: Vec<_> = units
+                        .iter()
+                        .map(|unit| unit.node_ids.lock().unwrap_or_else(|e| e.into_inner()))
+                        .collect();
+                    let ranges: Vec<_> = (0..3)
+                        .flat_map(|step| ids.iter().map(move |ids| ids[step].clone()))
+                        .collect();
+                    let fresh = fpp_core::reference_ids_restart(&ranges);
+                    let count = ids.len();
+                    for (index, range) in fresh.into_iter().enumerate() {
+                        ids[index % count][index / count] = range;
+                    }
+                    drop(ids);
                     let mut asts: Vec<fpp_ast::TransUnit> =
                         units.into_iter().map(|unit| unit.ast.clone()).collect();
                     // The cached units already have their includes resolved and
@@ -578,8 +622,24 @@ impl GlobalState {
                                 fpp_analysis::check_semantics(&mut analysis, asts.iter().collect());
                         }
                     }));
-                    if checked.is_err() {
-                        tracing::error!("internal error: the semantic analysis panicked");
+                    match checked {
+                        Ok(()) => (),
+                        // Refused before the recursion that would be too
+                        // deep: the server keeps what was analyzed
+                        Err(panic) if fpp_core::stack::too_deep(&*panic) => {
+                            tracing::error!("{}", fpp_core::stack::TooDeep);
+                            if let Some(file) = first_file {
+                                fpp_core::Diagnostic::new(
+                                    fpp_core::Span::new(file, 0, 0, None),
+                                    fpp_core::Level::Error,
+                                    fpp_core::stack::TooDeep.to_string(),
+                                )
+                                .emit();
+                            }
+                        }
+                        Err(_) => {
+                            tracing::error!("internal error: the semantic analysis panicked")
+                        }
                     }
                     tracing::info!(
                         "analyzed {} Translation Units in {:.2?}",

@@ -61,13 +61,32 @@ pub(crate) fn give_freed_memory_back() {
     // The variable is its own guard: the process that was started again
     // has it, so it is started again once and never in a loop; and one
     // whose client set the variable keeps the client's value
-    if std::env::var_os(LARGE_CACHE).is_some() {
-        return;
+    let why = match std::env::var_os(LARGE_CACHE) {
+        Some(value) if value == "0" => return,
+        Some(value) => format!("{LARGE_CACHE}={} is set", value.to_string_lossy()),
+        None => {
+            // A process that could not be replaced runs on as it is
+            let error = match std::env::current_exe() {
+                Ok(program) => start_again(&program),
+                Err(error) => error,
+            };
+            format!("the server could not start itself again ({error})")
+        }
+    };
+    // Once, not for every worker: the supervisor says it
+    if !std::env::args_os().any(|argument| argument == "--worker") {
+        eprintln!("{}", without_the_switch(&why));
     }
-    if let Ok(program) = std::env::current_exe() {
-        // A process that could not be replaced runs on as it is
-        let _ = start_again(&program);
-    }
+}
+
+/// What the server says when it runs with the cache of the allocator
+#[cfg(any(target_os = "macos", test))]
+fn without_the_switch(why: &str) -> String {
+    format!(
+        "fpp_lsp_server: running without MallocLargeCache=0: {why}. Memory that the server \
+         frees stays resident on macOS and grows with the traffic; its count of what it holds \
+         is still bounded (docs/lsp-robustness.md)"
+    )
 }
 
 /// Replaces this process by `program` with the same arguments and the
@@ -96,6 +115,15 @@ mod tests {
     fn a_failed_restart_returns() {
         let error = start_again(std::path::Path::new("/nonexistent/fpp_lsp_server"));
         assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    }
+
+    /// One line, which names the variable and why it is not in effect
+    #[test]
+    fn the_line_without_the_switch() {
+        let line = without_the_switch("MallocLargeCache=1 is set");
+        assert!(line.starts_with("fpp_lsp_server: running without MallocLargeCache=0: "));
+        assert!(line.contains("MallocLargeCache=1 is set"));
+        assert!(!line.contains('\n'));
     }
 
     #[test]

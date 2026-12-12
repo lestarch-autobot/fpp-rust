@@ -4,7 +4,7 @@ use fpp_format::{
 };
 use fpp_lsp_parser::TopEntryPoint;
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process;
 
@@ -101,7 +101,16 @@ fn format_stdin(
             eprintln!("stdin: already formatted");
         }
     } else {
-        print!("{}", formatted);
+        // A reader that closes early (`fpp-format --stdin | head -1`) ends
+        // the output, not the tool with a panic
+        let mut out = io::stdout().lock();
+        match out
+            .write_all(formatted.as_bytes())
+            .and_then(|()| out.flush())
+        {
+            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
+            result => result?,
+        }
     }
 
     Ok(())
@@ -162,8 +171,15 @@ fn apply_unit(
 /// The tool recurses over its input, so it runs on a large stack.
 fn main() {
     fpp_core::stack::exit_when_out_of_memory();
-    if let Err(panic) = fpp_core::stack::with_large_stack(run) {
-        std::panic::resume_unwind(panic);
+    let bounded = || fpp_core::stack::with_depth_bound(run);
+    match fpp_core::stack::with_large_stack(bounded) {
+        Ok(Ok(())) => (),
+        // Refused before the recursion that would be too deep
+        Ok(Err(too_deep)) => {
+            eprintln!("fpp-format: {too_deep}");
+            std::process::exit(1);
+        }
+        Err(panic) => std::panic::resume_unwind(panic),
     }
 }
 

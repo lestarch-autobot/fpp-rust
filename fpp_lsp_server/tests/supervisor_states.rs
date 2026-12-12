@@ -55,9 +55,23 @@ thread_local! {
     static PLANT: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
 }
 
-/// What an answer may take: the time limit, the three starts of a worker
-/// that keeps failing, and a machine that runs many of these at once.
-const BOUND: Duration = Duration::from_secs(30);
+/// How long the test waits for the next thing the server owes it before it
+/// says that the server is not alive. It is no bound on the time of an
+/// answer: the runs of three of these tests at once put a load of 30 to 57
+/// on the three processors of the macOS runner, where an answer behind the
+/// 4,000 rejections of a stalled client then came after 30 to 32 s
+/// (`after_a_restart`, twice on one pull request). What the runs test is
+/// that every request gets exactly one answer and that the
+/// server ends; the time limits of the server are tested with its own
+/// clock (`FPP_LSP_TIME_LIMIT_MS`, "within the time limit" in its log).
+/// A run on a planted fault waits for an answer that never comes: it waits
+/// for a shorter time.
+fn bound() -> Duration {
+    match PLANT.get() {
+        Some(_) => Duration::from_secs(30),
+        None => Duration::from_secs(300),
+    }
+}
 
 /// The state of the session when the message arrives
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -199,17 +213,19 @@ impl Session {
     }
 
     fn start_with(name: String, limits: [(&str, &str); 3]) -> Session {
-        Session::start_as(name, limits, false)
+        Session::start_as(name, limits, None)
     }
 
-    /// With `ignoring`, the server is started to ignore SIGHUP, as `nohup`
-    /// starts it
-    fn start_as(name: String, limits: [(&str, &str); 3], ignoring: bool) -> Session {
+    /// With `ignoring`, the server is started to ignore that signal (`HUP`
+    /// as `nohup` starts it, `INT` as a shell without job control starts a
+    /// job in the background)
+    fn start_as(name: String, limits: [(&str, &str); 3], ignoring: Option<&str>) -> Session {
         let program = env!("CARGO_BIN_EXE_fpp_lsp_server");
-        let mut server = if ignoring {
+        let mut server = if let Some(ignored) = ignoring {
             // `exec` keeps the process, so the child is the supervisor
             let mut shell = Command::new("sh");
-            shell.args(["-c", "trap '' HUP; exec \"$0\" \"$@\"", program]);
+            let script = format!("trap '' {ignored}; exec \"$0\" \"$@\"");
+            shell.args(["-c", &script, program]);
             shell
         } else {
             Command::new(program)
@@ -277,7 +293,7 @@ impl Session {
     fn in_state(&self, part: &str) {
         let start = Instant::now();
         while !self.state().contains(part) {
-            if start.elapsed() > BOUND {
+            if start.elapsed() > bound() {
                 self.fail(&format!("the server is not in a state with {part}"));
             }
             std::thread::sleep(Duration::from_millis(5));
@@ -306,7 +322,7 @@ impl Session {
         std::thread::sleep(Duration::from_millis(600));
         self.paused.store(false, Ordering::SeqCst);
         while self.rejected < self.flood {
-            let Ok(message) = self.messages.recv_timeout(BOUND) else {
+            let Ok(message) = self.messages.recv_timeout(bound()) else {
                 self.fail(&format!(
                     "{} of the rejections did not arrive",
                     self.flood - self.rejected
@@ -376,11 +392,13 @@ impl Session {
             self.fail(&format!("an answer to no open request: {message}"));
         };
         let (id, since) = self.open.remove(at);
-        if since.elapsed() > BOUND {
-            self.fail(&format!(
-                "request {id} was answered after {:?}",
+        if since.elapsed() > Duration::from_secs(30) {
+            // No failure (see `bound`), but the log of the job says it
+            eprintln!(
+                "{}: request {id} was answered after {:?}",
+                self.name,
                 since.elapsed()
-            ));
+            );
         }
         Some((id, message))
     }
@@ -396,7 +414,7 @@ impl Session {
             return self.answered.remove(at).1;
         }
         loop {
-            let Ok(message) = self.messages.recv_timeout(BOUND) else {
+            let Ok(message) = self.messages.recv_timeout(bound()) else {
                 self.fail(&format!("no answer to request {id}"));
             };
             if let Some((answered, message)) = self.take(message)
@@ -543,7 +561,7 @@ impl Session {
                 }
                 let start = Instant::now();
                 while !self.stderr().contains("keeps failing") {
-                    if start.elapsed() > BOUND {
+                    if start.elapsed() > bound() {
                         self.fail("the supervisor keeps starting workers that end at once");
                     }
                     std::thread::sleep(Duration::from_millis(5));
@@ -666,7 +684,7 @@ impl Session {
         };
         self.resume();
         while self.rejected == before {
-            let Ok(message) = self.messages.recv_timeout(BOUND) else {
+            let Ok(message) = self.messages.recv_timeout(bound()) else {
                 self.fail("a message that is no request was not answered");
             };
             self.take(message);
@@ -687,7 +705,7 @@ impl Session {
             if let Some(status) = self.child.try_wait().unwrap() {
                 break status;
             }
-            if start.elapsed() > BOUND {
+            if start.elapsed() > bound() {
                 self.fail("the server did not end");
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -985,7 +1003,7 @@ fn every_state_is_reached() {
     }
     let start = Instant::now();
     while !session.stderr().contains("work: Behind") {
-        if start.elapsed() > BOUND {
+        if start.elapsed() > bound() {
             session.fail("the worker was not stopped over what the supervisor holds");
         }
         std::thread::sleep(Duration::from_millis(5));
@@ -1015,18 +1033,18 @@ fn every_state_is_reached() {
         need(format!("client: {client:?},"));
     }
     for flow in Flow::ALL {
-        need(format!("flow: {flow:?} "));
+        need(format!("flow: {flow:?},"));
     }
     assert!(missing.is_empty(), "not reached: {missing:?}\n{said}");
 }
 
-/// Whether this process, and so every server it starts, ignores SIGHUP (the
-/// tests run under `nohup`): a shell that inherits that cannot undo it
-fn hangup_is_ignored() -> bool {
-    let shell = Command::new("sh")
-        .args(["-c", "kill -HUP $$; echo ignored"])
-        .output()
-        .unwrap();
+/// Whether this process, and so every server it starts, ignores the signal
+/// `name` (`-HUP`: the tests run under `nohup`; `-INT`: they are a job in
+/// the background of a shell without job control): a shell that inherits
+/// that cannot undo it
+fn is_ignored(name: &str) -> bool {
+    let script = format!("kill {name} $$; echo ignored");
+    let shell = Command::new("sh").args(["-c", &script]).output().unwrap();
     String::from_utf8_lossy(&shell.stdout).contains("ignored")
 }
 
@@ -1066,62 +1084,67 @@ fn none_is_left(workers: &[u32], name: &str, end: End) {
 /// worker is idle, busy or stopped (sixth review of unit F, finding 3).
 #[test]
 fn no_worker_outlives_the_supervisor() {
-    let ignored = hangup_is_ignored();
     for name in ["-TERM", "-HUP", "-INT", "-KILL"] {
+        // A signal that is ignored ends nothing by itself: the supervisor
+        // ends with the status a shell gives for it
+        let ignored = match name {
+            "-HUP" if is_ignored(name) => Some(129),
+            "-INT" if is_ignored(name) => Some(130),
+            _ => None,
+        };
         for end in [End::None, End::Hang, End::Grow] {
             let mut session = Session::start(format!("states_signal{name}_{end:?}"));
             let workers = workers_of(&mut session, name, end);
             signal(session.child.id(), name);
             let status = session.child.wait().unwrap();
-            if name == "-HUP" && ignored {
-                // Under `nohup` the signal ends nothing by itself: the
-                // supervisor ends with the status a shell gives for it
-                assert!(status.code() == Some(129), "{name} {end:?}: {status}");
-            } else {
-                // As the signal ends a process that does not handle it
-                assert!(status.code().is_none(), "{name} {end:?}: {status}");
-            }
+            // Else as the signal ends a process that does not handle it
+            assert!(status.code() == ignored, "{name} {end:?}: {status}");
             none_is_left(&workers, name, end);
         }
     }
 }
 
-/// A supervisor that was started to ignore SIGHUP (`nohup`) leaves no worker
+/// A supervisor that was started to ignore SIGHUP (`nohup`) or SIGINT (a
+/// job in the background of a shell without job control) leaves no worker
 /// either. Where the system keeps an ignored signal for the thread that
-/// waits for it (Linux), the supervisor ends with the status 129; where it
-/// drops the signal, the supervisor goes on and is ended by SIGTERM.
+/// waits for it (Linux), the supervisor ends with the status of the signal,
+/// 129 or 130; where it drops the signal, the supervisor goes on and is
+/// ended by SIGTERM.
 #[test]
-fn no_worker_outlives_a_supervisor_that_ignores_hangup() {
-    for end in [End::None, End::Hang, End::Grow] {
-        let name = format!("states_ignored_hangup_{end:?}");
-        let mut session = Session::start_as(name, LIMITS, true);
-        let workers = workers_of(&mut session, "-HUP ignored", end);
-        signal(session.child.id(), "-HUP");
-        let since = Instant::now();
-        let status = loop {
-            if let Some(status) = session.child.try_wait().unwrap() {
-                break Some(status);
-            }
-            if since.elapsed() > Duration::from_secs(3) {
-                break None;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        };
-        match status {
-            Some(status) => {
-                assert!(status.code() == Some(129), "-HUP ignored {end:?}: {status}");
-            }
-            None => {
-                if cfg!(target_os = "linux") {
-                    panic!("-HUP ignored {end:?}: the supervisor goes on");
+fn no_worker_outlives_a_supervisor_that_ignores_the_signal() {
+    for (ignored, code) in [("HUP", 129), ("INT", 130)] {
+        for end in [End::None, End::Hang, End::Grow] {
+            let what = format!("-{ignored} ignored");
+            let name = format!("states_ignored_{ignored}_{end:?}");
+            let mut session = Session::start_as(name, LIMITS, Some(ignored));
+            let workers = workers_of(&mut session, &what, end);
+            signal(session.child.id(), &format!("-{ignored}"));
+            let since = Instant::now();
+            let status = loop {
+                if let Some(status) = session.child.try_wait().unwrap() {
+                    break Some(status);
                 }
-                eprintln!("-HUP ignored {end:?}: the system dropped the signal");
-                signal(session.child.id(), "-TERM");
-                let status = session.child.wait().unwrap();
-                assert!(status.code().is_none(), "-TERM {end:?}: {status}");
+                if since.elapsed() > Duration::from_secs(3) {
+                    break None;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            };
+            match status {
+                Some(status) => {
+                    assert!(status.code() == Some(code), "{what} {end:?}: {status}");
+                }
+                None => {
+                    if cfg!(target_os = "linux") {
+                        panic!("{what} {end:?}: the supervisor goes on");
+                    }
+                    eprintln!("{what} {end:?}: the system dropped the signal");
+                    signal(session.child.id(), "-TERM");
+                    let status = session.child.wait().unwrap();
+                    assert!(status.code().is_none(), "-TERM {end:?}: {status}");
+                }
             }
+            none_is_left(&workers, &what, end);
         }
-        none_is_left(&workers, "-HUP ignored", end);
     }
 }
 

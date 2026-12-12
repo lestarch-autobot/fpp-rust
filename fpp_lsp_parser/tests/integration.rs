@@ -295,3 +295,10 @@ fn guarded_command_nested_array() {
 fn module_template() {
     run_test_from_fpp_parser("module-template")
 }
+
+/// The annotations of the connections of a direct connection graph
+/// (nasa/fpp 3dc4831) are tokens of the tree, and no error
+#[test]
+fn connection_annotations() {
+    run_test_from_fpp_parser("connection-annotations")
+}

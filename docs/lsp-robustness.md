@@ -161,12 +161,21 @@ outside, and a failed allocation ends the whole process.
   variable; that a client's own value is kept; and that the compiler
   tools, which never name the variable, do not get it. The variable is its
   own guard, so the server starts itself once; a start that fails leaves
-  the server running as it was (a unit test on macOS). The server cannot
-  ask the allocator whether the setting took effect without `unsafe`, so
-  it does not check: **the soak is the detector.** `MallocLargeCache` is
-  not an interface that Apple documents; on a macOS that ignores it the
-  resident bound and the growth rule fail on the macOS runner, and until
-  then nothing in the product says so.
+  the server running as it was. A server that runs without the value 0
+  says so in one line on standard error (`fpp_lsp_server: running without
+  MallocLargeCache=0: ...`): when the client set another value, and when
+  it could not start itself again. The second is checked end to end on
+  the macOS runner by `scripts/lsp-restart.py`, which starts the server
+  suspended and removes its program before it runs: the server stays the
+  process it was, says the line, answers `initialize` (with an error,
+  since it cannot start a worker without its program either) and ends on
+  `exit`. A program that was replaced meanwhile is the one that is
+  started. The server cannot ask the allocator whether the setting took
+  effect without `unsafe`, so it does not check: **the soak is the
+  detector.** `MallocLargeCache` is not an interface that Apple documents;
+  on a macOS that ignores it the resident bound and the growth rule fail
+  on the macOS runner, and until then nothing in the product says so. The
+  consequence for a user is in `docs/developer-tools.md`.
 - **The clock is the worker's.** While the worker waits because the client
   does not read, its clock stands still: a client that reads slowly does not
   get its worker stopped, and a worker that is slow is stopped whether or
@@ -226,7 +235,7 @@ prints it on every CI run, these are single measurements and no bound):
 | The supervisor ends by | What stops the worker |
 | --- | --- |
 | `exit`, the end of its input | the supervisor stops it before it leaves |
-| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`); if it was started to ignore the signal (`nohup`) it ends all the same on Linux, with the status 128 plus the signal (the kernel keeps the signal for the thread that waits for it); macOS drops an ignored signal, so there the supervisor and its worker go on, as `nohup` asks (both measured in CI: `scripts/lsp-restart.py` prints which). Tested with SIGHUP ignored (`no_worker_outlives_a_supervisor_that_ignores_hangup`), and the tests pass under `nohup` |
+| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`); if it was started to ignore the signal (`nohup`) it ends all the same on Linux, with the status 128 plus the signal (the kernel keeps the signal for the thread that waits for it); macOS drops an ignored signal, so there the supervisor and its worker go on, as `nohup` asks (both measured in CI: `scripts/lsp-restart.py` prints which). Tested with SIGHUP and with SIGINT ignored (`no_worker_outlives_a_supervisor_that_ignores_the_signal`), and the tests pass under `nohup` and as a background job of a shell without job control (SIGINT ignored) |
 | SIGKILL, a crash | Linux: the kernel sends the worker SIGKILL (`PR_SET_PDEATHSIG`). Every platform: a thread of the worker looks every 200 ms whether its parent is still the supervisor and ends the process if not |
 
 `Drop` of the worker handle covers none of these: it runs only when the

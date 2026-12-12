@@ -16,7 +16,7 @@ pub(crate) trait EnterModuleSymbols<'ast>:
 {
     fn def_module(&self, a: &mut Analysis, def: &'ast DefModule) -> ControlFlow<()> {
         let name = &def.name.data;
-        a.scope_name_list.insert(0, name.clone());
+        a.scope_name_list.push_front(name.clone());
         let parent_symbol = a.parent_symbol.clone();
 
         let existing_symbol = a
@@ -79,7 +79,7 @@ pub(crate) trait EnterModuleSymbols<'ast>:
         let result = def.walk(a, self);
         a.nested_scope.pop();
         a.parent_symbol = parent_symbol;
-        a.scope_name_list.remove(0);
+        a.scope_name_list.pop_front();
         self.update_map(a, symbol);
 
         result

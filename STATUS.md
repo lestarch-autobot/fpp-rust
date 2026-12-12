@@ -2096,7 +2096,10 @@ Open:
   runner is the only detector (its resident bound and growth rule fail),
   and a user on such a macOS has a supervisor whose resident memory grows
   with the traffic again until a release answers it. The restart itself is
-  checked by `scripts/lsp-restart.py`.
+  checked by `scripts/lsp-restart.py`, and a server that knows it runs
+  without the switch (it could not start itself again, or the client set
+  another value) says so in one line on standard error
+  (`docs/developer-tools.md` has the consequence for a user).
 - **Nested array values are analyzed in quadratic time.** `constant a =
   [ [ ... 1 ... ] ]` with N brackets: `fpp-check` takes 0.6 s for 2,500
   levels, 2.4 s for 5,000, 9.9 s for 10,000, 42 s for 20,000. The reference
@@ -2153,12 +2156,18 @@ Open:
     object holds a type-erased pointer into the immutable AST that it keeps
     alive, which PyO3 cannot express with a borrowed reference. `AGENTS.md`
     names this as the one exception to "no `unsafe`".
-  - `fpp_lsp_server/src/util.rs` and the generators of the Python bindings
+  - The generators of the Python bindings
     (`fpp_python_macros/src/sem_bindings.rs`, `ast_bindings.rs`,
     `fpp_python_bindgen/src/sem.rs`) are longer than a focused module; they
     are kept as in fpp-tools so that `scripts/sync-fpp-tools.sh` keeps
-    merging. The handlers of the language server are split by request family
-    (`fpp_lsp_server/src/handlers/`).
+    merging. `fpp_python/src/sem/defs.rs` is long too, and stays one file:
+    it is generated, and one invocation of the macro (`sem/mod.rs` says
+    why). The handlers of the language server are split by request family
+    (`fpp_lsp_server/src/handlers/`), and what they share by subject
+    (`fpp_lsp_server/src/util/`: positions, hover, completion, ports, state
+    machines; eighth review). The price of that split: fpp-tools still has
+    the one file `util.rs`, so a change to it there is a conflict in the
+    next sync and is applied to the module that has the function by hand.
   - The language server has no rename request.
 - A frame that is not JSON, is no JSON-RPC message, or is longer than 1 GiB
   is answered with a JSON-RPC error (`-32700`, `-32600`) and the language
@@ -2252,14 +2261,116 @@ largest depth accepted):
 | modules around a topology | | 3,174 | no limit |
 | modules around parentheses, as many of each | | 1,921 | no limit |
 
-- **No limit of the parser.** As the reference, the parser recurses and has
-  no limit of its own. Each production that can contain itself, and each
-  walk over the tree in the analysis and the writers, takes more stack when
-  little is left (`fpp_core::stack::grow`, 16 MiB at a time), so the depth
-  accepted is bounded by memory. 100,000 nested parentheses and 20,000
-  nested modules are accepted by `fpp-syntax`, `fpp-check`, `fpp-to-fpp` and
-  `fpp-format`. The same holds with the lossless tree (the formatter, the
-  language server, the Python bindings).
+- **No limit in the compiler tools.** As the reference, the parser recurses
+  and has no limit of its own. Each production that can contain itself, and
+  each walk over the tree in the analysis and the writers, takes more stack
+  when little is left (`fpp_core::stack::grow`, 16 MiB at a time), so the
+  depth accepted is bounded by memory. 100,000 nested parentheses and 20,000
+  nested modules are accepted by `fpp-syntax`, `fpp-check` and `fpp-to-fpp`.
+- **A bound of 100,000 levels in the developer tools** (eighth review, 1 and
+  2). `fpp.parse` and `fpp.analyze` (with and without `timeout=`), the
+  language server, `fpp-format`, `fpp-diagram` and `fpp-query` refuse input
+  that recurses deeper, before they enter the level: `RecursionError`, a
+  diagnostic, or one line and exit status 1. The bound is above everything
+  that the native image of the pin accepts and **below** what the jar
+  accepts with `-Xss1g` on eight constructs (up to 2,949,120 for a chain of
+  subscripts): such a file is compiled by the compiler tools and refused by
+  the developer tools. The measurements of the reference, the peak memory
+  at the bound and at the 16 MiB file limit for 38 constructs, and what does
+  not finish in time are in [docs/depth-bound.md](docs/depth-bound.md).
+- **Chains of type definitions** (eighth review, 5). `fpp-to-cpp` took
+  time exponential in the length of a chain of structs (18 structs as the
+  type of a state machine signal: 50.6 s against 1.08 s of the reference)
+  and `Analysis.type_scala_hash` did not return on a chain of 100. The
+  Scala hash, displayability and default-value equality are now computed
+  once per shared part. Timed tests on chains of structs, arrays, aliases,
+  defaults and a mix: `fpp/tests/type_chain_growth.rs`. **Which commit
+  introduced it is not known:** the bisect was inconclusive, because the
+  earlier commits do not build the witness (the state machine signal and
+  the binding that reach the hash came later), so it is not shown whether
+  #133 introduced it.
+- **The editor stops where `fpp-check` stops, a fixed amount of work after
+  the first error** (eighth review, 4). `fpp-check` ends at its first
+  error; the server goes on, to show the other errors too. On
+  `fpp-check/r5b_topo_import_diamond_first_error` that was 0.06 s against
+  22 s of analysis in the server (measured through `fpp.analyze`), which
+  with the rest of the request passed the 30 s limit of the server: the
+  worker was ended and nothing published. The 22 s are the analysis of the
+  model without its error: `fpp-check` takes 21.5 s and 770 MB on that
+  model, the native image 290 s and 1.27 GB. The rule
+  (`fpp_lsp_server/src/diagnostics.rs`, `WORK_AFTER_FIRST_ERROR`):
+  - The analysis counts its work (`Analysis::spend`): one unit for every
+    member (instance, connection, port) of a topology or interface it
+    resolves, imported members included, and one for the definition. That
+    is the work that grows faster than the model; the diamond is
+    12,000,000 units. The other passes are linear in the model and count
+    nothing.
+  - At the first place after its first error where `fpp-check` would stop
+    (`Analysis::stop_after_error`: after each pass, and after each
+    definition in the passes that resolve interfaces, components,
+    instances, state machines and topologies) the server notes the count.
+    It stops at the first such place where the count is 1,000,000 higher,
+    and publishes what was reported until then.
+  - So the editor shows, beyond the first error of `fpp-check`: the errors
+    reported before that stop. Below the budget that is every error of
+    the passes that report and go on. An error in one of the passes up
+    to the evaluation of constants (uses, cycles, types of expressions,
+    constants, template expansion) ends the analysis in the editor as in
+    `fpp-check`, as before: nothing after it is shown.
+  - No clock is read, so the set is the same on a fast machine and a
+    loaded one. A first version of this round stopped 5 s after the first
+    error; that made the diagnostics depend on the load and was replaced.
+  - 1,000,000 units are about 2 s in a release build (measured on the
+    diamond: 12,000,000 units in 21 s). A topology of 1,000 instances and
+    5,000 connections is about 6,000 units.
+  The diamond is answered with the error of `fpp-check`; no file is at the
+  time limit in the comparison of CI (`conformance/lsp-diagnostics-known.txt`
+  is empty). Test (`fpp_lsp_server/tests/error_budget.rs`): a model within
+  the budget shows both of its errors, a model beyond it shows the first
+  only, and a server that waits 2 ms at every stop (`--fault-injection`,
+  `FPP_LSP_FAULT_SLOW_ANALYSIS_MS`) publishes the same diagnostics in both
+  cases.
+- **The planted leak in an optimized build** (eighth review, ruling 4).
+  `planted_faults_are_found` passed in the debug build and failed in a
+  release build: the planted leak was `mem::forget` of a vector nobody
+  read, which the optimizer removes with its allocation. The fault now
+  keeps what it allocates in a static and the workflow runs the test in
+  both profiles (`fpp_lsp_server/tests/supervisor_states.rs`). The detector
+  was not at fault; the planted fault was.
+- **`after_a_restart` had a wall-clock bound** (eighth review). The test
+  failed when an answer took over 30 s, which it did twice on a macOS
+  runner with a load of 29 to 57 (30.2 s and 32.2 s). It now requires
+  every request to be answered once, within 300 s of silence at most
+  (liveness, not speed), and prints the answers that took over 30 s. Why 30 s was reached: the
+  tests of the file run at once on three processors, and the answer in
+  question is behind the 4,000 rejections that the server writes to a
+  client that had stopped reading. Under that load the queue took 30 s to
+  drain. Not reproduced on the runner; this reading is an inference from
+  the two figures and the load the watchdog logged.
+- **Annotations on connections** (pin `3dc4831`, direct graphs). Tested
+  in every developer tool: the bindings (`pre_annotation` and
+  `post_annotation` of `Connection`, `test_connection_annotations.py`),
+  the server (hover, definition and semantic tokens of an annotated
+  connection are those of the connection, `connection_annotations.rs`),
+  the formatter (500 generated graphs: every annotation kept with its
+  connection, same tree, idempotent), the server's parser, `fpp-diagram`
+  (the diagram is that of the connections without annotations),
+  `fpp-query` (`$@`, `$@pre`, `$@post` on `Connection`) and the TextMate
+  grammar that VS Code and IntelliJ share (`editors/code/test/grammar.js`).
+- **`fpp-format` trimmed white space that is no blank** (review of the pin
+  `3dc4831`). `@ z` followed by a no-break space lost that character, which
+  is part of the annotation: the line ends were trimmed with
+  `str::trim_end`, which takes every Unicode white space, where the lexer
+  skips spaces only and an annotation loses the characters up to U+0020 at
+  its ends. The formatter now trims space, tab and carriage return. The
+  audit of the other `trim` and `is_whitespace` calls of the formatter, the
+  server and its parser found one more: the path of an `include` that
+  `--recursive-includes` follows was the literal without its quotes,
+  trimmed, not its value (escapes, the indent of a multi-line literal); it
+  is now the value the parser gives (`fpp_parser::string_literal_value`).
+  The other calls read configuration files and protocol headers, not FPP.
+  Test: every white-space and control character of the basic plane in 14
+  places (`white_space_that_is_no_blank_is_kept`).
 - **Tests.** `rev3_deep_*` and `rev4_nest_*` are inputs at the limits of the
   native image, for `fpp-syntax`, `fpp-to-fpp`, `fpp-check`, `fpp-depend`,
   `fpp-locate-defs` and `fpp-to-cpp`; their expected output is from the jar

@@ -123,7 +123,8 @@ fn include_target(spec: &SyntaxNode, file_entry: TopEntryPoint) -> Option<(Strin
         .children_with_tokens()
         .filter_map(|e| e.into_token())
         .find(|t| t.kind() == LITERAL_STRING)?;
-    Some((strip_quotes(lit.text()), entry))
+    // The path that the compiler tools read from the literal
+    Some((fpp_lsp_parser::string_literal_value(lit.text()), entry))
 }
 
 /// Walk up the ancestors of a `SPEC_INCLUDE` to find the enclosing member list
@@ -146,19 +147,4 @@ fn context_entry(spec: &SyntaxNode, file_entry: TopEntryPoint) -> TopEntryPoint 
         node = n.parent();
     }
     file_entry
-}
-
-/// Strip the surrounding quotes from an FPP string literal.
-fn strip_quotes(s: &str) -> String {
-    let s = s.trim();
-    if let Some(inner) = s
-        .strip_prefix("\"\"\"")
-        .and_then(|x| x.strip_suffix("\"\"\""))
-    {
-        return inner.trim().to_string();
-    }
-    if let Some(inner) = s.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
-        return inner.to_string();
-    }
-    s.to_string()
 }

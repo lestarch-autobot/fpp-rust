@@ -88,6 +88,7 @@ fpp_python_macros::fpp_sem_bindings! {
             template_expansion_params(node: node) -> opt(list(union(Symbol))),
             tlm_channel_entry_scala_hash(entry: ref entity(TlmChannelEntry)) -> usize,
             type_scala_hash(ty: ref union(Type)) -> usize,
+            work -> usize,
         }
     }
 
@@ -416,6 +417,7 @@ fpp_python_macros::fpp_sem_bindings! {
             is_empty -> bool,
             len -> usize,
             repeated_element -> opt(union(Value)),
+            storage -> opt(usize),
         }
     }
 
@@ -808,6 +810,7 @@ fpp_python_macros::fpp_sem_bindings! {
         methods {
             get_unqualified_name -> ref str,
             imports_in_map_order -> list(tuple(union(Symbol), node)),
+            members -> usize,
         }
     }
 
@@ -1107,6 +1110,7 @@ fpp_python_macros::fpp_sem_bindings! {
             get_qualified_name -> ref str,
             get_used_port_numbers(pi: ref union(PortInstance), cs: ref list(entity(Connection))) -> list(i128),
             look_up_instance_at(instance: ref union(InterfaceInstance), loc: span) throws(SemanticError) -> unit,
+            members -> usize,
             node -> ref astdef(DefTopology),
             resolve_numbers(c: ref entity(Connection)) -> entity(Connection),
             sort_connections(connections: ref list(entity(Connection))) -> list(entity(Connection)),

@@ -8,7 +8,7 @@
 //! the symbol/type/value/entity wrappers read `analysis` directly, and
 //! locations/annotations are resolved lazily against the retained `ctx` via
 //! `fpp_core::run_ref` (so they need no eager side-tables). The only owned
-//! lookups are the dense ids, the node pointers, and the `by_qualified_name`
+//! lookups are the dense ids, the node pointers, and the `by_name`
 //! index.
 
 use crate::diagnostics::SharedEmitter;
@@ -308,7 +308,7 @@ pub struct UnitData {
 ///
 /// A syntax-only backing (from [`crate::pipeline::parse`]) carries a fresh
 /// `Analysis` that only include resolution wrote to, so `use_def`/`type_of`/
-/// `value_of` all return `None` and `by_qualified_name` is empty. It is reachable
+/// `value_of` all return `None` and `by_name` is empty. It is reachable
 /// only through `SyntaxTree`, which exposes no semantic accessors.
 pub struct ModelData {
     /// In the order they were given.
@@ -326,10 +326,10 @@ pub struct ModelData {
     /// fields: `kind` enums and union wrappers are transparent, so a node's
     /// children are the nodes inside them, not the enum/union itself.
     pub children: FxHashMap<Node, Vec<Node>>,
-    /// Fully-qualified name -> the symbols declaring it, in source order, for
+    /// Last part of the qualified name -> the symbols declaring it, in source order, for
     /// `Model.lookup`/`lookup_all`. Several, because types and ports live in
     /// separate name groups — see [`crate::lower_core::build_indexes`].
-    pub by_qualified_name: FxHashMap<String, Vec<Symbol>>,
+    pub by_name: FxHashMap<String, Vec<Symbol>>,
 }
 
 /// The syntax tree of a long expression is deep, and dropping it recurses once
@@ -339,7 +339,7 @@ pub struct ModelData {
 impl Drop for ModelData {
     fn drop(&mut self) {
         let analysis = std::mem::replace(&mut self.analysis, fpp_analysis::Analysis::new());
-        let symbols = std::mem::take(&mut self.by_qualified_name);
+        let symbols = std::mem::take(&mut self.by_name);
         // Last, because the node pointers point into them
         self.node_ptrs.clear();
         let units = std::mem::take(&mut self.units);

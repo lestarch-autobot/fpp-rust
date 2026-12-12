@@ -219,6 +219,18 @@ impl Type {
 
     /// Is this type displayable?
     pub fn is_displayable(&self) -> bool {
+        self.is_displayable_but_for(&mut std::collections::HashSet::new())
+    }
+
+    /// Whether this type is displayable, where the struct types in `seen`
+    /// are known to be, or to have ended the answer already. The members of
+    /// a struct type share the types of their definitions, so a chain of n
+    /// struct types with two members each is a tree of 2^n types and a
+    /// graph of n.
+    fn is_displayable_but_for(
+        &self,
+        seen: &mut std::collections::HashSet<*const StructType>,
+    ) -> bool {
         fpp_core::stack::grow(|| {
             match self {
                 Type::PrimitiveInt(_) => true,
@@ -227,17 +239,20 @@ impl Type {
                 Type::Boolean => true,
                 Type::Integer => false,
                 Type::Abs(_) => false,
-                Type::Alias(alias) => alias.alias_type.is_displayable(),
+                Type::Alias(alias) => alias.alias_type.is_displayable_but_for(seen),
                 // A named array is displayable iff its element type is; anonymous
                 // aggregates (AnonArray/AnonStruct) inherit the base `false`.
-                Type::Array(arr) => arr.anon_array.elt_type.is_displayable(),
+                Type::Array(arr) => arr.anon_array.elt_type.is_displayable_but_for(seen),
                 Type::AnonArray(_) => false,
                 Type::Enum(_) => true,
-                Type::Struct(ty) => ty
-                    .anon_struct
-                    .members
-                    .iter()
-                    .all(|(_, member)| member.is_displayable()),
+                Type::Struct(ty) => {
+                    !seen.insert(Arc::as_ptr(ty))
+                        || ty
+                            .anon_struct
+                            .members
+                            .iter()
+                            .all(|(_, member)| member.is_displayable_but_for(seen))
+                }
                 Type::AnonStruct(_) => false,
             }
         })

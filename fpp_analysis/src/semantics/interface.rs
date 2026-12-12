@@ -19,6 +19,13 @@ pub struct Interface {
 }
 
 impl Interface {
+    /// The number of ports of the resolved interface, imported ones
+    /// included: the unit of work of resolving it
+    /// ([`crate::Analysis::spend`])
+    pub fn members(&self) -> u64 {
+        (self.port_interface.port_map.len() + self.port_interface.special_port_map.len()) as u64
+    }
+
     /// Creates an interface with no ports and no imports
     pub fn new(node: Arc<DefInterface>) -> Interface {
         Interface {

@@ -64,6 +64,11 @@ is a hard error on the command line (to avoid formatting with the wrong profile
 and reporting false `--check` failures); the language server logs it and falls
 back to defaults so an editor save never fails.
 
+Indentation stops at the line length: a line nested deeper than
+`line-length / indent` levels starts at the line length. No text fits on such
+a line, and unbounded indentation would make the output grow with the square
+of the nesting depth.
+
 ## Entrypoint rule (`--entry`)
 
 The formatter parses input starting from a specific grammar rule. A whole

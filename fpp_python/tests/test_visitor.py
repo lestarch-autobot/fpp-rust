@@ -389,7 +389,7 @@ import pytest
 LONG_CHAIN = """
 import fpp
 
-terms = 200_000
+terms = 99_000
 sources = {
     "add": "constant a = 1" + " + 1" * terms + "\\n",
     "dot": "constant a = a" + ".b" * terms + "\\n",
@@ -409,7 +409,7 @@ except RecursionError:
 
 
 def test_long_chain_does_not_kill_the_interpreter():
-    """A 200,000-term chain is parsed, analyzed and released; visiting it raises.
+    """A 99,000-term chain (the depth bound is 100,000) is parsed, analyzed and released; visiting it raises.
 
     In a child interpreter, because the defect was a segmentation fault.
     """

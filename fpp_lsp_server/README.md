@@ -15,3 +15,10 @@ to use the "latest" analysis results which _may_ not be perfectly inline will al
 synchronize to the latest document changes.
 
 Request and notification handlers 
+
+## macOS
+
+On macOS the server starts itself once more with `MallocLargeCache=0`, and
+says so on standard error in one line when it runs without it. What that
+means for a user is in
+[docs/developer-tools.md](../docs/developer-tools.md#macos-the-server-starts-itself-once-more).

@@ -43,6 +43,9 @@ pub use sem::PY_MODULE as PACKAGE;
 
 #[pymodule]
 fn fpp(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    // The bindings refuse input that recurses deeper than the bound of the
+    // developer tools, before the recursion, with `RecursionError`
+    fpp_core::stack::bound_the_depth_of_this_process();
     pipeline::register(m)?;
     m.add_class::<Model>()?;
     m.add_class::<SyntaxTree>()?;

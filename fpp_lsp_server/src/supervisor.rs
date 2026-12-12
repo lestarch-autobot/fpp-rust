@@ -50,7 +50,7 @@ use lsp_types::notification::Notification as _;
 use lsp_types::request::Request as _;
 use queue::{Queue, ToWorker, Weight};
 use rustc_hash::{FxHashMap, FxHashSet};
-use state::{Analysis, Client, Flow, Session, State, Work};
+use state::{Action, Analysis, Client, Event, Flow, Grace, Refusal, Session, State, Stop, Work};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -64,10 +64,6 @@ const TICK: Duration = Duration::from_millis(50);
 /// How long the worker may be left alone before it is asked whether it is
 /// alive: an analysis that never ends is found even if the client is silent.
 const IDLE_CHECK: Duration = Duration::from_secs(5);
-
-/// After this many workers in a row ended without one answer, no new worker
-/// is started until a document changes.
-const MAX_FAILED_STARTS: u32 = 3;
 
 /// The budget of a queue, in bytes. With more than this
 ///
@@ -98,32 +94,27 @@ const MOST: usize = 1 << 30;
 /// The most requests of the worker that may wait for the client
 const MAX_ASKED: usize = 1024;
 
-/// Why a worker is stopped
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Stop {
-    /// It did not answer within the time limit
-    Time,
-    /// It grew beyond the memory limit
-    Memory,
-    /// Its allocator refused an allocation beyond the memory limit, which
-    /// ended it
-    OutOfMemory,
-    /// It ended by itself: a crash
-    Ended,
-    /// It wrote something that is no message, or one that is too long to
-    /// be read
-    Output,
-    /// An edit arrived while it was busy for longer than the edit limit: what
-    /// it computes is out of date
-    Edit,
-    /// The client asked for the shutdown while it was busy
-    Shutdown,
-    /// The supervisor could not pass on what the client said: the flow was
-    /// held
-    Held,
+/// Something the worker has not answered yet
+/// What an event is about: the data that its actions use
+enum Subject {
+    None,
+    /// The request of the client
+    Request(Arc<Request>),
+    /// The notification of the client, and the document it changed as the
+    /// worker is to see it
+    Notification {
+        notification: Notification,
+        seen: Option<Arc<TextDocumentItem>>,
+    },
+    /// The answer of the client, under the identifier of the worker
+    Answer(Response),
+    /// Why the worker was stopped
+    Stopped {
+        why: Stop,
+        reason: String,
+    },
 }
 
-/// Something the worker has not answered yet
 struct Open {
     id: RequestId,
     /// The request of the client, if it is not a question of the supervisor
@@ -200,7 +191,13 @@ pub(crate) struct Supervisor {
     worker: Option<Worker>,
     /// For the worker, until the thread that writes to it takes them
     to_worker: Queue<ToWorker>,
-    failed_starts: u32,
+    failed_starts: u8,
+    /// The `initialize` of the client that the stopped worker owed, for the
+    /// next one, and the requests to ask again ([`Action::AnswerOpen`])
+    carried: Option<Arc<Request>>,
+    again: Vec<Arc<Request>>,
+    /// [`Action::End`] was taken
+    ended: bool,
     /// Whether the semantic analysis is on in the current worker
     analysis: Analysis,
     last_contact: Duration,
@@ -260,6 +257,9 @@ impl Supervisor {
             worker: None,
             to_worker: Queue::default(),
             failed_starts: 0,
+            carried: None,
+            again: Vec::new(),
+            ended: false,
             analysis: Analysis::On,
             last_contact: Duration::ZERO,
             initialize: None,
@@ -289,7 +289,7 @@ impl Supervisor {
     ) -> std::io::Result<bool> {
         // The edits of the client are applied on a thread of their own
         let messages = documents::follow(messages)?;
-        self.start_worker(None);
+        self.handle(Event::Begin, &Subject::None);
         let ticks = crossbeam_channel::tick(TICK);
         loop {
             let leaves = self.may_leave();
@@ -304,9 +304,7 @@ impl Supervisor {
                 );
                 break;
             }
-            if self.work == Work::Behind && self.flow() == Flow::Free {
-                self.start_worker(None);
-            }
+            self.handle(Event::Turn, &Subject::None);
             let take_worker = for_client < BUDGET && crate::memory::allocated() < HELD_AT;
             // The client is always read: what it says ends the session
             // or a request, whatever the supervisor holds
@@ -394,10 +392,6 @@ impl Supervisor {
         }
     }
 
-    fn client_reads(&self) -> bool {
-        self.client() == Client::Reading
-    }
-
     /// The state of the supervisor
     fn state(&self) -> State {
         State {
@@ -406,6 +400,7 @@ impl Supervisor {
             analysis: self.analysis,
             client: self.client(),
             flow: self.flow(),
+            failed_starts: self.failed_starts,
         }
     }
 
@@ -423,9 +418,7 @@ impl Supervisor {
     /// nothing more, and the supervisor ends once it has not read for the
     /// edit limit.
     fn leave(&mut self) {
-        let clean = self.session.is_shut_down();
-        self.session = Session::Leaving { clean };
-        self.leave_by = Some(Instant::now() + self.limits.time);
+        self.handle(Event::InputEnded, &Subject::None);
     }
 
     /// Whether the supervisor ends now: the input of the client has ended,
@@ -436,32 +429,171 @@ impl Supervisor {
         let Some(leave_by) = self.leave_by else {
             return false;
         };
-        let now = Instant::now();
-        if self.open.values().all(|open| open.request.is_none()) {
-            if self.to_client.is_empty() {
-                return true;
-            }
-            if let Session::Leaving { clean } = self.session {
-                self.session = Session::Draining { clean };
-                self.leave_by = Some(now + self.limits.edit);
-            }
-        }
-        if !self.client_reads() {
-            // Nothing more gets to this client
-            return true;
-        }
-        if now < self.leave_by.unwrap_or(leave_by) {
-            return false;
-        }
-        let Session::Leaving { clean } = self.session else {
-            return true;
+        let answered = self.open.values().all(|open| open.request.is_none());
+        let event = match answered && self.to_client.is_empty() {
+            true => Event::Written,
+            false => Event::Leave {
+                answered,
+                late: Instant::now() >= leave_by,
+            },
         };
-        // The time of the requests is over: they are answered so, and the
-        // client gets the edit limit to take the answers
-        self.session = Session::Draining { clean };
-        self.leave_by = Some(now + self.limits.edit);
-        self.stop_worker(Stop::Time);
-        false
+        self.handle(event, &Subject::None);
+        self.ended
+    }
+
+    // ---- the transitions --------------------------------------------------
+
+    /// The one place where the state changes: asks [`state::next`] what
+    /// `event` does in the current state, takes the state it gives and
+    /// carries out its actions. `subject` is what the event is about.
+    fn handle(&mut self, event: Event, subject: &Subject) {
+        let (to, actions) = state::next(self.state(), event);
+        self.session = to.session;
+        self.work = to.work;
+        self.analysis = to.analysis;
+        self.failed_starts = to.failed_starts;
+        for action in actions {
+            self.perform(action, subject);
+        }
+    }
+
+    fn perform(&mut self, action: Action, subject: &Subject) {
+        let request = match subject {
+            Subject::Request(request) => Some(request),
+            _ => None,
+        };
+        match action {
+            Action::StartWorker => {
+                let is_initialize = |request: &&Arc<Request>| {
+                    request.method == lsp_types::request::Initialize::METHOD
+                };
+                let initialize = request.filter(is_initialize).cloned();
+                let initialize = initialize.or_else(|| self.carried.take());
+                self.start_worker(initialize);
+            }
+            Action::StopWorker(why) => self.stop_worker(why),
+            Action::Refuse(refusal) => {
+                let Some(request) = request else { return };
+                let (code, message) = match refusal {
+                    Refusal::InitializedBefore => {
+                        (ErrorCode::InvalidRequest, "initialize was sent before")
+                    }
+                    Refusal::NotInitialized => (
+                        ErrorCode::ServerNotInitialized,
+                        "initialize has not been sent",
+                    ),
+                    Refusal::NotServing => (
+                        ErrorCode::ServerNotInitialized,
+                        "initialized has not been sent",
+                    ),
+                    Refusal::ShuttingDown => {
+                        (ErrorCode::InvalidRequest, "the server is shutting down")
+                    }
+                    Refusal::Held => (ErrorCode::RequestFailed, HELD),
+                    Refusal::NoWorker => (ErrorCode::RequestFailed, NO_WORKER),
+                };
+                self.refuse(request.id.clone(), code, message);
+            }
+            Action::KeepInitialize => {
+                self.initialize = request.map(|request| request.params.clone());
+            }
+            Action::ForgetInitialize => self.initialize = None,
+            Action::Forward => {
+                if let Some(request) = request {
+                    self.forward(Arc::clone(request));
+                }
+            }
+            Action::AnswerShutdown => {
+                if let Some(request) = request {
+                    self.send_client(Response::new_ok(request.id.clone(), ()));
+                }
+            }
+            // Its own clock stands still while the client does not read
+            Action::ShutdownBy => self.shutdown_by = Some(Instant::now() + self.limits.edit),
+            Action::Hurry => self.hurry(),
+            Action::Initialize => {
+                if let Some(request) = request {
+                    self.forward(Arc::clone(request));
+                } else if let Some(params) = self.initialize.clone() {
+                    let id = self.fresh_id();
+                    self.worker_initialize = Some(id.clone());
+                    self.ask(id, lsp_types::request::Initialize::METHOD, params);
+                }
+            }
+            Action::Serve => self.serve(),
+            Action::AnswerCancel => {
+                if let Subject::Notification { notification, .. } = subject {
+                    self.cancel(notification.params.clone());
+                }
+            }
+            Action::CountEdit => self.edits += 1,
+            Action::Tell => {
+                let Subject::Notification { notification, seen } = subject else {
+                    return;
+                };
+                let is_open =
+                    notification.method == lsp_types::notification::DidOpenTextDocument::METHOD;
+                match seen {
+                    Some(document) if is_open => {
+                        self.send_worker(ToWorker::Open(Arc::clone(document)))
+                    }
+                    Some(document) => self.send_worker(ToWorker::Change(Arc::clone(document))),
+                    None => self.send_worker(Message::Notification(notification.clone())),
+                }
+            }
+            Action::PassAnswer => {
+                if let Subject::Answer(response) = subject {
+                    self.send_worker(Message::Response(response.clone()));
+                }
+            }
+            Action::EnableAnalysis => {
+                self.tell(SetAnalysis::METHOD, SetAnalysisParams { enabled: true })
+            }
+            Action::Sync => self.sync(),
+            Action::AnswerOpen { restart } => {
+                if let Subject::Stopped { why, reason } = subject {
+                    self.answer_open(*why, reason, restart);
+                }
+            }
+            Action::ClearDiagnostics => {
+                // The diagnostics of the stopped worker are no longer backed
+                // by one
+                for uri in std::mem::take(&mut self.reported) {
+                    self.publish(&uri, vec![]);
+                }
+            }
+            Action::Warn => {
+                let Subject::Stopped { reason, .. } = subject else {
+                    return;
+                };
+                self.send_client(Notification::new(
+                    lsp_types::notification::ShowMessage::METHOD.to_string(),
+                    lsp_types::ShowMessageParams {
+                        typ: lsp_types::MessageType::WARNING,
+                        message: format!(
+                            "FPP: the language server was restarted: {reason}. Semantic checks \
+                             are off until a document changes."
+                        ),
+                    },
+                ));
+            }
+            Action::SayWaiting => {
+                eprintln!("fpp_lsp_server: the worker keeps failing; waiting for a change");
+            }
+            Action::AskAgain => {
+                for request in std::mem::take(&mut self.again) {
+                    self.request(request);
+                }
+            }
+            Action::LeaveBy(grace) => {
+                let grace = match grace {
+                    Grace::Requests => self.limits.time,
+                    Grace::Answers => self.limits.edit,
+                };
+                self.leave_by = Some(Instant::now() + grace);
+            }
+            Action::End => self.ended = true,
+        }
     }
 
     fn send_client(&mut self, message: impl Into<Message>) {
@@ -484,11 +616,9 @@ impl Supervisor {
 
     // ---- the worker -------------------------------------------------------
 
-    /// Starts a worker and tells it what the client has said so far.
-    /// `initialize` is the request of the client, if the worker before this
-    /// one ended over it.
+    /// Starts a worker ([`Action::StartWorker`]). `initialize` is the
+    /// request of the client, if the worker is started for it.
     fn start_worker(&mut self, initialize: Option<Arc<Request>>) {
-        self.work = Work::Starting;
         self.last_contact = self.clock.now();
         self.resident = None;
         let options = WorkerOptions {
@@ -496,36 +626,17 @@ impl Supervisor {
             memory: self.limits.memory,
             ..self.options.clone()
         };
+        let for_initialize = initialize.is_some();
+        let subject = initialize.map_or(Subject::None, Subject::Request);
         match Worker::start(&options) {
-            Ok(worker) => self.worker = Some(worker),
+            Ok(worker) => {
+                self.worker = Some(worker);
+                self.handle(Event::Started, &subject);
+            }
             Err(error) => {
                 eprintln!("fpp_lsp_server: cannot start the worker: {error}");
-                self.work = Work::Absent;
-                self.failed_starts = MAX_FAILED_STARTS;
-                if let Some(request) = initialize {
-                    self.forget_initialize();
-                    self.refuse(request.id.clone(), ErrorCode::RequestFailed, NO_WORKER);
-                }
-                return;
+                self.handle(Event::StartFailed { for_initialize }, &subject);
             }
-        }
-        if let Some(request) = initialize {
-            self.forward(request);
-        } else if let Some(params) = self.initialize.clone() {
-            let id = self.fresh_id();
-            self.worker_initialize = Some(id.clone());
-            self.ask(id, lsp_types::request::Initialize::METHOD, params);
-        }
-        if self.session >= Session::Serving {
-            self.serve();
-        }
-    }
-
-    /// The `initialize` of the client was refused: it may send another
-    fn forget_initialize(&mut self) {
-        self.initialize = None;
-        if self.session == Session::Initializing {
-            self.session = Session::Fresh;
         }
     }
 
@@ -598,8 +709,7 @@ impl Supervisor {
         }
     }
 
-    /// Stops the worker and answers what it left open. A new one is started
-    /// unless the client is leaving or the workers keep failing.
+    /// Stops the worker ([`Action::StopWorker`]), if there is one
     fn stop_worker(&mut self, why: Stop) {
         let Some(mut worker) = self.worker.take() else {
             return;
@@ -616,21 +726,19 @@ impl Supervisor {
         self.open_weight = 0;
         self.hurry = None;
         self.asked.clear();
-        let asked = !matches!(why, Stop::Shutdown | Stop::Held);
-        if self.work == Work::Starting && asked {
-            self.failed_starts += 1;
-        }
-        self.work = match why {
-            Stop::Held => Work::Behind,
-            _ => Work::Absent,
+        let owed_initialize = self.open.values().any(|open| {
+            let request = open.request.as_ref();
+            request.is_some_and(|request| request.method == lsp_types::request::Initialize::METHOD)
+        });
+        let event = Event::Stopped {
+            why,
+            owed_initialize,
         };
-        let closed = matches!(
-            self.session,
-            Session::ShuttingDown | Session::Leaving { clean: true } | Session::Draining { .. }
-        );
-        let restart = asked && !closed && self.failed_starts < MAX_FAILED_STARTS;
-        let mut initialize = None;
-        let mut again = Vec::new();
+        self.handle(event, &Subject::Stopped { why, reason });
+    }
+
+    /// Answers what the stopped worker left open ([`Action::AnswerOpen`])
+    fn answer_open(&mut self, why: Stop, reason: &str, restart: bool) {
         for open in std::mem::take(&mut self.open).into_values() {
             let Some(request) = open.request else {
                 continue;
@@ -641,48 +749,19 @@ impl Supervisor {
                 // The next worker is asked: the client knows nothing of
                 // workers, and its session starts with this answer
                 if restart {
-                    initialize = Some(request);
+                    self.carried = Some(request);
                 } else {
-                    self.forget_initialize();
-                    self.refuse(open.id, ErrorCode::RequestFailed, &not_answered(&reason));
+                    self.initialize = None;
+                    self.refuse(open.id, ErrorCode::RequestFailed, &not_answered(reason));
                 }
             } else if why == Stop::Edit && open.edits == self.edits && !self.session.is_closing() {
-                again.push(request);
+                self.again.push(request);
             } else if why == Stop::Edit {
                 let message = "the document changed before the request was answered";
                 self.refuse(open.id, ErrorCode::ContentModified, message);
             } else {
-                self.refuse(open.id, ErrorCode::RequestFailed, &not_answered(&reason));
+                self.refuse(open.id, ErrorCode::RequestFailed, &not_answered(reason));
             }
-        }
-        // The diagnostics of the stopped worker are no longer backed by one
-        for uri in std::mem::take(&mut self.reported) {
-            self.publish(&uri, vec![]);
-        }
-        if !asked {
-            return;
-        }
-        if why != Stop::Edit {
-            // Most likely the analysis of the current text; do not repeat it
-            self.analysis = Analysis::Off;
-            self.send_client(Notification::new(
-                lsp_types::notification::ShowMessage::METHOD.to_string(),
-                lsp_types::ShowMessageParams {
-                    typ: lsp_types::MessageType::WARNING,
-                    message: format!(
-                        "FPP: the language server was restarted: {reason}. Semantic checks are \
-                         off until a document changes."
-                    ),
-                },
-            ));
-        }
-        if restart {
-            self.start_worker(initialize);
-        } else {
-            eprintln!("fpp_lsp_server: the worker keeps failing; waiting for a change");
-        }
-        for request in again {
-            self.request(request);
         }
     }
 
@@ -730,14 +809,11 @@ impl Supervisor {
             Message::Response(response) => {
                 // An answer to a worker that is gone is dropped
                 if let Some(id) = self.asked.remove(&response.id) {
-                    if self.flow() == Flow::Held {
-                        // The worker waits for an answer it cannot be given
-                        return self.stop_worker(Stop::Held);
-                    }
-                    self.send_worker(Message::Response(Response {
+                    let answer = Response {
                         id,
                         ..with_result(response)
-                    }));
+                    };
+                    self.handle(Event::Answer, &Subject::Answer(answer));
                 }
             }
             Message::Notification(notification) => self.notification(notification, event.document),
@@ -750,66 +826,12 @@ impl Supervisor {
 
     /// A request of the client: answered here, or by the worker
     fn request(&mut self, request: Arc<Request>) {
-        let id = request.id.clone();
-        let is_shutdown = request.method == lsp_types::request::Shutdown::METHOD;
-        if request.method == lsp_types::request::Initialize::METHOD {
-            if self.session != Session::Fresh {
-                let message = "initialize was sent before";
-                return self.refuse(id, ErrorCode::InvalidRequest, message);
-            }
-            if self.flow() == Flow::Held {
-                return self.refuse(id, ErrorCode::RequestFailed, HELD);
-            }
-            self.session = Session::Initializing;
-            self.initialize = Some(request.params.clone());
-            return match self.worker {
-                Some(_) => self.forward(request),
-                None => {
-                    // One more attempt, for a client that tries again
-                    self.failed_starts = MAX_FAILED_STARTS - 1;
-                    self.start_worker(Some(request));
-                }
-            };
-        }
-        if self.session == Session::Fresh {
-            let message = "initialize has not been sent";
-            return self.refuse(id, ErrorCode::ServerNotInitialized, message);
-        }
-        if is_shutdown {
-            let before = self.session;
-            self.session = Session::ShuttingDown;
-            if self.worker.is_none() || before == Session::ShuttingDown {
-                return self.send_client(Response::new_ok(id, ()));
-            }
-            if before == Session::Initializing || self.flow() == Flow::Held || !self.client_reads()
-            {
-                // The worker waits for `initialized` and takes nothing
-                // else, cannot be told, or waits for a client that does
-                // not read
-                self.send_client(Response::new_ok(id, ()));
-                return self.stop_worker(Stop::Shutdown);
-            }
-            // The worker gets the edit limit of the wall clock to answer:
-            // its own clock stands still while the client does not read
-            self.shutdown_by = Some(Instant::now() + self.limits.edit);
-            self.forward(request);
-            return self.hurry();
-        }
-        if self.session == Session::ShuttingDown {
-            let message = "the server is shutting down";
-            return self.refuse(id, ErrorCode::InvalidRequest, message);
-        }
-        if self.session == Session::Initializing {
-            let message = "initialized has not been sent";
-            return self.refuse(id, ErrorCode::ServerNotInitialized, message);
-        }
-        if self.flow() == Flow::Held {
-            return self.refuse(id, ErrorCode::RequestFailed, HELD);
-        }
-        if self.worker.is_none() {
-            return self.refuse(id, ErrorCode::RequestFailed, NO_WORKER);
-        }
-        self.forward(request);
+        let event = match request.method.as_str() {
+            lsp_types::request::Initialize::METHOD => Event::Initialize,
+            lsp_types::request::Shutdown::METHOD => Event::Shutdown,
+            _ => Event::Request,
+        };
+        self.handle(event, &Subject::Request(request));
     }
 
     /// Passes a request of the client on to the worker
@@ -827,64 +849,15 @@ impl Supervisor {
         let method = notification.method.as_str();
         let is_edit =
             document.is_some() || method == lsp_types::notification::DidChangeWatchedFiles::METHOD;
+        let event = match method {
+            lsp_types::notification::Initialized::METHOD => Event::Initialized,
+            lsp_types::notification::Cancel::METHOD => Event::Cancel,
+            _ if is_edit => Event::Edit,
+            _ => Event::Notification,
+        };
         // The document as the worker is to see it, where it still is open
         let seen = document.and_then(|change| self.follow(change));
-        let held = self.flow() == Flow::Held;
-        if method == lsp_types::notification::Initialized::METHOD {
-            if self.session == Session::Initializing {
-                self.session = Session::Serving;
-                match held {
-                    true => self.stop_worker(Stop::Held),
-                    false => self.serve(),
-                }
-            }
-            return;
-        }
-        if method == lsp_types::notification::Cancel::METHOD && held {
-            return self.cancel(notification.params);
-        }
-        if self.session < Session::Serving {
-            // Before `initialized` the worker takes nothing. What is said of
-            // the documents is kept, the rest has no meaning yet. `exit`
-            // ends the input, and with it the worker.
-            return;
-        }
-        if is_edit {
-            self.edits += 1;
-        }
-        if held {
-            // The worker cannot be told: the next one is, of all of it
-            return self.stop_worker(Stop::Held);
-        }
-        if is_edit && self.session == Session::Serving {
-            if self.worker.is_none() {
-                // One more attempt on the new text, still without the analysis
-                self.start_worker(None);
-                return;
-            }
-            // A worker that is starting is reading the project and is left
-            // to do so
-            if self.work != Work::Starting {
-                self.hurry();
-            }
-        }
-        let is_cancel = method == lsp_types::notification::Cancel::METHOD;
-        match seen {
-            Some(document) if method == lsp_types::notification::DidOpenTextDocument::METHOD => {
-                self.send_worker(ToWorker::Open(document))
-            }
-            Some(document) => self.send_worker(ToWorker::Change(document)),
-            None => self.send_worker(Message::Notification(notification)),
-        }
-        // After the edit: the analysis is for the new text, not for the one
-        // it was switched off over
-        if is_edit && self.session == Session::Serving && self.analysis == Analysis::Off {
-            self.analysis = Analysis::On;
-            self.tell(SetAnalysis::METHOD, SetAnalysisParams { enabled: true });
-        }
-        if self.worker.is_some() && !is_cancel {
-            self.sync();
-        }
+        self.handle(event, &Subject::Notification { notification, seen });
     }
 
     /// With the flow held: the request the client cancels is answered as
@@ -973,11 +946,7 @@ impl Supervisor {
     fn on_worker(&mut self, message: Option<FromWorker>) {
         let Some(message) = message else {
             // After `shutdown` the worker ends as it should
-            let why = match self.session.is_shut_down() {
-                true => Stop::Shutdown,
-                false => Stop::Ended,
-            };
-            return self.stop_worker(why);
+            return self.handle(Event::WorkerEnded, &Subject::None);
         };
         self.last_contact = self.clock.now();
         match message {
@@ -996,8 +965,7 @@ impl Supervisor {
                     // answer to `initialize` does not show that: a worker
                     // that ends over the documents every time is not
                     // started without end
-                    self.work = Work::Answering;
-                    self.failed_starts = 0;
+                    self.handle(Event::WorkerAnswered, &Subject::None);
                 }
                 if request.is_some() {
                     self.answers += u64::from(!is_initialize);
@@ -1037,7 +1005,7 @@ impl Supervisor {
             }
             FromWorker::Problem(problem) => {
                 eprintln!("fpp_lsp_server: the worker wrote no message: {problem}");
-                self.stop_worker(Stop::Output);
+                self.handle(Event::WorkerProblem, &Subject::None);
             }
         }
     }
@@ -1051,7 +1019,7 @@ impl Supervisor {
         match used {
             Some(Some(used)) if used > self.limits.memory => {
                 self.over_memory = used;
-                self.stop_worker(Stop::Memory);
+                self.handle(Event::OverMemory, &Subject::None);
                 false
             }
             Some(used) => {
@@ -1069,7 +1037,7 @@ impl Supervisor {
         // On the wall clock: the worker has not answered `shutdown`
         if self.shutdown_by.is_some_and(|by| Instant::now() >= by) {
             self.shutdown_by = None;
-            return self.stop_worker(Stop::Shutdown);
+            return self.handle(Event::ShutdownLate, &Subject::None);
         }
         let now = self.clock.now();
         let hurried = self
@@ -1083,17 +1051,13 @@ impl Supervisor {
             .next()
             .is_some_and(|open| open.deadline <= now);
         if hurried || late {
-            let why = match (self.session.is_shut_down(), hurried) {
-                (true, _) => Stop::Shutdown,
-                (false, true) => Stop::Edit,
-                (false, false) => Stop::Time,
-            };
-            return self.stop_worker(why);
+            let event = Event::Overdue { outdated: hurried };
+            return self.handle(event, &Subject::None);
         }
         let idle = now.saturating_sub(self.last_contact) >= IDLE_CHECK;
-        if self.session >= Session::Serving && self.open.is_empty() && idle {
+        if self.open.is_empty() && idle {
             self.last_contact = now;
-            self.sync();
+            self.handle(Event::Idle, &Subject::None);
         }
     }
 }

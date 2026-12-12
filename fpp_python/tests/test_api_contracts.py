@@ -168,6 +168,39 @@ def test_lookup_kind_selects_the_name_group():
     assert port.definition.resolved_type is None
 
 
+def test_lookup_compares_every_enclosing_name():
+    # The index holds the last part of the name: the enclosing names are
+    # compared at the lookup, all of them and no more
+    m = analyzed("module A { module B { constant c = 1 } }\nmodule B { constant c = 2 }\nconstant c = 3\n")
+    assert [m.analysis.get_qualified_name(s) for s in m.lookup_all("A.B.c")] == ["A.B.c"]
+    assert [m.analysis.get_qualified_name(s) for s in m.lookup_all("B.c")] == ["B.c"]
+    assert [m.analysis.get_qualified_name(s) for s in m.lookup_all("c")] == ["c"]
+    assert len({s.node_id for name in ("A.B.c", "B.c", "c") for s in m.lookup_all(name)}) == 3
+    for missing in ("A.c", "X.A.B.c", "A.B", "A.B.c.d", ".c", "c.", "", "A..B.c"):
+        if missing == "A.B":
+            assert len(m.lookup_all(missing)) == 1
+        else:
+            assert m.lookup_all(missing) == [], missing
+
+
+def test_nested_modules_are_analyzed_in_time_that_grows_with_the_depth():
+    # The index of the qualified names of 20,000 modules nested in one
+    # another held 200,000,000 identifiers: 9 s for 10,000 modules
+    import time
+
+    def taken(n):
+        src = "".join(f"module M{k} {{" for k in range(n)) + " constant c = 1 " + "}" * n
+        start = time.monotonic()
+        m = analyzed(src)
+        elapsed = time.monotonic() - start
+        name = ".".join(f"M{k}" for k in range(n)) + ".c"
+        assert len(m.lookup_all(name)) == 1
+        return elapsed
+
+    small, large = taken(5_000), taken(20_000)
+    assert large <= 10 * max(small, 0.05), (small, large)
+
+
 def test_lookup_kind_filters_lookup_all_too():
     m = analyzed(COLLISION_SRC)
     assert len(m.lookup_all("Fw.Time", kind=f.Symbol.Port)) == 1

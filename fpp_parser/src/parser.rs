@@ -233,14 +233,14 @@ macro_rules! alt {
         let start = $parser.pos;
         let syntax = $parser.syntax_mark();
         let scope = $parser.enter();
-        let result = $first;
+        let result = $crate::parser::alternative(|| $first);
         let mut alternatives = $parser.leave_alternative(scope, result);
         $(
             if let Some(failure) = alternatives.failure() {
                 $parser.pos = start;
                 $parser.syntax_reset(syntax);
                 let scope = $parser.enter();
-                let alternative = $rest;
+                let alternative = $crate::parser::alternative(|| $rest);
                 alternatives = $parser.or_else(failure, scope, alternative);
             }
         )*
@@ -248,6 +248,15 @@ macro_rules! alt {
     }};
 }
 use alt;
+
+/// Run one alternative of [`alt!`] in a frame of its own. Inlined, each
+/// alternative keeps its result in the frame of the production that tries
+/// them, which is one level of the recursion over nested input: the frame of
+/// a module member was 12 KB.
+#[inline(never)]
+pub(crate) fn alternative<T>(production: impl FnOnce() -> T) -> T {
+    production()
+}
 
 impl<'a> Parser<'a> {
     /// Parse the members of a component

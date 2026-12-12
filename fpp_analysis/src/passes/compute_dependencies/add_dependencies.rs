@@ -257,9 +257,13 @@ fn find_location(
     is_absolute: bool,
 ) -> Option<std::sync::Arc<SpecLoc>> {
     // The enclosing scope names, innermost first
-    let scope_name_list: &[String] = if is_absolute { &[] } else { &a.scope_name_list };
-    (0..=scope_name_list.len()).find_map(|i| {
-        let mut name: Vec<String> = scope_name_list[i..].iter().rev().cloned().collect();
+    let scopes = if is_absolute {
+        0
+    } else {
+        a.scope_name_list.len()
+    };
+    (0..=scopes).find_map(|i| {
+        let mut name: Vec<String> = a.scope_name_list.range(i..scopes).rev().cloned().collect();
         name.extend(use_.to_ident_list());
         a.location_specifier_map
             .get(&(kind.clone(), QualifiedName::from(name)))

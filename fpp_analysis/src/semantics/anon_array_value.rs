@@ -129,7 +129,7 @@ impl AnonArrayValue {
     /// The address of the elements, which identifies them among the values
     /// that are alive. `None` for an array that has none, is one repeated
     /// element or was promoted from a scalar.
-    pub(super) fn storage(&self) -> Option<usize> {
+    pub fn storage(&self) -> Option<usize> {
         match &self.elements {
             _ if self.scalar.is_some() => None,
             Elements::List(elements) if elements.is_empty() => None,

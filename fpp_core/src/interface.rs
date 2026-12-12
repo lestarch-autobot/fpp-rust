@@ -46,6 +46,10 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
         self.ctx.borrow_mut().reference_ids_renew(ids)
     }
 
+    fn reference_ids_restart(&self, ranges: &[Range<usize>]) -> Vec<Range<usize>> {
+        self.ctx.borrow_mut().reference_ids_restart(ranges)
+    }
+
     fn node_span(&self, node: &Node) -> Span {
         self.ctx.borrow().node_get_span(node)
     }
@@ -226,6 +230,10 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
         panic!("cannot renumber nodes under a read-only compiler context")
     }
 
+    fn reference_ids_restart(&self, _ranges: &[Range<usize>]) -> Vec<Range<usize>> {
+        panic!("cannot renumber nodes under a read-only compiler context")
+    }
+
     fn node_span(&self, node: &Node) -> Span {
         self.ctx.borrow().node_get_span(node)
     }
@@ -365,6 +373,7 @@ pub(crate) trait CompilerInterface {
     fn node_set_span(&self, node: &Node, span: &Span);
     fn reference_id_count(&self) -> usize;
     fn reference_ids_renew(&self, ids: Range<usize>);
+    fn reference_ids_restart(&self, ranges: &[Range<usize>]) -> Vec<Range<usize>>;
     fn node_span(&self, node: &Node) -> Span;
     fn node_spans(&self) -> Vec<(usize, Span)>;
     fn node_pre_annotation(&self, node: &Node) -> Vec<String>;
@@ -499,6 +508,14 @@ pub fn reference_id_count() -> usize {
 /// number the nodes as the reference does.
 pub fn reference_ids_renew(ids: Range<usize>) {
     with(|w| w.reference_ids_renew(ids))
+}
+
+/// Number the nodes again from zero: those that hold the identifiers of the
+/// first range, then those of the second, and so on. Returns the new range
+/// of each. For a driver that keeps parsed files across analyses and must
+/// number them as one run of the tools would have.
+pub fn reference_ids_restart(ranges: &[Range<usize>]) -> Vec<Range<usize>> {
+    with(|w| w.reference_ids_restart(ranges))
 }
 
 #[cfg(test)]
