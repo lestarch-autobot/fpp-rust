@@ -64,6 +64,7 @@ impl CheckTopologyDefs {
         if let Err(err) = resolve_topology::resolve(a, &mut top) {
             err.emit();
         }
+        a.spend(top.members() + 1);
         a.topology_map.insert(symbol, top);
         a.stop_after_error()?;
         ControlFlow::Continue(())

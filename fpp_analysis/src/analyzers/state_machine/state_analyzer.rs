@@ -14,8 +14,8 @@ pub fn def_state<V: StateMachineAnalysisVisitor + ?Sized>(
     sma: &mut StateMachineAnalysis,
     node: &DefState,
 ) -> SmResult {
-    sma.scope_name_list.insert(0, node.name.data.clone());
+    sma.scope_name_list.push_front(node.name.data.clone());
     v.visit_state_members(sma, &node.members)?;
-    sma.scope_name_list.remove(0);
+    sma.scope_name_list.pop_front();
     ControlFlow::Continue(())
 }

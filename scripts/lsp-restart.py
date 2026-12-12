@@ -16,6 +16,13 @@ changes by it, on every platform:
   0; elsewhere they do not have it;
 - a client that set the variable keeps its value, and the server still
   starts (the variable is the guard: no second restart);
+- on macOS a server that runs without the value 0 says so in one line on
+  standard error: when the client set another value, and when the server
+  could not start itself again. The second is checked end to end with a
+  server whose program is removed between its start and its first
+  instruction (it is started suspended): it stays the process it was,
+  says the line, answers `initialize` (with an error: it cannot start a
+  worker either) and ends with the status of `exit` without `shutdown`;
 - the compiler tools never get it: the name is in no other source, and a
   running `fpp-check` does not have it.
 
@@ -24,6 +31,7 @@ does (`robustness-soak.py`, the resident memory of the supervisor).
 """
 
 import argparse
+import ctypes
 import json
 import os
 import pathlib
@@ -88,13 +96,22 @@ def answer(process, request):
             return message
 
 
+WITHOUT = "fpp_lsp_server: running without MallocLargeCache=0: "
+
+
+def said_without(stderr):
+    """The lines of `stderr` (a file) that say the server runs without the switch"""
+    stderr.seek(0)
+    return [line for line in stderr.read().decode(errors="replace").splitlines() if line.startswith(WITHOUT)]
+
+
 def session(command, expected, cwd=None, env=None, end="shutdown"):
     """One session with the server started as `command`; `expected` is the
     value of the variable in the supervisor and in its worker"""
-    with tempfile.TemporaryDirectory() as workspace:
+    with tempfile.TemporaryDirectory() as workspace, tempfile.TemporaryFile() as stderr:
         uri = pathlib.Path(workspace).resolve().as_uri()
         process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL)
+                                   stderr=stderr)
         try:
             response = answer(process, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                         "params": {"processId": os.getpid(), "rootUri": uri, "capabilities": {}}})
@@ -148,10 +165,106 @@ def session(command, expected, cwd=None, env=None, end="shutdown"):
                 status = -end
             if process.wait(WAIT) != status:
                 raise Failure(f"status {process.returncode}, expected {status}")
+            # One line when the switch is not in effect (macOS, another
+            # value than 0), none otherwise
+            lines = said_without(stderr)
+            if len(lines) != (1 if MACOS and expected != "0" else 0):
+                raise Failure(f"with {NAME}={expected} the server said {lines}")
         finally:
             if process.poll() is None:
                 process.kill()
                 process.wait()
+
+
+class Suspended:
+    """A program started suspended (macOS): it has not run an instruction
+    until `go`. `stdin` and `stdout` are pipes, `stderr` a file."""
+
+    def __init__(self, program, stderr):
+        libc = ctypes.CDLL(None, use_errno=True)
+        to_child, self.stdin = os.pipe()
+        from_child, child_out = os.pipe()
+        self.stdout = os.fdopen(from_child, "rb")
+        self.stdin = os.fdopen(self.stdin, "wb")
+        # On macOS both are pointers that the library allocates
+        attributes, actions = ctypes.c_void_p(), ctypes.c_void_p()
+        start_suspended, close_others = 0x0080, 0x4000
+        steps = [
+            libc.posix_spawnattr_init(ctypes.byref(attributes)),
+            libc.posix_spawnattr_setflags(ctypes.byref(attributes), ctypes.c_short(start_suspended | close_others)),
+            libc.posix_spawn_file_actions_init(ctypes.byref(actions)),
+            libc.posix_spawn_file_actions_adddup2(ctypes.byref(actions), to_child, 0),
+            libc.posix_spawn_file_actions_adddup2(ctypes.byref(actions), child_out, 1),
+            libc.posix_spawn_file_actions_adddup2(ctypes.byref(actions), stderr.fileno(), 2),
+        ]
+        if any(steps):
+            raise Failure(f"cannot prepare the suspended start: {steps}")
+        arguments = (ctypes.c_char_p * 2)(os.fsencode(program), None)
+        variables = [os.fsencode(f"{name}={value}") for name, value in os.environ.items() if name != NAME]
+        environment = (ctypes.c_char_p * (len(variables) + 1))(*variables, None)
+        pid = ctypes.c_int()
+        status = libc.posix_spawn(ctypes.byref(pid), os.fsencode(program), ctypes.byref(actions),
+                                  ctypes.byref(attributes), arguments, environment)
+        os.close(to_child)
+        os.close(child_out)
+        if status != 0:
+            raise Failure(f"posix_spawn: {os.strerror(status)}")
+        self.pid = pid.value
+
+    def go(self):
+        os.kill(self.pid, signal.SIGCONT)
+
+    def wait(self, seconds):
+        """The exit status, negative for a signal; the process is killed if it is late"""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            pid, status = os.waitpid(self.pid, os.WNOHANG)
+            if pid:
+                return os.waitstatus_to_exitcode(status)
+            time.sleep(0.05)
+        os.kill(self.pid, signal.SIGKILL)
+        os.waitpid(self.pid, 0)
+        raise Failure("the server did not end")
+
+
+def unlinked(server):
+    """The server cannot start itself again: its program is gone when it
+    looks (macOS). It runs on as the process it is, and says so."""
+    with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryFile() as stderr:
+        copy = pathlib.Path(directory) / "fpp_lsp_server"
+        shutil.copy2(server, copy)
+        process = Suspended(copy, stderr)
+        ended = False
+        try:
+            copy.unlink()
+            process.go()
+            uri = pathlib.Path(directory).resolve().as_uri()
+            response = answer(process, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                        "params": {"processId": os.getpid(), "rootUri": uri, "capabilities": {}}})
+            # Without its program it starts no worker either: an error
+            # answer, from the process that was started
+            if "error" not in response and "result" not in response:
+                raise Failure(f"no answer to initialize: {response}")
+            print(f"    initialize is answered with {'an error' if 'error' in response else 'a result'}", flush=True)
+            if environment(process.pid) is not None:
+                raise Failure(f"the server has {NAME}={environment(process.pid)}")
+            process.stdin.write(frame({"jsonrpc": "2.0", "method": "exit"}))
+            process.stdin.flush()
+            status = process.wait(WAIT)
+            ended = True
+            if status != 1:
+                raise Failure(f"status {status}, expected 1")
+            lines = said_without(stderr)
+            if len(lines) != 1 or "could not start itself again" not in lines[0]:
+                stderr.seek(0)
+                raise Failure(f"the server said {lines}: {stderr.read()[-2000:]!r}")
+        finally:
+            if not ended:
+                try:
+                    os.kill(process.pid, signal.SIGKILL)
+                    os.waitpid(process.pid, 0)
+                except OSError:
+                    pass
 
 
 NODE = """
@@ -201,6 +314,12 @@ def main():
     for value in ("0", "1"):
         left = dict(os.environ, **{NAME: value})
         check(f"{NAME}={value} set by the client", lambda value=value, left=left: session([str(server)], value, env=left))
+
+    if MACOS:
+        check("the program is removed before the server looks for it", lambda: unlinked(server))
+    else:
+        print("  the program is removed before the server looks for it: skipped, "
+              "the server starts itself again on macOS only", flush=True)
 
     node = shutil.which("node")
     if node:

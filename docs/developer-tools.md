@@ -42,6 +42,29 @@ file at its root (`fpp_lsp_server --generate-config` writes one): either
 `locs: <locs file>`, the locs file of an F Prime build or the output of
 `fpp-locate-defs`, or `scanWorkspace: true`.
 
+### macOS: the server starts itself once more
+
+On macOS the server starts itself again at its start with
+`MallocLargeCache=0` in its environment (same process identifier, streams,
+arguments and exit status), because the allocator of macOS otherwise keeps
+freed blocks of megabytes resident. What a user can see of it:
+
+- `ps` shows the variable in the environment of the server and its worker,
+  and the full path of the program as its first argument.
+- If the server cannot start itself again (its program was removed or
+  replaced while it started), or the editor sets `MallocLargeCache` to
+  another value than 0, it runs on without the switch and says so in one
+  line on standard error, `fpp_lsp_server: running without
+  MallocLargeCache=0: ...`. Its resident memory then grows with the traffic
+  (measured: up to 1.7 GiB where it holds 224 MiB); its own count of what
+  it holds and the limit of the worker are unchanged.
+- Apple does not document the variable. On a macOS that ignores it the
+  server says nothing, since it cannot ask the allocator: the soak of CI on
+  the macOS runner is what detects that
+  ([lsp-robustness.md](lsp-robustness.md)).
+- A program that is replaced during an upgrade while the server starts is
+  the one that is started again.
+
 ## Visualizers
 
 The diagram views of the VS Code extension ask the language server, which

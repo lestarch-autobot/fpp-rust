@@ -7,6 +7,7 @@ mod syntax_node;
 mod visitor;
 
 pub use fpp_parser::SyntaxKind;
+pub use fpp_parser::string_literal_value;
 pub use lexed_str::*;
 pub use output::*;
 pub use shortcuts::*;

@@ -3,7 +3,11 @@
 //! (seventh review of unit F, finding 7). Only under `--fault-injection`,
 //! and only if `FPP_LSP_FAULT_PLANT` names one.
 
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
+
+/// What [`Plant::Leak`] holds
+static KEPT: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
 
 /// What goes wrong when the worker answers a request of the client
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +50,11 @@ impl Plant {
         match self {
             Plant::Leak => {
                 let bytes = if second { 512 << 20 } else { 2048 };
-                std::mem::forget(vec![1u8; bytes]);
+                // Kept where the program can still reach it: an optimized
+                // build removes an allocation that is written and forgotten,
+                // and the planted leak then holds nothing
+                let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+                kept.push(std::hint::black_box(vec![1u8; bytes]));
             }
             Plant::Duplicate if second => return 2,
             Plant::Drop if second => return 0,

@@ -81,11 +81,24 @@ def test_timeout_must_be_a_duration(timeout):
 @pytest.mark.skipif(not hasattr(signal, "pthread_kill"), reason="no signals")
 def test_a_call_can_be_interrupted():
     main = threading.main_thread().ident
-    timer = threading.Timer(0.05, lambda: signal.pthread_kill(main, signal.SIGINT))
+    sent = []
+
+    def interrupt():
+        sent.append(time.monotonic())
+        signal.pthread_kill(main, signal.SIGINT)
+
+    timer = threading.Timer(0.05, interrupt)
+    start = time.monotonic()
     timer.start()
     try:
         with pytest.raises(KeyboardInterrupt):
             fpp.analyze(source=SLOW)
+            # What a failure needs to be understood: it was seen twice in
+            # the whole suite and never alone
+            pytest.fail(
+                "the call returned after %.2f s; signal sent at %s; handler %r"
+                % (time.monotonic() - start, [round(at - start, 2) for at in sent], signal.getsignal(signal.SIGINT))
+            )
     finally:
         timer.cancel()
 
@@ -395,6 +408,18 @@ def test_a_method_on_deeply_nested_structs_has_the_stack_it_needs():
     assert done.returncode == 0, done.stderr
 
 
+@pytest.mark.parametrize("shape", ["struct-value", "array-value"])
+def test_a_value_nested_deeper_than_the_bound_is_refused(shape):
+    """On a thread with a stack of 64 KiB, as the walk"""
+    child = subprocess.run(
+        [sys.executable, DEEP_WALK, shape, "200000", str(64 << 10)],
+        capture_output=True, text=True, timeout=120,
+    )
+    assert child.returncode == 0, child.stderr
+    assert "RecursionError: the input is nested or chained deeper than 100000 levels" in child.stderr
+    assert "diagnostics" not in child.stdout
+
+
 DEEP_WALK = os.path.join(os.path.dirname(__file__), "deep_walk.py")
 DEEP_SHAPES = ["struct-value", "array-value", "alias-chain", "struct-chain", "array-chain", "every-kind"]
 
@@ -418,10 +443,16 @@ def deep_walk(shape, levels):
     return lines[-3].split()[1:]
 
 
-@pytest.mark.parametrize("levels", [3_000, 200_000])
-@pytest.mark.parametrize("shape", DEEP_SHAPES)
+#: Values nest as deep as the bound of the bindings allows
+#: (docs/depth-bound.md); chains of definitions are not nesting
+DEEP_LEVELS = [(shape, 3_000) for shape in DEEP_SHAPES] + [
+    (shape, 99_000 if shape.endswith("-value") else 200_000) for shape in DEEP_SHAPES
+]
+
+
+@pytest.mark.parametrize("shape,levels", DEEP_LEVELS, ids=[f"{s}-{n}" for s, n in DEEP_LEVELS])
 def test_every_method_of_every_class_on_a_deep_model(shape, levels):
-    if (shape, levels) == ("array-value", 200_000):
+    if (shape, levels) == ("array-value", 99_000):
         # The analysis converts a nested array value in quadratic time
         # (fpp-check takes 160 s for 40,000 levels; the reference takes 62 s
         # for 2,500: STATUS.md, unit F), so this does not end

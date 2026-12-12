@@ -173,9 +173,20 @@ def test_analyze_resolves_what_parse_leaves_unresolved():
 
 
 def test_a_long_sum_is_analyzed():
-    m = f.analyze(source="constant a = " + "1 + " * 100_000 + "1\n")
+    m = f.analyze(source="constant a = " + "1 + " * 99_000 + "1\n")
     assert not m.has_errors
-    assert f.parse(source="constant a = " + "1 + " * 100_000 + "1\n").units
+    assert f.parse(source="constant a = " + "1 + " * 99_000 + "1\n").units
+
+
+@pytest.mark.parametrize("link", ["1 + ", "1 - ", "1 * "])
+def test_a_sum_longer_than_the_depth_bound_is_refused(link):
+    """The tree of a chain of operators is as deep as the chain is long
+    (docs/depth-bound.md)"""
+    source = "constant a = " + link * 100_001 + "1\n"
+    with pytest.raises(RecursionError):
+        f.parse(source=source)
+    with pytest.raises(RecursionError):
+        f.analyze(source=source)
 
 
 @pytest.mark.parametrize(

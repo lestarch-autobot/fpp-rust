@@ -6,8 +6,15 @@ use std::process::exit;
 /// The tool recurses over its input, so it runs on a large stack.
 fn main() {
     fpp_core::stack::exit_when_out_of_memory();
-    if let Err(panic) = fpp_core::stack::with_large_stack(run) {
-        std::panic::resume_unwind(panic);
+    let bounded = || fpp_core::stack::with_depth_bound(run);
+    match fpp_core::stack::with_large_stack(bounded) {
+        Ok(Ok(())) => (),
+        // Refused before the recursion that would be too deep
+        Ok(Err(too_deep)) => {
+            eprintln!("fpp-query: {too_deep}");
+            std::process::exit(1);
+        }
+        Err(panic) => std::panic::resume_unwind(panic),
     }
 }
 

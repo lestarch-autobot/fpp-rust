@@ -95,25 +95,53 @@ impl Walker {
     }
 }
 
-/// Build the fully-qualified-name -> [`Symbol`]s index for `Model.lookup`, inside
-/// the `run` scope. Only symbols whose def node was recorded during the walk are
-/// included (synthetic/unwalked nodes are skipped). `get_qualified_name` is
-/// context-free, but building the index once here keeps lookups O(1).
+/// Build the name -> [`Symbol`]s index for `Model.lookup`, inside the `run`
+/// scope. Only symbols whose def node was recorded during the walk are
+/// included (synthetic/unwalked nodes are skipped). The key is the last part
+/// of the qualified name: the qualified names of n definitions nested in
+/// one another are n^2 / 2 identifiers together (7 GiB for 100,000 modules),
+/// so [`named`] compares the enclosing names when a name is looked up.
 pub fn build_indexes(a: &Analysis, ids: &FxHashMap<Node, u32>) -> FxHashMap<String, Vec<Symbol>> {
-    let mut by_qualified_name: FxHashMap<String, Vec<Symbol>> = FxHashMap::default();
+    let mut by_name: FxHashMap<String, Vec<Symbol>> = FxHashMap::default();
     for (def_node, sym) in &a.symbol_map {
         if ids.contains_key(def_node) {
-            by_qualified_name
-                .entry(a.get_qualified_name(sym))
+            by_name
+                .entry(sym.name().data.clone())
                 .or_default()
                 .push(sym.clone());
         }
     }
-    for syms in by_qualified_name.values_mut() {
+    for syms in by_name.values_mut() {
         syms.sort_by_key(|s| ids[&s.node()]);
         syms.dedup_by_key(|s| ids[&s.node()]);
     }
-    by_qualified_name
+    by_name
+}
+
+/// The symbols of the index whose qualified name is `qualified_name`, in
+/// source order
+pub fn named(
+    a: &Analysis,
+    by_name: &FxHashMap<String, Vec<Symbol>>,
+    qualified_name: &str,
+) -> Vec<Symbol> {
+    let (enclosing, name) = match qualified_name.rsplit_once('.') {
+        Some((enclosing, name)) => (Some(enclosing), name),
+        None => (None, qualified_name),
+    };
+    let is_named = |symbol: &&Symbol| {
+        let mut parts = enclosing.into_iter().flat_map(|names| names.rsplit('.'));
+        let mut current = *symbol;
+        loop {
+            match (a.parent_symbol_map.get(current), parts.next()) {
+                (None, None) => return true,
+                (Some(parent), Some(part)) if parent.name().data == part => current = parent,
+                _ => return false,
+            }
+        }
+    };
+    let symbols = by_name.get(name).into_iter().flatten();
+    symbols.filter(is_named).cloned().collect()
 }
 
 /// Resolve a `fpp_core::Span` to an owned [`Loc`]. Must be called inside a

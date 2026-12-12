@@ -137,8 +137,18 @@ class Looks:
             return self.peak.pop(group)
 
 
-def run_one(command, cwd, env, minutes, max_mb, looks):
-    """`(verdict, seconds, peak MiB, output)` of one command in a group of its own"""
+ONE_PASSED = "test result: ok. 1 passed"
+
+
+def run_one(command, cwd, env, minutes, max_mb, looks, needs=None):
+    """`(verdict, seconds, peak MiB, output)` of one command in a group of its own.
+
+    The verdict is `ok` only if the status is 0, the output has `needs` (a
+    program that is asked for a test it does not have runs none and ends
+    with 0), and the memory is within the limit. The memory is the greater
+    of what was looked at every quarter of a second, summed over the group,
+    and the largest resident size the system recorded for one process of
+    it, which has the peaks between two looks."""
     start = time.monotonic()
     with tempfile.TemporaryFile() as output:
         child = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
@@ -157,21 +167,23 @@ def run_one(command, cwd, env, minutes, max_mb, looks):
         # Kilobytes on Linux, bytes on macOS
         largest = usage.ru_maxrss >> (20 if sys.platform == "darwin" else 10)
         peak = max(looked, largest)
-        if status == 0:
-            verdict = "ok"
-        elif looked > max_mb:
+        output.seek(0)
+        text = output.read().decode(errors="replace")
+        if peak > max_mb:
             verdict = "MEMORY"
         elif timed:
             verdict = "TIME"
-        else:
+        elif status != 0:
             verdict = "FAILED"
-        output.seek(0)
-        text = output.read().decode(errors="replace")
+        elif needs is not None and needs not in text:
+            verdict = "NOT RUN"
+        else:
+            verdict = "ok"
     return verdict, time.monotonic() - start, peak, text
 
 
 def run_all(units, jobs, minutes, max_mb, log):
-    """Runs `(label, command, directory, environment)`; the labels that did not pass"""
+    """Runs `(label, command, directory, environment, needed output)`; the labels that did not pass"""
     looks, failed, todo = Looks(), [], list(reversed(units))
     lock = threading.Lock()
 
@@ -180,12 +192,16 @@ def run_all(units, jobs, minutes, max_mb, log):
             with lock:
                 if not todo:
                     return
-                label, command, cwd, env = todo.pop()
+                label, command, cwd, env, needs = todo.pop()
             say(f"start {label}", log)
-            verdict, seconds, peak, text = run_one(command, cwd, env, minutes, max_mb, looks)
+            verdict, seconds, peak, text = run_one(command, cwd, env, minutes, max_mb, looks, needs)
             say(f"end   {label}: {verdict}, {seconds:.1f} s, {peak} MiB", log)
             if verdict != "ok":
-                why = {"TIME": f"it ran for more than {minutes} minutes", "MEMORY": f"its processes held more than {max_mb} MiB"}
+                why = {
+                    "TIME": f"it ran for more than {minutes} minutes",
+                    "MEMORY": f"its processes held more than {max_mb} MiB",
+                    "NOT RUN": f"its output does not have `{needs}`: the test was not run",
+                }
                 say(f"---- {label}: {why.get(verdict, 'it failed')} ----\n{text[-20000:]}\n----", log)
                 with lock:
                     failed.append(label)
@@ -202,23 +218,35 @@ def self_test():
     """A test that hangs, one that fills memory and one that fails are each reported as such."""
     python = sys.executable
     fill = "import time\nheld = []\nwhile True:\n    held.append(bytearray(8 << 20)); time.sleep(0.02)"
+    spike = "held = b'x' * (400 << 20)"
     cases = [
-        ("passes", [python, "-c", "pass"], "ok"),
+        ("passes", [python, "-c", f"print('{ONE_PASSED}; 0 failed')"], "ok"),
+        # A program that has no test of the name runs none and ends with 0
+        ("runs no test", [python, "-c", "print('test result: ok. 0 passed; 0 failed')"], "NOT RUN"),
         ("fails", [python, "-c", "import sys; sys.exit(3)"], "FAILED"),
         ("hangs", [python, "-c", "import time; time.sleep(600)"], "TIME"),
         ("fills", [python, "-c", fill], "MEMORY"),
+        # Between two looks: only the system has seen it
+        ("fills for a moment", [python, "-c", spike], "MEMORY"),
         # The memory is that of all the processes of the test
         ("child fills", [python, "-c", f"import subprocess, sys; subprocess.run([sys.executable, '-c', {fill!r}])"], "MEMORY"),
     ]
     looks, wrong = Looks(), []
     for name, command, expected in cases:
-        verdict, seconds, peak, _ = run_one(command, None, None, 0.05, 200, looks)
+        verdict, seconds, peak, _ = run_one(command, None, None, 0.05, 200, looks, ONE_PASSED)
         print(f"  {name}: {verdict}, {seconds:.1f} s, {peak} MiB")
         if verdict != expected or (expected == "MEMORY" and peak > 1024) or seconds > 30:
             wrong.append(name)
+    # The test binaries of Rust themselves: a name that is no test
+    for name, executable, package in programs([])[:1]:
+        command = [executable, "--exact", "there_is_no_test_of_this_name"]
+        verdict, _, _, _ = run_one(command, package, environment(package), 1, 3072, looks, ONE_PASSED)
+        print(f"  a name that is no test of {name}: {verdict}")
+        if verdict != "NOT RUN":
+            wrong.append(name)
     if wrong:
         sys.exit(f"error: test-each.py does not report these as it should: {wrong}")
-    print("test-each.py reports a test that passes, fails, hangs or fills memory as such")
+    print("test-each.py reports a test that passes, fails, hangs, fills memory or is not run as such")
 
 
 def main():
@@ -238,10 +266,10 @@ def main():
         env = environment(package)
         for test in tests_of(executable, package, env):
             if args.only in f"{name} {test}":
-                units.append((f"{name} {test}", [executable, "--exact", test], package, env))
+                units.append((f"{name} {test}", [executable, "--exact", test], package, env, ONE_PASSED))
     doc = "documentation tests"
     if args.only in doc:
-        units.append((doc, ["cargo", "test", "--workspace", "--doc", *args.options], os.getcwd(), None))
+        units.append((doc, ["cargo", "test", "--workspace", "--doc", *args.options], os.getcwd(), None, None))
     start = time.monotonic()
     failed = run_all(units, args.jobs, args.minutes, args.max_mb, log)
     say(f"{len(units) - len(failed)} of {len(units)} tests passed in {time.monotonic() - start:.0f} s", log)

@@ -76,6 +76,8 @@ impl<'a> Parser<'a> {
                 p.syntax_wrap(EXPR_BINARY, mark, start);
                 let node_id = p.plain_node(operator);
                 binops.push(node_id);
+                // The tree is as deep as the chain is long
+                fpp_core::stack::chain(binops.len());
                 left = Expr {
                     node_id,
                     kind: ExprKind::Binop {
@@ -242,6 +244,8 @@ impl<'a> Parser<'a> {
                         return Ok(e);
                     }
                 };
+                // The tree is as deep as the chain is long
+                fpp_core::stack::chain(postfixes.len() + 1);
                 let node_id = p.plain_node(start);
                 postfixes.push(node_id);
                 e = Expr { node_id, kind };

@@ -17,9 +17,9 @@ where
     fn visit(&self, visitor: &V, a: &mut Analysis, node: Node<'ast>) -> ControlFlow<V::Break> {
         match node {
             Node::DefEnum(def) => {
-                a.scope_name_list.insert(0, def.name.data.clone());
+                a.scope_name_list.push_front(def.name.data.clone());
                 let result = def.constants.visit(a, visitor);
-                a.scope_name_list.remove(0);
+                a.scope_name_list.pop_front();
                 result
             }
             _ => self.super_.visit(visitor, a, node),

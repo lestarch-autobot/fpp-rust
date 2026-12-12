@@ -1,0 +1,452 @@
+//! Completion items for symbols, template parameters and qualified names
+
+use super::*;
+use crate::global_state::GlobalState;
+use fpp_analysis::semantics::{NameGroup, Scope, Symbol, SymbolInterface, Type};
+use fpp_ast::{AstNode, Node, TemplateParam};
+use fpp_core::BytePos;
+use fpp_lsp_parser::{SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, TextSize};
+use lsp_types::{
+    CompletionItem, CompletionItemKind, CompletionItemLabelDetails, Documentation, MarkupContent,
+    MarkupKind, Uri,
+};
+use std::ops::Deref;
+
+pub fn symbol_to_completion_item(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
+    let symbol_kind = symbol_kind_name(symbol);
+    let description = {
+        // The symbol may come from a stale analysis snapshot whose backing node
+        // was garbage collected by an intervening `Task::Reprocess` (analysis is
+        // debounced, so a completion request can race ahead of a fresh
+        // snapshot). Degrade to no documentation rather than panicking on a
+        // freed node handle.
+        match state.context.node_try_get(&symbol.node()) {
+            Some(node) if !node.pre_annotation.is_empty() => Some(node.pre_annotation.join(" ")),
+            _ => None,
+        }
+    };
+
+    let kind = match symbol {
+        Symbol::AbsType(_) => CompletionItemKind::CLASS,
+        Symbol::AliasType(_) => CompletionItemKind::CLASS,
+        Symbol::ArrayType(_) => CompletionItemKind::CLASS,
+        Symbol::Component(_) => CompletionItemKind::CLASS,
+        Symbol::ComponentInstance(_) => CompletionItemKind::VARIABLE,
+        Symbol::Constant(_) => CompletionItemKind::CONSTANT,
+        Symbol::EnumType(_) => CompletionItemKind::ENUM,
+        Symbol::EnumConstant(_) => CompletionItemKind::ENUM_MEMBER,
+        Symbol::Interface(_) => CompletionItemKind::INTERFACE,
+        Symbol::Module(_) => CompletionItemKind::MODULE,
+        Symbol::Port(_) => CompletionItemKind::CLASS,
+        Symbol::StateMachine(_) => CompletionItemKind::CLASS,
+        Symbol::StructType(_) => CompletionItemKind::STRUCT,
+        Symbol::System(_) => CompletionItemKind::CLASS,
+        Symbol::Template(_) => CompletionItemKind::CLASS,
+        Symbol::Topology(_) => CompletionItemKind::CLASS,
+        Symbol::TemplateConstantArg { .. } => CompletionItemKind::CONSTANT,
+        Symbol::TemplateTypeArg { .. } => CompletionItemKind::CLASS,
+        Symbol::TemplateInterfaceArg { .. } => CompletionItemKind::VARIABLE,
+    };
+
+    let detail = match symbol {
+        Symbol::StructType(_)
+        | Symbol::AbsType(_)
+        | Symbol::AliasType(_)
+        | Symbol::ArrayType(_)
+        | Symbol::EnumType(_) => state
+            .analysis
+            .type_map
+            .get(&symbol.node())
+            .map(Type::underlying_type)
+            .map(|ty| format!(" = {ty}")),
+        Symbol::Port(port) => {
+            let arg_fmt: Vec<String> = port
+                .params
+                .iter()
+                .map(|prm| formal_param_to_string(state, prm))
+                .collect();
+
+            Some(format!("({})", arg_fmt.join(", ")))
+        }
+        Symbol::EnumConstant(_) | Symbol::Constant(_) | Symbol::TemplateConstantArg { .. } => state
+            .analysis
+            .value_map
+            .get(&symbol.node())
+            .map(|value| format!(" = {value}")),
+        Symbol::TemplateTypeArg { .. } => state
+            .analysis
+            .type_map
+            .get(&symbol.node())
+            .map(Type::underlying_type)
+            .map(|ty| format!(" = {ty}")),
+
+        // The hover of these symbols is their definition; there is no detail to add
+        Symbol::ComponentInstance(_) => None,
+        Symbol::Component(_) => None,
+        Symbol::Interface(_) => None,
+        Symbol::Module(_) => None,
+        Symbol::StateMachine(_) => None,
+        Symbol::System(_) => None,
+        Symbol::Template(_) => None,
+        Symbol::Topology(_) => None,
+        Symbol::TemplateInterfaceArg { .. } => None,
+    };
+
+    CompletionItem {
+        label: symbol.name().data.clone(),
+        kind: Some(kind),
+        label_details: Some(CompletionItemLabelDetails {
+            detail,
+            description: None,
+        }),
+        detail: Some(symbol_kind.to_string()),
+        documentation: description.map(|d| {
+            Documentation::MarkupContent(MarkupContent {
+                kind: MarkupKind::Markdown,
+                value: d,
+            })
+        }),
+        ..Default::default()
+    }
+}
+
+/// Build a completion item for a template parameter *declaration*.
+///
+/// A declared parameter is not a [`Symbol`]: a parameter names something only
+/// once an expansion binds an argument to it, and one template may be expanded
+/// many times. So the item is described from the declaration alone — its kind,
+/// and the type or port interface it declares.
+pub(super) fn template_param_to_completion_item(
+    state: &GlobalState,
+    param: &TemplateParam,
+) -> CompletionItem {
+    let (kind, kind_name, detail) = match param {
+        TemplateParam::Constant(p) => (
+            CompletionItemKind::CONSTANT,
+            CONSTANT_TEMPLATE_PARAM,
+            state
+                .analysis
+                .type_map
+                .get(&p.type_name.node_id)
+                .map(|ty| format!(": {ty}")),
+        ),
+        TemplateParam::Type(_) => (CompletionItemKind::CLASS, TYPE_TEMPLATE_PARAM, None),
+        TemplateParam::Interface(p) => (
+            CompletionItemKind::VARIABLE,
+            INSTANCE_TEMPLATE_PARAM,
+            Some(format!(": {}", p.interface)),
+        ),
+    };
+
+    let documentation = match state.context.node_try_get(&param.id()) {
+        Some(node) if !node.pre_annotation.is_empty() => {
+            Some(Documentation::MarkupContent(MarkupContent {
+                kind: MarkupKind::Markdown,
+                value: node.pre_annotation.join(" "),
+            }))
+        }
+        _ => None,
+    };
+
+    CompletionItem {
+        label: param.name().data.clone(),
+        kind: Some(kind),
+        label_details: Some(CompletionItemLabelDetails {
+            detail,
+            description: None,
+        }),
+        detail: Some(kind_name.to_string()),
+        documentation,
+        ..Default::default()
+    }
+}
+
+/// Whether a lossless-parse element sits inside a template parameter list.
+///
+/// A template parameter is in scope in the body of the template that declares
+/// it, and not in the parameter list itself: a parameter list is analyzed where
+/// the template is defined, with no parameter in scope.
+pub(crate) fn in_template_param_list(element: &SyntaxElement) -> bool {
+    element
+        .ancestors()
+        .any(|n| n.kind() == SyntaxKind::TEMPLATE_PARAM_LIST)
+}
+
+/// Completion items for the template parameters visible at `offset` in name
+/// group `ng`.
+///
+/// A template parameter is in scope lexically, in the body of the template that
+/// declares it, and nowhere else: it has no entry in any of the enclosing scopes
+/// because it binds a name only where the template is expanded.
+pub(super) fn completion_items_for_template_params(
+    state: &GlobalState,
+    document: &Uri,
+    offset: BytePos,
+    ng: NameGroup,
+) -> Vec<CompletionItem> {
+    let Some(nodes) = nodes_at_offset(state, document, offset) else {
+        return vec![];
+    };
+
+    nodes
+        .iter()
+        .filter_map(|node| match node {
+            Node::DefModuleTemplate(def) => Some(*def),
+            _ => None,
+        })
+        .flat_map(|def| def.params.iter())
+        .filter(|param| template_param_in_name_group(param, ng))
+        .map(|param| template_param_to_completion_item(state, param))
+        .collect()
+}
+
+/// The names visible at `cursor_pos` in name group `ng`, innermost scope first.
+///
+/// `in_template_param_list` reports whether the cursor is inside a template's
+/// parameter list, which the callers know from the lossless parse (see
+/// [`in_template_param_list`]) and the semantic AST cannot tell: a parameter
+/// list that fails to parse leaves no node behind. It suppresses the template
+/// parameters, which are in scope only in the template's body.
+pub fn completion_items_in_name_group(
+    state: &GlobalState,
+    cursor_pos: TextSize,
+    ng: NameGroup,
+    uri: &Uri,
+    in_template_param_list: bool,
+) -> Option<Vec<CompletionItem>> {
+    // If this is first token which means we need to list the first level of all valid
+    // symbols. Query the analysis to extract the current scope of the cursor.
+
+    let current_scope: Vec<String> = scope_at_offset(state, uri, cursor_pos.into())
+        .unwrap_or(vec![])
+        .into_iter()
+        .rev()
+        .map(|n| match n {
+            Node::DefComponent(n) => n.name.data.clone(),
+            Node::DefEnum(n) => n.name.data.clone(),
+            Node::DefModule(n) => n.name.data.clone(),
+            Node::DefStateMachine(n) => n.name.data.clone(),
+            _ => unreachable!(),
+        })
+        .collect();
+
+    // Merge all symbols going up from each scope
+    let items: Vec<Vec<CompletionItem>> = current_scope
+        .iter()
+        .fold(
+            (
+                vec![
+                    state
+                        .analysis
+                        .global_scope
+                        .get_group(ng)
+                        .iter()
+                        .map(|(_, s)| symbol_to_completion_item(state, s))
+                        .collect(),
+                ],
+                Some(&state.analysis.global_scope),
+            ),
+            |(mut out, scope), scope_name| {
+                if let Some(scope) = scope {
+                    let new_scope = scope
+                        .get(ng, scope_name)
+                        .and_then(|symbol| state.analysis.symbol_scope_map.get(&symbol));
+
+                    match new_scope {
+                        None => {}
+                        Some(s) => {
+                            out.push(
+                                s.get_group(ng)
+                                    .iter()
+                                    .map(|(_, s)| symbol_to_completion_item(state, s))
+                                    .collect(),
+                            );
+                        }
+                    }
+
+                    (out, new_scope)
+                } else {
+                    (out, None)
+                }
+            },
+        )
+        .0;
+
+    // The closest symbols should appear first
+    // Flip the completion items and flatten everything.
+    // A template parameter is nearer than any of those scopes: it is declared by
+    // the template whose body encloses the cursor, and shadows everything
+    // outside it.
+    let mut out = if in_template_param_list {
+        vec![]
+    } else {
+        completion_items_for_template_params(state, uri, cursor_pos.into(), ng)
+    };
+    out.extend(items.into_iter().rev().flatten());
+    Some(out)
+}
+
+/// Complete member selection on a value expression such as `a.b.c.`.
+///
+/// The `postfix_expr` node covers the whole `EXPR_POSTFIX` up to (and
+/// including) the trailing `.` at the cursor. The receiver — everything
+/// before that dot — can resolve two different ways:
+///
+/// 1. A qualifier symbol (module / enum) reachable through the use-def map.
+///    In that case we complete the symbols in its scope's [`NameGroup::Value`]
+///    group (nested constants, enum constants, ...).
+/// 2. A struct-typed value. In that case the expression has an entry in the
+///    type map and we complete its struct member names.
+pub fn completion_items_for_postfix_expr(
+    state: &GlobalState,
+    postfix_expr: &SyntaxNode,
+    cursor_pos: TextSize,
+    uri: &Uri,
+) -> Option<Vec<CompletionItem>> {
+    // Collect the identifier tokens making up the receiver expression
+    // (everything before the trailing dot at the cursor).
+    let tokens: Vec<SyntaxToken> = postfix_expr
+        .descendants_with_tokens()
+        .filter_map(|s| s.as_token().cloned())
+        .filter(|t| t.kind() == SyntaxKind::IDENT && t.text_range().end() <= cursor_pos)
+        .collect();
+
+    // The receiver must end in an identifier for us to resolve it.
+    let last_token_pos = tokens.last()?.text_range().start().into();
+
+    // Case 1: the receiver resolves to a symbol that owns a scope
+    // (e.g. `Svc.Fpy` -> a module, or an enum used as a qualifier).
+    if let Some(items) = symbol_at_position(state, uri, last_token_pos)
+        .and_then(|(_, symbol)| state.analysis.symbol_scope_map.get(&symbol))
+        .map(|scope| {
+            scope
+                .get_group(NameGroup::Value)
+                .iter()
+                .map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
+                .collect::<Vec<_>>()
+        })
+    {
+        return Some(items);
+    }
+
+    // Case 2: the receiver is a struct-typed value expression. Find the AST
+    // expression node covering the receiver and complete its struct members.
+    let nodes = nodes_at_offset(state, uri, last_token_pos)?;
+    let receiver_ty = nodes
+        .iter()
+        .find_map(|node| state.analysis.type_map.get(&node.id()))?;
+
+    let underlying = Type::underlying_type(receiver_ty);
+    let members = match underlying.deref() {
+        Type::Struct(struct_ty) => &struct_ty.anon_struct.members,
+        Type::AnonStruct(anon_struct) => &anon_struct.members,
+        _ => return None,
+    };
+
+    let mut items: Vec<CompletionItem> = members
+        .iter()
+        .map(|(name, member_ty)| CompletionItem {
+            label: name.clone(),
+            kind: Some(CompletionItemKind::FIELD),
+            label_details: Some(CompletionItemLabelDetails {
+                detail: Some(format!(": {}", member_ty)),
+                description: None,
+            }),
+            ..Default::default()
+        })
+        .collect();
+    items.sort_by(|a, b| a.label.cmp(&b.label));
+    Some(items)
+}
+
+/// Resolve a dotted name (given as its segment strings) to a symbol by walking
+/// the lexical scope chain at `cursor_pos`, in the given name group.
+///
+/// Unlike [`symbol_at_position`], this does not depend on `use_def_map`, so it
+/// works even when the surrounding construct fails to parse in the semantic
+/// parser (e.g. an incomplete `instance.` connection endpoint). It mirrors the
+/// scope-chain construction in [`completion_items_in_name_group`].
+pub(super) fn resolve_symbol_in_scope_chain(
+    state: &GlobalState,
+    segments: &[String],
+    ng: NameGroup,
+    cursor_pos: TextSize,
+    uri: &Uri,
+) -> Option<Symbol> {
+    let (first, rest) = segments.split_first()?;
+
+    // Build the stack of enclosing scopes from outermost (global) to innermost.
+    let enclosing_names: Vec<String> = scope_at_offset(state, uri, cursor_pos.into())
+        .unwrap_or_default()
+        .into_iter()
+        .rev()
+        .map(|n| match n {
+            Node::DefComponent(n) => n.name.data.clone(),
+            Node::DefEnum(n) => n.name.data.clone(),
+            Node::DefModule(n) => n.name.data.clone(),
+            Node::DefStateMachine(n) => n.name.data.clone(),
+            _ => unreachable!(),
+        })
+        .collect();
+
+    let mut scopes: Vec<&Scope> = vec![&state.analysis.global_scope];
+    for name in &enclosing_names {
+        match scopes
+            .last()
+            .and_then(|s| s.get(ng, name))
+            .and_then(|sym| state.analysis.symbol_scope_map.get(&sym))
+        {
+            Some(scope) => scopes.push(scope),
+            None => break,
+        }
+    }
+
+    // Resolve the first segment by searching innermost scope outward.
+    let mut symbol = scopes.iter().rev().find_map(|scope| scope.get(ng, first))?;
+
+    // Descend into each subsequent qualifier segment.
+    for seg in rest {
+        let scope = state.analysis.symbol_scope_map.get(&symbol)?;
+        symbol = scope.get(ng, seg)?;
+    }
+
+    Some(symbol)
+}
+
+pub fn completion_items_for_qual_ident(
+    state: &GlobalState,
+    qual_ident: SyntaxElement,
+    cursor_pos: TextSize,
+    ng: NameGroup,
+    uri: &Uri,
+) -> Option<Vec<CompletionItem>> {
+    let tokens: Vec<SyntaxToken> = qual_ident
+        .as_node()
+        .map(|node| {
+            node.descendants_with_tokens()
+                .filter_map(|s| s.as_token().cloned())
+                .filter(|t| t.kind() == SyntaxKind::IDENT && t.text_range().end() <= cursor_pos)
+                .collect()
+        })
+        .unwrap_or(vec![]);
+
+    // The final token before the cursor names the scope to complete in
+    let Some(last_token) = tokens.last() else {
+        let in_param_list = in_template_param_list(&qual_ident);
+        return completion_items_in_name_group(state, cursor_pos, ng, uri, in_param_list);
+    };
+    let last_token_pos = last_token.text_range().start().into();
+
+    // Look up the symbol before the cursor
+    symbol_at_position(state, uri, last_token_pos)
+        .and_then(|(_, symbol)| state.analysis.symbol_scope_map.get(&symbol))
+        .map(|scope| {
+            // Get all symbols under this symbol's scope in the proper
+            // name group
+            scope
+                .get_group(ng)
+                .iter()
+                .map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
+                .collect()
+        })
+}

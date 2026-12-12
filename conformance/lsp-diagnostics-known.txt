@@ -1,0 +1,9 @@
+# Files whose analysis the language server ends at its time limit (scripts/lsp-diagnostics-vs-check.py)
+#
+# None. A model on which fpp-check stops at an early error and whose full
+# analysis takes longer than the server's time limit is no such file: the
+# server stops where fpp-check stops once it has done a fixed amount of work
+# since the first error (fpp_lsp_server/src/diagnostics.rs,
+# WORK_AFTER_FIRST_ERROR; counted in units of work, not in seconds), and
+# publishes that error. tests/supplemental/fpp-check/r5b_topo_import_diamond_first_error
+# is the model that showed it (fpp-check 0.06 s; the full analysis 22 s).

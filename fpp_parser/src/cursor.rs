@@ -402,6 +402,21 @@ fn put_string_escape_char(out: &mut String, ch: char) {
     }
 }
 
+/// The value of the string literal whose text in the source is `text`, as
+/// the token of the parser has it. For the tools that have the text of the
+/// token alone (the formatter, which follows an include specifier).
+pub fn string_literal_value(text: &str) -> String {
+    if let Some(raw) = text.strip_prefix("\"\"\"") {
+        let raw = raw.strip_suffix("\"\"\"").unwrap_or(raw);
+        // The lexer counts the indent after a line feed, or at the start
+        let first = raw.strip_prefix('\n').unwrap_or(raw);
+        let indent = first.len() - first.trim_start_matches(' ').len();
+        return string_lit_multi_value(raw, indent as u32);
+    }
+    let raw = text.strip_prefix('"').unwrap_or(text);
+    string_lit_single_value(raw.strip_suffix('"').unwrap_or(raw))
+}
+
 /// The value of a single-line string literal whose text between the quotes
 /// is `raw`
 fn string_lit_single_value(raw: &str) -> String {

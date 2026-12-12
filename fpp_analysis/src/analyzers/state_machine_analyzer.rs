@@ -20,9 +20,9 @@ where
                 // A state machine without members is defined outside the model
                 None => ControlFlow::Continue(()),
                 Some(members) => {
-                    a.scope_name_list.insert(0, def.name.data.clone());
+                    a.scope_name_list.push_front(def.name.data.clone());
                     let result = members.visit(a, visitor);
-                    a.scope_name_list.remove(0);
+                    a.scope_name_list.pop_front();
                     result
                 }
             },

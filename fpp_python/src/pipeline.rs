@@ -137,7 +137,7 @@ fn collect_sources(
 fn run_pipeline(inputs: Vec<UnitInput>, depth: Depth) -> (ModelData, Vec<OwnedDiagnostic>) {
     let emitter = SharedEmitter::default();
     let mut ctx = fpp_core::CompilerContext::new(emitter.clone());
-    let (units, analysis, tables, by_qualified_name) = fpp_core::run(&mut ctx, || {
+    let (units, analysis, tables, by_name) = fpp_core::run(&mut ctx, || {
         // Include resolution needs an `Analysis` only for its `include_context_map`,
         // so the same one accumulates across all units.
         let mut analysis = fpp_analysis::Analysis::new();
@@ -208,8 +208,8 @@ fn run_pipeline(inputs: Vec<UnitInput>, depth: Depth) -> (ModelData, Vec<OwnedDi
         }
 
         let tables = walker.finish();
-        let by_qualified_name = lower_core::build_indexes(&analysis, &tables.ids);
-        (units, analysis, tables, by_qualified_name)
+        let by_name = lower_core::build_indexes(&analysis, &tables.ids);
+        (units, analysis, tables, by_name)
     });
     let data = ModelData {
         units,
@@ -218,7 +218,7 @@ fn run_pipeline(inputs: Vec<UnitInput>, depth: Depth) -> (ModelData, Vec<OwnedDi
         ids: tables.ids,
         node_ptrs: tables.node_ptrs,
         children: tables.children,
-        by_qualified_name,
+        by_name,
     };
     (data, emitter.take())
 }
@@ -313,6 +313,12 @@ fn run_off_gil(
         return Err(PyRuntimeError::new_err("cannot start the compiler thread"));
     };
     let panic = || PyRuntimeError::new_err("internal FPP compiler panic");
+    // Input that recurses deeper than the bound is refused, not a defect
+    let failed = |payload: Box<dyn std::any::Any + Send>| match fpp_core::stack::too_deep(&*payload)
+    {
+        true => pyo3::exceptions::PyRecursionError::new_err(fpp_core::stack::TooDeep.to_string()),
+        false => panic(),
+    };
     loop {
         let waiting = slot.clone();
         let received = py.detach(move || {
@@ -325,12 +331,14 @@ fn run_off_gil(
         });
         let result = match received {
             Some(Some(Ok(result))) => Ok(result),
-            Some(Some(Err(_))) | None => Err(panic()),
+            Some(Some(Err(payload))) => Err(failed(payload)),
+            None => Err(panic()),
             // A thread that has ended has left its result
             Some(None) if thread.is_finished() => {
                 match slot.0.lock().ok().and_then(|mut left| left.take()) {
                     Some(Ok(result)) => Ok(result),
-                    _ => Err(panic()),
+                    Some(Err(payload)) => Err(failed(payload)),
+                    None => Err(panic()),
                 }
             }
             Some(None) => {

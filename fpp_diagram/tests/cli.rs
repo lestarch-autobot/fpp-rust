@@ -221,3 +221,32 @@ fn the_format_follows_the_kind() {
     assert!(out.stdout.is_empty());
     assert!(output_text(&out).contains("state machines only"));
 }
+
+/// The annotations of the connections of a direct connection graph
+/// (nasa/fpp 3dc4831) are no part of a diagram: the topology and the group
+/// are those of the same connections without annotations.
+#[test]
+fn the_annotations_of_connections_are_not_in_the_diagram() {
+    let head = "port P\n\
+        passive component C {\n  output port p: [4] P\n  sync input port q: [4] P\n}\n\
+        instance a: C base id 0x100\ninstance b: C base id 0x200\n\
+        topology T {\n  instance a\n  instance b\n  connections C {\n";
+    let with = "      @ Pre\n    a.p -> b.q @< Post\n  @ Pre 1\n        @ Pre 2\n    \
+        a.p[1]->b.q[1] @< Post 1\n        @< Post 2\n    b.p -> a.q, @ Pre after a comma\n    \
+        b.p -> a.q # A comment\n    @ Pre of the last connection\n    b.p -> b.q\n    \
+        @< Post of the last connection\n";
+    let without = "    a.p -> b.q\n    a.p[1]->b.q[1]\n    b.p -> a.q\n    b.p -> a.q\n    \
+        b.p -> b.q\n";
+    for (kind, name) in [("topology", "T"), ("connection-group", "T.C")] {
+        let diagram = |connections: &str| {
+            let model = format!("{head}{connections}  }}\n}}\n");
+            let out = run(&["--name", name, "--kind", kind], &model);
+            assert_eq!(out.status.code(), Some(0), "{}", output_text(&out));
+            String::from_utf8(out.stdout).expect("the diagram is text")
+        };
+        let diagram_with = diagram(with);
+        assert_eq!(diagram_with, diagram(without), "{kind}");
+        assert!(diagram_with.contains("C.connection.4"), "{kind}");
+        assert!(!diagram_with.contains("Pre") && !diagram_with.contains("Post"));
+    }
+}

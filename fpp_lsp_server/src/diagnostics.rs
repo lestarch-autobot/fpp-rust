@@ -143,6 +143,10 @@ fn expansion_related_information(
     })
 }
 
+/// The greatest number of notes that the client is told below one
+/// diagnostic; one more says how many were left out
+pub(crate) const RELATED_LIMIT: usize = 64;
+
 fn diagnostic_level_to_severity(level: fpp_core::Level) -> DiagnosticSeverity {
     match level {
         fpp_core::Level::Error => DiagnosticSeverity::ERROR,
@@ -153,8 +157,65 @@ fn diagnostic_level_to_severity(level: fpp_core::Level) -> DiagnosticSeverity {
     }
 }
 
+/// How much work the analysis does after its first error, in the units of
+/// `Analysis::spend`. `fpp-check` stops at that error; the editor goes on,
+/// to show the other errors of the model as well, and that is all the work
+/// of the analysis: on a model that is valid but for one early error it
+/// takes what `fpp-check` takes on the valid model. So the editor goes on
+/// through this much work, counted from the first place after the error
+/// where `fpp-check` would have stopped, and then stops at the next such
+/// place. What is published is what was reported until then.
+///
+/// The rule reads no clock: the diagnostics of a model are the same on a
+/// fast machine and a loaded one. A unit is one member (instance,
+/// connection, port) of a topology or interface that is resolved, imported
+/// members included, which is the only work of the analysis that grows
+/// faster than the model. The passes that count nothing are linear in the
+/// model and always run to their end. A topology of 1,000 instances and
+/// 5,000 connections is about 6,000 units; a million units are about two
+/// seconds in a release build.
+pub const WORK_AFTER_FIRST_ERROR: u64 = 1_000_000;
+
+thread_local! {
+    /// Whether the analysis running on this thread reported an error
+    static ERROR_REPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The work that was done at the first stop after that error
+    static WORK_AT_FIRST_ERROR: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// For the tests (`--fault-injection`): the milliseconds to wait at every
+/// place where the analysis asks whether to stop
+pub static SLOW_ANALYSIS_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A new analysis starts on this thread
+pub fn analysis_starts() {
+    ERROR_REPORTED.set(false);
+    WORK_AT_FIRST_ERROR.set(None);
+}
+
+/// Whether the analysis on this thread, which has done `work`, has done
+/// [`WORK_AFTER_FIRST_ERROR`] since its first error
+/// (`Analysis::stop_after_error`)
+pub fn budget_after_first_error_is_spent(work: u64) -> bool {
+    let slow = SLOW_ANALYSIS_MS.load(std::sync::atomic::Ordering::Relaxed);
+    if slow > 0 {
+        std::thread::sleep(std::time::Duration::from_millis(slow));
+    }
+    if !ERROR_REPORTED.get() {
+        return false;
+    }
+    let at = WORK_AT_FIRST_ERROR.get().unwrap_or_else(|| {
+        WORK_AT_FIRST_ERROR.set(Some(work));
+        work
+    });
+    work - at >= WORK_AFTER_FIRST_ERROR
+}
+
 impl DiagnosticEmitter for LspDiagnosticsEmitter {
     fn emit(&mut self, diagnostic: DiagnosticData) {
+        if diagnostic.level == fpp_core::Level::Error {
+            ERROR_REPORTED.set(true);
+        }
         let encoding = self.1;
         let (Some(file), Some(Location { uri, range })) = (
             diagnostic.span.file.upgrade(),
@@ -165,33 +226,47 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
 
         let uri_c = uri.clone();
         let expansions = expansion_related_information(&diagnostic.span, encoding);
-        let related_information = Some(
-            diagnostic
-                .children
-                .into_iter()
-                // Text of the reference format: an editor note says the same
-                .filter(|sub| {
-                    !matches!(
-                        sub.kind,
-                        fpp_core::DiagnosticMessageKind::ReferenceLine
-                            | fpp_core::DiagnosticMessageKind::ReferenceException
-                            | fpp_core::DiagnosticMessageKind::ReferenceUnreported
-                    )
+        // A compiler tool prints the notes of its first error only. Here
+        // every error is kept: one with a chain of imports below each of
+        // thousands of definitions would hold a number of notes that is
+        // the square of the size of the model
+        let mut notes = diagnostic
+            .children
+            .into_iter()
+            // Text of the reference format: an editor note says the same
+            .filter(|sub| {
+                !matches!(
+                    sub.kind,
+                    fpp_core::DiagnosticMessageKind::ReferenceLine
+                        | fpp_core::DiagnosticMessageKind::ReferenceException
+                        | fpp_core::DiagnosticMessageKind::ReferenceUnreported
+                )
+            });
+        let mut related: Vec<DiagnosticRelatedInformation> = notes
+            .by_ref()
+            .take(RELATED_LIMIT)
+            .filter_map(|sub| {
+                let location = match sub.span {
+                    None => Location::new(uri_c.clone(), range),
+                    Some(span) => span_data_to_location(&span, encoding)?,
+                };
+                Some(DiagnosticRelatedInformation {
+                    location,
+                    message: sub.message,
                 })
-                .filter_map(|sub| {
-                    let location = match sub.span {
-                        None => Location::new(uri_c.clone(), range),
-                        Some(span) => span_data_to_location(&span, encoding)?,
-                    };
-
-                    Some(DiagnosticRelatedInformation {
-                        location,
-                        message: sub.message,
-                    })
-                })
-                .chain(expansions)
-                .collect(),
-        );
+            })
+            .collect();
+        let left_out = notes.count();
+        related.extend(expansions.take(RELATED_LIMIT));
+        if left_out > 0 {
+            related.push(DiagnosticRelatedInformation {
+                location: Location::new(uri_c.clone(), range),
+                message: format!(
+                    "{left_out} more notes are not shown; fpp-check prints all of them"
+                ),
+            });
+        }
+        let related_information = Some(related);
 
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let id = state.next_id;

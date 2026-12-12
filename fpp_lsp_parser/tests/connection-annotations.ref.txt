@@ -1,0 +1,190 @@
+ROOT@0..464
+  PRE_ANNOTATION@0..61 "@ Annotations on the  ..."
+  EOL@61..62 "\n"
+  DEF_TOPOLOGY@62..463
+    TOPOLOGY_KW@62..70 "topology"
+    WHITESPACE@70..71 " "
+    NAME@71..72
+      IDENT@71..72 "T"
+    WHITESPACE@72..73 " "
+    TOPOLOGY_MEMBER_LIST@73..463
+      LEFT_CURLY@73..74 "{"
+      EOL@74..76 "\n\n"
+      WHITESPACE@76..78 "  "
+      SPEC_INSTANCE@78..88
+        INSTANCE_KW@78..86 "instance"
+        WHITESPACE@86..87 " "
+        QUAL_IDENT@87..88
+          IDENT@87..88 "a"
+      EOL@88..89 "\n"
+      WHITESPACE@89..91 "  "
+      SPEC_INSTANCE@91..101
+        INSTANCE_KW@91..99 "instance"
+        WHITESPACE@99..100 " "
+        QUAL_IDENT@100..101
+          IDENT@100..101 "b"
+      EOL@101..103 "\n\n"
+      WHITESPACE@103..105 "  "
+      PRE_ANNOTATION@105..112 "@ Graph"
+      EOL@112..113 "\n"
+      WHITESPACE@113..115 "  "
+      SPEC_CONNECTION_GRAPH_DIRECT@115..381
+        CONNECTIONS_KW@115..126 "connections"
+        WHITESPACE@126..127 " "
+        NAME@127..128
+          IDENT@127..128 "C"
+        WHITESPACE@128..129 " "
+        CONNECTION_MEMBER_LIST@129..381
+          LEFT_CURLY@129..130 "{"
+          EOL@130..131 "\n"
+          WHITESPACE@131..135 "    "
+          PRE_ANNOTATION@135..140 "@ Pre"
+          EOL@140..141 "\n"
+          WHITESPACE@141..145 "    "
+          CONNECTION@145..155
+            CONNECTION_FROM@145..148
+              PORT_INSTANCE_IDENTIFIER@145..148
+                IDENT@145..146 "a"
+                DOT@146..147 "."
+                IDENT@147..148 "p"
+            WHITESPACE@148..149 " "
+            RIGHT_ARROW@149..151 "->"
+            WHITESPACE@151..152 " "
+            CONNECTION_TO@152..155
+              PORT_INSTANCE_IDENTIFIER@152..155
+                IDENT@152..153 "b"
+                DOT@153..154 "."
+                IDENT@154..155 "p"
+          WHITESPACE@155..156 " "
+          POST_ANNOTATION@156..163 "@< Post"
+          EOL@163..164 "\n"
+          WHITESPACE@164..168 "    "
+          PRE_ANNOTATION@168..175 "@ Pre 1"
+          EOL@175..176 "\n"
+          WHITESPACE@176..180 "    "
+          PRE_ANNOTATION@180..187 "@ Pre 2"
+          EOL@187..188 "\n"
+          WHITESPACE@188..192 "    "
+          CONNECTION@192..218
+            UNMATCHED_KW@192..201 "unmatched"
+            WHITESPACE@201..202 " "
+            CONNECTION_FROM@202..208
+              PORT_INSTANCE_IDENTIFIER@202..205
+                IDENT@202..203 "a"
+                DOT@203..204 "."
+                IDENT@204..205 "p"
+              INDEX_OR_SIZE@205..208
+                LEFT_SQUARE@205..206 "["
+                EXPR@206..207
+                  EXPR_LITERAL@206..207
+                    LITERAL_INT@206..207 "0"
+                RIGHT_SQUARE@207..208 "]"
+            WHITESPACE@208..209 " "
+            RIGHT_ARROW@209..211 "->"
+            WHITESPACE@211..212 " "
+            CONNECTION_TO@212..218
+              PORT_INSTANCE_IDENTIFIER@212..215
+                IDENT@212..213 "b"
+                DOT@213..214 "."
+                IDENT@214..215 "p"
+              INDEX_OR_SIZE@215..218
+                LEFT_SQUARE@215..216 "["
+                EXPR@216..217
+                  EXPR_LITERAL@216..217
+                    LITERAL_INT@216..217 "1"
+                RIGHT_SQUARE@217..218 "]"
+          WHITESPACE@218..219 " "
+          POST_ANNOTATION@219..228 "@< Post 1"
+          EOL@228..229 "\n"
+          WHITESPACE@229..233 "    "
+          POST_ANNOTATION@233..242 "@< Post 2"
+          EOL@242..243 "\n"
+          WHITESPACE@243..247 "    "
+          CONNECTION@247..257
+            CONNECTION_FROM@247..250
+              PORT_INSTANCE_IDENTIFIER@247..250
+                IDENT@247..248 "a"
+                DOT@248..249 "."
+                IDENT@249..250 "q"
+            WHITESPACE@250..251 " "
+            RIGHT_ARROW@251..253 "->"
+            WHITESPACE@253..254 " "
+            CONNECTION_TO@254..257
+              PORT_INSTANCE_IDENTIFIER@254..257
+                IDENT@254..255 "b"
+                DOT@255..256 "."
+                IDENT@256..257 "q"
+          COMMA@257..258 ","
+          WHITESPACE@258..259 " "
+          PRE_ANNOTATION@259..278 "@ Pre after a comma"
+          EOL@278..279 "\n"
+          WHITESPACE@279..283 "    "
+          CONNECTION@283..293
+            CONNECTION_FROM@283..286
+              PORT_INSTANCE_IDENTIFIER@283..286
+                IDENT@283..284 "b"
+                DOT@284..285 "."
+                IDENT@285..286 "q"
+            WHITESPACE@286..287 " "
+            RIGHT_ARROW@287..289 "->"
+            WHITESPACE@289..290 " "
+            CONNECTION_TO@290..293
+              PORT_INSTANCE_IDENTIFIER@290..293
+                IDENT@290..291 "a"
+                DOT@291..292 "."
+                IDENT@292..293 "q"
+          WHITESPACE@293..294 " "
+          COMMENT@294..305 "# A comment"
+          EOL@305..306 "\n"
+          WHITESPACE@306..310 "    "
+          PRE_ANNOTATION@310..331 "@ Pre after a comment"
+          EOL@331..332 "\n"
+          WHITESPACE@332..336 "    "
+          CONNECTION@336..346
+            CONNECTION_FROM@336..339
+              PORT_INSTANCE_IDENTIFIER@336..339
+                IDENT@336..337 "b"
+                DOT@337..338 "."
+                IDENT@338..339 "p"
+            WHITESPACE@339..340 " "
+            RIGHT_ARROW@340..342 "->"
+            WHITESPACE@342..343 " "
+            CONNECTION_TO@343..346
+              PORT_INSTANCE_IDENTIFIER@343..346
+                IDENT@343..344 "a"
+                DOT@344..345 "."
+                IDENT@345..346 "p"
+          WHITESPACE@346..347 " "
+          POST_ANNOTATION@347..377 "@< Post of the last c ..."
+          EOL@377..378 "\n"
+          WHITESPACE@378..380 "  "
+          RIGHT_CURLY@380..381 "}"
+      WHITESPACE@381..382 " "
+      POST_ANNOTATION@382..395 "@< Graph post"
+      EOL@395..397 "\n\n"
+      WHITESPACE@397..399 "  "
+      PRE_ANNOTATION@399..408 "@ Pattern"
+      EOL@408..409 "\n"
+      WHITESPACE@409..411 "  "
+      SPEC_CONNECTION_GRAPH_PATTERN@411..444
+        TIME_KW@411..415 "time"
+        WHITESPACE@415..416 " "
+        CONNECTIONS_KW@416..427 "connections"
+        WHITESPACE@427..428 " "
+        INSTANCE_KW@428..436 "instance"
+        WHITESPACE@436..437 " "
+        QUAL_IDENT@437..438
+          IDENT@437..438 "a"
+        WHITESPACE@438..439 " "
+        PATTERN_TARGET_MEMBER_LIST@439..444
+          LEFT_CURLY@439..440 "{"
+          WHITESPACE@440..441 " "
+          QUAL_IDENT@441..442
+            IDENT@441..442 "b"
+          WHITESPACE@442..443 " "
+          RIGHT_CURLY@443..444 "}"
+      WHITESPACE@444..445 " "
+      POST_ANNOTATION@445..460 "@< Pattern post"
+      EOL@460..462 "\n\n"
+      RIGHT_CURLY@462..463 "}"
+  EOL@463..464 "\n"

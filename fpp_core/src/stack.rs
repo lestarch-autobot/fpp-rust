@@ -63,6 +63,15 @@ const SEGMENT_BYTES: usize = 16 << 20;
 /// any other ([`std::alloc::handle_alloc_error`]): see
 /// [`exit_when_out_of_memory`].
 pub fn grow<T>(work: impl FnOnce() -> T) -> T {
+    let _level = Level::enter();
+    more_stack(work)
+}
+
+/// [`grow`] without the count against the depth bound: for a walk over a
+/// tree that a counted recursion has built, whose depth is bounded by that
+/// one or by the size of the input (a chain of operators, which the parser
+/// reads in a loop)
+pub fn more_stack<T>(work: impl FnOnce() -> T) -> T {
     if stacker::remaining_stack().is_some_and(|free| free >= RED_ZONE_BYTES) {
         return work();
     }
@@ -87,7 +96,126 @@ pub fn grow<T>(work: impl FnOnce() -> T) -> T {
     }
 }
 
+/// The greatest number of levels of [`grow`] within each other that
+/// [`with_depth_bound`] lets through: the depth of recursion that the
+/// developer tools accept. `docs/depth-bound.md` has the measurements that
+/// the number comes from.
+pub const DEPTH_BOUND: usize = 100_000;
+
+/// The answer of [`with_depth_bound`] for input that recurses deeper than
+/// [`DEPTH_BOUND`]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TooDeep;
+
+impl std::fmt::Display for TooDeep {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the input is nested or chained deeper than {DEPTH_BOUND} levels of recursion: not processed"
+        )
+    }
+}
+
+impl std::error::Error for TooDeep {}
+
+/// Run `work` and refuse recursion over the input that goes deeper than
+/// [`DEPTH_BOUND`] levels of [`grow`]: the level that would be one too deep
+/// is not entered, the levels above it are left as by a panic (without the
+/// panic hook, so nothing is printed), and the result is [`TooDeep`].
+/// `work` must leave nothing behind that such an exit breaks.
+///
+/// The tools that are not compiler tools (the language server, the Python
+/// bindings, `fpp-format`, `fpp-diagram`, `fpp-query`) run the parser and
+/// the analysis through this. The compiler tools do not: they accept what
+/// memory allows, as the reference accepts what its stack allows.
+pub fn with_depth_bound<T>(work: impl FnOnce() -> T) -> Result<T, TooDeep> {
+    let outer = (LIMIT.replace(Some(DEPTH_BOUND)), DEPTH.replace(0));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work));
+    LIMIT.set(outer.0);
+    DEPTH.set(outer.1);
+    match result {
+        Ok(value) => Ok(value),
+        Err(panic) if panic.is::<TooDeep>() => Err(TooDeep),
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+/// Make every thread of this process refuse recursion deeper than
+/// [`DEPTH_BOUND`], from now on: the level that would be one too deep is
+/// left by a panic whose payload is [`TooDeep`] and which the panic hook
+/// does not see. A process that calls this catches that where it catches
+/// panics, and [`too_deep`] tells it apart.
+///
+/// For the processes whose recursion is on threads that they do not start
+/// one by one (the language server, the Python bindings).
+pub fn bound_the_depth_of_this_process() {
+    PROCESS_IS_BOUNDED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether `panic` is the refusal of input that recurses too deep
+pub fn too_deep(panic: &(dyn std::any::Any + Send)) -> bool {
+    panic.is::<TooDeep>()
+}
+
+/// Whether [`bound_the_depth_of_this_process`] was called
+static PROCESS_IS_BOUNDED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// The greatest depth of [`grow`] that this thread has reached since the
+/// last call of this, for measuring what a model needs
+pub fn deepest_since_last_asked() -> usize {
+    DEEPEST.replace(0)
+}
+
+/// Count a chain of `links` operators against the depth bound, at the level
+/// of [`grow`] that the caller is in. The parser reads `a.b.c` and `1 + 1 +
+/// 1` in a loop, and the tree it builds is as deep as the chain is long:
+/// where the depth is bounded, no tree is built that the walks over it
+/// would refuse.
+pub fn chain(links: usize) {
+    let limit = match PROCESS_IS_BOUNDED.load(std::sync::atomic::Ordering::Relaxed) {
+        true => Some(DEPTH_BOUND),
+        false => LIMIT.get(),
+    };
+    if limit.is_some_and(|limit| DEPTH.get().saturating_add(links) > limit) {
+        std::panic::resume_unwind(Box::new(TooDeep));
+    }
+}
+
+/// One level of [`grow`], counted while it lasts
+struct Level;
+
+impl Level {
+    fn enter() -> Level {
+        let depth = DEPTH.get() + 1;
+        let limit = match PROCESS_IS_BOUNDED.load(std::sync::atomic::Ordering::Relaxed) {
+            true => Some(DEPTH_BOUND),
+            false => LIMIT.get(),
+        };
+        if limit.is_some_and(|limit| depth > limit) {
+            std::panic::resume_unwind(Box::new(TooDeep));
+        }
+        DEPTH.set(depth);
+        if depth > DEEPEST.get() {
+            DEEPEST.set(depth);
+        }
+        Level
+    }
+}
+
+impl Drop for Level {
+    fn drop(&mut self) {
+        DEPTH.set(DEPTH.get().saturating_sub(1));
+    }
+}
+
 thread_local! {
+    /// The levels of [`grow`] that this thread is in
+    static DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The greatest value of `DEPTH` since [`deepest_since_last_asked`]
+    static DEEPEST: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The depth that [`with_depth_bound`] refuses to exceed, if it runs
+    static LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     /// Whether this thread is in [`grow`], asking the system for a segment
     static MAPPING_A_SEGMENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }

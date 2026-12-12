@@ -16,6 +16,14 @@
 //! `PortInstanceIdentifier` and `TlmChannelIdentifier` name the semantic entity here
 //! and the grammar production there.
 //!
+//! `defs` is one file of over a thousand lines on purpose, and is not split:
+//! it is written by `fpp_python_bindgen`, never by hand, and it is one
+//! invocation of the macro, which resolves the references between the
+//! classes (a field `entity(Scope)`, a union variant) among the declarations
+//! of that invocation. Split in several invocations, each would need the
+//! declarations of the others. What is written by hand is in [`hand`] and in
+//! the macro crate.
+//!
 //! [`hand`] holds the one thing the macro cannot produce mechanically:
 //! `build_type` (the `Type` union is `custom_build` because an "unknown" type whose
 //! def node is absent from the walk must render as the bare base). It re-exports

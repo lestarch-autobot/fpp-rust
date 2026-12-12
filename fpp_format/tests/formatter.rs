@@ -13,8 +13,9 @@ fn format_src(
 }
 
 /// The AST that fpp_parser builds for `text`, serialized without spans, so
-/// two sources compare equal exactly when they mean the same thing.
-fn ast_json(text: &str, entry: TopEntryPoint) -> String {
+/// two sources compare equal exactly when they mean the same thing; or what
+/// the parser reports when it rejects `text`.
+fn try_ast_json(text: &str, entry: TopEntryPoint) -> Result<String, Vec<u8>> {
     let mut diagnostics = vec![];
     let mut ctx = fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
     let json = fpp_core::run(&mut ctx, || {
@@ -33,13 +34,18 @@ fn ast_json(text: &str, entry: TopEntryPoint) -> String {
         .unwrap()
     });
     drop(ctx);
-    assert!(
-        diagnostics.is_empty(),
-        "fpp_parser rejects the input:\n{}\n{}",
-        String::from_utf8_lossy(&diagnostics),
-        text
-    );
-    json
+    diagnostics.is_empty().then_some(json).ok_or(diagnostics)
+}
+
+/// The AST of `text`, which `fpp_parser` accepts
+fn ast_json(text: &str, entry: TopEntryPoint) -> String {
+    try_ast_json(text, entry).unwrap_or_else(|diagnostics| {
+        panic!(
+            "fpp_parser rejects the input:\n{}\n{}",
+            String::from_utf8_lossy(&diagnostics),
+            text
+        )
+    })
 }
 
 fn run_test(file_name: &str, entry: TopEntryPoint) {
@@ -240,5 +246,196 @@ fn syntax_error_at_end_of_input() {
             .to_string()
             .starts_with("stdin: end of input\nerror: "),
         "{error}"
+    );
+}
+
+/// The annotations and the connections of `text`, in their order. An
+/// annotation before a connection is of that connection and one after it of
+/// the connection before, so the order says which is whose.
+fn annotated_connections(text: &str) -> Vec<String> {
+    use fpp_lsp_parser::SyntaxKind::{CONNECTION, POST_ANNOTATION, PRE_ANNOTATION};
+    let tree = parse(text, TopEntryPoint::Module);
+    assert!(tree.errors().is_empty(), "{:?}\n{text}", tree.errors());
+    let mut found = vec![];
+    for element in tree.syntax_node().descendants_with_tokens() {
+        match element.kind() {
+            PRE_ANNOTATION | POST_ANNOTATION => {
+                let token = element.as_token().expect("an annotation is a token");
+                found.push(token.text().trim_end().to_string());
+            }
+            CONNECTION => {
+                let node = element.as_node().expect("a connection is a node");
+                found.push(node.text().to_string().split_whitespace().collect());
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Connections of a direct graph with annotations in every place the syntax
+/// has for them (nasa/fpp 3dc4831), generated from a seed: the formatter
+/// keeps every annotation with its connection, and formats its output to
+/// itself.
+#[test]
+fn generated_connection_annotations_are_kept() {
+    let mut state = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = |bound: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % bound as u64) as usize
+    };
+    let spaces = ["", " ", "  ", "\t", "      "];
+    let texts = [
+        "x",
+        "",
+        " a  b ",
+        "@ nested",
+        "@< x",
+        "# hash",
+        "\"q\"",
+        "é ünï",
+        "-> a.b",
+        ",",
+        "}",
+        "{",
+        "long long long long long long long long long long long long long long long long long long",
+    ];
+    let connections = ["a.p -> b.q", "a.p[1]->b.q[ 2 ]", "a.b.c.p -> d.q[N+1]"];
+    let (mut annotations, mut graphs) = (0, 0);
+    for _ in 0..500 {
+        let eol = ["\n", "\n", "\r\n"][next(3)];
+        let mut body = String::new();
+        for _ in 0..next(6) {
+            for _ in 0..[0, 0, 1, 2, 3][next(5)] {
+                body += &format!("{}@{}{eol}", spaces[next(5)], texts[next(13)]);
+            }
+            body += spaces[next(5)];
+            body += ["", "unmatched "][next(2)];
+            body += connections[next(3)];
+            match next(8) {
+                0 | 1 => body += eol,
+                2 => body += ", ",
+                3 => body += &format!(",{eol}"),
+                4 => body += &format!("{}@<{}{eol}", spaces[next(5)], texts[next(13)]),
+                5 => {
+                    for _ in 0..2 + next(2) {
+                        body += &format!("{}@<{}{eol}", spaces[next(5)], texts[next(13)]);
+                    }
+                }
+                6 => body += &format!(" #{}{eol}", texts[next(13)]),
+                _ => body += &format!(", @{}{eol}", texts[next(13)]),
+            }
+        }
+        let text = format!(
+            "topology T {{{eol}{}connections C {{{}{body}}}{}{eol}}}{eol}",
+            ["", "@ g\n"][next(2)],
+            [eol, " "][next(2)],
+            ["", " @< gp"][next(2)],
+        );
+        if !parse(&text, TopEntryPoint::Module).errors().is_empty() {
+            // A connection after one on its line, say: no connection graph
+            continue;
+        }
+        let formatted = format_src(&text, TopEntryPoint::Module, FormatOptions::default())
+            .unwrap_or_else(|error| panic!("{error:?}\n{text}"));
+        let kept = annotated_connections(&formatted);
+        assert_eq!(annotated_connections(&text), kept, "{text}\n{formatted}");
+        assert_eq!(
+            ast_json(&text, TopEntryPoint::Module),
+            ast_json(&formatted, TopEntryPoint::Module),
+            "{text}\n{formatted}"
+        );
+        let again = format_src(&formatted, TopEntryPoint::Module, FormatOptions::default())
+            .unwrap_or_else(|error| panic!("{error:?}\n{formatted}"));
+        assert_eq!(formatted, again, "{text}");
+        annotations += kept.iter().filter(|line| line.starts_with('@')).count();
+        graphs += 1;
+    }
+    // The generator makes graphs, and annotations in them
+    assert!(
+        graphs >= 100 && annotations >= 300,
+        "{graphs} graphs, {annotations} annotations"
+    );
+}
+
+/// Every character that Unicode, Rust or Java calls white space or a control
+/// character, at the start, in the middle and at the end of each kind of
+/// text that reaches the AST or stands at the end of a line: the formatter
+/// keeps the AST and formats its output to itself (review of the pin
+/// `3dc4831`: a no-break space at the end of an annotation was trimmed, as
+/// `str::trim_end` does; the lexer skips spaces only, and an annotation
+/// loses the characters up to U+0020 at its ends, as `String.trim` of Java).
+#[test]
+fn white_space_that_is_no_blank_is_kept() {
+    let mut characters: Vec<char> = (0..=0xffff_u32)
+        .filter_map(char::from_u32)
+        .filter(|c| c.is_whitespace() || c.is_control())
+        .collect();
+    // Format characters that editors show as nothing
+    characters.extend([
+        '\u{180e}', '\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{feff}',
+    ]);
+    assert!(characters.contains(&'\u{a0}') && characters.contains(&'\u{3000}'));
+    let places = [
+        "@ {}\nconstant a = 1\n",
+        "constant a = 1 @< {}\n",
+        "@ {}\n@ second\nconstant a = 1 @< {}\n@< {}\n",
+        "enum E {\n  @ {}\n  A @< {}\n  B\n}\n",
+        "struct S {\n  @ {}\n  x: U32 @< {}\n}\n",
+        "topology T {\n  connections C {\n    @ {}\n    a.p -> b.q @< {}\n    b.p -> a.q, @ {}\n    \
+         a.p -> a.q\n  } @< {}\n}\n",
+        "constant a = 1 # {}\n",
+        "# {}\nconstant a = 1\n",
+        "constant a = \"{}\"\n",
+        "constant a = \"\"\"\n  {}\n  \"\"\"\n",
+        "constant a = 1{}\n",
+        "{}constant a = 1\n",
+        "module M {{}\n  constant a = 1\n}{}\n",
+        "constant a = [ 1,{} 2 ]\n",
+    ];
+    let (mut accepted, mut rejected) = (0, 0);
+    for place in places {
+        for &character in &characters {
+            let texts = [
+                format!("{character}"),
+                format!("z{character}"),
+                format!("{character}z"),
+                format!("y{character}z"),
+                format!("z{character} "),
+                format!("z {character}"),
+                format!("z{character}{character}"),
+            ];
+            for text in texts {
+                let source = place.replace("{}", &text);
+                let Ok(ast) = try_ast_json(&source, TopEntryPoint::Module) else {
+                    // A tab between tokens, say: no model, nothing to keep
+                    rejected += 1;
+                    continue;
+                };
+                let name = format!("U+{:04X} in {place:?} as {text:?}", character as u32);
+                let options = FormatOptions::default;
+                let formatted = match format_src(&source, TopEntryPoint::Module, options()) {
+                    Ok(formatted) => formatted,
+                    Err(error) => panic!("{name}: {error:?}"),
+                };
+                let kept = try_ast_json(&formatted, TopEntryPoint::Module);
+                assert!(
+                    kept.as_ref() == Ok(&ast),
+                    "{name}: the AST changed\n{formatted:?}"
+                );
+                let again = format_src(&formatted, TopEntryPoint::Module, options());
+                assert!(
+                    again.as_ref().ok() == Some(&formatted),
+                    "{name}: not idempotent"
+                );
+                accepted += 1;
+            }
+        }
+    }
+    assert!(
+        accepted > 5_000 && rejected > 0,
+        "{accepted} accepted, {rejected} rejected"
     );
 }

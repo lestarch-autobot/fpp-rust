@@ -129,10 +129,8 @@ impl Model {
         first_only: bool,
     ) -> PyResult<Vec<crate::sem::SymbolRef>> {
         let py = slf.py();
-        let syms = match slf.data.by_qualified_name.get(qualified_name) {
-            Some(syms) => syms.clone(),
-            None => return Ok(Vec::new()),
-        };
+        let data = &slf.data;
+        let syms = crate::lower_core::named(&data.analysis, &data.by_name, qualified_name);
         let model: Py<Self> = slf.into();
         let mut out = Vec::new();
         for sym in syms {

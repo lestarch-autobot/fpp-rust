@@ -738,10 +738,15 @@ fn emit_walk(reg: &Registry) -> TokenStream {
         let body = if recs.is_empty() {
             quote!()
         } else {
+            // One level of a walk over the tree: more stack where little is
+            // left. Not counted against the depth bound, which the parser
+            // that built the tree has applied
             quote! {
-                let mut __kids: Vec<Node> = Vec::new();
-                #(#recs)*
-                w.set_children(__nid, __kids);
+                fpp_core::stack::more_stack(|| {
+                    let mut __kids: Vec<Node> = Vec::new();
+                    #(#recs)*
+                    w.set_children(__nid, __kids);
+                });
             }
         };
         fns.push(quote! {

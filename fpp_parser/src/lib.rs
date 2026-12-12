@@ -9,6 +9,7 @@ mod token;
 pub use add_state_enums::*;
 pub use cursor::GrammarToken;
 pub use cursor::INVALID_TOKEN_PREFIX;
+pub use cursor::string_literal_value;
 pub use parser::Parser;
 #[cfg(feature = "production-coverage")]
 pub use parser::coverage;

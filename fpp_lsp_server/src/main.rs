@@ -91,6 +91,9 @@ struct Args {
 fn main() {
     memory::give_freed_memory_back();
     fpp_core::stack::exit_when_out_of_memory();
+    // The server refuses input that recurses deeper than the bound of the
+    // developer tools: the request or the analysis of it ends with an error
+    fpp_core::stack::bound_the_depth_of_this_process();
     // An error ends the server with one line, like the other tools
     if let Err(error) = run(Args::parse()) {
         eprintln!("fpp_lsp_server: {error}");

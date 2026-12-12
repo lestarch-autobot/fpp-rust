@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""The diagnostics of the language server against `fpp-check`, file by file.
+
+usage: lsp-diagnostics-vs-check.py [--jobs N] [--known FILE] [DIR ...]
+       (default: tests/supplemental/fpp-check and the fpp-check tests of the
+       reference)
+
+One implementation must give one answer. For every `.fpp` file below the
+directories, the file is put alone into an empty workspace, `fpp-check` of
+target/release checks it, and `fpp_lsp_server` of target/release opens it.
+The rule:
+
+1. `fpp-check` accepts the file (status 0): the server publishes no error
+   for it.
+2. `fpp-check` reports an error (status 1, an `error:` line): the server
+   publishes that error, and it is the first error that the server
+   publishes for the file that `fpp-check` locates it in (the model, or a
+   file that the model includes): same message, same line. (`fpp-check`
+   stops at its first error; the server goes on, so it may publish more
+   after it. The server publishes file by file, so the order of the errors
+   of two files cannot be compared.) An error without a location is looked
+   for in the model.
+
+The lines of `fpp-check` are those of the reference, which end at a newline
+and at a form feed; those of the server are the lines of the editor, which
+end at a newline. The line of `fpp-check` is converted before the two are
+compared. A location of `fpp-check` in column 0 is the line break that ends the line
+before (the reference gives the position after the break): the server
+marks the end of that line.
+
+What the rule cannot check, counted apart and never as agreement:
+
+- files on which `fpp-check` reproduces a crash of the reference (a JVM
+  stack trace or `internal error`): there is no diagnostic to compare, and
+  the server reports an ordinary error or none;
+- files that `fpp-check` cannot open (not UTF-8): no editor opens them;
+- models of several files, and what depends on the command line (options,
+  the order of the arguments): each file is checked alone, with the files
+  of its directory that are not models (what it includes);
+- the columns, the notes below an error, and warnings.
+
+No file may break the rule. One case is not a breach and is counted apart:
+an analysis that takes longer than the time limit of the server (30 s). The
+supervisor then ends the worker and tells the user in a message, and no
+diagnostic is published. That is a model whose analysis `fpp-check` needs
+as long for: where `fpp-check` stops at an early error, the server stops
+there too once it has done a fixed amount of work since that error (counted
+in members of topologies resolved, not in seconds), and publishes it. With
+`--known FILE`, the files on which the limit is reached must be exactly
+those listed there (one path per line, relative to the repository).
+"""
+import argparse
+import concurrent.futures
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RELEASE = os.path.join(ROOT, "target", "release")
+
+
+class Client:
+    def __init__(self):
+        self.process = subprocess.Popen(
+            [os.path.join(RELEASE, "fpp_lsp_server")],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=None if os.environ.get("FPP_DIAGNOSTICS_SHOW") else subprocess.DEVNULL)
+        self.messages = []
+        self.changed = threading.Condition()
+        self.ended = False
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        out = self.process.stdout
+        while True:
+            length = None
+            while True:
+                line = out.readline()
+                if not line:
+                    with self.changed:
+                        self.ended = True
+                        self.changed.notify_all()
+                    return
+                line = line.strip()
+                if not line:
+                    break
+                if line.lower().startswith(b"content-length:"):
+                    length = int(line.split(b":")[1])
+            message = json.loads(out.read(length))
+            with self.changed:
+                self.messages.append((time.monotonic(), message))
+                self.changed.notify_all()
+
+    def send(self, message):
+        body = json.dumps(dict(message, jsonrpc="2.0")).encode()
+        self.process.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        self.process.stdin.flush()
+
+    def answer(self, ident, timeout=60):
+        end = time.monotonic() + timeout
+        with self.changed:
+            while True:
+                for _, message in self.messages:
+                    if message.get("id") == ident and "method" not in message:
+                        return message
+                if self.ended or time.monotonic() >= end:
+                    raise RuntimeError("no answer to request %r" % ident)
+                self.changed.wait(0.1)
+
+    def told_of_the_time_limit(self):
+        """The message with which the supervisor told the user that it ended
+        an analysis at the time limit, if it did"""
+        with self.changed:
+            for _, m in self.messages:
+                if m.get("method") == "window/showMessage" and "time limit" in m["params"]["message"]:
+                    return m["params"]["message"][:200]
+        return None
+
+    def published(self, quiet=0.5, timeout=120):
+        """The last diagnostics published for each file once the server has
+        analyzed: after every analysis it publishes and then asks the
+        client to pull the semantic tokens again, so this waits for that
+        request and until the server has said nothing for `quiet` seconds
+        (it analyzes once for the files of the workspace and once more
+        when the document opens)."""
+        end = time.monotonic() + timeout
+        with self.changed:
+            while True:
+                analyzed = any(m.get("method") == "workspace/semanticTokens/refresh"
+                               for _, m in self.messages)
+                now = time.monotonic()
+                if analyzed and now - self.messages[-1][0] >= quiet:
+                    found = {}
+                    for _, m in self.messages:
+                        if m.get("method") == "textDocument/publishDiagnostics":
+                            found[m["params"]["uri"]] = m["params"]["diagnostics"]
+                    return found
+                if self.ended:
+                    raise RuntimeError("the server ended")
+                if now >= end:
+                    raise RuntimeError("the server did not analyze")
+                self.changed.wait(0.1)
+
+
+def editor_line(text, line, column):
+    """The line of an editor (from 0; a line ends at a newline) for line
+    `line` (from 1) of the reference, whose lines end at a newline and at
+    a form feed"""
+    starts = [0] + [at + 1 for at, c in enumerate(text) if c in "\n\f"]
+    if column == 0:
+        line -= 1
+    start = starts[min(max(line, 1), len(starts)) - 1]
+    return text.count("\n", 0, start)
+
+
+def check(path):
+    """(verdict, detail) for one file"""
+    try:
+        text = open(path, encoding="utf-8", newline="").read()
+    except (UnicodeDecodeError, OSError):
+        return "unreadable", ""
+    workspace = tempfile.mkdtemp(prefix="fpp-diag-")
+    try:
+        name = os.path.basename(path)
+        # What the file may include comes with it; the other models do not
+        shutil.copytree(os.path.dirname(path), workspace, dirs_exist_ok=True, symlinks=True,
+                        ignore=lambda _, names: [n for n in names if n.endswith(".fpp") or n == "expected"])
+        with open(os.path.join(workspace, name), "w", encoding="utf-8", newline="") as copy:
+            copy.write(text)
+        # The server analyzes the files of a project only
+        with open(os.path.join(workspace, ".fpp-lsp"), "w", encoding="utf-8") as project:
+            project.write("scanWorkspace: true\n")
+        run = subprocess.run([os.path.join(RELEASE, "fpp-check"), "./" + name], cwd=workspace,
+                             capture_output=True)
+        stderr = run.stderr.decode("utf-8", "replace")
+        expected = None
+        if run.returncode != 0:
+            error = re.search(r"^error: (.*)$", stderr, re.M)
+            if (run.returncode != 1 or not error or "Exception in thread" in stderr
+                    or "internal error" in stderr):
+                return "crash", stderr.strip().split("\n")[0][:100]
+            if error.group(1).startswith("cannot open file") and not re.search(r":\d+\.\d+$", stderr, re.M):
+                return "unreadable", ""
+            where = re.search(r"^(.*):(\d+)\.(\d+)$", stderr, re.M)
+            line, located = None, name
+            if where:
+                # The error may be in a file that the model includes
+                located = os.path.relpath(os.path.realpath(where.group(1)), os.path.realpath(workspace))
+                try:
+                    there = open(os.path.join(workspace, located), encoding="utf-8", newline="").read()
+                except (UnicodeDecodeError, OSError):
+                    return "unreadable", ""
+                line = editor_line(there, int(where.group(2)), int(where.group(3)))
+            expected = (located, line, error.group(1).strip())
+        uri = "file://" + urllib.parse.quote(os.path.join(workspace, name))
+        client = Client()
+        try:
+            client.send({"id": 1, "method": "initialize", "params": {
+                "processId": None, "rootUri": "file://" + urllib.parse.quote(workspace),
+                "capabilities": {}}})
+            client.answer(1)
+            client.send({"method": "initialized", "params": {}})
+            client.send({"method": "textDocument/didOpen", "params": {"textDocument": {
+                "uri": uri, "languageId": "fpp", "version": 1, "text": text}}})
+            client.send({"id": 2, "method": "textDocument/documentSymbol", "params": {
+                "textDocument": {"uri": uri}}})
+            client.answer(2)
+            published = client.published()
+            client.send({"id": 3, "method": "shutdown"})
+            client.answer(3)
+            client.send({"method": "exit"})
+            client.process.wait(30)
+        except RuntimeError as error:
+            # An analysis that takes longer than the time limit of the
+            # server ends its worker; the supervisor tells the user so
+            if client.told_of_the_time_limit():
+                return "limit", "fpp-check: %r; server: %s" % (expected, client.told_of_the_time_limit())
+            return "differ", "fpp-check: %r; %s" % (expected, error)
+        finally:
+            client.process.kill()
+        if client.told_of_the_time_limit():
+            return "limit", "fpp-check: %r; server: %s" % (expected, client.told_of_the_time_limit())
+        if os.environ.get("FPP_DIAGNOSTICS_SHOW"):
+            print(json.dumps(published)[:2000], file=sys.stderr)
+        # The errors of each file of the workspace, in the order published
+        root = "file://" + urllib.parse.quote(os.path.realpath(workspace)) + "/"
+        errors = {}
+        for file_uri, diagnostics in published.items():
+            real = "file://" + urllib.parse.quote(os.path.realpath(urllib.parse.unquote(file_uri[7:])))
+            key = urllib.parse.unquote(real[len(root):]) if real.startswith(root) else file_uri
+            found = [(d["range"]["start"]["line"], d["message"].strip().split("\n")[0])
+                     for d in diagnostics if d.get("severity", 1) == 1]
+            if found:
+                errors[key] = found
+        if expected is None:
+            if errors:
+                return "differ", "fpp-check accepts; server: %r" % (sorted(errors.items())[0],)
+            return "same", ""
+        located, line, message = expected
+        there = errors.get(located, [])
+        if not there:
+            return "differ", "fpp-check: %r; server: no error in that file (%r)" % (
+                expected, sorted(errors.items())[:1])
+        if there[0][1] == message and line in (None, there[0][0]):
+            return "same", ""
+        among = any(m == message and line in (None, at) for at, m in there)
+        return "differ", "fpp-check: %r; server first: %r (%s)" % (
+            expected, there[0], "among the others" if among else "not published")
+    finally:
+        shutil.rmtree(workspace, ignore_errors=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    parser.add_argument("--known")
+    parser.add_argument("directories", nargs="*")
+    args = parser.parse_args()
+    directories = args.directories or [
+        os.path.join(ROOT, "tests", "supplemental", "fpp-check"),
+        os.path.join(ROOT, "reference", "fpp", "compiler", "tools", "fpp-check", "test"),
+    ]
+    files = []
+    for directory in directories:
+        for parent, _, names in os.walk(directory):
+            files.extend(os.path.join(parent, name) for name in names if name.endswith(".fpp"))
+    files.sort()
+    if not files:
+        print("error: no .fpp file to check", file=sys.stderr)
+        return 1
+    counts = {}
+    differ = []
+    limited = []
+    with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
+        for path, (verdict, detail) in zip(files, pool.map(check, files)):
+            counts[verdict] = counts.get(verdict, 0) + 1
+            if verdict in ("differ", "limit"):
+                relative = os.path.relpath(path, ROOT)
+                (differ if verdict == "differ" else limited).append(relative)
+                print("%s %s\n    %s" % (verdict.upper(), relative, detail), flush=True)
+    print("%d files: %d agree, %d differ, %d over the time limit of the server; not checkable: %d on which fpp-check reproduces "
+          "a crash of the reference, %d that cannot be opened" % (
+              len(files), counts.get("same", 0), counts.get("differ", 0), counts.get("limit", 0),
+              counts.get("crash", 0), counts.get("unreadable", 0)))
+    # No file may break the rule. The files whose analysis the server ends at
+    # its time limit, telling the user, are exactly those of `--known`.
+    for path in differ:
+        print("error: %s: the server and fpp-check differ" % path, file=sys.stderr)
+    known = []
+    if args.known:
+        with open(args.known, encoding="utf-8") as listed:
+            known = [line.strip() for line in listed if line.strip() and not line.startswith("#")]
+    for path in sorted(set(limited) - set(known)):
+        print("error: %s: the server reached its time limit and is not listed" % path, file=sys.stderr)
+    for path in sorted(set(known) - set(limited)):
+        print("error: %s is listed and the server did not reach its time limit: remove it" % path,
+              file=sys.stderr)
+    return 1 if differ or set(limited) != set(known) else 0
+
+if __name__ == "__main__":
+    sys.exit(main())

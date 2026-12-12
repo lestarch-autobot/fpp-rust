@@ -111,6 +111,80 @@ fn id_map<'a, V: 'a>(
     )
 }
 
+/// The hashes of the types and values that one call from outside has
+/// already hashed, by their place in memory.
+///
+/// A type holds its default value, the value holds the default values of
+/// the member types and each of those holds its type again: without this, a
+/// chain of n struct types is hashed in 2^n steps. The types and values of
+/// an analysis are shared (`Arc`), so one place in memory is one object for
+/// as long as the analysis is borrowed, which the outermost call does; the
+/// table is emptied when that call returns, so that no address in it
+/// outlives its object.
+mod memo {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct Table {
+        depth: usize,
+        hashes: HashMap<(Kind, usize), i32>,
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+    pub(super) enum Kind {
+        Array,
+        Struct,
+        Enum,
+        Value,
+        Members,
+        Elements,
+    }
+
+    thread_local! {
+        static TABLE: RefCell<Table> = RefCell::default();
+    }
+
+    /// One call from outside, for as long as it lives
+    pub(super) struct Call;
+
+    impl Call {
+        pub(super) fn begin() -> Call {
+            TABLE.with_borrow_mut(|table| table.depth += 1);
+            Call
+        }
+    }
+
+    impl Drop for Call {
+        fn drop(&mut self) {
+            TABLE.with_borrow_mut(|table| {
+                table.depth -= 1;
+                if table.depth == 0 {
+                    table.hashes = HashMap::new();
+                }
+            });
+        }
+    }
+
+    /// The hash of `object`, computed by `hash` the first time in this call
+    pub(super) fn once<T>(kind: Kind, object: &T, hash: impl FnOnce() -> i32) -> i32 {
+        once_at(kind, std::ptr::from_ref(object) as usize, hash)
+    }
+
+    /// The hash of the object at `address`, computed by `hash` the first
+    /// time in this call
+    pub(super) fn once_at(kind: Kind, address: usize, hash: impl FnOnce() -> i32) -> i32 {
+        let _call = Call::begin();
+        let key = (kind, address);
+        if let Some(known) = TABLE.with_borrow(|table| table.hashes.get(&key).copied()) {
+            return known;
+        }
+        let computed = hash();
+        TABLE.with_borrow_mut(|table| table.hashes.insert(key, computed));
+        computed
+    }
+}
+
 impl Analysis {
     /// The hash of a `Dictionary.TlmChannelEntry`
     pub fn tlm_channel_entry_scala_hash(&self, entry: &TlmChannelEntry) -> i32 {
@@ -122,6 +196,7 @@ impl Analysis {
     /// The hash of an entry holds the hash of its instance, which holds the
     /// hash of its whole component: each is computed once for all entries.
     pub fn tlm_channel_entry_scala_hashes(&self, entries: &[&TlmChannelEntry]) -> Vec<i32> {
+        let _call = memo::Call::begin();
         let mut components: HashMap<&Symbol, i32> = HashMap::new();
         let mut instances: HashMap<fpp_core::Node, i32> = HashMap::new();
         entries
@@ -148,11 +223,13 @@ impl Analysis {
     /// The hash of the `Type` that `ty` is, where it is not a string type
     /// that a type name gives a size
     pub fn type_scala_hash(&self, ty: &Type) -> i32 {
+        let _call = memo::Call::begin();
         self.type_hash(ty, None)
     }
 
     /// The hash of a `ComponentInstance`
     pub fn component_instance_scala_hash(&self, instance: &ComponentInstance) -> i32 {
+        let _call = memo::Call::begin();
         let component = &self.component_map[&instance.component_symbol];
         Self::component_instance_hash(instance, self.component_hash(component))
     }
@@ -202,6 +279,7 @@ impl Analysis {
 
     /// The hash of a `Component`
     fn component_hash(&self, c: &Component) -> i32 {
+        let _call = memo::Call::begin();
         product_hash(
             "Component",
             &[
@@ -406,15 +484,17 @@ impl Analysis {
 
     /// The hash of a `Type.Array`
     fn array_type_hash(&self, ty: &ArrayType) -> i32 {
-        product_hash(
-            "Array",
-            &[
-                annotated_node(&*ty.node),
-                self.anon_array_type_hash(&ty.anon_array, Some(&ty.node.elt_type)),
-                option(ty.default.as_ref(), |value| self.array_value_hash(value)),
-                option(ty.format.as_ref(), format_hash),
-            ],
-        )
+        memo::once(memo::Kind::Array, ty, || {
+            product_hash(
+                "Array",
+                &[
+                    annotated_node(&*ty.node),
+                    self.anon_array_type_hash(&ty.anon_array, Some(&ty.node.elt_type)),
+                    option(ty.default.as_ref(), |value| self.array_value_hash(value)),
+                    option(ty.format.as_ref(), format_hash),
+                ],
+            )
+        })
     }
 
     /// The hash of a `Type.AnonArray` whose element type is named by
@@ -431,28 +511,32 @@ impl Analysis {
 
     /// The hash of a `Type.Enum`
     fn enum_type_hash(&self, ty: &EnumType) -> i32 {
-        product_hash(
-            "Enum",
-            &[
-                annotated_node(&*ty.node),
-                product_hash("PrimitiveInt", &[ty.rep_type.scala_hash()]),
-                option(ty.default.as_ref(), |value| self.enum_constant_hash(value)),
-            ],
-        )
+        memo::once(memo::Kind::Enum, ty, || {
+            product_hash(
+                "Enum",
+                &[
+                    annotated_node(&*ty.node),
+                    product_hash("PrimitiveInt", &[ty.rep_type.scala_hash()]),
+                    option(ty.default.as_ref(), |value| self.enum_constant_hash(value)),
+                ],
+            )
+        })
     }
 
     /// The hash of a `Type.Struct`
     fn struct_type_hash(&self, ty: &StructType) -> i32 {
-        product_hash(
-            "Struct",
-            &[
-                annotated_node(&*ty.node),
-                self.anon_struct_type_hash(&ty.anon_struct, &ty.node.members),
-                option(ty.default.as_ref(), |value| self.struct_value_hash(value)),
-                name_map(&ty.sizes, |size| *size as i32),
-                name_map(&ty.formats, format_hash),
-            ],
-        )
+        memo::once(memo::Kind::Struct, ty, || {
+            product_hash(
+                "Struct",
+                &[
+                    annotated_node(&*ty.node),
+                    self.anon_struct_type_hash(&ty.anon_struct, &ty.node.members),
+                    option(ty.default.as_ref(), |value| self.struct_value_hash(value)),
+                    name_map(&ty.sizes, |size| *size as i32),
+                    name_map(&ty.formats, format_hash),
+                ],
+            )
+        })
     }
 
     /// The hash of a `Type.AnonStruct`, whose members are a map from names
@@ -475,6 +559,10 @@ impl Analysis {
 
     /// The hash of a `Value`
     fn value_hash(&self, value: &Value) -> i32 {
+        memo::once(memo::Kind::Value, value, || self.value_hash_once(value))
+    }
+
+    fn value_hash_once(&self, value: &Value) -> i32 {
         fpp_core::stack::grow(|| match value {
             Value::PrimitiveInteger(v) => product_hash(
                 "PrimitiveInt",
@@ -498,6 +586,17 @@ impl Analysis {
 
     /// The hash of a `Value.AnonArray`
     fn anon_array_value_hash(&self, value: &AnonArrayValue) -> i32 {
+        // The elements of an array expression are shared by every copy of
+        // its value
+        match value.storage() {
+            Some(elements) => memo::once_at(memo::Kind::Elements, elements, || {
+                self.anon_array_value_hash_once(value)
+            }),
+            None => self.anon_array_value_hash_once(value),
+        }
+    }
+
+    fn anon_array_value_hash_once(&self, value: &AnonArrayValue) -> i32 {
         product_hash(
             "AnonArray",
             &[
@@ -532,8 +631,10 @@ impl Analysis {
 
     /// The hash of a `Value.AnonStruct`
     fn anon_struct_value_hash(&self, value: &AnonStructValue) -> i32 {
-        let members = name_map(value.members.iter(), |member| self.value_hash(member));
-        product_hash("AnonStruct", &[members])
+        memo::once(memo::Kind::Members, &*value.members, || {
+            let members = name_map(value.members.iter(), |member| self.value_hash(member));
+            product_hash("AnonStruct", &[members])
+        })
     }
 
     /// The hash of a `Value.Struct`

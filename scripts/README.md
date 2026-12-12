@@ -95,6 +95,11 @@ describes the workflows that use them.
 | `python-fuzz.py` | the Python bindings on half-finished and very long input |
 | `lsp-attacks.py` | the supervisor of the language server under thousands of worker restarts (descriptors, threads, memory), a removed program, an address-space limit and a starved processor |
 | `lsp-restart.py` | the language server is the same process (identifier, streams, arguments, status, signals) however it is started: by absolute or relative path, through a link, from `PATH`, by Node, as the entry point of a wheel (`--server`); on macOS the supervisor and its worker have `MallocLargeCache=0` and the compiler tools do not |
+| `lsp-diagnostics-vs-check.py` | the first error that `fpp-check` reports is the first diagnostic the language server publishes for the same model, on every model of the supplemental tests and the reference suite; `--known FILE` lists the models that cannot be checked |
+| `depth-bound.py` | every developer tool refuses input nested deeper than the bound with an ordinary error and accepts it at the bound, for each construct of `depth_shapes.py` (`--sizes at,over,limit`: at the bound, one over, a file of 16 MiB); see `docs/depth-bound.md` |
+| `depth_shapes.py` | the nestable constructs that `depth-bound.py` and the two scripts below generate (a module, not a command) |
+| `measure-reference-depth.py` | the greatest depth of each construct that the reference accepts (native image, jar with `-Xss1g`); needs the reference tools |
+| `depth-time-vs-reference.py` | time of the native image of the reference and of the Rust `fpp-check` at the same depth, per construct; needs the native image |
 | `check-job-timeouts.py` | fails unless every job of every workflow has `timeout-minutes` (CI, with the workflow lint) |
 | `test-each.py` | run every test of the workspace in a process of its own, as the `Test` step of CI does: a line when each starts and ends, its peak memory, and an end to a test that passes its time or memory bound (`--self-test`) |
 | `ci-watchdog.py` | run a command of CI under a watch on memory, processes and time, and end it with a log before the runner is lost (`--self-test`) |

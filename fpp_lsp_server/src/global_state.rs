@@ -29,6 +29,11 @@ pub struct TranslationUnitCache {
     pub include_context_map: FxHashMap<SourceFile, fpp_parser::IncludeParentKind>,
     pub gc: fpp_core::GarbageCollectionSet,
     pub diagnostics: FxHashSet<usize>,
+    /// The reference identifiers that the nodes of the unit hold: those of
+    /// parsing the file, of the files it includes, and of its state enums.
+    /// The tools number all files, then all includes, then all enums, and
+    /// each analysis numbers the cached units so (see `Task::Analysis`).
+    pub node_ids: std::sync::Mutex<[std::ops::Range<usize>; 3]>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -342,6 +347,14 @@ impl GlobalState {
         let mut state = GlobalState::new(workspace_folders, connection.sender, capabilities);
         state.analysis_enabled = analysis_enabled;
         state.fault_injection = fault_injection;
+        if let (true, Some(ms)) = (
+            fault_injection,
+            std::env::var("FPP_LSP_FAULT_SLOW_ANALYSIS_MS")
+                .ok()
+                .and_then(|ms| ms.parse().ok()),
+        ) {
+            crate::diagnostics::SLOW_ANALYSIS_MS.store(ms, std::sync::atomic::Ordering::Relaxed);
+        }
         // Discover the `.fpp-lsp` project config and index the workspace on startup.
         state.task(Task::ReloadWorkspace);
         state.main_loop(connection.receiver)

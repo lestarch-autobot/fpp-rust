@@ -150,10 +150,14 @@ impl RequestDispatcher<'_> {
 /// it is a defect of the server, and it ends there: the client gets an
 /// internal error for a request, and the main loop goes on.
 pub(crate) fn contained<T>(handler: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
-    panic::catch_unwind(panic::AssertUnwindSafe(handler)).unwrap_or_else(|_| {
-        Err(anyhow::anyhow!(
-            "internal error: the request handler panicked"
-        ))
+    panic::catch_unwind(panic::AssertUnwindSafe(handler)).unwrap_or_else(|panic| {
+        // Input that recurses deeper than the bound is refused, not a defect
+        match fpp_core::stack::too_deep(&*panic) {
+            true => Err(anyhow::Error::new(fpp_core::stack::TooDeep)),
+            false => Err(anyhow::anyhow!(
+                "internal error: the request handler panicked"
+            )),
+        }
     })
 }
 

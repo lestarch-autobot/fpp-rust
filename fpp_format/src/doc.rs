@@ -183,11 +183,27 @@ pub fn render(doc: &Doc, width: usize, indent_width: usize) -> String {
                     col += flat.chars().count();
                 }
                 Mode::Break => {
-                    emit_break(&mut out, &mut col, &mut line, *cont, ind, indent_width);
+                    emit_break(
+                        &mut out,
+                        &mut col,
+                        &mut line,
+                        *cont,
+                        ind,
+                        indent_width,
+                        width,
+                    );
                 }
             },
             Doc::Hard { cont } => {
-                emit_break(&mut out, &mut col, &mut line, *cont, ind, indent_width);
+                emit_break(
+                    &mut out,
+                    &mut col,
+                    &mut line,
+                    *cont,
+                    ind,
+                    indent_width,
+                    width,
+                );
             }
         }
     }
@@ -203,14 +219,19 @@ fn emit_break(
     cont: bool,
     ind: i32,
     iw: usize,
+    width: usize,
 ) {
     if cont {
         out.push_str(" \\");
     }
     out.push('\n');
     *line += 1;
-    let spaces = ind.max(0) as usize * iw;
-    out.push_str(&" ".repeat(spaces));
+    // Indentation stops at the line width. Beyond it no text fits on the
+    // line anyway, and the indentation of n nested levels would take
+    // n * n / 2 levels of spaces: a file of 390 KB that nests 200,000
+    // brackets would become 40 GB of spaces.
+    let spaces = (ind.max(0) as usize).saturating_mul(iw).min(width);
+    out.extend(std::iter::repeat_n(' ', spaces));
     *col = spaces;
 }
 
@@ -331,8 +352,11 @@ fn align(text: &str, anchors: &[Anchor], iw: usize) -> String {
     lines.join("\n")
 }
 
-/// Trim trailing whitespace on each line, except the lines listed in
-/// `verbatim_lines`, and ensure exactly one final newline.
+/// Trim the trailing blanks of each line, except the lines listed in
+/// `verbatim_lines`, and ensure exactly one final newline. A blank is what
+/// the lexer skips between tokens: a space or a tab. Any other character
+/// at the end of an annotation or a comment is part of its text (a no-break
+/// space, say), and the carriage return of a line end is put back later.
 fn finish(text: String, verbatim_lines: &[usize]) -> String {
     let mut out: String = text
         .split('\n')
@@ -341,7 +365,7 @@ fn finish(text: String, verbatim_lines: &[usize]) -> String {
             if verbatim_lines.binary_search(&i).is_ok() {
                 l
             } else {
-                l.trim_end()
+                l.trim_end_matches([' ', '\t', '\r'])
             }
         })
         .collect::<Vec<_>>()

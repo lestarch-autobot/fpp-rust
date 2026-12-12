@@ -122,6 +122,38 @@ fn resolves_relative_to_including_file() {
     assert!(units.iter().any(|u| u.path.ends_with("sub/b.fppi")));
 }
 
+/// The path of an include is the value of its string literal, as the
+/// compiler tools read it (`fpp_parser::string_literal_value`): an escaped
+/// character is the character, the indent of a multi-line literal is not
+/// part of it, and white space other than that indent is.
+#[test]
+fn the_path_is_the_value_of_the_literal() {
+    let dir = TmpDir::new();
+    dir.write(
+        "root.fpp",
+        "include \"q\\\"x.fppi\"\ninclude \"\"\"\n  indent.fppi\"\"\"\n\
+         include \"\"\"\u{a0}nbsp.fppi\"\"\"\ninclude \"\"\"end.fppi \"\"\"\n",
+    );
+    let names = ["q\"x.fppi", "indent.fppi", "\u{a0}nbsp.fppi", "end.fppi "];
+    for name in names {
+        dir.write(name, "constant   a = 1\n");
+    }
+    // What the trimmed paths would name: not included
+    dir.write("nbsp.fppi", "constant   b = 1\n");
+    dir.write("end.fppi", "constant   b = 1\n");
+
+    let units = fmt(&dir.0.join("root.fpp")).expect("format should succeed");
+    let mut found: Vec<_> = units
+        .iter()
+        .map(|unit| unit.path.file_name().unwrap().to_str().unwrap())
+        .filter(|name| *name != "root.fpp")
+        .collect();
+    found.sort();
+    let mut expected = names.to_vec();
+    expected.sort();
+    assert_eq!(found, expected);
+}
+
 #[test]
 fn formats_shared_fragment_once() {
     let dir = TmpDir::new();

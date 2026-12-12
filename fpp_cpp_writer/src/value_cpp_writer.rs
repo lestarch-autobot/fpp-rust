@@ -79,6 +79,67 @@ pub fn write_struct_members(s: &CppWriterState, v: &StructValue) -> String {
 /// default values share their members, so a comparison of the parts of a
 /// chain of nested struct types would visit 2^n values.
 pub fn equal(v1: &Value, v2: &Value) -> bool {
+    let _call = compared::Call::begin();
+    equal_values(v1, v2)
+}
+
+/// The pairs of element lists and of member maps that one call of [`equal`]
+/// has already compared, by their places in memory.
+///
+/// Values share their parts, but two values that are equal need not share
+/// them (an array expression `[c, c]` converted to an array type holds two
+/// conversions of `c`): without this, a chain of n such constants is
+/// compared in 2^n steps, as in the reference. Both values are borrowed for
+/// the whole call and the table is emptied when it returns, so no address
+/// in it outlives its object.
+mod compared {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct Table {
+        depth: usize,
+        pairs: HashMap<(usize, usize), bool>,
+    }
+
+    thread_local! {
+        static TABLE: RefCell<Table> = RefCell::default();
+    }
+
+    pub(super) struct Call;
+
+    impl Call {
+        pub(super) fn begin() -> Call {
+            TABLE.with_borrow_mut(|table| table.depth += 1);
+            Call
+        }
+    }
+
+    impl Drop for Call {
+        fn drop(&mut self) {
+            TABLE.with_borrow_mut(|table| {
+                table.depth -= 1;
+                if table.depth == 0 {
+                    table.pairs = HashMap::new();
+                }
+            });
+        }
+    }
+
+    /// Whether the objects at `a` and `b` are equal, found by `equal` the
+    /// first time in this call
+    pub(super) fn once(a: usize, b: usize, equal: impl FnOnce() -> bool) -> bool {
+        let _call = Call::begin();
+        if let Some(known) = TABLE.with_borrow(|table| table.pairs.get(&(a, b)).copied()) {
+            return known;
+        }
+        let found = equal();
+        TABLE.with_borrow_mut(|table| table.pairs.insert((a, b), found));
+        found
+    }
+}
+
+fn equal_values(v1: &Value, v2: &Value) -> bool {
     match (v1, v2) {
         (Value::PrimitiveInteger(a), Value::PrimitiveInteger(b)) => {
             a.value == b.value && a.kind == b.kind
@@ -127,6 +188,13 @@ fn equal_anon_arrays(a: &AnonArrayValue, b: &AnonArrayValue) -> bool {
     if a.same_elements(b) {
         return true;
     }
+    match (a.storage(), b.storage()) {
+        (Some(x), Some(y)) => compared::once(x, y, || equal_elements(a, b)),
+        _ => equal_elements(a, b),
+    }
+}
+
+fn equal_elements(a: &AnonArrayValue, b: &AnonArrayValue) -> bool {
     a.len() == b.len()
         && match (a.repeated_element(), b.repeated_element()) {
             (Some(x), Some(y)) => equal(x, y),
@@ -141,10 +209,16 @@ fn equal_arrays(a: &ArrayValue, b: &ArrayValue) -> bool {
 
 fn equal_anon_structs(a: &AnonStructValue, b: &AnonStructValue) -> bool {
     Arc::ptr_eq(&a.members, &b.members)
-        || a.members.len() == b.members.len()
-            && a.members
-                .iter()
-                .all(|(name, v)| b.members.get(name).is_some_and(|w| equal(v, w)))
+        || compared::once(
+            Arc::as_ptr(&a.members) as usize,
+            Arc::as_ptr(&b.members) as usize,
+            || {
+                a.members.len() == b.members.len()
+                    && a.members
+                        .iter()
+                        .all(|(name, v)| b.members.get(name).is_some_and(|w| equal(v, w)))
+            },
+        )
 }
 
 fn equal_structs(a: &StructValue, b: &StructValue) -> bool {
