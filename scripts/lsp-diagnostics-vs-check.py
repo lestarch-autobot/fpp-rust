@@ -62,6 +62,8 @@ import threading
 import time
 import urllib.parse
 
+from scratch import remove_tree
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RELEASE = os.path.join(ROOT, "target", "release")
 
@@ -256,7 +258,7 @@ def check(path):
         return "differ", "fpp-check: %r; server first: %r (%s)" % (
             expected, there[0], "among the others" if among else "not published")
     finally:
-        shutil.rmtree(workspace, ignore_errors=True)
+        remove_tree(workspace, ignore_errors=True)
 
 
 def main():

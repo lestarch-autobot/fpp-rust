@@ -37,6 +37,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from scratch import remove_tree
+
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "reference" / "fpp" / "docs"
 OUT = ROOT / "target" / "differential-docs"
@@ -124,7 +126,7 @@ def main():
     options = parser.parse_args()
 
     if OUT.exists():
-        shutil.rmtree(OUT)
+        remove_tree(OUT)
     OUT.mkdir(parents=True)
     shutil.copy(DOCS / "users-guide" / BUILT_IN, OUT / BUILT_IN)
     kinds = {"ok": extract_guide("ok"), "err": extract_guide("err"), "spec": extract_spec()}

@@ -2537,6 +2537,31 @@ and `//tmp/../nonexistent/x.fpp` (paths outside the test directory), and the
 generated inputs of `gen_large.py`: the nested ones overflow the JVM stack of
 the reference, the others are several megabytes.
 
+### Scripts that delete
+
+`rm -rf "$work"` of `scripts/differential.sh` removed a checkout on a full
+disk: `mktemp -d` failed, `work` was empty, and `cd "$work" && pwd -P` made
+it the current directory. Reproduced on a full ext4 file system in a mount
+namespace, with the system calls traced. Since then
+
+- the shell and Python scripts delete recursively only through
+  `scripts/remove-tree.sh` and `remove_tree` of `scripts/scratch.py`, which
+  remove a path only below the directory of temporary files, `target/`, a
+  directory that the caller names, or one that holds the marker file the
+  script wrote; `scripts/check-recursive-deletes.py` fails CI on any other
+  recursive delete. The helpers check where a path is, not that it holds
+  anything.
+- Rust and JavaScript delete recursively in test code only (75 and 2 sites,
+  counted per file in `scripts/recursive-deletes.txt`). Each was read: the
+  path is a compile-time directory of `target/` with a literal name, a
+  directory that `mkdtemp` made, or `std::env::temp_dir()` with a name
+  `fpp-<literal>-<process>`. **Not changed:** with `TMPDIR` set and empty
+  `temp_dir()` is empty, so those 51 sites remove a directory of that name
+  in the working directory, which the test then makes; they cannot remove
+  the working directory or anything else in it.
+  `fpp_layout_writer/src/java_files.rs` removes `../target/files-probe`
+  relative to the working directory, which is the crate under `cargo test`.
+
 ### Command-line layer (foundation)
 
 - `fpp::scopt` reproduces the scopt behavior that the differential CLI check
