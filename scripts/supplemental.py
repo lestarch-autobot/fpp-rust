@@ -287,13 +287,21 @@ def jvm_trace_message(stderr):
     """The message of the exception if `stderr` is the output of the reference
     when it ends with an uncaught JVM exception, else None: the line
     `Exception in thread "main" MESSAGE`, then frames (`\tat ...`) and
-    nothing else."""
-    first, *frames = stderr.split(b"\n")
-    if not first.startswith(JVM_TRACE) or len(frames) < 2 or frames[-1] != b"":
+    nothing else. The message may have several lines (an internal error that
+    quotes a location has): it ends where the first frame begins, and no
+    line after that may be anything but a frame."""
+    *lines, last = stderr.split(b"\n")
+    if not lines or not lines[0].startswith(JVM_TRACE) or last != b"":
         return None
-    if not all(frame.startswith(JVM_FRAME) for frame in frames[:-1]):
+    count = next(
+        (index for index, line in enumerate(lines) if line.startswith(JVM_FRAME)),
+        len(lines),
+    )
+    if count == len(lines):
         return None
-    return first[len(JVM_TRACE):]
+    if not all(frame.startswith(JVM_FRAME) for frame in lines[count:]):
+        return None
+    return b"\n".join(lines[:count])[len(JVM_TRACE):]
 
 
 def is_jvm_trace(expected):
