@@ -133,13 +133,13 @@ def run(command, deadline, stdin=None):
             ended = True
             try:
                 os.killpg(process.pid, 9)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
                 pass
         time.sleep(0.02)
     # What the process left behind holds the pipe open otherwise
     try:
         os.killpg(process.pid, 9)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         pass
     reader.join()
     process.returncode = os.waitstatus_to_exitcode(status)
@@ -187,7 +187,14 @@ def lsp(path, deadline, refused):
             if message.get("id") == ident and "method" not in message:
                 return "error %s" % message["error"]["code"] if "error" in message else "result"
 
-    watchdog = threading.Timer(deadline, lambda: os.killpg(process.pid, 9))
+    def end():
+        # macOS answers EPERM for a group that has only ended processes
+        try:
+            os.killpg(process.pid, 9)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    watchdog = threading.Timer(deadline, end)
     watchdog.start()
     try:
         send({"id": 1, "method": "initialize", "params": {
@@ -217,7 +224,7 @@ def lsp(path, deadline, refused):
         watchdog.cancel()
         try:
             os.killpg(process.pid, 9)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
         process.wait()
     if status != 0:

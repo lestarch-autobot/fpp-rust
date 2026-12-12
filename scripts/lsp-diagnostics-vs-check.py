@@ -166,7 +166,9 @@ def check(path):
         text = open(path, encoding="utf-8", newline="").read()
     except (UnicodeDecodeError, OSError):
         return "unreadable", ""
-    workspace = tempfile.mkdtemp(prefix="fpp-diag-")
+    # Resolved: on macOS the directory is below a symbolic link, and
+    # fpp-check, run in it, names the files by the resolved path
+    workspace = os.path.realpath(tempfile.mkdtemp(prefix="fpp-diag-"))
     try:
         name = os.path.basename(path)
         # What the file may include comes with it; the other models do not
