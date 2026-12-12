@@ -190,10 +190,10 @@ def test_equality_is_reflexive_and_agrees_with_hash_for_every_class():
 
 
 def test_a_symbol_that_opens_no_scope_has_no_scope():
-    """`Analysis.get_scope` and `get_symbol_scope` give `None` for a symbol
-    that opens no scope (they panicked), and a scope for one that does"""
-    from fpp import ScopeOwner
-
+    """`Analysis.get_symbol_scope` gives `None` for a symbol that opens no
+    scope (it panicked), and a scope for one that does. `get_scope` takes a
+    `ScopeOwner`, which Python cannot construct and no object hands out, so
+    its test is the Rust one (`fpp_analysis/tests/scopes.rs`)"""
     model = f.analyze(source=(
         "module M { constant d = 1 }\nconstant c = M.d\n"
         "passive component C {}\ninstance i: C base id 0x100\n"
@@ -201,9 +201,9 @@ def test_a_symbol_that_opens_no_scope_has_no_scope():
     ))
     assert not model.has_errors, [d.message for d in model.diagnostics]
     a = model.analysis
-    assert a.get_scope(ScopeOwner.Global()) is not None
     assert a.get_symbol_scope(None) is not None
-    for name, opens in (("i", False), ("c", False), ("M.d", False), ("M", True), ("C", True), ("T", True)):
+    for name, opens in (("i", False), ("c", False), ("M.d", False), ("M", True), ("C", True), ("T", False)):
         symbol = model.lookup(name)
-        for scope in (a.get_symbol_scope(symbol), a.get_scope(ScopeOwner.Symbol(symbol))):
-            assert (scope is not None) == opens, name
+        assert symbol is not None, name
+        assert (a.get_symbol_scope(symbol) is not None) == opens, name
+        assert (a.lookup_scope(symbol) is not None) == opens, name

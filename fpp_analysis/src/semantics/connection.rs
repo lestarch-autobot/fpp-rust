@@ -98,7 +98,7 @@ impl Endpoint {
     /// and template interface parameters
     ///
     /// The reference looks the port up with `top.portMap(name)`
-    /// (`Connection.scala:223`), which throws when the topology has no port
+    /// (`Connection.scala:231`), which throws when the topology has no port
     /// of that name: a topology bound to an instance parameter of a template
     /// that does not implement the interface of the parameter.
     pub fn get_underlying_endpoint(&self, a: &Analysis) -> SemanticResult<Endpoint> {

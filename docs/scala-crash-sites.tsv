@@ -246,9 +246,9 @@ analysis/Semantics/Component.scala:87	head	checked
 analysis/Semantics/Component.scala:333	head	checked
 analysis/Semantics/Component.scala:342	head	checked
 analysis/Semantics/Component.scala:386	throw	asserted
-analysis/Semantics/Connection.scala:141	get	direction
-analysis/Semantics/Connection.scala:150	get	direction
-analysis/Semantics/Connection.scala:223	apply	reached
+analysis/Semantics/Connection.scala:143	get	direction
+analysis/Semantics/Connection.scala:152	get	direction
+analysis/Semantics/Connection.scala:231	apply	reached
 analysis/Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:14	apply	usedef
 analysis/Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:70	pattern	usedef
 analysis/Semantics/Event.scala:50	apply,pattern	event

@@ -263,9 +263,9 @@ throws at a site that is not "yes" here.
 | `Semantics/Component.scala:333` | head | no | class `checked`: partial operations behind a check in the same function |
 | `Semantics/Component.scala:342` | head | no | class `checked`: partial operations behind a check in the same function |
 | `Semantics/Component.scala:386` | throw | no | class `asserted`: other explicit internal errors |
-| `Semantics/Connection.scala:141` | get | no | class `direction`: `getDirection.get` of an endpoint |
-| `Semantics/Connection.scala:150` | get | no | class `direction`: `getDirection.get` of an endpoint |
-| `Semantics/Connection.scala:223` | apply | yes | 40 tests, first `fpp-check/r5b_b7_t14` |
+| `Semantics/Connection.scala:143` | get | no | class `direction`: `getDirection.get` of an endpoint |
+| `Semantics/Connection.scala:152` | get | no | class `direction`: `getDirection.get` of an endpoint |
+| `Semantics/Connection.scala:231` | apply | yes | 40 tests, first `fpp-check/r5b_b7_t14` |
 | `Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:14` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
 | `Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:70` | pattern | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
 | `Semantics/Event.scala:50` | apply,pattern | no | class `event`: the interval of an event throttle |

@@ -95,7 +95,7 @@ this class has no such test.
 | `CheckSemantics/EvalConstantExprs.scala:278` | 31 | `fpp-check/r4_f1_in_component`, `fpp-to-layout/r4_f1_member_of_elt` |
 | `CheckSemantics/FinalizeConstantExprs.scala:120` | 7 | `fpp-check/r4_f1_member_literal_ok`, `fpp-to-layout/r4_f1_member_literal_ok` |
 | `CheckSemantics/FinalizeConstantExprs.scala:99` | 5 | `fpp-check/r4_f1_member_paren_ok`, `fpp-to-layout/r4_f1_member_paren_ok` |
-| `Semantics/Connection.scala:223` | 35 | `fpp-check/r5b_b7_t14`, `fpp-to-layout/r5b_portmap_b8_u13` |
+| `Semantics/Connection.scala:231` | 35 | `fpp-check/r5b_b7_t14`, `fpp-to-layout/r5b_portmap_b8_u13` |
 | `Semantics/PortInstance.scala:343` | 25 | `fpp-check/r4_f3_mod_as_time`, `fpp-to-layout/r4_mod_as_time` |
 | `Semantics/StateMachine/State.scala:17` | 3 | `fpp-to-cpp/r5b_site_sm_dup_entry`, `fpp-to-cpp/r5b_site_sm_dup_entry_trans` |
 
@@ -292,8 +292,8 @@ its site.
 
 | Site | Operation | Attack or argument |
 | --- | --- | --- |
-| `Connection.scala:223` | `top.portMap(name)` | **Reached**: an endpoint names a port of a topology used as an interface instance (through a template parameter) that the topology does not define. `r5b_portmap_*` in every tool. |
-| `Connection.scala:141`, `:150` | `pi.getDirection.get` | `getThisEndpoint` and `getOtherEndpoint` are called from `MatchedPortNumbering` only, with a port instance of a `match` specifier. `Component.constructPortMatching` (`Component.scala:504` to `:512`) requires a general port there, which has a direction. Attack: `r5b_site_topo_match_internal_port`. |
+| `Connection.scala:231` | `top.portMap(name)` | **Reached**: an endpoint names a port of a topology used as an interface instance (through a template parameter) that the topology does not define. `r5b_portmap_*` in every tool. |
+| `Connection.scala:143`, `:152` | `pi.getDirection.get` | `getThisEndpoint` and `getOtherEndpoint` are called from `MatchedPortNumbering` only, with a port instance of a `match` specifier. `Component.constructPortMatching` (`Component.scala:504` to `:512`) requires a general port there, which has a direction. Attack: `r5b_site_topo_match_internal_port`. |
 | `Topology.scala:258`, `:271` | `pi.getDirection.get` | `assignPortNumber` and `getPortNumber` receive the port instance of an endpoint of a connection of the topology (`Topology.scala:351`, `:375`, `GeneralPortNumbering.scala:16` to `:37`) or a matched port (above). `Connection.fromAst` and `Topology.addPort` reject an internal port, the only kind without a direction. Attacks: `r5b_site_dir_internal_endpoint`, `_internal_from`, `_special_endpoint`, `_top_port_internal`. |
 | `CheckComponentInstanceDefs.scala:29` | `a.componentInstance.get` | Set to `Some(ci)` at `:21`, in the same `for`. |
 | `CheckComponentInstanceDefs.scala:39` | `a.componentInstance.get` | `specInitAnnotatedNode`: the grammar has an init specifier only as a member of a component instance definition, and the visitor reaches members through `:21`. |
