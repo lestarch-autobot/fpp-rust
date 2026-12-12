@@ -1350,6 +1350,11 @@ native image, and nothing else: a difference not in this table is a defect.
     at 2000: 1.86 GB against 88 MB of the native image). That test covers
     the stops inside the interface pass only; no test fails when a stop
     after another pass is removed.
+    The memory is compared on Linux only: the figures of the native image
+    are those of Linux x86-64, and it was not measured elsewhere. On macOS
+    arm64 the test checks status and growth of the time; in CI `fpp-check`
+    took 189,824 KB there for `nestw` at 800, against 188,440 KB of the
+    native image on Linux.
 - **`fpp_analysis/tests/expr/sizeof_too_large`.** The input is unchanged
   and its expected output is now empty: the jar and the native image print
   nothing and exit with 0 on it. The test is a unit test of `fpp_analysis`
