@@ -187,14 +187,14 @@ def lsp(path, deadline, refused):
             if message.get("id") == ident and "method" not in message:
                 return "error %s" % message["error"]["code"] if "error" in message else "result"
 
-    def end():
+    def stop():
         # macOS answers EPERM for a group that has only ended processes
         try:
             os.killpg(process.pid, 9)
         except (ProcessLookupError, PermissionError):
             pass
 
-    watchdog = threading.Timer(deadline, end)
+    watchdog = threading.Timer(deadline, stop)
     watchdog.start()
     try:
         send({"id": 1, "method": "initialize", "params": {
