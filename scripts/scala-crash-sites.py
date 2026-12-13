@@ -272,6 +272,24 @@ def tool_panics():
     return rows
 
 
+COUNTERPARTS = os.path.join(ROOT, "docs/rust-crash-counterparts.tsv")
+
+
+def counterparts():
+    """{site: file:line or None} of docs/rust-crash-counterparts.tsv: where
+    fpp-rust writes the exception line of a site that user input reaches"""
+    places = {}
+    with open(COUNTERPARTS) as table:
+        for row in table.read().splitlines():
+            if row and not row.startswith("#"):
+                site, path, text = row.split("\t")
+                with open(os.path.join(ROOT, path)) as source:
+                    numbers = [n for n, line in enumerate(source, 1) if text in line]
+                # One line, or the row does not say which code is meant
+                places[site] = f"{path}:{numbers[0]}" if len(numbers) == 1 else None
+    return places
+
+
 def reachability(found, classes, traced, titles, arguments):
     out = [
         "# Crash sites and silent paths: can user input reach them?",
@@ -290,9 +308,17 @@ def reachability(found, classes, traced, titles, arguments):
         "`scripts/differential-wrong-kinds.py`, which fails when the reference",
         "throws at a site that is not \"yes\" here.",
         "",
-        "| Site | Operation | User input reaches it | Evidence |",
-        "| --- | --- | --- | --- |",
+        "",
+        "The last column is where fpp-rust writes the exception line of a site",
+        "that is reached (`docs/rust-crash-counterparts.tsv`). A site that is",
+        "not reached has none: fpp-rust has no code that writes its line, and",
+        "where a pass of fpp-rust lacks the entry that the site reads it takes",
+        "one of the paths of the next two sections.",
+        "",
+        "| Site | Operation | User input reaches it | Evidence | fpp-rust |",
+        "| --- | --- | --- | --- | --- |",
     ]
+    places = counterparts()
     yes = 0
     for site, kinds, _ in found:
         name = classes.get(site, "?")
@@ -301,11 +327,11 @@ def reachability(found, classes, traced, titles, arguments):
             yes += 1
             tests = traced.get(site, [])
             evidence = f"{len(tests)} tests, first `{tests[0]}`" if tests else "none"
-            out.append(f"| `{short}` | {kinds} | yes | {evidence} |")
+            out.append(f"| `{short}` | {kinds} | yes | {evidence} | `{places.get(site)}` |")
         elif site in arguments:
-            out.append(f"| `{short}` | {kinds} | no | {arguments[site]} |")
+            out.append(f"| `{short}` | {kinds} | no | {arguments[site]} | |")
         else:
-            out.append(f"| `{short}` | {kinds} | no | class `{name}`: {titles.get(name, '')} |")
+            out.append(f"| `{short}` | {kinds} | no | class `{name}`: {titles.get(name, '')} | |")
     out += ["", f"{len(found)} sites, {yes} reached.", ""]
     out += [
         "## Lookups that a pass of fpp-rust leaves out without an error",
@@ -326,6 +352,7 @@ def reachability(found, classes, traced, titles, arguments):
     ]
     out += [f"| `{place}` | {what} |" for place, what in rust_skips()]
     reasons = early_return_reasons()
+    returns = rust_early_returns()
     out += [
         "",
         "## Early returns of a pass that record nothing",
@@ -337,12 +364,22 @@ def reachability(found, classes, traced, titles, arguments):
         "by an earlier visit or is not this visitor's. \"Reported\": an error",
         "was reported on this path or before it, and the reason says where.",
         "",
+        "",
+        f"{len(returns)} returns: {sum(1 for r in returns if reasons.get(r[:2], '').startswith('Done'))} \"Done\", "
+        f"{sum(1 for r in returns if reasons.get(r[:2], '').startswith('Reported'))} \"Reported\", "
+        "the others say what they record instead.",
+        "The report of the seventh review",
+        "spoke of 18 such returns; that was a count by hand of three kinds",
+        "(memoization, topologies that are no deployment, state machines",
+        "after a reported error) and it was wrong. No 18 rows are meant: the",
+        "scan that writes this table is the count.",
+        "",
         "| Place | Condition | Why nothing is recorded |",
         "| --- | --- | --- |",
     ]
     out += [
         f"| `{place}` | `{key.replace('|', chr(92) + '|')}` | {reasons.get((name, key), 'NO REASON')} |"
-        for name, key, place in rust_early_returns()
+        for name, key, place in returns
     ]
     out += [
         "",
@@ -391,6 +428,10 @@ def main():
     unreasoned = sorted(set(returns) - set(reasons))
     for name, key in unreasoned:
         print(f"{returns[(name, key)]} returns early and docs/rust-early-returns.tsv has no reason for: {name}\t{key}")
+    places = counterparts()
+    uncountered = sorted(site for site, name in classes.items() if name == "reached" and not places.get(site))
+    for site in uncountered:
+        print(f"{site} is reached, and docs/rust-crash-counterparts.tsv names no line of fpp-rust that is there")
     unused = sorted(set(reasons) - set(returns))
     for name, key in unused:
         print(f"docs/rust-early-returns.tsv has a reason for a return that is gone: {name}\t{key}")
@@ -402,7 +443,7 @@ def main():
     if not current:
         print("docs/CRASH-REACHABILITY.md is not what this script generates: run it with --write")
     print(f"{len(found)} sites, {len(set(classes.values()))} classes")
-    return 1 if missing or stale or undocumented or unproven or unargued or unreasoned or unused or not current else 0
+    return 1 if missing or stale or undocumented or unproven or unargued or unreasoned or unused or uncountered or not current else 0
 
 
 if __name__ == "__main__":

@@ -418,7 +418,10 @@ fn action_symbols_of_transition_expr(
 
 /// Resolve a `do { }` expression's action idents to symbols.
 fn action_symbols(sma: &StateMachineAnalysis, d: &DoExpr) -> Vec<StateMachineSymbol> {
-    d.actions.iter().map(|a| sma.get_action_symbol(a)).collect()
+    d.actions
+        .iter()
+        .filter_map(|a| sma.get_action_symbol(a))
+        .collect()
 }
 
 /// Assemble the hover-detail text for a transition: `trigger / a1 a2`, or just

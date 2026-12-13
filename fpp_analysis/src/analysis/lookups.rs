@@ -182,7 +182,8 @@ impl Analysis {
                     ii,
                 )))
             }
-            _ => unreachable!("get_interface_instance_symbol returns an interface instance symbol"),
+            // `get_interface_instance_symbol` gives no other kind
+            _ => self.unresolved(),
         }
     }
 

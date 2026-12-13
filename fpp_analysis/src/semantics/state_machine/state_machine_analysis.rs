@@ -119,7 +119,7 @@ impl StateMachineAnalysis {
     ///
     /// A type mismatch here is non-blocking: the diagnostic is emitted in place
     /// and `None` is returned as the fallback common type so analysis continues.
-    pub fn common_type_at_choice(
+    pub(crate) fn common_type_at_choice(
         &self,
         te: &StateMachineTypedElement,
         te1: &StateMachineTypedElement,
@@ -151,7 +151,7 @@ impl StateMachineAnalysis {
     ///
     /// A mismatch here is non-blocking: the diagnostic is emitted in place and
     /// the call-site type is returned as the fallback so analysis continues.
-    pub fn convert_type_options_at_call_site(
+    pub(crate) fn convert_type_options_at_call_site(
         &self,
         loc: fpp_core::Span,
         te_kind: &str,
@@ -185,43 +185,52 @@ impl StateMachineAnalysis {
         }
     }
 
-    /// Get an action symbol from an identifier node
-    pub fn get_action_symbol(&self, action: &fpp_ast::Ident) -> StateMachineSymbol {
-        let sym = self
-            .use_def_map
-            .get(&action.id())
-            .expect("the use was resolved to its definition")
-            .clone();
-        match sym {
-            StateMachineSymbol::Action(_) => sym,
-            _ => panic!("expected action symbol"),
+    /// The action symbol that an identifier node uses: `None` for a node
+    /// that is no use of an action of this state machine, or one that did
+    /// not resolve
+    pub fn get_action_symbol(&self, action: &fpp_ast::Ident) -> Option<StateMachineSymbol> {
+        match self.use_def_map.get(&action.id())? {
+            sym @ StateMachineSymbol::Action(_) => Some(sym.clone()),
+            _ => None,
         }
     }
 
-    /// Get a guard symbol from an identifier node
-    pub fn get_guard_symbol(&self, guard: &fpp_ast::Ident) -> StateMachineSymbol {
-        let sym = self
-            .use_def_map
-            .get(&guard.id())
+    /// The action symbol of a use in a state machine that passed the analysis
+    pub(crate) fn action_symbol(&self, action: &fpp_ast::Ident) -> StateMachineSymbol {
+        self.get_action_symbol(action)
             .expect("the use was resolved to its definition")
-            .clone();
-        match sym {
-            StateMachineSymbol::Guard(_) => sym,
-            _ => panic!("expected guard symbol"),
+    }
+
+    /// The guard symbol that an identifier node uses: `None` for a node
+    /// that is no use of a guard of this state machine, or one that did
+    /// not resolve
+    pub fn get_guard_symbol(&self, guard: &fpp_ast::Ident) -> Option<StateMachineSymbol> {
+        match self.use_def_map.get(&guard.id())? {
+            sym @ StateMachineSymbol::Guard(_) => Some(sym.clone()),
+            _ => None,
         }
     }
 
-    /// Get a signal symbol from an identifier node
-    pub fn get_signal_symbol(&self, signal: &fpp_ast::Ident) -> StateMachineSymbol {
-        let sym = self
-            .use_def_map
-            .get(&signal.id())
+    /// The guard symbol of a use in a state machine that passed the analysis
+    pub(crate) fn guard_symbol(&self, guard: &fpp_ast::Ident) -> StateMachineSymbol {
+        self.get_guard_symbol(guard)
             .expect("the use was resolved to its definition")
-            .clone();
-        match sym {
-            StateMachineSymbol::Signal(_) => sym,
-            _ => panic!("expected signal symbol"),
+    }
+
+    /// The signal symbol that an identifier node uses: `None` for a node
+    /// that is no use of a signal of this state machine, or one that did
+    /// not resolve
+    pub fn get_signal_symbol(&self, signal: &fpp_ast::Ident) -> Option<StateMachineSymbol> {
+        match self.use_def_map.get(&signal.id())? {
+            sym @ StateMachineSymbol::Signal(_) => Some(sym.clone()),
+            _ => None,
         }
+    }
+
+    /// The signal symbol of a use in a state machine that passed the analysis
+    pub(crate) fn signal_symbol(&self, signal: &fpp_ast::Ident) -> StateMachineSymbol {
+        self.get_signal_symbol(signal)
+            .expect("the use was resolved to its definition")
     }
 
     /// Get a state or choice from a qualified identifier node

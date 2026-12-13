@@ -24,6 +24,9 @@ use fpp_analysis::semantics::state_machine::{StateMachine, StateMachineSymbol};
 use fpp_ast::{DefStateMachine, StateMachineMember};
 use fpp_codegen::{Line, add_blank_prefix, indent_in, line, lines};
 use fpp_core::Spanned;
+/// Why a use in a state machine that passed the analysis has a symbol
+const RESOLVED: &str = "the use was resolved to its definition";
+
 use utils::{Context, INITIAL_TRANSITION_NAME, annotation, function_class_member, value_type_name};
 
 /// Writes the files of an internal state machine.
@@ -223,7 +226,13 @@ fn get_init_member(c: &Context) -> ClassMember {
         .actions
         .iter()
         .flat_map(|e| &e.actions)
-        .flat_map(|action| c.write_action_call(&signal, None, &sma.get_action_symbol(action)))
+        .flat_map(|action| {
+            c.write_action_call(
+                &signal,
+                None,
+                &sma.get_action_symbol(action).expect(RESOLVED),
+            )
+        })
         .collect();
     let target_symbol = &sma.use_def_map[&fpp_ast::AstNode::id(&transition.target)];
     let enter_lines = c.write_enter_call(&signal, None, target_symbol);

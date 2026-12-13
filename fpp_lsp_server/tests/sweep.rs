@@ -1,0 +1,366 @@
+//! No request makes a handler panic (finding 1 of the eighth external review
+//! of unit B): every kind of request the server registers, on every model of
+//! the reference tests of `fpp-check`, `fpp-to-cpp`, `fpp-to-dict` and
+//! `fpp-to-layout` (valid and erroneous ones) and on models that use a name
+//! of the wrong kind, at positions spread over the text.
+//!
+//! A panic of a handler is the response `internal error: the request handler
+//! panicked` (`dispatcher.rs`); a panic of the analysis ends the worker, which
+//! the supervisor replaces. The test fails on either. The kinds of request
+//! are read from `src/request.rs` and `src/notification.rs`, so a kind that
+//! is added there fails the test until it is sent here.
+#![cfg(unix)]
+
+mod support;
+
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use support::{Client, Workspace};
+
+/// The positions of a document at which the requests of a position are sent
+const POSITIONS: usize = 8;
+
+/// Uses of a name of another kind than the one the place asks for, and
+/// members that are no model at all
+const WRONG_KINDS: &[&str] = &[
+    "constant c = 1\nexpand c {}\n",
+    "module M { constant c = 1 }\nexpand M {}\ntopology T { instance M }\n",
+    "port P\npassive component C { sync input port p: C }\ninstance i: P base id 1\n",
+    "state machine S\ntopology T { instance S\n connections G { S.a -> S.b } }\n",
+    "module template T(constant x: U32) { array A = [x] U32 }\nexpand T(A) {}\ntype X = T\n",
+    "active component C { state machine instance s: C\n event e severity C }\n",
+    "enum E { a }\nstruct S { x: E.a }\narray A = [E] S\nconstant k = S\n",
+    "topology T { import T\n instance T\n connections G { T.T -> T.T } }\n",
+    "state machine M { initial enter S\n state S { on s enter M }\n choice S { if g enter S else enter S } }\n",
+    "interface I { import I }\npassive component C { import C\n import I }\n",
+    "",
+    "{{{{ ]]]] \"",
+    "module",
+];
+
+fn fpp_files(directory: &Path, into: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            fpp_files(&path, into);
+        } else if path.extension().is_some_and(|e| e == "fpp") {
+            into.push(path);
+        }
+    }
+}
+
+/// (name, text) of every model
+fn models() -> Vec<(String, String)> {
+    let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../reference/fpp/compiler/tools");
+    let mut paths = Vec::new();
+    for tool in ["fpp-check", "fpp-to-cpp", "fpp-to-dict", "fpp-to-layout"] {
+        fpp_files(&tools.join(tool).join("test"), &mut paths);
+    }
+    paths.sort();
+    assert!(paths.len() > 900, "the reference is not checked out");
+    let mut models: Vec<(String, String)> = paths
+        .iter()
+        .filter_map(|path| {
+            Some((
+                path.display().to_string(),
+                std::fs::read_to_string(path).ok()?,
+            ))
+        })
+        .collect();
+    for (index, text) in WRONG_KINDS.iter().enumerate() {
+        models.push((format!("wrong kind {index}"), text.to_string()));
+    }
+    models
+}
+
+/// The names `X` of `.on…::<…X>(` in a source file of the server
+fn registered(source: &str) -> BTreeSet<String> {
+    let mut kinds = BTreeSet::new();
+    for line in source.lines() {
+        let line = line.trim();
+        if !line.starts_with(".on") {
+            continue;
+        }
+        let (Some(start), Some(end)) = (line.find("::<"), line.find(">(")) else {
+            panic!("{line}")
+        };
+        let kind = &line[start + 3..end];
+        kinds.insert(kind.rsplit("::").next().unwrap().to_string());
+    }
+    kinds
+}
+
+/// Up to [`POSITIONS`] positions (line, UTF-16 column) spread over `text`,
+/// with its end and a position after it
+fn positions(text: &str) -> Vec<(u32, u32)> {
+    let mut all = vec![(0, 0)];
+    let (mut line, mut column) = (0, 0);
+    for c in text.chars() {
+        if c == '\n' {
+            line += 1;
+            column = 0;
+        } else {
+            column += c.len_utf16() as u32;
+        }
+        all.push((line, column));
+    }
+    let step = all.len().div_ceil(POSITIONS).max(1);
+    let mut chosen: Vec<(u32, u32)> = all.iter().copied().step_by(step).collect();
+    chosen.push(*all.last().unwrap());
+    chosen.push((line + 5, 80));
+    chosen
+}
+
+struct Sweep {
+    client: Client,
+    sent: BTreeSet<&'static str>,
+    requests: usize,
+    panics: Vec<String>,
+}
+
+impl Sweep {
+    /// Send the request of `kind` and return its result
+    fn request(&mut self, model: &str, kind: &'static str, method: &str, params: Value) -> Value {
+        self.sent.insert(kind);
+        self.requests += 1;
+        let response = self.client.request(method, params.clone());
+        if response["error"]["message"]
+            .to_string()
+            .contains("internal error")
+        {
+            self.panics
+                .push(format!("{model}: {method} {params}: {}", response["error"]));
+        }
+        response["result"].clone()
+    }
+
+    fn notify(&mut self, kind: &'static str, method: &str, params: Value) {
+        self.sent.insert(kind);
+        self.client.notify(method, params);
+    }
+
+    fn model(&mut self, uri: &str, name: &str, text: &str) {
+        let document = json!({"uri": uri});
+        self.notify(
+            "DidOpenTextDocument",
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "fpp", "version": 1, "text": text}}),
+        );
+        let whole = json!({"textDocument": document});
+        self.request(
+            name,
+            "DocumentDiagnosticRequest",
+            "textDocument/diagnostic",
+            whole.clone(),
+        );
+        let tokens = self.request(
+            name,
+            "SemanticTokensFullRequest",
+            "textDocument/semanticTokens/full",
+            whole.clone(),
+        );
+        self.request(
+            name,
+            "SemanticTokensFullDeltaRequest",
+            "textDocument/semanticTokens/full/delta",
+            json!({"textDocument": document, "previousResultId": tokens["resultId"].as_str().unwrap_or("0")}),
+        );
+        let links = self.request(
+            name,
+            "DocumentLinkRequest",
+            "textDocument/documentLink",
+            whole.clone(),
+        );
+        for link in links.as_array().into_iter().flatten() {
+            self.request(
+                name,
+                "DocumentLinkResolve",
+                "documentLink/resolve",
+                link.clone(),
+            );
+        }
+        let options = json!({"tabSize": 2, "insertSpaces": true});
+        self.request(
+            name,
+            "Formatting",
+            "textDocument/formatting",
+            json!({"textDocument": document, "options": options}),
+        );
+        self.notify("DumpSyntaxTree", "fpp/dumpSyntaxTree", document.clone());
+
+        let elements = self.request(
+            name,
+            "DiagramElements",
+            "fpp/diagramElements",
+            document.clone(),
+        );
+        let mut names: Vec<Value> = elements
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|element| element["name"].clone())
+            .collect();
+        // Names that are no element, and one of another kind
+        names.extend([json!(""), json!("."), json!("no.such.element"), json!("T.")]);
+        for element in &names {
+            for kind in ["component", "topology", "connectionGroup", "stateMachine"] {
+                for (hide, mode) in [(false, "uml"), (true, "flattened")] {
+                    self.request(
+                        name,
+                        "Diagram",
+                        "fpp/diagram",
+                        json!({"kind": kind, "name": element, "hideUnusedPorts": hide, "transitionActionMode": mode}),
+                    );
+                }
+            }
+        }
+
+        let positions = positions(text);
+        for (index, &(line, character)) in positions.iter().enumerate() {
+            let position = json!({"line": line, "character": character});
+            let at = json!({"textDocument": document, "position": position});
+            self.request(name, "HoverRequest", "textDocument/hover", at.clone());
+            self.request(
+                name,
+                "GotoDefinition",
+                "textDocument/definition",
+                at.clone(),
+            );
+            self.request(name, "Completion", "textDocument/completion", at.clone());
+            self.request(
+                name,
+                "References",
+                "textDocument/references",
+                json!({"textDocument": document, "position": position, "context": {"includeDeclaration": index % 2 == 0}}),
+            );
+            let (end_line, end_character) = positions[(index + 1).min(positions.len() - 1)];
+            let range =
+                json!({"start": position, "end": {"line": end_line, "character": end_character}});
+            self.request(
+                name,
+                "SemanticTokensRangeRequest",
+                "textDocument/semanticTokens/range",
+                json!({"textDocument": document, "range": range}),
+            );
+            self.request(
+                name,
+                "CodeActionRequest",
+                "textDocument/codeAction",
+                json!({"textDocument": document, "range": range, "context": {"diagnostics": []}}),
+            );
+            self.request(
+                name,
+                "RangeFormatting",
+                "textDocument/rangeFormatting",
+                json!({"textDocument": document, "range": range, "options": options}),
+            );
+        }
+        // The text cut in the middle: a model with a syntax error
+        let half = text
+            .char_indices()
+            .nth(text.chars().count() / 2)
+            .map_or(0, |(at, _)| at);
+        self.notify(
+            "DidChangeTextDocument",
+            "textDocument/didChange",
+            json!({"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": &text[..half]}]}),
+        );
+        self.request(
+            name,
+            "DocumentDiagnosticRequest",
+            "textDocument/diagnostic",
+            whole.clone(),
+        );
+        self.request(
+            name,
+            "SemanticTokensFullRequest",
+            "textDocument/semanticTokens/full",
+            whole.clone(),
+        );
+        self.request(
+            name,
+            "DiagramElements",
+            "fpp/diagramElements",
+            document.clone(),
+        );
+        self.notify("DidCloseTextDocument", "textDocument/didClose", whole);
+    }
+}
+
+#[test]
+fn no_request_on_any_model_panics() {
+    let workspace = Workspace::new("sweep", &[("a.fpp", "constant a = 1\n")]);
+    // An instrumented server writes a coverage profile per process, more
+    // than a megabyte each, and the sweep starts thousands of workers: they
+    // share a few profiles, merged
+    let profile = std::env::var("LLVM_PROFILE_FILE").map(|file| file.replace("%p", "sweep"));
+    let variables: Vec<(&str, &str)> = profile
+        .iter()
+        .map(|file| ("LLVM_PROFILE_FILE", file.as_str()))
+        .collect();
+    let client = Client::initialize(Client::spawn_with(&[], &variables), &workspace, json!({}));
+    let workers = client.workers();
+    let mut sweep = Sweep {
+        client,
+        sent: BTreeSet::new(),
+        requests: 0,
+        panics: Vec::new(),
+    };
+    let models = models();
+    for (index, (name, text)) in models.iter().enumerate() {
+        let uri = workspace.uri(&format!("m{index}.fpp"));
+        sweep.model(&uri, name, text);
+    }
+
+    // The requests and notifications that are about no document
+    let a = workspace.uri("a.fpp");
+    sweep.request("", "ReloadWorkspace", "fpp/reloadWorkspace", Value::Null);
+    sweep.request("", "SupervisorSync", "$/fpp/sync", Value::Null);
+    // Refused: the server was started without --fault-injection
+    let refused = sweep
+        .client
+        .request("$/fpp/fault", json!({"kind": "panic"}));
+    assert!(refused["error"]["code"].is_i64(), "{refused}");
+    sweep.sent.insert("Fault");
+    sweep.notify("SetAnalysis", "$/fpp/analysis", json!({"enabled": false}));
+    sweep.notify("SetAnalysis", "$/fpp/analysis", json!({"enabled": true}));
+    sweep.notify(
+        "DidChangeWatchedFiles",
+        "workspace/didChangeWatchedFiles",
+        json!({"changes": [{"uri": a, "type": 2}]}),
+    );
+    sweep.request(
+        "",
+        "HoverRequest",
+        "textDocument/hover",
+        json!({"textDocument": {"uri": a}, "position": {"line": 0, "character": 9}}),
+    );
+
+    assert!(
+        sweep.panics.is_empty(),
+        "{} of {} requests panicked:\n{}",
+        sweep.panics.len(),
+        sweep.requests,
+        sweep.panics.join("\n")
+    );
+    assert_eq!(sweep.client.workers(), workers, "the worker was replaced");
+    assert!(sweep.client.messages_shown().is_empty());
+
+    let source = |name: &str| {
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(name))
+            .unwrap()
+    };
+    let mut kinds = registered(&source("request.rs"));
+    kinds.extend(registered(&source("notification.rs")));
+    // They end the server
+    kinds.remove("Shutdown");
+    kinds.remove("Exit");
+    let sent: BTreeSet<String> = sweep.sent.iter().map(|kind| kind.to_string()).collect();
+    assert_eq!(kinds, sent, "registered (left) and sent (right)");
+    println!("{} requests on {} models", sweep.requests, models.len());
+    sweep.client.stop();
+}

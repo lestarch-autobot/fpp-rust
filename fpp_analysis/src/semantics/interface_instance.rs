@@ -108,10 +108,7 @@ impl InterfaceInstance {
     /// Look up a port instance by name in this interface instance. Rust-only:
     /// a lookup by plain name that reports no error.
     pub fn get_port_instance(&self, a: &Analysis, name: &str) -> Option<PortInstance> {
-        let interface = self
-            .get_interface(a)
-            .expect("interface instance references a resolved component or topology");
-        interface.get_port_instance(name)
+        self.get_interface(a)?.get_port_instance(name)
     }
 
     /// The name to report this instance under when it has no port instance of a
@@ -141,11 +138,14 @@ impl InterfaceInstance {
             .ok_or_else(|| SemanticError::InvalidPortInstanceId {
                 loc,
                 port_name: name.to_string(),
-                symbol_kind: self
-                    .get_interface(a)
-                    .expect("interface instance references a resolved component or topology")
-                    .instance_type
-                    .clone(),
+                // An instance whose component or topology did not resolve
+                // has no interface (an analysis that goes on after an
+                // error, or an instance of another analysis)
+                symbol_kind: match (self.get_interface(a), self) {
+                    (Some(interface), _) => interface.instance_type.clone(),
+                    (None, InterfaceInstance::Topology(_)) => "topology".to_string(),
+                    (None, _) => "component".to_string(),
+                },
                 interface_name: self.port_instance_error_name(),
             })
     }

@@ -252,7 +252,7 @@ impl<'ast> Visitor<'ast> for CheckUses<'ast> {
         res?;
 
         // Analyze the parameter list
-        let params = a.expansion_at(node.node_id).params_in_map_order();
+        let params = a.expanded(node.node_id).params_in_map_order();
         for param in &params {
             self.template_param(a, param)?;
         }

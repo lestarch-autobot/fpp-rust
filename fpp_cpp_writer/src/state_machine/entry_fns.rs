@@ -2,6 +2,7 @@
 //! (`StateMachineCppWriter/StateMachineEntryFns.scala`, with the traversal
 //! of `StateMachineCppVisitor.scala`).
 
+use super::RESOLVED;
 use super::utils::{Context, SIGNAL_PARAM_NAME, VALUE_PARAM_NAME, function_class_member};
 use crate::cpp_doc::{ClassMember, SvQualifier};
 use crate::utils::wrap_in_if_else;
@@ -56,7 +57,11 @@ fn initial_transition(c: &Context, transition: &TransitionExpr) -> Vec<Line> {
     let actions = transition.actions.iter().flat_map(|e| &e.actions);
     let action_lines: Vec<Line> = actions
         .flat_map(|action| {
-            c.write_action_call(SIGNAL_PARAM_NAME, None, &sma.get_action_symbol(action))
+            c.write_action_call(
+                SIGNAL_PARAM_NAME,
+                None,
+                &sma.get_action_symbol(action).expect(RESOLVED),
+            )
         })
         .collect();
     let target_symbol = &sma.use_def_map[&transition.target.id()];
@@ -81,7 +86,11 @@ fn state_enter_fn(c: &Context, def: &DefState, initial_or_update: Vec<Line>) -> 
     let entry_action_lines: Vec<Line> = State::get_entry_actions(def)
         .iter()
         .flat_map(|action| {
-            c.write_action_call(SIGNAL_PARAM_NAME, None, &sma.get_action_symbol(action))
+            c.write_action_call(
+                SIGNAL_PARAM_NAME,
+                None,
+                &sma.get_action_symbol(action).expect(RESOLVED),
+            )
         })
         .collect();
     function_class_member(
@@ -106,7 +115,7 @@ fn choice_enter_fn(c: &Context, def: &DefChoice) -> ClassMember {
     let choice_sym = StateMachineSymbol::Choice(def_arc);
     let choice_name = c.write_sm_symbol_name(&choice_sym);
     let value_arg_opt = type_opt.as_ref().map(|_| VALUE_PARAM_NAME);
-    let guard_sym = sma.get_guard_symbol(&def.guard);
+    let guard_sym = sma.get_guard_symbol(&def.guard).expect(RESOLVED);
     let write_choice_transition = |e: &TransitionExpr| {
         let transition = &sma.flattened_choice_transition_map[&e.node_id];
         c.write_transition(SIGNAL_PARAM_NAME, value_arg_opt, transition)

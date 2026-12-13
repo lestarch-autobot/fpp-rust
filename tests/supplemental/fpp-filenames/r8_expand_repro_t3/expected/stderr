@@ -1,0 +1,9 @@
+fpp-filenames
+[ local path prefix ]/m.fpp:4.23
+passive component D { array A = [2] U8 }
+                      ^
+error: duplicate C++ file AArrayAc.hpp
+previous file would be generated here:
+[ local path prefix ]/m.fpp:3.23
+passive component C { array A = [2] U8 }
+                      ^

@@ -373,6 +373,28 @@ fn the_first_error_of_the_diamond_is_that_of_the_reference() {
     }
 }
 
+/// The valid import chain of the eighth review (`perf/ach/achain_<n>.fpp`):
+/// every topology imports the one before it and connects its instance to
+/// the instance of that one
+fn achain(n: usize) -> String {
+    let mut s =
+        String::from("port P\npassive component C { output port o: P\n sync input port i: P }\n");
+    for k in 0..n {
+        writeln!(s, "instance c{k}: C base id {}", k * 16).unwrap();
+    }
+    s += "topology T0 {\n instance c0\n}\n";
+    for k in 1..n {
+        let prev = k - 1;
+        writeln!(
+            s,
+            "topology T{k} {{\n import T{prev}\n instance c{k}\n \
+             connections G {{ c{k}.o -> c{prev}.i }}\n}}"
+        )
+        .unwrap();
+    }
+    s
+}
+
 /// The time `fpp-check` takes on `model`, its peak resident memory in KB and
 /// its exit status. Python reports the memory of the one child it waits for
 /// (in KB; macOS counts it in bytes).
@@ -401,7 +423,8 @@ fn time_and_memory(dir: &std::path::Path, model: &str) -> (Duration, usize, Opti
     (elapsed, peak_kb, output.status.code())
 }
 
-/// The shapes of the sixth review (`perf/gen.py`): the size, the greatest
+/// The shapes of the sixth review (`perf/gen.py`) and `achain` of the
+/// eighth: the size, the greatest
 /// ratio of the time at twice the size to the time at the size, and the peak
 /// resident memory of the native image of the reference at the size and at
 /// twice the size, in KB, as measured for `STATUS.md`. `fpp-check` must stay
@@ -419,9 +442,13 @@ type Shape6 = (
     i32,
 );
 
-const SHAPES6: [Shape6; 3] = [
+const SHAPES6: [Shape6; 4] = [
     ("nest", nest, 1000, 6.5, [113_452, 210_824], 0),
     ("nestw", nestw, 400, 6.5, [106_172, 188_440], 0),
+    // Eighth review: a topology gives back what building its maps of
+    // connections left unused, and stays below the native image at 2000
+    // (867 MB against 812 MB before)
+    ("achain", achain, 1000, 6.5, [254_012, 820_516], 0),
     (
         "ifacediamond",
         iface_import_diamond,
@@ -476,6 +503,19 @@ fn the_generators_are_those_of_the_sixth_review() {
          topology T1 { instance T0\n port pi = T0.pi\n port po = T0.po }\n\
          instance d: C base id 0x1000\ntopology Top { instance T1\n instance d\n \
          connections K { d.o -> T1.pi\n T1.po -> d.i } }\n"
+    );
+}
+
+/// `achain` writes the model of the eighth review (compared with
+/// `perf/ach/achain_250.fpp` when it was written); this pins it.
+#[test]
+fn the_generator_is_that_of_the_eighth_review() {
+    assert_eq!(
+        achain(2),
+        "port P\npassive component C { output port o: P\n sync input port i: P }\n\
+         instance c0: C base id 0\ninstance c1: C base id 16\n\
+         topology T0 {\n instance c0\n}\n\
+         topology T1 {\n import T0\n instance c1\n connections G { c1.o -> c0.i }\n}\n"
     );
 }
 

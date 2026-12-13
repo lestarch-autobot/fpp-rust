@@ -35,7 +35,7 @@ impl TransitionExprAnalyzer for ComputeFlattenedChoiceTransitionMap {
                 Some(do_expr) => do_expr
                     .actions
                     .iter()
-                    .map(|a| sma.get_action_symbol(a))
+                    .map(|a| sma.action_symbol(a))
                     .collect(),
                 None => Vec::new(),
             };

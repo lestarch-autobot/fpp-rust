@@ -190,10 +190,16 @@ impl Analysis {
         self.get_scope_mut(&owner).put(name_group, symbol)
     }
 
-    /// The expansion of the template expansion specifier at `node`
-    pub fn expansion_at(&self, node: fpp_core::Node) -> &TemplateExpansion {
-        self.template_expansion_map
-            .get(&node)
+    /// The expansion of the template expansion specifier at `node`: `None`
+    /// for a node that is no such specifier, and for a specifier that was
+    /// not expanded (its template did not resolve)
+    pub fn expansion_at(&self, node: fpp_core::Node) -> Option<&TemplateExpansion> {
+        self.template_expansion_map.get(&node)
+    }
+
+    /// The expansion of a template expansion specifier that was expanded
+    pub(crate) fn expanded(&self, node: fpp_core::Node) -> &TemplateExpansion {
+        self.expansion_at(node)
             .expect("template expansion specifier has no expansion")
     }
 
@@ -211,7 +217,7 @@ impl Analysis {
     /// expansion introduced: otherwise a definition at the expansion site
     /// captures a use of a bound parameter and the argument is discarded.
     fn local_scope(&self, symbol: &Symbol) -> Option<&Scope> {
-        let expansion = self.expansion_at(self.template_expansion?);
+        let expansion = self.expanded(self.template_expansion?);
         expansion.local_scope_map.get(symbol)
     }
 
