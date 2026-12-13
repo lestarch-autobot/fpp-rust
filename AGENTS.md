@@ -92,6 +92,12 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   `--base REF` (CI names the base commit of the pull request, the previous tip
   for a push, the parent commit for a run by hand). Without `origin/main` the
   run says that the rules about the base are not checked.
+- New tests must be evidence: of the supplemental tests that the base
+  branch does not have, grouped by family (the tool and the name up to the
+  first `_`: `fpp-to-dict/connann_*`), at least the share in
+  `conformance/vacuity-floor.txt` (half) must be real passes, or the run
+  fails and names the vacuous ones. Give such a test a model on which the
+  tool writes or prints something.
 - `scripts/test-ratchet.py` checks the ratchet itself (CI runs it): it breaks,
   deletes, lists and empties one test in turn and expects each to be reported.
 - A test that passed for real on the base branch and that a stub passes now

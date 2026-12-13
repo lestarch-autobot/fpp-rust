@@ -13,6 +13,12 @@ dashes is a model that it must reject. The blocks of the specification
 (`[source,fpp]` in either case, between lines of dashes) are fragments of
 models and have no such rule.
 
+Three examples of the guide are headed `[source.fpp]` (a typo of the
+reference: a period for the comma), so `extract.awk` and `check.do` leave
+them out. They are extracted here and compared with the reference like the
+others; the rule of `check.do` is not applied to them, as the guide itself
+does not apply it.
+
 Then fpp-check, fpp-syntax, fpp-syntax -a and fpp-to-fpp run on every block
 with the reference (Scala) tools and with fpp-rust, and standard output,
 standard error and the exit status are compared byte for byte
@@ -48,6 +54,8 @@ RUST_BIN = Path(os.environ.get("FPP_RUST_BIN", ROOT / "target/release"))
 # The definitions that `check.do` gives to every example of the guide
 BUILT_IN = "built-in.fpp"
 SPEC_BLOCK = re.compile(r"\[source,fpp\]", re.IGNORECASE)
+# The header that extract.awk does not match
+MISSPELLED_BLOCK = re.compile(r"\[source\.fpp\]")
 DASHES = re.compile(r"-{4,}\s*$")
 
 
@@ -66,14 +74,14 @@ def extract_guide(mode):
     return sorted(directory.glob("*.fpp"))
 
 
-def spec_blocks(text):
-    """The FPP blocks of a source of the specification: (line, text) of
-    each."""
+def blocks_of(text, header):
+    """The blocks of a source that follow a line matching `header`: (line,
+    text) of each."""
     blocks = []
     lines = text.splitlines()
     index = 0
     while index < len(lines):
-        if SPEC_BLOCK.search(lines[index]) and index + 1 < len(lines) and DASHES.match(lines[index + 1]):
+        if header.search(lines[index]) and index + 1 < len(lines) and DASHES.match(lines[index + 1]):
             start = index + 1
             end = start + 1
             while end < len(lines) and lines[end].strip() != lines[start].strip():
@@ -84,14 +92,14 @@ def spec_blocks(text):
     return blocks
 
 
-def extract_spec():
-    """The FPP blocks of the specification, as files below OUT/spec."""
-    directory = OUT / "spec"
+def extract(kind, sources, header):
+    """The blocks below the directory `sources` that `header` heads, as
+    files below OUT/<kind>."""
+    directory = OUT / kind
     directory.mkdir(parents=True)
-    spec = DOCS / "spec"
-    for source in sorted(spec.rglob("*.adoc")):
-        name = "_".join(source.relative_to(spec).with_suffix("").parts)
-        for line, text in spec_blocks(source.read_text(encoding="utf-8")):
+    for source in sorted(sources.rglob("*.adoc")):
+        name = "_".join(source.relative_to(sources).with_suffix("").parts)
+        for line, text in blocks_of(source.read_text(encoding="utf-8"), header):
             (directory / f"{name}_{line}.fpp").write_text(text, encoding="utf-8")
     return sorted(directory.glob("*.fpp"))
 
@@ -129,8 +137,11 @@ def main():
         remove_tree(OUT)
     OUT.mkdir(parents=True)
     shutil.copy(DOCS / "users-guide" / BUILT_IN, OUT / BUILT_IN)
-    kinds = {"ok": extract_guide("ok"), "err": extract_guide("err"), "spec": extract_spec()}
-    failures = [f"no {kind} block was extracted" for kind, files in kinds.items() if not files]
+    kinds = {"ok": extract_guide("ok"), "err": extract_guide("err"), "spec": extract("spec", DOCS / "spec", SPEC_BLOCK),
+             "misspelled": extract("guide-misspelled", DOCS / "users-guide", MISSPELLED_BLOCK)}
+    # The reference may correct the header: then extract.awk has the blocks
+    failures = [f"no {kind} block was extracted" for kind, files in kinds.items()
+                if not files and kind != "misspelled"]
 
     def check(job):
         kind, file = job
@@ -168,7 +179,8 @@ def main():
             for result in pool.map(compare, jobs):
                 failures.extend(result)
 
-    print(f"user's guide: {len(kinds['ok'])} blocks that must pass, {len(kinds['err'])} that must fail; "
+    print(f"user's guide: {len(kinds['ok'])} blocks that must pass, {len(kinds['err'])} that must fail, "
+          f"{len(kinds['misspelled'])} headed [source.fpp]; "
           f"specification: {len(kinds['spec'])} blocks; {compared} command lines compared with the reference")
     for failure in failures:
         print(failure)

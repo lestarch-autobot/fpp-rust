@@ -552,9 +552,10 @@ the connections of a direct connection graph).
   order). The Rust tools pass all of them.
 - **Speed at the new pin:** the table of docs/PERFORMANCE.md (lexing and
   parsing against the native image) is measured again against the native
-  image of `3dc48312f`, Linux x86-64. Not measured again, and each quoted
-  with the pin `55fe3cc` where it stands: the builds of docs/BENCHMARKS.md,
-  the oversized dictionaries, and the memory of `fpp-from-xml` against the
+  image of `3dc48312f`, Linux x86-64, and so are the tables of
+  docs/BENCHMARKS.md (tools, tool runs of the Ref build, generation and
+  build of Ref, and peak memory). Not measured again, and each quoted
+  with the pin `55fe3cc` where it stands: the oversized dictionaries, and the memory of `fpp-from-xml` against the
   native image. The floors of `conformance/speed-floors.txt` are medians
   of CI runs against the native image of `55fe3cc`; the Conformance jobs
   build the native image of the pin of the tree, so they hold against

@@ -193,6 +193,13 @@ def check(results, deviations, stale, known_vacuous, args, skipped=frozenset()):
         if added:
             # Allowed (a new test may fail), but never silent: CI shows them.
             print(f"{len(added)} known failures are new since {base}:\n  " + "\n  ".join(added))
+        new = {test for test in results.keys() - ratchet.supplemental_tests_at(base)
+               if test.startswith(ratchet.SUPPLEMENTAL)}
+        # A renamed test is a test of the base under another id
+        new -= {renamed for _, renamed in ratchet.renames()}
+        report(f"families of supplemental tests that are new since {base} are mostly vacuous "
+               f"(a tool that does nothing passes the tests; {ratchet.VACUITY_FLOOR.name})",
+               ratchet.hollow_families(new, known_vacuous, ratchet.vacuity_floors()))
         report(f"tests that are real passes at {base} are vacuous now (a tool that does "
                "nothing passes them)", became_vacuous(base, required, known_vacuous, args))
     return problems
