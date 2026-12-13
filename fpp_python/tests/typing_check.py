@@ -446,9 +446,10 @@ def template_expansion(source: str) -> int:
             elif isinstance(member, SpecTemplateExpand):
                 expanded = member.members
                 total += 0 if expanded is None else len(expanded)
-                expansion: TemplateExpansion = analysis.expansion_at(member)
-                bound: list[Symbol.Variant] = expansion.params
-                total += sum(len(param.unqualified_name) for param in bound)
+                expansion: TemplateExpansion | None = analysis.expansion_at(member)
+                if expansion is not None:
+                    bound: list[Symbol.Variant] = expansion.params
+                    total += sum(len(param.unqualified_name) for param in bound)
     return total
 
 
