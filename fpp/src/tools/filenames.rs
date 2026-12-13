@@ -6,7 +6,7 @@ use super::HELP;
 use crate::scopt::{Matches, Parser};
 use crate::tool::{Tool, ToolError, ToolResult, check, parse_files};
 use fpp_analysis::{Analysis, ExpandSyntaxAndEnterSymbols};
-use fpp_cpp_writer::computed_names::{Mode, TestHelperMode, generated_files};
+use fpp_cpp_writer::computed_names::{Expansions, Mode, TestHelperMode, generated_files};
 
 /// The `fpp-filenames` tool.
 pub const TOOL: Tool = Tool {
@@ -40,7 +40,8 @@ fn run(matches: &Matches) -> ToolResult {
         matches.flag("unit-test"),
         TestHelperMode::new(matches.flag("auto-test-helpers")),
     );
-    let files = generated_files(mode, &tul).map_err(|_| ToolError::Reported)?;
+    let files =
+        generated_files(mode, &tul, Expansions::NotEntered).map_err(|_| ToolError::Reported)?;
     crate::output::write_stdout(
         &files
             .iter()

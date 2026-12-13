@@ -206,8 +206,13 @@ pub struct DuplicateFile;
 /// The translation units must have their include specifiers resolved and
 /// their state enums added. Definitions in expanded templates are named;
 /// unexpanded templates generate no files.
-pub fn generated_files(mode: Mode, tul: &[TransUnit]) -> Result<Vec<String>, DuplicateFile> {
+pub fn generated_files(
+    mode: Mode,
+    tul: &[TransUnit],
+    expansions: Expansions,
+) -> Result<Vec<String>, DuplicateFile> {
     let mut cpp_files = Files::new("C++");
+    cpp_files.expansions = expansions;
     let scope = Scope::default();
     for tu in tul {
         cpp_files.module_members(mode, &scope, &tu.0)?;
@@ -215,8 +220,9 @@ pub fn generated_files(mode: Mode, tul: &[TransUnit]) -> Result<Vec<String>, Dup
     let mut out: Vec<String> = cpp_files.location_map.into_keys().collect();
     if mode == Mode::Autocode {
         let mut json_files = Files::new("JSON");
+        json_files.expansions = expansions;
         for tu in tul {
-            json_files.dictionary_module_members(&mut Vec::new(), &tu.0)?;
+            json_files.dictionary_module_members(&mut Vec::new(), false, &tu.0)?;
         }
         out.extend(json_files.location_map.into_keys());
         out.sort();
@@ -224,9 +230,26 @@ pub fn generated_files(mode: Mode, tul: &[TransUnit]) -> Result<Vec<String>, Dup
     Ok(out)
 }
 
+/// Whether the analysis has entered the symbols of the definitions in
+/// template expansions
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Expansions {
+    /// It has (`ExpandSyntaxAndEnterSymbols`, as `fpp-depend` runs it)
+    Entered,
+    /// It has not: `fpp-filenames` of the reference runs `EnterSymbols`
+    /// alone, which passes over a template expansion specifier. A
+    /// definition in one then has no parent symbol, so its name has no
+    /// prefix, whatever encloses it. `fpp-to-cpp` writes the files under
+    /// the names with the prefix.
+    NotEntered,
+}
+
 /// The definitions that enclose the definition visited
 #[derive(Default)]
 struct Scope {
+    /// Whether the definitions have no parent symbol
+    /// ([`Expansions::NotEntered`])
+    no_parent: bool,
     /// The prefix of the C++ names of the definitions in a component or a
     /// state machine: the name of the component or the state machine, and an
     /// underscore
@@ -240,11 +263,29 @@ impl Scope {
         format!("{}{name}", self.prefix)
     }
 
+    /// The scope of the members of a template expansion specifier
+    fn expansion(&self, expansions: Expansions) -> Scope {
+        let no_parent = self.no_parent || expansions == Expansions::NotEntered;
+        Scope {
+            no_parent,
+            prefix: if no_parent {
+                String::new()
+            } else {
+                self.prefix.clone()
+            },
+        }
+    }
+
     /// The scope of the members of the component or state machine with the
     /// C++ name `name`
     fn enter(&self, name: &str) -> Scope {
         Scope {
-            prefix: format!("{name}_"),
+            no_parent: self.no_parent,
+            prefix: if self.no_parent {
+                String::new()
+            } else {
+                format!("{name}_")
+            },
         }
     }
 }
@@ -254,6 +295,7 @@ impl Scope {
 struct Files {
     /// The kind of files named, as it appears in the error message
     kind: &'static str,
+    expansions: Expansions,
     location_map: BTreeMap<String, Option<Span>>,
 }
 
@@ -261,6 +303,7 @@ impl Files {
     fn new(kind: &'static str) -> Files {
         Files {
             kind,
+            expansions: Expansions::Entered,
             location_map: BTreeMap::new(),
         }
     }
@@ -293,9 +336,11 @@ impl Files {
             match member {
                 ModuleMember::DefComponent(d) => self.def_component(mode, scope, d)?,
                 ModuleMember::DefModule(d) => self.module_members(mode, scope, &d.members)?,
-                ModuleMember::SpecTemplateExpand(e) => {
-                    self.module_members(mode, scope, e.members.as_deref().unwrap_or_default())?
-                }
+                ModuleMember::SpecTemplateExpand(e) => self.module_members(
+                    mode,
+                    &scope.expansion(self.expansions),
+                    e.members.as_deref().unwrap_or_default(),
+                )?,
                 _ if mode != Mode::Autocode => {}
                 ModuleMember::DefAliasType(d) => self.def_alias_type(scope, &d.name.data, d)?,
                 ModuleMember::DefArray(d) => self.def_array(scope, &d.name.data, d)?,
@@ -463,22 +508,32 @@ impl Files {
 
     /// Add the mappings for the JSON dictionaries of the deployments and
     /// systems in `members`, which the modules named `module_names` enclose
+    /// (none where the definitions have no parent symbol:
+    /// [`Expansions::NotEntered`])
     fn dictionary_module_members<'a>(
         &mut self,
         module_names: &mut Vec<&'a str>,
+        no_parent: bool,
         members: &'a [ModuleMember],
     ) -> Result<(), DuplicateFile> {
         for member in members {
             match member {
+                ModuleMember::DefModule(d) if no_parent => {
+                    self.dictionary_module_members(module_names, no_parent, &d.members)?;
+                }
                 ModuleMember::DefModule(d) => {
                     module_names.push(&d.name.data);
-                    self.dictionary_module_members(module_names, &d.members)?;
+                    self.dictionary_module_members(module_names, no_parent, &d.members)?;
                     module_names.pop();
                 }
-                ModuleMember::SpecTemplateExpand(e) => self.dictionary_module_members(
-                    module_names,
-                    e.members.as_deref().unwrap_or_default(),
-                )?,
+                ModuleMember::SpecTemplateExpand(e) => {
+                    let members = e.members.as_deref().unwrap_or_default();
+                    if self.expansions == Expansions::NotEntered {
+                        self.dictionary_module_members(&mut Vec::new(), true, members)?
+                    } else {
+                        self.dictionary_module_members(module_names, no_parent, members)?
+                    }
+                }
                 ModuleMember::DefTopology(d) if d.is_deployment => self.add_mapping(
                     file_names::topology_dictionary(&d.name.data),
                     Some(d.span()),

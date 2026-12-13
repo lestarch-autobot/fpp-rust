@@ -200,6 +200,28 @@ impl Topology {
         Ok(())
     }
 
+    /// Give back the memory that building the maps of the connections left
+    /// unused. A topology holds the connections of every topology it
+    /// imports with its own numbering of their ports, as in the reference,
+    /// so a chain of n imports holds n^2 / 2 entries: what each entry takes
+    /// is what counts. A map filled by insertion has nodes that are about
+    /// half full, and a list that grew by doubling has up to twice its
+    /// length; a map collected from its own entries, which are in order,
+    /// has full nodes.
+    pub(crate) fn compact(&mut self) {
+        fn dense<K: Ord, V>(map: &mut BTreeMap<K, V>) {
+            *map = std::mem::take(map).into_iter().collect();
+        }
+        dense(&mut self.output_connection_map);
+        dense(&mut self.input_connection_map);
+        dense(&mut self.from_port_number_map);
+        dense(&mut self.to_port_number_map);
+        for connections in self.connection_map.values_mut() {
+            connections.shrink_to_fit();
+        }
+        self.unmatched_connection_set.shrink_to_fit();
+    }
+
     /// Add a connection
     pub fn add_connection(&mut self, graph_name: &str, connection: Connection) {
         self.connection_map

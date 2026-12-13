@@ -14,325 +14,332 @@ kind, where the class argument failed once. What tests it is
 `scripts/differential-wrong-kinds.py`, which fails when the reference
 throws at a site that is not "yes" here.
 
-| Site | Operation | User input reaches it | Evidence |
-| --- | --- | --- | --- |
-| `Analysis.scala:156` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Analysis.scala:168` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Analysis.scala:176` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Analysis.scala:177` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Analysis.scala:183` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:184` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:187` | throw | yes | 4 tests, first `fpp-check/r4_l2` |
-| `Analysis.scala:193` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:194` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:197` | throw | yes | 1 tests, first `fpp-check/r4_probe_35` |
-| `Analysis.scala:203` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:204` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:207` | throw | yes | 2 tests, first `fpp-check/r4_probe_03` |
-| `Analysis.scala:213` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:214` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:222` | throw | yes | 2 tests, first `fpp-check/r4_probe_05` |
-| `Analysis.scala:242` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:243` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:249` | throw | yes | 4 tests, first `fpp-check/r4_probe_10` |
-| `Analysis.scala:258` | throw | yes | 2 tests, first `fpp-check/r4_probe_09` |
-| `Analysis.scala:264` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:267` | throw | yes | 3 tests, first `fpp-check/r4_probe_17` |
-| `Analysis.scala:273` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Analysis.scala:274` | apply | no | class `defmap`: the maps of checked definitions |
-| `Analysis.scala:288` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Analysis.scala:303` | apply | no | class `defmap`: the maps of checked definitions |
-| `Analysis.scala:335` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Analysis.scala:338` | apply | no | class `defmap`: the maps of checked definitions |
-| `Analysis.scala:352` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Analysis.scala:372` | apply | no | class `defmap`: the maps of checked definitions |
-| `Analysis.scala:395` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Analysis.scala:410` | apply | no | class `defmap`: the maps of checked definitions |
-| `Analysis.scala:414` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Analysis.scala:428` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Analysis.scala:443` | apply | no | class `defmap`: the maps of checked definitions |
-| `Analysis.scala:448` | apply | no | class `defmap`: the maps of checked definitions |
-| `Analysis.scala:452` | pattern | no | a value converted to `Type.Integer` is a `Value.Integer` or the conversion throws first at `Analysis.scala:750` (reached) |
-| `Analysis.scala:453` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Analysis.scala:557` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Analysis.scala:566` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Analysis.scala:570` | throw | no | class `asserted`: other explicit internal errors |
-| `Analysis.scala:576` | throw | no | class `asserted`: other explicit internal errors |
-| `Analysis.scala:585` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Analysis.scala:750` | throw | yes | 61 tests, first `fpp-check/advb2_base_id_array` |
-| `Analyzers/UseAnalyzer.scala:18` | get | no | class `shape`: shapes that the parser guarantees |
-| `Analyzers/UseAnalyzer.scala:22` | throw | yes | 2 tests, first `fpp-check/advb2_ns12` |
-| `CheckSemantics/CheckComponentDefs.scala:20` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:36` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:49` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:62` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:74` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:84` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:102` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:113` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:128` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:142` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:153` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentDefs.scala:165` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentInstanceDefs.scala:29` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckComponentInstanceDefs.scala:39` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckDictionaryDefs.scala:18` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:11` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/CheckExprTypes.scala:34` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:48` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:50` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:64` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:77` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:92` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:94` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:122` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:124` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:146` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:197` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:204` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:221` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:235` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:255` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:272` | apply | yes | 6 tests, first `fpp-check/advb2_ns7` |
-| `CheckSemantics/CheckExprTypes.scala:298` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:333` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:381` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:382` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:445` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:446` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:499` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckExprTypes.scala:534` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckFrameworkDefs.scala:134` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckFrameworkDefs.scala:147` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckFrameworkDefs.scala:160` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckFrameworkDefs.scala:170` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckFrameworkDefs.scala:180` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckFrameworkDefs.scala:193` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckInterfaceDefs.scala:24` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckInterfaceDefs.scala:48` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckInterfaceDefs.scala:61` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckTemplateUses.scala:30` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name |
-| `CheckSemantics/CheckTopologyDefs.scala:25` | apply | no | class `defmap`: the maps of checked definitions |
-| `CheckSemantics/CheckTopologyDefs.scala:33` | apply | no | class `defmap`: the maps of checked definitions |
-| `CheckSemantics/CheckTopologyDefs.scala:36` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckTopologyDefs.scala:54` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckTopologyDefs.scala:61` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckTopologyDefs.scala:71` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckTopologyInstances.scala:25` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckTopologyInstances.scala:48` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckTopologyInstances.scala:59` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/CheckTypeUses.scala:26` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckTypeUses.scala:40` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckTypeUses.scala:62` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckTypeUses.scala:101` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/CheckTypeUses.scala:149` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/CheckUseDefCycles.scala:115` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/CheckUses.scala:29` | apply | yes | 12 tests, first `fpp-check/advb3_n_qual_enum3` |
-| `CheckSemantics/CheckUses.scala:95` | throw | no | class `shape`: shapes that the parser guarantees |
-| `CheckSemantics/CheckUses.scala:103` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/CheckUses.scala:110` | throw | no | class `shape`: shapes that the parser guarantees |
-| `CheckSemantics/CheckUses.scala:124` | throw | no | class `shape`: shapes that the parser guarantees |
-| `CheckSemantics/CheckUses.scala:143` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name |
-| `CheckSemantics/CheckUses.scala:158` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name |
-| `CheckSemantics/CheckUses.scala:193` | apply | no | class `defmap`: the maps of checked definitions |
-| `CheckSemantics/CheckUses.scala:194` | pattern | no | the same lookup as `EnterTemplateExpansionSymbols.scala:43` (reached), which runs in an earlier pass on every expansion and throws first |
-| `CheckSemantics/CheckUses.scala:217` | pattern | no | class `shape`: shapes that the parser guarantees |
-| `CheckSemantics/CheckUses.scala:237` | apply | no | class `defmap`: the maps of checked definitions |
-| `CheckSemantics/CheckUses.scala:250` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name |
-| `CheckSemantics/CheckUses.scala:276` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/CheckUses.scala:279` | throw | no | class `shape`: shapes that the parser guarantees |
-| `CheckSemantics/CheckUsesHelpers.scala:66` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/ConstructDictionaryMap.scala:21` | apply | no | class `defmap`: the maps of checked definitions |
-| `CheckSemantics/ConstructDictionaryMap.scala:34` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/ConstructDictionaryMap.scala:46` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/ConstructDictionaryMap.scala:52` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/ConstructDictionaryMap.scala:53` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/ConstructDictionaryMap.scala:68` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/ConstructDictionaryMap.scala:69` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/ConstructDictionaryMap.scala:72` | get | no | class `current`: the definition being visited (`a.component.get` and the like) |
-| `CheckSemantics/EnterModuleSymbols.scala:27` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name |
-| `CheckSemantics/EnterTemplateExpansionSymbols.scala:17` | get | no | class `shape`: shapes that the parser guarantees |
-| `CheckSemantics/EnterTemplateExpansionSymbols.scala:43` | throw | yes | 30 tests, first `fpp-check/r7_expand_m_inner` |
-| `CheckSemantics/EvalConstantExprs.scala:10` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/EvalConstantExprs.scala:20` | throw | yes | 15 tests, first `fpp-check/r4_f1_use_component` |
-| `CheckSemantics/EvalConstantExprs.scala:23` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:34` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:49` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:73` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:75` | throw | no | as `Analysis.scala:452`: the conversion throws first at `Analysis.scala:750` |
-| `CheckSemantics/EvalConstantExprs.scala:77` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/EvalConstantExprs.scala:79` | throw | no | the type of the node of an enum constant is set by `CheckExprTypes.defEnumConstantAnnotatedNode` to the enum type, from the definition and not from a name |
-| `CheckSemantics/EvalConstantExprs.scala:85` | throw | no | class `asserted`: other explicit internal errors |
-| `CheckSemantics/EvalConstantExprs.scala:99` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/EvalConstantExprs.scala:101` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/EvalConstantExprs.scala:102` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:115` | apply | yes | 5 tests, first `fpp-check/r4_probe_30` |
-| `CheckSemantics/EvalConstantExprs.scala:118` | throw | no | the type of an array expression node is set by `CheckExprTypes.exprArrayNode`, always to an `AnonArray` (an empty array is a syntax error) |
-| `CheckSemantics/EvalConstantExprs.scala:121` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:135` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:138` | throw | yes | 15 tests, first `fpp-check/r4_f1_subscript_int` |
-| `CheckSemantics/EvalConstantExprs.scala:143` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:146` | throw | yes | 9 tests, first `fpp-check/advb_num_idx3` |
-| `CheckSemantics/EvalConstantExprs.scala:169` | apply | no | class `checked`: partial operations behind a check in the same function |
-| `CheckSemantics/EvalConstantExprs.scala:197` | arith | no | class `literal`: arithmetic and number parsing |
-| `CheckSemantics/EvalConstantExprs.scala:202` | arith | no | class `literal`: arithmetic and number parsing |
-| `CheckSemantics/EvalConstantExprs.scala:203` | arith | no | class `literal`: arithmetic and number parsing |
-| `CheckSemantics/EvalConstantExprs.scala:204` | arith | no | class `literal`: arithmetic and number parsing |
-| `CheckSemantics/EvalConstantExprs.scala:205` | arith | no | class `literal`: arithmetic and number parsing |
-| `CheckSemantics/EvalConstantExprs.scala:221` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:225` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/EvalConstantExprs.scala:234` | get | no | class `checked`: partial operations behind a check in the same function |
-| `CheckSemantics/EvalConstantExprs.scala:245` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:272` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:276` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/EvalConstantExprs.scala:278` | apply | yes | 31 tests, first `fpp-check/r4_f1_in_component` |
-| `CheckSemantics/EvalConstantExprs.scala:280` | apply | no | class `checked`: partial operations behind a check in the same function |
-| `CheckSemantics/EvalConstantExprs.scala:352` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/EvalImpliedEnumConsts.scala:29` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/EvalImpliedEnumConsts.scala:31` | throw | no | the type of the node of an enum definition is set by `CheckExprTypes.defEnumAnnotatedNode` to `Type.Enum` |
-| `CheckSemantics/FinalizeConstantExprs.scala:19` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeConstantExprs.scala:30` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeConstantExprs.scala:45` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeConstantExprs.scala:48` | throw | no | the same test on the same value as `EvalConstantExprs.scala:138` (reached), which runs in an earlier pass and throws first |
-| `CheckSemantics/FinalizeConstantExprs.scala:53` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeConstantExprs.scala:56` | throw | no | the same test on the same value as `EvalConstantExprs.scala:146` (reached), which runs in an earlier pass and throws first |
-| `CheckSemantics/FinalizeConstantExprs.scala:81` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeConstantExprs.scala:84` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeConstantExprs.scala:86` | apply | no | class `checked`: partial operations behind a check in the same function |
-| `CheckSemantics/FinalizeConstantExprs.scala:99` | apply | yes | 5 tests, first `fpp-check/r4_f1_member_paren_ok` |
-| `CheckSemantics/FinalizeConstantExprs.scala:104` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeConstantExprs.scala:109` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeConstantExprs.scala:110` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeConstantExprs.scala:120` | apply | yes | 7 tests, first `fpp-check/r4_f1_member_literal_ok` |
-| `CheckSemantics/FinalizeConstantExprs.scala:124` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeConstantExprs.scala:134` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/FinalizeConstantExprs.scala:155` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeConstantExprs.scala:165` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeConstantExprs.scala:177` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeConstantExprs.scala:178` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeTypeDefs.scala:15` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeTypeDefs.scala:26` | apply,pattern | no | the visitor is called on the node of an alias definition, whose type `CheckTypeUses` sets to `Type.AliasType`; the kind is that of the definition, not of a name |
-| `CheckSemantics/FinalizeTypeDefs.scala:44` | apply,pattern | no | as line 26, array definition and `Type.Array` |
-| `CheckSemantics/FinalizeTypeDefs.scala:58` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeTypeDefs.scala:62` | pattern | no | the line before requires that the types convert; a value converted to an array type is a `Value.Array` |
-| `CheckSemantics/FinalizeTypeDefs.scala:67` | pattern | no | the default of an anonymous array is absent only when its size is absent, and the size of the array of a definition is set by `CheckTypeUses` or an error is reported |
-| `CheckSemantics/FinalizeTypeDefs.scala:92` | apply,pattern | no | as line 26, enum definition and `Type.Enum` |
-| `CheckSemantics/FinalizeTypeDefs.scala:94` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeTypeDefs.scala:95` | apply,head | no | class `checked`: partial operations behind a check in the same function |
-| `CheckSemantics/FinalizeTypeDefs.scala:97` | pattern | no | `CheckExprTypes.defEnumAnnotatedNode` converts the default to the enum type or reports an error, and an enum has a constant (syntax); the value of either is an enum constant |
-| `CheckSemantics/FinalizeTypeDefs.scala:110` | apply,pattern | no | as line 26, struct definition and `Type.Struct` |
-| `CheckSemantics/FinalizeTypeDefs.scala:116` | pattern | no | `TypeVisitor.ty` of an anonymous struct type returns an anonymous struct type (`anonStruct` of the visitor) |
-| `CheckSemantics/FinalizeTypeDefs.scala:123` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeTypeDefs.scala:127` | pattern | no | as line 62, struct |
-| `CheckSemantics/FinalizeTypeDefs.scala:132` | pattern | no | every member type of a struct has a default value after `FinalizeTypeDefs` of the member types, which runs first (use before definition is a cycle, reported by `CheckUseDefCycles`) |
-| `CheckSemantics/FinalizeTypeDefs.scala:143` | get | no | class `checked`: partial operations behind a check in the same function |
-| `CheckSemantics/FinalizeTypeDefs.scala:150` | apply | no | class `checked`: partial operations behind a check in the same function |
-| `CheckSemantics/FinalizeTypeDefs.scala:159` | get | no | class `checked`: partial operations behind a check in the same function |
-| `CheckSemantics/FinalizeTypeDefs.scala:200` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeTypeDefs.scala:204` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeTypeDefs.scala:212` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/FinalizeTypeDefs.scala:218` | pattern | no | as `Analysis.scala:452`; a size that does not convert throws there (the alias string size classes, reached) |
-| `CheckSemantics/FinalizeTypeDefs.scala:219` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `CheckSemantics/FinalizeTypeDefs.scala:233` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/StateMachine/CheckInitialTransitions.scala:43` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/StateMachine/CheckInitialTransitions.scala:149` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/StateMachine/CheckInitialTransitions.scala:161` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/StateMachine/CheckSignalUses.scala:22` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/StateMachine/CheckStateMachineUses.scala:52` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name |
-| `CheckSemantics/StateMachine/CheckTransitionGraph/CheckChoiceCycles.scala:45` | apply | no | class `graph`: the transition graph of a state machine |
-| `CheckSemantics/StateMachine/CheckTransitionGraph/CheckTGReachability.scala:27` | get | no | class `graph`: the transition graph of a state machine |
-| `CheckSemantics/StateMachine/CheckTransitionGraph/CheckTGReachability.scala:39` | apply | no | class `graph`: the transition graph of a state machine |
-| `CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:43` | get | no | class `graph`: the transition graph of a state machine |
-| `CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:84` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:90` | throw | no | a transition target is resolved in the name group of states, which holds states and choices only |
-| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:71` | pattern | no | the symbol comes from a use resolved in the name group of actions, which holds actions only |
-| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:72` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:85` | pattern | no | as line 71, guards |
-| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:86` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:100` | apply | no | class `graph`: the transition graph of a state machine |
-| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:104` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:24` | apply | no | class `graph`: the transition graph of a state machine |
-| `CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:35` | apply | no | class `graph`: the transition graph of a state machine |
-| `CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:72` | apply,pattern | no | as line 71, signals |
-| `CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:74` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `ComputeDependencies/AddDependencies.scala:65` | get | no | class `shape`: shapes that the parser guarantees |
-| `ComputeDependencies/AddDependencies.scala:90` | get | no | class `shape`: shapes that the parser guarantees |
-| `ComputeDependencies/Framework/FrameworkDependency.scala:27` | apply | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/Component.scala:79` | head | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/Component.scala:87` | head | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/Component.scala:333` | head | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/Component.scala:342` | head | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/Component.scala:386` | throw | no | class `asserted`: other explicit internal errors |
-| `Semantics/Connection.scala:143` | get | no | class `direction`: `getDirection.get` of an endpoint |
-| `Semantics/Connection.scala:152` | get | no | class `direction`: `getDirection.get` of an endpoint |
-| `Semantics/Connection.scala:231` | apply | yes | 40 tests, first `fpp-check/r5b_b7_t14` |
-| `Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:14` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:70` | pattern | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/Event.scala:50` | apply,pattern | no | class `event`: the interval of an event throttle |
-| `Semantics/Event.scala:57` | pattern | no | class `event`: the interval of an event throttle |
-| `Semantics/Event.scala:58` | get | no | class `event`: the interval of an event throttle |
-| `Semantics/Event.scala:92` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Semantics/Format.scala:67` | arith | no | class `literal`: arithmetic and number parsing |
-| `Semantics/Format.scala:113` | get | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/Format.scala:119` | throw | no | class `asserted`: other explicit internal errors |
-| `Semantics/GenericScope/GenericNameSymbolMap.scala:13` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name |
-| `Semantics/GenericScope/GenericNestedScope.scala:61` | head | no | class `shape`: shapes that the parser guarantees |
-| `Semantics/GenericScope/GenericNestedScope.scala:65` | throw | no | class `shape`: shapes that the parser guarantees |
-| `Semantics/ImpliedUse.scala:17` | pattern | no | class `shape`: shapes that the parser guarantees |
-| `Semantics/ImpliedUse.scala:25` | pattern | no | class `shape`: shapes that the parser guarantees |
-| `Semantics/ImpliedUse.scala:56` | throw | no | class `asserted`: other explicit internal errors |
-| `Semantics/Name.scala:55` | throw | no | class `shape`: shapes that the parser guarantees |
-| `Semantics/Param.scala:34` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Semantics/Param.scala:36` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Semantics/Param.scala:37` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Semantics/PortInstance.scala:307` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/PortInstance.scala:343` | apply,pattern | yes | 25 tests, first `fpp-check/r4_f3_mod_as_time` |
-| `Semantics/Record.scala:30` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Semantics/ResolveTopology/MatchedPortNumbering.scala:170` | apply | no | class `matching`: matched port numbering |
-| `Semantics/ResolveTopology/MatchedPortNumbering.scala:262` | throw | no | class `matching`: matched port numbering |
-| `Semantics/ResolveTopology/PatternResolver.scala:71` | pattern | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/ResolveTopology/PatternResolver.scala:144` | head | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/ResolveTopology/ResolveInterface.scala:11` | apply | no | class `defmap`: the maps of checked definitions |
-| `Semantics/ResolveTopology/ResolvePartiallyNumbered.scala:69` | apply | no | class `defmap`: the maps of checked definitions |
-| `Semantics/ResolveTopology/ResolvePartiallyNumbered.scala:115` | apply | no | class `defmap`: the maps of checked definitions |
-| `Semantics/ResolveTopology/ResolvePartiallyNumbered.scala:161` | apply | no | class `defmap`: the maps of checked definitions |
-| `Semantics/ResolveTopology/ResolveTopologyInstances.scala:14` | apply | no | class `defmap`: the maps of checked definitions |
-| `Semantics/ResolveTopology/ResolveTopologyInstances.scala:22` | apply | no | class `defmap`: the maps of checked definitions |
-| `Semantics/StateMachine/State.scala:17` | throw | yes | 3 tests, first `fpp-to-cpp/r5b_site_sm_dup_entry` |
-| `Semantics/StateMachine/StateMachine.scala:56` | throw | no | class `graph`: the transition graph of a state machine |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:64` | apply | no | class `graph`: the transition graph of a state machine |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:102` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:103` | pattern | no | `getStateSymbol` has no caller in the reference |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:110` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:111` | pattern | no | a use resolved in the name group of actions, which holds actions only |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:118` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:119` | pattern | no | as line 111, guards |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:126` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:127` | pattern | no | as line 111, signals |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:134` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/StateMachine/StateMachineAnalysis.scala:137` | throw | no | as `ConstructTransitionGraph.scala:90` |
-| `Semantics/StateMachine/StateMachineInstance.scala:41` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `Semantics/TlmChannel.scala:35` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name |
-| `Semantics/TlmChannel.scala:64` | apply | no | class `valuemap`: `valueMap(id)` of an expression |
-| `Semantics/TlmPacketSet.scala:94` | apply | no | class `packets`: telemetry packet sets |
-| `Semantics/TlmPacketSet.scala:99` | throw | no | class `packets`: telemetry packet sets |
-| `Semantics/TlmPacketSet.scala:116` | apply | no | class `packets`: telemetry packet sets |
-| `Semantics/TlmPacketSet.scala:118` | apply | no | class `packets`: telemetry packet sets |
-| `Semantics/TlmPacketSet.scala:119` | apply | no | class `packets`: telemetry packet sets |
-| `Semantics/Topology.scala:258` | get | no | class `direction`: `getDirection.get` of an endpoint |
-| `Semantics/Topology.scala:271` | get | no | class `direction`: `getDirection.get` of an endpoint |
-| `Semantics/Type.scala:619` | get | no | class `checked`: partial operations behind a check in the same function |
-| `Semantics/Type.scala:646` | apply | no | class `framework`: framework definitions |
-| `Semantics/Type.scala:647` | apply | no | class `framework`: framework definitions |
-| `Semantics/Type.scala:655` | apply | no | class `framework`: framework definitions |
-| `Semantics/Type.scala:657` | apply,pattern | no | class `framework`: framework definitions |
-| `Semantics/Value.scala:32` | arith | no | class `literal`: arithmetic and number parsing |
-| `Semantics/Value.scala:164` | arith | no | class `literal`: arithmetic and number parsing |
-| `Semantics/Value.scala:189` | arith | no | class `literal`: arithmetic and number parsing |
-| `UsedSymbols.scala:31` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `UsedSymbols.scala:92` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
-| `UsedSymbols.scala:105` | apply,pattern | no | the symbol is an enum constant by the case above it, and the type of its node is the enum type (`EvalConstantExprs.scala:79`) |
-| `UsedSymbols.scala:111` | pattern | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again |
+
+The last column is where fpp-rust writes the exception line of a site
+that is reached (`docs/rust-crash-counterparts.tsv`). A site that is
+not reached has none: fpp-rust has no code that writes its line, and
+where a pass of fpp-rust lacks the entry that the site reads it takes
+one of the paths of the next two sections.
+
+| Site | Operation | User input reaches it | Evidence | fpp-rust |
+| --- | --- | --- | --- | --- |
+| `Analysis.scala:156` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Analysis.scala:168` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Analysis.scala:176` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Analysis.scala:177` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Analysis.scala:183` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:184` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:187` | throw | yes | 4 tests, first `fpp-check/r4_l2` | `fpp_analysis/src/analysis/arithmetic.rs:48` |
+| `Analysis.scala:193` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:194` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:197` | throw | yes | 1 tests, first `fpp-check/r4_probe_35` | `fpp_analysis/src/analysis/arithmetic.rs:55` |
+| `Analysis.scala:203` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:204` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:207` | throw | yes | 2 tests, first `fpp-check/r4_probe_03` | `fpp_analysis/src/analysis/arithmetic.rs:62` |
+| `Analysis.scala:213` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:214` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:222` | throw | yes | 2 tests, first `fpp-check/r4_probe_05` | `fpp_analysis/src/analysis/arithmetic.rs:73` |
+| `Analysis.scala:242` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:243` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:249` | throw | yes | 4 tests, first `fpp-check/r4_probe_10` | `fpp_analysis/src/analysis/arithmetic.rs:110` |
+| `Analysis.scala:258` | throw | yes | 2 tests, first `fpp-check/r4_probe_09` | `fpp_analysis/src/analysis/arithmetic.rs:122` |
+| `Analysis.scala:264` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:267` | throw | yes | 3 tests, first `fpp-check/r4_probe_17` | `fpp_analysis/src/analysis/arithmetic.rs:130` |
+| `Analysis.scala:273` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Analysis.scala:274` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Analysis.scala:288` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Analysis.scala:303` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Analysis.scala:335` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Analysis.scala:338` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Analysis.scala:352` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Analysis.scala:372` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Analysis.scala:395` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Analysis.scala:410` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Analysis.scala:414` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Analysis.scala:428` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Analysis.scala:443` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Analysis.scala:448` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Analysis.scala:452` | pattern | no | a value converted to `Type.Integer` is a `Value.Integer` or the conversion throws first at `Analysis.scala:750` (reached) | |
+| `Analysis.scala:453` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Analysis.scala:557` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Analysis.scala:566` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Analysis.scala:570` | throw | no | class `asserted`: other explicit internal errors | |
+| `Analysis.scala:576` | throw | no | class `asserted`: other explicit internal errors | |
+| `Analysis.scala:585` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Analysis.scala:750` | throw | yes | 61 tests, first `fpp-check/advb2_base_id_array` | `fpp_analysis/src/analysis/checks.rs:213` |
+| `Analyzers/UseAnalyzer.scala:18` | get | no | class `shape`: shapes that the parser guarantees | |
+| `Analyzers/UseAnalyzer.scala:22` | throw | yes | 2 tests, first `fpp-check/advb2_ns12` | `fpp_analysis/src/passes/check_use_def_cycles.rs:219` |
+| `CheckSemantics/CheckComponentDefs.scala:20` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:36` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:49` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:62` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:74` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:84` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:102` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:113` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:128` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:142` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:153` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentDefs.scala:165` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentInstanceDefs.scala:29` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckComponentInstanceDefs.scala:39` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckDictionaryDefs.scala:18` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:11` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/CheckExprTypes.scala:34` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:48` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:50` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:64` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:77` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:92` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:94` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:122` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:124` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:146` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:197` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:204` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:221` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:235` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:255` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:272` | apply | yes | 6 tests, first `fpp-check/advb2_ns7` | `fpp_analysis/src/passes/check_expr_types/exprs.rs:343` |
+| `CheckSemantics/CheckExprTypes.scala:298` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:333` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:381` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:382` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:445` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:446` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:499` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckExprTypes.scala:534` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckFrameworkDefs.scala:134` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckFrameworkDefs.scala:147` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckFrameworkDefs.scala:160` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckFrameworkDefs.scala:170` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckFrameworkDefs.scala:180` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckFrameworkDefs.scala:193` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckInterfaceDefs.scala:24` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckInterfaceDefs.scala:48` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckInterfaceDefs.scala:61` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckTemplateUses.scala:30` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name | |
+| `CheckSemantics/CheckTopologyDefs.scala:25` | apply | no | class `defmap`: the maps of checked definitions | |
+| `CheckSemantics/CheckTopologyDefs.scala:33` | apply | no | class `defmap`: the maps of checked definitions | |
+| `CheckSemantics/CheckTopologyDefs.scala:36` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckTopologyDefs.scala:54` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckTopologyDefs.scala:61` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckTopologyDefs.scala:71` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckTopologyInstances.scala:25` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckTopologyInstances.scala:48` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckTopologyInstances.scala:59` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/CheckTypeUses.scala:26` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckTypeUses.scala:40` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckTypeUses.scala:62` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckTypeUses.scala:101` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/CheckTypeUses.scala:149` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/CheckUseDefCycles.scala:115` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/CheckUses.scala:29` | apply | yes | 12 tests, first `fpp-check/advb3_n_qual_enum3` | `fpp_analysis/src/passes/check_uses.rs:122` |
+| `CheckSemantics/CheckUses.scala:95` | throw | no | class `shape`: shapes that the parser guarantees | |
+| `CheckSemantics/CheckUses.scala:103` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/CheckUses.scala:110` | throw | no | class `shape`: shapes that the parser guarantees | |
+| `CheckSemantics/CheckUses.scala:124` | throw | no | class `shape`: shapes that the parser guarantees | |
+| `CheckSemantics/CheckUses.scala:143` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name | |
+| `CheckSemantics/CheckUses.scala:158` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name | |
+| `CheckSemantics/CheckUses.scala:193` | apply | no | class `defmap`: the maps of checked definitions | |
+| `CheckSemantics/CheckUses.scala:194` | pattern | no | the same lookup as `EnterTemplateExpansionSymbols.scala:43` (reached), which runs in an earlier pass on every expansion and throws first | |
+| `CheckSemantics/CheckUses.scala:217` | pattern | no | class `shape`: shapes that the parser guarantees | |
+| `CheckSemantics/CheckUses.scala:237` | apply | no | class `defmap`: the maps of checked definitions | |
+| `CheckSemantics/CheckUses.scala:250` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name | |
+| `CheckSemantics/CheckUses.scala:276` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/CheckUses.scala:279` | throw | no | class `shape`: shapes that the parser guarantees | |
+| `CheckSemantics/CheckUsesHelpers.scala:66` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/ConstructDictionaryMap.scala:21` | apply | no | class `defmap`: the maps of checked definitions | |
+| `CheckSemantics/ConstructDictionaryMap.scala:34` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/ConstructDictionaryMap.scala:46` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/ConstructDictionaryMap.scala:52` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/ConstructDictionaryMap.scala:53` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/ConstructDictionaryMap.scala:68` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/ConstructDictionaryMap.scala:69` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/ConstructDictionaryMap.scala:72` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
+| `CheckSemantics/EnterModuleSymbols.scala:27` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name | |
+| `CheckSemantics/EnterTemplateExpansionSymbols.scala:17` | get | no | class `shape`: shapes that the parser guarantees | |
+| `CheckSemantics/EnterTemplateExpansionSymbols.scala:43` | throw | yes | 30 tests, first `fpp-check/r7_expand_m_inner` | `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:81` |
+| `CheckSemantics/EvalConstantExprs.scala:10` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/EvalConstantExprs.scala:20` | throw | yes | 15 tests, first `fpp-check/r4_f1_use_component` | `fpp_analysis/src/passes/eval_constant_exprs.rs:305` |
+| `CheckSemantics/EvalConstantExprs.scala:23` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:34` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:49` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:73` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:75` | throw | no | as `Analysis.scala:452`: the conversion throws first at `Analysis.scala:750` | |
+| `CheckSemantics/EvalConstantExprs.scala:77` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/EvalConstantExprs.scala:79` | throw | no | the type of the node of an enum constant is set by `CheckExprTypes.defEnumConstantAnnotatedNode` to the enum type, from the definition and not from a name | |
+| `CheckSemantics/EvalConstantExprs.scala:85` | throw | no | class `asserted`: other explicit internal errors | |
+| `CheckSemantics/EvalConstantExprs.scala:99` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/EvalConstantExprs.scala:101` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/EvalConstantExprs.scala:102` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:115` | apply | yes | 5 tests, first `fpp-check/r4_probe_30` | `fpp_analysis/src/passes/eval_constant_exprs.rs:338` |
+| `CheckSemantics/EvalConstantExprs.scala:118` | throw | no | the type of an array expression node is set by `CheckExprTypes.exprArrayNode`, always to an `AnonArray` (an empty array is a syntax error) | |
+| `CheckSemantics/EvalConstantExprs.scala:121` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:135` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:138` | throw | yes | 15 tests, first `fpp-check/r4_f1_subscript_int` | `fpp_analysis/src/passes/eval_constant_exprs.rs:401` |
+| `CheckSemantics/EvalConstantExprs.scala:143` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:146` | throw | yes | 9 tests, first `fpp-check/advb_num_idx3` | `fpp_analysis/src/passes/eval_constant_exprs.rs:423` |
+| `CheckSemantics/EvalConstantExprs.scala:169` | apply | no | class `checked`: partial operations behind a check in the same function | |
+| `CheckSemantics/EvalConstantExprs.scala:197` | arith | no | class `literal`: arithmetic and number parsing | |
+| `CheckSemantics/EvalConstantExprs.scala:202` | arith | no | class `literal`: arithmetic and number parsing | |
+| `CheckSemantics/EvalConstantExprs.scala:203` | arith | no | class `literal`: arithmetic and number parsing | |
+| `CheckSemantics/EvalConstantExprs.scala:204` | arith | no | class `literal`: arithmetic and number parsing | |
+| `CheckSemantics/EvalConstantExprs.scala:205` | arith | no | class `literal`: arithmetic and number parsing | |
+| `CheckSemantics/EvalConstantExprs.scala:221` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:225` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/EvalConstantExprs.scala:234` | get | no | class `checked`: partial operations behind a check in the same function | |
+| `CheckSemantics/EvalConstantExprs.scala:245` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:272` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:276` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/EvalConstantExprs.scala:278` | apply | yes | 31 tests, first `fpp-check/r4_f1_in_component` | `fpp_analysis/src/passes/eval_constant_exprs.rs:693` |
+| `CheckSemantics/EvalConstantExprs.scala:280` | apply | no | class `checked`: partial operations behind a check in the same function | |
+| `CheckSemantics/EvalConstantExprs.scala:352` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/EvalImpliedEnumConsts.scala:29` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/EvalImpliedEnumConsts.scala:31` | throw | no | the type of the node of an enum definition is set by `CheckExprTypes.defEnumAnnotatedNode` to `Type.Enum` | |
+| `CheckSemantics/FinalizeConstantExprs.scala:19` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeConstantExprs.scala:30` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeConstantExprs.scala:45` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeConstantExprs.scala:48` | throw | no | the same test on the same value as `EvalConstantExprs.scala:138` (reached), which runs in an earlier pass and throws first | |
+| `CheckSemantics/FinalizeConstantExprs.scala:53` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeConstantExprs.scala:56` | throw | no | the same test on the same value as `EvalConstantExprs.scala:146` (reached), which runs in an earlier pass and throws first | |
+| `CheckSemantics/FinalizeConstantExprs.scala:81` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeConstantExprs.scala:84` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeConstantExprs.scala:86` | apply | no | class `checked`: partial operations behind a check in the same function | |
+| `CheckSemantics/FinalizeConstantExprs.scala:99` | apply | yes | 5 tests, first `fpp-check/r4_f1_member_paren_ok` | `fpp_analysis/src/passes/finalize_constant_exprs.rs:61` |
+| `CheckSemantics/FinalizeConstantExprs.scala:104` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeConstantExprs.scala:109` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeConstantExprs.scala:110` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeConstantExprs.scala:120` | apply | yes | 7 tests, first `fpp-check/r4_f1_member_literal_ok` | `fpp_analysis/src/passes/finalize_constant_exprs.rs:61` |
+| `CheckSemantics/FinalizeConstantExprs.scala:124` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeConstantExprs.scala:134` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/FinalizeConstantExprs.scala:155` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeConstantExprs.scala:165` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeConstantExprs.scala:177` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeConstantExprs.scala:178` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeTypeDefs.scala:15` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeTypeDefs.scala:26` | apply,pattern | no | the visitor is called on the node of an alias definition, whose type `CheckTypeUses` sets to `Type.AliasType`; the kind is that of the definition, not of a name | |
+| `CheckSemantics/FinalizeTypeDefs.scala:44` | apply,pattern | no | as line 26, array definition and `Type.Array` | |
+| `CheckSemantics/FinalizeTypeDefs.scala:58` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeTypeDefs.scala:62` | pattern | no | the line before requires that the types convert; a value converted to an array type is a `Value.Array` | |
+| `CheckSemantics/FinalizeTypeDefs.scala:67` | pattern | no | the default of an anonymous array is absent only when its size is absent, and the size of the array of a definition is set by `CheckTypeUses` or an error is reported | |
+| `CheckSemantics/FinalizeTypeDefs.scala:92` | apply,pattern | no | as line 26, enum definition and `Type.Enum` | |
+| `CheckSemantics/FinalizeTypeDefs.scala:94` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeTypeDefs.scala:95` | apply,head | no | class `checked`: partial operations behind a check in the same function | |
+| `CheckSemantics/FinalizeTypeDefs.scala:97` | pattern | no | `CheckExprTypes.defEnumAnnotatedNode` converts the default to the enum type or reports an error, and an enum has a constant (syntax); the value of either is an enum constant | |
+| `CheckSemantics/FinalizeTypeDefs.scala:110` | apply,pattern | no | as line 26, struct definition and `Type.Struct` | |
+| `CheckSemantics/FinalizeTypeDefs.scala:116` | pattern | no | `TypeVisitor.ty` of an anonymous struct type returns an anonymous struct type (`anonStruct` of the visitor) | |
+| `CheckSemantics/FinalizeTypeDefs.scala:123` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeTypeDefs.scala:127` | pattern | no | as line 62, struct | |
+| `CheckSemantics/FinalizeTypeDefs.scala:132` | pattern | no | every member type of a struct has a default value after `FinalizeTypeDefs` of the member types, which runs first (use before definition is a cycle, reported by `CheckUseDefCycles`) | |
+| `CheckSemantics/FinalizeTypeDefs.scala:143` | get | no | class `checked`: partial operations behind a check in the same function | |
+| `CheckSemantics/FinalizeTypeDefs.scala:150` | apply | no | class `checked`: partial operations behind a check in the same function | |
+| `CheckSemantics/FinalizeTypeDefs.scala:159` | get | no | class `checked`: partial operations behind a check in the same function | |
+| `CheckSemantics/FinalizeTypeDefs.scala:200` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeTypeDefs.scala:204` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeTypeDefs.scala:212` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/FinalizeTypeDefs.scala:218` | pattern | no | as `Analysis.scala:452`; a size that does not convert throws there (the alias string size classes, reached) | |
+| `CheckSemantics/FinalizeTypeDefs.scala:219` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `CheckSemantics/FinalizeTypeDefs.scala:233` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/StateMachine/CheckInitialTransitions.scala:43` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/StateMachine/CheckInitialTransitions.scala:149` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/StateMachine/CheckInitialTransitions.scala:161` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/StateMachine/CheckSignalUses.scala:22` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/StateMachine/CheckStateMachineUses.scala:52` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name | |
+| `CheckSemantics/StateMachine/CheckTransitionGraph/CheckChoiceCycles.scala:45` | apply | no | class `graph`: the transition graph of a state machine | |
+| `CheckSemantics/StateMachine/CheckTransitionGraph/CheckTGReachability.scala:27` | get | no | class `graph`: the transition graph of a state machine | |
+| `CheckSemantics/StateMachine/CheckTransitionGraph/CheckTGReachability.scala:39` | apply | no | class `graph`: the transition graph of a state machine | |
+| `CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:43` | get | no | class `graph`: the transition graph of a state machine | |
+| `CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:84` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/StateMachine/CheckTransitionGraph/ConstructTransitionGraph.scala:90` | throw | no | a transition target is resolved in the name group of states, which holds states and choices only | |
+| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:71` | pattern | no | the symbol comes from a use resolved in the name group of actions, which holds actions only | |
+| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:72` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:85` | pattern | no | as line 71, guards | |
+| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:86` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:100` | apply | no | class `graph`: the transition graph of a state machine | |
+| `CheckSemantics/StateMachine/CheckTypedElements/CheckActionAndGuardTypes.scala:104` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:24` | apply | no | class `graph`: the transition graph of a state machine | |
+| `CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:35` | apply | no | class `graph`: the transition graph of a state machine | |
+| `CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:72` | apply,pattern | no | as line 71, signals | |
+| `CheckSemantics/StateMachine/CheckTypedElements/ComputeTypeOptionMap.scala:74` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `ComputeDependencies/AddDependencies.scala:65` | get | no | class `shape`: shapes that the parser guarantees | |
+| `ComputeDependencies/AddDependencies.scala:90` | get | no | class `shape`: shapes that the parser guarantees | |
+| `ComputeDependencies/Framework/FrameworkDependency.scala:27` | apply | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/Component.scala:79` | head | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/Component.scala:87` | head | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/Component.scala:333` | head | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/Component.scala:342` | head | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/Component.scala:386` | throw | no | class `asserted`: other explicit internal errors | |
+| `Semantics/Connection.scala:143` | get | no | class `direction`: `getDirection.get` of an endpoint | |
+| `Semantics/Connection.scala:152` | get | no | class `direction`: `getDirection.get` of an endpoint | |
+| `Semantics/Connection.scala:231` | apply | yes | 40 tests, first `fpp-check/r5b_b7_t14` | `fpp_analysis/src/semantics/connection.rs:119` |
+| `Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:14` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/ConstructDictionary/DictionaryUsedSymbols.scala:70` | pattern | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/Event.scala:50` | apply,pattern | no | class `event`: the interval of an event throttle | |
+| `Semantics/Event.scala:57` | pattern | no | class `event`: the interval of an event throttle | |
+| `Semantics/Event.scala:58` | get | no | class `event`: the interval of an event throttle | |
+| `Semantics/Event.scala:92` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Semantics/Format.scala:67` | arith | no | class `literal`: arithmetic and number parsing | |
+| `Semantics/Format.scala:113` | get | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/Format.scala:119` | throw | no | class `asserted`: other explicit internal errors | |
+| `Semantics/GenericScope/GenericNameSymbolMap.scala:13` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name | |
+| `Semantics/GenericScope/GenericNestedScope.scala:61` | head | no | class `shape`: shapes that the parser guarantees | |
+| `Semantics/GenericScope/GenericNestedScope.scala:65` | throw | no | class `shape`: shapes that the parser guarantees | |
+| `Semantics/ImpliedUse.scala:17` | pattern | no | class `shape`: shapes that the parser guarantees | |
+| `Semantics/ImpliedUse.scala:25` | pattern | no | class `shape`: shapes that the parser guarantees | |
+| `Semantics/ImpliedUse.scala:56` | throw | no | class `asserted`: other explicit internal errors | |
+| `Semantics/Name.scala:55` | throw | no | class `shape`: shapes that the parser guarantees | |
+| `Semantics/Param.scala:34` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Semantics/Param.scala:36` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Semantics/Param.scala:37` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Semantics/PortInstance.scala:307` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/PortInstance.scala:343` | apply,pattern | yes | 25 tests, first `fpp-check/r4_f3_mod_as_time` | `fpp_analysis/src/semantics/port_instance.rs:306` |
+| `Semantics/Record.scala:30` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Semantics/ResolveTopology/MatchedPortNumbering.scala:170` | apply | no | class `matching`: matched port numbering | |
+| `Semantics/ResolveTopology/MatchedPortNumbering.scala:262` | throw | no | class `matching`: matched port numbering | |
+| `Semantics/ResolveTopology/PatternResolver.scala:71` | pattern | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/ResolveTopology/PatternResolver.scala:144` | head | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/ResolveTopology/ResolveInterface.scala:11` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Semantics/ResolveTopology/ResolvePartiallyNumbered.scala:69` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Semantics/ResolveTopology/ResolvePartiallyNumbered.scala:115` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Semantics/ResolveTopology/ResolvePartiallyNumbered.scala:161` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Semantics/ResolveTopology/ResolveTopologyInstances.scala:14` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Semantics/ResolveTopology/ResolveTopologyInstances.scala:22` | apply | no | class `defmap`: the maps of checked definitions | |
+| `Semantics/StateMachine/State.scala:17` | throw | yes | 3 tests, first `fpp-to-cpp/r5b_site_sm_dup_entry` | `fpp_analysis/src/semantics/state_machine/state.rs:12` |
+| `Semantics/StateMachine/StateMachine.scala:56` | throw | no | class `graph`: the transition graph of a state machine | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:64` | apply | no | class `graph`: the transition graph of a state machine | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:102` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:103` | pattern | no | `getStateSymbol` has no caller in the reference | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:110` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:111` | pattern | no | a use resolved in the name group of actions, which holds actions only | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:118` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:119` | pattern | no | as line 111, guards | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:126` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:127` | pattern | no | as line 111, signals | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:134` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/StateMachine/StateMachineAnalysis.scala:137` | throw | no | as `ConstructTransitionGraph.scala:90` | |
+| `Semantics/StateMachine/StateMachineInstance.scala:41` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `Semantics/TlmChannel.scala:35` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
+| `Semantics/TlmChannel.scala:64` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
+| `Semantics/TlmPacketSet.scala:94` | apply | no | class `packets`: telemetry packet sets | |
+| `Semantics/TlmPacketSet.scala:99` | throw | no | class `packets`: telemetry packet sets | |
+| `Semantics/TlmPacketSet.scala:116` | apply | no | class `packets`: telemetry packet sets | |
+| `Semantics/TlmPacketSet.scala:118` | apply | no | class `packets`: telemetry packet sets | |
+| `Semantics/TlmPacketSet.scala:119` | apply | no | class `packets`: telemetry packet sets | |
+| `Semantics/Topology.scala:258` | get | no | class `direction`: `getDirection.get` of an endpoint | |
+| `Semantics/Topology.scala:271` | get | no | class `direction`: `getDirection.get` of an endpoint | |
+| `Semantics/Type.scala:619` | get | no | class `checked`: partial operations behind a check in the same function | |
+| `Semantics/Type.scala:646` | apply | no | class `framework`: framework definitions | |
+| `Semantics/Type.scala:647` | apply | no | class `framework`: framework definitions | |
+| `Semantics/Type.scala:655` | apply | no | class `framework`: framework definitions | |
+| `Semantics/Type.scala:657` | apply,pattern | no | class `framework`: framework definitions | |
+| `Semantics/Value.scala:32` | arith | no | class `literal`: arithmetic and number parsing | |
+| `Semantics/Value.scala:164` | arith | no | class `literal`: arithmetic and number parsing | |
+| `Semantics/Value.scala:189` | arith | no | class `literal`: arithmetic and number parsing | |
+| `UsedSymbols.scala:31` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `UsedSymbols.scala:92` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
+| `UsedSymbols.scala:105` | apply,pattern | no | the symbol is an enum constant by the case above it, and the type of its node is the enum type (`EvalConstantExprs.scala:79`) | |
+| `UsedSymbols.scala:111` | pattern | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
 
 317 sites, 22 reached.
 
@@ -368,12 +375,12 @@ would differ from the reference in status.
 | `fpp_analysis/src/passes/check_framework_constant_values.rs:93` | the value of a framework constant |
 | `fpp_analysis/src/passes/check_framework_defs.rs:89` | the symbol of a definition |
 | `fpp_analysis/src/passes/check_framework_defs.rs:206` | the symbol of a definition |
-| `fpp_analysis/src/passes/check_interface_defs.rs:112` | the symbol of an interface |
-| `fpp_analysis/src/passes/check_interface_defs.rs:144` | an imported interface |
+| `fpp_analysis/src/passes/check_interface_defs.rs:113` | the symbol of an interface |
+| `fpp_analysis/src/passes/check_interface_defs.rs:145` | an imported interface |
 | `fpp_analysis/src/passes/check_template_interface_args.rs:72` | a template argument that its topology failed to resolve |
 | `fpp_analysis/src/passes/check_topology_defs.rs:26` | the symbol of a topology |
 | `fpp_analysis/src/passes/check_topology_instances.rs:25` | the symbol of a topology |
-| `fpp_analysis/src/passes/check_topology_instances.rs:107` | the instance of a topology |
+| `fpp_analysis/src/passes/check_topology_instances.rs:108` | the instance of a topology |
 | `fpp_analysis/src/passes/check_type_uses.rs:45` | a type use that did not resolve |
 | `fpp_analysis/src/passes/check_use_def_cycles.rs:86` | a use that did not resolve |
 | `fpp_analysis/src/passes/check_uses.rs:236` | the template of an expansion that was entered |
@@ -416,6 +423,14 @@ reason there or a reason has no return). "Done": the work was done
 by an earlier visit or is not this visitor's. "Reported": an error
 was reported on this path or before it, and the reason says where.
 
+
+42 returns: 25 "Done", 15 "Reported", the others say what they record instead.
+The report of the seventh review
+spoke of 18 such returns; that was a count by hand of three kinds
+(memoization, topologies that are no deployment, state machines
+after a reported error) and it was wrong. No 18 rows are meant: the
+scan that writes this table is the count.
+
 | Place | Condition | Why nothing is recorded |
 | --- | --- | --- |
 | `fpp_analysis/src/passes/check_expr_types.rs:78` | `let Symbol::TemplateConstantArg { param_def, value } = arg else {` | Done: not a constant argument; the caller passes every kind of bound parameter and the other kinds have no expression |
@@ -427,11 +442,11 @@ was reported on this path or before it, and the reason says where.
 | `fpp_analysis/src/passes/check_expr_types/exprs.rs:310` | `if a.use_def_map.contains_key(&node.node_id) {` | Reported: a use of a constant whose definition failed to type check, reported at the definition; a use that resolves is typed by the return above |
 | `fpp_analysis/src/passes/check_interface_defs.rs:29` | `if a.interface_map.contains_key(symbol) {` | Done: the interface was resolved by an earlier visit |
 | `fpp_analysis/src/passes/check_interface_defs.rs:32` | `let Symbol::Interface(node) = symbol.clone() else {` | Done: the only caller passes interface symbols |
-| `fpp_analysis/src/passes/check_interface_defs.rs:149` | `err.emit();` | Reported: on the line above |
+| `fpp_analysis/src/passes/check_interface_defs.rs:150` | `err.emit();` | Reported: on the line above |
 | `fpp_analysis/src/passes/check_template_expansions.rs:82` | `let Some(members) = &node.members else {` | Reported: an expansion that was not expanded; the call above reports it, or CheckTemplateUses reported that its name does not resolve |
 | `fpp_analysis/src/passes/check_topology_defs.rs:31` | `if a.topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit |
 | `fpp_analysis/src/passes/check_topology_instances.rs:30` | `if a.partial_topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit |
-| `fpp_analysis/src/passes/check_topology_instances.rs:112` | `err.emit();` | Reported: on the line above |
+| `fpp_analysis/src/passes/check_topology_instances.rs:113` | `err.emit();` | Reported: on the line above |
 | `fpp_analysis/src/passes/check_type_uses.rs:277` | `}` | Done: the type name has a type, the resolved one or the unknown type assigned on the lines above after CheckUses reported the name |
 | `fpp_analysis/src/passes/check_uses.rs:227` | `let Some(members) = &node.members else {` | Reported: the template name did not resolve and CheckTemplateUses reported it |
 | `fpp_analysis/src/passes/check_uses.rs:230` | `if !a.template_expansion_map.contains_key(&node.node_id) {` | Reported: EnterTemplateExpansionSymbols enters every expansion with members or ends the analysis; the map lacks one only in the language server, after that error |

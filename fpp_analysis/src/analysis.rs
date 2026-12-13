@@ -31,6 +31,9 @@ pub struct Analysis {
     pub stop_after_error: Option<fn(u64) -> bool>,
     /// The work done so far, in units: see [`Analysis::spend`]
     work: std::sync::atomic::AtomicU64,
+    /// The number of passes of [`crate::CheckSemantics::check_expanded_tu_list`]
+    /// begun, so that a test sees that no pass begins after an error
+    pub passes_begun: u32,
     /// What the analysis first left out because an earlier pass had failed
     /// on it, if anything: see [`Analysis::skip`]
     skipped: std::sync::OnceLock<&'static str>,
@@ -216,6 +219,7 @@ impl Analysis {
             skipped: Default::default(),
             stop_after_error: None,
             work: std::sync::atomic::AtomicU64::new(0),
+            passes_begun: 0,
             port_instance_identifiers: Default::default(),
             include_context_map: Default::default(),
             input_file_set: Default::default(),

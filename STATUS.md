@@ -103,7 +103,10 @@ standard output, standard error, exit status and files written
   which are not FPP and fail with a syntax error (same text, since ported);
 - the F Prime framework plus the `Ref` deployment as one model (224 files):
   `fpp-check` (status 0), `fpp-locate-defs`, `fpp-locate-uses`,
-  `fpp-filenames` (all modes) and `fpp-depend` (all outputs) identical;
+  `fpp-filenames` (all modes) and `fpp-depend` (all outputs) identical
+  on that model, which has no template expansion (with one the default
+  mode of `fpp-filenames` differed until the eighth review, see
+  "Partial analyses");
   `fpp-check -u` identical up to the order of the topologies when measured
   (the order has since been ported: `hash*` and `advb3_u_*` tests).
 
@@ -320,10 +323,16 @@ Notes on the numbers:
       which found that arbitrary. The bound: the reference holds one JSON
       value per element (`DictionaryJsonEncoder.valueAsJson`) before it
       opens the file, an object of the Java runtime takes 16 bytes or
-      more, and 2^43 of them need 2^47 bytes (128 TiB), the user address
-      space of x86-64 and the first heap that the pinned JVM refuses
-      (measured on Linux x86_64: `java -Xmx64t -version` starts,
-      `-Xmx128t` ends with `Error occurred during initialization of VM`).
+      more, and 2^43 of them need 2^47 bytes (128 TiB), which is the
+      whole user address space of x86-64. 2^43 is the least power of two
+      with that property; it is not a measured threshold. The pinned JVM
+      refuses a heap well before that, at a size that depends on the
+      layout of the address space of the run (Linux x86_64, eighth review:
+      the reviewer's host accepted `-Xmx95578g` and refused more, about
+      93 TiB; here a search over `java -Xmx<n>g -version` ended at 95538g,
+      and the size next to it started on a second try), so between about
+      2^42.5 and 2^43 values no heap holds the dictionary either and
+      fpp-rust still prints the outcome of a reference with enough heap.
       So from 2^43 values the jar ends with `Java heap space`, status 1,
       no file, on every heap it can be given, and fpp-rust prints that.
       Against the native image, the build we replace, the bound holds
@@ -341,6 +350,20 @@ Notes on the numbers:
       the line fpp-rust prints is the jar's, and against the native image
       it is a declared difference in the line and in the time, not in
       the status.
+      Which reference each band imitates (the jar and the native image
+      are told apart only where they differ):
+
+      | JSON values | fpp-rust prints | Imitates |
+      | --- | --- | --- |
+      | a dictionary within the limit of the Java string | the dictionary | both, on a heap that holds it |
+      | at the limit of the Java string, fewer than 2^43 | the line of the string limit, status 1, an empty file | the native image where the two print different lines, else both; on a heap that reaches the limit |
+      | 2^43 and more | `Java heap space`, status 1, no file, at once | the jar (the native image: another line, after minutes, or killed) |
+
+      The exception line of the reference in the second and third band
+      is not a property of the input: it depends on the heap and on
+      where the JIT-compiled code fails (eighth review: at 40 levels the
+      jar's line carried a suffix that fpp-rust does not print). fpp-rust
+      prints one line per band.
       Below it the outcome is a property of the heap. Nested pairs
       (`array A0 = [2] U8`, `array Ak = [2] A(k-1)`), `fpp-to-dict -d o -i
       prelude.fpp`, Linux x86_64; the columns of 512 MB and 4 GB are the
@@ -481,7 +504,7 @@ reference at the pinned commit.
 | A lookup that a pass leaves out and no error reported (no input known; conformance and 38,700 generated models reach none) | cannot happen, or an exception | `internal error: the analysis left out ... and reported no error. This is a bug in fpp-rust.`, status 1 | [docs/CRASH-REACHABILITY.md](docs/CRASH-REACHABILITY.md) |
 | Two used symbols whose structural hashes are equal (no input known) | ordered by the order of the uses | ordered by the order of the definitions | "State per tool", known deviations of `fpp-to-dict` |
 | Errors that no reference or supplemental test reaches | | ported from `Error.scala` by reading; unverified | "Analysis (unit B)" |
-| Time and memory | | not a difference in output: `achain` memory passes the native image between n=1000 and 2000; `const_mul_grow` is exponential in both | "Analysis (unit B)", growth tables |
+| Time and memory | | not a difference in output: `achain` memory is below the native image up to n=2000 and grows faster (quadratic in both); `const_mul_grow` is exponential in both | "Analysis (unit B)", growth tables |
 
 ## Open items
 
@@ -718,6 +741,40 @@ Analysis (covered by `fpp-to-cpp/c1_float_arith` and `fpp-check/c1_float_arith`)
   primitive integer (not a literal) on the right, the result is. So
   `1 + 0.1` is `1.100000023841858`, `0.1 + 1` is `1.1`, and
   `16777217 + 0.0` is `1.6777216E7`.
+
+`fpp-filenames` (eighth review; the tests `fpp-filenames/r8_expand_*`,
+156 generated by the reference from the reviewer's 66 models and four
+reproductions in the modes none, `-u`, `-t`, `-u -t`, `-u -a`, `-u -t -a`):
+
+- The default mode names a definition that enters through a template
+  expansion without the prefix of what encloses it, and so differs from
+  the files that `fpp-to-cpp` of the reference writes for the same model:
+  for `expand WT() { passive component C { array A = [2] U8 } }` it
+  prints `AArrayAc.hpp` where `fpp-to-cpp` writes `C_AArrayAc.hpp`. With a
+  second component `D` that has an array `A` it ends with `duplicate C++
+  file AArrayAc.hpp`, status 1, on a model that `fpp-to-cpp` accepts. The
+  cause is the pass list of the tool (below): it enters symbols without
+  expanding, and `EnterSymbols` leaves the members of an expansion out,
+  so they have no parent symbol when the names are computed. `fpp-depend
+  -g` expands and prints the prefixed names. fpp-rust matches both.
+
+Pass lists of the tools that do not run the whole analysis, in the
+reference and here (`fpp-check`, `fpp-locate-uses`, `fpp-to-cpp`,
+`fpp-to-dict` and `fpp-to-layout` run `CheckSemantics` in both):
+
+| Tool | Reference | fpp-rust |
+| --- | --- | --- |
+| `fpp-filenames` | `ResolveSpecInclude`, `AddStateEnums`, `EnterSymbols` on a fresh `Analysis`; no expansion | `ExpandSyntaxAndEnterSymbols::tu_list_unexpanded`; names computed with `Expansions::NotEntered` |
+| `fpp-depend` | `ResolveSpecInclude`, `ComputeDependencies`, then `ExpandSyntaxAndEnterSymbols` on the input and its dependencies for `-g` and `-u` | the same; `Expansions::Entered` |
+| `fpp-locate-defs` | `ExpandSyntaxAndEnterSymbols` on a fresh `Analysis` | the same |
+| `fpp-syntax` (`-a`), `fpp-to-fpp` | `ExpandSyntaxAndEnterSymbols` on a fresh `Analysis` | the same |
+
+Before the eighth review `fpp-filenames` computed its names as
+`fpp-depend` does; no other tool differed in its list. Measured on the
+reviewer's 70 expansion models, jar against fpp-rust, Linux x86_64:
+`fpp-depend` (no option, `-g`, `-a -g -u`), `fpp-locate-defs`,
+`fpp-syntax -a` and `-i -a`, `fpp-to-fpp` and `-n`: 560 runs, none
+differs. Those 560 runs are not tests of the repository.
 
 ## Gaps of the fpp-tools crates versus the reference
 
@@ -1202,7 +1259,7 @@ native image, and nothing else: a difference not in this table is a defect.
   native image of the pinned commit, `scripts/build-reference-native.sh`;
   the native figures marked R are the review's, the others measured here):
 
-  | Shape | n | fpp-rust at `b36ddd77` | fpp-rust now | Native image |
+  | Shape | n | fpp-rust at `b36ddd77` | fpp-rust after the sixth review | Native image |
   | --- | ---: | --- | --- | --- |
   | `achain` (import chain, the size of `topo_import_chain`) | 500 | 0.53 s, 81 MB (R) | 0.51 s, 70 MB | 5.27 s, 112 MB (R) |
   | `achain` | 1000 | 2.53 s, 282 MB (R) | 2.73 s, 237 MB | 32.1 s, 252 MB (R) |
@@ -1229,12 +1286,34 @@ native image, and nothing else: a difference not in this table is a defect.
   memory is above that of the native image recorded in the test, or when
   the time grows by more than 6.5 per doubling.
 
-  **Open (the true crossover).** On the valid import chain `achain` the
-  memory of fpp-rust is below the native image up to n = 1000 and above it
-  at n = 2000 (867 MB against 812 MB): it grows by 3.4 to 3.7 per doubling,
-  the native image by 2.3 to 3.2, so the crossover is between 1000 and 2000
-  levels and the gap widens after it (not measured beyond 2000, where the
-  native image takes more than four minutes). `adiamond` is below the
+  **`achain` (eighth review, finding 5).** The valid import chain of the
+  review (`perf/ach/achain_<n>.fpp`; its topologies also connect each
+  instance to the one before), `fpp-check`, Linux x86_64, measured here:
+
+  | n | fpp-rust before | fpp-rust now | Native image |
+  | ---: | --- | --- | --- |
+  | 500 | 0.5 s, 74 MB (R) | 0.52 s, 58 MB | 11.4 s, 110 MB (R) |
+  | 1000 | 2.7 s, 253 MB (R) | 2.8 s, 181 MB | 29.9 s, 254 MB |
+  | 2000 | 12.9 s, 867 MB | 14.5 s, 645 MB | 296 s, 821 MB |
+
+  (R: the review's figure for memory; its times are of its host.)
+  Declared, and accepted as such in the eighth review: the memory is
+  quadratic in the length of the chain, as in the reference, and is
+  below the native image's at every size of this table; nothing is
+  claimed beyond n = 2000. The
+  store is that a topology holds the connections of every topology it
+  imports, each with this topology's numbering of its ports, in five
+  maps: a chain of n holds n^2 / 2 connections, as in the reference. It
+  is not removed. What changed is what an entry takes: a heap profile
+  at n = 1000 showed the nodes of maps filled by insertion, about half
+  full, and lists grown by doubling; a topology now gives that back when
+  it is resolved (`Topology::compact`), about 30% less. The growth stays
+  near 3.6 per doubling in memory and 5 in time, against 3.2 and 10 of
+  the native image between 1000 and 2000, so the memory would pass the
+  native image's again at some larger n: not measured beyond 2000, where
+  the native image takes five minutes. `growth_rate.rs` holds `achain` at
+  1000 and 2000 below the native image's memory; without the change it
+  fails at 2000. The jar was not measured on this shape. `adiamond` is below the
   native image at both sizes measured, `nest` and `nestw` at every size
   measured, but `nest` grows by 2.5 to 3.4 per doubling against 1.9 to 4.0,
   so no bound is claimed beyond n = 8000. The time is quadratic in both
@@ -1291,6 +1370,24 @@ native image, and nothing else: a difference not in this table is a defect.
   matched: from a few hundred definitions the reference ends with
   `StackOverflowError` on these chains (the tools succeed), and
   `const_mul_grow` (3^(2^n)) is exponential in both.
+- **No public entry point panics on a model (eighth review, finding 1).**
+  Four tests call every entry point on valid and erroneous models and
+  fail on a panic; each reads what it must call from the source, so a
+  new entry point fails it until it is called:
+  `fpp_python/tests/test_binding_sweep.py` (every method of every class
+  of the generated stubs), `fpp_lsp_server/tests/sweep.rs` (every
+  request and notification registered in `request.rs` and
+  `notification.rs`, on the 964 models of the reference tests of
+  `fpp-check`, `fpp-to-cpp`, `fpp-to-dict` and `fpp-to-layout` and 13
+  wrong-kind models, whole and cut in the middle, at positions spread
+  over the text; `fpp/diagram` for every element under every kind),
+  `fpp_diagram/tests/sweep.rs` (every function of the crate, every
+  kind, every element, in process) and `fpp_query/tests/sweep.rs` (the
+  tool with every preset, `--json` and `--fields`). Linux x86_64: no
+  panic. The positions are a sample (8 per model, its end and one
+  after it), not every offset; the entry points of `fpp_diagram` and
+  `fpp_query` are listed in their tests by hand.
+
 - **Serialized sizes are big integers (sixth review, finding 1).** The
   reference computes a size as a `BigInt` (`Type.scala`, `SerializedSize`).
   `Type::serialized_size` did so in an `i128` and reported a size above
@@ -1349,8 +1446,50 @@ native image, and nothing else: a difference not in this table is a defect.
     `the_shapes_of_the_sixth_review_stay_below_the_native_image`
     (`fpp/tests/growth_rate.rs`) fails with all stops off (`ifacediamond`
     at 2000: 1.86 GB against 88 MB of the native image). That test covers
-    the stops inside the interface pass only; no test fails when a stop
-    after another pass is removed.
+    the stops inside the interface pass only.
+  - The stops themselves: `fpp_analysis/tests/stop_boundaries.rs` keeps
+    every error instead of the first, on the same model parts, and
+    requires that the analysis reports the error of the earlier pass and
+    none of a later one; it counts the passes begun
+    (`Analysis::passes_begun`), which must end with the pass of the first
+    error; and with two definitions that each have the error of one pass
+    it requires the errors of the first only. Eighth review, by planted
+    defect, one stop removed at a time:
+
+    | Stops | Removed alone | Decision |
+    | --- | --- | --- |
+    | After `ConstructImpliedUseMap` and after the last pass (2) | nothing can change: the pass reports no error, no pass follows | deleted |
+    | After `ExpandSyntaxAndEnterSymbols` (1) | was missing: the next pass began after its error; the count found it | added |
+    | After 12 passes | the count of passes and the errors kept both fail | kept |
+    | After 11 passes: `CheckUseDefCycles`, `CheckExprTypes`, `EvalConstantExprs`, `FinalizeTypeDefs`, `FinalizeConstantExprs`, and the six passes below | no test failed: on its error the pass ends the analysis itself (its visit returns the error, or its own stop does) | deleted |
+    | Inside `CheckComponentDefs`, `CheckComponentInstanceDefs` (2), `CheckStateMachineDefs`, `CheckTopologyInstances` (5) | the two-definition test fails | kept |
+    | Inside `CheckInterfaceDefs` (2) and `CheckTopologyDefs` (2) | no test failed alone: the other stop of the pair ended the pass at the next definition | kept, with two tests added: a definition with an error of its members and one of its resolution reports the first only; a definition after one whose resolution fails is not visited |
+
+    After that, 22 stops remain (13 between passes, 9 inside six
+    passes), and each one removed alone fails `stop_boundaries.rs`
+    (22 of 22). `scripts/mutate-stops.py` does that in the `errors`
+    part of the Differential check (Linux x86_64) and fails when a
+    stop is not needed or when there are not 22.
+
+    The 13 deleted stops, measured on Linux x86_64: `fpp-check` and
+    `fpp-locate-uses` built with the 13 stops and without them, and
+    the native image, on the 14,732 wrong-kind models of the eighth
+    review (`gen/wrongkind.py`), its 5,281 hand models and 625
+    two-error models (an error of each pass alone, and each pair of
+    passes in both orders in the file): 20,638 models, 41,276 runs,
+    none differs between the two builds. Six models differ from the
+    native image in both builds alike: five of `hand6` in the order of
+    `Topology.unmatchedConnectionSet` (an identity hash, see above; the
+    native image differs from itself between runs), and
+    `hand4/size_458.fpp`, on which the native image did not end within
+    120 s. That is evidence of these models only: a pass that gains a
+    path that reports an error and goes on needs its stop back, and the
+    count of passes fails then only if a model part with that error is
+    added to the test.
+
+    Not covered: `CheckStateMachineDefs` reports a second error of its
+    own before the analysis stops (`redefinition of symbol S`, then
+    `state S is unreachable`; a tool prints the first).
     The memory is compared on Linux only: the figures of the native image
     are those of Linux x86-64, and it was not measured elsewhere. On macOS
     arm64 the test checks status and growth of the time; in CI `fpp-check`

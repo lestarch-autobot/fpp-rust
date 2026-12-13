@@ -1,0 +1,23 @@
+# site of the reference, file of fpp-rust that writes the exception line of the site, text of that line of the file (scripts/scala-crash-sites.py gives the number of that line and fails unless the file has exactly one such line)
+analysis/Analysis.scala:187	fpp_analysis/src/analysis/arithmetic.rs	"addition failed"
+analysis/Analysis.scala:197	fpp_analysis/src/analysis/arithmetic.rs	"subtraction failed"
+analysis/Analysis.scala:207	fpp_analysis/src/analysis/arithmetic.rs	"multiplication failed"
+analysis/Analysis.scala:222	fpp_analysis/src/analysis/arithmetic.rs	"division failed"
+analysis/Analysis.scala:249	fpp_analysis/src/analysis/arithmetic.rs	shift amount is not an integer
+analysis/Analysis.scala:258	fpp_analysis/src/analysis/arithmetic.rs	"{op_name} failed"
+analysis/Analysis.scala:267	fpp_analysis/src/analysis/arithmetic.rs	"negation failed"
+analysis/Analysis.scala:750	fpp_analysis/src/analysis/checks.rs	.reference_internal_error(format_args!("cannot convert value {v} to type {ty}"))
+analysis/Analyzers/UseAnalyzer.scala:22	fpp_analysis/src/passes/check_use_def_cycles.rs	"expected a constant use"
+analysis/CheckSemantics/CheckExprTypes.scala:272	fpp_analysis/src/passes/check_expr_types/exprs.rs	None => error.reference_exception(format!(
+analysis/CheckSemantics/CheckUses.scala:29	fpp_analysis/src/passes/check_uses.rs	key not found: EnumConstant({})
+analysis/CheckSemantics/EnterTemplateExpansionSymbols.scala:43	fpp_analysis/src/passes/enter_template_expansion_symbols.rs	template symbol should already be resolved: InvalidSymbol(
+analysis/CheckSemantics/EvalConstantExprs.scala:20	fpp_analysis/src/passes/eval_constant_exprs.rs	invalid constant use symbol {}
+analysis/CheckSemantics/EvalConstantExprs.scala:115	fpp_analysis/src/passes/eval_constant_exprs.rs	msg: "array expression has no type"
+analysis/CheckSemantics/EvalConstantExprs.scala:138	fpp_analysis/src/passes/eval_constant_exprs.rs	"expected array value"
+analysis/CheckSemantics/EvalConstantExprs.scala:146	fpp_analysis/src/passes/eval_constant_exprs.rs	.reference_internal_error("type of index should be an integer type")
+analysis/CheckSemantics/EvalConstantExprs.scala:278	fpp_analysis/src/passes/eval_constant_exprs.rs	// that the struct value does not have: `members(e.id.data)`
+analysis/CheckSemantics/FinalizeConstantExprs.scala:99	fpp_analysis/src/passes/finalize_constant_exprs.rs	msg: "expression has no type"
+analysis/CheckSemantics/FinalizeConstantExprs.scala:120	fpp_analysis/src/passes/finalize_constant_exprs.rs	msg: "expression has no type"
+analysis/Semantics/Connection.scala:231	fpp_analysis/src/semantics/connection.rs	"java.util.NoSuchElementException: key not found: {name}"
+analysis/Semantics/PortInstance.scala:343	fpp_analysis/src/semantics/port_instance.rs	"scala.MatchError: {} (of class fpp.compiler.analysis.Symbol${})"
+analysis/Semantics/StateMachine/State.scala:17	fpp_analysis/src/semantics/state_machine/state.rs	fpp_core::reference_crash(format!(

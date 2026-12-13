@@ -16,6 +16,7 @@ fpp_python_macros::fpp_sem_bindings! {
     analysis native fpp_analysis::Analysis {
         fields {
             stop_after_error: skip,
+            passes_begun: usize,
             include_context_map: skip,
             input_file_set: list(str),
             level: usize,
@@ -49,7 +50,7 @@ fpp_python_macros::fpp_sem_bindings! {
         methods {
             check_displayable_params(params: ref list(astnode(FormalParam)), msg: str) throws(SemanticError) -> unit,
             check_displayable_type(node: node, loc: span, msg: str) throws(SemanticError) -> unit,
-            expansion_at(node: node) -> ref entity(TemplateExpansion),
+            expansion_at(node: node) -> opt(entity(TemplateExpansion)),
             get_array_size(node: node, loc: span) throws(SemanticError) -> i128,
             get_array_size_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> i128,
             get_big_int_value(node: node) -> opt(bigint),
@@ -939,13 +940,11 @@ fpp_python_macros::fpp_sem_bindings! {
             blocking_error: bool,
         }
         methods {
-            common_type_at_choice(te: ref union(StateMachineTypedElement), te1: ref union(StateMachineTypedElement), to1: ref opt(arc(union(Type))), te2: ref union(StateMachineTypedElement)) -> opt(union(Type)),
-            convert_type_options_at_call_site(loc: span, te_kind: str, te_to: ref opt(arc(union(Type))), site_kind: str, site_to: ref opt(arc(union(Type)))) -> opt(union(Type)),
-            get_action_symbol(action: ref astnode(Ident)) -> union(StateMachineSymbol),
-            get_guard_symbol(guard: ref astnode(Ident)) -> union(StateMachineSymbol),
+            get_action_symbol(action: ref astnode(Ident)) -> opt(union(StateMachineSymbol)),
+            get_guard_symbol(guard: ref astnode(Ident)) -> opt(union(StateMachineSymbol)),
             get_parent_state_list(s: ref union(StateMachineSymbol), start: list(union(StateMachineSymbol))) -> list(union(StateMachineSymbol)),
             get_qualified_name(symbol: ref union(StateMachineSymbol)) -> str,
-            get_signal_symbol(signal: ref astnode(Ident)) -> union(StateMachineSymbol),
+            get_signal_symbol(signal: ref astnode(Ident)) -> opt(union(StateMachineSymbol)),
         }
     }
 

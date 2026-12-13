@@ -36,5 +36,6 @@ pub fn resolve(a: &Analysis, t: &mut Topology) -> SemanticResult {
 
     // Check the topologies interface against the `implements` clause
     check_topology_interface::check(a, t)?;
+    t.compact();
     Ok(())
 }

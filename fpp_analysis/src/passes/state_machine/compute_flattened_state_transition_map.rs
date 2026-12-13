@@ -39,15 +39,15 @@ impl StateMachineAnalysisVisitor for ComputeFlattenedStateTransitionMap {
         let state_transitions = Self::get_state_transition_specifiers(node);
         let mut stm = sma.signal_transition_map.clone();
         for sts in state_transitions {
-            let signal = sma.get_signal_symbol(&sts.signal);
-            let guard_opt = sts.guard.as_ref().map(|g| sma.get_guard_symbol(g));
+            let signal = sma.signal_symbol(&sts.signal);
+            let guard_opt = sts.guard.as_ref().map(|g| sma.guard_symbol(g));
             let transition = match &sts.transition_or_do {
                 TransitionOrDo::Transition(transition) => {
                     let actions = match &transition.actions {
                         Some(do_expr) => do_expr
                             .actions
                             .iter()
-                            .map(|a| sma.get_action_symbol(a))
+                            .map(|a| sma.action_symbol(a))
                             .collect(),
                         None => Vec::new(),
                     };
@@ -58,7 +58,7 @@ impl StateMachineAnalysisVisitor for ComputeFlattenedStateTransitionMap {
                     let actions = do_expr
                         .actions
                         .iter()
-                        .map(|a| sma.get_action_symbol(a))
+                        .map(|a| sma.action_symbol(a))
                         .collect();
                     Transition::Internal { actions }
                 }

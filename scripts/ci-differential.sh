@@ -102,6 +102,9 @@ errors)
     # fpp-check at every boundary between two passes of the semantic check:
     # an error of each pass alone and before an error of each later pass
     scripts/differential-pass-boundaries.py
+    # That script does not see a stop: each stop of the analysis removed
+    # alone must fail the test of the stops
+    scripts/mutate-stops.py
     # Every use written with the name of a definition of every kind, and
     # token mutants of the reference models: the reference throws on some,
     # and at no site that the inventory says is not reached

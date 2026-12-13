@@ -149,7 +149,7 @@ impl EnterTemplateExpansionSymbols {
         }
         a.nested_scope.pop();
 
-        let template_scope = a.expansion_at(node.node_id).scope.clone();
+        let template_scope = a.expanded(node.node_id).scope.clone();
 
         let mut local_scope_map = HashMap::default();
         Self::collect_module_scopes(a, &template_scope, &mut local_scope_map);

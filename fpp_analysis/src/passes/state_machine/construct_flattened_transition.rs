@@ -79,7 +79,7 @@ impl<'a> ConstructFlattenedTransition<'a> {
         for member in node.members.iter() {
             if let StateMember::SpecStateEntry(spec) = member {
                 for action in &spec.actions.actions {
-                    result.push(self.sma.get_action_symbol(action));
+                    result.push(self.sma.action_symbol(action));
                 }
             }
         }
@@ -96,7 +96,7 @@ impl<'a> ConstructFlattenedTransition<'a> {
         for member in node.members.iter() {
             if let StateMember::SpecStateExit(spec) = member {
                 for action in &spec.actions.actions {
-                    result.push(self.sma.get_action_symbol(action));
+                    result.push(self.sma.action_symbol(action));
                 }
             }
         }

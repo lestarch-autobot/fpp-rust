@@ -9,7 +9,7 @@ use fpp_analysis::passes::{ComputeDependencies, compute_framework_dependencies};
 use fpp_analysis::{Analysis, ExpandSyntaxAndEnterSymbols};
 use fpp_ast::TransUnit;
 use fpp_core::File;
-use fpp_cpp_writer::computed_names::{Mode, TestHelperMode, generated_files};
+use fpp_cpp_writer::computed_names::{Expansions, Mode, TestHelperMode, generated_files};
 use std::io::Write;
 
 /// The `fpp-depend` tool.
@@ -86,12 +86,14 @@ fn run(matches: &Matches) -> ToolResult {
     if generated.is_some() || unit_test.is_some() {
         let tul = expand_syntax(&mut a, tul)?;
         if let Some(file) = generated {
-            let files = generated_files(Mode::Autocode, &tul).map_err(|_| ToolError::Reported)?;
+            let files = generated_files(Mode::Autocode, &tul, Expansions::Entered)
+                .map_err(|_| ToolError::Reported)?;
             ignore_write_error(write_sorted(files, file));
         }
         if let Some(file) = unit_test {
             let mode = Mode::UnitTest(TestHelperMode::new(matches.flag("auto-test-helpers")));
-            let files = generated_files(mode, &tul).map_err(|_| ToolError::Reported)?;
+            let files = generated_files(mode, &tul, Expansions::Entered)
+                .map_err(|_| ToolError::Reported)?;
             ignore_write_error(write_sorted(files, file));
         }
     }
