@@ -2282,7 +2282,7 @@ Open:
   characters (ASCII, two and four bytes) or in a definition of 200
   lines: 740 commands, 0 differ (Linux x86_64, JDK 25.0.5.1). The
   reference has no `fpp-format` and no `fpp-to-json` at this pin.
-- **Tests that do not run on macOS:** 28, each with its reason in
+- **Tests that do not run on macOS:** 29, each with its reason in
   `docs/macos-tests.md`; `scripts/check-macos-tests.py` (CI) holds the
   table to the code. The three timed growth tests (nested modules, type
   chains) were Linux only for no reason of the platform and now run on
