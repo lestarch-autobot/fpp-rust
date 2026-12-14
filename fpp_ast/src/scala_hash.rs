@@ -553,10 +553,82 @@ case_class!(DefChoice as "DefChoice", |d| [
     node(&d.if_transition),
     node(&d.else_transition),
 ]);
-case_class!(DefState as "DefState", |d| [
-    d.name.scala_hash(),
-    list(&d.members, ScalaHash::scala_hash),
-]);
+impl ScalaHash for DefState {
+    fn scala_hash(&self) -> i32 {
+        state_memo::once(self, || {
+            product_hash(
+                "DefState",
+                &[
+                    self.name.scala_hash(),
+                    list(&self.members, ScalaHash::scala_hash),
+                ],
+            )
+        })
+    }
+}
+
+pub use state_memo::StateMemo;
+
+/// The hashes of the state definitions already hashed, by their nodes,
+/// while a [`StateMemo`] lives.
+///
+/// The hash of a state covers the states in it, and the analysis of a state
+/// machine hashes every state: without this, n nested states are hashed in
+/// n^2 steps. Whoever holds a `StateMemo` borrows the syntax tree for as
+/// long, so a node is one definition, and its copies are equal; the table
+/// is emptied when the last one is dropped.
+mod state_memo {
+    use super::{DefState, TRACE};
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct Table {
+        holders: usize,
+        hashes: HashMap<fpp_core::Node, i32>,
+    }
+
+    thread_local! {
+        static TABLE: RefCell<Table> = RefCell::default();
+    }
+
+    /// While it lives, the hash of a state definition is computed once. The
+    /// syntax tree must not change meanwhile.
+    pub struct StateMemo(());
+
+    impl StateMemo {
+        pub fn begin() -> StateMemo {
+            TABLE.with_borrow_mut(|table| table.holders += 1);
+            StateMemo(())
+        }
+    }
+
+    impl Drop for StateMemo {
+        fn drop(&mut self) {
+            TABLE.with_borrow_mut(|table| {
+                table.holders -= 1;
+                if table.holders == 0 {
+                    table.hashes = HashMap::new();
+                }
+            });
+        }
+    }
+
+    pub(super) fn once(state: &DefState, hash: impl FnOnce() -> i32) -> i32 {
+        // A trace lists every node each time it is hashed
+        let traced = TRACE.with_borrow(|trace| trace.is_some());
+        if traced || TABLE.with_borrow(|table| table.holders == 0) {
+            return hash();
+        }
+        let node = state.node_id;
+        if let Some(known) = TABLE.with_borrow(|table| table.hashes.get(&node).copied()) {
+            return known;
+        }
+        let computed = hash();
+        TABLE.with_borrow_mut(|table| table.hashes.insert(node, computed));
+        computed
+    }
+}
 case_class!(TransitionExpr as "TransitionExpr", |d| [
     d.actions.as_ref().map_or_else(|| list_hash(&[]), actions),
     node(&d.target),

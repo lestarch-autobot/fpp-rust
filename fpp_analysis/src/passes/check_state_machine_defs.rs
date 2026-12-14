@@ -48,6 +48,8 @@ impl<'ast> Visitor<'ast> for CheckStateMachineDefs {
         node: &'ast DefStateMachine,
     ) -> ControlFlow<Self::Break> {
         let symbol = Symbol::StateMachine(Arc::new(node.clone()));
+        // The definition is borrowed until this returns
+        let _memo = fpp_ast::scala_hash::StateMemo::begin();
         let mut sma = StateMachineAnalysis::new(symbol.clone());
         // Errors are emitted in place during analysis. A blocking error stops
         // the later graph/type passes, so the transition graph and flattened

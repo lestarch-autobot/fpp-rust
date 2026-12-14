@@ -156,6 +156,17 @@ impl Notification for SetAnalysis {
     const METHOD: &'static str = "$/fpp/analysis";
 }
 
+/// The server tells the supervisor that it starts (`true`) or has ended a
+/// task: reading the project, parsing a document, the analysis. A task
+/// produces the diagnostics of the text, so the supervisor never stops a
+/// server over the time one takes.
+pub enum Working {}
+
+impl Notification for Working {
+    type Params = bool;
+    const METHOD: &'static str = "$/fpp/working";
+}
+
 /// A fault for the tests of the supervisor; served with `--fault-injection`
 /// only.
 pub enum Fault {}

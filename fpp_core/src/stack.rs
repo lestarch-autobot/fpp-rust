@@ -102,17 +102,36 @@ pub fn more_stack<T>(work: impl FnOnce() -> T) -> T {
 /// the number comes from.
 pub const DEPTH_BOUND: usize = 100_000;
 
-/// The answer of [`with_depth_bound`] for input that recurses deeper than
-/// [`DEPTH_BOUND`]
+/// The greatest length of a chain of topology imports (`topology A { import
+/// B }`, `topology B { import C }`, ...: two links) that the developer tools
+/// accept. The analysis of the reference keeps for each topology the set of
+/// all topologies that it imports through others, so the work and the memory
+/// grow with the square of the length of such a chain, here as there.
+/// `docs/depth-bound.md` has the measurements that the number comes from.
+pub const IMPORT_CHAIN_BOUND: usize = 6_000;
+
+/// The answer of [`with_depth_bound`] for input that the developer tools
+/// refuse
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TooDeep;
+pub enum TooDeep {
+    /// The input recurses deeper than [`DEPTH_BOUND`]
+    Nesting,
+    /// A chain of topology imports is longer than [`IMPORT_CHAIN_BOUND`]
+    ImportChain,
+}
 
 impl std::fmt::Display for TooDeep {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "the input is nested or chained deeper than {DEPTH_BOUND} levels of recursion: not processed"
-        )
+        match self {
+            TooDeep::Nesting => write!(
+                f,
+                "the input is nested or chained deeper than {DEPTH_BOUND} levels of recursion: not processed"
+            ),
+            TooDeep::ImportChain => write!(
+                f,
+                "the input has a chain of topology imports longer than {IMPORT_CHAIN_BOUND} links: not processed"
+            ),
+        }
     }
 }
 
@@ -135,8 +154,10 @@ pub fn with_depth_bound<T>(work: impl FnOnce() -> T) -> Result<T, TooDeep> {
     DEPTH.set(outer.1);
     match result {
         Ok(value) => Ok(value),
-        Err(panic) if panic.is::<TooDeep>() => Err(TooDeep),
-        Err(panic) => std::panic::resume_unwind(panic),
+        Err(panic) => match too_deep(&*panic) {
+            Some(refusal) => Err(refusal),
+            None => std::panic::resume_unwind(panic),
+        },
     }
 }
 
@@ -152,9 +173,25 @@ pub fn bound_the_depth_of_this_process() {
     PROCESS_IS_BOUNDED.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Whether `panic` is the refusal of input that recurses too deep
-pub fn too_deep(panic: &(dyn std::any::Any + Send)) -> bool {
-    panic.is::<TooDeep>()
+/// The refusal that `panic` is, if it is one: of input that recurses too
+/// deep or that has too long a chain of topology imports
+pub fn too_deep(panic: &(dyn std::any::Any + Send)) -> Option<TooDeep> {
+    panic.downcast_ref::<TooDeep>().copied()
+}
+
+/// Whether this thread refuses what the developer tools refuse
+pub fn bounded() -> bool {
+    PROCESS_IS_BOUNDED.load(std::sync::atomic::Ordering::Relaxed) || LIMIT.get().is_some()
+}
+
+/// Refuse a topology at the end of a chain of `links` imports where the
+/// developer tools run and the chain is longer than [`IMPORT_CHAIN_BOUND`];
+/// the compiler tools accept every length. The exit is the one of
+/// [`with_depth_bound`], with [`TooDeep::ImportChain`].
+pub fn import_chain(links: usize) {
+    if links > IMPORT_CHAIN_BOUND && bounded() {
+        std::panic::resume_unwind(Box::new(TooDeep::ImportChain));
+    }
 }
 
 /// Whether [`bound_the_depth_of_this_process`] was called
@@ -177,8 +214,12 @@ pub fn chain(links: usize) {
         true => Some(DEPTH_BOUND),
         false => LIMIT.get(),
     };
-    if limit.is_some_and(|limit| DEPTH.get().saturating_add(links) > limit) {
-        std::panic::resume_unwind(Box::new(TooDeep));
+    let depth = DEPTH.get().saturating_add(links);
+    if limit.is_some_and(|limit| depth > limit) {
+        std::panic::resume_unwind(Box::new(TooDeep::Nesting));
+    }
+    if depth > DEEPEST.get() {
+        DEEPEST.set(depth);
     }
 }
 
@@ -193,7 +234,7 @@ impl Level {
             false => LIMIT.get(),
         };
         if limit.is_some_and(|limit| depth > limit) {
-            std::panic::resume_unwind(Box::new(TooDeep));
+            std::panic::resume_unwind(Box::new(TooDeep::Nesting));
         }
         DEPTH.set(depth);
         if depth > DEEPEST.get() {
@@ -330,6 +371,28 @@ pub fn with_large_stack<T: Send>(work: impl FnOnce() -> T + Send) -> std::thread
 #[cfg(test)]
 mod tests {
     use super::{grow, with_large_stack};
+
+    #[test]
+    fn an_import_chain_is_refused_one_link_beyond_its_bound_where_bounded() {
+        use super::{IMPORT_CHAIN_BOUND, TooDeep, import_chain, with_depth_bound};
+        // Without the bound (the compiler tools) every length is accepted
+        import_chain(IMPORT_CHAIN_BOUND + 1);
+        assert_eq!(
+            with_depth_bound(|| import_chain(IMPORT_CHAIN_BOUND - 1)),
+            Ok(())
+        );
+        assert_eq!(
+            with_depth_bound(|| import_chain(IMPORT_CHAIN_BOUND)),
+            Ok(())
+        );
+        let refused = with_depth_bound(|| import_chain(IMPORT_CHAIN_BOUND + 1));
+        assert_eq!(refused, Err(TooDeep::ImportChain));
+        let text = TooDeep::ImportChain.to_string();
+        assert!(
+            text.contains("imports longer than 6000 links: not processed"),
+            "{text}"
+        );
+    }
 
     #[cfg(unix)]
     mod restart {

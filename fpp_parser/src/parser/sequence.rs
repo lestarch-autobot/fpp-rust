@@ -7,7 +7,8 @@
 
 use super::no_success::Message;
 use super::no_success::NoSuccess;
-use super::{Commit, ParseResult, Parsed, Parser, SyntaxEvent, alt};
+use super::syntax_log::Recorded;
+use super::{Commit, ParseResult, Parsed, Parser, alt};
 use fpp_ast::AstNode;
 use fpp_lexer::TokenKind::{self, *};
 use std::ops::Range;
@@ -38,7 +39,7 @@ struct ElementParse<T> {
     node_ids: Range<usize>,
     /// The nodes of the lossless syntax tree in the element, if the parse
     /// records them
-    syntax: Vec<SyntaxEvent>,
+    syntax: Option<Recorded>,
 }
 
 /// A terminated or unterminated element: its pre-annotations, the index of
@@ -172,8 +173,8 @@ impl<'a> Parser<'a> {
                 let first = fpp_core::reference_id_count();
                 fpp_core::reference_ids_renew(parse.node_ids.clone());
                 parse.node_ids = first..fpp_core::reference_id_count();
-                if let Some(events) = &mut self.syntax {
-                    events.extend_from_slice(&parse.syntax);
+                if let (Some(events), Some(recorded)) = (&mut self.syntax, &parse.syntax) {
+                    events.replay(recorded);
                 }
                 &*parse
             }
@@ -194,10 +195,7 @@ impl<'a> Parser<'a> {
                     no_success,
                     last_failure: parsed.last_failure,
                     node_ids: first..fpp_core::reference_id_count(),
-                    syntax: match &self.syntax {
-                        Some(events) => events[syntax..].to_vec(),
-                        None => Vec::new(),
-                    },
+                    syntax: self.syntax.as_ref().map(|events| events.recorded(syntax)),
                 });
                 memo.parses.last().expect("a parse was added")
             }

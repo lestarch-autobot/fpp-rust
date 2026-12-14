@@ -125,6 +125,10 @@ def main():
         parser.error("--gate-native and --max-native-ratio need --native DIR")
     tools = [("fpp-rust", RUST), ("reference (JVM)", SCALA)]
     if args.native:
+        # The limits are those of the image of the pinned commit
+        if subprocess.run([str(ROOT / "scripts" / "check-reference-native.sh"), str(args.native)],
+                          check=False).returncode != 0:
+            sys.exit(1)
         # the tools run in the directory of the document
         tools.append(("reference (native)", args.native.resolve() / "fpp-from-xml"))
     for name, tool in tools:

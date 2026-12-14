@@ -37,6 +37,11 @@ esac
 recorded=$root/tests/corpus/endless-input
 test -n "${FPP_REFERENCE_BIN:-}" || test $endless = recorded ||
   "$root/scripts/check-reference-jdk.sh" || exit 1
+# A native image of the reference (it has the one executable `fpp`) must be
+# the one of the pinned commit
+if test -n "${FPP_REFERENCE_BIN:-}" && test -x "$reference_bin/fpp"
+then "$root/scripts/check-reference-native.sh" "$reference_bin" || exit 1
+fi
 base=$(mktemp -d "${TMPDIR:-/tmp}/fpp-input-shapes.XXXXXX") || { echo "no scratch directory" >&2; exit 2; }
 trap 'cd "$root" && "$root/scripts/remove-tree.sh" "$base"' EXIT
 mkdir "$base/directory"

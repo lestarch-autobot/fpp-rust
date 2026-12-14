@@ -14,7 +14,6 @@
 //! `fpp-to-cpp` tells the signal types of a state machine apart by it, and
 //! `fpp-check` orders the component instances of a matched connection by
 //! the hash of their component, which covers its telemetry channel types.
-#![cfg(target_os = "linux")]
 
 use std::fmt::Write;
 use std::path::Path;

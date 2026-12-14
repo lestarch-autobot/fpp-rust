@@ -218,10 +218,18 @@ impl GlobalState {
     /// error of the task, and the loop goes on (see `docs/lsp-robustness.md`).
     fn run_task(&mut self, task: Task) -> anyhow::Result<()> {
         let name = task.to_string();
+        // An answer is no work
+        let works = !matches!(task, Task::Response(_));
+        if works {
+            self.send_notification::<lsp_ext::Working>(true);
+        }
         let done = crate::dispatcher::contained(|| {
             self.on_task(task);
             Ok(())
         });
+        if works {
+            self.send_notification::<lsp_ext::Working>(false);
+        }
         if done.is_err() {
             tracing::error!(task = %name, "internal error: the task panicked");
         }

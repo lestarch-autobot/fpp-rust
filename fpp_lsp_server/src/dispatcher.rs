@@ -153,8 +153,8 @@ pub(crate) fn contained<T>(handler: impl FnOnce() -> anyhow::Result<T>) -> anyho
     panic::catch_unwind(panic::AssertUnwindSafe(handler)).unwrap_or_else(|panic| {
         // Input that recurses deeper than the bound is refused, not a defect
         match fpp_core::stack::too_deep(&*panic) {
-            true => Err(anyhow::Error::new(fpp_core::stack::TooDeep)),
-            false => Err(anyhow::anyhow!(
+            Some(refusal) => Err(anyhow::Error::new(refusal)),
+            None => Err(anyhow::anyhow!(
                 "internal error: the request handler panicked"
             )),
         }

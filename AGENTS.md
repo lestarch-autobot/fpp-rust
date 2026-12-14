@@ -226,6 +226,7 @@ scripts/differential-locale-lookup.py       # the lookup of locales (fpp/src/loc
 scripts/bench-from-xml.py --gate --native target/reference/native --gate-native   # time and peak memory of fpp-from-xml on three large documents, within its limits against the reference on the JVM and its native image
 scripts/differential-corpus.py reference/fpp   # analysis tools and fpp-to-cpp on every .fpp below a directory
 scripts/differential-errors.sh         # error paths of fpp-check and fpp-to-cpp on seeded invalid models
+scripts/differential-long-lines.py     # every compiler tool on errors in source lines of up to 100,000 characters: printed whole
 scripts/ci-differential.sh <part>      # one part of the Differential check of CI
 scripts/differential-docs.py           # the FPP examples of the user's guide and the specification of the reference
 scripts/upstream-tests.sh              # compiler/test of nasa/fpp, unmodified, with the fpp-rust tools

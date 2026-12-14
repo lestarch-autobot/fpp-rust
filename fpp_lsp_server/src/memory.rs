@@ -131,9 +131,10 @@ mod tests {
         let before = allocated();
         let held = vec![1u8; 8 << 20];
         let with = allocated();
-        assert!(with >= before + (8 << 20), "{before} {with}");
+        // Other tests allocate and free meanwhile: by far less than the
+        // vector
+        assert!(with >= before + (4 << 20), "{before} {with}");
         drop(held);
-        // Other tests allocate meanwhile: less than with the vector, by far
         assert!(allocated() < with - (4 << 20));
     }
 }

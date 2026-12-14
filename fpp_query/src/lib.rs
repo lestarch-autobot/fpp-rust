@@ -44,8 +44,10 @@ impl From<Diagnosed> for Failed {
 pub enum Output {
     /// The file list, ready to write.
     Paths(String),
-    /// `--json` or `--fields`: text for stdout, and never the `--filenames` file.
+    /// `--fields`: text for stdout, and never the `--filenames` file.
     Report(String),
+    /// `--json`: the model, for [`fields::write_json`] to write to stdout.
+    Json(serde_json::Value),
 }
 
 /// Which of the model's expansions to run before the groups are matched.
@@ -104,8 +106,7 @@ pub fn run(
     }
 
     if args.json {
-        let report = fields::json(&units).map_err(Failed::Io)?;
-        return Ok(Output::Report(report));
+        return Ok(Output::Json(fields::json(&units)));
     }
     if let Some(kind) = &args.fields {
         return Ok(Output::Report(fields::describe(kind, &units)));

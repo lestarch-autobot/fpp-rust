@@ -39,5 +39,10 @@ fpp_parser = { path = "../fpp_parser", version = "=0.0.0" }
 ctor = "0.2"
 rustix = { version = "1", default-features = false, features = ["std", "fs", "stdio"] }
 
+[dev-dependencies]
+# For the table of `docs/depth-bound.md` (`tests/depth_table.rs`)
+fpp_format = { path = "../fpp_format" }
+fpp_lsp_parser = { path = "../fpp_lsp_parser" }
+
 [target.'cfg(unix)'.dev-dependencies]
 nix = { version = "0.29", default-features = false, features = ["user"] }

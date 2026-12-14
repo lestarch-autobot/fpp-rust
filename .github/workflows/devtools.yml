@@ -217,7 +217,7 @@ jobs:
       # One run takes up to 3.9 GiB (100,000 topology imports,
       # docs/depth-bound.md): one at a time on the macOS runner, which has 7 GB
       - name: The 38 shapes at the bound and one over it, through every entry
-        run: python scripts/depth-bound.py --sizes at,over --jobs ${{ matrix.name == 'macos' && 1 || 2 }} --deadline 60
+        run: python scripts/depth-bound.py --sizes at,over --jobs ${{ matrix.name == 'macos' && 1 || 2 }} --deadline 60 --strict-time --peak 2048
       - name: fpp-format on 200,000 nested arrays (the writer, without the bound)
         run: cargo test --release -p fpp_format --test nesting
       # A file of 16 MiB of one construct takes up to 4.3 GB (docs/depth-bound.md):

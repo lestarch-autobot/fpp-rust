@@ -83,17 +83,102 @@ fn within_the_budget_every_error_is_shown() {
     assert_eq!(found, diagnostics("error_budget_small_slow", &text, 2));
 }
 
-/// A model whose analysis takes more than the budget after its first error:
-/// the errors up to the budget are shown and those after it are not, and a
-/// server that is many times slower shows the same
+/// The greatest number of levels of [`model`] whose analysis after the
+/// first error is within the budget (`WORK_AFTER_FIRST_ERROR`). It is a
+/// property of the model and of the budget, not of the machine: change it
+/// with the budget or with what counts as work, and with nothing else.
+const LEVELS_WITHIN_BUDGET: usize = 576;
+
+/// The least time that the slowed server of
+/// [`the_budget_is_counted_work`] must take: more than any time after
+/// which a server that read a clock would plausibly stop (the rule before
+/// this one stopped after 5 s)
+const SLOWED_AT_LEAST: std::time::Duration = std::time::Duration::from_secs(12);
+
+/// The stop is at a count of work and nowhere else. One level of imports
+/// decides whether the second error is shown, and it decides the same in a
+/// server that is slowed to many seconds between its first error and the
+/// stop. A server that stops after a time fails one of the four: slowed, it
+/// stops before the second error of the smaller model (a limit under
+/// [`SLOWED_AT_LEAST`]), or as it is, it goes on to the second error of the
+/// larger one (a limit over the time of the analysis).
 #[test]
-fn beyond_the_budget_a_slow_server_shows_what_a_fast_one_shows() {
-    let text = model(700);
+fn the_budget_is_counted_work() {
+    let both = ["duplicate instance i0", "too many ports connected here"];
+    let first = ["duplicate instance i0"];
+    for (levels, expected) in [
+        (LEVELS_WITHIN_BUDGET, &both[..]),
+        (LEVELS_WITHIN_BUDGET + 1, &first[..]),
+    ] {
+        let text = model(levels);
+        let found = diagnostics("error_budget_count", &text, 0);
+        assert_eq!(messages(&found), expected, "{levels} levels: {found:?}");
+        let start = std::time::Instant::now();
+        let slowed = diagnostics("error_budget_count_slow", &text, 3);
+        let took = start.elapsed();
+        println!("{levels} levels, slowed: {:.1} s", took.as_secs_f64());
+        assert_eq!(found, slowed, "{levels} levels");
+        assert!(
+            took >= SLOWED_AT_LEAST,
+            "{levels} levels: the slowed server took {took:?}, which tests no limit of time"
+        );
+    }
+}
+
+/// The limit of time on a request fails the request and nothing else: a
+/// server whose analysis takes many times the limit, with a request waiting
+/// for it, answers the request with an error, is not stopped, shows no
+/// message, and publishes the diagnostics that a server with no limit to
+/// speak of publishes for the text.
+#[test]
+fn a_late_request_fails_and_the_diagnostics_are_those_of_the_text() {
+    let text = model(LEVELS_WITHIN_BUDGET);
+    let expected = diagnostics("error_budget_unloaded", &text, 0);
+    assert_eq!(expected.len(), 2, "{expected:?}");
+
+    let workspace = Workspace::new("error_budget_late", &[("a.fpp", &text)]);
+    let client = Client::spawn_with(
+        &["--fault-injection"],
+        &[
+            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "2"),
+            ("FPP_LSP_TIME_LIMIT_MS", "1000"),
+            ("FPP_LSP_EDIT_LIMIT_MS", "600000"),
+        ],
+    );
+    let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
+    let workers = client.workers();
+    let uri = workspace.uri("a.fpp");
     let start = std::time::Instant::now();
-    let found = diagnostics("error_budget_large", &text, 0);
-    println!("as it is: {:.1} s", start.elapsed().as_secs_f64());
-    assert_eq!(messages(&found), ["duplicate instance i0"], "{found:?}");
-    let start = std::time::Instant::now();
-    assert_eq!(found, diagnostics("error_budget_large_slow", &text, 2));
-    println!("slowed: {:.1} s", start.elapsed().as_secs_f64());
+    client.open(&uri, &text);
+    let hover = client.request(
+        "textDocument/hover",
+        serde_json::json!({"textDocument": {"uri": uri}, "position": {"line": 2, "character": 6}}),
+    );
+    let failed = start.elapsed();
+    assert!(hover.get("error").is_some(), "{hover}");
+    let found = client.diagnostics_when(&uri, |found| !found.is_empty());
+    let took = start.elapsed();
+    println!("the request failed after {failed:?}, the diagnostics came after {took:?}");
+    assert_eq!(found, expected);
+    assert!(
+        took >= std::time::Duration::from_secs(5) && failed < took / 2,
+        "the request failed after {failed:?} and the analysis took {took:?}: no limit was tested"
+    );
+    assert_eq!(client.workers(), workers, "the server was stopped");
+    assert_eq!(client.messages_shown(), Vec::<String>::new());
+    // The analysis is on. The workspace is analysed once more after the
+    // file is opened, and a request that waits for that fails as the first
+    // one did; once the server is idle a request is answered.
+    let answered = (0..120).any(|_| {
+        let hover = client.request(
+            "textDocument/hover",
+            serde_json::json!({"textDocument": {"uri": uri}, "position": {"line": 2, "character": 6}}),
+        );
+        hover.get("error").is_none()
+    });
+    assert!(answered, "no request was answered after the analysis");
+    assert_eq!(client.diagnostics(&uri), expected);
+    assert_eq!(client.workers(), workers, "the server was stopped");
+    assert_eq!(client.messages_shown(), Vec::<String>::new());
+    client.stop();
 }

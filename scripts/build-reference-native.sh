@@ -38,6 +38,12 @@ then
   echo "error: $jar does not exist; run scripts/fetch-reference.sh" 1>&2
   exit 1
 fi
+# The image is recorded as the pin below, so the jar must be the pin
+if test "$(cat "$root/target/reference/bin/REFERENCE_COMMIT" 2> /dev/null)" != "$FPP_REFERENCE_COMMIT"
+then
+  echo "error: $jar is not of the reference pin $FPP_REFERENCE_COMMIT; run scripts/fetch-reference.sh" 1>&2
+  exit 1
+fi
 
 dest=${1:-$root/target/reference/native}
 mkdir -p "$dest"
@@ -61,5 +67,5 @@ do
 done
 
 echo "$FPP_REFERENCE_COMMIT" > "$dest/REFERENCE_COMMIT"
-test "$("$dest/fpp" --version)" = "fpp $FPP_REFERENCE_VERSION"
+"$root/scripts/check-reference-native.sh" "$dest"
 echo "Native image of the reference tools installed at $dest"

@@ -143,6 +143,7 @@ jobs:
         run: |
           python3 scripts/check-case-collisions.py --self-test
           python3 scripts/check-case-collisions.py
+          python3 scripts/check-macos-tests.py
       # `rm -rf "$work"` with an empty `work` once removed a checkout
       - name: Check that no script deletes recursively without a guard
         run: |

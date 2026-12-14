@@ -172,7 +172,9 @@ pub struct State {
 /// Why a worker is stopped
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stop {
-    /// A request was not answered in its time
+    /// A request was not answered in its time, and the worker was in no
+    /// task: `initialize`, the handler of a request, or the requests of a
+    /// client whose input has ended
     Time,
     /// It held more than its memory limit
     Memory,
@@ -250,9 +252,8 @@ pub enum Event {
     OverMemory,
     /// It has not answered `shutdown` in the edit limit
     ShutdownLate,
-    /// A request is over its time, or (`outdated`) over the edit limit
-    /// since a document changed
-    Overdue { outdated: bool },
+    /// Something it owes is late
+    Overdue(Late),
     /// It owes nothing and has said nothing for a while
     Idle,
 
@@ -266,6 +267,31 @@ pub enum Event {
     /// The system did not start one; whether this was for the `initialize`
     /// of the client
     StartFailed { for_initialize: bool },
+}
+
+/// What the worker owes for too long
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Late {
+    /// What it was asked before a document changed, for the edit limit
+    /// since the change: the next worker starts on the new text
+    Edit,
+    /// The answer to `initialize`, for the time limit. It has read no
+    /// document yet
+    Initialize,
+    /// The answer to another request, for the time limit, while it is in
+    /// a task (reading the project, parsing, the analysis). The request
+    /// fails; the worker goes on, since the task produces the diagnostics
+    /// of the text, and those do not depend on the clock
+    Request,
+    /// The answer to another request, for the time limit, while it is in
+    /// no task: it is in the handler of a request, which produces no
+    /// diagnostics
+    Handler,
+}
+
+impl Late {
+    #[allow(dead_code)]
+    pub const ALL: [Late; 4] = [Late::Edit, Late::Initialize, Late::Request, Late::Handler];
 }
 
 /// Why a request of the client is refused
@@ -297,6 +323,10 @@ pub enum Action {
     StartWorker,
     /// Stop the worker if there is one, then [`Event::Stopped`]
     StopWorker(Stop),
+    /// Answer the requests that are over their time with an error and
+    /// drop what the worker answers to them later. The worker is not
+    /// stopped
+    FailLate,
     /// Refuse the request of the client
     Refuse(Refusal),
     /// Keep the parameters of `initialize` for the workers to come
@@ -530,10 +560,11 @@ pub fn next(state: State, event: Event) -> (State, Vec<Action>) {
         Event::WorkerProblem => actions.push(A::StopWorker(Stop::Output)),
         Event::OverMemory => actions.push(A::StopWorker(Stop::Memory)),
         Event::ShutdownLate => actions.push(A::StopWorker(Stop::Shutdown)),
-        Event::Overdue { outdated } => actions.push(A::StopWorker(stop_as(match outdated {
-            true => Stop::Edit,
-            false => Stop::Time,
-        }))),
+        Event::Overdue(Late::Edit) => actions.push(A::StopWorker(stop_as(Stop::Edit))),
+        Event::Overdue(Late::Initialize | Late::Handler) => {
+            actions.push(A::StopWorker(stop_as(Stop::Time)))
+        }
+        Event::Overdue(Late::Request) => actions.push(A::FailLate),
         Event::Idle => {
             if state.session >= Session::Serving {
                 actions.push(A::Sync);
@@ -561,9 +592,11 @@ pub fn next(state: State, event: Event) -> (State, Vec<Action>) {
             }
             actions.extend([A::AnswerOpen { restart }, A::ClearDiagnostics]);
             if unasked {
-                if why != Stop::Edit {
+                if !matches!(why, Stop::Edit | Stop::Time) {
                     // Most likely the analysis of the current text; do not
-                    // repeat it
+                    // repeat it. Not over the time: a worker is not stopped
+                    // over the time of the analysis, so the diagnostics of
+                    // a text do not depend on the clock
                     to.analysis = Analysis::Off;
                     actions.push(A::Warn);
                 }

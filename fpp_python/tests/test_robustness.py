@@ -87,6 +87,11 @@ def test_a_call_can_be_interrupted():
         sent.append(time.monotonic())
         signal.pthread_kill(main, signal.SIGINT)
 
+    # A process started in the background of a shell without job control
+    # ignores SIGINT, and Python then raises no KeyboardInterrupt (this test
+    # failed that way, and only there): the test is about the handler of
+    # Python, so it has it
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
     timer = threading.Timer(0.05, interrupt)
     start = time.monotonic()
     timer.start()
@@ -101,6 +106,7 @@ def test_a_call_can_be_interrupted():
             )
     finally:
         timer.cancel()
+        signal.signal(signal.SIGINT, before)
 
 
 def test_isolated_diagnostics_are_those_of_the_call():
@@ -585,3 +591,29 @@ def test_a_subinterpreter_is_refused_or_served():
     first, second = own_process(SUBINTERPRETERS).splitlines()
     assert first in ("refused", "ran"), first
     assert second == "[]"
+
+
+def test_a_long_source_line_is_cut_in_the_text_of_a_diagnostic(tmp_path):
+    """Ninth review of unit F, finding 5: the text of a diagnostic on a line
+    of 3,000 brackets is a few hundred characters and names the column of
+    the file."""
+    path = tmp_path / "long.fpp"
+    path.write_text("constant a = " + "[" * 3000 + "\n")
+    (diagnostic,) = fpp.analyze(str(path)).diagnostics
+    text = str(diagnostic)
+    assert ":1:3013" in text
+    assert "| ...[[[" in text
+    assert len(text) < 600 + len(str(path))
+
+
+def test_an_import_chain_beyond_its_bound_is_refused_in_either_order_of_the_definitions(tmp_path):
+    # The length of the chain is counted, not the recursion that follows it:
+    # with the last topology first, every import is already resolved
+    links = 6001
+    lines = ["topology T%d { import T%d }\n" % (i, i + 1) for i in range(links)]
+    lines.append("topology T%d {}\n" % links)
+    for name, order in (("forward", lines), ("backward", lines[::-1])):
+        path = tmp_path / (name + ".fpp")
+        path.write_text("".join(order))
+        with pytest.raises(RecursionError, match="imports longer than 6000 links"):
+            fpp.analyze(str(path))

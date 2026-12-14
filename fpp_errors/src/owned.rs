@@ -10,7 +10,7 @@
 //! Rendering goes through the same group builder the emitters use, so an owned
 //! diagnostic renders byte-for-byte like the one the console printed.
 
-use crate::snippet::diagnostic_to_snippet_group;
+use crate::snippet::{diagnostic_to_snippet_group, with_places};
 use annotate_snippets::Renderer;
 use annotate_snippets::renderer::DecorStyle;
 use fpp_core::{DiagnosticData, DiagnosticDataSnippet, DiagnosticMessageKind, Level};
@@ -58,7 +58,9 @@ impl OwnedDiagnostic {
     /// Render this diagnostic the way an emitter would, without the trailing
     /// blank line the emitters add between diagnostics.
     pub fn render(&self, renderer: &Renderer) -> String {
-        renderer.render(&[diagnostic_to_snippet_group(self)])
+        let mut places = Vec::new();
+        let group = diagnostic_to_snippet_group(self, &mut places);
+        with_places(renderer.render(&[group]), &places)
     }
 }
 

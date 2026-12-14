@@ -147,6 +147,14 @@ fn expansion_related_information(
 /// diagnostic; one more says how many were left out
 pub(crate) const RELATED_LIMIT: usize = 64;
 
+/// The greatest number of diagnostics that are kept for one document; one
+/// more says that the others are left out. A document can have a diagnostic
+/// per character (a carriage return alone after every token, say): a
+/// document of 16 MiB then held over 4 GiB of them before the analysis
+/// refused it. The count is of the document, in the order in which the
+/// analysis reports, so what is shown is a function of the text.
+pub const DIAGNOSTICS_LIMIT: usize = 10_000;
+
 fn diagnostic_level_to_severity(level: fpp_core::Level) -> DiagnosticSeverity {
     match level {
         fpp_core::Level::Error => DiagnosticSeverity::ERROR,
@@ -183,6 +191,20 @@ thread_local! {
     static WORK_AT_FIRST_ERROR: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
+thread_local! {
+    /// Whether what this thread reports now is kept beyond [`DIAGNOSTICS_LIMIT`]
+    static BEYOND_LIMIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `report`; what it reports is kept even when its document is at
+/// [`DIAGNOSTICS_LIMIT`]. For the one diagnostic that says that the document
+/// was not analyzed: it must not be among those left out.
+pub fn beyond_limit(report: impl FnOnce()) {
+    BEYOND_LIMIT.set(true);
+    report();
+    BEYOND_LIMIT.set(false);
+}
+
 /// For the tests (`--fault-injection`): the milliseconds to wait at every
 /// place where the analysis asks whether to stop
 pub static SLOW_ANALYSIS_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -217,6 +239,20 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
             ERROR_REPORTED.set(true);
         }
         let encoding = self.1;
+        // Before the location: it is not computed for what is left out
+        let counted = !BEYOND_LIMIT.get();
+        if let Some(file) = diagnostic.span.file.upgrade()
+            && counted
+        {
+            let state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            if state
+                .diagnostics
+                .get(&file.uri)
+                .is_some_and(|kept| kept.len() > DIAGNOSTICS_LIMIT)
+            {
+                return;
+            }
+        }
         let (Some(file), Some(Location { uri, range })) = (
             diagnostic.span.file.upgrade(),
             span_data_to_location(&diagnostic.span, encoding),
@@ -270,16 +306,33 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
 
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let id = state.next_id;
+        let last = counted
+            && state
+                .diagnostics
+                .get(&file.uri)
+                .is_some_and(|kept| kept.len() == DIAGNOSTICS_LIMIT);
 
         let lsp_diagnostic = LspDiagnostic {
             id,
-            diagnostic: Diagnostic {
-                range,
-                severity: Some(diagnostic_level_to_severity(diagnostic.level)),
-                source: Some("fpp".to_owned()),
-                message: uris_to_paths(diagnostic.message),
-                related_information,
-                ..Diagnostic::default()
+            diagnostic: if last {
+                Diagnostic {
+                    range,
+                    severity: Some(DiagnosticSeverity::WARNING),
+                    source: Some("fpp".to_owned()),
+                    message: format!(
+                        "the diagnostics of this document after the first {DIAGNOSTICS_LIMIT} are not shown"
+                    ),
+                    ..Diagnostic::default()
+                }
+            } else {
+                Diagnostic {
+                    range,
+                    severity: Some(diagnostic_level_to_severity(diagnostic.level)),
+                    source: Some("fpp".to_owned()),
+                    message: uris_to_paths(diagnostic.message),
+                    related_information,
+                    ..Diagnostic::default()
+                }
             },
         };
 

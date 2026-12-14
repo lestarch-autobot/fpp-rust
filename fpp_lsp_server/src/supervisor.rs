@@ -50,7 +50,9 @@ use lsp_types::notification::Notification as _;
 use lsp_types::request::Request as _;
 use queue::{Queue, ToWorker, Weight};
 use rustc_hash::{FxHashMap, FxHashSet};
-use state::{Action, Analysis, Client, Event, Flow, Grace, Refusal, Session, State, Stop, Work};
+use state::{
+    Action, Analysis, Client, Event, Flow, Grace, Late, Refusal, Session, State, Stop, Work,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -219,6 +221,9 @@ pub(crate) struct Supervisor {
     /// An edit or the shutdown made what the worker is doing out of date:
     /// what was asked up to this one is due at this time
     hurry: Option<(u64, Duration)>,
+    /// The worker is in a task (`crate::lsp_ext::Working`): it is not
+    /// stopped over the time of a request
+    working: bool,
     /// The requests of the worker the client has not answered: the
     /// identifier the client knows, and the one of the worker it stands for
     asked: FxHashMap<RequestId, RequestId>,
@@ -270,6 +275,7 @@ impl Supervisor {
             open_weight: 0,
             next_open: 0,
             hurry: None,
+            working: false,
             asked: FxHashMap::default(),
             next_id: 0,
             edits: 0,
@@ -472,6 +478,7 @@ impl Supervisor {
                 self.start_worker(initialize);
             }
             Action::StopWorker(why) => self.stop_worker(why),
+            Action::FailLate => self.fail_late(),
             Action::Refuse(refusal) => {
                 let Some(request) = request else { return };
                 let (code, message) = match refusal {
@@ -725,6 +732,7 @@ impl Supervisor {
         self.open_ids.clear();
         self.open_weight = 0;
         self.hurry = None;
+        self.working = false;
         self.asked.clear();
         let owed_initialize = self.open.values().any(|open| {
             let request = open.request.as_ref();
@@ -735,6 +743,37 @@ impl Supervisor {
             owed_initialize,
         };
         self.handle(event, &Subject::Stopped { why, reason });
+    }
+
+    fn is_initialize(&self, open: &Open) -> bool {
+        let request = open.request.as_ref();
+        self.worker_initialize.as_ref() == Some(&open.id)
+            || request
+                .is_some_and(|request| request.method == lsp_types::request::Initialize::METHOD)
+    }
+
+    /// Answers the requests that are over their time with an error
+    /// ([`Action::FailLate`]). The worker goes on: it may be in the
+    /// analysis of the text, whose diagnostics must not depend on how fast
+    /// the machine is. What it answers to these requests later is dropped.
+    fn fail_late(&mut self) {
+        let now = self.clock.now();
+        let late = self.open.iter();
+        let late = late.take_while(|(_, open)| open.deadline <= now);
+        let late: Vec<u64> = late
+            .filter(|(_, open)| !self.is_initialize(open) && !is_shutdown(open))
+            .map(|(at, _)| *at)
+            .collect();
+        let reason = self.reason(Stop::Time, "");
+        for at in late {
+            let Some(open) = self.forget(at) else {
+                continue;
+            };
+            self.open_ids.remove(&open.id);
+            if open.request.is_some() {
+                self.refuse(open.id, ErrorCode::RequestFailed, &not_answered(&reason));
+            }
+        }
     }
 
     /// Answers what the stopped worker left open ([`Action::AnswerOpen`])
@@ -1003,6 +1042,18 @@ impl Supervisor {
                 }
                 self.pass_client(ToClient::Frame(frame));
             }
+            FromWorker::Working(working) => {
+                self.working = working;
+                if !working {
+                    // What waited for the task has its time from now
+                    let due = self.clock.now() + self.limits.time;
+                    for open in self.open.values_mut() {
+                        if !is_shutdown(open) {
+                            open.deadline = open.deadline.max(due);
+                        }
+                    }
+                }
+            }
             FromWorker::Problem(problem) => {
                 eprintln!("fpp_lsp_server: the worker wrote no message: {problem}");
                 self.handle(Event::WorkerProblem, &Subject::None);
@@ -1049,10 +1100,18 @@ impl Supervisor {
             .open
             .values()
             .next()
-            .is_some_and(|open| open.deadline <= now);
-        if hurried || late {
-            let event = Event::Overdue { outdated: hurried };
-            return self.handle(event, &Subject::None);
+            .filter(|open| open.deadline <= now)
+            .map(|open| match open {
+                _ if is_shutdown(open) => Late::Edit,
+                _ if self.is_initialize(open) => Late::Initialize,
+                _ if self.working => Late::Request,
+                _ => Late::Handler,
+            });
+        if hurried {
+            return self.handle(Event::Overdue(Late::Edit), &Subject::None);
+        }
+        if let Some(late) = late {
+            return self.handle(Event::Overdue(late), &Subject::None);
         }
         let idle = now.saturating_sub(self.last_contact) >= IDLE_CHECK;
         if self.open.is_empty() && idle {
@@ -1060,6 +1119,11 @@ impl Supervisor {
             self.handle(Event::Idle, &Subject::None);
         }
     }
+}
+
+fn is_shutdown(open: &Open) -> bool {
+    let request = open.request.as_ref();
+    request.is_some_and(|request| request.method == lsp_types::request::Shutdown::METHOD)
 }
 
 const NO_WORKER: &str =

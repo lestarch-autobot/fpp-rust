@@ -2270,6 +2270,55 @@ Open:
   without the switch (it could not start itself again, or the client set
   another value) says so in one line on standard error
   (`docs/developer-tools.md` has the consequence for a user).
+  **Unverified: that the restart returns freed memory.** No test on macOS
+  frees a large block in a server that started itself again and reads a
+  smaller resident set after it (ninth review, finding 8). The evidence
+  is indirect: the resident bound of the soak on the macOS runner, which
+  the server passed with the switch and failed without it.
+- **The compiler tools print a long source line whole, shown live.**
+  `scripts/differential-long-lines.py` (in the `errors` part of the
+  Differential check) runs ten compiler tools against the reference of
+  the pin on 74 models with an error on a line of 239 to 100,000
+  characters (ASCII, two and four bytes) or in a definition of 200
+  lines: 740 commands, 0 differ (Linux x86_64, JDK 25.0.5.1). The
+  reference has no `fpp-format` and no `fpp-to-json` at this pin.
+- **Tests that do not run on macOS:** 28, each with its reason in
+  `docs/macos-tests.md`; `scripts/check-macos-tests.py` (CI) holds the
+  table to the code. The three timed growth tests (nested modules, type
+  chains) were Linux only for no reason of the platform and now run on
+  every platform.
+- **The memory of the supervisor has a cap, not the hold, as its bound.**
+  At 768 MiB counted the flow is held, and the client is still read: 1.56
+  million unread requests end the session with 836 MiB counted and 783 MiB
+  resident (Linux x86_64), within the cap of 1 GiB plus two messages of
+  64 MiB (`fpp_lsp_server/tests/unread_flood.rs`).
+- **`fpp-check` is quadratic in the length of a chain of topology
+  imports, like the reference.** Each topology holds the set of all
+  topologies it imports through others, in the order of the Scala set of
+  the reference, so time and memory grow with the square of the chain
+  (Linux x86_64: 2,800 links 1.8 s and 138 MiB, 6,000 links 10.3 s and
+  510 MiB, 12,000 links 49 s and 1.8 GiB; the native image of the pin:
+  stack overflow from 2,900 links when the importing topology is defined
+  first, and 6,001 links in 121 s and 1.2 GiB, 8,000 in 312 s and 2.0 GiB
+  when the imported one is defined first). The compiler tools
+  resolve any length. **The developer tools that run the analysis refuse
+  more than 6,000 links** (`fpp_core::stack::IMPORT_CHAIN_BOUND`,
+  `docs/depth-bound.md`): the server, `fpp.analyze` and `fpp-diagram`.
+  **That is below what the reference accepts** in the second order of the
+  definitions: the developer tools refuse chains of 6,001 links and more
+  that `fpp-check` and the reference resolve. The condition "above what
+  the native image accepts" is withdrawn for this bound only;
+  `DEPTH_BOUND` keeps it. The figures recorded before ("17.4 s at 2,800
+  links, stack overflow from 2,900") were of one order of the definitions
+  and of a native image built at the pin before (`55fe3cc6`), left in
+  `target/` when the pin moved; it also made the `syntax` part of the
+  Differential check fail locally. `scripts/check-reference-native.sh`
+  now refuses such an image in every script that builds or takes it. The
+  refusal comes before any topology is resolved (the longest path of the
+  import graph, linear: 6,001 links are refused in 0.1 s). `fpp-query`
+  runs no analysis under any rule set (it selects nodes of the syntax
+  tree), so it resolves no import and accepts any length
+  (`fpp_query/tests/import_chain.rs`). The set is not redesigned.
 - **Nested array values are analyzed in quadratic time.** `constant a =
   [ [ ... 1 ... ] ]` with N brackets: `fpp-check` takes 0.6 s for 2,500
   levels, 2.4 s for 5,000, 9.9 s for 10,000, 42 s for 20,000. The reference
