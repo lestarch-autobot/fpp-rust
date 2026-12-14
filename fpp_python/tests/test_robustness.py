@@ -109,6 +109,28 @@ def test_a_call_can_be_interrupted():
         signal.signal(signal.SIGINT, before)
 
 
+@pytest.mark.skipif(not hasattr(signal, "pthread_kill"), reason="no signals")
+def test_an_ignored_interrupt_does_not_end_a_call():
+    """Started with SIGINT ignored (`nohup`), Python has no handler for it
+    and a call runs to its end: the disposition is the parent's choice"""
+    code = (
+        "import signal, threading, fpp\n"
+        "assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN\n"
+        "main = threading.main_thread().ident\n"
+        "threading.Timer(0.05, lambda: signal.pthread_kill(main, signal.SIGINT)).start()\n"
+        "slow = ''.join(f'constant c{i} = {i}\\n' for i in range(300_000))\n"
+        "print(fpp.analyze(source=slow).has_errors)\n"
+    )
+    ended = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN),
+    )
+    assert (ended.returncode, ended.stdout.strip()) == (0, "False"), ended.stderr
+
+
 def test_isolated_diagnostics_are_those_of_the_call():
     import fpp.isolated
 

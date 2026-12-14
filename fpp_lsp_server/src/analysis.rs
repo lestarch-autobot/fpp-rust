@@ -561,6 +561,7 @@ impl GlobalState {
                     crate::diagnostics::analysis_starts();
                     analysis.stop_after_error =
                         Some(crate::diagnostics::budget_after_first_error_is_spent);
+                    analysis.bound_hash_work(crate::diagnostics::WORK_AFTER_FIRST_ERROR);
 
                     for (file, cache) in &self.cache {
                         for (included, include_context) in &cache.include_context_map {

@@ -19,7 +19,7 @@ writes out what it is asked for (`STATUS.md`, "Resource exhaustion").
 | `fpp_diagram/src/lower.rs`, `lower_port_instance` | size of a port array | one drawn port per index | `PORT_INDEX_CAP` = 65,536 ports per diagram, counted by `check_port_count` before any port is made; above it the diagram is refused (`LowerError::TooManyPorts`: `fpp-diagram` status 1, LSP an ordinary error) |
 | `fpp_analysis/src/semantics/types.rs`, `default_value` | size of an array | the default value of an array type | constant: `AnonArrayValue::repeated` stores one element and the size |
 | `fpp_analysis/src/semantics/anon_array_value.rs`, conversion, `truncate`, `same_elements` | size of an array | a mapping or comparison over the elements | constant for a filled array (`try_map_elements` maps the one element) |
-| `fpp_analysis/src/semantics/scala_hash.rs`, `elements_hash` | size of an array | the Scala hash of a value | constant memory. Time: one step per element as in the reference (2^31 - 1 steps, 2.8 s measured) in the compiler tools and when Python asks for a hash by name; `IMPLIED_HASH_ELEMENTS` = 65,536 steps when a developer tool's analysis asks by itself (next section) |
+| `fpp_analysis/src/semantics/scala_hash.rs`, `elements_hash` | size of an array | the Scala hash of a value | constant memory. Time: one step per element, as the hash of the reference is defined, in every tool alike. Counted (`Analysis::spend_on_hash`); the analysis of the LSP server computes at most `WORK_AFTER_FIRST_ERROR` units of `HASHED_ELEMENTS_PER_UNIT` = 1,024 elements (next section) |
 | `fpp_analysis/src/semantics/anon_array_value.rs`, `elements()` | size of an array | a list of references, one per element | callers in developer tools check the length first: Python refuses more than `MAX_PARTS` = 65,536 elements with `ValueError` (`within_reach_as_list`) |
 | `fpp_analysis/src/semantics/value/display.rs` | size of an array | the text of a value, one part per element | reached by the compiler tools only (error messages of the reference); Python uses `fpp_python/src/text.rs` instead |
 | `fpp_python/src/text.rs` | size of an array, length of a string, bits of an integer | `repr`/`str` of a value or type | `MAX_TEXT_BYTES` = 4,096 bytes, `MAX_PARTS` = 65,536 visited values, `MAX_INTEGER_BITS` = 13,606; beyond them the text is cut and marked `...` |
@@ -42,7 +42,7 @@ topology) and through `fpp/diagram`
 (`fpp_lsp_server/tests/sweep.rs`,
 `a_diagram_request_draws_the_cap_of_ports_and_not_one_more`).
 
-## The hash that the analysis asks for by itself
+## The hash that the analysis asks for by itself, and its bound in the editor
 
 The analysis calls the hash of a value in one place only: the order in
 which `matched_port_numbering.rs` visits the component instances connected
@@ -55,32 +55,44 @@ instances the reference does not get that far: the jar ends with
 after 100 s with its default heap, and the native image had not answered
 after five minutes (declared in `STATUS.md`, "Huge arrays"). No larger
 heap was tried, so the time of the reference's hash on this model is not
-measured. The compiler tools of fpp-rust compute the hash that the
-reference defines, one step per element: `fpp-check` status 0 in 3.6 s
-(the component is hashed once, not once per instance).
+measured.
 
-Every developer tool analyses the model, so this is reached by the
-diagnostics of the LSP server, by every request that waits for an analysis
-(hover, completion, `fpp/diagram`, ...), by `fpp-diagram` and by
-`fpp.analyze` of Python. There the hash of a filled array above 65,536
-elements is taken from the first 65,536 and the size
-(`IMPLIED_HASH_ELEMENTS`, `bound_implied_hashes`). Measured on that model:
-135 LSP requests in 0.14 s together, `fpp-diagram` 0.00 s, `fpp.analyze`
-below 0.05 s.
+fpp-rust computes the hash that the reference defines, one step per
+element, in every tool: there is one hash and one order. The order decides
+one thing only, which of several unmatched connections is named. So:
 
-Declared difference: on such a model a developer tool may visit those
-instances in another order than the reference, and so name another of
-several missing connections first. Nothing else reads the order.
+- With no unmatched connection, or one, nothing is ordered and nothing is
+  hashed: `fpp-check` on the model above ends at once, status 0.
+- With two or more, the instances are hashed (a component once, not once
+  per instance). `fpp-check`, `fpp-diagram` and `fpp.analyze` of Python
+  take the time: about 3 s for 2^31 - 1 elements. Declared.
+- The analysis of the LSP server has a bound on this hashing
+  (`Analysis::bound_hash_work`): `WORK_AFTER_FIRST_ERROR` = 1,000,000 units
+  of 1,024 elements, the number of its budget after the first error, in a
+  counter of its own (this hashing comes before the first error). Up to
+  1,024,000,000 hashed elements (about 1.4 s) the editor names the
+  connection that `fpp-check` names. Beyond, it names none: one error at
+  the port matching, `N connections at this port matching have no match;
+  fpp-check names the first of them, which the editor does not compute:
+  the model has arrays too large to hash here`. The count is of elements,
+  not of time, so the diagnostics are the same on every machine.
+
+The editor never names another connection than `fpp-check`.
 
 A hash asked for by name (`Analysis.type_scala_hash` and
-`tlm_channel_entry_scala_hash` of Python, and the C++ writer) is always the hash of the reference and takes its time: declared linear.
-No LSP handler, `fpp_diagram` or `fpp_query` function calls one.
+`tlm_channel_entry_scala_hash` of Python, and the C++ writer) takes the
+same time: declared linear. No LSP handler, `fpp_diagram` or `fpp_query`
+function calls one.
 
-Tests: `scala_hash.rs`, `only_an_implied_hash_of_a_developer_tool_is_bounded`;
+Tests: `fpp_analysis/tests/hash_work.rs` (the bound and one unit below it
+at 1 to 2^20 elements; nothing hashed for fewer than two unmatched
+connections); `fpp_lsp_server/tests/error_budget.rs`,
+`the_first_of_several_missing_connections_is_the_one_of_fpp_check` (65,535,
+65,536, 65,537, 2^20 and 1,024,000,000 elements against `fpp-check`) and
+`beyond_the_bound_on_hashing_no_connection_is_named` (1,024,000,001);
 `fpp_lsp_server/tests/sweep.rs`,
 `no_request_waits_for_the_hash_of_a_filled_array`;
-`fpp_python/tests/test_model_sizes.py`,
-`test_the_analysis_does_not_wait_for_the_hash_of_a_filled_array`.
+`fpp_python/tests/test_model_sizes.py`.
 
 Integer constants themselves (`constant a = 1 << 100000`-like growth through
 repeated multiplication) are bounded as in the reference (`STATUS.md`).

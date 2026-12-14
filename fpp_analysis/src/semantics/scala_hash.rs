@@ -111,70 +111,11 @@ fn id_map<'a, V: 'a>(
     )
 }
 
-/// The elements of an array filled with one element that a developer tool
-/// hashes when the analysis asks for a hash by itself (the order of the
-/// component instances of a matched port, `matched_port_numbering.rs`).
-///
-/// The reference hashes every element, 2^31 - 1 of them in about three
-/// seconds, and the compiler tools do as it does. An editor cannot wait
-/// that long on every change of the document, so a developer tool hashes
-/// the first 65,536 elements and the size: beyond that size the order in
-/// which it visits those instances, and so which of several missing
-/// connections it reports, may differ from the reference
-/// (`docs/MODEL-SIZES.md`). A hash that is asked for by name
-/// ([`Analysis::type_scala_hash`]) is always the one of the reference.
-pub const IMPLIED_HASH_ELEMENTS: usize = 1 << 16;
-
-/// Makes this process a developer tool for [`IMPLIED_HASH_ELEMENTS`].
-pub fn bound_implied_hashes() {
-    implied::PROCESS.store(true, std::sync::atomic::Ordering::Relaxed);
-}
-
-mod implied {
-    use std::cell::Cell;
-    use std::sync::atomic::{AtomicBool, Ordering};
-
-    pub(super) static PROCESS: AtomicBool = AtomicBool::new(false);
-
-    thread_local! {
-        static IMPLIED: Cell<bool> = const { Cell::new(false) };
-    }
-
-    /// A hash that the analysis asks for by itself, for as long as it lives
-    pub(super) struct Implied(bool);
-
-    impl Implied {
-        pub(super) fn begin() -> Implied {
-            Implied(IMPLIED.replace(true))
-        }
-    }
-
-    impl Drop for Implied {
-        fn drop(&mut self) {
-            IMPLIED.set(self.0);
-        }
-    }
-
-    pub(super) fn is_bounded() -> bool {
-        IMPLIED.get() && PROCESS.load(Ordering::Relaxed)
-    }
-}
-
-/// For a pass that orders objects of one analysis by their hashes: until
-/// it is dropped the hashes are implied ([`IMPLIED_HASH_ELEMENTS`]) and
-/// those of types and values are kept, so a shared one is computed once
-pub(crate) fn implied_hashes() -> impl Drop {
-    struct Both {
-        _call: memo::Call,
-        _implied: implied::Implied,
-    }
-    impl Drop for Both {
-        fn drop(&mut self) {}
-    }
-    Both {
-        _call: memo::Call::begin(),
-        _implied: implied::Implied::begin(),
-    }
+/// Keeps the hashes of types and values until it is dropped: for a pass
+/// that orders several objects of one analysis by their hashes, so that a
+/// component that instances share is hashed once
+pub(crate) fn several_hashes() -> impl Drop {
+    memo::Call::begin()
 }
 
 /// The hashes of the types and values that one call from outside has
@@ -675,21 +616,17 @@ impl Analysis {
     /// The hash of the list of the elements of `value`. An array filled
     /// with one element is hashed in constant memory: its size is a number
     /// of the model, as large as 2^31 - 1 (`docs/MODEL-SIZES.md`). The time
-    /// is that of the reference, one step per element, except where
-    /// [`bound_implied_hashes`] holds.
+    /// is one step per element, as the hash of the reference is defined;
+    /// the steps are counted ([`Analysis::spend_on_hash`]), and an analysis
+    /// with a bound on them gives no hash beyond it.
     fn elements_hash(&self, value: &AnonArrayValue) -> i32 {
         match value.repeated_element() {
             Some(element) => {
                 let hash = self.value_hash(element);
-                let size = value.len();
-                if size > IMPLIED_HASH_ELEMENTS && implied::is_bounded() {
-                    let first = fpp_scala::hash::indexed_seq_hash_of(std::iter::repeat_n(
-                        hash,
-                        IMPLIED_HASH_ELEMENTS,
-                    ));
-                    return tuple_hash(&[first, fpp_scala::hash::long_hash(size as i64)]);
+                if !self.spend_on_hash(value.len()) {
+                    return 0;
                 }
-                fpp_scala::hash::indexed_seq_hash_of(std::iter::repeat_n(hash, size))
+                fpp_scala::hash::indexed_seq_hash_of(std::iter::repeat_n(hash, value.len()))
             }
             None => fpp_scala::hash::indexed_seq_hash_of(
                 value.iter().map(|element| self.value_hash(element)),
@@ -922,43 +859,6 @@ mod tests {
                     );
                 }
             }
-        });
-    }
-
-    /// A hash that the analysis asks for by itself is bounded in a
-    /// developer tool only, above the bound only, and never a hash asked
-    /// for by name
-    #[test]
-    fn only_an_implied_hash_of_a_developer_tool_is_bounded() {
-        with_test_ctx(|| {
-            let a = Analysis::new();
-            let at = AnonArrayValue::repeated(create_u32(7), IMPLIED_HASH_ELEMENTS);
-            let above = AnonArrayValue::repeated(create_u32(7), IMPLIED_HASH_ELEMENTS + 1);
-            let (exact_at, exact_above) = (a.elements_hash(&at), a.elements_hash(&above));
-            {
-                // A compiler tool
-                let _implied = implied::Implied::begin();
-                assert_eq!(a.elements_hash(&above), exact_above);
-            }
-            implied::PROCESS.store(true, std::sync::atomic::Ordering::Relaxed);
-            let by_name = a.elements_hash(&above);
-            let (implied_at, implied_above) = {
-                let _implied = implied::Implied::begin();
-                (a.elements_hash(&at), a.elements_hash(&above))
-            };
-            implied::PROCESS.store(false, std::sync::atomic::Ordering::Relaxed);
-            assert_eq!(by_name, exact_above);
-            assert_eq!(implied_at, exact_at);
-            assert_ne!(implied_above, exact_above);
-            // The size is part of the bounded hash
-            let larger = AnonArrayValue::repeated(create_u32(7), IMPLIED_HASH_ELEMENTS + 2);
-            implied::PROCESS.store(true, std::sync::atomic::Ordering::Relaxed);
-            let implied_larger = {
-                let _implied = implied::Implied::begin();
-                a.elements_hash(&larger)
-            };
-            implied::PROCESS.store(false, std::sync::atomic::Ordering::Relaxed);
-            assert_ne!(implied_larger, implied_above);
         });
     }
 }

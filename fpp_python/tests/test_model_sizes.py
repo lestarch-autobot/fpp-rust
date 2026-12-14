@@ -75,10 +75,10 @@ HASHED = (
 
 
 def test_the_analysis_does_not_wait_for_the_hash_of_a_filled_array():
-    # The analysis orders the six instances of the matched port by their
+    # The order of the six instances of the matched port is by their
     # hashes, which hold the default value of `A`: 2^31 - 1 equal elements,
-    # one step each in the reference and in the compiler tools (seconds).
-    # The bindings hash the first 65,536 by themselves (IMPLIED_HASH_ELEMENTS)
+    # one step each. It matters only when two connections are unmatched, so
+    # a valid model does not wait for it (docs/MODEL-SIZES.md)
     import time
 
     import fpp
@@ -88,3 +88,18 @@ def test_the_analysis_does_not_wait_for_the_hash_of_a_filled_array():
     taken = time.monotonic() - start
     assert not model.has_errors, [d.message for d in model.diagnostics]
     assert taken < 1, f"the analysis took {taken:.2f} s"
+
+
+def test_the_first_of_several_missing_connections_is_exact():
+    # Three unmatched connections: the bindings hash every element, as
+    # fpp-check does, and name the connection that it names (c0.o -> c1.i,
+    # the same at every size: fpp_lsp_server/tests/error_budget.rs)
+    import fpp
+
+    for size in (65_535, 65_536, 65_537, 1 << 20):
+        text = HASHED.replace("2147483647", str(size))
+        for k in (1, 3, 4):
+            text = text.replace(f"    c{k}.o -> c0.i\n", "")
+        model = fpp.analyze(source=text)
+        found = [d.message for d in model.diagnostics]
+        assert found == ["no match for this connection"], found

@@ -19,6 +19,11 @@ mod lookups;
 mod scopes;
 pub use id_map::IdMap;
 
+/// The elements of an array filled with one element whose hashing is one
+/// unit of [`Analysis::bound_hash_work`]: 2^20 units are 2^30 elements,
+/// about 1.4 s in a release build
+pub const HASHED_ELEMENTS_PER_UNIT: u64 = 1 << 10;
+
 /// The analysis data structure
 #[derive(Debug)]
 pub struct Analysis {
@@ -33,6 +38,10 @@ pub struct Analysis {
     early_returns: Option<fn(&'static std::panic::Location<'static>)>,
     /// The work done so far, in units: see [`Analysis::spend`]
     work: std::sync::atomic::AtomicU64,
+    /// The most units that hashing may take ([`Analysis::bound_hash_work`])
+    hash_budget: Option<u64>,
+    /// The units that hashing took so far ([`Analysis::spend_on_hash`])
+    hash_work: std::sync::atomic::AtomicU64,
     /// What the analysis first left out because an earlier pass had failed
     /// on it, if anything: see [`Analysis::skip`]
     skipped: std::sync::OnceLock<&'static str>,
@@ -221,6 +230,39 @@ impl Analysis {
         self.work.load(std::sync::atomic::Ordering::Relaxed)
     }
 
+    /// Bound the hashing of arrays filled with one element to `units`
+    /// ([`HASHED_ELEMENTS_PER_UNIT`] elements each) for this analysis. The
+    /// reference orders the component instances at a matched port by a
+    /// hash that takes one step per element of such an array, 2^31 - 1 of
+    /// them in seconds. A compiler tool sets no bound and takes that time.
+    /// An editor sets one: when two or more connections have no match and
+    /// naming the first takes more hashing than this, the analysis reports
+    /// [`SemanticError::MissingConnectionsNotOrdered`] instead. The count
+    /// depends on the model only, as [`Analysis::spend`].
+    pub fn bound_hash_work(&mut self, units: u64) {
+        self.hash_budget = Some(units);
+    }
+
+    /// Count the hash of an array of `elements` equal elements; whether
+    /// the analysis may compute it
+    pub(crate) fn spend_on_hash(&self, elements: usize) -> bool {
+        let units = (elements as u64).div_ceil(HASHED_ELEMENTS_PER_UNIT);
+        let ordering = std::sync::atomic::Ordering::Relaxed;
+        let spent = self.hash_work.fetch_add(units, ordering) + units;
+        self.hash_budget.is_none_or(|budget| spent <= budget)
+    }
+
+    /// The units that hashing took so far ([`Analysis::spend_on_hash`])
+    pub fn hash_work(&self) -> u64 {
+        self.hash_work.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Whether hashing has passed its bound ([`Analysis::bound_hash_work`])
+    pub(crate) fn hash_work_is_refused(&self) -> bool {
+        self.hash_budget
+            .is_some_and(|budget| self.hash_work() > budget)
+    }
+
     /// What the analysis first left out ([`Analysis::skip`]), if anything
     pub fn skipped(&self) -> Option<&'static str> {
         self.skipped.get().copied()
@@ -236,6 +278,8 @@ impl Analysis {
             stop_after_error: None,
             early_returns: None,
             work: std::sync::atomic::AtomicU64::new(0),
+            hash_budget: None,
+            hash_work: std::sync::atomic::AtomicU64::new(0),
             port_instance_identifiers: Default::default(),
             include_context_map: Default::default(),
             input_file_set: Default::default(),

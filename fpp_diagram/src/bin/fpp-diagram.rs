@@ -118,7 +118,6 @@ struct Args {
 /// The tool recurses over its input, so it runs on a large stack.
 fn main() {
     fpp_core::stack::exit_when_out_of_memory();
-    fpp_analysis::semantics::bound_implied_hashes();
     let bounded = || fpp_core::stack::with_depth_bound(run);
     match fpp_core::stack::with_large_stack(bounded) {
         Ok(Ok(())) => (),

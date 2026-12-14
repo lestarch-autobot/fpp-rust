@@ -510,10 +510,10 @@ fn a_diagram_request_draws_the_cap_of_ports_and_not_one_more() {
     client.stop();
 }
 
-/// The model on which the analysis hashes an array of 2^31 - 1 equal
-/// elements by itself, for the order of the instances of a matched port:
-/// the reference takes one step per element and the compiler tools with it
-/// (seconds); no request of the server does (`IMPLIED_HASH_ELEMENTS`)
+/// A valid model with an array of 2^31 - 1 equal elements in the
+/// instances of a matched port: their order, by a hash of one step per
+/// element, matters only when two connections are unmatched, so no request
+/// of the server waits for it (`docs/MODEL-SIZES.md`)
 #[test]
 fn no_request_waits_for_the_hash_of_a_filled_array() {
     let mut text = String::from(
