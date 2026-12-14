@@ -105,6 +105,12 @@ errors)
     # That script does not see a stop: each stop of the analysis removed
     # alone must fail the test of the stops
     scripts/mutate-stops.py
+    # An exception of the reference is a value in the analysis: no developer
+    # tool can end with the panic that a compiler tool makes of it
+    scripts/check-no-raise.py
+    # A number of the model decides neither the memory nor the time of a
+    # developer tool (docs/MODEL-SIZES.md)
+    scripts/model-sizes.py --developer-tools
     # Every use written with the name of a definition of every kind, and
     # token mutants of the reference models: the reference throws on some,
     # and at no site that the inventory says is not reached

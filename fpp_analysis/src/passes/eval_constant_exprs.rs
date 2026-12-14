@@ -67,10 +67,13 @@ impl<'ast> UseAnalysisPass<'ast> for EvalConstantExprs<'ast> {
 
     /// The value of a bound constant parameter is the value of the argument
     /// bound to it, converted to the type declared in the parameter.
-    fn template_constant_arg(&self, a: &mut Analysis, arg: &Symbol) -> ControlFlow<Self::Break> {
-        let Symbol::TemplateConstantArg { param_def, value } = arg else {
-            return ControlFlow::Continue(());
-        };
+    fn template_constant_arg(
+        &self,
+        a: &mut Analysis,
+        arg: &Symbol,
+        param_def: &std::sync::Arc<fpp_ast::TemplateParamConstant>,
+        value: &std::sync::Arc<fpp_ast::Expr>,
+    ) -> ControlFlow<Self::Break> {
         let param_def = param_def.clone();
         let value = value.clone();
         let loc = value.span();
@@ -153,6 +156,7 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
         node: &'ast DefConstant,
     ) -> ControlFlow<Self::Break> {
         if a.value_map.contains_key(&node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
 
@@ -207,6 +211,7 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
         node: &'ast DefEnumConstant,
     ) -> ControlFlow<Self::Break> {
         if a.value_map.contains_key(&node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
         // An implied enum constant with no value belongs to an enum whose
@@ -245,11 +250,13 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
     fn visit_expr(&self, a: &mut Self::State, node: &'ast Expr) -> ControlFlow<Self::Break> {
         // If we've already visited the expression, don't analyze it again
         if a.value_map.contains_key(&node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
         // An expression with no type failed to type check, and that error is
         // already reported, so it has no value
         if !a.type_map.contains_key(&node.node_id) && !self.in_alias.get() {
+            a.early();
             return ControlFlow::Continue(());
         }
 
@@ -289,10 +296,10 @@ impl<'ast> EvalConstantExprs<'ast> {
             }
             // Template constant argument symbol: evaluate the bound argument to
             // ensure that it has a value
-            Some(sym @ Symbol::TemplateConstantArg { value, .. }) => {
-                let sym = sym.clone();
+            Some(sym @ Symbol::TemplateConstantArg { param_def, value }) => {
+                let (sym, param_def, value) = (sym.clone(), param_def.clone(), value.clone());
                 if !a.value_map.contains_key(&value.node_id) {
-                    self.template_constant_arg(a, &sym)?;
+                    self.template_constant_arg(a, &sym, &param_def, &value)?;
                 }
                 sym
             }
@@ -607,6 +614,7 @@ impl<'ast> EvalConstantExprs<'ast> {
                 let v = length_size + size_v;
                 a.assign_value(node.node_id, Value::Integer(IntegerValue(v)));
             }
+            a.early();
             return ControlFlow::Continue(());
         }
         // Get the finalized type
@@ -675,6 +683,7 @@ impl<'ast> EvalConstantExprs<'ast> {
         if a.value_map.contains_key(&node.node_id) {
             // If the entire dot expression was already resolved by
             // a constant_use, the value will already be in this map
+            a.early();
             return ControlFlow::Continue(());
         }
         // The value is not already resolved, this is some sort of

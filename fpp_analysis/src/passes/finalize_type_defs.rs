@@ -347,8 +347,8 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
 }
 
 impl<'ast> FinalizeTypeDefs<'ast> {
-    /// Runs `visitor` on a definition node unless the definition symbol is in
-    /// the visited symbol set, and then adds the symbol to the set
+    /// Runs `visitor` on a definition node and then adds the definition
+    /// symbol to the visited symbol set
     fn visit_if_needed<N: AstNode>(
         &self,
         a: &mut Analysis,
@@ -359,9 +359,9 @@ impl<'ast> FinalizeTypeDefs<'ast> {
             a.skip("the symbol of a definition");
             return ControlFlow::Continue(());
         };
-        if a.visited_symbol_set.contains(&symbol) {
-            return ControlFlow::Continue(());
-        }
+        // The walk comes to each definition once, and a use that finalizes
+        // one takes it out of the set again (`finalized_def`): there is no
+        // earlier visit to find here
         visitor(a)?;
         a.visited_symbol_set.insert(symbol);
         ControlFlow::Continue(())

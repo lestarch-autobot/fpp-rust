@@ -215,6 +215,10 @@ def rust_skips():
 
 
 RETURNS = os.path.join(ROOT, "docs/rust-early-returns.tsv")
+#: The call that tells the test of the early returns that one is reached
+EARLY = "a.early();"
+#: {(file, key): model} of docs/rust-early-returns.tsv
+MODELS = {}
 
 
 def rust_early_returns():
@@ -233,10 +237,14 @@ def rust_early_returns():
                 continue
             if any("skip(" in above for above in lines[max(0, index - 3):index + 1]):
                 continue
-            before = line.split("return ControlFlow::Continue(())")[0].strip()
+            if lines[index - 1].strip() != EARLY:
+                print(f"{os.path.relpath(path, ROOT)}:{index + 1}: an early return without `{EARLY}` on the line above")
+                sys.exit(1)
+            before = ""
             key = before or next(
                 (above.strip() for above in reversed(lines[:index])
-                 if above.strip() and not above.strip().startswith("//")),
+                 if above.strip() and not above.strip().startswith("//")
+                 and above.strip() != EARLY),
                 "",
             )
             seen[key] = seen.get(key, 0) + 1
@@ -253,8 +261,9 @@ def early_return_reasons():
         with open(RETURNS) as table:
             for row in table.read().splitlines():
                 if row and not row.startswith("#"):
-                    name, key, reason = row.split("\t")
+                    name, key, reason, model = row.split("\t")
                     reasons[(name, key)] = reason
+                    MODELS[(name, key)] = model
     return reasons
 
 
@@ -374,11 +383,19 @@ def reachability(found, classes, traced, titles, arguments):
         "after a reported error) and it was wrong. No 18 rows are meant: the",
         "scan that writes this table is the count.",
         "",
-        "| Place | Condition | Why nothing is recorded |",
-        "| --- | --- | --- |",
+        "Each return is reached by the model named in the last column, of",
+        "`fpp_analysis/tests/early_returns`: the return calls `Analysis::early`,",
+        "and `fpp_analysis/tests/early_returns.rs` runs the semantic check",
+        "(without a stop, as the language server does) and the dependency",
+        "analysis on the model and fails unless the call of that line was",
+        "made. A return with no model fails that test.",
+        "",
+        "| Place | Condition | Why nothing is recorded | Reached by |",
+        "| --- | --- | --- | --- |",
     ]
     out += [
-        f"| `{place}` | `{key.replace('|', chr(92) + '|')}` | {reasons.get((name, key), 'NO REASON')} |"
+        f"| `{place}` | `{key.replace('|', chr(92) + '|')}` | {reasons.get((name, key), 'NO REASON')} "
+        f"| `{MODELS.get((name, key), 'NO MODEL')}` |"
         for name, key, place in returns
     ]
     out += [

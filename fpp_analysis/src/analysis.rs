@@ -29,11 +29,10 @@ pub struct Analysis {
     /// ([`Analysis::spend`]): a rule that depends on it and on nothing else
     /// stops at the same place on every machine.
     pub stop_after_error: Option<fn(u64) -> bool>,
+    /// Who is told of every early return ([`Analysis::early`])
+    early_returns: Option<fn(&'static std::panic::Location<'static>)>,
     /// The work done so far, in units: see [`Analysis::spend`]
     work: std::sync::atomic::AtomicU64,
-    /// The number of passes of [`crate::CheckSemantics::check_expanded_tu_list`]
-    /// begun, so that a test sees that no pass begins after an error
-    pub passes_begun: u32,
     /// What the analysis first left out because an earlier pass had failed
     /// on it, if anything: see [`Analysis::skip`]
     skipped: std::sync::OnceLock<&'static str>,
@@ -178,6 +177,23 @@ impl Analysis {
         let _ = self.skipped.set(what);
     }
 
+    /// Say that a pass returns here without recording anything
+    /// (`docs/CRASH-REACHABILITY.md`, "Early returns"), to whoever asked
+    /// with [`Analysis::trace_early_returns`]: the test that every such
+    /// return is reached by a model (`tests/early_returns.rs`).
+    #[track_caller]
+    #[inline]
+    pub fn early(&self) {
+        if let Some(trace) = self.early_returns {
+            trace(std::panic::Location::caller());
+        }
+    }
+
+    /// Call `trace` with the place of every [`Analysis::early`]
+    pub fn trace_early_returns(&mut self, trace: fn(&'static std::panic::Location<'static>)) {
+        self.early_returns = Some(trace);
+    }
+
     /// Break when the tool stops at the error that was reported
     /// ([`Analysis::stop_after_error`]): the work that follows cannot change
     /// what the tool prints.
@@ -218,8 +234,8 @@ impl Analysis {
         Analysis {
             skipped: Default::default(),
             stop_after_error: None,
+            early_returns: None,
             work: std::sync::atomic::AtomicU64::new(0),
-            passes_begun: 0,
             port_instance_identifiers: Default::default(),
             include_context_map: Default::default(),
             input_file_set: Default::default(),

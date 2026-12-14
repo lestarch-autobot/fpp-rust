@@ -71,6 +71,38 @@ fn models() -> Vec<(String, String)> {
             ))
         })
         .collect();
+    // Ninth review, finding 3: the models on which the generator of the
+    // reference ends with an exception, and each without one of its lines
+    let crashes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/supplemental/fpp-to-cpp");
+    let mut paths = Vec::new();
+    for entry in std::fs::read_dir(&crashes)
+        .expect("the supplemental tests")
+        .flatten()
+    {
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with("r5b_site_sm_dup_")
+        {
+            fpp_files(&entry.path(), &mut paths);
+        }
+    }
+    paths.sort();
+    assert_eq!(paths.len(), 9, "{paths:?}");
+    for path in paths {
+        let name = path.display().to_string();
+        let text = std::fs::read_to_string(&path).expect("the model is read");
+        let lines: Vec<&str> = text.lines().collect();
+        for left_out in 0..lines.len() {
+            let mut mutant = lines.clone();
+            mutant.remove(left_out);
+            models.push((
+                format!("{name} without line {}", left_out + 1),
+                mutant.join("\n"),
+            ));
+        }
+        models.push((name, text));
+    }
     for (index, text) in WRONG_KINDS.iter().enumerate() {
         models.push((format!("wrong kind {index}"), text.to_string()));
     }
@@ -128,9 +160,13 @@ impl Sweep {
         self.sent.insert(kind);
         self.requests += 1;
         let response = self.client.request(method, params.clone());
-        if response["error"]["message"]
-            .to_string()
-            .contains("internal error")
+        // A panic of a handler is the internal error of the protocol
+        // (`dispatcher.rs`); an element that has no diagram is refused with
+        // a message that may hold the words of the reference
+        if response["error"]["code"] == json!(-32603)
+            || response["error"]["message"]
+                .to_string()
+                .contains("panicked")
         {
             self.panics
                 .push(format!("{model}: {method} {params}: {}", response["error"]));
@@ -363,4 +399,72 @@ fn no_request_on_any_model_panics() {
     assert_eq!(kinds, sent, "registered (left) and sent (right)");
     println!("{} requests on {} models", sweep.requests, models.len());
     sweep.client.stop();
+}
+
+/// No number of a model decides the memory of a request: the worker has
+/// 512 MiB on every model of `tests/model-sizes` (`docs/MODEL-SIZES.md`)
+#[test]
+fn no_number_of_a_model_ends_the_worker() {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/model-sizes");
+    let mut paths = Vec::new();
+    fpp_files(&directory, &mut paths);
+    paths.sort();
+    // The values of `fpp_python/tests/test_model_sizes.py`
+    let accepted = std::fs::read_to_string(directory.join("accepted.txt")).expect("the list");
+    let largest: BTreeSet<String> = accepted
+        .lines()
+        .map(|line| format!("{}.fpp", line.replace(' ', "_")))
+        .collect();
+    paths.retain(|path| {
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let value = name.trim_end_matches(".fpp").rsplit('_').next().unwrap();
+        largest.contains(&name)
+            || !value.bytes().all(|b| b.is_ascii_digit())
+            || ["0", "1", "65536", "2147483647"].contains(&value)
+    });
+    assert!(paths.len() > 180, "{} models", paths.len());
+    let workspace = Workspace::new("sweep_sizes", &[("a.fpp", "constant a = 1\n")]);
+    let profile = std::env::var("LLVM_PROFILE_FILE").map(|file| file.replace("%p", "sweep"));
+    let mut variables: Vec<(&str, &str)> = profile
+        .iter()
+        .map(|file| ("LLVM_PROFILE_FILE", file.as_str()))
+        .collect();
+    variables.push(("FPP_LSP_MEMORY_LIMIT_MB", "512"));
+    let mut requests = 0;
+    let mut diagrams = false;
+    // A server per 25 models: a test may use a server for 300 s
+    for (chunk, paths) in paths.chunks(25).enumerate() {
+        let client = Client::initialize(Client::spawn_with(&[], &variables), &workspace, json!({}));
+        let workers = client.workers();
+        let mut sweep = Sweep {
+            client,
+            sent: BTreeSet::new(),
+            requests: 0,
+            panics: Vec::new(),
+        };
+        for (index, path) in paths.iter().enumerate() {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            let text = std::fs::read_to_string(path).expect("the model is read");
+            let uri = workspace.uri(&format!("m{chunk}_{index}.fpp"));
+            sweep.model(&uri, &name, &text);
+            assert_eq!(
+                sweep.client.workers(),
+                workers,
+                "the worker ended on {name}"
+            );
+        }
+        assert!(
+            sweep.panics.is_empty(),
+            "{} of {} requests panicked:\n{}",
+            sweep.panics.len(),
+            sweep.requests,
+            sweep.panics.join("\n")
+        );
+        assert_eq!(sweep.client.messages_shown(), Vec::<String>::new());
+        requests += sweep.requests;
+        diagrams |= sweep.sent.contains("Diagram");
+        sweep.client.stop();
+    }
+    assert!(diagrams);
+    println!("{requests} requests on {} models", paths.len());
 }

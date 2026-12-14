@@ -132,9 +132,14 @@ pub trait UseAnalysisPass<'ast>: Visitor<'ast, State = Analysis> {
     }
 
     /// A use of a template constant parameter
-    fn template_constant_arg(&self, a: &mut Self::State, arg: &Symbol) -> ControlFlow<Self::Break> {
-        let _ = a;
-        let _ = arg;
+    fn template_constant_arg(
+        &self,
+        a: &mut Self::State,
+        arg: &Symbol,
+        param_def: &std::sync::Arc<fpp_ast::TemplateParamConstant>,
+        value: &std::sync::Arc<fpp_ast::Expr>,
+    ) -> ControlFlow<Self::Break> {
+        let _ = (a, arg, param_def, value);
         ControlFlow::Continue(())
     }
 
@@ -218,7 +223,9 @@ pub trait UseAnalysisPass<'ast>: Visitor<'ast, State = Analysis> {
     /// A bound template parameter of an expansion
     fn template_param(&self, a: &mut Self::State, arg: &Symbol) -> ControlFlow<Self::Break> {
         match arg {
-            Symbol::TemplateConstantArg { .. } => self.template_constant_arg(a, arg),
+            Symbol::TemplateConstantArg { param_def, value } => {
+                self.template_constant_arg(a, arg, param_def, value)
+            }
             Symbol::TemplateTypeArg { .. } => self.template_type_arg(a, arg),
             Symbol::TemplateInterfaceArg { .. } => self.template_interface_arg(a, arg),
             _ => panic!("template parameter should be a template argument symbol"),

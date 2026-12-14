@@ -274,6 +274,7 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
                     let t = a.unknown_type(node.span());
                     a.assign_type(node.node_id, t);
                 }
+                a.early();
                 return ControlFlow::Continue(());
             }
             TypeNameKind::String(_) => {
@@ -297,7 +298,13 @@ impl<'ast> UseAnalysisPass<'ast> for CheckTypeUses<'ast> {
         self.visit_use(a, node)
     }
 
-    fn template_constant_arg(&self, a: &mut Analysis, arg: &Symbol) -> ControlFlow<Self::Break> {
+    fn template_constant_arg(
+        &self,
+        a: &mut Analysis,
+        arg: &Symbol,
+        _: &std::sync::Arc<fpp_ast::TemplateParamConstant>,
+        _: &std::sync::Arc<fpp_ast::Expr>,
+    ) -> ControlFlow<Self::Break> {
         visit_template_arg(self, a, arg)
     }
 

@@ -20,4 +20,4 @@ analysis/CheckSemantics/FinalizeConstantExprs.scala:99	fpp_analysis/src/passes/f
 analysis/CheckSemantics/FinalizeConstantExprs.scala:120	fpp_analysis/src/passes/finalize_constant_exprs.rs	msg: "expression has no type"
 analysis/Semantics/Connection.scala:231	fpp_analysis/src/semantics/connection.rs	"java.util.NoSuchElementException: key not found: {name}"
 analysis/Semantics/PortInstance.scala:343	fpp_analysis/src/semantics/port_instance.rs	"scala.MatchError: {} (of class fpp.compiler.analysis.Symbol${})"
-analysis/Semantics/StateMachine/State.scala:17	fpp_analysis/src/semantics/state_machine/state.rs	fpp_core::reference_crash(format!(
+analysis/Semantics/StateMachine/State.scala:17	fpp_analysis/src/semantics/state_machine/state.rs	_ => Err(ReferenceCrash(format!(

@@ -554,3 +554,72 @@ fn the_first_error_of_the_interface_diamond_is_that_of_the_reference() {
         assert!(output.stdout.is_empty(), "at {n}");
     }
 }
+
+/// What a stop of the analysis protects (ninth review, finding 4): a model
+/// whose first error is in the first level of a diamond of imports ends at
+/// that error, in time linear in its size and in little memory. Without the
+/// stop the analysis goes on to the levels above, each of which holds what
+/// it imports twice: at 2000 levels the interface diamond takes 1.8 GB and
+/// the topology diamond 15 s (`STATUS.md`, "Stops").
+fn a_diamond_ends_at_its_first_error(name: &str, generate: fn(usize) -> String, error: &str) {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    // On Linux the run has 384 MB of address space. A tool that runs out of
+    // it ends with status 1 as well, so the error is asserted
+    let run = |n: usize| {
+        let (elapsed, status) = time(&dir, &generate(n), 384);
+        assert_eq!(status, Some(1), "{name} at {n}");
+        let output = Command::new("sh")
+            .current_dir(&dir)
+            .arg("-c")
+            .arg(if cfg!(target_os = "linux") {
+                "ulimit -v 393216 && exec \"$0\" model.fpp"
+            } else {
+                "exec \"$0\" model.fpp"
+            })
+            .arg(env!("CARGO_BIN_EXE_fpp-check"))
+            .output()
+            .expect("the shell runs");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(error),
+            "{name} at {n}: no `{error}` in {}",
+            stderr.chars().take(400).collect::<String>()
+        );
+        elapsed
+    };
+    // The shortest of three runs: other tests run at the same time
+    let shortest = |n: usize| (0..3).map(|_| run(n)).min().expect("three runs");
+    let small = shortest(1000);
+    let large = shortest(4000);
+    // A run shorter than the start of a process says nothing
+    let ratio = large.as_secs_f64() / small.as_secs_f64().max(0.05);
+    eprintln!("{name}: {small:?} at 1000, {large:?} at 4000: x{ratio:.1}");
+    assert!(
+        ratio <= 10.0,
+        "{name}: {small:?} at 1000, {large:?} at 4000: x{ratio:.1} > x10"
+    );
+}
+
+/// Fails without the stop after the resolution of an interface
+/// (`check_interface_defs.rs`, `scripts/mutate-stops.py`)
+#[test]
+fn an_interface_diamond_ends_at_its_first_error() {
+    a_diamond_ends_at_its_first_error(
+        "stop_interface",
+        iface_import_diamond,
+        "error: duplicate port instance p0",
+    );
+}
+
+/// Fails without the stop after the resolution of a topology
+/// (`check_topology_defs.rs`, `scripts/mutate-stops.py`)
+#[test]
+fn a_topology_diamond_ends_at_its_first_error() {
+    a_diamond_ends_at_its_first_error(
+        "stop_topology",
+        topo_import_diamond,
+        "error: duplicate instance",
+    );
+}

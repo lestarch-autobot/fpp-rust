@@ -90,6 +90,7 @@ impl<'ast> Visitor<'ast> for ConstructImpliedUseMap {
         node: &'ast DefTopology,
     ) -> ControlFlow<Self::Break> {
         if !node.is_deployment {
+            a.early();
             return ControlFlow::Continue(());
         }
         let annotations =

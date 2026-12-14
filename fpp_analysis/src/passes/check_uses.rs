@@ -224,9 +224,11 @@ impl<'ast> Visitor<'ast> for CheckUses<'ast> {
         let Some(members) = &node.members else {
             // The template of an expansion that is not expanded did not
             // resolve, and CheckTemplateUses reported that
+            a.early();
             return ControlFlow::Continue(());
         };
         if !a.template_expansion_map.contains_key(&node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
         // EnterTemplateExpansionSymbols entered this expansion, so it resolved
@@ -407,7 +409,13 @@ impl<'ast> UseAnalysisPass<'ast> for CheckUses<'ast> {
         ControlFlow::Continue(())
     }
 
-    fn template_constant_arg(&self, a: &mut Analysis, arg: &Symbol) -> ControlFlow<Self::Break> {
+    fn template_constant_arg(
+        &self,
+        a: &mut Analysis,
+        arg: &Symbol,
+        _: &std::sync::Arc<fpp_ast::TemplateParamConstant>,
+        _: &std::sync::Arc<fpp_ast::Expr>,
+    ) -> ControlFlow<Self::Break> {
         visit_template_arg(self, a, arg)
     }
 
