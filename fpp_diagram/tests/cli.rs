@@ -297,3 +297,45 @@ fn an_import_chain_beyond_its_bound_is_refused_before_it_is_resolved() {
         );
     }
 }
+
+/// A diagram draws `PORT_INDEX_CAP` ports and no more: one more is an
+/// ordinary error, before any port is made (`docs/MODEL-SIZES.md`)
+#[test]
+fn a_diagram_draws_the_cap_of_ports_and_not_one_more() {
+    let cap = fpp_diagram::lower::PORT_INDEX_CAP;
+    let component =
+        |size: i128| format!("port P\npassive component C {{\n  output port o: [{size}] P\n}}\n");
+    // The ports of a topology are those of its instances together
+    let topology = |size: i128| {
+        format!(
+            "{}instance a: C base id 0x100\ninstance b: C base id 0x200\n\
+             topology T {{\n  instance a\n  instance b\n}}\n",
+            component(size)
+        )
+    };
+    let cases = [
+        ("component", "C", component(cap - 1), true),
+        ("component", "C", component(cap), true),
+        ("component", "C", component(cap + 1), false),
+        ("topology", "T", topology(cap / 2), true),
+        ("topology", "T", topology(cap / 2 + 1), false),
+    ];
+    for (kind, name, model, drawn) in cases {
+        let out = run(&["--kind", kind, "--name", name], &model);
+        let errors = String::from_utf8_lossy(&out.stderr).into_owned();
+        if drawn {
+            assert_eq!(out.status.code(), Some(0), "{kind}: {errors}");
+            assert_eq!(errors, "");
+            assert!(out.stdout.len() > 1 << 20, "{kind}: a diagram is written");
+        } else {
+            assert_eq!(out.status.code(), Some(1), "{kind}");
+            assert!(out.stdout.is_empty());
+            assert!(
+                errors.ends_with(&format!(
+                    "ports with every port array counted by its size: a diagram draws at most {cap}\n"
+                )),
+                "{kind}: {errors}"
+            );
+        }
+    }
+}

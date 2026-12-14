@@ -236,6 +236,7 @@ fn check_for_missing_connections(
         icm1: &InstanceConnectionMap,
         icm2: &InstanceConnectionMap,
     ) -> SemanticResult {
+        let _hashes = crate::semantics::scala_hash::implied_hashes();
         let instances = collection_order(icm1.iter().collect(), |(ci, _)| {
             a.component_instance_scala_hash(ci)
         });

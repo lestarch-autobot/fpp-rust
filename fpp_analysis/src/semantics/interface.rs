@@ -97,7 +97,7 @@ impl Interface {
         let entries = fpp_scala::collections::collection_order(
             self.import_map
                 .iter()
-                .zip(self.import_definitions.values())
+                .filter_map(|entry| Some((entry, self.import_definitions.get(entry.0)?)))
                 .collect(),
             |entry| entry.0.0.scala_hash(),
         );

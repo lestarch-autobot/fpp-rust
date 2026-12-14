@@ -91,6 +91,7 @@ struct Args {
 fn main() {
     memory::give_freed_memory_back();
     fpp_core::stack::exit_when_out_of_memory();
+    fpp_analysis::semantics::bound_implied_hashes();
     // The server refuses input that recurses deeper than the bound of the
     // developer tools: the request or the analysis of it ends with an error
     fpp_core::stack::bound_the_depth_of_this_process();

@@ -2752,3 +2752,16 @@ namespace, with the system calls traced. Since then
   option groups, `--`). Combinations beyond that are unverified.
 - The version string is the reference version (`v4.0.0a2-17-g3dc48312f`) unless
   `FPP_VERSION` is set at build time; unit E decides the release value.
+
+## Cost report asked by the ninth review (nothing started)
+
+Counts on this tree, with the rule used; the reviewer's rule was not found,
+so two counts differ from the review's (183 and 31).
+
+| What | Count here | Rule | Proposed change | Cost |
+| --- | --- | --- | --- | --- |
+| `panic!` / `unreachable!` / `.expect(` in `fpp_analysis/src` outside tests | 174 (111 `expect`, 54 `panic!`, 9 `unreachable!`; 96 in `semantics`, 72 in `passes`, 6 elsewhere) | `git grep`, files under `spec/` and `tests` left out | Sort each into "invariant set by an earlier pass" or "reference crash"; the first kind returns a typed internal error that developer tools show as a diagnostic, the second is already `ReferenceCrash`. Compiler output must stay byte for byte (conformance, Differential). | About one session; touches most passes, so it conflicts with any concurrent analysis work. |
+| Public fields of `Analysis` | 30 | `pub name:` lines of the struct in `analysis.rs` | `pub(crate)` with read accessors; the writers outside the crate (C++ writer, bindings, LSP, diagram) move to named methods. | About one session; mechanical, wide diff in every consumer crate. |
+| Supplemental `fpp-check` tests that a tool doing nothing passes | 475 of 2,852 | `target/conformance/vacuous.txt` | They are valid models: empty output, status 0. Give each a second run of a tool with output (`fpp-locate-defs` or `fpp-to-dict`), expected from Scala, or delete those whose model another test already runs. | About half a session, plus a regeneration of `expected/` from the reference. |
+
+None of the three is started; they wait for an answer.

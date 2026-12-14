@@ -57,3 +57,34 @@ def test_no_number_of_a_model_decides_the_memory_or_the_time_of_a_method():
     assert not panics, panics.report()
     # The models are swept, not refused at the first number: most are valid
     assert sum(not r["errors"] for r in results.values()) > len(groups) // 2
+
+
+HASHED = (
+    "module Fw {\n  port Cmd\n  port CmdReg\n  port CmdResponse\n  port PrmGet\n  port PrmSet\n}\n"
+    "array A = [2147483647] U8\nport P\npassive component C {\n  param p: A\n"
+    "  command recv port cmdIn\n  command reg port cmdRegOut\n  command resp port cmdResponseOut\n"
+    "  param get port prmGet\n  param set port prmSet\n  output port o: [8] P\n"
+    "  sync input port i: [8] P\n  match o with i\n}\n"
+    + "".join(f"instance c{k}: C base id {0x1000 * (k + 1)}\n" for k in range(6))
+    + "topology T {\n"
+    + "".join(f"  instance c{k}\n" for k in range(6))
+    + "  connections X {\n"
+    + "".join(f"    c0.o -> c{k}.i\n    c{k}.o -> c0.i\n" for k in range(1, 6))
+    + "  }\n}\n"
+)
+
+
+def test_the_analysis_does_not_wait_for_the_hash_of_a_filled_array():
+    # The analysis orders the six instances of the matched port by their
+    # hashes, which hold the default value of `A`: 2^31 - 1 equal elements,
+    # one step each in the reference and in the compiler tools (seconds).
+    # The bindings hash the first 65,536 by themselves (IMPLIED_HASH_ELEMENTS)
+    import time
+
+    import fpp
+
+    start = time.monotonic()
+    model = fpp.analyze(source=HASHED)
+    taken = time.monotonic() - start
+    assert not model.has_errors, [d.message for d in model.diagnostics]
+    assert taken < 1, f"the analysis took {taken:.2f} s"

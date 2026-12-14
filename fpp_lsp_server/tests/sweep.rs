@@ -468,3 +468,97 @@ fn no_number_of_a_model_ends_the_worker() {
     assert!(diagrams);
     println!("{requests} requests on {} models", paths.len());
 }
+
+/// `fpp/diagram` draws the cap of ports of `fpp-diagram` and refuses one
+/// more with an ordinary error; the worker stays (`docs/MODEL-SIZES.md`)
+#[test]
+fn a_diagram_request_draws_the_cap_of_ports_and_not_one_more() {
+    let workspace = Workspace::new("sweep_cap", &[("a.fpp", "constant a = 1\n")]);
+    let variables = [("FPP_LSP_MEMORY_LIMIT_MB", "512")];
+    let mut client = Client::initialize(Client::spawn_with(&[], &variables), &workspace, json!({}));
+    let workers = client.workers();
+    let cap = 1 << 16;
+    for (size, drawn) in [(cap - 1, true), (cap, true), (cap + 1, false)] {
+        let uri = workspace.uri(&format!("cap{size}.fpp"));
+        let text = format!(
+            "port P{size}\npassive component C{size} {{\n  output port o: [{size}] P{size}\n}}\n"
+        );
+        client.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "fpp", "version": 1, "text": text}}),
+        );
+        let response = client.request(
+            "fpp/diagram",
+            json!({"kind": "component", "name": format!("C{size}"), "hideUnusedPorts": false, "transitionActionMode": "uml"}),
+        );
+        let error = response["error"]["message"].as_str().unwrap_or_default();
+        if drawn {
+            assert_eq!(response["error"], Value::Null, "{size}");
+            assert!(response["result"].to_string().len() > 1 << 20, "{size}");
+        } else {
+            assert_ne!(response["error"]["code"], json!(-32603), "{size}: {error}");
+            assert!(
+                error.ends_with(&format!(
+                    "has {size} ports with every port array counted by its size: a diagram draws at most {cap}"
+                )),
+                "{size}: {response}"
+            );
+        }
+        assert_eq!(client.workers(), workers, "the worker ended at {size}");
+    }
+    assert_eq!(client.messages_shown(), Vec::<String>::new());
+    client.stop();
+}
+
+/// The model on which the analysis hashes an array of 2^31 - 1 equal
+/// elements by itself, for the order of the instances of a matched port:
+/// the reference takes one step per element and the compiler tools with it
+/// (seconds); no request of the server does (`IMPLIED_HASH_ELEMENTS`)
+#[test]
+fn no_request_waits_for_the_hash_of_a_filled_array() {
+    let mut text = String::from(
+        "module Fw {\n  port Cmd\n  port CmdReg\n  port CmdResponse\n  port PrmGet\n  port PrmSet\n}\n\
+         array A = [2147483647] U8\nport P\npassive component C {\n  param p: A\n  \
+         command recv port cmdIn\n  command reg port cmdRegOut\n  command resp port cmdResponseOut\n  \
+         param get port prmGet\n  param set port prmSet\n  output port o: [8] P\n  \
+         sync input port i: [8] P\n  match o with i\n}\n",
+    );
+    for k in 0..6 {
+        text.push_str(&format!("instance c{k}: C base id {}\n", 0x1000 * (k + 1)));
+    }
+    text.push_str("topology T {\n");
+    for k in 0..6 {
+        text.push_str(&format!("  instance c{k}\n"));
+    }
+    text.push_str("  connections X {\n");
+    for k in 1..6 {
+        text.push_str(&format!("    c0.o -> c{k}.i\n    c{k}.o -> c0.i\n"));
+    }
+    text.push_str("  }\n}\n");
+    let workspace = Workspace::new("sweep_hash", &[("a.fpp", "constant a = 1\n")]);
+    let variables = [("FPP_LSP_MEMORY_LIMIT_MB", "512")];
+    let client = Client::initialize(Client::spawn_with(&[], &variables), &workspace, json!({}));
+    let workers = client.workers();
+    let mut sweep = Sweep {
+        client,
+        sent: BTreeSet::new(),
+        requests: 0,
+        panics: Vec::new(),
+    };
+    let start = std::time::Instant::now();
+    sweep.model(&workspace.uri("hash.fpp"), "hash.fpp", &text);
+    let taken = start.elapsed();
+    assert!(sweep.sent.contains("Diagram") && sweep.sent.contains("HoverRequest"));
+    assert_eq!(sweep.panics, Vec::<String>::new());
+    assert_eq!(sweep.client.workers(), workers);
+    println!("{} requests in {taken:?}", sweep.requests);
+    // One hash of the array alone takes more than two seconds in a
+    // release build and more than twenty in a debug build
+    let limit = if cfg!(debug_assertions) { 10 } else { 2 };
+    assert!(
+        taken < std::time::Duration::from_secs(limit),
+        "{} requests took {taken:?}",
+        sweep.requests
+    );
+    sweep.client.stop();
+}

@@ -19,7 +19,7 @@ writes out what it is asked for (`STATUS.md`, "Resource exhaustion").
 | `fpp_diagram/src/lower.rs`, `lower_port_instance` | size of a port array | one drawn port per index | `PORT_INDEX_CAP` = 65,536 ports per diagram, counted by `check_port_count` before any port is made; above it the diagram is refused (`LowerError::TooManyPorts`: `fpp-diagram` status 1, LSP an ordinary error) |
 | `fpp_analysis/src/semantics/types.rs`, `default_value` | size of an array | the default value of an array type | constant: `AnonArrayValue::repeated` stores one element and the size |
 | `fpp_analysis/src/semantics/anon_array_value.rs`, conversion, `truncate`, `same_elements` | size of an array | a mapping or comparison over the elements | constant for a filled array (`try_map_elements` maps the one element) |
-| `fpp_analysis/src/semantics/scala_hash.rs`, `elements_hash` | size of an array | the Scala hash of a value | constant memory; time linear in the size (2^31 - 1 steps of integer arithmetic, 2.8 s measured), since the hash of the reference depends on every element |
+| `fpp_analysis/src/semantics/scala_hash.rs`, `elements_hash` | size of an array | the Scala hash of a value | constant memory. Time: one step per element as in the reference (2^31 - 1 steps, 2.8 s measured) in the compiler tools and when Python asks for a hash by name; `IMPLIED_HASH_ELEMENTS` = 65,536 steps when a developer tool's analysis asks by itself (next section) |
 | `fpp_analysis/src/semantics/anon_array_value.rs`, `elements()` | size of an array | a list of references, one per element | callers in developer tools check the length first: Python refuses more than `MAX_PARTS` = 65,536 elements with `ValueError` (`within_reach_as_list`) |
 | `fpp_analysis/src/semantics/value/display.rs` | size of an array | the text of a value, one part per element | reached by the compiler tools only (error messages of the reference); Python uses `fpp_python/src/text.rs` instead |
 | `fpp_python/src/text.rs` | size of an array, length of a string, bits of an integer | `repr`/`str` of a value or type | `MAX_TEXT_BYTES` = 4,096 bytes, `MAX_PARTS` = 65,536 visited values, `MAX_INTEGER_BITS` = 13,606; beyond them the text is cut and marked `...` |
@@ -29,6 +29,59 @@ writes out what it is asked for (`STATUS.md`, "Resource exhaustion").
 | `fpp_lsp_server` handlers | any | hover, completion, symbols, tokens | no handler writes out a value or iterates to a number of the model; `fpp/diagram` goes through `fpp_diagram` (first row) |
 | `fpp_query`, `fpp_format` | any | | work on the syntax tree only; cost follows the length of the text |
 
+## Why 65,536 ports
+
+A port of a diagram costs about 4 KB of memory and 210 bytes of JSON
+(measured: a component with one port array of 65,536 takes 262 MB, 0.65 s
+and 13.9 MB of output in `fpp-diagram`). At the cap a diagram fits the
+512 MiB worker of the LSP server, which the test below shows; no larger
+value was tried. Tested at 65,535, 65,536 and 65,537 ports in
+`fpp-diagram` (`fpp_diagram/tests/cli.rs`,
+`a_diagram_draws_the_cap_of_ports_and_not_one_more`, for a component and a
+topology) and through `fpp/diagram`
+(`fpp_lsp_server/tests/sweep.rs`,
+`a_diagram_request_draws_the_cap_of_ports_and_not_one_more`).
+
+## The hash that the analysis asks for by itself
+
+The analysis calls the hash of a value in one place only: the order in
+which `matched_port_numbering.rs` visits the component instances connected
+to a matched port, when there are more than four (the order of a Scala hash
+map). The hash of an instance holds its component, with the types of its
+parameters, telemetry channels and records and their default values. On a
+component with a parameter of type `array A = [2147483647] U8` and six
+instances the reference does not get that far: the jar ends with
+`OutOfMemoryError: Java heap space` in `List.fill` (`Type.scala:342`)
+after 100 s with its default heap, and the native image had not answered
+after five minutes (declared in `STATUS.md`, "Huge arrays"). No larger
+heap was tried, so the time of the reference's hash on this model is not
+measured. The compiler tools of fpp-rust compute the hash that the
+reference defines, one step per element: `fpp-check` status 0 in 3.6 s
+(the component is hashed once, not once per instance).
+
+Every developer tool analyses the model, so this is reached by the
+diagnostics of the LSP server, by every request that waits for an analysis
+(hover, completion, `fpp/diagram`, ...), by `fpp-diagram` and by
+`fpp.analyze` of Python. There the hash of a filled array above 65,536
+elements is taken from the first 65,536 and the size
+(`IMPLIED_HASH_ELEMENTS`, `bound_implied_hashes`). Measured on that model:
+135 LSP requests in 0.14 s together, `fpp-diagram` 0.00 s, `fpp.analyze`
+below 0.05 s.
+
+Declared difference: on such a model a developer tool may visit those
+instances in another order than the reference, and so name another of
+several missing connections first. Nothing else reads the order.
+
+A hash asked for by name (`Analysis.type_scala_hash` and
+`tlm_channel_entry_scala_hash` of Python, and the C++ writer) is always the hash of the reference and takes its time: declared linear.
+No LSP handler, `fpp_diagram` or `fpp_query` function calls one.
+
+Tests: `scala_hash.rs`, `only_an_implied_hash_of_a_developer_tool_is_bounded`;
+`fpp_lsp_server/tests/sweep.rs`,
+`no_request_waits_for_the_hash_of_a_filled_array`;
+`fpp_python/tests/test_model_sizes.py`,
+`test_the_analysis_does_not_wait_for_the_hash_of_a_filled_array`.
+
 Integer constants themselves (`constant a = 1 << 100000`-like growth through
 repeated multiplication) are bounded as in the reference (`STATUS.md`).
 
@@ -36,9 +89,14 @@ repeated multiplication) are bounded as in the reference (`STATUS.md`).
 
 - **LSP:** the worker process has an allocator with a cap
   (`fpp_lsp_server/src/memory.rs`). An allocation over it ends the worker;
-  the supervisor answers every open request with the error
-  `the request was not answered: <reason>`, shows the reason to the user and
-  starts a new worker (`docs/lsp-robustness.md`).
+  the supervisor answers every open request with the error `RequestFailed`
+  (-32803) `the request was not answered: <reason>`, where the reason names
+  the memory limit, shows the reason to the user and starts a new worker,
+  which serves the next request (`docs/lsp-robustness.md`;
+  `fpp_lsp_server/tests/robustness.rs`,
+  `a_worker_at_its_memory_limit_ends_cleanly`). No model of
+  `tests/model-sizes` gets there: the sweep below requires the same worker
+  from the first request to the last.
 - **Python:** Rust aborts the process on a failed allocation, and nothing in
   the interpreter can catch that. So the bindings do not rely on it: every
   method checks the size of what it would build first and raises
