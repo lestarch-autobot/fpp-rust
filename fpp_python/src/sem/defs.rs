@@ -79,6 +79,7 @@ fpp_python_macros::fpp_sem_bindings! {
             get_template_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
             get_topology(id: node) throws(SemanticError) -> opt(entity(Topology)),
             get_topology_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
+            hash_work -> usize,
             implied_uses(node: node) -> opt(entity(ImpliedUseSet)),
             included_file_set -> list(str),
             lookup_scope(symbol: ref union(Symbol)) -> opt(entity(Scope)),
