@@ -92,7 +92,7 @@ The clocks that remain between a text and what is published for it:
 
 | Clock | What it does | Why the content does not depend on it |
 | --- | --- | --- |
-| Edit limit (rule 2), after an edit or `shutdown` | stops the worker, clears its diagnostics, starts one on the new text | the diagnostics cleared are those of the text before the edit; the new worker analyses the new text to the end. It does not turn the analysis off |
+| Edit limit (rule 2), after an edit or `shutdown`, for what was asked before it and for the task the worker was in (whether or not a request waits) | stops the worker, clears its diagnostics, starts one on the new text | the diagnostics cleared are those of the text before the edit; the new worker analyses the new text to the end. It does not turn the analysis off |
 | Time limit (rule 1) in `initialize` | stops the worker and starts another | no document is read yet and nothing is published |
 | Time limit (rule 1) in the handler of a request, outside every task | stops the worker, clears its diagnostics, starts another, which analyses the same text | a handler computes an answer, no diagnostics; the new worker publishes those of the same text again. The diagnostics are absent in between. It does not turn the analysis off |
 | Debounce of 150 ms before the analysis (`ANALYSIS_DEBOUNCE`) | delays the analysis | when, not what |

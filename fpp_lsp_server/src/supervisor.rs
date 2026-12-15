@@ -224,6 +224,9 @@ pub(crate) struct Supervisor {
     /// The worker is in a task (`crate::lsp_ext::Working`): it is not
     /// stopped over the time of a request
     working: bool,
+    /// The task the worker was in when a document changed is out of date:
+    /// it is due to end at this time, whether or not a request waits for it
+    outdated_task: Option<Duration>,
     /// The requests of the worker the client has not answered: the
     /// identifier the client knows, and the one of the worker it stands for
     asked: FxHashMap<RequestId, RequestId>,
@@ -276,6 +279,7 @@ impl Supervisor {
             next_open: 0,
             hurry: None,
             working: false,
+            outdated_task: None,
             asked: FxHashMap::default(),
             next_id: 0,
             edits: 0,
@@ -733,6 +737,7 @@ impl Supervisor {
         self.open_weight = 0;
         self.hurry = None;
         self.working = false;
+        self.outdated_task = None;
         self.asked.clear();
         let owed_initialize = self.open.values().any(|open| {
             let request = open.request.as_ref();
@@ -977,6 +982,9 @@ impl Supervisor {
             _ => self.clock.now() + self.limits.edit,
         };
         self.hurry = Some((last, due));
+        if self.working && self.outdated_task.is_none() {
+            self.outdated_task = Some(self.clock.now() + self.limits.edit);
+        }
     }
 
     // ---- messages of the worker -------------------------------------------
@@ -1045,6 +1053,7 @@ impl Supervisor {
             FromWorker::Working(working) => {
                 self.working = working;
                 if !working {
+                    self.outdated_task = None;
                     // What waited for the task has its time from now
                     let due = self.clock.now() + self.limits.time;
                     for open in self.open.values_mut() {
@@ -1093,7 +1102,8 @@ impl Supervisor {
         let now = self.clock.now();
         let hurried = self
             .hurry
-            .is_some_and(|(until, due)| due <= now && self.open.range(..=until).next().is_some());
+            .is_some_and(|(until, due)| due <= now && self.open.range(..=until).next().is_some())
+            || self.outdated_task.is_some_and(|due| due <= now);
         // The oldest is due first: all but the shutdown have the same limit,
         // and the shutdown hurries
         let late = self

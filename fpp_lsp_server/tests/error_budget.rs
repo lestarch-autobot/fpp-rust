@@ -182,3 +182,44 @@ fn a_late_request_fails_and_the_diagnostics_are_those_of_the_text() {
     assert_eq!(client.messages_shown(), Vec::<String>::new());
     client.stop();
 }
+
+/// An edit ends the analysis of the text before it, whether or not a
+/// request waits: the request that failed over its time before the edit is
+/// no longer open, and the worker that is still in the analysis of the old
+/// text is stopped after the edit limit. Without that, every request after
+/// the edit fails until the analysis of a text that is no longer there ends.
+#[test]
+fn an_edit_ends_the_analysis_of_the_text_before_it() {
+    let text = model(LEVELS_WITHIN_BUDGET);
+    // The text is in the editor only: a new worker does not read it
+    let workspace = Workspace::new("error_budget_edit", &[("a.fpp", "")]);
+    let client = Client::spawn_with(
+        &["--fault-injection"],
+        &[
+            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "20"),
+            ("FPP_LSP_TIME_LIMIT_MS", "1000"),
+            ("FPP_LSP_EDIT_LIMIT_MS", "300"),
+        ],
+    );
+    let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
+    let workers = client.workers();
+    let uri = workspace.uri("a.fpp");
+    let hover =
+        serde_json::json!({"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}});
+    client.open(&uri, &text);
+    // No request is open at the edit
+    let late = client.request("textDocument/hover", hover.clone());
+    assert!(late.get("error").is_some(), "{late}");
+    assert_eq!(client.workers(), workers, "the server was stopped");
+    client.change(&uri, 2, "constant probe = 1\n");
+    let answer = client.request("textDocument/hover", hover);
+    assert!(answer.get("error").is_none(), "{answer}");
+    assert!(answer.to_string().contains("probe"), "{answer}");
+    assert_ne!(
+        client.workers(),
+        workers,
+        "the analysis of the old text went on"
+    );
+    assert_eq!(client.diagnostics(&uri), Vec::new());
+    client.stop();
+}
