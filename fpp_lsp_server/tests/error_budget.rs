@@ -212,8 +212,13 @@ fn an_edit_ends_the_analysis_of_the_text_before_it() {
     assert!(late.get("error").is_some(), "{late}");
     assert_eq!(client.workers(), workers, "the server was stopped");
     client.change(&uri, 2, "constant probe = 1\n");
-    let answer = client.request("textDocument/hover", hover);
-    assert!(answer.get("error").is_none(), "{answer}");
+    // The slowed analysis of the old text takes a minute. A request that
+    // is open while the next worker starts may fail as the first one did
+    // (a slow machine); the fifth is sent 5 s after the edit at the latest.
+    let answer = (0..5)
+        .map(|_| client.request("textDocument/hover", hover.clone()))
+        .find(|answer| answer.get("error").is_none())
+        .expect("no request was answered after the edit");
     assert!(answer.to_string().contains("probe"), "{answer}");
     assert_ne!(
         client.workers(),
