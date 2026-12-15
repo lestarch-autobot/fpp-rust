@@ -63,6 +63,7 @@ pub fn parse<T>(
         syntax: None,
         expected: Vec::new(),
         claimed: None,
+        closers: None,
     };
     if has_lexer_errors {
         // The Scala parser stops at lexer errors. Parse what is left for the
@@ -102,6 +103,10 @@ pub struct Parser<'a> {
     expected: Vec<(BytePos, SyntaxKind)>,
     /// The token that [`Parser::claim_next`] claimed
     claimed: Option<usize>,
+    /// For each token that opens an enclosure, the index of the token that
+    /// closes it, or the number of tokens when none does; made at the first
+    /// element that is skipped (see `Parser::skip_element`)
+    closers: Option<Vec<u32>>,
 }
 
 /// A step in the lossless syntax tree of a file: where a node begins and
@@ -154,6 +159,7 @@ pub fn parse_syntax<T>(source_file: SourceFile, entry: impl FnOnce(&mut Parser) 
         syntax: Some(syntax_log::SyntaxLog::default()),
         expected: Vec::new(),
         claimed: None,
+        closers: None,
     };
     entry(&mut parser);
     Syntax {

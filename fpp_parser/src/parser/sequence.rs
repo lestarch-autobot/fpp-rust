@@ -388,22 +388,55 @@ impl<'a> Parser<'a> {
     /// When recovering, skip the rest of an element: past the next `sep` or
     /// end of line outside any enclosed tokens, or up to the token that
     /// closes the sequence. Returns whether the sequence goes on.
+    ///
+    /// Enclosed tokens are passed in one step: every sequence around an
+    /// element that is in error skips it, each from its own start, and
+    /// token by token that is quadratic in the depth of the nesting.
     fn skip_element(&mut self, sep: TokenKind) -> bool {
-        let mut depth = 0usize;
         loop {
             let kind = self.peek();
             match kind {
-                EOF => return false,
-                LeftCurly | LeftParen | LeftSquare => depth += 1,
-                RightCurly | RightParen | RightSquare if depth == 0 => return false,
-                RightCurly | RightParen | RightSquare => depth -= 1,
-                _ => {}
-            }
-            self.pos += 1;
-            if depth == 0 && (kind == sep || kind == Eol) {
-                return true;
+                EOF | RightCurly | RightParen | RightSquare => return false,
+                LeftCurly | LeftParen | LeftSquare => {
+                    let opener = self.pos;
+                    let closer = self.closers()[opener] as usize;
+                    if closer == self.tokens.len() {
+                        self.pos = closer;
+                        return false;
+                    }
+                    self.pos = closer + 1;
+                }
+                _ => {
+                    self.pos += 1;
+                    if kind == sep || kind == Eol {
+                        return true;
+                    }
+                }
             }
         }
+    }
+
+    /// For each token that opens an enclosure (the kinds are not matched:
+    /// any closing token closes the innermost), the index of the token that
+    /// closes it, or the number of tokens
+    fn closers(&mut self) -> &[u32] {
+        let tokens = self.tokens;
+        self.closers.get_or_insert_with(|| {
+            let mut closers = vec![tokens.len() as u32; tokens.len()];
+            let mut open = Vec::new();
+            for (i, token) in tokens.iter().enumerate() {
+                match token.kind {
+                    LeftCurly | LeftParen | LeftSquare => open.push(i),
+                    RightCurly | RightParen | RightSquare => {
+                        if let Some(opener) = open.pop() {
+                            closers[opener] = i as u32;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            closers
+        })
     }
 }
 
