@@ -114,7 +114,8 @@ fn the_budget_is_counted_work() {
         let found = diagnostics("error_budget_count", &text, 0);
         assert_eq!(messages(&found), expected, "{levels} levels: {found:?}");
         let start = std::time::Instant::now();
-        let slowed = diagnostics("error_budget_count_slow", &text, 3);
+        // 4 ms at each of the about 3,800 questions whether to stop
+        let slowed = diagnostics("error_budget_count_slow", &text, 4);
         let took = start.elapsed();
         println!("{levels} levels, slowed: {:.1} s", took.as_secs_f64());
         assert_eq!(found, slowed, "{levels} levels");
