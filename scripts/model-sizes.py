@@ -36,7 +36,6 @@ places where a number of a model decides an allocation or a loop.
 
 import argparse
 import concurrent.futures
-import filecmp
 import glob
 import os
 import resource
