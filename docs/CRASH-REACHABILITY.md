@@ -379,7 +379,7 @@ would differ from the reference in status.
 | `fpp_analysis/src/passes/check_interface_defs.rs:116` | the symbol of an interface |
 | `fpp_analysis/src/passes/check_interface_defs.rs:157` | an imported interface |
 | `fpp_analysis/src/passes/check_template_interface_args.rs:72` | a template argument that its topology failed to resolve |
-| `fpp_analysis/src/passes/check_topology_defs.rs:26` | the symbol of a topology |
+| `fpp_analysis/src/passes/check_topology_defs.rs:73` | the symbol of a topology |
 | `fpp_analysis/src/passes/check_topology_instances.rs:25` | the symbol of a topology |
 | `fpp_analysis/src/passes/check_topology_instances.rs:108` | the instance of a topology |
 | `fpp_analysis/src/passes/check_type_uses.rs:45` | a type use that did not resolve |
@@ -449,7 +449,7 @@ made. A return with no model fails that test.
 | `fpp_analysis/src/passes/check_expr_types/exprs.rs:306` | `if a.type_map.contains_key(&node.node_id) {` | Done: the dot expression is a use that `constant_use` typed | `crash_mutants_k3_007681.fpp` |
 | `fpp_analysis/src/passes/check_interface_defs.rs:36` | `if a.interface_map.contains_key(symbol) {` | Done: the interface was resolved by an earlier visit | `multi_error_m0585.fpp` |
 | `fpp_analysis/src/passes/check_template_expansions.rs:83` | `let Some(members) = &node.members else {` | Reported: an expansion that was not expanded; the call above reports it, or CheckTemplateUses reported that its name does not resolve | `expansion_e0165.fpp` |
-| `fpp_analysis/src/passes/check_topology_defs.rs:32` | `if a.topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit | `multi_error_m0074.fpp` |
+| `fpp_analysis/src/passes/check_topology_defs.rs:79` | `if a.topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit | `multi_error_m0074.fpp` |
 | `fpp_analysis/src/passes/check_topology_instances.rs:31` | `if a.partial_topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit | `multi_error_m0074.fpp` |
 | `fpp_analysis/src/passes/check_topology_instances.rs:114` | `err.emit();` | Reported: on the line above | `multi_error_m0000.fpp` |
 | `fpp_analysis/src/passes/check_type_uses.rs:278` | `}` | Done: the type name has a type, the resolved one or the unknown type assigned on the lines above after CheckUses reported the name | `expansion_e0346.fpp` |
