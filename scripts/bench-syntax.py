@@ -76,6 +76,11 @@ def native_tool(given):
     path = Path(path) if path else ROOT / "target" / "reference" / "native" / "fpp"
     if not path.is_file():
         sys.exit(f"no native fpp at {path}: run scripts/build-reference-native.sh or pass --native")
+    # Measurements of an image of another commit are not those of the pin
+    # (a build that is given is measured as what it is, and named)
+    if not given and not os.environ.get("FPP_NATIVE") and subprocess.run([str(ROOT / "scripts" / "check-reference-native.sh"), str(path.parent)],
+                      check=False).returncode != 0:
+        sys.exit(1)
     version = subprocess.run([str(path), "--version"], capture_output=True, text=True, check=False)
     commit = path.parent / "REFERENCE_COMMIT"
     commit = f"commit {commit.read_text().strip()}" if commit.is_file() else "of an unrecorded commit"

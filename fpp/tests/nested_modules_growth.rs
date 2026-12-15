@@ -8,7 +8,6 @@
 //! 20,000 modules. Modules nested four times as deep may take at most 10
 //! times as long (16 times if the time were quadratic). The reference has
 //! no result in 120 s for 14 modules.
-#![cfg(target_os = "linux")]
 
 use std::path::Path;
 use std::process::{Command, Stdio};

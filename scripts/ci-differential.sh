@@ -109,6 +109,9 @@ errors)
     # token mutants of the reference models: the reference throws on some,
     # and at no site that the inventory says is not reached
     scripts/differential-wrong-kinds.py --tools fpp-check,fpp-locate-uses --mutants 500
+    # The source line of an error is printed whole however long it is (the
+    # developer tools cut it; the compiler tools must not)
+    scripts/differential-long-lines.py
     ;;
 xml)
     # fpp-from-xml on generated documents: around the buffer bounds of
@@ -135,6 +138,7 @@ xml)
         export FPP_GRAALVM_JAVA_HOME
         scripts/build-reference-native.sh
     fi
+    scripts/check-reference-native.sh
     python3 scripts/bench-from-xml.py --gate --native target/reference/native --gate-native
     ;;
 locales)
@@ -209,6 +213,7 @@ syntax)
         export FPP_GRAALVM_JAVA_HOME
         scripts/build-reference-native.sh
     fi
+    scripts/check-reference-native.sh
     (
         FPP_REFERENCE_BIN=$PWD/target/reference/native
         export FPP_REFERENCE_BIN

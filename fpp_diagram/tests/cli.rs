@@ -250,3 +250,50 @@ fn the_annotations_of_connections_are_not_in_the_diagram() {
         assert!(!diagram_with.contains("Pre") && !diagram_with.contains("Post"));
     }
 }
+
+/// A source line longer than a terminal is wide is cut around the error
+/// (ninth review of unit F, finding 5): the diagnostic of a line of 3,000
+/// brackets is a few hundred bytes and names the column of the file.
+#[test]
+fn a_long_source_line_is_cut_in_a_diagnostic() {
+    let model = format!("constant a = {}\n", "[".repeat(3000));
+    let out = run(&["--name", "S"], &model);
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert_eq!(out.status.code(), Some(1), "{text}");
+    assert!(text.contains(":1:3013"), "{text}");
+    assert!(text.contains("| ...[[["), "{text}");
+    assert!(text.len() < 600, "{} bytes", text.len());
+}
+
+/// A chain of topology imports one link longer than the bound of the
+/// developer tools is refused before any topology is resolved: the
+/// resolution of the 6,000 links below the bound takes 10 s (the square of
+/// the length), the refusal a tenth of a second (ninth review of unit F,
+/// findings 2 and 3). The limit is 20 times the time measured, half the
+/// time of the resolution.
+#[test]
+fn an_import_chain_beyond_its_bound_is_refused_before_it_is_resolved() {
+    let links = fpp_core::stack::IMPORT_CHAIN_BOUND + 1;
+    let mut lines: Vec<String> = (0..links)
+        .map(|i| format!("topology T{i} {{ import T{} }}\n", i + 1))
+        .collect();
+    lines.push(format!("topology T{links} {{}}\n"));
+    for backward in [false, true] {
+        if backward {
+            lines.reverse();
+        }
+        let started = std::time::Instant::now();
+        let out = run(&["--name", "T0", "--no-locs"], &lines.concat());
+        let took = started.elapsed();
+        let text = output_text(&out);
+        assert_eq!(out.status.code(), Some(1), "{text}");
+        assert!(
+            text.contains("chain of topology imports longer than 6000 links: not processed"),
+            "{text}"
+        );
+        assert!(
+            took < std::time::Duration::from_secs(5),
+            "refused after {took:?}"
+        );
+    }
+}

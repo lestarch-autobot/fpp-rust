@@ -16,7 +16,8 @@
 mod state;
 
 use state::{
-    Action, Analysis, Client, Event, Flow, MAX_FAILED_STARTS, Session, State, Stop, Work, next,
+    Action, Analysis, Client, Event, Flow, Late, MAX_FAILED_STARTS, Session, State, Stop, Work,
+    next,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -54,8 +55,9 @@ fn events(state: State) -> Vec<Event> {
             Event::WorkerEnded,
             Event::WorkerProblem,
             Event::OverMemory,
-            Event::Overdue { outdated: false },
-            Event::Overdue { outdated: true },
+            Event::Overdue(Late::Edit),
+            Event::Overdue(Late::Initialize),
+            Event::Overdue(Late::Request),
             Event::Idle,
         ]);
         if state.session >= Session::Serving {

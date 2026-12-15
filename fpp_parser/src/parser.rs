@@ -23,6 +23,7 @@ pub mod coverage;
 mod grammar;
 mod no_success;
 mod sequence;
+mod syntax_log;
 
 use crate::SyntaxKind;
 use crate::cursor::{Cursor, GrammarToken};
@@ -62,6 +63,7 @@ pub fn parse<T>(
         syntax: None,
         expected: Vec::new(),
         claimed: None,
+        closers: None,
     };
     if has_lexer_errors {
         // The Scala parser stops at lexer errors. Parse what is left for the
@@ -94,13 +96,17 @@ pub struct Parser<'a> {
     recovery: Option<Recovery>,
     /// The nodes of the lossless syntax tree, if the parse records them (see
     /// [`parse_syntax`]). The compiler tools do not.
-    syntax: Option<Vec<SyntaxEvent>>,
+    syntax: Option<syntax_log::SyntaxLog>,
     /// While the lossless syntax tree is recorded: what a production that
     /// failed at its first token would have parsed, with the offset of that
     /// token. The developer tools complete a text from it.
     expected: Vec<(BytePos, SyntaxKind)>,
     /// The token that [`Parser::claim_next`] claimed
     claimed: Option<usize>,
+    /// For each token that opens an enclosure, the index of the token that
+    /// closes it, or the number of tokens when none does; made at the first
+    /// element that is skipped (see `Parser::skip_element`)
+    closers: Option<Vec<u32>>,
 }
 
 /// A step in the lossless syntax tree of a file: where a node begins and
@@ -150,14 +156,15 @@ pub fn parse_syntax<T>(source_file: SourceFile, entry: impl FnOnce(&mut Parser) 
         first_error: None,
         last_failure: None,
         recovery: has_lexer_errors.then(Recovery::default),
-        syntax: Some(Vec::new()),
+        syntax: Some(syntax_log::SyntaxLog::default()),
         expected: Vec::new(),
         claimed: None,
+        closers: None,
     };
     entry(&mut parser);
     Syntax {
         tokens: in_text,
-        events: parser.syntax.take().unwrap_or_default(),
+        events: parser.syntax.take().unwrap_or_default().into_events(),
         expected: parser.expected,
     }
 }
@@ -633,14 +640,14 @@ impl<'a> Parser<'a> {
 
     /// How many syntax events have been recorded
     fn syntax_mark(&self) -> usize {
-        self.syntax.as_ref().map_or(0, Vec::len)
+        self.syntax.as_ref().map_or(0, syntax_log::SyntaxLog::len)
     }
 
     /// Forget the syntax events after the first `mark`: the parser has gone
     /// back to where it was then
     fn syntax_reset(&mut self, mark: usize) {
         if let Some(events) = &mut self.syntax {
-            events.truncate(mark);
+            events.reset(mark);
         }
     }
 

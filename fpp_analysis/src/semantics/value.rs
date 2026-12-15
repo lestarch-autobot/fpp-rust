@@ -165,7 +165,7 @@ impl Value {
     pub fn convert(&self, ty_a: &Arc<Type>) -> Option<Value> {
         // As in the reference, a value that has the type already is not
         // rebuilt; nested aggregates then share what they contain
-        if self.is_aggregate_of_type(&Type::underlying_type(ty_a), &mut HashSet::new()) {
+        if self.has_type(&Type::underlying_type(ty_a), &mut HashSet::new()) {
             return Some(self.clone());
         }
         fpp_core::stack::grow(|| {
@@ -185,8 +185,12 @@ impl Value {
     /// type `ty`. `seen` holds the shared values found to have a type: a
     /// value that is used twice at every level is looked at once, not 2^n
     /// times.
-    fn is_aggregate_of_type(&self, ty: &Type, seen: &mut HashSet<(usize, usize, usize)>) -> bool {
-        match (self, ty) {
+    fn is_aggregate_of_type(
+        &self,
+        ty: &Arc<Type>,
+        seen: &mut HashSet<(usize, usize, usize)>,
+    ) -> bool {
+        match (self, ty.deref()) {
             (Value::AnonArray(array), Type::AnonArray(array_type)) => {
                 array.scalar.is_none()
                     && array.repeated_element().is_none()
@@ -208,8 +212,8 @@ impl Value {
 
     /// Whether this value has exactly the type `ty`, for the values where
     /// that is told without building the type
-    fn has_type(&self, ty: &Type, seen: &mut HashSet<(usize, usize, usize)>) -> bool {
-        match (self, ty) {
+    fn has_type(&self, ty: &Arc<Type>, seen: &mut HashSet<(usize, usize, usize)>) -> bool {
+        match (self, ty.deref()) {
             (Value::PrimitiveInteger(v), Type::PrimitiveInt(kind)) => v.kind == *kind,
             (Value::Integer(_), Type::Integer) => true,
             (Value::Float(v), Type::Float(kind)) => v.kind == *kind,
@@ -217,13 +221,14 @@ impl Value {
             _ => {
                 let key = self
                     .storage_key()
-                    .map(|(storage, def)| (storage, def, std::ptr::from_ref(ty) as usize));
-                if key.is_some_and(|key| seen.contains(&key)) {
+                    .map(|(storage, def)| (storage, def, Arc::as_ptr(ty) as usize));
+                if key.is_some_and(|key| seen.contains(&key) || shared::typed::known(key)) {
                     return true;
                 }
                 let has_type = fpp_core::stack::grow(|| self.is_aggregate_of_type(ty, seen));
                 if let (true, Some(key)) = (has_type, key) {
                     seen.insert(key);
+                    shared::typed::learn(key, self, ty);
                 }
                 has_type
             }
@@ -786,5 +791,6 @@ type IntShiftOp = fn(&BigInt, &BigInt) -> Result<BigInt, MathError>;
 
 pub(crate) mod shared;
 pub(crate) use shared::SharedConversions;
+pub use shared::TypedValues;
 #[cfg(test)]
 mod tests;

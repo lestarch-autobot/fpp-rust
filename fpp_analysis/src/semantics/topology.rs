@@ -20,6 +20,9 @@ pub struct Topology {
     /// The Scala hash of the symbol. It is computed once: it hashes the
     /// definition, and every topology that imports this one needs it.
     pub(crate) symbol_hash: i32,
+    /// The length of the longest chain of imports that starts at this
+    /// topology: 0 for one that imports no topology
+    pub(crate) import_chain: usize,
     /// Fully qualified name of the topology
     pub qualified_name: String,
     /// The directly imported topologies
@@ -90,6 +93,7 @@ impl Topology {
         Topology {
             symbol_hash: symbol.scala_hash(),
             symbol,
+            import_chain: 0,
             qualified_name,
             direct_topologies: IndexMap::default(),
             direct_component_instances: IndexMap::default(),

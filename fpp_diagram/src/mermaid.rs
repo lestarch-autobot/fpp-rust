@@ -55,6 +55,16 @@ pub fn state_machine_to_mermaid(
             .push(node);
     }
 
+    // The initial transition of each composite state, by the state
+    let mut initial_of: HashMap<&str, Vec<&crate::ir::SmEdge>> = HashMap::default();
+    for edge in diagram
+        .edges
+        .iter()
+        .filter(|edge| is_initial_transition(edge))
+    {
+        initial_of.entry(edge.from.as_str()).or_default().push(edge);
+    }
+
     let mut out = String::new();
 
     // Embed the layout options as Mermaid YAML frontmatter so the source is
@@ -106,7 +116,7 @@ pub fn state_machine_to_mermaid(
     // Node declarations (recursive, so composite states nest their children).
     if let Some(roots) = children_of.get(&None) {
         for node in roots {
-            emit_node(&mut out, node, &children_of, diagram, 1, mode);
+            emit_node(&mut out, node, &children_of, &initial_of, 1, mode);
         }
     }
 
@@ -176,16 +186,21 @@ fn edge_label(edge: &crate::ir::SmEdge) -> Option<String> {
     }
 }
 
+/// The deepest nesting of states that is indented further. Mermaid does not
+/// read the indentation; without the limit the text of states nested `n`
+/// deep has `2 * n * n` bytes of it.
+pub const MAX_INDENT: usize = 64;
+
 /// Emit a single node declaration (and, for composite states, its block).
 fn emit_node(
     out: &mut String,
     node: &SmNode,
     children_of: &HashMap<Option<&str>, Vec<&SmNode>>,
-    diagram: &StateMachineDiagram,
+    initial_of: &HashMap<&str, Vec<&crate::ir::SmEdge>>,
     indent: usize,
     mode: TransitionActionMode,
 ) {
-    let pad = "    ".repeat(indent);
+    let pad = "    ".repeat(indent.min(MAX_INDENT));
     let id = sanitize(&node.id);
 
     match node.kind {
@@ -255,15 +270,16 @@ fn emit_node(
             if let Some(kids) = kids.filter(|k| !k.is_empty()) {
                 let _ = writeln!(out, "{pad}state {id} {{");
                 for child in kids {
-                    emit_node(out, child, children_of, diagram, indent + 1, mode);
+                    // The nesting is that of the states, which the parser bounds
+                    fpp_core::stack::more_stack(|| {
+                        emit_node(out, child, children_of, initial_of, indent + 1, mode)
+                    });
                 }
                 // This composite state's own initial transition (an empty-label
                 // edge from this state to one of its children) becomes `[*] -->`
                 // inside the block.
-                for edge in &diagram.edges {
-                    if edge.from == node.id && is_initial_transition(edge) {
-                        emit_initial_transition(out, &format!("{pad}    "), edge);
-                    }
+                for edge in initial_of.get(node.id.as_str()).into_iter().flatten() {
+                    emit_initial_transition(out, &format!("{pad}    "), edge);
                 }
                 let _ = writeln!(out, "{pad}}}");
             }

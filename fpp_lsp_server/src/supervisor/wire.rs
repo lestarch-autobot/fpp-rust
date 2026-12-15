@@ -29,6 +29,8 @@ pub(crate) enum FromWorker {
         diagnostics: Option<(String, bool)>,
         frame: Box<[u8]>,
     },
+    /// It starts a task, or has ended one (`crate::lsp_ext::Working`)
+    Working(bool),
     /// Something that is no message, or one that is too long: why
     Problem(String),
 }
@@ -77,6 +79,9 @@ impl FromWorker {
                     }
                 };
                 FromWorker::Response { id, frame }
+            }
+            (None, Some(method)) if method == crate::lsp_ext::Working::METHOD => {
+                FromWorker::Working(envelope.params.is_some_and(|params| params.get() == "true"))
             }
             (None, Some(method)) => {
                 let published = (method == PublishDiagnostics::METHOD)

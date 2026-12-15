@@ -15,6 +15,53 @@ use std::sync::Arc;
 pub struct CheckTopologyDefs;
 
 impl CheckTopologyDefs {
+    /// The length of the longest chain of imports among the topologies of
+    /// the model, in time linear in the imports: each topology is asked for
+    /// the topologies it imports once, and no recursion follows a chain.
+    fn longest_import_chain(a: &Analysis) -> usize {
+        // The length of the longest chain from a topology; `None` while the
+        // topologies it imports are being measured
+        let mut chains: rustc_hash::FxHashMap<Symbol, Option<usize>> = Default::default();
+        let mut longest = 0;
+        for start in a.partial_topology_map.keys() {
+            if chains.contains_key(start) {
+                continue;
+            }
+            // A topology and the topologies it imports that are still to
+            // measure; when none is left, its own length is known
+            let imports = |symbol: &Symbol| match a.partial_topology_map.get(symbol) {
+                Some(top) => top.get_imported_topology_symbols(a),
+                None => Vec::new(),
+            };
+            let mut work = vec![(start.clone(), imports(start))];
+            chains.insert(start.clone(), None);
+            while let Some((symbol, rest)) = work.last_mut() {
+                match rest.pop() {
+                    Some(imported) if !chains.contains_key(&imported) => {
+                        chains.insert(imported.clone(), None);
+                        let rest = imports(&imported);
+                        work.push((imported, rest));
+                    }
+                    // Measured, or being measured (a cycle, which an earlier
+                    // pass reported): its length is read below
+                    Some(_) => (),
+                    None => {
+                        let chain = imports(symbol)
+                            .iter()
+                            .filter_map(|imported| chains.get(imported).copied().flatten())
+                            .map(|chain| chain + 1)
+                            .max()
+                            .unwrap_or(0);
+                        longest = longest.max(chain);
+                        chains.insert(symbol.clone(), Some(chain));
+                        work.pop();
+                    }
+                }
+            }
+        }
+        longest
+    }
+
     /// Visit a topology definition: resolve the topologies it imports, then its
     /// members, then the topology itself, and enter it into the topology map.
     ///
@@ -33,20 +80,28 @@ impl CheckTopologyDefs {
         // Topology is not in the map: visit it
 
         // Resolve connections on topologies imported into this topology
-        {
+        let import_chain = {
             // Resolve topologies imported by top, updating a.
             let top = a
                 .partial_topology_map
                 .get(&symbol)
                 .expect("CheckTopologyInstances entered every topology");
             let tops = top.get_imported_topology_symbols(a);
+            let mut import_chain = 0;
             for ts in tops {
-                let Symbol::Topology(def) = ts else {
+                let Symbol::Topology(def) = &ts else {
                     unreachable!("an imported topology has a topology symbol");
                 };
-                self.def_topology(a, &def)?;
+                self.def_topology(a, def)?;
+                if let Some(imported) = a.topology_map.get(&ts) {
+                    import_chain = import_chain.max(imported.import_chain + 1);
+                }
             }
-        }
+            import_chain
+        };
+        // The developer tools refuse a chain of imports whose resolution
+        // takes the square of its length; the compiler tools resolve it
+        fpp_core::stack::import_chain(import_chain);
 
         // Visit topology members and compute unresolved top
         let prev = a.topology.replace(a.partial_topology_map[&symbol].clone());
@@ -61,6 +116,7 @@ impl CheckTopologyDefs {
 
         // Use the updated analysis to resolve top
         let mut top = top;
+        top.import_chain = import_chain;
         if let Err(err) = resolve_topology::resolve(a, &mut top) {
             err.emit();
         }
@@ -74,6 +130,23 @@ impl CheckTopologyDefs {
 impl<'ast> Visitor<'ast> for CheckTopologyDefs {
     type Break = ();
     type State = Analysis;
+
+    /// The developer tools refuse a model with a chain of imports longer
+    /// than their bound before any topology is resolved: the resolution
+    /// takes the square of the length. The compiler tools resolve it.
+    fn visit_trans_units(
+        &self,
+        a: &mut Self::State,
+        i: impl Iterator<Item = &'ast fpp_ast::TransUnit>,
+    ) -> ControlFlow<Self::Break> {
+        if fpp_core::stack::bounded() {
+            fpp_core::stack::import_chain(Self::longest_import_chain(a));
+        }
+        for tu in i {
+            self.visit_trans_unit(a, tu)?;
+        }
+        ControlFlow::Continue(())
+    }
 
     /// The members generated by a template expansion are members of the
     /// enclosing module, so analyze them here.

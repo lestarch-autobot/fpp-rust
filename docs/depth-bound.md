@@ -18,6 +18,7 @@ pub const DEPTH_BOUND: usize = 100_000;   // fpp_core::stack
   but the tree it makes is as deep as the chain is long: the parser counts
   each link of a chain as a level, so that no tree is built that is deeper
   than the bound.
+  The table below says what a nesting of n costs for each construct.
 - **Who refuses.** `fpp.parse` and `fpp.analyze` of the Python bindings, with
   and without `timeout=` (`RecursionError`); the language server (the file
   is in the analysis as an empty file with one error diagnostic at its
@@ -28,6 +29,147 @@ pub const DEPTH_BOUND: usize = 100_000;   // fpp_core::stack
 - **Who does not.** The compiler tools (`fpp-check`, `fpp-to-cpp`, ...) have
   no bound: they accept what memory allows, where the reference accepts what
   the stack of its JVM allows.
+
+### What a nesting of n counts
+
+The bound is on levels of recursion, not on the nesting of the text, and
+the two differ by construct and by tool: a construct nested n deep takes
+`k n + c` levels. The table is measured by `fpp/tests/depth_table.rs`
+(models of `scripts/depth_shapes.py`), which fails when it is not what the
+code does. "Parser" is `fpp.parse`; "parser and analysis" is `fpp.analyze`,
+the language server, `fpp-diagram` and `fpp-query`; `fpp-format` has its
+own parser (the one of the language server, which keeps comments) and
+walks the tree it makes. "No bound" is a construct that no recursion
+follows: it is accepted at any length (up to the file limit).
+
+<!-- depth-table: written by fpp/tests/depth_table.rs -->
+| Construct | Parser: levels | accepts n up to | Parser and analysis: levels | accepts n up to | `fpp-format`: levels | accepts n up to |
+| --- | --- | --- | --- | --- | --- | --- |
+| `struct_value` | n + 2 | 99998 | n + 2 | 99998 | 4 n + 3 | 24999 |
+| `array_value` | n + 2 | 99998 | n + 2 | 99998 | 3 n + 3 | 33332 |
+| `mixed_value` | 2 n + 2 | 49999 | 2 n + 2 | 49999 | 7 n + 3 | 14285 |
+| `parens` | n + 2 | 99998 | n + 2 | 99998 | 2 n + 3 | 49998 |
+| `unary` | 2 | no bound | 2 | no bound | 2 | no bound |
+| `binop_left` | n + 2 | 99998 | n + 2 | 99998 | n + 3 | 99997 |
+| `binop_right` | n + 2 | 99998 | 2 n + 1 | 49999 | 3 n + 3 | 33332 |
+| `dot_chain` | n + 2 | 99998 | n + 2 | 99998 | n + 4 | 99996 |
+| `subscript_chain` | n + 2 | 99998 | n + 2 | 99998 | n + 6 | 99994 |
+| `subscript_nest` | n + 2 | 99998 | n + 2 | 99998 | 4 n + 3 | 24999 |
+| `modules` | n + 2 | 99998 | n + 2 | 99998 | 2 n + 3 | 49998 |
+| `modules_distinct` | n + 2 | 99998 | n + 2 | 99998 | 2 n + 3 | 49998 |
+| `states` | n + 1 | 99999 | n + 4 | 99996 | 2 n + 5 | 49997 |
+| `states_distinct` | n + 1 | 99999 | n + 4 | 99996 | 2 n + 5 | 49997 |
+| `choice_chain` | 1 | no bound | 4 | no bound | 6 | no bound |
+| `struct_type_chain` | 1 | no bound | n + 2 | 99998 | 5 | no bound |
+| `array_type_chain` | 2 | no bound | 3 | no bound | 4 | no bound |
+| `alias_chain` | 1 | no bound | 1 | no bound | 3 | no bound |
+| `struct_type_default` | n + 3 | 99997 | 2 n + 7 | 49996 | 4 n + 7 | 24998 |
+| `const_chain` | 3 | no bound | n + 2 | 99998 | 4 | no bound |
+| `const_struct_chain` | 3 | no bound | n + 1 | 99999 | 7 | no bound |
+| `const_array_chain` | 3 | no bound | n + 1 | 99999 | 6 | no bound |
+| `topology_import_chain` | 1 | no bound | n + 2 | 99998 | 4 | no bound |
+| `interface_import_chain` | 1 | no bound | 1 | no bound | 1 | no bound |
+| `annotations` | 2 | no bound | 2 | no bound | 3 | no bound |
+| `enum_const_chain` | 3 | no bound | n + 2 | 99998 | 8 | no bound |
+| `array_size_chain` | 2 | no bound | 3 | no bound | 4 | no bound |
+| `sm_state_transitions_up` | n + 2 | 99998 | n + 5 | 99995 | 2 n + 7 | 49996 |
+| `component_in_modules` | n + 1 | 99999 | n + 4 | 99996 | 2 n + 7 | 49996 |
+| `topology_in_modules` | n + 1 | 99999 | n + 4 | 99996 | 2 n + 4 | 49998 |
+| `string_concat_like` | 3 | no bound | 49 | no bound | 6 | no bound |
+| `open_parens` | n + 2 | 99998 | n + 2 | 99998 | n + 2 | 99998 |
+| `open_states` | n + 1 | 99999 | n + 1 | 99999 | n + 1 | 99999 |
+| `open_structs` | n + 2 | 99998 | n + 2 | 99998 | n + 2 | 99998 |
+| `open_arrays_type` | n + 1 | 99999 | n + 1 | 99999 | n + 1 | 99999 |
+| `tlm_packet_group_expr` | n + 2 | 99998 | n + 5 | 99995 | 2 n + 8 | 49996 |
+| `unicode_deep` | n + 2 | 99998 | n + 2 | 99998 | 4 n + 3 | 24999 |
+| `crlf_deep` | n + 2 | 99998 | n + 2 | 99998 | n + 2 | 99998 |
+<!-- depth-table: end -->
+
+**Memory at the bound.** Every entry (`fpp-query` and `fpp.analyze`
+included) stays below 2,048 MiB of peak resident memory on every construct
+at the bound and one over: `scripts/depth-bound.py --peak 2048`, in CI with
+`--strict-time` (no run may still be going at 60 s). The greatest measured
+(Linux x86_64) is 1,695 MiB for `fpp.analyze`, 1,674 MiB for `fpp-diagram`,
+1,239 MiB for `fpp-query` and 865 MiB for `fpp-format`.
+
+## The bound on a chain of topology imports
+
+A chain of topology imports (`topology T0 { import T1 }`, `topology T1 {
+import T2 }`, ...) is not nested, and the nesting bound says nothing about
+it. It has a bound of its own, next to `DEPTH_BOUND` in
+`fpp_core/src/stack.rs`:
+
+```rust
+pub const IMPORT_CHAIN_BOUND: usize = 6_000;
+```
+
+The developer tools that run the analysis (the language server,
+`fpp.analyze`, `fpp-diagram`) refuse a model in which a topology starts a chain of more than
+6,000 import links, with "the input has a chain of topology imports longer
+than 6000 links: not processed" (Python: `RecursionError`; the server: a
+diagnostic). The length is the one of the longest path of imports from the
+topology, whatever the order of the definitions in the files. `fpp-format`
+and `fpp.parse` resolve no import and accept any length. **The compiler
+tools are unchanged:** they resolve a chain of any length.
+
+**Why.** The reference keeps for each topology the set of all topologies it
+imports through others and folds over it in the order of a Scala hash set,
+so the work and the memory are quadratic in the length of the chain, in the
+reference and here. Measured on Linux x86_64 (`fpp-check`, which has no
+bound, on a chain of n links; the developer tools take the same within
+3%):
+
+| Links | Rust: time | Rust: peak | Native image, importer defined first | Native image, imported defined first |
+| --- | --- | --- | --- | --- |
+| 2,000 | 0.9 s | 82 MiB | - | - |
+| 2,800 | 1.8 s | 138 MiB | - | - |
+| 2,880 | - | - | 20.0 s | - |
+| 2,900 | - | - | stack overflow | 12.6 s |
+| 4,000 | 4.0 s | 250 MiB | stack overflow | - |
+| 6,000 | 10.3 s | 510 MiB | stack overflow | 120.7 s, 1,177 MiB (6,001 links) |
+| 8,000 | 19.1 s | 862 MiB | stack overflow | 312.5 s, 1,970 MiB |
+| 12,000 | 49.2 s | 1,838 MiB | stack overflow | - |
+
+The native image is the one built at the pin (`3dc48312`). What it accepts
+depends on the order of the definitions: with `topology T0 { import T1 }`
+first in the file it recurses along the chain and its stack ends between
+2,880 and 2,900 links; with the imported topology defined before the one
+that imports it there is no recursion, and it accepts 8,000 links in
+quadratic time and memory (longer chains were not tried).
+
+**The bound is not above what the native image accepts.** 6,000 is twice
+what it accepts in the first order and below what it accepts in the
+second, so the developer tools refuse chains that `fpp-check` and the
+reference resolve. The condition that a bound is above what the native
+image accepts is withdrawn for this bound only (ruling of the ninth
+review); `DEPTH_BOUND` keeps it. No bound that finishes inside the deadline of 60 s of
+CI is above the second order. 6,000 links take a sixth of that deadline
+on this machine, which leaves the factor for the slowest runner.
+
+An earlier version of this table had "2,800 links: 17.4 s; stack overflow
+from 2,900" for the native image without naming the order. Those figures
+came from an image built at the pin before (`55fe3cc6`) that had stayed in
+`target/` when the pin moved, and from the first order only. The scripts
+that build or take the native image now refuse one that is not of the pin
+(`scripts/check-reference-native.sh`).
+
+A longer chain is refused before any topology is resolved: the pass that
+resolves the topologies first takes the longest path of the import graph,
+in time linear in the imports and without recursion
+(`CheckTopologyDefs::longest_import_chain`), and only where the bound
+applies. 6,001 links are refused in 0.1 s (`fpp-diagram`, either order of
+the definitions; `fpp_diagram/tests/cli.rs` fails above 5 s, and the
+resolution of the 6,000 links below takes 10 s). The check in the
+resolution of each topology stays behind it.
+
+`fpp-query` runs no analysis under any rule set: it selects nodes of the
+syntax tree, resolves no import, and so accepts a chain of any length
+(`fpp_query/tests/import_chain.rs`: 6,001 links, the preset of the
+autocoder and a group that selects topologies by their members).
+
+`scripts/depth-bound.py` runs the chain at 5,999, 6,000 and 6,001 links
+through every entry with `--strict-time` and `--peak 2048` in CI: accepted,
+accepted, refused.
 
 ## Why 100,000
 
@@ -86,8 +228,8 @@ resident memory of our developer tools just below the bound
   above those would be about 4,000,000 levels, and at 2 to 8 KB per level
   that is 10 to 30 GB at the bound. A file that deep is still compiled by
   the compiler tools; the developer tools refuse it.
-- The peak at the bound is 39 to 1,706 MiB, and up to 4,984 MiB for a chain of
-  100,000 topology imports (the cost of the topologies, not of the depth).
+- The peak at the bound is 39 to 1,706 MiB. (A chain of 100,000 topology
+  imports took up to 4,984 MiB; it has its own bound now, above.)
 - "Not finished" is time, not depth: the constructs named there cost time
   that grows faster than their depth in the analysis (STATUS.md, "Deep
   nesting"). The call with `timeout=` raises `TimeoutError`; the server ends

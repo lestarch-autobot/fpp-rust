@@ -196,7 +196,20 @@ which they are carried out.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | * | * | * | * | * | * | - | StopWorker(Memory) |
 
-### Overdue { outdated: false }
+### Overdue(Edit)
+
+| Session | Work | Analysis | Client | Flow | Failed starts | New state | Actions |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Draining { clean: false } | * | * | * | * | * | - | StopWorker(Edit) |
+| Draining { clean: true } | * | * | * | * | * | - | StopWorker(Shutdown) |
+| Fresh | * | * | * | * | * | - | StopWorker(Edit) |
+| Initializing | * | * | * | * | * | - | StopWorker(Edit) |
+| Leaving { clean: false } | * | * | * | * | * | - | StopWorker(Edit) |
+| Leaving { clean: true } | * | * | * | * | * | - | StopWorker(Shutdown) |
+| Serving | * | * | * | * | * | - | StopWorker(Edit) |
+| ShuttingDown | * | * | * | * | * | - | StopWorker(Shutdown) |
+
+### Overdue(Initialize)
 
 | Session | Work | Analysis | Client | Flow | Failed starts | New state | Actions |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -209,18 +222,11 @@ which they are carried out.
 | Serving | * | * | * | * | * | - | StopWorker(Time) |
 | ShuttingDown | * | * | * | * | * | - | StopWorker(Shutdown) |
 
-### Overdue { outdated: true }
+### Overdue(Request)
 
 | Session | Work | Analysis | Client | Flow | Failed starts | New state | Actions |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Draining { clean: false } | * | * | * | * | * | - | StopWorker(Edit) |
-| Draining { clean: true } | * | * | * | * | * | - | StopWorker(Shutdown) |
-| Fresh | * | * | * | * | * | - | StopWorker(Edit) |
-| Initializing | * | * | * | * | * | - | StopWorker(Edit) |
-| Leaving { clean: false } | * | * | * | * | * | - | StopWorker(Edit) |
-| Leaving { clean: true } | * | * | * | * | * | - | StopWorker(Shutdown) |
-| Serving | * | * | * | * | * | - | StopWorker(Edit) |
-| ShuttingDown | * | * | * | * | * | - | StopWorker(Shutdown) |
+| * | * | * | * | * | * | - | FailLate |
 
 ### Request
 
@@ -544,49 +550,32 @@ which they are carried out.
 
 | Session | Work | Analysis | Client | Flow | Failed starts | New state | Actions |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| * | * | * | * | * | 0 | work Absent, analysis Off, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| * | * | Off | * | * | 2 | work Absent, failed starts 3 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| * | * | Off | * | * | 3 | work Absent | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| * | * | On | * | * | 2 | work Absent, analysis Off, failed starts 3 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| * | * | On | * | * | 3 | work Absent, analysis Off | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: false } | * | Off | * | * | * | work Absent | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: false } | * | Off | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: false } | * | Off | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: false } | * | On | * | * | * | work Absent, analysis Off | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: false } | * | On | * | * | 0 | work Absent, analysis Off, failed starts 1 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: false } | * | On | * | * | 1 | work Absent, analysis Off, failed starts 2 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: true } | * | Off | * | * | * | work Absent | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: true } | * | Off | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: true } | * | Off | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: true } | * | On | * | * | * | work Absent, analysis Off | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: true } | * | On | * | * | 0 | work Absent, analysis Off, failed starts 1 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Draining { clean: true } | * | On | * | * | 1 | work Absent, analysis Off, failed starts 2 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| Fresh | * | Off | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Fresh | * | On | * | * | 1 | work Absent, analysis Off, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Initializing | * | Off | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Initializing | * | On | * | * | 1 | work Absent, analysis Off, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Leaving { clean: false } | * | Off | * | * | * | work Absent | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Leaving { clean: false } | * | Off | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Leaving { clean: false } | * | Off | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Leaving { clean: false } | * | On | * | * | * | work Absent, analysis Off | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Leaving { clean: false } | * | On | * | * | 0 | work Absent, analysis Off, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Leaving { clean: false } | * | On | * | * | 1 | work Absent, analysis Off, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Serving | * | Off | * | * | * | work Absent | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Serving | * | Off | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Serving | * | Off | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Serving | * | On | * | * | * | work Absent, analysis Off | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Serving | * | On | * | * | 0 | work Absent, analysis Off, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| Serving | * | On | * | * | 1 | work Absent, analysis Off, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
+| * | * | * | * | * | 2 | work Absent, failed starts 3 | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
+| * | * | * | * | * | 3 | work Absent | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
+| Draining { clean: false } | * | * | * | * | * | work Absent | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
+| Draining { clean: false } | * | * | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
+| Draining { clean: false } | * | * | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
+| Draining { clean: true } | * | * | * | * | * | work Absent | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
+| Draining { clean: true } | * | * | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
+| Draining { clean: true } | * | * | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
+| Fresh | * | * | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Fresh | * | * | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Initializing | * | * | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Initializing | * | * | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Leaving { clean: false } | * | * | * | * | * | work Absent | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Leaving { clean: false } | * | * | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Leaving { clean: false } | * | * | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Serving | * | * | * | * | * | work Absent | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Serving | * | * | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| Serving | * | * | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
 
 ### Stopped { why: Time, owed_initialize: true }
 
 | Session | Work | Analysis | Client | Flow | Failed starts | New state | Actions |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| * | * | * | * | * | 0 | work Absent, analysis Off, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| * | * | Off | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| * | * | Off | * | * | 2 | session Fresh, work Absent, failed starts 3 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
-| * | * | On | * | * | 1 | work Absent, analysis Off, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, Warn, StartWorker, AskAgain |
-| * | * | On | * | * | 2 | session Fresh, work Absent, analysis Off, failed starts 3 | AnswerOpen { restart: false }, ClearDiagnostics, Warn, SayWaiting, AskAgain |
+| * | * | * | * | * | 0 | work Absent, failed starts 1 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| * | * | * | * | * | 1 | work Absent, failed starts 2 | AnswerOpen { restart: true }, ClearDiagnostics, StartWorker, AskAgain |
+| * | * | * | * | * | 2 | session Fresh, work Absent, failed starts 3 | AnswerOpen { restart: false }, ClearDiagnostics, SayWaiting, AskAgain |
 
 ### Turn
 

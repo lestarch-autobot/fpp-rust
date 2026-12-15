@@ -55,7 +55,7 @@ impl SpanData {
         let content = file.as_ref().map_or("", |file| file.content.as_str());
         let index = file.as_ref().map(|file| Index::of(file));
         let start = (self.start as usize).min(content.len());
-        let (line, column, _, _) = position(content, index.as_ref(), start, false);
+        let (line, column, _) = line_column(content, index.as_ref(), start, false);
         format!("{}:{line}.{column}", self.uri())
     }
 
@@ -99,6 +99,39 @@ struct Index<'a> {
     lines: &'a LineIndex,
     /// The byte offsets of the form feeds, in order
     form_feeds: &'a [u32],
+    /// See [`wide_samples`]
+    wide: &'a [u32],
+}
+
+/// The distance in bytes between two samples of [`wide_samples`]
+const SAMPLE: usize = 1024;
+
+/// The UTF-16 code units of the characters of `content` that start in the
+/// bytes `range`
+fn utf16_units(content: &str, range: std::ops::Range<usize>) -> usize {
+    content.as_bytes()[range]
+        .iter()
+        // A unit for each character and one more for each of four bytes
+        .map(|byte| usize::from(byte & 0xc0 != 0x80) + usize::from(*byte >= 0xf0))
+        .sum()
+}
+
+/// The number of UTF-16 code units of the characters of `content` that
+/// start before each multiple of [`SAMPLE`] bytes; empty for ASCII, where a
+/// byte is a unit. With it, a column costs a scan of at most two samples
+/// rather than of the line: a line may be the whole file.
+pub(crate) fn wide_samples(content: &str) -> Vec<u32> {
+    if content.is_ascii() {
+        return Vec::new();
+    }
+    let mut units = 0;
+    (0..=content.len() / SAMPLE)
+        .map(|sample| {
+            let end = sample * SAMPLE;
+            units += utf16_units(content, end.saturating_sub(SAMPLE)..end);
+            units as u32
+        })
+        .collect()
 }
 
 impl<'a> Index<'a> {
@@ -106,7 +139,29 @@ impl<'a> Index<'a> {
         Index {
             lines: &file.lines,
             form_feeds: &file.form_feeds,
+            wide: &file.wide,
         }
+    }
+
+    /// The UTF-16 code units of the characters of `content` that start
+    /// before the byte offset `end`
+    fn units_before(&self, content: &str, end: usize) -> usize {
+        match self.wide.get(end / SAMPLE) {
+            None => end,
+            Some(units) => *units as usize + utf16_units(content, end / SAMPLE * SAMPLE..end),
+        }
+    }
+
+    /// The byte offset after the last line end before the byte offset
+    /// `start`, or 0
+    fn line_start(&self, start: usize) -> usize {
+        let line = self.lines.line_col(TextSize::new(start as u32)).line;
+        let newline = self.lines.offset(LineCol { line, col: 0 });
+        let form_feed = self.form_feeds.partition_point(|i| (*i as usize) < start);
+        let form_feed = form_feed
+            .checked_sub(1)
+            .map(|i| self.form_feeds[i] as usize + 1);
+        newline.map_or(0, usize::from).max(form_feed.unwrap_or(0))
     }
 
     /// The number of line ends before the byte offset `start`
@@ -158,19 +213,7 @@ fn position<'c>(
     start: usize,
     is_low_surrogate: bool,
 ) -> (usize, usize, &'c str, String) {
-    let is_eol = content[start..].starts_with('\n');
-    let start = if is_eol { start + 1 } else { start };
-    let before = &content[..start];
-    let line_start = before.rfind(LINE_ENDS).map_or(0, |i| i + 1);
-    let line = match index {
-        Some(index) => index.line_ends_before(start),
-        None => before.matches(LINE_ENDS).count(),
-    } + 1;
-    let column = if is_eol {
-        0
-    } else {
-        before[line_start..].encode_utf16().count() + 1 + usize::from(is_low_surrogate)
-    };
+    let (line, column, _) = line_column(content, index, start, is_low_surrogate);
     let text = match index {
         Some(index) => index.text(content, line - 1),
         None => content
@@ -185,6 +228,39 @@ fn position<'c>(
         .map(|unit| if unit == u16::from(b'\t') { '\t' } else { ' ' })
         .collect();
     (line, column, text, padding)
+}
+
+/// The line and column of [`position`], and the byte offset the line starts
+/// at for the line counter
+fn line_column(
+    content: &str,
+    index: Option<&Index>,
+    start: usize,
+    is_low_surrogate: bool,
+) -> (usize, usize, usize) {
+    let is_eol = content[start..].starts_with('\n');
+    let start = if is_eol { start + 1 } else { start };
+    let before = &content[..start];
+    let line_start = match index {
+        Some(index) => index.line_start(start),
+        None => before.rfind(LINE_ENDS).map_or(0, |i| i + 1),
+    };
+    let line = match index {
+        Some(index) => index.line_ends_before(start),
+        None => before.matches(LINE_ENDS).count(),
+    } + 1;
+    let column = if is_eol {
+        0
+    } else {
+        let units = match index {
+            Some(index) => {
+                index.units_before(content, start) - index.units_before(content, line_start)
+            }
+            None => utf16_units(content, line_start..start),
+        };
+        units + 1 + usize::from(is_low_surrogate)
+    };
+    (line, column, line_start)
 }
 
 #[cfg(test)]
@@ -259,15 +335,19 @@ mod tests {
             "\n\n",
             "\u{c}\u{c}a\nb\n",
             "a\nb\n",
+            &"\u{e9}\u{1f600}a\u{4e16}\u{c}".repeat(700),
+            &format!("{}\n\u{1f600}", "a".repeat(1023)),
         ] {
             let lines = super::LineIndex::new(content);
             let form_feeds: Vec<u32> = content
                 .match_indices('\u{c}')
                 .map(|(i, _)| i as u32)
                 .collect();
+            let wide = super::wide_samples(content);
             let index = super::Index {
                 lines: &lines,
                 form_feeds: &form_feeds,
+                wide: &wide,
             };
             for start in (0..=content.len()).filter(|i| content.is_char_boundary(*i)) {
                 assert_eq!(

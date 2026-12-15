@@ -47,3 +47,64 @@ impl SharedConversions {
             .clone()
     }
 }
+
+pub use typed::TypedValues;
+
+/// The aggregate values found to have a type already, while a
+/// [`TypedValues`] lives.
+///
+/// An array expression converts each element to the element type, which
+/// first asks whether the element has that type, down to its leaves: an
+/// expression nested n deep asks n^2 / 2 times without this. The table
+/// holds each value and type it names, so no address in it is used for
+/// another object; it is emptied when the last `TypedValues` is dropped.
+pub(super) mod typed {
+    use super::{Arc, HashMap, Type, Value};
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    struct Table {
+        holders: usize,
+        known: HashMap<(usize, usize, usize), (Value, Arc<Type>)>,
+    }
+
+    thread_local! {
+        static TABLE: RefCell<Table> = RefCell::default();
+    }
+
+    /// While it lives, a value found to have a type is not looked at again
+    pub struct TypedValues(());
+
+    impl TypedValues {
+        pub fn begin() -> TypedValues {
+            TABLE.with_borrow_mut(|table| table.holders += 1);
+            TypedValues(())
+        }
+    }
+
+    impl Drop for TypedValues {
+        fn drop(&mut self) {
+            let known = TABLE.with_borrow_mut(|table| {
+                table.holders -= 1;
+                match table.holders {
+                    0 => std::mem::take(&mut table.known),
+                    _ => HashMap::new(),
+                }
+            });
+            // The values are as deep as the model nests them
+            fpp_core::stack::grow(|| drop(known));
+        }
+    }
+
+    pub(in super::super) fn known(key: (usize, usize, usize)) -> bool {
+        TABLE.with_borrow(|table| table.known.contains_key(&key))
+    }
+
+    pub(in super::super) fn learn(key: (usize, usize, usize), value: &Value, ty: &Arc<Type>) {
+        TABLE.with_borrow_mut(|table| {
+            if table.holders > 0 {
+                table.known.insert(key, (value.clone(), ty.clone()));
+            }
+        });
+    }
+}

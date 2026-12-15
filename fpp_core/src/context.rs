@@ -7,7 +7,7 @@ use crate::{BytePos, Diagnostic, DiagnosticMessageKind, Level, Node, Position};
 use line_index::{LineCol, LineIndex};
 use rustc_hash::FxHashSet;
 use std::ops::{Deref, Range};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 
 #[derive(Clone, Debug)]
 pub struct SpanData {
@@ -79,11 +79,9 @@ pub struct SourceFileData {
     /// The byte offsets of the form feeds of the content, in order: the
     /// reference lexer counts them as line ends
     pub form_feeds: Vec<u32>,
+    /// See [`crate::reference_location::wide_samples`]
+    pub wide: Vec<u32>,
     pub parent: Option<SourceFile>,
-    /// The excerpt of the last snippet and the bytes it covers. Diagnostics on
-    /// the same lines share one copy: a file of one long line with an error
-    /// per token otherwise holds its text once per error.
-    excerpt: Mutex<Option<(Range<usize>, Arc<str>)>>,
 }
 
 impl SourceFileData {
@@ -102,11 +100,11 @@ impl SourceFileData {
         SourceFileData {
             handle,
             uri,
-            content: Arc::new(content),
             lines,
             form_feeds,
+            wide: crate::reference_location::wide_samples(&content),
+            content: Arc::new(content),
             parent,
-            excerpt: Mutex::new(None),
         }
     }
 
@@ -140,19 +138,6 @@ impl SourceFileData {
             line: pos.line,
             column,
             uri: self.uri.clone(),
-        }
-    }
-
-    /// The text of `range`, shared with the last excerpt if that was the same
-    fn excerpt(&self, range: Range<usize>) -> Arc<str> {
-        let mut last = self.excerpt.lock().unwrap_or_else(|held| held.into_inner());
-        match &*last {
-            Some((covered, text)) if *covered == range => text.clone(),
-            _ => {
-                let text: Arc<str> = self.content[range.clone()].into();
-                *last = Some((range, text.clone()));
-                text
-            }
         }
     }
 
@@ -258,7 +243,10 @@ impl SourceFileData {
             end: span.start + span.length - first,
             line_offset: first_line_i as usize,
             uri: self.uri.clone(),
-            file_content: self.excerpt(full_range.start().into()..full_range.end().into()),
+            file_content: Excerpt {
+                file: self.content.clone(),
+                range: full_range.start().into()..full_range.end().into(),
+            },
             include_spans,
             expand_spans,
             includes_expands,
@@ -310,15 +298,75 @@ pub struct DiagnosticDataChainLocation {
     pub loc: DiagnosticDataIncludeLocation,
 }
 
+/// Some bytes of a file, which it shares: a diagnostic for each of n nested
+/// definitions, or for each token of one long line, otherwise holds the
+/// text n times.
+#[derive(Clone)]
+pub struct Excerpt {
+    file: Arc<String>,
+    range: Range<usize>,
+}
+
+impl std::ops::Deref for Excerpt {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.file[self.range.clone()]
+    }
+}
+
+impl Excerpt {
+    /// The number of characters before the byte `at` of the excerpt. The
+    /// diagnostics of one long line are asked for in turn, so the count goes
+    /// on from that of the last call where it can: counting from the start
+    /// each time is quadratic in the length of the line.
+    pub fn chars_before(&self, at: usize) -> usize {
+        type Last = Option<(Arc<String>, usize, usize, usize)>;
+        thread_local! {
+            static LAST: std::cell::RefCell<Last> = const { std::cell::RefCell::new(None) };
+        }
+        let at = at.min(self.len());
+        LAST.with_borrow_mut(|last| {
+            let (from, counted) = match last {
+                Some((file, start, to, count))
+                    if Arc::ptr_eq(file, &self.file) && *start == self.range.start && *to <= at =>
+                {
+                    (*to, *count)
+                }
+                _ => (0, 0),
+            };
+            let text = &self.as_bytes()[from..at];
+            // The bytes that start a character
+            let count = counted + text.iter().filter(|b| (**b as i8) >= -0x40).count();
+            *last = Some((self.file.clone(), self.range.start, at, count));
+            count
+        })
+    }
+}
+
+impl std::fmt::Debug for Excerpt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&**self, f)
+    }
+}
+
+impl From<&str> for Excerpt {
+    fn from(text: &str) -> Excerpt {
+        Excerpt {
+            range: 0..text.len(),
+            file: Arc::new(text.to_string()),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct DiagnosticDataSnippet {
     pub start: BytePos,
     pub end: BytePos,
     pub line_offset: usize,
     pub uri: String,
-    /// The whole lines the span is on; shared between snippets of the same
-    /// lines
-    pub file_content: Arc<str>,
+    /// The whole lines the span is on
+    pub file_content: Excerpt,
     pub include_spans: Vec<DiagnosticDataIncludeLocation>,
     /// The chain of template expansion specifiers that copied this span here
     pub expand_spans: Vec<DiagnosticDataIncludeLocation>,
@@ -363,7 +411,7 @@ pub struct CompilerContext<E: DiagnosticEmitter> {
     /// The reference identifiers in use, each with the node that holds it,
     /// in the order of the identifiers. A node that was since collected is
     /// stale.
-    reference_holders: Vec<(usize, usize)>,
+    reference_holders: std::collections::BTreeMap<usize, usize>,
     emitter: E,
 
     gc: Option<GarbageCollectionSet>,
@@ -376,7 +424,7 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
             files: Default::default(),
             nodes: Default::default(),
             reference_id_count: 0,
-            reference_holders: Vec::new(),
+            reference_holders: Default::default(),
             emitter,
 
             gc: Default::default(),
@@ -420,7 +468,7 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         self.spans.extract_if(|k, _| gc.spans.contains(k));
         self.nodes.extract_if(|k, _| gc.nodes.contains(k));
         self.reference_holders
-            .retain(|(_, handle)| !gc.nodes.contains(handle));
+            .retain(|_, handle| !gc.nodes.contains(handle));
     }
 
     pub fn files(&self) -> impl Iterator<Item = &SourceFileData> {
@@ -479,7 +527,7 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
     /// the node is not in the context.
     /// Record that the node `handle` took the next reference identifier, `id`
     fn reference_id_take(&mut self, id: usize, handle: usize) {
-        self.reference_holders.push((id, handle));
+        self.reference_holders.insert(id, handle);
         self.reference_id_count = id.saturating_add(1);
     }
 
@@ -508,17 +556,21 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
     /// any more, so the cost is that of the nodes and not of the identifiers.
     pub(crate) fn reference_ids_renew(&mut self, ids: Range<usize>) {
         let first = self.reference_id_count;
-        let holders = &self.reference_holders;
-        let from = holders.partition_point(|(id, _)| *id < ids.start);
-        let to = holders.partition_point(|(id, _)| *id < ids.end);
-        // The replayed nodes are the last ones or nearly so, and their fresh
-        // identifiers are beyond all others, so the holders stay in order
-        let held: Vec<(usize, usize)> = self.reference_holders.drain(from..to).collect();
+        // Their fresh identifiers are beyond all others. The holders are a
+        // tree and not a list in order: n nested elements that are replayed
+        // from the innermost each have the holders of all the inner ones
+        // behind theirs, which taking them out of a list would move.
+        let held: Vec<(usize, usize)> = self
+            .reference_holders
+            .range(ids.clone())
+            .map(|(id, handle)| (*id, *handle))
+            .collect();
         for (id, handle) in held {
+            self.reference_holders.remove(&id);
             let fresh = first.saturating_add(id - ids.start);
             if let Some(data) = self.nodes.try_get_mut(handle) {
                 data.reference_id = Some(fresh);
-                self.reference_holders.push((fresh, handle));
+                self.reference_holders.insert(fresh, handle);
             }
         }
         self.reference_id_count = first.saturating_add(ids.len());
@@ -541,13 +593,11 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         let mut next = 0usize;
         let mut fresh_ranges = Vec::with_capacity(ranges.len());
         for ids in ranges {
-            let from = old.partition_point(|(id, _)| *id < ids.start);
-            let to = old.partition_point(|(id, _)| *id < ids.end);
-            for (id, handle) in &old[from..to] {
+            for (id, handle) in old.range(ids.clone()) {
                 let fresh = next.saturating_add(id - ids.start);
                 if let Some(data) = self.nodes.try_get_mut(*handle) {
                     data.reference_id = Some(fresh);
-                    self.reference_holders.push((fresh, *handle));
+                    self.reference_holders.insert(fresh, *handle);
                 }
             }
             let end = next.saturating_add(ids.len());
@@ -563,7 +613,7 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
     /// identifiers that a replay superseded are not there: the reference
     /// gave them to nodes of parses that it abandoned.
     pub(crate) fn node_spans(&self) -> Vec<(usize, Span)> {
-        let span = |(id, handle): &(usize, usize)| {
+        let span = |(id, handle): (&usize, &usize)| {
             let handle = self.nodes.try_get(*handle)?.span_handle;
             Some((*id, Span { handle }))
         };

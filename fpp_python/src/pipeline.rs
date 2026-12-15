@@ -316,8 +316,8 @@ fn run_off_gil(
     // Input that recurses deeper than the bound is refused, not a defect
     let failed = |payload: Box<dyn std::any::Any + Send>| match fpp_core::stack::too_deep(&*payload)
     {
-        true => pyo3::exceptions::PyRecursionError::new_err(fpp_core::stack::TooDeep.to_string()),
-        false => panic(),
+        Some(refusal) => pyo3::exceptions::PyRecursionError::new_err(refusal.to_string()),
+        None => panic(),
     };
     loop {
         let waiting = slot.clone();

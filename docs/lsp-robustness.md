@@ -44,18 +44,60 @@ Known limits, each explained below:
   handler runs inside a panic boundary (`dispatcher::contained`), and all
   files are read through `fpp_fs::read_text`.
 
-The supervisor stops the worker when it is silent with a request open for
-longer than rule 1, when it has not caught up with an edit or a `shutdown`
-within rule 2, when its memory passes rule 3, or when it exits. It then
+The supervisor stops the worker when it has not caught up with an edit or a
+`shutdown` within rule 2, when its memory passes rule 3, when it exits, or
+when it is over the time of rule 1 in `initialize` or in the handler of a
+request. It then
 
 1. answers each open request: `ContentModified` (`-32801`) after an edit,
    `RequestFailed` (`-32803`) otherwise, success for `shutdown`; a request
    that was made after the last edit is asked again of the new worker;
 2. clears the diagnostics the stopped worker published;
 3. starts a new worker and replays `initialize` and the open documents.
-   After a stop for time, memory or an exit the new worker does no semantic
+   After a stop for memory or an exit the new worker does no semantic
    analysis until the next edit (syntax services stay), and the editor is
-   told why in a `window/showMessage`.
+   told why in a `window/showMessage`. A stop for time or for an edit does
+   not turn the analysis off.
+
+### The diagnostics are a function of the text
+
+A request that is over the time of rule 1 **while the worker is in a task**
+(reading the project, parsing, the analysis; the worker says when it enters
+and leaves one, `$/fpp/working`) fails: the supervisor answers it
+`RequestFailed`. The worker is not stopped, nothing it published is
+cleared, and the analysis stays on. What waited for the task has its time
+anew when the task ends. The analysis of a text is ended only by counted
+work (`WORK_AFTER_FIRST_ERROR`, `fpp_lsp_server/src/diagnostics.rs`), by
+counted memory (rule 3), or by a change of the text.
+`fpp_lsp_server/tests/error_budget.rs` slows the analysis to many times the
+limit with a request waiting and requires the diagnostics of the unslowed
+server, the same worker and no message.
+
+The diagnostics of a document are kept up to a count (`DIAGNOSTICS_LIMIT`,
+10,000, in `fpp_lsp_server/src/diagnostics.rs`): the first 10,000 in the
+order they are reported, then one that says that the rest is not shown.
+The refusal of a file that is nested too deep is never among those left
+out. `fpp-query` prints up to the same count (`fpp_query/src/diag.rs`). A
+16 MiB file of stray characters has 3 million diagnostics;
+`fpp_lsp_server/tests/line_ends.rs` and `fpp_query/tests/long_lines.rs`
+test one below the count, at it, one above and three times it.
+
+A document that is opened with the text that was read from disk, and that
+includes no file, is not parsed and analyzed again
+(`Task::Reprocess`, `fpp_lsp_server/src/analysis.rs`): the server no longer
+holds two analyses of it while it opens. While an analysis runs, the one it
+replaces is released first.
+
+The clocks that remain between a text and what is published for it:
+
+| Clock | What it does | Why the content does not depend on it |
+| --- | --- | --- |
+| Edit limit (rule 2), after an edit or `shutdown`, for what was asked before it and for the task the worker was in (whether or not a request waits) | stops the worker, clears its diagnostics, starts one on the new text | the diagnostics cleared are those of the text before the edit; the new worker analyses the new text to the end. It does not turn the analysis off |
+| Time limit (rule 1) in `initialize` | stops the worker and starts another | no document is read yet and nothing is published |
+| Time limit (rule 1) in the handler of a request, outside every task | stops the worker, clears its diagnostics, starts another, which analyses the same text | a handler computes an answer, no diagnostics; the new worker publishes those of the same text again. The diagnostics are absent in between. It does not turn the analysis off |
+| Debounce of 150 ms before the analysis (`ANALYSIS_DEBOUNCE`) | delays the analysis | when, not what |
+| Grace for `shutdown` and `exit` | ends the session | the client asked for the end |
+| A client that reads nothing for the edit limit (`Stalled`) | decides what is said to the client and when a session that is ending gives up on it (`supervisor/state.rs`) | it selects no diagnostics; what is published is the latest of the worker for each document |
 
 A thread instead of a process would not do: a thread cannot be stopped from
 outside, and a failed allocation ends the whole process.
@@ -103,9 +145,18 @@ outside, and a failed allocation ends the whole process.
   (`fpp_lsp_server/src/memory.rs`) counts every byte the supervisor has
   allocated, whatever holds it, and the loop reads that count in one place
   on every turn. At 768 MiB the flow is held: nothing more is taken from
-  the worker or asked of it, and requests of the client are refused. At
-  1 GiB the session ends. On top comes only what the two reading threads
-  are reading, one message each of at most 64 MiB. Not counted: allocator
+  the worker or asked of it, and requests of the client are refused. The
+  hold is not a cap: the client is always read, and a refusal to a client
+  that does not read waits in the queue. The cap is the end of the
+  session, at 1 GiB counted, or before, when 256 MiB of the supervisor's
+  own answers wait for the client. On top comes only what the two reading
+  threads are reading, one message each of at most 64 MiB. Measured (Linux
+  x86_64, release build): 1.56 million requests for semantic tokens in
+  22 s that are never read end the session by the queue with 836 MiB
+  counted and a resident set of 783 MiB; the ninth review saw 785 MiB
+  resident and read it against the 768 MiB of the hold.
+  `fpp_lsp_server/tests/unread_flood.rs` runs that flood and holds the
+  count and the resident set to the cap. Not counted: allocator
   fragmentation and the stacks of the threads. Two lengths are bounded
   before anything is kept: the URI of a document (12,352 bytes, a path of
   4096 bytes with every byte percent-encoded; a longer one is not opened,
@@ -384,6 +435,42 @@ The bound is on memory. The time of a call below it is what the analysis
 takes: `Value.convert` on a struct nested 5,000 deep (5,000 parts) takes
 2.5 s. The Python soak calls every attribute of every object it reaches,
 and every method that takes a type or value on pairs of them for 10 s.
+
+## Requests the server does not support
+
+The server advertises a capability exactly for what it answers; every other
+request of the protocol is answered with `MethodNotFound` (-32601), and the
+server stays up. `fpp_lsp_server/tests/capabilities.rs` holds both tables and
+tests each row against the capabilities of `initialize` and against the answer.
+
+| Not supported (deliberately) | Capability, not advertised |
+| --- | --- |
+| `textDocument/documentSymbol` (outline) | `documentSymbolProvider` |
+| `textDocument/foldingRange` | `foldingRangeProvider` |
+| `textDocument/selectionRange` | `selectionRangeProvider` |
+| `workspace/symbol`, `workspaceSymbol/resolve` | `workspaceSymbolProvider` |
+| `textDocument/rename`, `textDocument/prepareRename` | `renameProvider` |
+| `textDocument/documentHighlight` | `documentHighlightProvider` |
+| `textDocument/signatureHelp` | `signatureHelpProvider` |
+| `textDocument/declaration`, `typeDefinition`, `implementation` | `declarationProvider`, `typeDefinitionProvider`, `implementationProvider` |
+| `textDocument/codeLens`, `codeLens/resolve` | `codeLensProvider` |
+| `codeAction/resolve`, `completionItem/resolve` | `resolveProvider` of each |
+| `textDocument/documentColor`, `colorPresentation` | `colorProvider` |
+| `textDocument/onTypeFormatting` | `documentOnTypeFormattingProvider` |
+| `textDocument/prepareCallHierarchy`, `prepareTypeHierarchy` | `callHierarchyProvider`, `typeHierarchyProvider` |
+| `textDocument/linkedEditingRange`, `moniker`, `inlayHint`, `inlineValue` | the provider of each |
+| `workspace/diagnostic` | `diagnosticProvider` |
+| `workspace/executeCommand` | `executeCommandProvider` |
+| `workspace/willRenameFiles`, `willCreateFiles`, `willDeleteFiles` | `workspace.fileOperations` |
+| `workspace/didChangeWorkspaceFolders` (notification, ignored) | `workspace.workspaceFolders.changeNotifications` |
+
+Up to the ninth review the server advertised `willRename` file operations
+and changes of the workspace folders and handled neither; it advertises
+neither now. The folders are those of `initialize`.
+
+`textDocument/diagnostic` is answered for a client that pulls, and is not
+advertised: the server pushes diagnostics, so that a client never reads them
+in the middle of an analysis.
 
 ## Open
 

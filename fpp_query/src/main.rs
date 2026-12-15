@@ -61,6 +61,20 @@ fn run() {
             }
             print!("{text}");
         }
+        Ok(Output::Json(model)) => {
+            if emitter.has_errors() {
+                exit(1);
+            }
+            match fpp_query::fields::write_json(&model, std::io::stdout().lock()) {
+                Ok(()) => (),
+                // The reader closed the pipe: as `print!` would, but quietly
+                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => exit(1),
+                Err(e) => {
+                    eprintln!("fpp-query: cannot write the model: {e}");
+                    exit(2);
+                }
+            }
+        }
         Ok(Output::Paths(text)) => {
             // The file is written even when the model had errors, and before the
             // exit-code decision, because `file(STRINGS)` on a missing file is a

@@ -9,10 +9,13 @@ usage: depth-bound.py [--jobs N] [--sizes at,over,limit] [--shapes a,b]
 tools that are not compiler tools accept (docs/depth-bound.md). For each of
 the nestable constructs of `scripts/depth_shapes.py`, nested
 
-- `at`:    a little less deep than the bound (8 levels less: the bound
-           counts levels of recursion, and a few are taken around the
-           construct),
-- `over`:  one level deeper than the bound,
+- `at`:    as deep as the entry accepts: the bound counts levels of
+           recursion, and the table of docs/depth-bound.md (written and
+           checked by fpp/tests/depth_table.rs) says the greatest nesting
+           of each construct whose levels are within it, for each of the
+           three ways into the tools,
+- `over`:  one deeper than that (for a construct that no recursion
+           follows, `at` is the bound less 8 and `over` the bound plus 1),
 - `limit`: as deep as a file of 16 MiB allows (the largest file that the
            bindings and the server read),
 
@@ -32,10 +35,15 @@ The rule, for every run:
 2. Python returns, or raises `RecursionError` or `ValueError`; with
    `timeout=` also `TimeoutError` or `MemoryError`. The server answers
    every request, with a result or an error.
-3. For the constructs whose depth of recursion is their nesting
-   (`STRICT`), `fpp.parse` accepts `at` and raises `RecursionError` on
-   `over` and `limit`, and the server publishes for those a diagnostic
-   that says that the document is too deep.
+3. Every entry accepts `at` and refuses `over` where the table has a
+   greatest nesting: Python raises `RecursionError`, the tools say
+   "deeper than" on standard error, the server publishes a diagnostic
+   that says so. (A call with `timeout=` may raise `TimeoutError` or
+   `MemoryError` first.) Where the table has none, no entry refuses.
+4. A chain of topology imports is bounded apart, in its length, by
+   `fpp_core::stack::IMPORT_CHAIN_BOUND`, in the entries that run the
+   analysis: `at` runs it at that length and one link shorter, `over` one
+   link longer, with the same rule ("imports longer than").
 
 A run that is still going at the deadline is ended and reported as slow,
 not as a failure of the rule: some constructs cost time that is quadratic
@@ -43,7 +51,9 @@ in their depth, in `fpp-check` and in the reference alike (STATUS.md), and
 a call without `timeout=` is not bounded in time. `--strict-time` makes it
 a failure.
 
-The peak resident memory of every run is printed.
+The peak resident memory of every run is printed; with `--peak MIB` a run
+above it fails (CI: 2048 at the bound; the greatest measured is 1,695,
+`fpp.analyze` on components in nested modules).
 """
 import argparse
 import threading
@@ -63,13 +73,23 @@ RELEASE = os.path.join(ROOT, "target", "release")
 FILE_LIMIT = 16 << 20
 ENTRIES = ["py-parse", "py-analyze", "py-parse-timeout", "py-analyze-timeout",
            "fpp-format", "fpp-diagram", "fpp-query", "lsp"]
-# The constructs that the parser recurses into once per level
-STRICT = ["struct_value", "array_value", "parens", "subscript_nest", "open_parens", "open_structs",
-          "dot_chain", "subscript_chain", "binop_left"]
+# The column of the table of docs/depth-bound.md for each entry
+FAMILY = {"py-parse": 0, "py-parse-timeout": 0, "fpp-format": 2}
+TABLE_START = "<!-- depth-table: written by fpp/tests/depth_table.rs -->"
+TABLE_END = "<!-- depth-table: end -->"
 
-# The constructs that one level of the test nests more than once: an array
-# value in a struct value
-LEVELS = {"mixed_value": 2}
+
+def table():
+    """name -> the greatest nesting accepted by the parser, by the parser
+    and the analysis, and by fpp-format (None: no bound)"""
+    text = open(os.path.join(ROOT, "docs", "depth-bound.md"), encoding="utf-8").read()
+    rows = text[text.index(TABLE_START):text.index(TABLE_END)].splitlines()[3:]
+    accepted = {}
+    for row in rows:
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        accepted[cells[0].strip("`")] = [None if cell == "no bound" else int(cell)
+                                         for cell in cells[2::2]]
+    return accepted
 
 PYTHON_CALL = """
 import sys, fpp
@@ -81,9 +101,17 @@ except Exception as error:
 """
 
 
-def bound():
+def bound(name="DEPTH_BOUND"):
     text = open(os.path.join(ROOT, "fpp_core", "src", "stack.rs"), encoding="utf-8").read()
-    return int(re.search(r"pub const DEPTH_BOUND: usize = ([0-9_]+);", text).group(1).replace("_", ""))
+    return int(re.search(r"pub const %s: usize = ([0-9_]+);" % name, text).group(1).replace("_", ""))
+
+
+# The shape whose length `fpp_core::stack::IMPORT_CHAIN_BOUND` bounds in the
+# entries that run the analysis: `at` is that bound and one link less,
+# `over` one link more
+IMPORT_CHAIN = "topology_import_chain"
+# What a refusal says, of either bound
+REFUSAL = "deeper than", "imports longer than"
 
 
 def shapes():
@@ -118,8 +146,9 @@ def deepest_within(cases, name, limit):
 def run(command, deadline, stdin=None):
     """(status or None when ended at the deadline, stdout, peak MiB of the
     process itself, by wait4)"""
+    errors = tempfile.TemporaryFile()
     process = subprocess.Popen(command, stdin=stdin, stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL, start_new_session=True)
+                               stderr=errors, start_new_session=True)
     chunks = []
     reader = threading.Thread(target=lambda: chunks.append(process.stdout.read()), daemon=True)
     reader.start()
@@ -145,12 +174,16 @@ def run(command, deadline, stdin=None):
     process.returncode = os.waitstatus_to_exitcode(status)
     peak = usage.ru_maxrss // ((1 << 20) if sys.platform == "darwin" else (1 << 10))
     out = b"".join(chunks).decode("utf-8", "replace")
-    return (None if ended else process.returncode), out, peak
+    errors.seek(0)
+    # Read by the line: the errors of a malformed model are megabytes
+    refused = any(text.encode() in line for line in errors for text in REFUSAL)
+    return (None if ended else process.returncode), out, peak, refused
 
 
 def lsp(path, deadline, refused):
     """(verdict, detail) of the server on the document; `refused`: the
-    server must publish that the document is too deep"""
+    server must publish that the document is too deep (False: must not;
+    None: may)"""
     text = open(path, encoding="utf-8", newline="").read()
     uri = "file://" + urllib.parse.quote(path)
     # The server analyzes the files of a project only
@@ -170,7 +203,7 @@ def lsp(path, deadline, refused):
     published = []
 
     def answer(ident):
-        while ident is not None or not any("deeper than" in text for text in published):
+        while ident is not None or not any(refusal in text for text in published for refusal in REFUSAL):
             length = None
             while True:
                 line = process.stdout.readline()
@@ -229,14 +262,16 @@ def lsp(path, deadline, refused):
         process.wait()
     if status != 0:
         return "fail", "the server ended with status %r" % status
+    if refused is False and any(refusal in text for text in published for refusal in REFUSAL):
+        return "fail", "refused by a diagnostic"
     return "ok", "symbols: %s, hover: %s%s" % (symbols, hover, ", refused by a diagnostic" if refused else "")
 
 
 def check(job):
-    name, size, depth, path, entry, options = job
+    name, size, depth, path, entry, options, expected = job
     peak = None
     if entry == "lsp":
-        verdict, detail = lsp(path, options.deadline, name in STRICT and size != "at")
+        verdict, detail = lsp(path, options.deadline, expected)
     elif entry.startswith("py-"):
         call = "parse" if "parse" in entry else "analyze"
         command = [options.python, "-c", PYTHON_CALL, call, path]
@@ -244,15 +279,17 @@ def check(job):
         if entry.endswith("-timeout"):
             command.append(str(options.timeout))
             allowed += ["TimeoutError", "MemoryError"]
-        status, out, peak = run(command, options.deadline)
+        status, out, peak, _ = run(command, options.deadline)
         out = out.strip()
+        refused = out == "RAISED RecursionError"
+        undecided = entry.endswith("-timeout") and out in ("RAISED TimeoutError", "RAISED MemoryError")
         if status is None:
             verdict, detail = "slow", "still running at the deadline"
         elif status != 0:
             verdict, detail = "fail", "the interpreter ended with status %r" % status
         elif out != "RETURNED" and not (out.startswith("RAISED ") and out.split()[1] in allowed):
             verdict, detail = "fail", out[-200:]
-        elif entry == "py-parse" and name in STRICT and (out == "RETURNED") != (size == "at"):
+        elif expected is not None and refused != expected and not undecided:
             verdict, detail = "fail", "%s at %d levels: %s" % (name, depth, out)
         else:
             verdict, detail = "ok", out
@@ -263,11 +300,13 @@ def check(job):
             "fpp-query": ["fpp-query", "--rules", options.rules, "-d", os.path.dirname(path), "--", path],
         }[entry]
         command[0] = os.path.join(RELEASE, command[0])
-        status, _, peak = run(command, options.deadline)
+        status, _, peak, refused = run(command, options.deadline)
         if status is None:
             verdict, detail = "slow", "still running at the deadline"
         elif status not in (0, 1, 2):
             verdict, detail = "fail", "ended with status %r" % status
+        elif expected is not None and refused != expected:
+            verdict, detail = "fail", "status %d, %s" % (status, "refused" if refused else "not refused")
         else:
             verdict, detail = "ok", "status %d" % status
     return job, verdict, detail, peak
@@ -283,6 +322,7 @@ def main():
     parser.add_argument("--deadline", type=float, default=300)
     parser.add_argument("--timeout", type=float, default=20, help="the timeout= of the bindings")
     parser.add_argument("--strict-time", action="store_true")
+    parser.add_argument("--peak", type=int, help="MiB: a run whose peak resident memory is above fails")
     options = parser.parse_args()
     cases = shapes()
     names = list(cases)
@@ -295,30 +335,62 @@ def main():
         with open(options.rules, "w", encoding="utf-8") as rules:
             rules.write('[[group]]\nnode = "DefConstant"\ngenerate = ["Ac.hpp"]\n')
         jobs = []
+        accepted = table()
+        written = {}
+
+        def model(size, name, depth, text):
+            if (size, name, depth) not in written:
+                directory = os.path.join(scratch, size, name, str(depth))
+                os.makedirs(directory)
+                written[size, name, depth] = os.path.join(directory, "model.fpp")
+                with open(written[size, name, depth], "w", encoding="utf-8", newline="") as file:
+                    file.write(text)
+            return written[size, name, depth]
+
+        chain = bound("IMPORT_CHAIN_BOUND")
         for size in options.sizes.split(","):
             for name in names:
-                if size == "limit":
-                    depth, text = deepest_within(cases, name, FILE_LIMIT)
-                else:
-                    levels = LEVELS.get(name, 1)
-                    depth = limit // levels - 8 if size == "at" else limit // levels + 1
-                    text = text_of(cases, name, depth)
-                    if len(text.encode("utf-8")) > FILE_LIMIT:
-                        depth, text = deepest_within(cases, name, FILE_LIMIT)
-                directory = os.path.join(scratch, size, name)
-                os.makedirs(directory)
-                path = os.path.join(directory, "model.fpp")
-                with open(path, "w", encoding="utf-8", newline="") as model:
-                    model.write(text)
                 for entry in options.entries.split(","):
-                    jobs.append((name, size, depth, path, entry, options))
+                    greatest = accepted[name][FAMILY.get(entry, 1)]
+                    if name == IMPORT_CHAIN and FAMILY.get(entry, 1) == 1:
+                        greatest = chain
+                    depths = []
+                    if size == "limit":
+                        depth, text = deepest_within(cases, name, FILE_LIMIT)
+                        depths.append((depth, text, None if greatest is None else depth > greatest))
+                    else:
+                        if greatest is None:
+                            depth = limit - 8 if size == "at" else limit + 1
+                            expected = False
+                        else:
+                            depth = greatest if size == "at" else greatest + 1
+                            expected = size == "over"
+                        text = text_of(cases, name, depth)
+                        if len(text.encode("utf-8")) > FILE_LIMIT:
+                            depth, text = deepest_within(cases, name, FILE_LIMIT)
+                            expected = None if greatest is None else depth > greatest
+                        depths.append((depth, text, expected))
+                        if name == IMPORT_CHAIN and greatest == chain and size == "at":
+                            depths.append((chain - 1, text_of(cases, name, chain - 1), False))
+                    for depth, text, expected in depths:
+                        # fpp-query runs no analysis: it parses and walks the
+                        # tree, so above what the parser accepts it refuses
+                        # and below it may do either
+                        parsed = accepted[name][0]
+                        if entry == "fpp-query" and expected and (parsed is None or depth <= parsed):
+                            expected = None
+                        path = model(size, name, depth, text)
+                        jobs.append((name, size, depth, path, entry, options, expected))
         print("bound %d; %d runs" % (limit, len(jobs)), flush=True)
         with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
             for job, verdict, detail, peak in pool.map(check, jobs):
-                name, size, depth, _, entry, _ = job
+                name, size, depth, _, entry, _, _ = job
                 print("%-5s %-5s %-24s %9d levels  %-18s %9s  %s" % (
                     verdict.upper(), size, name, depth, entry,
                     "-" if peak is None else "%d MiB" % peak, detail), flush=True)
+                if options.peak is not None and peak is not None and peak > options.peak:
+                    verdict = "fail"
+                    print("FAIL  the peak is above %d MiB" % options.peak, flush=True)
                 failed += verdict == "fail"
                 slow += verdict == "slow"
     print("%d runs: %d failed, %d ended at the deadline of %d s" % (

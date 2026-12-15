@@ -25,12 +25,27 @@ pub(crate) fn client_lines(text: &str) -> LineIndex {
 
 /// The lines of a file of the compiler context as the client counts them:
 /// see [`client_lines`].
-pub(crate) fn file_lines(file: &fpp_core::SourceFileData) -> std::borrow::Cow<'_, LineIndex> {
-    if file.content.contains('\r') {
-        std::borrow::Cow::Owned(client_lines(&file.content))
-    } else {
-        std::borrow::Cow::Borrowed(&file.lines)
+///
+/// The index of the file asked for last is kept (with its text, so that no
+/// other text is taken for it): a file with a lone `\r` and one diagnostic
+/// per line is then indexed once and not once per diagnostic.
+pub(crate) fn file_lines(file: &fpp_core::SourceFileData) -> std::sync::Arc<LineIndex> {
+    use std::sync::Arc;
+    type Last = Option<(Arc<String>, Arc<LineIndex>)>;
+    thread_local! {
+        static LAST: std::cell::RefCell<Last> = const { std::cell::RefCell::new(None) };
     }
+    if !file.content.contains('\r') {
+        return file.lines.clone();
+    }
+    LAST.with_borrow_mut(|last| match last {
+        Some((text, lines)) if Arc::ptr_eq(text, &file.content) => lines.clone(),
+        _ => {
+            let lines = Arc::new(client_lines(&file.content));
+            *last = Some((file.content.clone(), lines.clone()));
+            lines
+        }
+    })
 }
 
 pub(crate) fn offset(

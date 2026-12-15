@@ -822,3 +822,80 @@ fn incomplete_state_machine_is_an_error() {
         },
     );
 }
+
+/// States nested `depth` deep, each with a transition to the outermost one
+fn nested(depth: usize) -> String {
+    let mut text = String::from("state machine M {\n signal s\n initial enter A0\n");
+    for level in 0..depth {
+        text.push_str(&format!(
+            "state A{level} {{\n on s enter A0\n initial enter A{}\n",
+            level + 1
+        ));
+    }
+    text.push_str(&format!("state A{depth}\n"));
+    text.push_str(&"}\n".repeat(depth + 1));
+    text
+}
+
+/// The diagram of deeply nested states is as large as the state machine
+/// (ninth review of unit F, finding 3): the qualified names of the states
+/// have `depth * depth / 2` names between them, as has the indentation.
+#[test]
+fn the_diagram_of_nested_states_grows_with_the_state_machine() {
+    let sizes = |depth: usize| {
+        let text = nested(depth);
+        fpp_core::stack::with_large_stack(move || {
+            with_analysis(&text, |a| {
+                let mode = TransitionActionMode::Uml;
+                let sm = fpp_diagram::lower_state_machine(a, "M", mode).unwrap();
+                assert_eq!(sm.nodes.len(), depth + 2);
+
+                // Every node has one identifier of bounded length, which is
+                // its qualified name where that is short enough
+                let ids: std::collections::HashSet<&str> =
+                    sm.nodes.iter().map(|n| n.id.as_str()).collect();
+                assert_eq!(ids.len(), sm.nodes.len());
+                let longest = sm.nodes.iter().map(|n| n.id.len()).max().unwrap();
+                assert!(longest <= fpp_diagram::lower_sm::MAX_ID + 16, "{longest}");
+                assert!(ids.contains("A0.A1.A2"));
+                for node in &sm.nodes {
+                    match node.id.strip_prefix('~') {
+                        // `~`, a number and the name: for the deep ones only
+                        Some(numbered) => {
+                            assert!(node.depth > 60, "{}", node.id);
+                            assert!(numbered.ends_with(&format!(".{}", node.label)));
+                        }
+                        None if node.kind == SmNodeKind::Initial => (),
+                        None => {
+                            assert!(node.depth < 70, "{}", node.id);
+                            assert_eq!(node.id.matches('.').count(), node.depth as usize);
+                        }
+                    }
+                    assert!(node.parent.as_deref().is_none_or(|p| ids.contains(p)));
+                }
+                for edge in &sm.edges {
+                    assert!(ids.contains(edge.from.as_str()) && ids.contains(edge.to.as_str()));
+                }
+
+                let mermaid = fpp_diagram::lower_state_machine_to_mermaid(a, "M", mode).unwrap();
+                assert_eq!(mermaid.matches("[*] --> ").count(), depth + 1);
+                let smodel =
+                    fpp_diagram::lower_to_smodel(a, DiagramKind::StateMachine, "M", false, mode)
+                        .unwrap()
+                        .to_string();
+                // One transition out of each state and one into each state below
+                assert_eq!(
+                    smodel.matches("\"type\":\"edge:transition\"").count(),
+                    2 * depth + 1,
+                    "{}",
+                    &smodel[..smodel.len().min(3000)]
+                );
+                (mermaid.len(), smodel.len())
+            })
+        })
+        .unwrap()
+    };
+    let (small, large) = (sizes(1000), sizes(2000));
+    assert!(large.0 <= 2 * small.0 + small.0 / 4, "{small:?} {large:?}");
+    assert!(large.1 <= 2 * small.1 + small.1 / 4, "{small:?} {large:?}");
+}

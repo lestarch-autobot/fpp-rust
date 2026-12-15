@@ -191,18 +191,13 @@ pub fn state_machine_to_smodel(diagram: &crate::ir::StateMachineDiagram) -> SMod
             .push(node);
     }
 
-    // Map each node id to its parent id, to walk ancestor chains for LCA.
-    let parent_of: rustc_hash::FxHashMap<&str, Option<&str>> = diagram
-        .nodes
-        .iter()
-        .map(|n| (n.id.as_str(), n.parent.as_deref()))
-        .collect();
+    let ancestors = Ancestors::of(&diagram.nodes);
 
     // Bucket each edge under its LCA container id (`None` = graph root).
     let mut edges_of: rustc_hash::FxHashMap<Option<&str>, Vec<SModelElement>> =
         rustc_hash::FxHashMap::default();
     for edge in &diagram.edges {
-        let lca = lca_of(&parent_of, &edge.from, &edge.to);
+        let lca = ancestors.lowest_common(&edge.from, &edge.to);
         edges_of
             .entry(lca)
             .or_default()
@@ -250,7 +245,10 @@ fn sm_node_to_smodel<'a>(
         .get(&Some(node.id.as_str()))
         .map(|kids| {
             kids.iter()
-                .map(|k| sm_node_to_smodel(k, children_of, edges_of))
+                // The nesting is that of the states, which the parser bounds
+                .map(|k| {
+                    fpp_core::stack::more_stack(|| sm_node_to_smodel(k, children_of, edges_of))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -314,32 +312,85 @@ fn transition_edge_element(edge: &crate::ir::SmEdge) -> SModelElement {
     }
 }
 
-/// The lowest common ancestor container of two node ids, walking `parent_of`.
-/// Returns `None` when the LCA is the graph root (they share no ancestor).
-fn lca_of<'a>(
-    parent_of: &rustc_hash::FxHashMap<&'a str, Option<&'a str>>,
-    a: &'a str,
-    b: &'a str,
-) -> Option<&'a str> {
-    // Collect the ancestor chain of `a` (including `a` itself), then walk up from
-    // `b` until we hit one of them.
-    let mut a_chain: Vec<&str> = vec![a];
-    let mut cur = a;
-    while let Some(Some(p)) = parent_of.get(cur) {
-        a_chain.push(p);
-        cur = p;
-    }
-    let a_set: rustc_hash::FxHashSet<&str> = a_chain.into_iter().collect();
+/// The nodes of a state machine as a forest, for the lowest common ancestor
+/// of two of them in a time logarithmic in their depth: besides its parent,
+/// each node knows one ancestor further up (a skew-binary jump pointer), so
+/// that a state machine with a transition out of each of `n` nested states
+/// does not cost `n * n` steps.
+struct Ancestors<'a> {
+    index: rustc_hash::FxHashMap<&'a str, usize>,
+    ids: Vec<&'a str>,
+    /// Parent, jump and depth of each node; a root is its own parent
+    up: Vec<(usize, usize, usize)>,
+}
 
-    let mut cur = b;
-    loop {
-        if a_set.contains(cur) {
-            return Some(cur);
+impl<'a> Ancestors<'a> {
+    fn of(nodes: &'a [crate::ir::SmNode]) -> Ancestors<'a> {
+        let ids: Vec<&str> = nodes.iter().map(|node| node.id.as_str()).collect();
+        let index: rustc_hash::FxHashMap<&str, usize> =
+            ids.iter().enumerate().map(|(at, id)| (*id, at)).collect();
+        let parent = |at: usize| {
+            let parent: Option<&str> = nodes[at].parent.as_deref();
+            parent.and_then(|id| index.get(id).copied())
+        };
+        let mut up: Vec<Option<(usize, usize, usize)>> = vec![None; nodes.len()];
+        for node in 0..nodes.len() {
+            // The ancestors that are not placed yet, then from the outermost
+            let mut pending = vec![];
+            let mut current = Some(node);
+            while let Some(at) = current.filter(|at| up[*at].is_none()) {
+                // A node that is around itself has no place in a forest: it
+                // is a root
+                if pending.contains(&at) {
+                    break;
+                }
+                pending.push(at);
+                current = parent(at);
+            }
+            for at in pending.into_iter().rev() {
+                up[at] = Some(match parent(at).and_then(|p| Some((p, up[p]?))) {
+                    None => (at, at, 0),
+                    Some((p, (_, jump, depth))) => {
+                        let (_, further, _) = up[jump].expect("placed before");
+                        let depth_of = |at: usize| up[at].expect("placed before").2;
+                        let same = depth - depth_of(jump) == depth_of(jump) - depth_of(further);
+                        (p, if same { further } else { p }, depth + 1)
+                    }
+                });
+            }
         }
-        match parent_of.get(cur) {
-            Some(Some(p)) => cur = p,
-            _ => return None,
+        let up = up.into_iter().map(|up| up.expect("placed")).collect();
+        Ancestors { index, ids, up }
+    }
+
+    /// The lowest node that is `a`, `b` or around both; `None` where there
+    /// is none (the container is the root of the graph).
+    fn lowest_common(&self, a: &str, b: &str) -> Option<&'a str> {
+        let (mut a, mut b) = (*self.index.get(a)?, *self.index.get(b)?);
+        let depth = |at: usize| self.up[at].2;
+        // Bring the deeper one up to the depth of the other
+        if depth(a) < depth(b) {
+            std::mem::swap(&mut a, &mut b);
         }
+        while depth(a) > depth(b) {
+            let (parent, jump, _) = self.up[a];
+            a = if depth(jump) >= depth(b) {
+                jump
+            } else {
+                parent
+            };
+        }
+        while a != b {
+            let ((parent_a, jump_a, _), (parent_b, jump_b, _)) = (self.up[a], self.up[b]);
+            if parent_a == a || parent_b == b {
+                return None;
+            }
+            (a, b) = match jump_a != jump_b {
+                true => (jump_a, jump_b),
+                false => (parent_a, parent_b),
+            };
+        }
+        Some(self.ids[a])
     }
 }
 
@@ -426,5 +477,54 @@ fn port_kind_str(kind: &crate::ir::PortKind) -> String {
         PortKind::Output => "output".to_string(),
         PortKind::Special(s) => s.clone(),
         PortKind::Internal => "internal".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Ancestors;
+
+    /// The lowest common ancestor is the one that walking up finds, in a
+    /// chain, a bush and trees of every shape between
+    #[test]
+    fn the_lowest_common_ancestor_is_that_of_the_walk() {
+        use crate::ir::{SmNode, SmNodeKind};
+        let node = |id: usize, parent: Option<usize>| SmNode {
+            id: id.to_string(),
+            label: String::new(),
+            kind: SmNodeKind::State,
+            parent: parent.map(|p| p.to_string()),
+            depth: 0,
+            entry_actions: vec![],
+            exit_actions: vec![],
+            internal_transitions: vec![],
+            detail: String::new(),
+        };
+        for spread in [1usize, 2, 3, 7, 50] {
+            // Node `n` is in a node up to `spread` before it; some are in none
+            let parent = |n: usize| {
+                let up = 1 + (n * 7919) % spread;
+                (n >= up && !n.is_multiple_of(41)).then(|| n - up)
+            };
+            // Children before their parents, so that the order does not matter
+            let nodes: Vec<SmNode> = (0..300).rev().map(|n| node(n, parent(n))).collect();
+            let ancestors = Ancestors::of(&nodes);
+            let chain = |mut n: usize| {
+                let mut chain = vec![n];
+                while let Some(up) = parent(n) {
+                    chain.push(up);
+                    n = up;
+                }
+                chain
+            };
+            for a in 0..300 {
+                for b in (0..300).step_by(7) {
+                    let around_a = chain(a);
+                    let walked = chain(b).into_iter().find(|n| around_a.contains(n));
+                    let found = ancestors.lowest_common(&a.to_string(), &b.to_string());
+                    assert_eq!(found.map(str::to_string), walked.map(|n| n.to_string()));
+                }
+            }
+        }
     }
 }

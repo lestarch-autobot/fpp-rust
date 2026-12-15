@@ -16,6 +16,7 @@ use fpp_analysis::semantics::state_machine::{
 };
 use fpp_ast::{DefState, DoExpr, StateMachineMember, StateMember, TransitionExpr, TransitionOrDo};
 use fpp_core::{Annotated, Span, Spanned};
+use rustc_hash::FxHashMap as HashMap;
 
 /// A source-order sort key for a span: `(file, byte offset)`. Ordering diagram
 /// elements by this makes the layout follow the order things appear in the FPP
@@ -46,7 +47,8 @@ pub fn lower_state_machine(
         });
     }
 
-    let mut nodes = state_and_choice_nodes(sma);
+    let ids = Ids::of_machine(sma);
+    let mut nodes = state_and_choice_nodes(sma, &ids);
     let mut edges = Vec::new();
 
     // The synthetic initial pseudo-state and the state-machine-level initial
@@ -67,7 +69,7 @@ pub fn lower_state_machine(
         edges.push(SmEdge {
             id: "initial".to_string(),
             from: SmNode::INITIAL_ID.to_string(),
-            to: node_id(sma, initial_target),
+            to: ids.of_node(initial_target),
             label: String::new(),
             detail: transition_detail("", &actions),
             actions,
@@ -84,7 +86,7 @@ pub fn lower_state_machine(
         .arc_map
         .values()
         .flatten()
-        .map(|arc| (span_key(arc_span(arc)), arc_edge(sma, arc, mode)))
+        .map(|arc| (span_key(arc_span(arc)), arc_edge(sma, &ids, arc, mode)))
         .collect();
     // Tie-break by endpoints so distinct transitions at the same span (e.g. a
     // choice's two branches) still have a stable relative order.
@@ -116,14 +118,14 @@ pub fn lower_state_machine(
 /// reorders the diagram. `arc_map` holds the nodes in the order the transition
 /// graph added them, which is the order of the definitions once the includes
 /// are resolved; the sort keeps the layout independent of that order.
-fn state_and_choice_nodes(sma: &StateMachineAnalysis) -> Vec<SmNode> {
+fn state_and_choice_nodes(sma: &StateMachineAnalysis, ids: &Ids) -> Vec<SmNode> {
     let mut nodes: Vec<(SpanKey, SmNode)> = sma
         .transition_graph
         .arc_map
         .keys()
         .map(|node| {
             let key = span_key(node.soc.get_symbol().get_span());
-            (key, soc_node(sma, &node.soc))
+            (key, soc_node(sma, ids, &node.soc))
         })
         .collect();
     nodes.sort_by(|(ka, _), (kb, _)| ka.cmp(kb));
@@ -131,15 +133,11 @@ fn state_and_choice_nodes(sma: &StateMachineAnalysis) -> Vec<SmNode> {
 }
 
 /// Build an [`SmNode`] for a state-or-choice.
-fn soc_node(sma: &StateMachineAnalysis, soc: &StateOrChoice) -> SmNode {
+fn soc_node(sma: &StateMachineAnalysis, ids: &Ids, soc: &StateOrChoice) -> SmNode {
     let symbol = soc.get_symbol();
-    let id = sma.get_qualified_name(symbol);
+    let (id, depth) = ids.of(symbol);
     let label = symbol.get_unqualified_name().to_string();
-    let parent = sma
-        .parent_state_map
-        .get(symbol)
-        .map(|p| sma.get_qualified_name(p));
-    let depth = node_depth(sma, symbol);
+    let parent = sma.parent_state_map.get(symbol).map(|p| ids.of(p).0);
 
     match soc {
         StateOrChoice::State(StateMachineSymbol::State(def)) => {
@@ -192,15 +190,93 @@ fn soc_node(sma: &StateMachineAnalysis, soc: &StateOrChoice) -> SmNode {
     }
 }
 
-/// The nesting depth of a state/choice: number of ancestor states above it.
-fn node_depth(sma: &StateMachineAnalysis, symbol: &StateMachineSymbol) -> u32 {
-    let mut depth = 0;
-    let mut current = symbol.clone();
-    while let Some(parent) = sma.parent_state_map.get(&current) {
-        depth += 1;
-        current = parent.clone();
+/// The longest qualified name that is the identifier of its node, in bytes
+pub const MAX_ID: usize = 255;
+
+/// The identifier and the nesting depth (the number of states around it) of
+/// every state and choice.
+///
+/// The identifier is the qualified name, as long as that has at most
+/// [`MAX_ID`] bytes. The qualified names of states nested `n` deep have
+/// `n * n / 2` names between them, so a longer one is replaced by `~`, a
+/// number and the unqualified name: `~` is in no qualified name, and the
+/// number is the place of the node among those so named, in the order of the
+/// source. The diagram is then as large as the state machine.
+struct Ids(HashMap<StateMachineSymbol, (IdName, u32)>);
+
+/// The qualified name of a node, or what replaces one that is too long
+#[derive(Clone)]
+enum IdName {
+    Qualified(String),
+    Numbered(String),
+}
+
+impl IdName {
+    fn text(&self) -> &String {
+        match self {
+            IdName::Qualified(name) | IdName::Numbered(name) => name,
+        }
     }
-    depth
+}
+
+impl Ids {
+    fn of_machine(sma: &StateMachineAnalysis) -> Ids {
+        let mut symbols: Vec<(SpanKey, &StateMachineSymbol)> = sma
+            .transition_graph
+            .arc_map
+            .keys()
+            .map(|node| node.soc.get_symbol())
+            .map(|symbol| (span_key(symbol.get_span()), symbol))
+            .collect();
+        symbols.sort_by(|(a, _), (b, _)| a.cmp(b));
+        let mut ids = Ids(HashMap::default());
+        let mut numbered = 0usize;
+        for (_, symbol) in symbols {
+            // The states around the symbol that have no identifier yet,
+            // innermost first; then name them from the outermost one
+            let mut unnamed = vec![];
+            let mut current = symbol;
+            while !ids.0.contains_key(current) {
+                unnamed.push(current);
+                match sma.parent_state_map.get(current) {
+                    Some(parent) => current = parent,
+                    None => break,
+                }
+            }
+            for symbol in unnamed.into_iter().rev() {
+                let name = symbol.get_unqualified_name();
+                let around = sma.parent_state_map.get(symbol).map(|p| &ids.0[p]);
+                let qualified = match around {
+                    None => Some(name.to_string()),
+                    Some((IdName::Qualified(parent), _))
+                        if parent.len() + 1 + name.len() <= MAX_ID =>
+                    {
+                        Some(format!("{parent}.{name}"))
+                    }
+                    Some(_) => None,
+                };
+                let id = match qualified {
+                    Some(qualified) if qualified.len() <= MAX_ID => IdName::Qualified(qualified),
+                    _ => {
+                        numbered += 1;
+                        IdName::Numbered(format!("~{numbered}.{name}"))
+                    }
+                };
+                let depth = around.map_or(0, |(_, depth)| depth + 1);
+                ids.0.insert(symbol.clone(), (id, depth));
+            }
+        }
+        ids
+    }
+
+    fn of(&self, symbol: &StateMachineSymbol) -> (String, u32) {
+        let (id, depth) = &self.0[symbol];
+        (id.text().clone(), *depth)
+    }
+
+    fn of_node(&self, node: &TgNode) -> String {
+        self.of(node.soc.get_symbol()).0
+    }
 }
 
 /// Build the hover-detail text for a state: its name plus any entry/exit action
@@ -296,9 +372,14 @@ fn arc_span(arc: &TgArc) -> Span {
 
 /// Build an [`SmEdge`] from a transition-graph arc. The `id` is assigned a stable
 /// sequence number by the caller after sorting.
-fn arc_edge(sma: &StateMachineAnalysis, arc: &TgArc, mode: TransitionActionMode) -> SmEdge {
-    let from = node_id(sma, &arc.get_start_node());
-    let to = node_id(sma, arc.get_end_node());
+fn arc_edge(
+    sma: &StateMachineAnalysis,
+    ids: &Ids,
+    arc: &TgArc,
+    mode: TransitionActionMode,
+) -> SmEdge {
+    let from = ids.of_node(&arc.get_start_node());
+    let to = ids.of_node(arc.get_end_node());
     let (label, own_actions) = arc_trigger_and_actions(arc);
     let actions = match mode {
         // UML view: the edge carries only the transition's own `do { }`
@@ -504,12 +585,6 @@ fn actions_of_transition_expr(t: &TransitionExpr) -> Vec<String> {
 /// The action names of a `do { }` expression.
 fn action_names(d: &DoExpr) -> Vec<String> {
     d.actions.iter().map(|i| i.data.clone()).collect()
-}
-
-/// The diagram node id for a transition-graph node (the qualified name of its
-/// state/choice symbol).
-fn node_id(sma: &StateMachineAnalysis, node: &TgNode) -> String {
-    sma.get_qualified_name(node.soc.get_symbol())
 }
 
 /// Find a state machine by its fully qualified name.

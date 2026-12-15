@@ -91,7 +91,10 @@ impl GlobalState {
         // in the analysis as an empty file with that one error
         let (ast, include_context_map) = syntax.unwrap_or_else(|too_deep| {
             let start = fpp_core::Span::new(file, 0, 0, None);
-            fpp_core::Diagnostic::new(start, fpp_core::Level::Error, too_deep.to_string()).emit();
+            crate::diagnostics::beyond_limit(|| {
+                fpp_core::Diagnostic::new(start, fpp_core::Level::Error, too_deep.to_string())
+                    .emit()
+            });
             included = included.max(parsed);
             (fpp_ast::TransUnit(Vec::new()), Default::default())
         });
@@ -479,6 +482,21 @@ impl GlobalState {
             Task::Reprocess(source_file) => {
                 // A file that was deleted since the task was queued has no
                 // cache entry: there is nothing to process again.
+                // A unit without includes whose text is the text that was
+                // parsed (a document that is opened as it is on disk) parses
+                // to the same tree: it is kept, and the analysis with it.
+                let unchanged = self.cache.get(&source_file).is_some_and(|unit| {
+                    unit.include_context_map.is_empty()
+                        && fpp_core::run(&mut self.context, || {
+                            let parsed = source_file.read();
+                            self.vfs
+                                .read(source_file.uri().as_str())
+                                .is_ok_and(|text| text == parsed.as_ref())
+                        })
+                });
+                if unchanged {
+                    return;
+                }
                 let Some(old_cache) = self.cache.remove(&source_file) else {
                     tracing::warn!(source_file = ?source_file, "file to reprocess is not cached");
                     return;
@@ -527,6 +545,9 @@ impl GlobalState {
                 self.diagnostics.start_garbage_collection();
 
                 let previous = mem::take(&mut self.analysis_gc);
+                // The analysis that this one replaces is released first, or
+                // the server holds two analyses of a large model at a time
+                self.analysis = Arc::new(Analysis::new());
                 let (analysis, files, gc) = fpp_core::run(&mut self.context, || {
                     // The analysis adds files, spans and nodes to the context
                     // (template expansions, for one). Those of the previous
@@ -626,15 +647,19 @@ impl GlobalState {
                         Ok(()) => (),
                         // Refused before the recursion that would be too
                         // deep: the server keeps what was analyzed
-                        Err(panic) if fpp_core::stack::too_deep(&*panic) => {
-                            tracing::error!("{}", fpp_core::stack::TooDeep);
+                        Err(panic) if fpp_core::stack::too_deep(&*panic).is_some() => {
+                            let refusal =
+                                fpp_core::stack::too_deep(&*panic).expect("the panic is a refusal");
+                            tracing::error!("{refusal}");
                             if let Some(file) = first_file {
-                                fpp_core::Diagnostic::new(
-                                    fpp_core::Span::new(file, 0, 0, None),
-                                    fpp_core::Level::Error,
-                                    fpp_core::stack::TooDeep.to_string(),
-                                )
-                                .emit();
+                                crate::diagnostics::beyond_limit(|| {
+                                    fpp_core::Diagnostic::new(
+                                        fpp_core::Span::new(file, 0, 0, None),
+                                        fpp_core::Level::Error,
+                                        refusal.to_string(),
+                                    )
+                                    .emit()
+                                });
                             }
                         }
                         Err(_) => {

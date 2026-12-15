@@ -41,6 +41,7 @@ impl CheckSemantics {
     /// itself after each definition: `tests/stop_boundaries.rs` fails
     /// when a stop that is here is removed.
     pub fn check_expanded_tu_list(a: &mut Analysis, tul: &[&TransUnit]) -> ControlFlow<()> {
+        let _typed = crate::semantics::TypedValues::begin();
         let tul = || tul.iter().copied();
         a.passes_begun += 1;
         // No stop after this pass: it reports no error
