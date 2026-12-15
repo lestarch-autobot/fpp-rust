@@ -25,25 +25,24 @@ impl CheckChoiceCycles {
             StateOrChoice::Choice(c) if search.reaches_cycle.contains(c) => Some(c.clone()),
             _ => None,
         });
-        let Some(first) = first else {
-            return ControlFlow::Continue(());
-        };
-        let mut reported_cycles: Vec<HashSet<StateMachineSymbol>> = Vec::new();
-        let cycle = Search::first_cycle(sma, &first);
-        cycle.error().emit();
-        reported_cycles.push(cycle.choices());
-        // The other cycles, each once, for the editor
-        for cycle in search.cycles {
-            let choices = cycle.choices();
-            if !reported_cycles.contains(&choices) {
-                cycle.error().emit();
-                reported_cycles.push(choices);
+        if let Some(first) = first {
+            let mut reported_cycles: Vec<HashSet<StateMachineSymbol>> = Vec::new();
+            let cycle = Search::first_cycle(sma, &first);
+            cycle.error().emit();
+            reported_cycles.push(cycle.choices());
+            // The other cycles, each once, for the editor
+            for cycle in search.cycles {
+                let choices = cycle.choices();
+                if !reported_cycles.contains(&choices) {
+                    cycle.error().emit();
+                    reported_cycles.push(choices);
+                }
             }
+            // A cycle is *blocking*: the typed-element pass walks the choice
+            // graph assuming it is acyclic and would otherwise recurse forever,
+            // so mark it so the gate stops there.
+            sma.blocking_error = true;
         }
-        // A cycle is *blocking*: the typed-element pass walks the choice
-        // graph assuming it is acyclic and would otherwise recurse forever,
-        // so mark it so the gate stops there.
-        sma.blocking_error = true;
         ControlFlow::Continue(())
     }
 }

@@ -480,6 +480,12 @@ fn path_type_args(args: &Option<Box<GenericArgs>>) -> Vec<&Type> {
     }
 }
 
+/// Types that no field and no method of the bindings gives an object of, and
+/// that Python cannot construct: a method with a parameter of one could not
+/// be called, so it is not exported. `fpp_python/tests/test_binding_sweep.py`
+/// fails when a method is exported that no object of a model can be an
+/// argument of, which is how a type gets here.
+const NEVER_GIVEN: &[&str] = &["ScopeOwner", "TlmChannelIdentifier"];
 const WRAPPERS: &[&str] = &["Box", "Arc", "Rc"];
 const LISTS: &[&str] = &[
     "Vec",
@@ -963,6 +969,14 @@ fn classify_method(
     // struct/enum skip style) rather than dropped silently.
     let mut params: Vec<(String, ArgSpec)> = Vec::new();
     for (pname, pty) in &inputs[rest..] {
+        let desc = type_desc(pty);
+        if NEVER_GIVEN.contains(&desc.trim_start_matches('&')) {
+            let owner_name = ctx.last_segment(owner);
+            ctx.skips.push(format!(
+                "  skip {owner_name}.{name}(): no binding gives a `{desc}` for `{pname}`"
+            ));
+            return None;
+        }
         match arg_spec(ctx, pty, enq) {
             Ok(spec) => params.push((pname.clone(), spec)),
             Err(reason) => {

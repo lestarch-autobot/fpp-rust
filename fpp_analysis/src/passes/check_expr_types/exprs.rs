@@ -30,9 +30,9 @@ impl<'ast> CheckExprTypes<'ast> {
             // the enum definition, so it already has a type
             Symbol::EnumConstant(_) => {}
             // Template constant argument symbol
-            Symbol::TemplateConstantArg { value, .. } => {
+            Symbol::TemplateConstantArg { param_def, value } => {
                 if !a.type_map.contains_key(&value.node_id) {
-                    self.template_constant_arg(a, &symbol)?;
+                    self.template_constant_arg(a, &symbol, param_def, value)?;
                 }
             }
             // Invalid use of a symbol in an expression
@@ -227,6 +227,7 @@ impl<'ast> CheckExprTypes<'ast> {
             let msg = format!("size of type {} is not known in the model", t);
             let result = a.check_displayable_type(type_name.node_id, type_name.span(), &msg);
             if Self::emit_error(result).is_none() {
+                a.early();
                 return ControlFlow::Continue(());
             }
         }
@@ -249,6 +250,7 @@ impl<'ast> CheckExprTypes<'ast> {
         ));
         self.super_visit(a, Node::Expr(node))?;
         if no_duplicates.is_none() {
+            a.early();
             return ControlFlow::Continue(());
         }
         let mut struct_members = Vec::with_capacity(members.len());
@@ -300,6 +302,7 @@ impl<'ast> CheckExprTypes<'ast> {
         // This means it's actually a _use_ of some sort of symbol (constant/enum constant)
         // We can just use the type that was already resolved
         if a.type_map.contains_key(&node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
 
@@ -307,6 +310,7 @@ impl<'ast> CheckExprTypes<'ast> {
         // constant_use has typed; one with no type is a use of a constant
         // whose definition failed to type check
         if a.use_def_map.contains_key(&node.node_id) {
+            a.skip("the type of a constant that is used");
             return ControlFlow::Continue(());
         }
 

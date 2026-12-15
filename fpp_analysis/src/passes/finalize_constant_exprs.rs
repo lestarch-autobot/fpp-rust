@@ -54,6 +54,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
     /// `Map.apply` throws
     fn check_alias_type(&self, a: &Analysis, node: &Expr) -> ControlFlow<()> {
         if !self.in_alias.get() || a.type_map.contains_key(&node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
         SemanticError::InvalidType {
@@ -219,6 +220,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         // its type and value. Otherwise it selects a member of a struct value, so
         // update the type and value of the selection.
         if a.use_def_map.contains_key(&node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
         self.check_alias_type(a, e)?;
@@ -291,8 +293,8 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             // Enum symbol: if this is in scope, then we are in the enum
             // definition, so it already has a type and value
             Symbol::EnumConstant(_) => {}
-            Symbol::TemplateConstantArg { .. } => {
-                self.template_constant_arg(a, &symbol)?;
+            Symbol::TemplateConstantArg { param_def, value } => {
+                self.template_constant_arg(a, &symbol, param_def, value)?;
             }
             // Invalid use of a symbol in an expression
             _ => {
@@ -324,6 +326,7 @@ impl<'ast> Visitor<'ast> for FinalizeConstantExprs<'ast> {
         // An expression with no value failed to type check or to evaluate, and
         // that error is already reported
         if !a.value_map.contains_key(&node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
         self.super_visit(a, Node::Expr(node))?;
@@ -356,6 +359,7 @@ impl<'ast> Visitor<'ast> for FinalizeConstantExprs<'ast> {
         node: &'ast DefConstant,
     ) -> ControlFlow<Self::Break> {
         if !self.finalized_constants.borrow_mut().insert(node.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
         // The expression of a constant is checked for its type, also where
@@ -384,10 +388,13 @@ impl<'ast> UseAnalysisPass<'ast> for FinalizeConstantExprs<'ast> {
         self.constant_use_node(a, node.node_id)
     }
 
-    fn template_constant_arg(&self, a: &mut Analysis, arg: &Symbol) -> ControlFlow<Self::Break> {
-        let Symbol::TemplateConstantArg { param_def, value } = arg else {
-            return ControlFlow::Continue(());
-        };
+    fn template_constant_arg(
+        &self,
+        a: &mut Analysis,
+        arg: &Symbol,
+        param_def: &std::sync::Arc<fpp_ast::TemplateParamConstant>,
+        value: &std::sync::Arc<fpp_ast::Expr>,
+    ) -> ControlFlow<Self::Break> {
         let param_def = param_def.clone();
         let value = value.clone();
         let loc = value.span();

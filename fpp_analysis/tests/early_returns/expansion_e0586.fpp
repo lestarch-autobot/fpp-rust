@@ -1,0 +1,3 @@
+expand V() {
+type C
+}

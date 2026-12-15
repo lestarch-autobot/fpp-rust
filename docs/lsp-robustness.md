@@ -281,6 +281,28 @@ prints it on every CI run, these are single measurements and no bound):
 | Linux aarch64 | resident 4119 MiB, 23 MiB above the count (one CI run) |
 | macOS (arm64) | resident memory is far below the count when the memory compresses (measured before the allocator: footprint 4396 MiB, resident 2641 MiB; with it, one CI run: 2765 MiB resident at a count of 4096 MiB); the soak prints what it sees |
 
+### Counted work: two budgets of the analysis, no clock
+
+The analysis of the worker has two bounds on work that it counts itself.
+Both count things of the model, never time, so the diagnostics of a model
+are the same on every machine. Both use the number
+`WORK_AFTER_FIRST_ERROR` = 1,000,000 (`fpp_lsp_server/src/diagnostics.rs`).
+
+| Budget | Counts | Starts | When it is spent |
+| --- | --- | --- | --- |
+| Work after the first error (`Analysis::spend`, `stop_after_error`) | resolved members of topologies and interfaces (instances, connections, ports, definitions) | at the first error | the analysis ends; the errors found so far are shown (`tests/error_budget.rs`) |
+| Hash work (`Analysis::bound_hash_work`, `spend_on_hash`) | elements of arrays filled with one element that are hashed, 1,024 per unit (`HASHED_ELEMENTS_PER_UNIT`) | at the start of the analysis | two or more unmatched connections at a matched port are not ordered: one error at the port matching says how many there are and that `fpp-check` names the first (`SemanticError::MissingConnectionsNotOrdered`) |
+
+They are two counters because they bound different things at different
+times. The first bounds what the editor does beyond `fpp-check`, which
+stops at its first error; before that error it counts nothing. The hashing
+orders the instances at a matched port to find which unmatched connection
+is the first error, so it comes before the first error, where the first
+budget does not apply; and `fpp-check` does this work too. One counter for
+both would make the errors shown after the first depend on how much was
+hashed before it. The compiler tools, `fpp-diagram` and the Python
+bindings set neither bound (`docs/MODEL-SIZES.md`).
+
 ### No worker outlives the supervisor (rule 11)
 
 | The supervisor ends by | What stops the worker |

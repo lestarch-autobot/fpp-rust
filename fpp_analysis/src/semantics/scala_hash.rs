@@ -111,6 +111,13 @@ fn id_map<'a, V: 'a>(
     )
 }
 
+/// Keeps the hashes of types and values until it is dropped: for a pass
+/// that orders several objects of one analysis by their hashes, so that a
+/// component that instances share is hashed once
+pub(crate) fn several_hashes() -> impl Drop {
+    memo::Call::begin()
+}
+
 /// The hashes of the types and values that one call from outside has
 /// already hashed, by their place in memory.
 ///
@@ -600,10 +607,31 @@ impl Analysis {
         product_hash(
             "AnonArray",
             &[
-                list(&value.elements(), |element| self.value_hash(element)),
+                self.elements_hash(value),
                 option(value.scalar.as_ref(), |scalar| self.value_hash(scalar)),
             ],
         )
+    }
+
+    /// The hash of the list of the elements of `value`. An array filled
+    /// with one element is hashed in constant memory: its size is a number
+    /// of the model, as large as 2^31 - 1 (`docs/MODEL-SIZES.md`). The time
+    /// is one step per element, as the hash of the reference is defined;
+    /// the steps are counted ([`Analysis::spend_on_hash`]), and an analysis
+    /// with a bound on them gives no hash beyond it.
+    fn elements_hash(&self, value: &AnonArrayValue) -> i32 {
+        match value.repeated_element() {
+            Some(element) => {
+                let hash = self.value_hash(element);
+                if !self.spend_on_hash(value.len()) {
+                    return 0;
+                }
+                fpp_scala::hash::indexed_seq_hash_of(std::iter::repeat_n(hash, value.len()))
+            }
+            None => fpp_scala::hash::indexed_seq_hash_of(
+                value.iter().map(|element| self.value_hash(element)),
+            ),
+        }
     }
 
     /// The hash of a `Value.Array`
@@ -797,5 +825,40 @@ fn field_hash(field: &FormatReplacementKind) -> i32 {
             });
             product_hash("Rational", &[option_hash(*precision), kind])
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::semantics::spec::*;
+
+    /// A filled array hashes as the list of its elements written out
+    /// (`docs/MODEL-SIZES.md`)
+    #[test]
+    fn an_array_of_one_element_hashes_as_its_elements_written_out() {
+        with_test_ctx(|| {
+            let a = Analysis::new();
+            let inner = Value::AnonArray(AnonArrayValue::repeated(create_u32(7), 3));
+            for element in [create_u32(0), create_u32(7), create_i32(-1), inner] {
+                for size in (0..=70).chain([255, 256, 1000, 65_536, 100_003]) {
+                    let filled = AnonArrayValue::repeated(element.clone(), size);
+                    let written_out = AnonArrayValue::new(vec![element.clone(); size]);
+                    assert!(filled.repeated_element().is_some());
+                    assert!(written_out.repeated_element().is_none());
+                    let hashes = vec![a.value_hash(&element); size];
+                    let expected = fpp_scala::hash::list_hash(&hashes);
+                    assert_eq!(a.elements_hash(&filled), expected, "size {size}");
+                    assert_eq!(a.elements_hash(&written_out), expected, "size {size}");
+                    assert_eq!(filled.len(), written_out.len());
+                    assert!(
+                        filled
+                            .iter()
+                            .zip(written_out.iter())
+                            .all(|(x, y)| a.value_hash(x) == a.value_hash(y))
+                    );
+                }
+            }
+        });
     }
 }

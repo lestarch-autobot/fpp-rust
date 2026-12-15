@@ -29,6 +29,28 @@ fn span_key(span: Span) -> SpanKey {
     (format!("{}", span.file()), span.start().pos())
 }
 
+/// Whether `state` and the states in it have at most one entry specifier,
+/// one exit specifier and one initial transition each: the reference accepts
+/// more and its generator ends on them.
+fn check_state(state: &DefState) -> Result<(), fpp_core::ReferenceCrash> {
+    State::get_entry_specifier_opt(state)?;
+    State::get_exit_specifier_opt(state)?;
+    State::get_initial_specifier(state)?;
+    State::get_substates(state)
+        .into_iter()
+        .try_for_each(|state| fpp_core::stack::grow(|| check_state(state)))
+}
+
+/// The entry actions of a state that [`check_state`] has passed
+fn entry_actions(state: &DefState) -> &[fpp_ast::Ident] {
+    State::get_entry_actions(state).unwrap_or(&[])
+}
+
+/// The exit actions of a state that [`check_state`] has passed
+fn exit_actions(state: &DefState) -> &[fpp_ast::Ident] {
+    State::get_exit_actions(state).unwrap_or(&[])
+}
+
 /// Lower a state machine (by fully qualified name) into a diagram.
 pub fn lower_state_machine(
     a: &Analysis,
@@ -45,6 +67,18 @@ pub fn lower_state_machine(
             kind: crate::ir::DiagramKind::StateMachine,
             name: name.to_string(),
         });
+    }
+
+    // Every state is asked here for its specifiers, so that below each has
+    // at most one of a kind
+    for member in sm.node.members.as_deref().unwrap_or(&[]) {
+        if let StateMachineMember::DefState(state) = member {
+            check_state(state).map_err(|crash| LowerError::Invalid {
+                kind: crate::ir::DiagramKind::StateMachine,
+                name: name.to_string(),
+                reason: crash.0,
+            })?;
+        }
     }
 
     let ids = Ids::of_machine(sma);
@@ -141,14 +175,10 @@ fn soc_node(sma: &StateMachineAnalysis, ids: &Ids, soc: &StateOrChoice) -> SmNod
 
     match soc {
         StateOrChoice::State(StateMachineSymbol::State(def)) => {
-            let entry_actions: Vec<String> = State::get_entry_actions(def)
-                .iter()
-                .map(|i| i.data.clone())
-                .collect();
-            let exit_actions: Vec<String> = State::get_exit_actions(def)
-                .iter()
-                .map(|i| i.data.clone())
-                .collect();
+            let entry_actions: Vec<String> =
+                entry_actions(def).iter().map(|i| i.data.clone()).collect();
+            let exit_actions: Vec<String> =
+                exit_actions(def).iter().map(|i| i.data.clone()).collect();
             let internal_transitions = internal_transitions_of(def);
             let detail = state_detail(&label, &entry_actions, &exit_actions, &internal_transitions);
             SmNode {
@@ -355,7 +385,7 @@ fn machine_initial_actions(
     if mode == TransitionActionMode::Flattened
         && let StateOrChoice::State(StateMachineSymbol::State(def)) = &target.soc
     {
-        actions.extend(State::get_entry_actions(def).iter().map(|i| i.data.clone()));
+        actions.extend(entry_actions(def).iter().map(|i| i.data.clone()));
     }
     actions
 }
@@ -480,7 +510,7 @@ fn flattened_action_names(sma: &StateMachineAnalysis, arc: &TgArc) -> Vec<String
     // state to itself leaves and enters it again like any other (the
     // generated code calls the entry function of the target in every case).
     if let StateOrChoice::State(StateMachineSymbol::State(def)) = &target {
-        names.extend(State::get_entry_actions(def).iter().map(|i| i.data.clone()));
+        names.extend(entry_actions(def).iter().map(|i| i.data.clone()));
     }
 
     names

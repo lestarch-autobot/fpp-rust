@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Every stop of the semantic check is needed: remove each one alone and
-require that `fpp_analysis/tests/stop_boundaries.rs` fails.
+"""Every stop of the semantic check protects something a user sees: remove
+each one alone and require that the test of its effect fails.
 
 A compiler tool prints its first error only, so its output does not show
 whether the analysis stopped (`scripts/differential-pass-boundaries.py`).
+What a stop protects is the time and the memory that the tool takes on an
+erroneous model, and the diagnostics of the language server, which stops
+at the same places once its budget of work after the first error is spent.
 The stops are the calls of `Analysis::stop_after_error` in
-`fpp_analysis/src/passes`. This script first runs the test on the tree as
-it is, which must pass; then, for each call in turn, it takes the call out
-of the source, runs the test, which must fail, and puts the source back.
-It fails when a stop can be removed without a failure (the stop is not
-needed, or no test shows that it is: delete it or add the test), and when
-the number of stops is not the one it expects (`--expect`, so that a stop
-added without thought is seen).
+`fpp_analysis/src/passes`; `STOPS` below names, for each, the tests of its
+effect (`STATUS.md`, "Stops").
+
+This script first runs those tests on the tree as it is, which must pass;
+then, for each stop in turn, it takes the call out of the source, runs the
+tests of that stop, each of which must fail by name (`test <name> ...
+FAILED` in the output of cargo: another failure, of the build or of
+another test, does not count), and puts the source back. It fails when a
+stop is not in `STOPS` or `STOPS` names one that is not in the source, so
+a stop cannot be added without the test of its effect.
 
     scripts/mutate-stops.py              # all stops
     scripts/mutate-stops.py --list       # print them and exit
@@ -26,9 +32,17 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASSES = os.path.join(ROOT, "fpp_analysis", "src", "passes")
 CALL = "a.stop_after_error()"
-TEST = ["cargo", "test", "-q", "-p", "fpp_analysis", "--test", "stop_boundaries"]
-# The stops between the passes and inside them
-EXPECTED = 22
+# The file of each stop (one per file) with the tests of its effect:
+# (package, test target, name of the test)
+STOPS = {
+    "check_interface_defs.rs": [
+        # Time and memory of fpp-check
+        ("fpp", "growth_rate", "an_interface_diamond_ends_at_its_first_error"),
+    ],
+    "check_topology_defs.rs": [
+        ("fpp", "growth_rate", "a_topology_diamond_ends_at_its_first_error"),
+    ],
+}
 
 
 def stops():
@@ -50,32 +64,39 @@ def without(line):
     return line.replace(CALL, "std::ops::ControlFlow::Continue(())")
 
 
-def test():
-    """Whether the test passes; None when it was not built"""
-    run = subprocess.run(TEST, cwd=ROOT, capture_output=True, text=True)
-    if "test result:" not in run.stdout:
-        sys.stderr.write(run.stdout[-2000:] + run.stderr[-4000:])
-        return None
-    return run.returncode == 0
+def test(package, target, name):
+    """Whether the test passes; None when it did not run (no build, or
+    no such test)"""
+    run = subprocess.run(
+        ["cargo", "test", "-p", package, "--test", target, "--", "--exact", name],
+        cwd=ROOT, capture_output=True, text=True)
+    if f"test {name} ... ok" in run.stdout:
+        return True
+    if f"test {name} ... FAILED" in run.stdout:
+        return False
+    sys.stderr.write(run.stdout[-2000:] + run.stderr[-4000:])
+    return None
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--list", action="store_true", help="print the stops and exit")
-    parser.add_argument("--expect", type=int, default=EXPECTED, help="the number of stops")
     args = parser.parse_args()
     found = stops()
     if args.list:
         for path, index in found:
             print(f"{os.path.relpath(path, ROOT)}:{index + 1}")
         return 0
-    if len(found) != args.expect:
-        print(f"{len(found)} stops, {args.expect} expected: say in EXPECTED of this script "
-              "how many there are, with the test that needs each new one")
+    files = sorted(os.path.basename(path) for path, _ in found)
+    if files != sorted(STOPS):
+        print(f"the stops are in {files}, STOPS of this script has {sorted(STOPS)}: "
+              "name the test of the effect of each stop, one stop per file")
         return 1
-    if test() is not True:
-        print("stop_boundaries does not pass on the tree as it is")
-        return 1
+    for tests in STOPS.values():
+        for package, target, name in tests:
+            if test(package, target, name) is not True:
+                print(f"{name} does not pass on the tree as it is")
+                return 1
     not_needed = []
     for path, index in found:
         with open(path) as source:
@@ -86,17 +107,19 @@ def main():
         try:
             with open(path, "w") as source:
                 source.write("\n".join(lines))
-            passed = test()
+            for package, target, name in STOPS[os.path.basename(path)]:
+                passed = test(package, target, name)
+                if passed is None:
+                    print(f"{place}: {name} did not run without this stop")
+                    return 1
+                print(f"{place}: {name}: "
+                      f"{'PASSES without the stop' if passed else 'fails without the stop'}")
+                if passed:
+                    not_needed.append((place, name))
         finally:
             with open(path, "w") as source:
                 source.write(original)
-        if passed is None:
-            print(f"{place}: the tree without this stop does not build")
-            return 1
-        print(f"{place}: {'NOT NEEDED, the test passes without it' if passed else 'needed'}")
-        if passed:
-            not_needed.append(place)
-    print(f"{len(found) - len(not_needed)} of {len(found)} stops fail the test when removed")
+    print(f"{len(found)} stops, {len(not_needed)} tests that pass without their stop")
     return 1 if not_needed else 0
 
 

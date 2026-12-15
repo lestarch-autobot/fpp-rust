@@ -669,6 +669,18 @@ impl From<SemanticError> for Diagnostic {
                 Diagnostic::new(loc, Level::Error, "no match for this connection")
                     .matching_loc_note(matching_loc)
             }
+            SemanticError::MissingConnectionsNotOrdered {
+                matching_loc,
+                missing,
+            } => Diagnostic::new(
+                matching_loc,
+                Level::Error,
+                format!(
+                    "{missing} connections at this port matching have no match; fpp-check names \
+                     the first of them, which the editor does not compute: the model has arrays \
+                     too large to hash here"
+                ),
+            ),
             SemanticError::MissingPort {
                 loc,
                 spec_msg,

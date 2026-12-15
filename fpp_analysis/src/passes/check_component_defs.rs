@@ -81,7 +81,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs<'ast> {
             }
         }
         a.component = saved;
-        a.stop_after_error()
+        ControlFlow::Continue(())
     }
 
     fn visit_spec_command(

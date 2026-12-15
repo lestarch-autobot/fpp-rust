@@ -27,6 +27,7 @@ impl CheckTopologyInstances {
         };
         if a.partial_topology_map.contains_key(&symbol) {
             // Topology is already in the map: nothing to do
+            a.early();
             return ControlFlow::Continue(());
         }
         // Topology is not in the map: visit it
@@ -40,7 +41,6 @@ impl CheckTopologyInstances {
             .expect("the topology under construction is set");
         a.topology = prev;
         result?;
-        a.stop_after_error()?;
         // Resolve topologies directly imported by top, updating a
         // in the order of the Scala `Map` `directTopologies`
         for (symbol, _) in Topology::in_map_order(&top.direct_topologies) {
@@ -110,6 +110,7 @@ impl<'ast> Visitor<'ast> for CheckTopologyInstances {
             }
             Err(err) => {
                 err.emit();
+                a.early();
                 return ControlFlow::Continue(());
             }
         };

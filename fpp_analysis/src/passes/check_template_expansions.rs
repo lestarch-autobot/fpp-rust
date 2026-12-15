@@ -79,6 +79,7 @@ impl<'ast> Visitor<'ast> for CheckTemplateExpansions {
     ) -> ControlFlow<()> {
         self.spec_template_expand_unexpanded(a, node)?;
         let Some(members) = &node.members else {
+            a.early();
             return ControlFlow::Continue(());
         };
         a.template_expansion_id = Some(node.node_id);

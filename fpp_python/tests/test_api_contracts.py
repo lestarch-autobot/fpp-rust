@@ -279,11 +279,9 @@ def test_every_exported_name_appears_once(module):
     assert duplicated == set()
 
 
-@pytest.mark.parametrize(
-    "name", ["Connection", "PortInstanceIdentifier", "TlmChannelIdentifier"]
-)
+@pytest.mark.parametrize("name", ["Connection", "PortInstanceIdentifier"])
 def test_a_name_the_two_layers_share_means_the_layer_it_is_read_from(name):
-    # Three grammar productions carry the name of a semantic entity. One namespace
+    # Two grammar productions carry the name of a semantic entity. One namespace
     # each is what lets both keep it: `fpp.Connection` is the analyzed connection,
     # `fpp.ast.Connection` the syntax it was analyzed from.
     entity = getattr(f, name)
@@ -317,7 +315,7 @@ def test_the_unions_are_discoverable():
         "TransitionOrDo",
         "TemplateArgKind",
     }
-    assert len(_union_bases()) == 18, sorted(_union_bases())
+    assert len(_union_bases()) == 17, sorted(_union_bases())
 
 
 def test_a_kind_enum_is_answerable_with_isinstance():

@@ -100,7 +100,7 @@ one of the paths of the next two sections.
 | `CheckSemantics/CheckExprTypes.scala:221` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/CheckExprTypes.scala:235` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/CheckExprTypes.scala:255` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
-| `CheckSemantics/CheckExprTypes.scala:272` | apply | yes | 6 tests, first `fpp-check/advb2_ns7` | `fpp_analysis/src/passes/check_expr_types/exprs.rs:343` |
+| `CheckSemantics/CheckExprTypes.scala:272` | apply | yes | 6 tests, first `fpp-check/advb2_ns7` | `fpp_analysis/src/passes/check_expr_types/exprs.rs:347` |
 | `CheckSemantics/CheckExprTypes.scala:298` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/CheckExprTypes.scala:333` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/CheckExprTypes.scala:381` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
@@ -159,9 +159,9 @@ one of the paths of the next two sections.
 | `CheckSemantics/ConstructDictionaryMap.scala:72` | get | no | class `current`: the definition being visited (`a.component.get` and the like) | |
 | `CheckSemantics/EnterModuleSymbols.scala:27` | apply | no | class `scope`: `symbolScopeMap(symbol)` and the scope of a name | |
 | `CheckSemantics/EnterTemplateExpansionSymbols.scala:17` | get | no | class `shape`: shapes that the parser guarantees | |
-| `CheckSemantics/EnterTemplateExpansionSymbols.scala:43` | throw | yes | 30 tests, first `fpp-check/r7_expand_m_inner` | `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:81` |
+| `CheckSemantics/EnterTemplateExpansionSymbols.scala:43` | throw | yes | 30 tests, first `fpp-check/r7_expand_m_inner` | `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:82` |
 | `CheckSemantics/EvalConstantExprs.scala:10` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
-| `CheckSemantics/EvalConstantExprs.scala:20` | throw | yes | 15 tests, first `fpp-check/r4_f1_use_component` | `fpp_analysis/src/passes/eval_constant_exprs.rs:305` |
+| `CheckSemantics/EvalConstantExprs.scala:20` | throw | yes | 15 tests, first `fpp-check/r4_f1_use_component` | `fpp_analysis/src/passes/eval_constant_exprs.rs:312` |
 | `CheckSemantics/EvalConstantExprs.scala:23` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
 | `CheckSemantics/EvalConstantExprs.scala:34` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
 | `CheckSemantics/EvalConstantExprs.scala:49` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
@@ -173,13 +173,13 @@ one of the paths of the next two sections.
 | `CheckSemantics/EvalConstantExprs.scala:99` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/EvalConstantExprs.scala:101` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/EvalConstantExprs.scala:102` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
-| `CheckSemantics/EvalConstantExprs.scala:115` | apply | yes | 5 tests, first `fpp-check/r4_probe_30` | `fpp_analysis/src/passes/eval_constant_exprs.rs:338` |
+| `CheckSemantics/EvalConstantExprs.scala:115` | apply | yes | 5 tests, first `fpp-check/r4_probe_30` | `fpp_analysis/src/passes/eval_constant_exprs.rs:345` |
 | `CheckSemantics/EvalConstantExprs.scala:118` | throw | no | the type of an array expression node is set by `CheckExprTypes.exprArrayNode`, always to an `AnonArray` (an empty array is a syntax error) | |
 | `CheckSemantics/EvalConstantExprs.scala:121` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
 | `CheckSemantics/EvalConstantExprs.scala:135` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
-| `CheckSemantics/EvalConstantExprs.scala:138` | throw | yes | 15 tests, first `fpp-check/r4_f1_subscript_int` | `fpp_analysis/src/passes/eval_constant_exprs.rs:401` |
+| `CheckSemantics/EvalConstantExprs.scala:138` | throw | yes | 15 tests, first `fpp-check/r4_f1_subscript_int` | `fpp_analysis/src/passes/eval_constant_exprs.rs:408` |
 | `CheckSemantics/EvalConstantExprs.scala:143` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
-| `CheckSemantics/EvalConstantExprs.scala:146` | throw | yes | 9 tests, first `fpp-check/advb_num_idx3` | `fpp_analysis/src/passes/eval_constant_exprs.rs:423` |
+| `CheckSemantics/EvalConstantExprs.scala:146` | throw | yes | 9 tests, first `fpp-check/advb_num_idx3` | `fpp_analysis/src/passes/eval_constant_exprs.rs:430` |
 | `CheckSemantics/EvalConstantExprs.scala:169` | apply | no | class `checked`: partial operations behind a check in the same function | |
 | `CheckSemantics/EvalConstantExprs.scala:197` | arith | no | class `literal`: arithmetic and number parsing | |
 | `CheckSemantics/EvalConstantExprs.scala:202` | arith | no | class `literal`: arithmetic and number parsing | |
@@ -192,7 +192,7 @@ one of the paths of the next two sections.
 | `CheckSemantics/EvalConstantExprs.scala:245` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
 | `CheckSemantics/EvalConstantExprs.scala:272` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
 | `CheckSemantics/EvalConstantExprs.scala:276` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
-| `CheckSemantics/EvalConstantExprs.scala:278` | apply | yes | 31 tests, first `fpp-check/r4_f1_in_component` | `fpp_analysis/src/passes/eval_constant_exprs.rs:693` |
+| `CheckSemantics/EvalConstantExprs.scala:278` | apply | yes | 31 tests, first `fpp-check/r4_f1_in_component` | `fpp_analysis/src/passes/eval_constant_exprs.rs:702` |
 | `CheckSemantics/EvalConstantExprs.scala:280` | apply | no | class `checked`: partial operations behind a check in the same function | |
 | `CheckSemantics/EvalConstantExprs.scala:352` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/EvalImpliedEnumConsts.scala:29` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
@@ -206,11 +206,11 @@ one of the paths of the next two sections.
 | `CheckSemantics/FinalizeConstantExprs.scala:81` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/FinalizeConstantExprs.scala:84` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/FinalizeConstantExprs.scala:86` | apply | no | class `checked`: partial operations behind a check in the same function | |
-| `CheckSemantics/FinalizeConstantExprs.scala:99` | apply | yes | 5 tests, first `fpp-check/r4_f1_member_paren_ok` | `fpp_analysis/src/passes/finalize_constant_exprs.rs:61` |
+| `CheckSemantics/FinalizeConstantExprs.scala:99` | apply | yes | 5 tests, first `fpp-check/r4_f1_member_paren_ok` | `fpp_analysis/src/passes/finalize_constant_exprs.rs:62` |
 | `CheckSemantics/FinalizeConstantExprs.scala:104` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
 | `CheckSemantics/FinalizeConstantExprs.scala:109` | apply | no | class `typemap`: `typeMap(id)` of an expression or type name | |
 | `CheckSemantics/FinalizeConstantExprs.scala:110` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
-| `CheckSemantics/FinalizeConstantExprs.scala:120` | apply | yes | 7 tests, first `fpp-check/r4_f1_member_literal_ok` | `fpp_analysis/src/passes/finalize_constant_exprs.rs:61` |
+| `CheckSemantics/FinalizeConstantExprs.scala:120` | apply | yes | 7 tests, first `fpp-check/r4_f1_member_literal_ok` | `fpp_analysis/src/passes/finalize_constant_exprs.rs:62` |
 | `CheckSemantics/FinalizeConstantExprs.scala:124` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
 | `CheckSemantics/FinalizeConstantExprs.scala:134` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
 | `CheckSemantics/FinalizeConstantExprs.scala:155` | apply | no | class `valuemap`: `valueMap(id)` of an expression | |
@@ -305,7 +305,7 @@ one of the paths of the next two sections.
 | `Semantics/ResolveTopology/ResolvePartiallyNumbered.scala:161` | apply | no | class `defmap`: the maps of checked definitions | |
 | `Semantics/ResolveTopology/ResolveTopologyInstances.scala:14` | apply | no | class `defmap`: the maps of checked definitions | |
 | `Semantics/ResolveTopology/ResolveTopologyInstances.scala:22` | apply | no | class `defmap`: the maps of checked definitions | |
-| `Semantics/StateMachine/State.scala:17` | throw | yes | 3 tests, first `fpp-to-cpp/r5b_site_sm_dup_entry` | `fpp_analysis/src/semantics/state_machine/state.rs:12` |
+| `Semantics/StateMachine/State.scala:17` | throw | yes | 3 tests, first `fpp-to-cpp/r5b_site_sm_dup_entry` | `fpp_analysis/src/semantics/state_machine/state.rs:19` |
 | `Semantics/StateMachine/StateMachine.scala:56` | throw | no | class `graph`: the transition graph of a state machine | |
 | `Semantics/StateMachine/StateMachineAnalysis.scala:64` | apply | no | class `graph`: the transition graph of a state machine | |
 | `Semantics/StateMachine/StateMachineAnalysis.scala:102` | apply | no | class `usedef`: `useDefMap(id)` of a use, and resolving uses again | |
@@ -362,52 +362,53 @@ would differ from the reference in status.
 | `fpp_analysis/src/passes/check_component_defs.rs:31` | the component being checked |
 | `fpp_analysis/src/passes/check_component_defs.rs:69` | the symbol of a component |
 | `fpp_analysis/src/passes/check_component_instance_defs.rs:42` | a component instance |
-| `fpp_analysis/src/passes/check_component_instance_defs.rs:67` | the component instance being checked |
-| `fpp_analysis/src/passes/check_expr_types.rs:94` | the type of a template argument or of its parameter |
+| `fpp_analysis/src/passes/check_component_instance_defs.rs:68` | the component instance being checked |
+| `fpp_analysis/src/passes/check_expr_types.rs:98` | the type of a template argument or of its parameter |
 | `fpp_analysis/src/passes/check_expr_types/exprs.rs:60` | the type of an array element |
 | `fpp_analysis/src/passes/check_expr_types/exprs.rs:93` | the type of an operand |
 | `fpp_analysis/src/passes/check_expr_types/exprs.rs:111` | the type of an operand |
 | `fpp_analysis/src/passes/check_expr_types/exprs.rs:132` | the type of an operand |
-| `fpp_analysis/src/passes/check_expr_types/exprs.rs:260` | the type of a struct member |
-| `fpp_analysis/src/passes/check_expr_types/exprs.rs:316` | the type of the expression of a member selection |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:262` | the type of a struct member |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:313` | the type of a constant that is used |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:320` | the type of the expression of a member selection |
 | `fpp_analysis/src/passes/check_framework_constant_values.rs:53` | the value of a framework constant |
 | `fpp_analysis/src/passes/check_framework_constant_values.rs:73` | the value of a framework constant |
 | `fpp_analysis/src/passes/check_framework_constant_values.rs:93` | the value of a framework constant |
 | `fpp_analysis/src/passes/check_framework_defs.rs:89` | the symbol of a definition |
 | `fpp_analysis/src/passes/check_framework_defs.rs:206` | the symbol of a definition |
-| `fpp_analysis/src/passes/check_interface_defs.rs:113` | the symbol of an interface |
-| `fpp_analysis/src/passes/check_interface_defs.rs:145` | an imported interface |
+| `fpp_analysis/src/passes/check_interface_defs.rs:116` | the symbol of an interface |
+| `fpp_analysis/src/passes/check_interface_defs.rs:157` | an imported interface |
 | `fpp_analysis/src/passes/check_template_interface_args.rs:72` | a template argument that its topology failed to resolve |
-| `fpp_analysis/src/passes/check_topology_defs.rs:26` | the symbol of a topology |
+| `fpp_analysis/src/passes/check_topology_defs.rs:73` | the symbol of a topology |
 | `fpp_analysis/src/passes/check_topology_instances.rs:25` | the symbol of a topology |
 | `fpp_analysis/src/passes/check_topology_instances.rs:108` | the instance of a topology |
 | `fpp_analysis/src/passes/check_type_uses.rs:45` | a type use that did not resolve |
 | `fpp_analysis/src/passes/check_use_def_cycles.rs:86` | a use that did not resolve |
-| `fpp_analysis/src/passes/check_uses.rs:236` | the template of an expansion that was entered |
-| `fpp_analysis/src/passes/check_uses.rs:321` | the definition of an implied use |
-| `fpp_analysis/src/passes/construct_dictionary_map.rs:82` | the symbol of a topology |
-| `fpp_analysis/src/passes/construct_dictionary_map.rs:87` | the dictionary of a topology |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:89` | the value of a template argument |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:215` | the value of an implied enum constant |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:229` | the integer value of an enum constant |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:236` | the enum type of an enum constant |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:313` | the definition of a constant use |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:362` | the value of an array element |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:406` | the value of a subscripted array |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:428` | the value of an array index |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:479` | the value of an operand |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:573` | the type of the operand of sizeof |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:594` | the integer value of a string size |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:644` | the value of a struct member |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:657` | the value of an operand |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:684` | the value of a struct whose member is selected |
+| `fpp_analysis/src/passes/check_uses.rs:238` | the template of an expansion that was entered |
+| `fpp_analysis/src/passes/check_uses.rs:323` | the definition of an implied use |
+| `fpp_analysis/src/passes/construct_dictionary_map.rs:83` | the symbol of a topology |
+| `fpp_analysis/src/passes/construct_dictionary_map.rs:88` | the dictionary of a topology |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:92` | the value of a template argument |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:220` | the value of an implied enum constant |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:234` | the integer value of an enum constant |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:241` | the enum type of an enum constant |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:320` | the definition of a constant use |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:369` | the value of an array element |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:413` | the value of a subscripted array |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:435` | the value of an array index |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:486` | the value of an operand |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:580` | the type of the operand of sizeof |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:601` | the integer value of a string size |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:652` | the value of a struct member |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:665` | the value of an operand |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:693` | the value of a struct whose member is selected |
 | `fpp_analysis/src/passes/eval_implied_enum_consts.rs:43` | the enum type of an implied enum constant |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:113` | the value of an array element |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:151` | the value of a subscripted array |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:161` | the value of an array index |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:282` | the definition of a use |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:398` | the type of a template parameter |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:402` | the value of a template argument |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:114` | the value of an array element |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:152` | the value of a subscripted array |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:162` | the value of an array index |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:284` | the definition of a use |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:405` | the type of a template parameter |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:409` | the value of a template argument |
 | `fpp_analysis/src/passes/finalize_type_defs.rs:144` | the size of an array type |
 | `fpp_analysis/src/passes/finalize_type_defs.rs:359` | the symbol of a definition |
 | `fpp_analysis/src/semantics/component_instance.rs:178` | the symbol of a component instance |
@@ -424,57 +425,57 @@ by an earlier visit or is not this visitor's. "Reported": an error
 was reported on this path or before it, and the reason says where.
 
 
-42 returns: 25 "Done", 15 "Reported", the others say what they record instead.
+35 returns: 19 "Done", 14 "Reported", the others say what they record instead.
 The report of the seventh review
 spoke of 18 such returns; that was a count by hand of three kinds
 (memoization, topologies that are no deployment, state machines
 after a reported error) and it was wrong. No 18 rows are meant: the
 scan that writes this table is the count.
 
-| Place | Condition | Why nothing is recorded |
-| --- | --- | --- |
-| `fpp_analysis/src/passes/check_expr_types.rs:78` | `let Symbol::TemplateConstantArg { param_def, value } = arg else {` | Done: not a constant argument; the caller passes every kind of bound parameter and the other kinds have no expression |
-| `fpp_analysis/src/passes/check_expr_types.rs:83` | `if !self.visited.borrow_mut().insert(value.node_id) {` | Done: the argument was typed by an earlier visit |
-| `fpp_analysis/src/passes/check_expr_types.rs:145` | `{` | Done: the constant was typed by an earlier visit (a use before the definition) |
-| `fpp_analysis/src/passes/check_expr_types/exprs.rs:230` | `if Self::emit_error(result).is_none() {` | Reported: on the line above, the type of `sizeof` is not displayable |
-| `fpp_analysis/src/passes/check_expr_types/exprs.rs:252` | `if no_duplicates.is_none() {` | Reported: four lines above, a duplicate struct member |
-| `fpp_analysis/src/passes/check_expr_types/exprs.rs:303` | `if a.type_map.contains_key(&node.node_id) {` | Done: the dot expression is a use that `constant_use` typed |
-| `fpp_analysis/src/passes/check_expr_types/exprs.rs:310` | `if a.use_def_map.contains_key(&node.node_id) {` | Reported: a use of a constant whose definition failed to type check, reported at the definition; a use that resolves is typed by the return above |
-| `fpp_analysis/src/passes/check_interface_defs.rs:29` | `if a.interface_map.contains_key(symbol) {` | Done: the interface was resolved by an earlier visit |
-| `fpp_analysis/src/passes/check_interface_defs.rs:32` | `let Symbol::Interface(node) = symbol.clone() else {` | Done: the only caller passes interface symbols |
-| `fpp_analysis/src/passes/check_interface_defs.rs:150` | `err.emit();` | Reported: on the line above |
-| `fpp_analysis/src/passes/check_template_expansions.rs:82` | `let Some(members) = &node.members else {` | Reported: an expansion that was not expanded; the call above reports it, or CheckTemplateUses reported that its name does not resolve |
-| `fpp_analysis/src/passes/check_topology_defs.rs:31` | `if a.topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit |
-| `fpp_analysis/src/passes/check_topology_instances.rs:30` | `if a.partial_topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit |
-| `fpp_analysis/src/passes/check_topology_instances.rs:113` | `err.emit();` | Reported: on the line above |
-| `fpp_analysis/src/passes/check_type_uses.rs:277` | `}` | Done: the type name has a type, the resolved one or the unknown type assigned on the lines above after CheckUses reported the name |
-| `fpp_analysis/src/passes/check_uses.rs:227` | `let Some(members) = &node.members else {` | Reported: the template name did not resolve and CheckTemplateUses reported it |
-| `fpp_analysis/src/passes/check_uses.rs:230` | `if !a.template_expansion_map.contains_key(&node.node_id) {` | Reported: EnterTemplateExpansionSymbols enters every expansion with members or ends the analysis; the map lacks one only in the language server, after that error |
-| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:120` | `if enum_use.is_empty() {` | Done: a name of one part cannot be an enum constant, as in the reference |
-| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:184` | `if a.input_file_set.contains(&file) {` | Done: the file is an input file, which the reference leaves out of the dependencies |
-| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:202` | `a.missing_dependency_file_set.insert(file);` | Recorded as a missing dependency file, which `fpp-depend -m` writes, as the reference does |
-| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:216` | `a.missing_dependency_file_set.insert(file); #2` | Recorded as a missing dependency file, as above |
-| `fpp_analysis/src/passes/construct_dictionary_map.rs:79` | `if !node.is_deployment {` | Done: only a deployment topology has a dictionary, as in the reference |
-| `fpp_analysis/src/passes/construct_implied_use_map.rs:93` | `if !node.is_deployment {` | Done: only a deployment topology has implied uses, as in the reference |
-| `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:55` | `let Some(members) = &node.members else {` | Reported: the template name did not resolve and CheckTemplateUses reported it |
-| `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:94` | `Ok(_) =>` | Reported: the template name did not resolve and CheckTemplateUses reported it; a name that resolves to another kind is the internal error of the arm above |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:72` | `let Symbol::TemplateConstantArg { param_def, value } = arg else {` | Done: not a constant argument |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:156` | `if a.value_map.contains_key(&node.node_id) {` | Done: the constant was evaluated by an earlier visit |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:210` | `if a.value_map.contains_key(&node.node_id) { #2` | Done: the enum constant was evaluated by an earlier visit |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:248` | `if a.value_map.contains_key(&node.node_id) { #3` | Done: the expression was evaluated by an earlier visit |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:253` | `if !a.type_map.contains_key(&node.node_id) && !self.in_alias.get() {` | Reported: an expression with no type failed in CheckExprTypes; the compiler tools stop after that pass |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:610` | `}` | Done: the value of `sizeof` of a string type was assigned on the lines above |
-| `fpp_analysis/src/passes/eval_constant_exprs.rs:678` | `if a.value_map.contains_key(&node.node_id) { #4` | Done: the dot expression is a use that `constant_use` evaluated |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:57` | `if !self.in_alias.get() \|\| a.type_map.contains_key(&node.node_id) {` | Done: the check applies only to an untyped expression of an alias type; otherwise there is nothing to check |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:222` | `if a.use_def_map.contains_key(&node.node_id) {` | Done: the dot expression is a use, finalized by the visit of the use |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:327` | `if !a.value_map.contains_key(&node.node_id) {` | Reported: an expression with no value failed in CheckExprTypes or EvalConstantExprs; the compiler tools stop after those passes |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:359` | `if !self.finalized_constants.borrow_mut().insert(node.node_id) {` | Done: the constant was finalized by an earlier visit |
-| `fpp_analysis/src/passes/finalize_constant_exprs.rs:389` | `let Symbol::TemplateConstantArg { param_def, value } = arg else {` | Done: not a constant argument |
-| `fpp_analysis/src/passes/finalize_type_defs.rs:363` | `if a.visited_symbol_set.contains(&symbol) {` | Done: the definition was finalized by an earlier visit |
-| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:30` | `if sma.blocking_error {` | Reported: `blocking_error` is set only where CheckStateMachineUses emits an error |
-| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:39` | `if sma.blocking_error { #2` | Reported: set only where the check of the initial transitions emits an error |
-| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:45` | `if sma.blocking_error { #3` | Reported: set only where CheckTransitionGraph emits an error |
-| `fpp_analysis/src/passes/state_machine/check_transition_graph/check_choice_cycles.rs:29` | `let Some(first) = first else {` | Done: no choice reaches a cycle, so there is no error to report |
+Each return is reached by the model named in the last column, of
+`fpp_analysis/tests/early_returns`: the return calls `Analysis::early`,
+and `fpp_analysis/tests/early_returns.rs` runs the semantic check
+(without a stop, as the language server does) and the dependency
+analysis on the model and fails unless the call of that line was
+made. A return with no model fails that test.
+
+| Place | Condition | Why nothing is recorded | Reached by |
+| --- | --- | --- | --- |
+| `fpp_analysis/src/passes/check_component_instance_defs.rs:48` | `err.emit();` | Reported: on the line above | `multi_error_m0017.fpp` |
+| `fpp_analysis/src/passes/check_expr_types.rs:87` | `if !self.visited.borrow_mut().insert(value.node_id) {` | Done: the argument was typed by an earlier visit | `multi_error_m0191.fpp` |
+| `fpp_analysis/src/passes/check_expr_types.rs:150` | `{` | Done: the constant was typed by an earlier visit (a use before the definition) | `multi_error_m0401.fpp` |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:231` | `if Self::emit_error(result).is_none() {` | Reported: on the line above, the type of `sizeof` is not displayable | `multi_error_m0325.fpp` |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:254` | `if no_duplicates.is_none() {` | Reported: four lines above, a duplicate struct member | `multi_error_m0183.fpp` |
+| `fpp_analysis/src/passes/check_expr_types/exprs.rs:306` | `if a.type_map.contains_key(&node.node_id) {` | Done: the dot expression is a use that `constant_use` typed | `crash_mutants_k3_007681.fpp` |
+| `fpp_analysis/src/passes/check_interface_defs.rs:36` | `if a.interface_map.contains_key(symbol) {` | Done: the interface was resolved by an earlier visit | `multi_error_m0585.fpp` |
+| `fpp_analysis/src/passes/check_template_expansions.rs:83` | `let Some(members) = &node.members else {` | Reported: an expansion that was not expanded; the call above reports it, or CheckTemplateUses reported that its name does not resolve | `expansion_e0165.fpp` |
+| `fpp_analysis/src/passes/check_topology_defs.rs:79` | `if a.topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit | `multi_error_m0074.fpp` |
+| `fpp_analysis/src/passes/check_topology_instances.rs:31` | `if a.partial_topology_map.contains_key(&symbol) {` | Done: the topology was resolved by an earlier visit | `multi_error_m0074.fpp` |
+| `fpp_analysis/src/passes/check_topology_instances.rs:114` | `err.emit();` | Reported: on the line above | `multi_error_m0000.fpp` |
+| `fpp_analysis/src/passes/check_type_uses.rs:278` | `}` | Done: the type name has a type, the resolved one or the unknown type assigned on the lines above after CheckUses reported the name | `expansion_e0346.fpp` |
+| `fpp_analysis/src/passes/check_uses.rs:228` | `let Some(members) = &node.members else {` | Reported: the template name did not resolve and CheckTemplateUses reported it | `expansion_e0165.fpp` |
+| `fpp_analysis/src/passes/check_uses.rs:232` | `if !a.template_expansion_map.contains_key(&node.node_id) {` | Reported: EnterTemplateExpansionSymbols enters every expansion with members or ends the analysis; the map lacks one only in the language server, after that error | `expansion_e0586.fpp` |
+| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:121` | `if enum_use.is_empty() {` | Done: a name of one part cannot be an enum constant, as in the reference | `expansion_e0545.fpp` |
+| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:186` | `if a.input_file_set.contains(&file) {` | Done: the file is an input file, which the reference leaves out of the dependencies | `dependencies.fpp` |
+| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:205` | `a.missing_dependency_file_set.insert(file);` | Recorded as a missing dependency file, which `fpp-depend -m` writes, as the reference does | `dependencies.fpp` |
+| `fpp_analysis/src/passes/compute_dependencies/add_dependencies.rs:220` | `a.missing_dependency_file_set.insert(file); #2` | Recorded as a missing dependency file, as above | `dependencies.fpp` |
+| `fpp_analysis/src/passes/construct_dictionary_map.rs:80` | `if !node.is_deployment {` | Done: only a deployment topology has a dictionary, as in the reference | `expansion_e0204.fpp` |
+| `fpp_analysis/src/passes/construct_implied_use_map.rs:94` | `if !node.is_deployment {` | Done: only a deployment topology has implied uses, as in the reference | `expansion_e0204.fpp` |
+| `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:56` | `let Some(members) = &node.members else {` | Reported: the template name did not resolve and CheckTemplateUses reported it | `expansion_e0165.fpp` |
+| `fpp_analysis/src/passes/enter_template_expansion_symbols.rs:97` | `Ok(_) => {` | Reported: the template name did not resolve and CheckTemplateUses reported it; a name that resolves to another kind is the internal error of the arm above | `expansion_e0586.fpp` |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:160` | `if a.value_map.contains_key(&node.node_id) {` | Done: the constant was evaluated by an earlier visit | `multi_error_m0509.fpp` |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:215` | `if a.value_map.contains_key(&node.node_id) { #2` | Done: the enum constant was evaluated by an earlier visit | `expansion_e0425.fpp` |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:254` | `if a.value_map.contains_key(&node.node_id) { #3` | Done: the expression was evaluated by an earlier visit | `multi_error_m0239.fpp` |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:260` | `if !a.type_map.contains_key(&node.node_id) && !self.in_alias.get() {` | Reported: an expression with no type failed in CheckExprTypes; the compiler tools stop after that pass | `multi_error_m0412.fpp` |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:618` | `}` | Done: the value of `sizeof` of a string type was assigned on the lines above | `multi_error_m0096.fpp` |
+| `fpp_analysis/src/passes/eval_constant_exprs.rs:687` | `if a.value_map.contains_key(&node.node_id) { #4` | Done: the dot expression is a use that `constant_use` evaluated | `multi_error_m0310.fpp` |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:58` | `if !self.in_alias.get() \|\| a.type_map.contains_key(&node.node_id) {` | Done: the check applies only to an untyped expression of an alias type; otherwise there is nothing to check | `multi_error_m0315.fpp` |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:224` | `if a.use_def_map.contains_key(&node.node_id) {` | Done: the dot expression is a use, finalized by the visit of the use | `multi_error_m0310.fpp` |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:330` | `if !a.value_map.contains_key(&node.node_id) {` | Reported: an expression with no value failed in CheckExprTypes or EvalConstantExprs; the compiler tools stop after those passes | `multi_error_m0412.fpp` |
+| `fpp_analysis/src/passes/finalize_constant_exprs.rs:363` | `if !self.finalized_constants.borrow_mut().insert(node.node_id) {` | Done: the constant was finalized by an earlier visit | `multi_error_m0315.fpp` |
+| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:31` | `if sma.blocking_error {` | Reported: `blocking_error` is set only where CheckStateMachineUses emits an error | `multi_error_m0023.fpp` |
+| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:41` | `if sma.blocking_error { #2` | Reported: set only where the check of the initial transitions emits an error | `multi_error_m0592.fpp` |
+| `fpp_analysis/src/passes/state_machine/check_state_machine_semantics.rs:48` | `if sma.blocking_error { #3` | Reported: set only where CheckTransitionGraph emits an error | `multi_error_m0496.fpp` |
 
 ## `panic!`, `unreachable!`, `expect` and `unwrap` in `fpp/src/tools`
 

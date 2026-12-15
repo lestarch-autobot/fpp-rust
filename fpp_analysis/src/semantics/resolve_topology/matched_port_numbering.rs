@@ -236,9 +236,30 @@ fn check_for_missing_connections(
         icm1: &InstanceConnectionMap,
         icm2: &InstanceConnectionMap,
     ) -> SemanticResult {
+        // The order decides only which of several missing connections is
+        // the first: with none or one there is nothing to order, and the
+        // hashes, which may take seconds (`Analysis::bound_hash_work`), are
+        // not computed
+        let mut missing = icm1.iter().filter(|(ci, _)| !icm2.contains_key(*ci));
+        let (Some((_, first)), second) = (missing.next(), missing.next()) else {
+            return Ok(());
+        };
+        if second.is_none() {
+            return Err(SemanticError::MissingConnection {
+                loc: first.get_loc(),
+                matching_loc,
+            });
+        }
+        let _hashes = crate::semantics::scala_hash::several_hashes();
         let instances = collection_order(icm1.iter().collect(), |(ci, _)| {
             a.component_instance_scala_hash(ci)
         });
+        if a.hash_work_is_refused() {
+            return Err(SemanticError::MissingConnectionsNotOrdered {
+                matching_loc,
+                missing: missing.count() + 2,
+            });
+        }
         for (ci, c) in instances {
             if !icm2.contains_key(ci) {
                 return Err(SemanticError::MissingConnection {

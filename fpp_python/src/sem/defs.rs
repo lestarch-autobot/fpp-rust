@@ -16,7 +16,6 @@ fpp_python_macros::fpp_sem_bindings! {
     analysis native fpp_analysis::Analysis {
         fields {
             stop_after_error: skip,
-            passes_begun: usize,
             include_context_map: skip,
             input_file_set: list(str),
             level: usize,
@@ -76,11 +75,11 @@ fpp_python_macros::fpp_sem_bindings! {
             get_represented_component_instance(id: node) throws(SemanticError) -> opt(rewrap(InterfaceInstance::Component)),
             get_represented_symbol(id: node) -> opt(union(Symbol)),
             get_represented_topology_symbol(symbol: ref union(Symbol)) -> opt(union(Symbol)),
-            get_scope(owner: ref union(ScopeOwner)) -> opt(entity(Scope)),
             get_symbol_scope(symbol: ref opt(union(Symbol))) -> opt(entity(Scope)),
             get_template_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
             get_topology(id: node) throws(SemanticError) -> opt(entity(Topology)),
             get_topology_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
+            hash_work -> usize,
             implied_uses(node: node) -> opt(entity(ImpliedUseSet)),
             included_file_set -> list(str),
             lookup_scope(symbol: ref union(Symbol)) -> opt(entity(Scope)),
@@ -196,15 +195,6 @@ fpp_python_macros::fpp_sem_bindings! {
         }
         methods {
             port_returns_value -> opt(span),
-        }
-    }
-
-    union ScopeOwner native fpp_analysis::semantics::ScopeOwner handle clone alias "ScopeOwner" accessor native {
-        variants {
-            Global => GlobalScopeOwner : unit,
-            Symbol => SymbolScopeOwner : union(Symbol),
-            TemplateParams => TemplateParamsScopeOwner : node,
-            TemplateExpansion => TemplateExpansionScopeOwner : node,
         }
     }
 
@@ -710,9 +700,6 @@ fpp_python_macros::fpp_sem_bindings! {
             container_entry_map: map(bigint, entity(ContainerEntry)),
             tlm_packet_set_map: map(str, entity(TlmPacketSet)),
         }
-        methods {
-            find_numeric_id_for_channel(t: ref entity(Topology), channel_id: ref entity(TlmChannelIdentifier)) throws(SemanticError) -> bigint,
-        }
     }
 
     entity Endpoint native fpp_analysis::semantics::Endpoint identity raw_handle repr display {
@@ -1030,18 +1017,6 @@ fpp_python_macros::fpp_sem_bindings! {
         }
         methods {
             get_qualified_name -> str,
-        }
-    }
-
-    entity TlmChannelIdentifier native fpp_analysis::semantics::TlmChannelIdentifier repr display {
-        fields {
-            node: astdef(TlmChannelIdentifier),
-            component_instance: rewrap(InterfaceInstance::Component),
-            tlm_channel: entity(TlmChannel),
-        }
-        methods {
-            get_qualified_name -> str,
-            get_unqualified_name -> str,
         }
     }
 

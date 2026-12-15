@@ -18,7 +18,9 @@ jobs:
   pytest:
     name: "Pytest (Python ${{ matrix.python-version }}, ${{ matrix.runner }})"
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    # The sweeps of the corpus and of the models of sizes take 12 to 15 minutes
+    # on a runner of four processors
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

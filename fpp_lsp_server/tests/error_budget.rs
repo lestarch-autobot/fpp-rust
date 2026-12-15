@@ -114,7 +114,8 @@ fn the_budget_is_counted_work() {
         let found = diagnostics("error_budget_count", &text, 0);
         assert_eq!(messages(&found), expected, "{levels} levels: {found:?}");
         let start = std::time::Instant::now();
-        let slowed = diagnostics("error_budget_count_slow", &text, 3);
+        // 4 ms at each of the about 3,800 questions whether to stop
+        let slowed = diagnostics("error_budget_count_slow", &text, 4);
         let took = start.elapsed();
         println!("{levels} levels, slowed: {:.1} s", took.as_secs_f64());
         assert_eq!(found, slowed, "{levels} levels");
@@ -227,4 +228,112 @@ fn an_edit_ends_the_analysis_of_the_text_before_it() {
     );
     assert_eq!(client.diagnostics(&uri), Vec::new());
     client.stop();
+}
+
+/// Six instances at a matched port of `c0`, four of them without the
+/// matching connection, and a parameter whose default value is an array of
+/// `size` equal elements: the first of the four is the first in the order
+/// of the hashes of the instances, which takes one step per element.
+fn unmatched(size: u64) -> String {
+    let mut text = format!(
+        "module Fw {{\n port Cmd\n port CmdReg\n port CmdResponse\n port PrmGet\n port PrmSet\n}}\n\
+         array A = [{size}] U8\nport P\npassive component C {{\n param p: A\n\
+         command recv port cmdIn\n command reg port cmdRegOut\n command resp port cmdResponseOut\n\
+         param get port prmGet\n param set port prmSet\n output port o: [8] P\n\
+         sync input port i: [8] P\n match o with i\n}}\n"
+    );
+    for instance in 0..7 {
+        text += &format!(
+            "instance c{instance}: C base id {}\n",
+            4096 * (instance + 1)
+        );
+    }
+    text += "topology T {\n";
+    for instance in 0..7 {
+        text += &format!(" instance c{instance}\n");
+    }
+    text += " connections X {\n";
+    for instance in 1..7 {
+        text += &format!("  c0.o -> c{instance}.i\n");
+    }
+    text + "  c2.o -> c0.i\n  c5.o -> c0.i\n }\n}\n"
+}
+
+/// `fpp-check` of this build, made if this test runs without it
+fn fpp_check() -> std::path::PathBuf {
+    let server = std::path::Path::new(env!("CARGO_BIN_EXE_fpp_lsp_server"));
+    let tool = server.with_file_name(format!("fpp-check{}", std::env::consts::EXE_SUFFIX));
+    if !tool.exists() {
+        let mut build = std::process::Command::new(env!("CARGO"));
+        build.args(["build", "-p", "fpp", "--bin", "fpp-check"]);
+        if !cfg!(debug_assertions) {
+            build.arg("--release");
+        }
+        let status = build.status().expect("cargo runs");
+        assert!(status.success() && tool.exists(), "no {tool:?}");
+    }
+    tool
+}
+
+/// The error of `fpp-check` on `text`: (line, column, message), counted
+/// from 0 as the editor counts
+fn first_error_of_fpp_check(name: &str, text: &str) -> (u64, u64, String) {
+    let workspace = Workspace::new(name, &[("a.fpp", text)]);
+    let out = std::process::Command::new(fpp_check())
+        .arg(workspace.path("a.fpp"))
+        .output()
+        .expect("fpp-check runs");
+    assert_eq!(out.status.code(), Some(1));
+    let errors = String::from_utf8(out.stderr).expect("UTF-8");
+    let mut lines = errors.lines();
+    // The name of the tool, then the place of the error
+    assert_eq!(lines.next(), Some("fpp-check"));
+    let place = lines.next().expect("a location");
+    let (line, column) = place
+        .rsplit_once(':')
+        .and_then(|(_, place)| place.split_once('.'))
+        .expect("line.column");
+    let message = lines
+        .find_map(|line| line.strip_prefix("error: "))
+        .expect("an error");
+    let number = |text: &str| text.parse::<u64>().expect("a number") - 1;
+    (number(line), number(column), message.to_string())
+}
+
+/// The editor names the missing connection that `fpp-check` names, also
+/// when naming it takes the hash of a large array
+/// (`Analysis::bound_hash_work`, `docs/MODEL-SIZES.md`)
+#[test]
+fn the_first_of_several_missing_connections_is_the_one_of_fpp_check() {
+    // The last size is the bound: WORK_AFTER_FIRST_ERROR units of 1,024 elements
+    for size in [65_535, 65_536, 65_537, 1 << 20, 1_024_000_000] {
+        let text = unmatched(size);
+        let expected = first_error_of_fpp_check(&format!("hash_check_{size}"), &text);
+        assert_eq!(expected.2, "no match for this connection");
+        let found = diagnostics(&format!("hash_{size}"), &text, 0);
+        let found: Vec<_> = found
+            .iter()
+            .map(|d| (d.0, d.1, messages(std::slice::from_ref(d))[0].to_string()))
+            .collect();
+        assert_eq!(found, [expected], "{size}");
+    }
+}
+
+/// One element beyond the bound the editor names no connection: it says
+/// that there are four and that it does not order them, at the port
+/// matching, on every machine alike
+#[test]
+fn beyond_the_bound_on_hashing_no_connection_is_named() {
+    let text = unmatched(1_024_000_001);
+    let found = diagnostics("hash_beyond", &text, 0);
+    assert_eq!(
+        messages(&found),
+        [
+            "4 connections at this port matching have no match; fpp-check names the first of \
+          them, which the editor does not compute: the model has arrays too large to hash here"
+        ]
+    );
+    let matching = text.lines().position(|line| line == " match o with i");
+    assert_eq!(Some(found[0].0 as usize), matching);
+    assert_eq!(found, diagnostics("hash_beyond_slow", &text, 2));
 }

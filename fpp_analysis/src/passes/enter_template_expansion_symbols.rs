@@ -52,6 +52,7 @@ impl<'ast> Visitor<'ast> for EnterTemplateExpansionSymbols {
         let Some(members) = &node.members else {
             // ExpandTemplates leaves a specifier whose template name did not
             // resolve unexpanded, so there is nothing to enter
+            a.early();
             return ControlFlow::Continue(());
         };
         if a.template_expansion_map.contains_key(&node.node_id) {
@@ -91,7 +92,10 @@ impl<'ast> Visitor<'ast> for EnterTemplateExpansionSymbols {
             // and the analysis goes on past that error. The members of an
             // expansion written in the source as `expand T { ... }` have no
             // parameters to bind then, so there is nothing to enter.
-            Ok(_) => return ControlFlow::Continue(()),
+            Ok(_) => {
+                a.early();
+                return ControlFlow::Continue(());
+            }
         };
 
         if let Err(err) = self.enter_expansion(a, &tmpl, node, members) {

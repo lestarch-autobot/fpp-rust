@@ -31,16 +31,30 @@ impl From<std::io::Error> for Error {
 
 impl std::error::Error for Error {}
 
-/// The payload of a panic at a place where the reference ends with an
-/// uncaught exception after its analysis has succeeded (in a generator), so
-/// that no diagnostic can carry it: the class and message of the exception.
-/// The compiler tools print `Exception in thread "main" <exception>` for it
-/// and exit with status 1, as the reference does.
-#[derive(Debug)]
+/// A place where the reference ends with an uncaught exception after its
+/// analysis has succeeded (in a generator), so that no diagnostic carries
+/// it: the class and message of the exception.
+///
+/// The functions of the analysis that find such a place return it as the
+/// error of a `Result`. A compiler tool ends with it ([`ReferenceCrash::raise`]):
+/// it prints `Exception in thread "main" <exception>` and exits with status
+/// 1, as the reference does. A developer tool reports it as an error of the
+/// model.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReferenceCrash(pub String);
 
-/// End with the uncaught exception `exception` of the reference. See
-/// [`ReferenceCrash`].
-pub fn reference_crash(exception: impl Into<String>) -> ! {
-    std::panic::panic_any(ReferenceCrash(exception.into()))
+impl ReferenceCrash {
+    /// End the compiler tool that calls this with the uncaught exception of
+    /// the reference. For the generators of the compiler tools only, which
+    /// write files up to the place where the reference ends: nothing that a
+    /// developer tool calls may raise (`scripts/check-no-raise.py`).
+    pub fn raise(self) -> ! {
+        std::panic::panic_any(self)
+    }
+}
+
+impl fmt::Display for ReferenceCrash {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
 }

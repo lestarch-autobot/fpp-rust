@@ -443,6 +443,13 @@ pub enum SemanticError {
         loc: Span,
         matching_loc: Span,
     },
+    /// Two or more connections at a matched port have no match, and the
+    /// hashing that orders them passes the bound of the analysis
+    /// (`Analysis::bound_hash_work`)
+    MissingConnectionsNotOrdered {
+        matching_loc: Span,
+        missing: usize,
+    },
     /// Missing port
     MissingPort {
         loc: Span,

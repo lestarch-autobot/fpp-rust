@@ -14,6 +14,9 @@ pub struct Interface {
     /// The imported interfaces, in the order of their import specifiers:
     /// symbol -> (import node, import location).
     pub import_map: IndexMap<Symbol, (Node, Span), FxBuildHasher>,
+    /// The definition of each imported interface, by the symbols of
+    /// `import_map`
+    pub(crate) import_definitions: IndexMap<Symbol, Arc<DefInterface>, FxBuildHasher>,
     /// The port interface of the interface
     pub port_interface: PortInterface,
 }
@@ -31,6 +34,7 @@ impl Interface {
         Interface {
             node,
             import_map: IndexMap::default(),
+            import_definitions: IndexMap::default(),
             port_interface: PortInterface::new("interface"),
         }
     }
@@ -60,6 +64,7 @@ impl Interface {
     pub fn insert_imported_interface_symbol(
         &mut self,
         symbol: Symbol,
+        definition: Arc<DefInterface>,
         import: &SpecInterfaceImport,
     ) -> SemanticResult {
         if let Some((_, prev_loc)) = self.import_map.get(&symbol) {
@@ -69,6 +74,7 @@ impl Interface {
                 prev_loc: *prev_loc,
             });
         }
+        self.import_definitions.insert(symbol.clone(), definition);
         self.import_map
             .insert(symbol, (import.node_id, import.span()));
         Ok(())
@@ -79,13 +85,25 @@ impl Interface {
     /// (Interface.scala): the order of the import specifiers for up to four
     /// imports, the order of the symbol hashes beyond.
     pub fn imports_in_map_order(&self) -> Vec<(Symbol, Node)> {
-        let entries =
-            fpp_scala::collections::collection_order(self.import_map.iter().collect(), |entry| {
-                entry.0.scala_hash()
-            });
+        self.imported_definitions_in_map_order()
+            .into_iter()
+            .map(|(symbol, _, node)| (symbol, node))
+            .collect()
+    }
+
+    /// [`Interface::imports_in_map_order`] with the definition of each
+    /// imported interface
+    pub fn imported_definitions_in_map_order(&self) -> Vec<(Symbol, Arc<DefInterface>, Node)> {
+        let entries = fpp_scala::collections::collection_order(
+            self.import_map
+                .iter()
+                .filter_map(|entry| Some((entry, self.import_definitions.get(entry.0)?)))
+                .collect(),
+            |entry| entry.0.0.scala_hash(),
+        );
         entries
             .into_iter()
-            .map(|(symbol, (node, _))| (symbol.clone(), *node))
+            .map(|((symbol, (node, _)), definition)| (symbol.clone(), definition.clone(), *node))
             .collect()
     }
 }

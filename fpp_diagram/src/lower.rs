@@ -23,7 +23,27 @@ pub enum LowerError {
     UnknownConnectionGroup { topology: String, group: String },
     /// The element has an error that leaves its analysis incomplete.
     Incomplete { kind: DiagramKind, name: String },
+    /// The element is one that the reference checks but generates no code
+    /// for: `reason` is the internal error its generator ends with.
+    Invalid {
+        kind: DiagramKind,
+        name: String,
+        reason: String,
+    },
+    /// The diagram would draw more than [`PORT_INDEX_CAP`] ports.
+    TooManyPorts {
+        kind: DiagramKind,
+        name: String,
+        ports: i128,
+    },
 }
+
+/// The most ports that a diagram draws. A port array is drawn as one port
+/// per index, so that each connection ends at the port it names, and the
+/// size of a port array is a number of the model (as large as 2^31 - 1): a
+/// diagram with more ports is refused before any of them is made
+/// (`docs/MODEL-SIZES.md`).
+pub const PORT_INDEX_CAP: i128 = 1 << 16;
 
 impl std::fmt::Display for LowerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -34,6 +54,14 @@ impl std::fmt::Display for LowerError {
             LowerError::Incomplete { kind, name } => {
                 write!(f, "{kind:?} `{name}` has errors: it has no diagram")
             }
+            LowerError::Invalid { kind, name, reason } => {
+                write!(f, "{kind:?} `{name}` has no diagram: {reason}")
+            }
+            LowerError::TooManyPorts { kind, name, ports } => write!(
+                f,
+                "{kind:?} `{name}` has {ports} ports with every port array counted by its size: \
+                 a diagram draws at most {PORT_INDEX_CAP}"
+            ),
             LowerError::UnknownConnectionGroup { topology, group } => {
                 write!(f, "topology `{topology}` has no connection group `{group}`")
             }
@@ -51,6 +79,7 @@ pub fn lower_component(a: &Analysis, name: &str) -> Result<Diagram, LowerError> 
     })?;
 
     let qualified_name = a.get_qualified_name(&component.symbol);
+    check_port_count(DiagramKind::Component, &qualified_name, [component])?;
     let node = component_def_node(a, component, &qualified_name);
 
     Ok(Diagram {
@@ -69,7 +98,15 @@ pub fn lower_topology(a: &Analysis, name: &str) -> Result<Diagram, LowerError> {
         name: name.to_string(),
     })?;
 
-    let nodes = instance_nodes(a, topology);
+    let instances: Vec<ComponentInstance> = topology.component_instance_map().into_keys().collect();
+    check_port_count(
+        DiagramKind::Topology,
+        &topology.qualified_name,
+        instances
+            .iter()
+            .filter_map(|ci| a.component_map.get(&ci.component_symbol)),
+    )?;
+    let nodes = instance_nodes(a, &instances);
     let edges = topology_edges(a, topology, None);
 
     Ok(Diagram {
@@ -112,14 +149,24 @@ pub fn lower_connection_group(
         .flat_map(|e| [node_id_of_port(&e.from_port), node_id_of_port(&e.to_port)])
         .collect();
 
-    let nodes = instance_nodes(a, topology)
-        .into_iter()
-        .filter(|n| used_nodes.contains(n.id.as_str()))
+    let instances: Vec<ComponentInstance> = topology
+        .component_instance_map()
+        .into_keys()
+        .filter(|ci| used_nodes.contains(ci.qualified_name.as_str()))
         .collect();
+    let name = format!("{}.{}", topology.qualified_name, group);
+    check_port_count(
+        DiagramKind::ConnectionGroup,
+        &name,
+        instances
+            .iter()
+            .filter_map(|ci| a.component_map.get(&ci.component_symbol)),
+    )?;
+    let nodes = instance_nodes(a, &instances);
 
     Ok(Diagram {
         kind: DiagramKind::ConnectionGroup,
-        name: format!("{}.{}", topology.qualified_name, group),
+        name,
         nodes,
         edges,
     })
@@ -154,13 +201,35 @@ fn component_def_node(a: &Analysis, component: &Component, qualified_name: &str)
     }
 }
 
-/// Build nodes for every component instance in a topology.
-fn instance_nodes(a: &Analysis, topology: &Topology) -> Vec<Node> {
-    topology
-        .component_instance_map()
-        .into_keys()
-        .filter_map(|ci| instance_node(a, &ci))
+/// Build nodes for component instances of a topology.
+fn instance_nodes(a: &Analysis, instances: &[ComponentInstance]) -> Vec<Node> {
+    instances
+        .iter()
+        .filter_map(|ci| instance_node(a, ci))
         .collect()
+}
+
+/// The number of ports that the nodes of `components` have together, one
+/// per index of a port array: an error above [`PORT_INDEX_CAP`]. Nothing is
+/// allocated to count them.
+fn check_port_count<'a>(
+    kind: DiagramKind,
+    name: &str,
+    components: impl IntoIterator<Item = &'a Component>,
+) -> Result<(), LowerError> {
+    let ports: i128 = components
+        .into_iter()
+        .flat_map(|component| component.port_map().values())
+        .map(|pi| pi.get_array_size().max(1))
+        .fold(0, i128::saturating_add);
+    if ports > PORT_INDEX_CAP {
+        return Err(LowerError::TooManyPorts {
+            kind,
+            name: name.to_string(),
+            ports,
+        });
+    }
+    Ok(())
 }
 
 /// Build a node for a single component instance, or `None` if its component is

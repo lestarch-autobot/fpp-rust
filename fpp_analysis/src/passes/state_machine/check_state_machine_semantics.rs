@@ -27,6 +27,7 @@ impl CheckStateMachineSemantics {
                 // An unresolved use leaves no `use_def_map` entry; every pass
                 // below reads that map, so stop here if resolution failed.
                 if sma.blocking_error {
+                    a.early();
                     return ControlFlow::Continue(());
                 }
                 CheckInitialTransitions::def_state_machine(sma, node)?;
@@ -36,12 +37,14 @@ impl CheckStateMachineSemantics {
                 // initial transition there is no `initial_node` for the
                 // reachability check to start from.
                 if sma.blocking_error {
+                    a.early();
                     return ControlFlow::Continue(());
                 }
                 CheckTransitionGraph::def_state_machine(sma, node)?;
                 // A choice cycle makes the choice graph non-acyclic; the
                 // typed-element pass walks it recursively, so stop here.
                 if sma.blocking_error {
+                    a.early();
                     return ControlFlow::Continue(());
                 }
                 CheckTypedElements::def_state_machine(a, sma, node)?;

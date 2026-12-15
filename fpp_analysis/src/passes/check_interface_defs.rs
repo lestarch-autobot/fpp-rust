@@ -7,6 +7,7 @@ use fpp_ast::{
     SpecPortInstance, SpecSpecialPortInstance, SpecTemplateExpand, Visitor, Walkable,
 };
 use std::ops::ControlFlow;
+use std::sync::Arc;
 
 /// Check interface definitions
 #[derive(Default)]
@@ -23,29 +24,31 @@ impl<'ast> CheckInterfaceDefs<'ast> {
     /// A compiler tool stops at the first error, as the reference does: there
     /// each step is a `Result`, so an interface with an error is never
     /// resolved, nor is any interface after it.
-    fn def_interface(&self, a: &mut Analysis, symbol: &Symbol) -> ControlFlow<()> {
+    fn def_interface(
+        &self,
+        a: &mut Analysis,
+        symbol: &Symbol,
+        node: &Arc<DefInterface>,
+    ) -> ControlFlow<()> {
         // Interface is already in the map: nothing to do
         if a.interface_map.contains_key(symbol) {
+            a.early();
             return ControlFlow::Continue(());
         }
-        let Symbol::Interface(node) = symbol.clone() else {
-            return ControlFlow::Continue(());
-        };
 
         // Interface is not in the map: visit it
         let saved = a.interface.take();
         a.interface = Some(Interface::new(node.clone()));
-        let _ = node.walk(a, self);
+        let _ = node.as_ref().walk(a, self);
         let mut iface = a
             .interface
             .take()
             .expect("interface slot is populated during the walk");
         a.interface = saved;
-        a.stop_after_error()?;
 
         // Resolve interfaces directly imported by iface, updating a
-        for (import_symbol, _) in iface.imports_in_map_order() {
-            self.def_interface(a, &import_symbol)?;
+        for (import_symbol, definition, _) in iface.imported_definitions_in_map_order() {
+            self.def_interface(a, &import_symbol, &definition)?;
         }
 
         // Use the updated analysis to resolve iface
@@ -109,11 +112,11 @@ impl<'ast> Visitor<'ast> for CheckInterfaceDefs<'ast> {
         a: &mut Self::State,
         node: &'ast DefInterface,
     ) -> ControlFlow<Self::Break> {
-        let Some(symbol) = a.get_symbol(node) else {
+        let Some(Symbol::Interface(definition)) = a.get_symbol(node) else {
             a.skip("the symbol of an interface");
             return ControlFlow::Continue(());
         };
-        self.def_interface(a, &symbol)
+        self.def_interface(a, &Symbol::Interface(definition.clone()), &definition)
     }
 
     fn visit_spec_general_port_instance(
@@ -139,21 +142,20 @@ impl<'ast> Visitor<'ast> for CheckInterfaceDefs<'ast> {
         a: &mut Self::State,
         node: &'ast SpecInterfaceImport,
     ) -> ControlFlow<Self::Break> {
-        let iface = match a.get_interface_symbol(node.interface.id()) {
-            Ok(Some(iface)) => iface,
-            Ok(None) => {
-                a.skip("an imported interface");
-                return ControlFlow::Continue(());
+        match a.get_interface_symbol(node.interface.id()) {
+            Ok(Some(Symbol::Interface(definition))) => {
+                if let Some(interface) = a.interface.as_mut()
+                    && let Err(err) = interface.insert_imported_interface_symbol(
+                        Symbol::Interface(definition.clone()),
+                        definition,
+                        node,
+                    )
+                {
+                    err.emit();
+                }
             }
-            Err(err) => {
-                err.emit();
-                return ControlFlow::Continue(());
-            }
-        };
-        if let Some(interface) = a.interface.as_mut()
-            && let Err(err) = interface.insert_imported_interface_symbol(iface, node)
-        {
-            err.emit();
+            Ok(_) => a.skip("an imported interface"),
+            Err(err) => err.emit(),
         }
         ControlFlow::Continue(())
     }

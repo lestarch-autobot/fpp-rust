@@ -223,7 +223,13 @@ impl<'ast> UseAnalysisPass<'ast> for CheckUseDefCycles<'ast> {
         self.visit_use(a, node.id(), use_)
     }
 
-    fn template_constant_arg(&self, a: &mut Analysis, arg: &Symbol) -> ControlFlow<Self::Break> {
+    fn template_constant_arg(
+        &self,
+        a: &mut Analysis,
+        arg: &Symbol,
+        _: &std::sync::Arc<fpp_ast::TemplateParamConstant>,
+        _: &std::sync::Arc<fpp_ast::Expr>,
+    ) -> ControlFlow<Self::Break> {
         let arg = arg.clone();
         self.visit_def_post(a, arg.clone(), |s, a| visit_template_arg(s, a, &arg))
     }

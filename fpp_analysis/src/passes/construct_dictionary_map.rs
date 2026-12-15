@@ -76,6 +76,7 @@ impl<'ast> Visitor<'ast> for ConstructDictionaryMap {
         node: &'ast DefTopology,
     ) -> ControlFlow<Self::Break> {
         if !node.is_deployment {
+            a.early();
             return ControlFlow::Continue(());
         }
         let Some(symbol) = a.get_symbol(node) else {

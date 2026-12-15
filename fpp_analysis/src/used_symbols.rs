@@ -153,7 +153,13 @@ impl<'ast> UseAnalysisPass<'ast> for UsedSymbols<'ast> {
         self.add_symbol(a, node.id())
     }
 
-    fn template_constant_arg(&self, a: &mut Analysis, arg: &Symbol) -> ControlFlow<Self::Break> {
+    fn template_constant_arg(
+        &self,
+        a: &mut Analysis,
+        arg: &Symbol,
+        _: &std::sync::Arc<fpp_ast::TemplateParamConstant>,
+        _: &std::sync::Arc<fpp_ast::Expr>,
+    ) -> ControlFlow<Self::Break> {
         visit_template_arg(self, a, arg)
     }
 

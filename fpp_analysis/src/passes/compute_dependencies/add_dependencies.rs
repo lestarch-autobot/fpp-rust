@@ -117,6 +117,7 @@ impl<'ast, R: FileReader> UseAnalysisPass<'ast> for AddDependencies<'_, R> {
         let mut enum_use = use_.to_ident_list();
         enum_use.pop_back();
         if enum_use.is_empty() {
+            a.early();
             return ControlFlow::Continue(());
         }
         self.analyze_use(a, SpecLocKind::Type, &enum_use.into(), is_absolute)
@@ -181,6 +182,7 @@ impl<R: FileReader> AddDependencies<'_, R> {
     fn add_dependencies(&self, a: &mut Analysis, spec: &SpecLoc) -> ControlFlow<()> {
         let file = get_file(spec);
         if a.input_file_set.contains(&file) {
+            a.early();
             return ControlFlow::Continue(());
         }
         if a.level == 1 {
@@ -199,6 +201,7 @@ impl<R: FileReader> AddDependencies<'_, R> {
     fn add_dependencies_for_file(&self, a: &mut Analysis, file: String) -> ControlFlow<()> {
         let Ok(content) = self.reader.read(&file) else {
             a.missing_dependency_file_set.insert(file);
+            a.early();
             return ControlFlow::Continue(());
         };
         let source = SourceFile::new(&file, content);
@@ -213,6 +216,7 @@ impl<R: FileReader> AddDependencies<'_, R> {
             // As the reference does, drop what the file includes
             a.include_context_map = included_files;
             a.missing_dependency_file_set.insert(file);
+            a.early();
             return ControlFlow::Continue(());
         }
         let scope_name_list = std::mem::take(&mut a.scope_name_list);

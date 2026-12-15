@@ -73,13 +73,17 @@ impl<'ast> UseAnalysisPass<'ast> for CheckExprTypes<'ast> {
 
     /// The type of a bound constant parameter is the type declared in the
     /// parameter, so the argument must be convertible to it.
-    fn template_constant_arg(&self, a: &mut Analysis, arg: &Symbol) -> ControlFlow<Self::Break> {
-        let Symbol::TemplateConstantArg { param_def, value } = arg else {
-            return ControlFlow::Continue(());
-        };
+    fn template_constant_arg(
+        &self,
+        a: &mut Analysis,
+        arg: &Symbol,
+        param_def: &std::sync::Arc<fpp_ast::TemplateParamConstant>,
+        value: &std::sync::Arc<fpp_ast::Expr>,
+    ) -> ControlFlow<Self::Break> {
         let param_def = param_def.clone();
         let value = value.clone();
         if !self.visited.borrow_mut().insert(value.node_id) {
+            a.early();
             return ControlFlow::Continue(());
         }
 
@@ -142,6 +146,7 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
     ) -> ControlFlow<Self::Break> {
         if a.type_map.contains_key(&node.node_id) || !self.visited.borrow_mut().insert(node.node_id)
         {
+            a.early();
             return ControlFlow::Continue(());
         }
 

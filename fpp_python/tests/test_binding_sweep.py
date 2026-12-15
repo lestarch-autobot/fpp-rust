@@ -512,13 +512,12 @@ def sweep(cls, objects, model_name, stubs, arguments, pool, called, uncallable):
     return calls
 
 
-def test_no_method_of_the_bindings_panics_on_any_argument_of_its_types():
+def sweep_models(named):
+    """Every method of every object of the models, with the objects of all
+    of them as arguments. What was called, reached and what panicked."""
     stubs, aliases = stub_classes()
     panics = Panics()
-    named = models()
     pools = [Pool(model, panics) for _, model in named]
-    assert not panics, panics.report()
-
     arguments = Arguments(pools, aliases)
     arguments.known_classes = set(stubs)
     called = set()
@@ -535,27 +534,203 @@ def test_no_method_of_the_bindings_panics_on_any_argument_of_its_types():
             break
     else:
         raise AssertionError("the calls keep giving new objects")
-    assert not arguments.unknown, f"no values for the parameter types {sorted(arguments.unknown)}"
+    return {
+        "panics": list(panics),
+        "unknown": sorted(arguments.unknown),
+        "called": sorted(called),
+        "uncallable": sorted(uncallable - called),
+        "reached": sorted(set().union(*(pool.found for pool in pools))),
+        "calls": calls,
+    }
+
+
+def worker(groups):
+    """The sweep of each group of models, one after the other; a line of
+    JSON for each. A group is `[name, [path, ...]]`, or `["", []]` for the
+    models of this file. The name is printed before its sweep begins, so
+    whoever reads the output knows the group that did not end."""
+    import json
+
+    for name, paths in groups:
+        print(json.dumps({"begin": name}), flush=True)
+        if paths:
+            try:
+                named = [(name, fpp.analyze(paths))]
+            except (ValueError, OSError, UnicodeError) as error:
+                # Not a model: a file that is not UTF-8, say
+                print(json.dumps({"end": name, "refused": str(error)[:200]}), flush=True)
+                continue
+        else:
+            named = models()
+        result = sweep_models(named)
+        result["end"] = name
+        result["errors"] = bool(named[0][1].has_errors)
+        print(json.dumps(result), flush=True)
+
+
+#: The address space (MiB) and the time (seconds) of one process of the
+#: sweep, and the number of models it takes
+MEMORY, SECONDS, MODELS = 2048, 600, 40
+
+
+def bounded_sweep(groups, memory=MEMORY, seconds=SECONDS, per_process=MODELS):
+    """The sweep of the groups in processes with a limit of address space
+    and of time. The results by name of the group, and the failures: a
+    process that was ended by a signal or ran out of memory or of time,
+    with the group it was in."""
+    import concurrent.futures
+    import json
+    import resource
+    import subprocess
+    import sys
+
+    def limits():
+        if sys.platform.startswith("linux"):
+            resource.setrlimit(resource.RLIMIT_AS, (memory << 20, memory << 20))
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+    def one(chunk):
+        results, failures = {}, []
+        while chunk:
+            command = [sys.executable, os.path.abspath(__file__), "--worker", json.dumps(chunk)]
+            how = None
+            try:
+                done = subprocess.run(command, capture_output=True, timeout=seconds, preexec_fn=limits)
+                out, err = done.stdout, done.stderr
+                if done.returncode < 0:
+                    how = f"ended by signal {-done.returncode}"
+                elif done.returncode:
+                    how = f"status {done.returncode}"
+            except subprocess.TimeoutExpired as expired:
+                out, err = expired.stdout or b"", expired.stderr or b""
+                how = f"no end within {seconds} s"
+            begun = None
+            for line in out.decode().splitlines():
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue  # the line that the process was ended in
+                if "begin" in record:
+                    begun = record["begin"]
+                else:
+                    results[record["end"]] = record
+                    begun = None
+            if how is None:
+                break
+            names = [name for name, _ in chunk]
+            at = names.index(begun) if begun in names else 0
+            if b"MemoryError" in err or b"memory allocation" in err:
+                how += f", out of memory ({memory} MiB)"
+            failures.append(f"{names[at] or 'the models of the test'}: {how}: "
+                            f"{err.decode(errors='replace').strip()[-300:]}")
+            # The groups after the one that failed, in a new process
+            chunk = chunk[at + 1:]
+        return results, failures
+
+    chunks = [groups[at:at + per_process] for at in range(0, len(groups), per_process)]
+    results, failures = {}, []
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+        for some, failed in pool.map(one, chunks):
+            results.update(some)
+            failures += failed
+    return results, failures
+
+
+#: One model in `EVERY` of the corpus is swept
+EVERY = 40
+
+
+def corpus(tops=("tests/supplemental", "fpp_analysis/tests"), every=EVERY):
+    """The models that the repository ships for the tests of the tools: the
+    inputs of the supplemental tests and of the tests of the analysis, a
+    sample of one in `every` in the order of their paths. A group is the
+    files of one directory: a test of several files is one model."""
+    import glob
+
+    root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    by_directory = {}
+    for top in tops:
+        for path in glob.glob(os.path.join(root, top, "**", "*.fpp"), recursive=True):
+            if "/expected/" in path or os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > 200_000:
+                continue
+            by_directory.setdefault(os.path.dirname(path), []).append(path)
+    groups = []
+    for directory in sorted(by_directory):
+        files = sorted(by_directory[directory])
+        if len(files) > 4:
+            # A directory of models, not one model of several files
+            groups += [[os.path.relpath(path, root), [path]] for path in files]
+        else:
+            groups.append([os.path.relpath(directory, root), files])
+    return groups[::every]
+
+
+def test_no_method_of_the_bindings_panics_on_any_argument_of_its_types():
+    """The models of this file together (the objects of each are arguments
+    of the methods of the others) and the corpus, each model by itself, in
+    processes with a limit of memory and of time"""
+    groups = [["", []]] + corpus()
+    if len(groups) == 1:
+        pytest.skip("the tests run without the corpus of the repository")
+    assert len(groups) > 250, len(groups)
+    results, failures = bounded_sweep(groups)
+    assert not failures, "\n".join(failures)
+    assert len(results) == len(groups)
+    swept = [r for r in results.values() if "refused" not in r]
+    assert len(swept) > 0.9 * len(groups), [r for r in results.values() if "refused" in r][:5]
+    assert sum(r["errors"] for r in swept) > 50 and sum(not r["errors"] for r in swept) > 50
+
+    unknown = sorted(set().union(*(r["unknown"] for r in swept)))
+    assert not unknown, f"no values for the parameter types {unknown}"
+    panics = Panics(p for r in swept for p in r["panics"])
     assert not panics, panics.report()
 
-    # Every class of the stubs has been reached and every method called, but
-    # the ones below; a class or method that joins or leaves them fails
-    reached = set().union(*(pool.found for pool in pools))
+    # Every class of the stubs has been reached and every method called; a
+    # class or method that is not fails. No method is left out because no
+    # model gives an argument for it: such a method cannot be called from
+    # Python at all and is not to be exported
+    stubs, _ = stub_classes()
+    reached = set().union(*(r["reached"] for r in swept))
+    called = set().union(*(r["called"] for r in swept))
+    uncallable = set().union(*(r["uncallable"] for r in swept)) - called
     all_methods = {
         f"{cls}.{name}" for cls, methods in stubs.items() for name in methods
         if not name.startswith("__") and any(r == cls or r.startswith(cls + ".") or (cls == "ast.AstNode" and r.startswith("ast.")) for r in reached)
     }
-    assert not (all_methods - called - uncallable), sorted(all_methods - called - uncallable)
-    assert sorted(uncallable) == UNCALLABLE, sorted(uncallable)
+    assert not uncallable, f"no model gives an argument for {sorted(uncallable)}"
+    assert not (all_methods - called), sorted(all_methods - called)
     unreached = sorted(
         cls for cls in stubs if not any(r == cls or r.startswith(cls + ".") for r in reached)
     )
     assert unreached == UNREACHED, "\n".join(unreached)
-    assert calls > 20_000, calls
+    # Every kind of node of the syntax tree and every kind of symbol occurs
+    kinds = {cls for cls in stubs if cls.startswith(("ast.", "Symbol.", "StateMachineSymbol."))}
+    assert len(kinds) > 80, len(kinds)
+    missing = sorted(
+        kind for kind in kinds - set(UNREACHED)
+        if not any(r == kind or r.startswith(kind + ".") for r in reached)
+    )
+    assert not missing, missing
+    assert sum(r["calls"] for r in swept) > 200_000
 
 
-#: Methods with a parameter of a class that no model gives an object of
-UNCALLABLE = ["Analysis.get_scope", "Dictionary.find_numeric_id_for_channel"]
+def test_a_process_of_the_sweep_that_does_not_end_fails_by_name():
+    """The bounds themselves: a sweep without the time or the memory it
+    needs is a failure that names its model, and the models after it are
+    still swept"""
+    import sys
+
+    groups = [["", []]] + corpus()[:1]
+    if len(groups) == 1:
+        pytest.skip("the tests run without the corpus of the repository")
+    results, failures = bounded_sweep(groups, seconds=3, per_process=2)
+    assert failures and failures[0].startswith("the models of the test: no end within 3 s"), failures
+    assert len(failures) == 1 and list(results) == [groups[1][0]], (failures, list(results))
+    if sys.platform.startswith("linux"):
+        results, failures = bounded_sweep(groups[:1], memory=64)
+        assert len(failures) == 1 and not results, failures
+
+
 #: Classes of the stubs that the models give no object of
 UNREACHED = [
     # To subclass, not an object of a model
@@ -566,16 +741,8 @@ UNREACHED = [
     "DiagnosticError",
     # No method gives one: `Format.get` gives the replacements only
     "FormatPart.Literal",
-    # No method gives one: `Analysis.get_scope` is the only one that takes it
-    "ScopeOwner",
-    "ScopeOwner.Global",
-    "ScopeOwner.Symbol",
-    "ScopeOwner.TemplateExpansion",
-    "ScopeOwner.TemplateParams",
     # `fpp.parse` gives it, a model does not
     "SyntaxTree",
-    # No method gives one: `Dictionary.find_numeric_id_for_channel` takes it
-    "TlmChannelIdentifier",
     # The base of the nodes
     "ast.AstNode",
     # Nodes that the tree holds as values (a string, a queue full behaviour)
@@ -653,3 +820,11 @@ INVARIANT_OF_THE_VALUE = {
     # `Topology::new` takes a topology symbol
     "node": "the symbol of a topology is a topology symbol",
 }
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+
+    assert sys.argv[1] == "--worker"
+    worker(json.loads(sys.argv[2]))

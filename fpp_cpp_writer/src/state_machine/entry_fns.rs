@@ -28,18 +28,19 @@ pub fn write(c: &Context) -> Vec<ClassMember> {
 }
 
 fn state_enter_fns(c: &Context, def: &DefState) -> Vec<ClassMember> {
-    let initial_or_update = match State::get_initial_specifier(def) {
-        Some(specifier) if !State::get_substates(def).is_empty() => {
-            initial_transition(c, &specifier.transition)
-        }
-        _ => {
-            let state_sym = StateMachineSymbol::State(Arc::new(def.clone()));
-            Line::add_prefix_line(
-                line("// Update the state"),
-                c.write_state_update(&state_sym),
-            )
-        }
-    };
+    let initial_or_update =
+        match State::get_initial_specifier(def).unwrap_or_else(|crash| crash.raise()) {
+            Some(specifier) if !State::get_substates(def).is_empty() => {
+                initial_transition(c, &specifier.transition)
+            }
+            _ => {
+                let state_sym = StateMachineSymbol::State(Arc::new(def.clone()));
+                Line::add_prefix_line(
+                    line("// Update the state"),
+                    c.write_state_update(&state_sym),
+                )
+            }
+        };
     let mut members = vec![state_enter_fn(c, def, initial_or_update)];
     for member in def.members.iter() {
         match member {
@@ -84,6 +85,7 @@ fn state_enter_fn(c: &Context, def: &DefState, initial_or_update: Vec<Line>) -> 
     let state_sym = StateMachineSymbol::State(Arc::new(def.clone()));
     let state_name = c.write_sm_symbol_name(&state_sym);
     let entry_action_lines: Vec<Line> = State::get_entry_actions(def)
+        .unwrap_or_else(|crash| crash.raise())
         .iter()
         .flat_map(|action| {
             c.write_action_call(

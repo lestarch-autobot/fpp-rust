@@ -99,6 +99,14 @@ fn from_bytes(_: Vec<u8>) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    /// A developer tool installs no character set, so it never ends with
+    /// [`UncaughtException`] (`scripts/check-no-raise.py`)
+    #[test]
+    fn no_name_is_refused_unless_a_character_set_is_installed() {
+        require_native_path("\u{e9}\u{0}\u{10ffff}");
+        let _ = crate::File::get_path("\u{e9}");
+    }
+
     #[test]
     fn names_are_those_of_the_operating_system_unless_a_character_set_is_installed() {
         assert_eq!(os_path("a/\u{e9}.fpp"), PathBuf::from("a/\u{e9}.fpp"));

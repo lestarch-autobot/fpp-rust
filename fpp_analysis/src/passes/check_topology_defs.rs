@@ -75,6 +75,7 @@ impl CheckTopologyDefs {
         };
         if a.topology_map.contains_key(&symbol) {
             // Topology is already in the map: nothing to do
+            a.early();
             return ControlFlow::Continue(());
         }
         // Topology is not in the map: visit it
@@ -112,7 +113,6 @@ impl CheckTopologyDefs {
             .expect("the topology under construction is set");
         a.topology = prev;
         result?;
-        a.stop_after_error()?;
 
         // Use the updated analysis to resolve top
         let mut top = top;

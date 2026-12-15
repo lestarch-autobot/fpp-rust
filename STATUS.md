@@ -1335,7 +1335,10 @@ native image, and nothing else: a difference not in this table is a defect.
 - **A compiler tool stops the analysis at the first error.** The passes
   carry on after an error for the editor. A compiler tool prints the first
   error only, so it sets `Analysis::stop_after_error` and the analysis ends
-  after the pass, or the topology, that reported it. The renderer keeps one
+  after the interface or the topology whose resolution follows the error
+  (the two places where going on costs more than the model is large; see
+  "The stops" below). Elsewhere the passes go on and the tool prints the
+  first error reported, which is the reference's. The renderer keeps one
   block (`ReferenceEmitter::rendered`): a second diagnostic cannot be
   printed. Where the reference looks a definition up unconditionally and
   the analysis leaves out one that failed earlier, it records that
@@ -1447,49 +1450,41 @@ native image, and nothing else: a difference not in this table is a defect.
     (`fpp/tests/growth_rate.rs`) fails with all stops off (`ifacediamond`
     at 2000: 1.86 GB against 88 MB of the native image). That test covers
     the stops inside the interface pass only.
-  - The stops themselves: `fpp_analysis/tests/stop_boundaries.rs` keeps
-    every error instead of the first, on the same model parts, and
-    requires that the analysis reports the error of the earlier pass and
-    none of a later one; it counts the passes begun
-    (`Analysis::passes_begun`), which must end with the pass of the first
-    error; and with two definitions that each have the error of one pass
-    it requires the errors of the first only. Eighth review, by planted
-    defect, one stop removed at a time:
+  - The stops (ninth review). A stop is a place where a compiler tool
+    ends the analysis after an error (`a.stop_after_error()` in
+    `fpp_analysis/src/passes`). The eighth review left 22 and a test that
+    counted the passes begun (`stop_boundaries.rs`); the ninth review
+    showed that no user sees that count. So each stop was measured for
+    the three things a user can see, and 20 that protect none are
+    deleted, with that test:
 
-    | Stops | Removed alone | Decision |
+    | What a user sees | How it was measured | Result |
     | --- | --- | --- |
-    | After `ConstructImpliedUseMap` and after the last pass (2) | nothing can change: the pass reports no error, no pass follows | deleted |
-    | After `ExpandSyntaxAndEnterSymbols` (1) | was missing: the next pass began after its error; the count found it | added |
-    | After 12 passes | the count of passes and the errors kept both fail | kept |
-    | After 11 passes: `CheckUseDefCycles`, `CheckExprTypes`, `EvalConstantExprs`, `FinalizeTypeDefs`, `FinalizeConstantExprs`, and the six passes below | no test failed: on its error the pass ends the analysis itself (its visit returns the error, or its own stop does) | deleted |
-    | Inside `CheckComponentDefs`, `CheckComponentInstanceDefs` (2), `CheckStateMachineDefs`, `CheckTopologyInstances` (5) | the two-definition test fails | kept |
-    | Inside `CheckInterfaceDefs` (2) and `CheckTopologyDefs` (2) | no test failed alone: the other stop of the pair ended the pass at the next definition | kept, with two tests added: a definition with an error of its members and one of its resolution reports the first only; a definition after one whose resolution fails is not visited |
+    | Output of a compiler tool | each of the 22 removed alone, and all at once, on 177 models: an error of each of 26 passes in front of seven large shapes, and the two diamonds | 0 of 4,071 runs differ in status, standard output or standard error |
+    | Time and memory of a compiler tool | the same runs | one stop alone costs at most 0.8 s (2.40 s against 1.62 s), linear in the model, except the two below; all removed: 15 s against 0.07 s on the topology diamond of 2,000 levels |
+    | Diagnostics of the language server | its tests of the budget (`fpp_lsp_server/tests`, `within_the_budget_every_error_is_shown`, `beyond_the_budget_a_slow_server_shows_what_a_fast_one_shows`) | pass with the two stops: the work it counts is done only where they are |
 
-    After that, 22 stops remain (13 between passes, 9 inside six
-    passes), and each one removed alone fails `stop_boundaries.rs`
-    (22 of 22). `scripts/mutate-stops.py` does that in the `errors`
-    part of the Differential check (Linux x86_64) and fails when a
-    stop is not needed or when there are not 22.
+    The two stops kept, each with the test of its effect, which
+    `scripts/mutate-stops.py` requires to fail by name without the stop
+    (`errors` part of the Differential check, Linux x86_64):
 
-    The 13 deleted stops, measured on Linux x86_64: `fpp-check` and
-    `fpp-locate-uses` built with the 13 stops and without them, and
-    the native image, on the 14,732 wrong-kind models of the eighth
-    review (`gen/wrongkind.py`), its 5,281 hand models and 625
-    two-error models (an error of each pass alone, and each pair of
-    passes in both orders in the file): 20,638 models, 41,276 runs,
-    none differs between the two builds. Six models differ from the
-    native image in both builds alike: five of `hand6` in the order of
-    `Topology.unmatchedConnectionSet` (an identity hash, see above; the
-    native image differs from itself between runs), and
-    `hand4/size_458.fpp`, on which the native image did not end within
-    120 s. That is evidence of these models only: a pass that gains a
-    path that reports an error and goes on needs its stop back, and the
-    count of passes fails then only if a model part with that error is
-    added to the test.
+    | Stop | Effect it protects | Test (`fpp/tests/growth_rate.rs`) |
+    | --- | --- | --- |
+    | `check_interface_defs.rs`, after the resolution of an interface | time and memory: without it an interface diamond with an error at the bottom takes 1.86 GB at 2,000 levels and 25 GB at 8,000 | `an_interface_diamond_ends_at_its_first_error` (384 MB of address space, the error asserted) |
+    | `check_topology_defs.rs`, after the resolution of a topology | time: without it a topology diamond with an error at the bottom takes 15 s at 2,000 levels | `a_topology_diamond_ends_at_its_first_error` (the time grows at most tenfold from 1,000 to 4,000 levels) |
 
-    Not covered: `CheckStateMachineDefs` reports a second error of its
-    own before the analysis stops (`redefinition of symbol S`, then
-    `state S is unreachable`; a tool prints the first).
+    The script fails when a file of the passes has a stop that it does
+    not name, or names one that is gone, so a stop cannot be added
+    without a test of its effect. The tree with two stops against the
+    tree with 22, `fpp-check` on those 177 models, the 600 models of
+    the reviewer's `stops` and `multi_error` sets: 784 models, none
+    differs; the largest slowdown is 1.0 s against 0.14 s (an error of
+    `CheckSpecLocs` in front of 4,000 interfaces, which are now
+    resolved). That is the declared cost of the deletion: on an
+    erroneous model a compiler tool may do the work of the passes that
+    follow the error, which is linear in the model outside the two
+    resolutions.
+
     The memory is compared on Linux only: the figures of the native image
     are those of Linux x86-64, and it was not measured elsewhere. On macOS
     arm64 the test checks status and growth of the time; in CI `fpp-check`
@@ -2525,9 +2520,8 @@ largest depth accepted):
     12,000,000 units. The other passes are linear in the model and count
     nothing.
   - At the first place after its first error where `fpp-check` would stop
-    (`Analysis::stop_after_error`: after each pass, and after each
-    definition in the passes that resolve interfaces, components,
-    instances, state machines and topologies) the server notes the count.
+    (`Analysis::stop_after_error`: after each interface and each
+    topology that is resolved, which is where the work is counted) the server notes the count.
     It stops at the first such place where the count is 1,000,000 higher,
     and publishes what was reported until then.
   - So the editor shows, beyond the first error of `fpp-check`: the errors
@@ -2758,3 +2752,16 @@ namespace, with the system calls traced. Since then
   option groups, `--`). Combinations beyond that are unverified.
 - The version string is the reference version (`v4.0.0a2-17-g3dc48312f`) unless
   `FPP_VERSION` is set at build time; unit E decides the release value.
+
+## Cost report asked by the ninth review (nothing started)
+
+Counts on this tree, with the rule used; the reviewer's rule was not found,
+so two counts differ from the review's (183 and 31).
+
+| What | Count here | Rule | Proposed change | Cost |
+| --- | --- | --- | --- | --- |
+| `panic!` / `unreachable!` / `.expect(` in `fpp_analysis/src` outside tests | 174 (111 `expect`, 54 `panic!`, 9 `unreachable!`; 96 in `semantics`, 72 in `passes`, 6 elsewhere) | `git grep`, files under `spec/` and `tests` left out | Sort each into "invariant set by an earlier pass" or "reference crash"; the first kind returns a typed internal error that developer tools show as a diagnostic, the second is already `ReferenceCrash`. Compiler output must stay byte for byte (conformance, Differential). | About one session; touches most passes, so it conflicts with any concurrent analysis work. |
+| Public fields of `Analysis` | 30 | `pub name:` lines of the struct in `analysis.rs` | `pub(crate)` with read accessors; the writers outside the crate (C++ writer, bindings, LSP, diagram) move to named methods. | About one session; mechanical, wide diff in every consumer crate. |
+| Supplemental `fpp-check` tests that a tool doing nothing passes | 475 of 2,852 | `target/conformance/vacuous.txt` | They are valid models: empty output, status 0. Give each a second run of a tool with output (`fpp-locate-defs` or `fpp-to-dict`), expected from Scala, or delete those whose model another test already runs. | About half a session, plus a regeneration of `expected/` from the reference. |
+
+None of the three is started; they wait for an answer.
