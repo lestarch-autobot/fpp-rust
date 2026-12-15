@@ -11,7 +11,7 @@
 2 fpp/tests/ascii_reads_no_locale.rs
 5 fpp/tests/default_value_memory.rs
 4 fpp/tests/dict_oversized.rs
-4 fpp/tests/growth_rate.rs
+5 fpp/tests/growth_rate.rs
 3 fpp/tests/layout_locale.rs
 1 fpp/tests/nested_modules_growth.rs
 1 fpp/tests/out_of_memory.rs
