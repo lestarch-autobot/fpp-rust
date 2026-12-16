@@ -2277,11 +2277,78 @@ Open:
   characters (ASCII, two and four bytes) or in a definition of 200
   lines: 740 commands, 0 differ (Linux x86_64, JDK 25.0.5.1). The
   reference has no `fpp-format` and no `fpp-to-json` at this pin.
-- **Tests that do not run on macOS:** 29, each with its reason in
+- **Tests that do not run on macOS:** 30, each with its reason in
   `docs/macos-tests.md`; `scripts/check-macos-tests.py` (CI) holds the
-  table to the code. The three timed growth tests (nested modules, type
+  table to the code, for every `cfg` that names Linux on a test, its
+  module or its file (the tenth review found one in a module gated by
+  `cfg(all(test, target_os = "linux"))` that the check did not see). The three timed growth tests (nested modules, type
   chains) were Linux only for no reason of the platform and now run on
   every platform.
+- **Navigation (tenth review).** Go to definition, hover and find
+  references share one resolution of what the identifier at a position
+  names (`docs/lsp-navigation.md`). Before, each handler tried lookups in
+  its own order: inside a state machine the references were the range of
+  the state machine, and the first part of `A.B.P` named `P`.
+  `fpp_lsp_server/src/navigation_sweep_tests.rs` asks the three requests at
+  every token of the models of the reference and of F Prime and compares
+  with the maps of the analysis.
+  - The name of a special port instance (`event port Log`) is the
+    instance: go to definition answers that name, and the references of
+    the port type `Fw.Log` do not list it. The implied port type is not
+    reachable from there.
+  - A port instance, a command, an event, a parameter, a telemetry
+    channel and the other definitions that are no symbol of the analysis
+    have no references: the analysis records no uses of them.
+  - A use in the body of a module template is resolved per expansion; the
+    identifier in the template names nothing.
+- **Mermaid identifiers changed (tenth review).** `.` was written `_`, so
+  the states `RUNNING.IDLE` and `RUNNING_IDLE` were one node. Now `_` is
+  written `__` and `.` is `_d`: the identifier of every state with `_` in
+  its name or with a parent differs from before. The labels shown are
+  unchanged.
+- **Timed growth tests.** The Python test of nested modules and the
+  ratio of `achain` no longer compare two times when the shorter is under
+  a second: the first has one limit between the linear and the quadratic
+  time, the second counts the members resolved
+  (`fpp_analysis/tests/import_chain_work.rs`) and keeps the ratio as a
+  coarse limit. The time of `fpp-check` on an import chain grows about as
+  n^2.3, faster than the count, which is quadratic. **Not changed:** the
+  other timed ratio tests of the compiler tools (`fpp/tests/growth_rate.rs`
+  fifth-review shapes, `nested_modules_growth.rs`, `type_chain_growth.rs`)
+  take the least of three runs and divide by at least 0.02 s.
+- **A server without memory for the signal stack of a thread is ended by
+  the runtime.** Where the system gives the server a thread and then no
+  memory for the stack on which that thread handles signals, the Rust
+  runtime writes "failed to allocate an alternative stack" and ends the
+  process (the server or its worker) by a signal, before any code of the
+  server runs in the thread (seen twice on a Linux x86_64 runner under
+  `ulimit -v 38000`, in the worker; not reproduced in 2,040 local runs).
+  In a third run there the C library ended the worker instead ("Fatal
+  glibc error: failed to register TLS destructor: out of memory"). The
+  server cannot prevent either without `unsafe`;
+  `fpp_lsp_server/tests/out_of_memory.rs` accepts both as it accepts a
+  failed allocation in a thread.
+- **Opening many documents that the project does not name is linear.**
+  The server looked at every unit of the analysis, with a copy of its
+  URI, for each such document that was opened or changed: 5,300 open
+  documents with URIs of 4,000 bytes took a new worker 5 s on Linux
+  x86_64 and over 11 s on a macOS runner (`memory long-uris` of the
+  robustness soak, seen on two pull requests). The unit is now found by
+  its URI: 0.1 to 0.2 s (12,000 documents with URIs of 1,200 bytes in a
+  debug build on Linux x86_64: 36 s before, 3 s now). The time is
+  checked by that run of the soak only: a test with a limit of 15 s on
+  the 12,000 documents took 77 s on a loaded macOS runner, above what
+  the defect took on Linux, so
+  `the_server_answers_after_many_open_documents_outside_the_project`
+  (`fpp_lsp_server/tests/workspace.rs`) requires the answer and no time.
+- **The Python bindings import `collections.abc` where they are
+  imported.** pyo3 0.29.3 imports it where it first asks whether an
+  argument is a sequence, and panics where that import fails. On Python
+  3.14.11 (not on 3.14.10) it fails with `RecursionError` on a thread
+  with a stack of 64 KiB, and the caller got a `PanicException`
+  (`test_every_method_of_every_class_on_a_deep_model[every-kind-*]`,
+  `Pytest (Python 3.14)`; reproduced in the `python:3.14.11-slim`
+  image). The module now asks once in its initialization.
 - **The memory of the supervisor has a cap, not the hold, as its bound.**
   At 768 MiB counted the flow is held, and the client is still read: 1.56
   million unread requests end the session with 836 MiB counted and 783 MiB

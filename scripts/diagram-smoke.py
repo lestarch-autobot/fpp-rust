@@ -186,10 +186,10 @@ def action_order(bin_dir, workspace):
     # machine is in below S (here `a2` of U) is not on that edge.
     exit_of_u = ["a2"]
     got = {
-        "start": label("[*] --> S") + label("[*] --> S_T"),
-        "s in S.U": exit_of_u + label("S --> S") + label("[*] --> S_T"),
+        "start": label("[*] --> S") + label("[*] --> S_dT"),
+        "s in S.U": exit_of_u + label("S --> S") + label("[*] --> S_dT"),
     }
-    check(got == want and label("S --> S") == ["a1", "a3"] and label("[*] --> S_T") == ["a2"],
+    check(got == want and label("S --> S") == ["a1", "a3"] and label("[*] --> S_dT") == ["a2"],
           "the flattened labels of a state machine are the actions of the generated C++, in order",
           f"diagram {got}, generated C++ {want}")
 

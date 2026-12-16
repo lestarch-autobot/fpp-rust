@@ -67,6 +67,10 @@ pub struct GlobalState {
     pub(crate) context: CompilerContext<LspDiagnosticsEmitter>,
     /// Top level files in project pointing to their translation unit
     pub(crate) cache: FxHashMap<SourceFile, Arc<TranslationUnitCache>>,
+    /// The unit of each URI in `cache`, so that a changed document finds
+    /// its unit without a look at every unit (a unit that was processed
+    /// again may still be named here: it is no longer in `cache`)
+    pub(crate) units: FxHashMap<String, SourceFile>,
     pub(crate) files: FxHashMap<String, Vec<SourceFile>>,
     /// Computed compiler analysis
     pub(crate) analysis: Arc<Analysis>,
@@ -118,6 +122,7 @@ impl GlobalState {
             diagnostics: diagnostics.clone(),
             context: CompilerContext::new(diagnostics),
             cache: Default::default(),
+            units: Default::default(),
             files: Default::default(),
             analysis: Arc::new(Analysis::new()),
             analysis_diagnostics: Default::default(),

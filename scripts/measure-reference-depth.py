@@ -127,6 +127,9 @@ def main():
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--timeout", type=float, default=120)
     args = parser.parse_args()
+    # Measurements of an image of another commit are not those of the pin
+    if subprocess.run([os.path.join(ROOT, "scripts", "check-reference-native.sh")], check=False).returncode != 0:
+        return 1
     names = [name for name, _ in shapes.cases(1)]
     if args.only:
         names = [name for name in names if name in args.only]

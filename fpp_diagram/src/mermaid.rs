@@ -19,8 +19,9 @@
 //! | composite-state initial (empty-label edge) | `[*] --> Child` inside the block |
 //! | transition | `From --> To : signal [guard]` |
 //!
-//! Node ids are fully qualified (`S.C`); dots are sanitized to `_` for Mermaid
-//! identifiers, and the unqualified name is preserved as the display label.
+//! Node ids are fully qualified (`S.C`); the Mermaid identifier is the id
+//! with `.` written `_d` and `_` written `__` (one to one, see `sanitize`),
+//! and the unqualified name is preserved as the display label.
 
 use crate::ir::{SmNode, SmNodeKind, StateMachineDiagram, TransitionActionMode};
 use rustc_hash::FxHashMap as HashMap;
@@ -306,17 +307,24 @@ fn is_initial_transition(edge: &crate::ir::SmEdge) -> bool {
     edge.from != SmNode::INITIAL_ID && edge.label.is_empty()
 }
 
-/// Sanitize a node id into a valid Mermaid identifier (alphanumeric + `_`).
+/// The Mermaid identifier (letters, digits and `_`) of a node id. The map is
+/// one to one, so two nodes never share an identifier: `_` is written `__`,
+/// the `.` between the parts of a qualified name `_d`, any other character
+/// `_u` with its code in hexadecimal and `_`. (With `.` written as `_` the
+/// states `RUNNING.IDLE` and `RUNNING_IDLE` were one node.)
 fn sanitize(id: &str) -> String {
-    id.chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '_' {
-                c
-            } else {
-                '_'
+    let mut out = String::with_capacity(id.len());
+    for c in id.chars() {
+        match c {
+            '_' => out.push_str("__"),
+            '.' => out.push_str("_d"),
+            c if c.is_ascii_alphanumeric() => out.push(c),
+            c => {
+                let _ = write!(out, "_u{:x}_", c as u32);
             }
-        })
-        .collect()
+        }
+    }
+    out
 }
 
 /// Escape a label for use in Mermaid text: strip characters that would break the

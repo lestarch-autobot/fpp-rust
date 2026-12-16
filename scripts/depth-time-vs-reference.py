@@ -52,6 +52,9 @@ def main():
     depths = dict(DEPTHS)
     if options.constructs:
         depths = {name: int(depth) for name, depth in (c.split("=") for c in options.constructs)}
+    # Measurements of an image of another commit are not those of the pin
+    if subprocess.run([os.path.join(ROOT, "scripts", "check-reference-native.sh")], check=False).returncode != 0:
+        sys.exit(1)
     release = os.path.join(ROOT, "target", "release")
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     print("| Construct | Depth | Native image, `fpp-check` | Ours, `fpp-check` | `fpp.analyze` |")

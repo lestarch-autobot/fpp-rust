@@ -74,7 +74,8 @@ limit with a request waiting and requires the diagnostics of the unslowed
 server, the same worker and no message.
 
 The diagnostics of a document are kept up to a count (`DIAGNOSTICS_LIMIT`,
-10,000, in `fpp_lsp_server/src/diagnostics.rs`): the first 10,000 in the
+10,000, in `fpp_core/src/stack.rs` next to the other bounds of the
+developer tools; `fpp-query` uses the same constant): the first 10,000 in the
 order they are reported, then one that says that the rest is not shown.
 The refusal of a file that is nested too deep is never among those left
 out. `fpp-query` prints up to the same count (`fpp_query/src/diag.rs`). A

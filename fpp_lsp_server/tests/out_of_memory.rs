@@ -31,6 +31,12 @@ const KEEPS_FAILING: &str = "fpp_lsp_server: the worker keeps failing; waiting f
 /// The server had the memory to serve, and its input was empty
 const NO_SHUTDOWN: &str = "fpp_lsp_server: the connection ended without a shutdown request";
 
+/// The runtime could not give a new thread its stack for signals
+const NO_SIGNAL_STACK: &str = "failed to allocate an alternative stack";
+
+/// The C library could not record what to free at the end of a new thread
+const NO_THREAD_DATA: &str = "Fatal glibc error: failed to register TLS destructor: out of memory";
+
 /// What the server wrote to standard error, by what it had memory for
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
 enum Outcome {
@@ -121,6 +127,19 @@ fn a_server_without_memory_for_its_threads_says_so_and_exits_with_status_1() {
             .output()
             .expect("the shell runs");
         let stderr = String::from_utf8_lossy(&output.stderr);
+        // A thread was started and the runtime had no memory for the stack
+        // on which that thread handles signals: the runtime ends the
+        // process, the server or its worker (which writes to the same
+        // standard error), before any code of the server runs in the
+        // thread, as it does where an allocation fails (below). Seen on a
+        // runner at 38,000 KB, in the worker. Every panic of such a run
+        // must be that one.
+        let panics = stderr.lines().filter(|line| line.contains("panicked"));
+        if stderr.contains(NO_SIGNAL_STACK)
+            && panics.count() == stderr.matches(NO_SIGNAL_STACK).count()
+        {
+            continue;
+        }
         assert!(!stderr.contains("panicked"), "{limit} KB\n{stderr}");
         // The loader, not the server: it has no room for the program
         if output.status.code().is_none() || stderr.contains("shared libraries") {
@@ -130,6 +149,12 @@ fn a_server_without_memory_for_its_threads_says_so_and_exits_with_status_1() {
         // process by a signal (the case above), while the main thread was
         // refused a thread and exited first: the same end, by race
         if stderr.contains("memory allocation of ") {
+            continue;
+        }
+        // The C library had no memory for what it keeps for a new thread
+        // and ended the process (seen on a runner at 38,000 KB, in the
+        // worker): as above, no code of the server
+        if stderr.contains(NO_THREAD_DATA) {
             continue;
         }
         // Never 101, the status of a panic of the server

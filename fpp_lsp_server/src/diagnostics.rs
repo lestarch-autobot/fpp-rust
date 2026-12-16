@@ -148,12 +148,8 @@ fn expansion_related_information(
 pub(crate) const RELATED_LIMIT: usize = 64;
 
 /// The greatest number of diagnostics that are kept for one document; one
-/// more says that the others are left out. A document can have a diagnostic
-/// per character (a carriage return alone after every token, say): a
-/// document of 16 MiB then held over 4 GiB of them before the analysis
-/// refused it. The count is of the document, in the order in which the
-/// analysis reports, so what is shown is a function of the text.
-pub const DIAGNOSTICS_LIMIT: usize = 10_000;
+/// more says that the others are left out
+pub use fpp_core::stack::DIAGNOSTICS_LIMIT;
 
 fn diagnostic_level_to_severity(level: fpp_core::Level) -> DiagnosticSeverity {
     match level {

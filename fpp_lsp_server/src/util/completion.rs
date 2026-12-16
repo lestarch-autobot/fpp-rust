@@ -317,7 +317,7 @@ pub fn completion_items_for_postfix_expr(
     // Case 1: the receiver resolves to a symbol that owns a scope
     // (e.g. `Svc.Fpy` -> a module, or an enum used as a qualifier).
     if let Some(items) = symbol_at_position(state, uri, last_token_pos)
-        .and_then(|(_, symbol)| state.analysis.symbol_scope_map.get(&symbol))
+        .and_then(|symbol| state.analysis.symbol_scope_map.get(&symbol))
         .map(|scope| {
             scope
                 .get_group(NameGroup::Value)
@@ -439,7 +439,7 @@ pub fn completion_items_for_qual_ident(
 
     // Look up the symbol before the cursor
     symbol_at_position(state, uri, last_token_pos)
-        .and_then(|(_, symbol)| state.analysis.symbol_scope_map.get(&symbol))
+        .and_then(|symbol| state.analysis.symbol_scope_map.get(&symbol))
         .map(|scope| {
             // Get all symbols under this symbol's scope in the proper
             // name group

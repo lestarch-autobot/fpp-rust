@@ -131,13 +131,13 @@ fn mermaid_tags_choice_branches() {
     with_analysis(SM, |a| {
         let mermaid =
             fpp_diagram::lower_state_machine_to_mermaid(a, "M", TransitionActionMode::Uml).unwrap();
-        // `S.C` sanitizes to `S_C`, matching the edge's `LS_S_C LE_S1` SVG classes.
+        // The identifier of `S.C` is `S_dC`
         assert!(
-            mermaid.contains("%% fpp-choice-edge S_C S1 then"),
+            mermaid.contains("%% fpp-choice-edge S_dC S1 then"),
             "then branch not tagged:\n{mermaid}"
         );
         assert!(
-            mermaid.contains("%% fpp-choice-edge S_C S2 else"),
+            mermaid.contains("%% fpp-choice-edge S_dC S2 else"),
             "else branch not tagged:\n{mermaid}"
         );
         // Ordinary transitions must not be tagged.
@@ -392,7 +392,7 @@ state machine M {
         for line in [
             "S --> S : s<br/>/ a1 a3",
             "[*] --> S : / a1 a2 a3",
-            "[*] --> S_T : / a2 a2",
+            "[*] --> S_dT : / a2 a2",
         ] {
             assert!(mermaid.contains(line), "{line}\n{mermaid}");
         }
@@ -682,15 +682,15 @@ fn generates_mermaid_state_diagram() {
         // S's block, so its name is visible (a bare `<<choice>>` diamond has no
         // label).
         assert!(mermaid.contains("state S {"), "\n{mermaid}");
-        assert!(mermaid.contains("state \"C\" as S_C"), "\n{mermaid}");
-        assert!(mermaid.contains("class S_C choice"), "\n{mermaid}");
+        assert!(mermaid.contains("state \"C\" as S_dC"), "\n{mermaid}");
+        assert!(mermaid.contains("class S_dC choice"), "\n{mermaid}");
 
         // A signal transition from S to the choice, labelled with the signal.
-        assert!(mermaid.contains("S --> S_C : s"), "\n{mermaid}");
+        assert!(mermaid.contains("S --> S_dC : s"), "\n{mermaid}");
 
         // The choice's two guarded branches.
-        assert!(mermaid.contains("S_C --> S1 : [g]"), "\n{mermaid}");
-        assert!(mermaid.contains("S_C --> S2 : [!g]"), "\n{mermaid}");
+        assert!(mermaid.contains("S_dC --> S1 : [g]"), "\n{mermaid}");
+        assert!(mermaid.contains("S_dC --> S2 : [!g]"), "\n{mermaid}");
 
         // Display label for a state preserves its unqualified name. S is a
         // composite state with an entry action, so its actions are folded into
@@ -789,7 +789,7 @@ fn initial_transition_shows_its_actions() {
         };
         assert_eq!(
             lines(TransitionActionMode::Uml),
-            ["[*] --> S_T : / initAct", "[*] --> S : / initAct"]
+            ["[*] --> S_dT : / initAct", "[*] --> S : / initAct"]
         );
         assert_eq!(
             lines(TransitionActionMode::Flattened)[1],
@@ -898,4 +898,46 @@ fn the_diagram_of_nested_states_grows_with_the_state_machine() {
     let (small, large) = (sizes(1000), sizes(2000));
     assert!(large.0 <= 2 * small.0 + small.0 / 4, "{small:?} {large:?}");
     assert!(large.1 <= 2 * small.1 + small.1 / 4, "{small:?} {large:?}");
+}
+
+/// Two states never share a Mermaid identifier: a state `RUNNING_IDLE` beside
+/// a state `IDLE` of `RUNNING` (tenth review; they were one node, and the
+/// transition between them a loop)
+#[test]
+fn mermaid_identifiers_are_one_to_one() {
+    const MODEL: &str = "
+state machine M {
+  signal go
+  signal back
+  initial enter RUNNING
+  state RUNNING {
+    initial enter IDLE
+    state IDLE { on go enter RUNNING_IDLE }
+  }
+  state RUNNING_IDLE { on back enter RUNNING }
+}
+";
+    with_analysis(MODEL, |a| {
+        let mermaid =
+            fpp_diagram::lower_state_machine_to_mermaid(a, "M", TransitionActionMode::Uml).unwrap();
+        let identifiers: Vec<&str> = mermaid
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("state \""))
+            .filter_map(|line| line.rsplit_once("\" as "))
+            .map(|(_, identifier)| identifier)
+            .collect();
+        assert_eq!(
+            identifiers,
+            ["RUNNING", "RUNNING_dIDLE", "RUNNING__IDLE"],
+            "{mermaid}"
+        );
+        assert!(
+            mermaid.contains("    RUNNING_dIDLE --> RUNNING__IDLE : go\n"),
+            "{mermaid}"
+        );
+        assert!(
+            mermaid.contains("    RUNNING__IDLE --> RUNNING : back\n"),
+            "{mermaid}"
+        );
+    });
 }

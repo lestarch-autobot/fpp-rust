@@ -4,82 +4,12 @@ use super::*;
 use crate::global_state::GlobalState;
 use fpp_analysis::semantics::SymbolInterface;
 use fpp_analysis::semantics::state_machine::{StateMachine, StateMachineSymbol};
-use fpp_ast::{AstNode, Node};
+use fpp_ast::Node;
 use fpp_core::BytePos;
 use lsp_types::{
     CompletionItem, CompletionItemKind, Documentation, MarkupContent, MarkupKind, Uri,
 };
 use std::sync::Arc;
-
-/// Resolve a use inside a state machine at `position` to its state machine
-/// symbol (action, guard, signal, state, or choice).
-///
-/// Uses inside a state machine are recorded in that state machine's own
-/// `use_def_map` (keyed by node id), separate from the global `use_def_map`, so
-/// hover/goto must resolve them here. Returns the resolved use node together
-/// with its symbol.
-pub(crate) fn sm_symbol_at_position<'a>(
-    state: &'a GlobalState,
-    document: &Uri,
-    position: BytePos,
-) -> Option<(Node<'a>, &'a StateMachine, StateMachineSymbol)> {
-    let nodes = nodes_at_offset(state, document, position)?;
-
-    // Find the enclosing state machine definition and its analysis.
-    let state_machine = enclosing_state_machine(state, &nodes)?;
-
-    // Find the deepest node at the cursor that is a use in this state machine.
-    nodes.iter().find_map(|n| {
-        state_machine
-            .sma
-            .use_def_map
-            .get(&n.id())
-            .map(|sym| (*n, state_machine, sym.clone()))
-    })
-}
-
-/// Resolve a state machine member *definition* at `position` to its state
-/// machine symbol (action, guard, signal, state, or choice).
-///
-/// State machine members (actions, guards, signals, states, choices) are not
-/// entered into the global `symbol_map`; they live only in their state
-/// machine's own analysis. So hovering the name of such a definition would
-/// otherwise fall through to the enclosing `DefStateMachine`, showing the
-/// parent state machine's hover instead of the member's. This resolves the
-/// member definition node the cursor is on to a [`StateMachineSymbol`] built
-/// from that node, mirroring how uses resolve via [`sm_symbol_at_position`].
-///
-/// The returned node is the member definition's own node, used for the hover
-/// range.
-pub(crate) fn sm_def_at_position<'a>(
-    state: &'a GlobalState,
-    document: &Uri,
-    position: BytePos,
-) -> Option<(Node<'a>, &'a StateMachine, StateMachineSymbol)> {
-    let nodes = nodes_at_offset(state, document, position)?;
-
-    // A definition-name hover only applies when the cursor is on the name.
-    if !matches!(nodes.first(), Some(Node::Name(_))) {
-        return None;
-    }
-
-    // Find the enclosing state machine definition and its analysis.
-    let state_machine = enclosing_state_machine(state, &nodes)?;
-
-    // Find the deepest state machine member definition node at the cursor and
-    // build its symbol.
-    nodes.iter().find_map(|n| {
-        let symbol = match n {
-            Node::DefAction(def) => StateMachineSymbol::Action(Arc::new((*def).clone())),
-            Node::DefGuard(def) => StateMachineSymbol::Guard(Arc::new((*def).clone())),
-            Node::DefSignal(def) => StateMachineSymbol::Signal(Arc::new((*def).clone())),
-            Node::DefState(def) => StateMachineSymbol::State(Arc::new((*def).clone())),
-            Node::DefChoice(def) => StateMachineSymbol::Choice(Arc::new((*def).clone())),
-            _ => return None,
-        };
-        Some((*n, state_machine, symbol))
-    })
-}
 
 /// The resolved state machine enclosing the cursor, if any, given the AST nodes
 /// covering the cursor position (innermost first).

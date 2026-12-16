@@ -257,12 +257,43 @@ fn deleted_file_is_closed_and_reopened() {
         // Still answering, and from the documents that are open
         client.open(&b, B);
         let answer = hover(&mut client, &b);
+        // With its value where `a` is defined: the name of a definition
+        // shows what a use of it shows
         assert!(
             answer["result"]["contents"]["value"]
                 .as_str()
-                .is_some_and(|text| text == "(Constant) b"),
+                .is_some_and(|text| text == "(Constant) b" || text.starts_with("(Constant) b = ")),
             "sequence {number}: {answer}"
         );
         client.stop();
     }
+}
+
+/// Documents that the project does not name are found by their URI, not by
+/// a look at every unit of the analysis: opening thousands of them took a
+/// time with the square of their number, each step a copy of a URI
+/// (`memory long-uris` of the robustness soak: 5 s for 5,300 documents on
+/// Linux, no answer within 11 s on macOS). The server answers after 3,000
+/// of them with URIs of 1,200 bytes. No time is required here: a limit
+/// that a loaded runner keeps (77 s for 12,000 on macOS, 3 s on Linux) is
+/// above what the look at every unit took (36 s on Linux). The time is
+/// that of the soak.
+#[test]
+fn the_server_answers_after_many_open_documents_outside_the_project() {
+    let workspace = Workspace::new("many_outside", &[("a.fpp", "constant a = 1\n")]);
+    let a = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&a, "constant a = 1\n");
+    assert!(hover(&mut client, &a)["result"].is_object());
+    let long = "d".repeat(1200);
+    let start = std::time::Instant::now();
+    for k in 0..3_000 {
+        client.open(&workspace.uri(&format!("{long}/{k}.fpp")), "");
+    }
+    // A request that is open while the worker is given up over the edits
+    // fails over its time limit: the next one is answered
+    let answered = (0..20).any(|_| hover(&mut client, &a)["result"].is_object());
+    println!("3,000 documents: {:.1?}", start.elapsed());
+    assert!(answered, "no hover after the documents");
+    client.stop();
 }

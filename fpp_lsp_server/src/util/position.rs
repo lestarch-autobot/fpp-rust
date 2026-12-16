@@ -3,7 +3,6 @@
 
 use crate::diagnostics::LspDiagnosticsEmitter;
 use crate::global_state::GlobalState;
-use fpp_analysis::semantics::Symbol;
 use fpp_ast::{AstNode, Expr, ExprKind, MoveWalkable, Node, Visitor};
 use fpp_core::{BytePos, CompilerContext, SourceFile};
 use lsp_types::{Location, Position, Range, Uri};
@@ -119,22 +118,6 @@ pub fn position_to_offset(
     let encoding = state.capabilities.negotiated_encoding();
     let offset = crate::lsp::utils::offset(&lines, encoding, *position).ok()?;
     Some(offset.into())
-}
-
-pub(crate) fn symbol_at_position<'a>(
-    state: &'a GlobalState,
-    document: &Uri,
-    position: BytePos,
-) -> Option<(Node<'a>, Symbol)> {
-    let nodes = nodes_at_offset(state, document, position)?;
-
-    nodes.iter().find_map(|node| {
-        state
-            .analysis
-            .use_def_map
-            .get(&node.id())
-            .map(|def| (*node, def.clone()))
-    })
 }
 
 /// The file a node is in and the range of the node in that file, or `None`
