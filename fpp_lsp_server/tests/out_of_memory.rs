@@ -126,10 +126,15 @@ fn a_server_without_memory_for_its_threads_says_so_and_exits_with_status_1() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         // A thread was started and the runtime had no memory for the stack
         // on which that thread handles signals: the runtime ends the
-        // process by a signal before any code of the server runs in the
-        // thread, as it does where an allocation fails (below). Seen once
-        // on a runner, at 38,000 KB.
-        if output.status.code().is_none() && stderr.contains(NO_SIGNAL_STACK) {
+        // process, the server or its worker (which writes to the same
+        // standard error), before any code of the server runs in the
+        // thread, as it does where an allocation fails (below). Seen on a
+        // runner at 38,000 KB, in the worker. Every panic of such a run
+        // must be that one.
+        let panics = stderr.lines().filter(|line| line.contains("panicked"));
+        if stderr.contains(NO_SIGNAL_STACK)
+            && panics.count() == stderr.matches(NO_SIGNAL_STACK).count()
+        {
             continue;
         }
         assert!(!stderr.contains("panicked"), "{limit} KB\n{stderr}");

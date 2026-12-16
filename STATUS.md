@@ -2320,9 +2320,9 @@ Open:
   the runtime.** Where the system gives the server a thread and then no
   memory for the stack on which that thread handles signals, the Rust
   runtime writes "failed to allocate an alternative stack" and ends the
-  process by a signal, before any code of the server runs in the thread
-  (seen once on a Linux x86_64 runner under `ulimit -v 38000`, not
-  reproduced in 2,040 local runs). The server cannot prevent it without
+  process (the server or its worker) by a signal, before any code of the
+  server runs in the thread (seen twice on a Linux x86_64 runner under
+  `ulimit -v 38000`, in the worker; not reproduced in 2,040 local runs). The server cannot prevent it without
   `unsafe`; `fpp_lsp_server/tests/out_of_memory.rs` accepts it as it
   accepts a failed allocation in a thread.
 - **Opening many documents that the project does not name is linear.**
