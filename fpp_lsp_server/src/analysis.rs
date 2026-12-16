@@ -231,6 +231,7 @@ impl GlobalState {
                 // Refresh the context and all caches
                 self.diagnostics.clear();
                 self.cache = Default::default();
+                self.units = Default::default();
                 self.files = Default::default();
                 self.analysis = Arc::new(Analysis::new());
                 self.analysis_gc = Default::default();
@@ -299,6 +300,9 @@ impl GlobalState {
 
                     locs_gc.cleanup();
                     out
+                });
+                self.units = fpp_core::run(&mut ctx, || {
+                    self.cache.keys().map(|file| (file.uri(), *file)).collect()
                 });
 
                 // Replace the context and drop the old one
@@ -369,6 +373,7 @@ impl GlobalState {
                 // Refresh the context and all caches
                 self.diagnostics.clear();
                 self.cache = Default::default();
+                self.units = Default::default();
                 self.files = Default::default();
                 self.analysis = Arc::new(Analysis::new());
                 self.analysis_gc = Default::default();
@@ -393,6 +398,9 @@ impl GlobalState {
                     }
 
                     cache
+                });
+                self.units = fpp_core::run(&mut ctx, || {
+                    cache.keys().map(|file| (file.uri(), *file)).collect()
                 });
 
                 // Replace the context and drop the old one
@@ -425,13 +433,12 @@ impl GlobalState {
                 // again, not added a second time with its old text.
                 let pending: Vec<SourceFile> = match self.files.contains_key(uri.as_str()) {
                     true => Vec::new(),
-                    false => {
-                        let is_unit = |file: &&SourceFile| file.uri() == uri.as_str();
-                        let units = self.cache.keys();
-                        fpp_core::run(&mut self.context, || {
-                            units.filter(is_unit).copied().collect()
-                        })
-                    }
+                    // By the URI, not by a look at every unit: that took
+                    // a time with the square of the open documents that
+                    // the project does not name
+                    false => (self.units.get(uri.as_str()).copied().into_iter())
+                        .filter(|file| self.cache.contains_key(file))
+                        .collect(),
                 };
                 if !pending.is_empty() {
                     for file in pending {
@@ -454,6 +461,7 @@ impl GlobalState {
                         self.context = ctx;
                         match cache {
                             Ok(cache) => {
+                                self.units.insert(uri.as_str().to_string(), cache.file);
                                 self.cache.insert(cache.file, Arc::new(cache));
                                 self.analysis_dirty = true;
                             }
@@ -522,6 +530,7 @@ impl GlobalState {
 
                 match new_cache {
                     Ok(tu_cache) => {
+                        self.units.insert(uri, tu_cache.file);
                         self.cache.insert(tu_cache.file, Arc::new(tu_cache));
                     }
                     // The file can no longer be read: it was deleted, or it

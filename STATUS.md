@@ -2325,6 +2325,16 @@ Open:
   reproduced in 2,040 local runs). The server cannot prevent it without
   `unsafe`; `fpp_lsp_server/tests/out_of_memory.rs` accepts it as it
   accepts a failed allocation in a thread.
+- **Opening many documents that the project does not name is linear.**
+  The server looked at every unit of the analysis, with a copy of its
+  URI, for each such document that was opened or changed: 5,300 open
+  documents with URIs of 4,000 bytes took a new worker 5 s on Linux
+  x86_64 and over 11 s on a macOS runner (`memory long-uris` of the
+  robustness soak, seen on two pull requests). The unit is now found by
+  its URI: 0.1 to 0.2 s. Test:
+  `many_open_documents_outside_the_project_take_no_quadratic_time`
+  (`fpp_lsp_server/tests/workspace.rs`), 36 s before and 3 s now in a
+  debug build.
 - **The memory of the supervisor has a cap, not the hold, as its bound.**
   At 768 MiB counted the flow is held, and the client is still read: 1.56
   million unread requests end the session with 836 MiB counted and 783 MiB
