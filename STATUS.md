@@ -2316,6 +2316,15 @@ Open:
   other timed ratio tests of the compiler tools (`fpp/tests/growth_rate.rs`
   fifth-review shapes, `nested_modules_growth.rs`, `type_chain_growth.rs`)
   take the least of three runs and divide by at least 0.02 s.
+- **A server without memory for the signal stack of a thread is ended by
+  the runtime.** Where the system gives the server a thread and then no
+  memory for the stack on which that thread handles signals, the Rust
+  runtime writes "failed to allocate an alternative stack" and ends the
+  process by a signal, before any code of the server runs in the thread
+  (seen once on a Linux x86_64 runner under `ulimit -v 38000`, not
+  reproduced in 2,040 local runs). The server cannot prevent it without
+  `unsafe`; `fpp_lsp_server/tests/out_of_memory.rs` accepts it as it
+  accepts a failed allocation in a thread.
 - **The memory of the supervisor has a cap, not the hold, as its bound.**
   At 768 MiB counted the flow is held, and the client is still read: 1.56
   million unread requests end the session with 836 MiB counted and 783 MiB

@@ -31,6 +31,9 @@ const KEEPS_FAILING: &str = "fpp_lsp_server: the worker keeps failing; waiting f
 /// The server had the memory to serve, and its input was empty
 const NO_SHUTDOWN: &str = "fpp_lsp_server: the connection ended without a shutdown request";
 
+/// The runtime could not give a new thread its stack for signals
+const NO_SIGNAL_STACK: &str = "failed to allocate an alternative stack";
+
 /// What the server wrote to standard error, by what it had memory for
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
 enum Outcome {
@@ -121,6 +124,14 @@ fn a_server_without_memory_for_its_threads_says_so_and_exits_with_status_1() {
             .output()
             .expect("the shell runs");
         let stderr = String::from_utf8_lossy(&output.stderr);
+        // A thread was started and the runtime had no memory for the stack
+        // on which that thread handles signals: the runtime ends the
+        // process by a signal before any code of the server runs in the
+        // thread, as it does where an allocation fails (below). Seen once
+        // on a runner, at 38,000 KB.
+        if output.status.code().is_none() && stderr.contains(NO_SIGNAL_STACK) {
+            continue;
+        }
         assert!(!stderr.contains("panicked"), "{limit} KB\n{stderr}");
         // The loader, not the server: it has no room for the program
         if output.status.code().is_none() || stderr.contains("shared libraries") {
