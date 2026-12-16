@@ -77,6 +77,8 @@ def self_test():
 
 def listed():
     text = open(os.path.join(ROOT, "docs", "macos-tests.md"), encoding="utf-8").read()
+    # The table of architectures below it is not this list
+    text, _, _ = text.partition(ARCHITECTURES)
     return set(re.findall(r"^\| `([^`]+)` \| `(\w+)` \|", text, re.M))
 
 
@@ -89,12 +91,13 @@ def main():
     for path, name in sorted(said - have):
         print("in docs/macos-tests.md and not compiled for Linux only: %s %s" % (path, name))
     print("%d tests are compiled for Linux only" % len(have))
-    return 1 if have != said else 0
+    return (1 if have != said else 0) | architectures()
 
 
 # The tests of one architecture (tenth review of the analysis): the second
 # table of docs/macos-tests.md. Functions of their own, below the rest.
 ARCHITECTURE = "target_arch"
+ARCHITECTURES = "## Tests that do not run on Linux aarch64"
 
 
 def architecture_gated():
@@ -126,7 +129,7 @@ def architecture_gated():
 
 def architecture_listed():
     text = open(os.path.join(ROOT, "docs", "macos-tests.md"), encoding="utf-8").read()
-    _, _, section = text.partition("## Tests that do not run on Linux aarch64")
+    _, _, section = text.partition(ARCHITECTURES)
     return set(re.findall(r"^\| `([^`]+)` \| `(\w+)` \|", section, re.M))
 
 
@@ -142,4 +145,4 @@ def architectures():
 
 
 if __name__ == "__main__":
-    sys.exit(main() | architectures())
+    sys.exit(main())
