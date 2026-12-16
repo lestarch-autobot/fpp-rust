@@ -2322,9 +2322,12 @@ Open:
   runtime writes "failed to allocate an alternative stack" and ends the
   process (the server or its worker) by a signal, before any code of the
   server runs in the thread (seen twice on a Linux x86_64 runner under
-  `ulimit -v 38000`, in the worker; not reproduced in 2,040 local runs). The server cannot prevent it without
-  `unsafe`; `fpp_lsp_server/tests/out_of_memory.rs` accepts it as it
-  accepts a failed allocation in a thread.
+  `ulimit -v 38000`, in the worker; not reproduced in 2,040 local runs).
+  In a third run there the C library ended the worker instead ("Fatal
+  glibc error: failed to register TLS destructor: out of memory"). The
+  server cannot prevent either without `unsafe`;
+  `fpp_lsp_server/tests/out_of_memory.rs` accepts both as it accepts a
+  failed allocation in a thread.
 - **Opening many documents that the project does not name is linear.**
   The server looked at every unit of the analysis, with a copy of its
   URI, for each such document that was opened or changed: 5,300 open

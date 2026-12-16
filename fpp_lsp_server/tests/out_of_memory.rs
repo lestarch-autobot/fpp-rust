@@ -34,6 +34,9 @@ const NO_SHUTDOWN: &str = "fpp_lsp_server: the connection ended without a shutdo
 /// The runtime could not give a new thread its stack for signals
 const NO_SIGNAL_STACK: &str = "failed to allocate an alternative stack";
 
+/// The C library could not record what to free at the end of a new thread
+const NO_THREAD_DATA: &str = "Fatal glibc error: failed to register TLS destructor: out of memory";
+
 /// What the server wrote to standard error, by what it had memory for
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
 enum Outcome {
@@ -146,6 +149,12 @@ fn a_server_without_memory_for_its_threads_says_so_and_exits_with_status_1() {
         // process by a signal (the case above), while the main thread was
         // refused a thread and exited first: the same end, by race
         if stderr.contains("memory allocation of ") {
+            continue;
+        }
+        // The C library had no memory for what it keeps for a new thread
+        // and ended the process (seen on a runner at 38,000 KB, in the
+        // worker): as above, no code of the server
+        if stderr.contains(NO_THREAD_DATA) {
             continue;
         }
         // Never 101, the status of a panic of the server
