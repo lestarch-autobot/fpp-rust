@@ -2334,10 +2334,13 @@ Open:
   documents with URIs of 4,000 bytes took a new worker 5 s on Linux
   x86_64 and over 11 s on a macOS runner (`memory long-uris` of the
   robustness soak, seen on two pull requests). The unit is now found by
-  its URI: 0.1 to 0.2 s. Test:
-  `many_open_documents_outside_the_project_take_no_quadratic_time`
-  (`fpp_lsp_server/tests/workspace.rs`), 36 s before and 3 s now in a
-  debug build.
+  its URI: 0.1 to 0.2 s (12,000 documents with URIs of 1,200 bytes in a
+  debug build on Linux x86_64: 36 s before, 3 s now). The time is
+  checked by that run of the soak only: a test with a limit of 15 s on
+  the 12,000 documents took 77 s on a loaded macOS runner, above what
+  the defect took on Linux, so
+  `the_server_answers_after_many_open_documents_outside_the_project`
+  (`fpp_lsp_server/tests/workspace.rs`) requires the answer and no time.
 - **The memory of the supervisor has a cap, not the hold, as its bound.**
   At 768 MiB counted the flow is held, and the client is still read: 1.56
   million unread requests end the session with 836 MiB counted and 783 MiB
