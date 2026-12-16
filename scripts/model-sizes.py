@@ -496,8 +496,15 @@ def watched(command, cwd, seconds, env):
     return process.returncode, out, err
 
 
-def reference(directory, seconds, only):
+#: The models on which a tool of the reference may run out of memory, by name
+REFERENCE_OUT_OF_MEMORY = os.path.join(ROOT, "tests", "model-sizes", "reference-out-of-memory.txt")
+
+
+def reference(directory, seconds, only, shard):
     import scratch
+
+    with open(REFERENCE_OUT_OF_MEMORY) as lines:
+        exempt = {line.strip() for line in lines if line.strip() and not line.startswith("#")}
 
     sets = {
         "fpp-rust": os.path.join(ROOT, "target", "release"),
@@ -509,6 +516,13 @@ def reference(directory, seconds, only):
             print(f"no {name} tools in {path}")
             return 1
     names = [name for name in sorted(models()) if not only or name in only]
+    unknown = sorted(exempt - set(models()))
+    if unknown:
+        print(f"{os.path.relpath(REFERENCE_OUT_OF_MEMORY, ROOT)} names no model: {unknown}")
+        return 1
+    if shard:
+        index, _, count = shard.partition("/")
+        names = names[int(index)::int(count)]
     tools = [(tool, args) for tool, args in COMPILER_TOOLS
              if all(os.path.exists(os.path.join(path, tool)) for path in sets.values())]
     scratch_root = os.path.join(ROOT, "target", "model-sizes")
@@ -549,6 +563,12 @@ def reference(directory, seconds, only):
                     # The reference needs memory by the number of the model
                     # and fpp-rust does not: STATUS.md, "Huge arrays"
                     exhausted.setdefault(name, set()).add(f"{tool} ({which})")
+                    if name in exempt:
+                        continue
+                    differences += 1
+                    print(f"NOT LISTED in {os.path.relpath(REFERENCE_OUT_OF_MEMORY, ROOT)}: "
+                          f"{tool} {' '.join(args)} {name}: the {which} ran out of "
+                          f"{REFERENCE_MEMORY} MiB and fpp-rust answered")
                     continue
                 differences += 1
                 print(f"DIFFER from {which}: {tool} {' '.join(args)} {name}: fpp-rust "
@@ -563,9 +583,15 @@ def reference(directory, seconds, only):
     for name, runs in sorted(exhausted.items()):
         print(f"the reference ran out of {REFERENCE_MEMORY} MiB, fpp-rust answered: {name}: "
               f"{', '.join(sorted(runs))}")
+    # A listed model that the reference answers is compared like any other:
+    # its line says that nothing checks it, so it must go
+    for name in sorted((exempt & set(names)) - set(exhausted)):
+        differences += 1
+        print(f"LISTED in {os.path.relpath(REFERENCE_OUT_OF_MEMORY, ROOT)} and the reference "
+              f"did not run out of memory: {name}: remove its line")
     print(f"{len(names)} models, {len(tools)} runs of a compiler tool on each, against the jar "
-          f"and the native image: {differences} differ; on {len(exhausted)} models the "
-          f"reference ran out of memory")
+          f"and the native image: {differences} differ or are listed wrongly; on "
+          f"{len(exhausted)} models the reference ran out of memory")
     return 1 if differences else 0
 
 
@@ -579,6 +605,7 @@ def main():
     parser.add_argument("--memory", type=int, default=1024, help="MiB of address space")
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--only", action="append", default=[], help="a model, by file name")
+    parser.add_argument("--shard", metavar="I/N", help="with --reference: every N-th model from the I-th")
     args = parser.parse_args()
     status = 0
     if args.generate:
@@ -588,7 +615,7 @@ def main():
     if args.developer_tools:
         status |= check(args.models) or developer_tools(args.models, args.memory, args.seconds)
     if args.reference:
-        status |= check(args.models) or reference(args.models, max(args.seconds, 300), args.only)
+        status |= check(args.models) or reference(args.models, max(args.seconds, 300), args.only, args.shard)
     return status
 
 

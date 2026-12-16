@@ -1452,8 +1452,8 @@ native image, and nothing else: a difference not in this table is a defect.
     the stops inside the interface pass only.
   - The stops (ninth review). A stop is a place where a compiler tool
     ends the analysis after an error (`a.stop_after_error()` in
-    `fpp_analysis/src/passes`). The eighth review left 22 and a test that
-    counted the passes begun (`stop_boundaries.rs`); the ninth review
+    `fpp_analysis`). The eighth review left 22 and a test that
+    counted the passes begun (`stop_boundaries.rs`, deleted since); the ninth review
     showed that no user sees that count. So each stop was measured for
     the three things a user can see, and 20 that protect none are
     deleted, with that test:
@@ -1604,7 +1604,11 @@ native image, and nothing else: a difference not in this table is a defect.
   such as `1e10`, which saturates to that) the reference runs out of Java
   heap and ends with `OutOfMemoryError`. fpp-rust keeps one element and a
   count, uses a few megabytes and succeeds. Not shipped as a test: the
-  outcome of the reference depends on the heap size of the JVM. Errors that
+  outcome of the reference depends on the heap size of the JVM. The ten
+  models of `tests/model-sizes` on which this happens under 3072 MiB are
+  named in `tests/model-sizes/reference-out-of-memory.txt`; what fpp-rust
+  prints on them is checked against nothing
+  (`scripts/model-sizes.py --reference`, scheduled weekly). Errors that
   precede the default value are identical (`fpp-check/advb_huge_array_*`).
 
 ### Code generation (units C1–C3, D)

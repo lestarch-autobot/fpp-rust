@@ -92,5 +92,54 @@ def main():
     return 1 if have != said else 0
 
 
+# The tests of one architecture (tenth review of the analysis): the second
+# table of docs/macos-tests.md. Functions of their own, below the rest.
+ARCHITECTURE = "target_arch"
+
+
+def architecture_gated():
+    """(path, test) of every test with a `cfg` of `target_arch` on it or on
+    its file"""
+    files = subprocess.run(["git", "ls-files", "*.rs"], cwd=ROOT, capture_output=True, text=True, check=True)
+    found = set()
+    for path in files.stdout.split():
+        if path.startswith("reference/"):
+            continue
+        lines = open(os.path.join(ROOT, path), encoding="utf-8").read().splitlines()
+        whole = any(line.startswith("#![cfg(") and ARCHITECTURE in line for line in lines)
+        for at, line in enumerate(lines):
+            if line.strip() != "#[test]":
+                continue
+            # The attributes of the test: above `#[test]` and down to `fn`
+            first = at
+            while first > 0 and lines[first - 1].strip().startswith(("#[", "//")):
+                first -= 1
+            last = at
+            while last + 1 < len(lines) and not re.search(r"\bfn \w+", lines[last]):
+                last += 1
+            name = re.search(r"\bfn (\w+)", lines[last])
+            attributes = [text for text in lines[first:last + 1] if text.strip().startswith("#[cfg(")]
+            if name and (whole or any(ARCHITECTURE in text for text in attributes)):
+                found.add((path, name.group(1)))
+    return found
+
+
+def architecture_listed():
+    text = open(os.path.join(ROOT, "docs", "macos-tests.md"), encoding="utf-8").read()
+    _, _, section = text.partition("## Tests that do not run on Linux aarch64")
+    return set(re.findall(r"^\| `([^`]+)` \| `(\w+)` \|", section, re.M))
+
+
+def architectures():
+    have, said = architecture_gated(), architecture_listed()
+    for path, name in sorted(have - said):
+        print("not in the table of architectures of docs/macos-tests.md: %s %s" % (path, name))
+    for path, name in sorted(said - have):
+        print("in the table of architectures of docs/macos-tests.md and compiled for every one: %s %s"
+              % (path, name))
+    print("%d tests are compiled for one architecture only" % len(have))
+    return 1 if have != said else 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main() | architectures())

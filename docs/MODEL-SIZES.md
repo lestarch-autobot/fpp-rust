@@ -127,7 +127,7 @@ model of the ninth review. `--check` fails when the directory is stale.
 | Python, every exported method | `fpp_python/tests/test_model_sizes.py` | 1 GiB address space, 300 s |
 | LSP, every request and `fpp/diagram` | `fpp_lsp_server/tests/sweep.rs`, `no_number_of_a_model_ends_the_worker` | worker cap 512 MiB |
 | `fpp-diagram` every kind, mode and format; `fpp-query`; `fpp-format` | `scripts/model-sizes.py --developer-tools` | 1 GiB address space, time limit |
-| Compiler tools against the jar and the native image | `scripts/model-sizes.py --reference` | time limit; the references are watched from outside (the native image does not start under `ulimit -v`) |
+| Compiler tools against the jar and the native image | `scripts/model-sizes.py --reference`, weekly in the workflow `model-sizes.yml` | time limit; the references are watched from outside (the native image does not start under `ulimit -v`). Where the reference runs out of 3072 MiB and fpp-rust answers, nothing is compared: those models are named in `tests/model-sizes/reference-out-of-memory.txt`, and the run fails on any other and on a named one that the reference answers |
 | Filled array against its elements written out | `scala_hash.rs`, `an_array_of_one_element_hashes_as_its_elements_written_out` | sizes 0..70, 255, 256, 1000, 65,536, 100,003 |
 
 A failure names the model and the tool.

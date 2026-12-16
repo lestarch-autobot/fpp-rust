@@ -13,7 +13,7 @@
 
 use std::fmt::Write;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The definitions every shape of `perf/pg.py` starts with (`FW`). The
 /// generators below write what those of the review write, byte for byte.
@@ -218,29 +218,67 @@ fn iface_import_diamond(n: usize) -> String {
     s
 }
 
-/// The time `fpp-check` takes on `model` within `limit_mb` of address space,
-/// the least of three runs, and its exit status
+/// The processor time in user mode that `fpp-check` takes on `model` within
+/// `limit_mb` of address space, the least of three runs, and its exit status.
+/// Not the time of a clock: on a machine that runs other things a process
+/// waits for a processor, and the test failed one run in ten that way (tenth
+/// review). The shell reports the time of the one child it waited for
+/// (`times`, in the steps of the clock of the system, 10 ms).
 fn time(dir: &std::path::Path, model: &str, limit_mb: usize) -> (Duration, Option<i32>) {
     std::fs::write(dir.join("model.fpp"), model).expect("the model is written");
     let mut best = Duration::MAX;
     let mut status = None;
     for _ in 0..3 {
-        let start = Instant::now();
+        let run = "\"$0\" model.fpp >/dev/null; status=$?; times; exit $status";
         let output = Command::new("sh")
             .current_dir(dir)
+            .env("LC_ALL", "C")
             .arg("-c")
             .arg(if cfg!(target_os = "linux") {
-                format!("ulimit -v {} && exec \"$0\" model.fpp", limit_mb * 1024)
+                format!("ulimit -v {} && {{ {run}; }}", limit_mb * 1024)
             } else {
-                "exec \"$0\" model.fpp".to_string()
+                run.to_string()
             })
             .arg(env!("CARGO_BIN_EXE_fpp-check"))
             .output()
             .expect("the shell runs");
-        best = best.min(start.elapsed());
+        best = best.min(user_time_of_children(&String::from_utf8_lossy(
+            &output.stdout,
+        )));
         status = output.status.code();
     }
     (best, status)
+}
+
+/// The user time of the children of a shell in what its `times` prints: the
+/// first field of the second line, `0m1.230s` (minutes, seconds)
+fn user_time_of_children(times: &str) -> Duration {
+    let field = times
+        .lines()
+        .nth(1)
+        .and_then(|line| line.split_whitespace().next())
+        .unwrap_or_else(|| panic!("`times` printed {times:?}"));
+    let (minutes, seconds) = field
+        .trim_end_matches('s')
+        .split_once('m')
+        .unwrap_or_else(|| panic!("`times` printed {times:?}"));
+    let minutes: f64 = minutes.parse().expect("minutes are a number");
+    let seconds: f64 = seconds.parse().expect("seconds are a number");
+    Duration::from_secs_f64(minutes * 60.0 + seconds)
+}
+
+#[test]
+fn the_time_of_a_run_is_read_from_what_the_shell_prints() {
+    // dash and bash
+    for (printed, seconds) in [
+        ("0m0.000000s 0m0.000000s\n0m1.230000s 0m0.050000s\n", 1.23),
+        ("0m0.001s 0m0.002s\n2m3.500s 0m0.050s\n", 123.5),
+    ] {
+        assert_eq!(
+            user_time_of_children(printed),
+            Duration::from_secs_f64(seconds)
+        );
+    }
 }
 
 /// A shape: its name, generator, the smaller size, the factor to the larger
@@ -395,32 +433,38 @@ fn achain(n: usize) -> String {
     s
 }
 
-/// The time `fpp-check` takes on `model`, its peak resident memory in KB and
-/// its exit status. Python reports the memory of the one child it waits for
+/// The processor time in user mode that `fpp-check` takes on `model`, its
+/// peak resident memory in KB and its exit status. Python reports the memory of the one child it waits for
 /// (in KB; macOS counts it in bytes).
 fn time_and_memory(dir: &std::path::Path, model: &str) -> (Duration, usize, Option<i32>) {
     std::fs::write(dir.join("model.fpp"), model).expect("the model is written");
-    let start = Instant::now();
     let output = Command::new("python3")
         .current_dir(dir)
         .arg("-c")
         .arg(
             "import resource, subprocess, sys\n\
              status = subprocess.run(sys.argv[1:], stderr=subprocess.DEVNULL).returncode\n\
-             peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss\n\
-             print(peak // 1024 if sys.platform == 'darwin' else peak)\n\
+             used = resource.getrusage(resource.RUSAGE_CHILDREN)\n\
+             peak = used.ru_maxrss\n\
+             print(peak // 1024 if sys.platform == 'darwin' else peak, used.ru_utime)\n\
              sys.exit(status)",
         )
         .arg(env!("CARGO_BIN_EXE_fpp-check"))
         .arg("model.fpp")
         .output()
         .expect("python3 runs");
-    let elapsed = start.elapsed();
-    let peak_kb = String::from_utf8_lossy(&output.stdout)
+    let printed = String::from_utf8_lossy(&output.stdout);
+    let (peak_kb, seconds) = printed
         .trim()
-        .parse()
-        .expect("the peak memory is a number");
-    (elapsed, peak_kb, output.status.code())
+        .split_once(' ')
+        .expect("the peak memory and the time are printed");
+    let peak_kb = peak_kb.parse().expect("the peak memory is a number");
+    let seconds: f64 = seconds.parse().expect("the time is a number");
+    (
+        Duration::from_secs_f64(seconds),
+        peak_kb,
+        output.status.code(),
+    )
 }
 
 /// The shapes of the sixth review (`perf/gen.py`) and `achain` of the
@@ -614,7 +658,7 @@ fn a_diamond_ends_at_its_first_error(name: &str, generate: fn(usize) -> String, 
         );
         elapsed
     };
-    // The shortest of three runs: other tests run at the same time
+    // The shortest of three runs (each the least of three in `time`)
     let shortest = |n: usize| (0..3).map(|_| run(n)).min().expect("three runs");
     let small = shortest(1000);
     let large = shortest(4000);

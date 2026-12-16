@@ -1,0 +1,64 @@
+# The compiler tools on the models of sizes (tests/model-sizes: every number
+# that a user writes at 0, 1, 2^16, 2^31 - 1 and beyond) against the jar and
+# the native image of the reference: `scripts/model-sizes.py --reference`.
+# Pull requests run the developer tools on these models (the part `errors`
+# of the Differential check); this comparison takes hours of processor time
+# (a tool of the reference needs up to five minutes on a model), so it is
+# scheduled, in shards.
+#
+# The run fails on a difference, when the reference runs out of memory on a
+# model that tests/model-sizes/reference-out-of-memory.txt does not name,
+# and when it answers a model that the list names (tenth review of the
+# analysis, finding 1).
+name: Differential (models of sizes)
+
+on:
+  schedule:
+    - cron: '43 3 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  reference:
+    name: Compiler tools on the models of sizes (${{ matrix.shard }} of 6)
+    # The memory of the reference is read from /proc: Linux only
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    # Not measured on a runner yet: the whole took 85 minutes on eight
+    # processors (four runs at a time), a shard has a sixth of it on four,
+    # and the native image is built first. Set it to twice the slowest shard
+    # after the first runs
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # Temurin 25.0.5.1+2 in the notation of this action: the pinned
+          # release of the JDK (FPP_REFERENCE_JDK of scripts/reference.sh)
+          java-version: '25.0.5+100000002.0.LTS'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the tools
+        run: cargo build --release -p fpp
+      - name: Fetch the reference tools and build their native image
+        run: |
+          scripts/fetch-reference.sh
+          FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+          export FPP_GRAALVM_JAVA_HOME
+          scripts/build-reference-native.sh
+          scripts/check-reference-native.sh
+      - name: Compare the compiler tools with the jar and the native image
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python3 scripts/model-sizes.py --reference --shard "$SHARD/6"
