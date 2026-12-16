@@ -34,6 +34,12 @@ jobs:
         # below). `functional`: every other file of tests/, so a new file
         # of tests runs without a change here
         part: [functional, sweeps]
+        # The sweeps on the oldest and the newest supported Python only
+        exclude:
+          - { python-version: "3.11", part: sweeps }
+          - { python-version: "3.12", part: sweeps }
+          - { python-version: "3.13", part: sweeps }
+        # The other two platforms run one Python, so their sweeps run on it
         include:
           - { runner: ubuntu-24.04-arm, python-version: "3.12", part: functional }
           - { runner: ubuntu-24.04-arm, python-version: "3.12", part: sweeps }
