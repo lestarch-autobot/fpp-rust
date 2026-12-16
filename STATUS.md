@@ -2341,6 +2341,14 @@ Open:
   the defect took on Linux, so
   `the_server_answers_after_many_open_documents_outside_the_project`
   (`fpp_lsp_server/tests/workspace.rs`) requires the answer and no time.
+- **The Python bindings import `collections.abc` where they are
+  imported.** pyo3 0.29.3 imports it where it first asks whether an
+  argument is a sequence, and panics where that import fails. On Python
+  3.14.11 (not on 3.14.10) it fails with `RecursionError` on a thread
+  with a stack of 64 KiB, and the caller got a `PanicException`
+  (`test_every_method_of_every_class_on_a_deep_model[every-kind-*]`,
+  `Pytest (Python 3.14)`; reproduced in the `python:3.14.11-slim`
+  image). The module now asks once in its initialization.
 - **The memory of the supervisor has a cap, not the hold, as its bound.**
   At 768 MiB counted the flow is held, and the client is still read: 1.56
   million unread requests end the session with 836 MiB counted and 783 MiB

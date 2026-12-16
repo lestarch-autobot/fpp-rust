@@ -46,6 +46,14 @@ fn fpp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // The bindings refuse input that recurses deeper than the bound of the
     // developer tools, before the recursion, with `RecursionError`
     fpp_core::stack::bound_the_depth_of_this_process();
+    // pyo3 imports `collections.abc` where it first asks whether an
+    // argument is a sequence or a mapping, and panics where that import
+    // fails: it fails with `RecursionError` on a thread with a stack of
+    // 64 KiB (Python 3.14.11). Asked here, the import is done once, where
+    // the module is imported
+    let none = m.py().None();
+    let _ = none.bind(m.py()).cast::<pyo3::types::PySequence>();
+    let _ = none.bind(m.py()).cast::<pyo3::types::PyMapping>();
     pipeline::register(m)?;
     m.add_class::<Model>()?;
     m.add_class::<SyntaxTree>()?;
