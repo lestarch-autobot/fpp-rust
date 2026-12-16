@@ -1,244 +1,59 @@
-//! Go to definition, hover and references.
+//! Go to definition, hover and references: three answers about what the
+//! identifier at a position names (`util/target.rs` has the one resolution)
 
 use crate::global_state::GlobalState;
 use crate::util::{
-    hover_for_node, hover_for_port_instance, hover_for_sm_symbol, hover_for_symbol,
-    node_to_location, nodes_at_offset, port_instance_at_position, port_match_at_position,
-    position_to_offset, sm_def_at_position, sm_symbol_at_position, symbol_at_position,
+    Named, Target, hover_for_node, hover_for_port_instance, hover_for_sm_symbol, hover_for_symbol,
+    node_to_location, position_to_offset, target_at,
 };
 use anyhow::Result;
-use fpp_analysis::semantics::SymbolInterface;
-use fpp_ast::{AstNode, Node};
 use lsp_types::{
     GotoDefinitionParams, GotoDefinitionResponse, Hover, HoverParams, Location, ReferenceParams,
+    TextDocumentPositionParams,
 };
 
+fn target<'a>(state: &'a GlobalState, at: &TextDocumentPositionParams) -> Option<Target<'a>> {
+    let offset = position_to_offset(state, &at.text_document.uri, &at.position)?;
+    target_at(state, &at.text_document.uri, offset)
+}
+
+/// The name in the definition of what the identifier names. On the name of a
+/// definition that is the name itself.
 pub fn handle_goto_definition(
     state: &GlobalState,
     request: GotoDefinitionParams,
 ) -> Result<Option<GotoDefinitionResponse>> {
-    let Some(offset) = position_to_offset(
-        state,
-        &request.text_document_position_params.text_document.uri,
-        &request.text_document_position_params.position,
-    ) else {
+    let Some(target) = target(state, &request.text_document_position_params) else {
         return Ok(None);
     };
-
-    let uri = &request.text_document_position_params.text_document.uri;
-
-    // Port names in connections resolve to a port instance rather than a symbol;
-    // jump to the port instance's declaration. This must be checked *before*
-    // `symbol_at_position`: for a qualified port (`A.Sub.someOut`) the instance
-    // qualifier's use node spans through the port name, so the generic symbol
-    // lookup would otherwise resolve the port name to the (sub)topology.
-    // `port_instance_at_position` only matches when the cursor is on the port
-    // name itself, so it does not interfere with the qualifier.
-    if let Some((_, port_instance)) = port_instance_at_position(state, uri, offset) {
-        Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
-            state,
-            port_instance.get_node_id(),
-        )?)))
-    } else if let Some((_, port_instance)) = port_match_at_position(state, uri, offset) {
-        // Port names in a match specifier (`match a with b`) resolve to a port
-        // instance rather than a symbol; jump to its declaration.
-        Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
-            state,
-            port_instance.get_node_id(),
-        )?)))
-    } else if let Some((_, _, sm_symbol)) = sm_symbol_at_position(state, uri, offset) {
-        // Uses inside a state machine resolve via the state machine's own
-        // use-def map, not the global one; jump to the definition.
-        Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
-            state,
-            sm_symbol.name().id(),
-        )?)))
-    } else if let Some((_, symbol)) = symbol_at_position(state, uri, offset) {
-        Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
-            state,
-            symbol.name().id(),
-        )?)))
-    } else {
-        Ok(None)
-    }
+    Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
+        state,
+        target.definition(state),
+    )?)))
 }
 
+/// The description of what the identifier names; nothing where it names
+/// nothing
 pub fn handle_hover(state: &GlobalState, request: HoverParams) -> Result<Option<Hover>> {
-    let Some(offset) = position_to_offset(
-        state,
-        &request.text_document_position_params.text_document.uri,
-        &request.text_document_position_params.position,
-    ) else {
+    let Some(target) = target(state, &request.text_document_position_params) else {
         return Ok(None);
     };
-
-    let nodes = match nodes_at_offset(
-        state,
-        &request.text_document_position_params.text_document.uri,
-        offset,
-    ) {
-        None => return Ok(None),
-        Some(nodes) => nodes,
-    };
-
-    // Port names in connections resolve to a port instance, not a symbol, so
-    // they are absent from use_def_map. Resolve them first: for a qualified port
-    // (`A.Sub.someOut`) the instance qualifier's use node spans through the port
-    // name, so the generic use_def_map lookup below would otherwise show the
-    // (sub)topology. `port_instance_at_position` only matches when the cursor is
-    // on the port name, so it does not shadow the qualifier's own hover.
-    if let Some((name_node, port_instance)) = port_instance_at_position(
-        state,
-        &request.text_document_position_params.text_document.uri,
-        offset,
-    ) {
-        return Ok(Some(hover_for_port_instance(
-            state,
-            name_node,
-            &port_instance,
-        )));
-    }
-
-    // Port names in a match specifier (`match a with b`) are bare identifiers,
-    // not symbols, so they are absent from use_def_map. Resolve them against the
-    // enclosing component's port map.
-    if let Some((name_node, port_instance)) = port_match_at_position(
-        state,
-        &request.text_document_position_params.text_document.uri,
-        offset,
-    ) {
-        return Ok(Some(hover_for_port_instance(
-            state,
-            name_node,
-            &port_instance,
-        )));
-    }
-
-    // Uses inside a state machine resolve via the state machine's own use-def
-    // map, not the global one; resolve them before the generic lookup.
-    if let Some((node, state_machine, sm_symbol)) = sm_symbol_at_position(
-        state,
-        &request.text_document_position_params.text_document.uri,
-        offset,
-    ) {
-        return Ok(Some(hover_for_sm_symbol(
-            state,
-            node,
-            state_machine,
-            &sm_symbol,
-        )));
-    }
-
-    // State machine member *definitions* (actions, guards, signals, states,
-    // choices) are absent from the global symbol_map — they live only in their
-    // state machine's analysis. Resolve a hover on such a definition name here
-    // so it shows the member's own info; otherwise it would fall through to the
-    // enclosing state machine below and show the parent state machine instead.
-    if let Some((node, state_machine, sm_symbol)) = sm_def_at_position(
-        state,
-        &request.text_document_position_params.text_document.uri,
-        offset,
-    ) {
-        return Ok(Some(hover_for_sm_symbol(
-            state,
-            node,
-            state_machine,
-            &sm_symbol,
-        )));
-    }
-
-    // Check if this node is a use/reference to definition
-    if let Some((node, symbol)) = nodes.iter().find_map(|node| {
-        state
-            .analysis
-            .use_def_map
-            .get(&node.id())
-            .map(|def| (*node, def))
-    }) {
-        return Ok(Some(hover_for_symbol(state, node, symbol)));
-    }
-
-    // This is not a use/reference to another definition
-    // From here on in we should only show hover information for definitions if we are hovering over
-    // the definition's name
-    if let Some(Node::Name(name)) = nodes.first() {
-        // We are hovering over a name. Only a definition that this name
-        // introduces may answer: an unresolved name (a use inside a template
-        // body, which resolves only where the template is expanded, or a name
-        // that does not resolve at all) would otherwise walk out to the
-        // enclosing definition and be described as that definition.
-        Ok(nodes
-            .iter()
-            .filter(|node| node.name() == Some(name.data.as_str()))
-            .find_map(|node| hover_for_node(state, name, *node)))
-    } else {
-        Ok(None)
-    }
+    Ok(match &target.named {
+        Named::Symbol(symbol) => Some(hover_for_symbol(state, target.at, symbol)),
+        Named::Member(machine, member) => {
+            Some(hover_for_sm_symbol(state, target.at, machine, member))
+        }
+        Named::Port(port) => Some(hover_for_port_instance(state, target.at, port)),
+        Named::Definition(name, def) => hover_for_node(state, name, *def),
+    })
 }
 
+/// The uses of what the identifier names, each as the identifier of the use
 pub fn handle_references(
     state: &GlobalState,
     request: ReferenceParams,
 ) -> Result<Option<Vec<Location>>> {
-    let Some(offset) = position_to_offset(
-        state,
-        &request.text_document_position.text_document.uri,
-        &request.text_document_position.position,
-    ) else {
-        return Ok(None);
-    };
-
-    if let Some(nodes) = nodes_at_offset(
-        state,
-        &request.text_document_position.text_document.uri,
-        offset,
-    ) {
-        let symbol = {
-            // Check if this is a use to a symbol
-            if let Some(symbol) = nodes
-                .iter()
-                .find_map(|node| state.analysis.use_def_map.get(&node.id()))
-            {
-                Some(symbol)
-            // Check if this is a symbol definition
-            } else if let Some(symbol) = nodes
-                .iter()
-                .find_map(|node| state.analysis.symbol_map.get(&node.id()))
-                && let Some(Node::Name(_)) = nodes.first()
-            {
-                Some(symbol)
-            } else {
-                None
-            }
-        };
-
-        if let Some(symbol) = symbol {
-            // Look for all use-def resolutions that map to this symbol. One use
-            // is recorded under several nodes that end at the same place (a type
-            // name, its qualified identifier `A.B` and the identifier's name
-            // `B`); it is reported once, as the innermost of them.
-            let mut locations: Vec<Location> = state
-                .analysis
-                .use_def_map
-                .iter()
-                .filter(|(_, i_symbol)| symbol.node() == i_symbol.node())
-                .map(|(node, _)| node_to_location(state, *node))
-                .collect::<Result<_>>()?;
-            locations.sort_by(|l1, l2| {
-                (l1.uri.as_str(), l1.range.end, l2.range.start).cmp(&(
-                    l2.uri.as_str(),
-                    l2.range.end,
-                    l1.range.start,
-                ))
-            });
-            locations.dedup_by(|l1, l2| l1.uri == l2.uri && l1.range.end == l2.range.end);
-            Ok(Some(locations))
-        } else {
-            Ok(None)
-        }
-    } else {
-        Ok(None)
-    }
+    Ok(target(state, &request.text_document_position).and_then(|target| target.references(state)))
 }
 
 #[cfg(test)]

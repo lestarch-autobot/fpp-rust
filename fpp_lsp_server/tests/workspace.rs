@@ -257,10 +257,12 @@ fn deleted_file_is_closed_and_reopened() {
         // Still answering, and from the documents that are open
         client.open(&b, B);
         let answer = hover(&mut client, &b);
+        // With its value where `a` is defined: the name of a definition
+        // shows what a use of it shows
         assert!(
             answer["result"]["contents"]["value"]
                 .as_str()
-                .is_some_and(|text| text == "(Constant) b"),
+                .is_some_and(|text| text == "(Constant) b" || text.starts_with("(Constant) b = ")),
             "sequence {number}: {answer}"
         );
         client.stop();

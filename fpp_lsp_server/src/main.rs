@@ -242,6 +242,7 @@ fn serve(
 }
 
 #[cfg(test)]
+mod navigation_sweep_tests;
 mod workspace_tests;
 
 /// The connection to the client that the arguments ask for

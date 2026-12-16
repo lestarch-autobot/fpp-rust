@@ -2277,11 +2277,45 @@ Open:
   characters (ASCII, two and four bytes) or in a definition of 200
   lines: 740 commands, 0 differ (Linux x86_64, JDK 25.0.5.1). The
   reference has no `fpp-format` and no `fpp-to-json` at this pin.
-- **Tests that do not run on macOS:** 29, each with its reason in
+- **Tests that do not run on macOS:** 30, each with its reason in
   `docs/macos-tests.md`; `scripts/check-macos-tests.py` (CI) holds the
-  table to the code. The three timed growth tests (nested modules, type
+  table to the code, for every `cfg` that names Linux on a test, its
+  module or its file (the tenth review found one in a module gated by
+  `cfg(all(test, target_os = "linux"))` that the check did not see). The three timed growth tests (nested modules, type
   chains) were Linux only for no reason of the platform and now run on
   every platform.
+- **Navigation (tenth review).** Go to definition, hover and find
+  references share one resolution of what the identifier at a position
+  names (`docs/lsp-navigation.md`). Before, each handler tried lookups in
+  its own order: inside a state machine the references were the range of
+  the state machine, and the first part of `A.B.P` named `P`.
+  `fpp_lsp_server/src/navigation_sweep_tests.rs` asks the three requests at
+  every token of the models of the reference and of F Prime and compares
+  with the maps of the analysis.
+  - The name of a special port instance (`event port Log`) is the
+    instance: go to definition answers that name, and the references of
+    the port type `Fw.Log` do not list it. The implied port type is not
+    reachable from there.
+  - A port instance, a command, an event, a parameter, a telemetry
+    channel and the other definitions that are no symbol of the analysis
+    have no references: the analysis records no uses of them.
+  - A use in the body of a module template is resolved per expansion; the
+    identifier in the template names nothing.
+- **Mermaid identifiers changed (tenth review).** `.` was written `_`, so
+  the states `RUNNING.IDLE` and `RUNNING_IDLE` were one node. Now `_` is
+  written `__` and `.` is `_d`: the identifier of every state with `_` in
+  its name or with a parent differs from before. The labels shown are
+  unchanged.
+- **Timed growth tests.** The Python test of nested modules and the
+  ratio of `achain` no longer compare two times when the shorter is under
+  a second: the first has one limit between the linear and the quadratic
+  time, the second counts the members resolved
+  (`fpp_analysis/tests/import_chain_work.rs`) and keeps the ratio as a
+  coarse limit. The time of `fpp-check` on an import chain grows about as
+  n^2.3, faster than the count, which is quadratic. **Not changed:** the
+  other timed ratio tests of the compiler tools (`fpp/tests/growth_rate.rs`
+  fifth-review shapes, `nested_modules_growth.rs`, `type_chain_growth.rs`)
+  take the least of three runs and divide by at least 0.02 s.
 - **The memory of the supervisor has a cap, not the hold, as its bound.**
   At 768 MiB counted the flow is held, and the client is still read: 1.56
   million unread requests end the session with 836 MiB counted and 783 MiB

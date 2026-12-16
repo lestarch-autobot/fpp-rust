@@ -2,11 +2,9 @@ use fpp_core::{DiagnosticData, DiagnosticEmitter, Level};
 use fpp_errors::{OwnedDiagnostic, Renderer, renderer};
 use std::io::Write;
 
-/// The diagnostics that are printed. An input can have one for every few
-/// bytes (16 MiB of stray characters: 3 million, 1.5 GiB of text printed
-/// over a minute); after this many, one line says that the rest is left out.
-/// The count is of diagnostics, so the output is a function of the input.
-pub const DIAGNOSTICS_LIMIT: usize = 10_000;
+/// The diagnostics that are printed: after this many, one line says that
+/// the rest is left out
+pub use fpp_core::stack::DIAGNOSTICS_LIMIT;
 
 pub struct StderrEmitter {
     renderer: Renderer,

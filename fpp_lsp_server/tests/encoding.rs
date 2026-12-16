@@ -56,7 +56,8 @@ fn columns_in_the_encoding_of_the_client() {
             "{encoding}: {definition}"
         );
         let hover = client.request("textDocument/hover", at_use);
-        let at_name = json!({"line": 2, "character": column});
+        // The range of the hover is the identifier, after `M.`
+        let at_name = json!({"line": 2, "character": column + 2});
         assert_eq!(
             hover["result"]["range"]["start"], at_name,
             "{encoding}: {hover}"

@@ -69,6 +69,11 @@ jobs:
         env:
           FPP_SYNTAX_CORPUS: ${{ github.workspace }}/fprime-model
 
+      - name: Definition, hover and references at every identifier of the F Prime models, against the maps of the analysis
+        run: cargo test --release -p fpp_lsp_server --bins the_ref_deployment_of_f_prime -- --ignored --nocapture
+        env:
+          FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
+
       - name: Language server on the Ref deployment (LSP over stdio, diagnostics against fpp-check)
         run: python3 scripts/lsp-smoke.py --fprime fprime-model
 

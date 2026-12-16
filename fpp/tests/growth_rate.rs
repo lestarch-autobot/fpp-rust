@@ -432,7 +432,12 @@ fn time_and_memory(dir: &std::path::Path, model: &str) -> (Duration, usize, Opti
 ///
 /// The chains are quadratic in the reference as well (each topology holds
 /// the set of the topologies below it); the erroring diamond ends at its
-/// first error.
+/// first error. Quadratic is the count of the members resolved, which
+/// `fpp_analysis/tests/import_chain_work.rs` asserts without a clock. The
+/// time grows faster than that count: `achain` took x5.1, x4.9 and x4.8 at
+/// each doubling from 500 to 4,000 links (about n^2.3; 641 MB at 2,000), so
+/// the ratio here is a coarse limit that only a curve near cubic exceeds.
+/// The memory limit is the tighter one.
 type Shape6 = (
     &'static str,
     fn(usize) -> String,
@@ -459,36 +464,56 @@ const SHAPES6: [Shape6; 4] = [
     ),
 ];
 
+/// The shortest run whose time is compared with another
+const MEASURABLE: Duration = Duration::from_secs(1);
+
 #[test]
 fn the_shapes_of_the_sixth_review_stay_below_the_native_image() {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("growth_rate6");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the directory is created");
     for (name, generate, n, max_ratio, native_kb, expected) in SHAPES6 {
-        let mut times = [Duration::ZERO; 2];
-        for (i, size) in [n, n * 2].into_iter().enumerate() {
-            let (time, peak_kb, status) = time_and_memory(&dir, &generate(size));
-            assert_eq!(status, Some(expected), "{name} at {size}");
-            eprintln!("{name} at {size}: {time:?}, {peak_kb} KB");
-            // The native image was measured on Linux x86-64; no other
-            // platform has a figure of its own (macOS arm64 took 189,824 KB
-            // for `nestw` at 800 against these 188,440 KB)
-            assert!(
-                !cfg!(target_os = "linux") || peak_kb < native_kb[i],
-                "{name} at {size}: {peak_kb} KB, the native image of the reference {} KB",
-                native_kb[i]
-            );
-            times[i] = time;
+        let measure = || {
+            let mut times = [Duration::ZERO; 2];
+            for (i, size) in [n, n * 2].into_iter().enumerate() {
+                let (time, peak_kb, status) = time_and_memory(&dir, &generate(size));
+                assert_eq!(status, Some(expected), "{name} at {size}");
+                eprintln!("{name} at {size}: {time:?}, {peak_kb} KB");
+                // The native image was measured on Linux x86-64; no other
+                // platform has a figure of its own (macOS arm64 took 189,824 KB
+                // for `nestw` at 800 against these 188,440 KB)
+                assert!(
+                    !cfg!(target_os = "linux") || peak_kb < native_kb[i],
+                    "{name} at {size}: {peak_kb} KB, the native image of the reference {} KB",
+                    native_kb[i]
+                );
+                times[i] = time;
+            }
+            times
+        };
+        // A ratio of times is asserted only when the shorter run is long
+        // enough to measure on a loaded runner; the shapes that are shorter
+        // are held by their memory and by the counted work
+        let ratio = |times: [Duration; 2]| {
+            (times[0] >= MEASURABLE).then(|| times[1].as_secs_f64() / times[0].as_secs_f64())
+        };
+        let mut times = measure();
+        // One measurement over the limit may be the load of the runner
+        // (x6.6 once on macOS, x4.9 on an idle machine): the least of two
+        // decides
+        if ratio(times).is_some_and(|ratio| ratio > max_ratio) {
+            let again = measure();
+            times = [times[0].min(again[0]), times[1].min(again[1])];
         }
-        // A run shorter than the start of the processes says nothing
-        let ratio = times[1].as_secs_f64() / times[0].as_secs_f64().max(0.05);
-        assert!(
-            ratio <= max_ratio,
-            "{name}: {:?} at {n}, {:?} at {}: x{ratio:.1} > x{max_ratio}",
-            times[0],
-            times[1],
-            n * 2
-        );
+        if let Some(ratio) = ratio(times) {
+            assert!(
+                ratio <= max_ratio,
+                "{name}: {:?} at {n}, {:?} at {}: x{ratio:.1} > x{max_ratio}",
+                times[0],
+                times[1],
+                n * 2
+            );
+        }
     }
 }
 

@@ -1,7 +1,8 @@
 # Tests that do not run on macOS
 
-Every test of the workspace that is compiled for Linux only, with the
-reason. `scripts/check-macos-tests.py` (run by CI) fails when a test is
+Every test of the workspace that is compiled for Linux only (any `cfg`
+that names `target_os = "linux"`, on the test, its module or its file),
+with the reason. `scripts/check-macos-tests.py` (run by CI) fails when a test is
 compiled for Linux only and is not in this table, or is in the table and
 no longer is.
 
@@ -17,6 +18,7 @@ no longer is.
 | `fpp_lsp_server/tests/out_of_memory.rs` | `the_outcomes_are_told_apart_by_the_whole_of_standard_error` | `ulimit -v` |
 | `fpp_lsp_server/tests/out_of_memory.rs` | `a_server_without_memory_for_its_threads_says_so_and_exits_with_status_1` | `ulimit -v` |
 | `fpp/tests/ascii_reads_no_locale.rs` | `a_run_of_ascii_alone_opens_no_file_of_locales` | plants the file of the locale as a named pipe through `LOCPATH`, which only the C library of Linux (glibc) reads |
+| `fpp_layout_writer/src/java_files.rs` | `create_directories_does_what_the_runtime_does` | replays answers of the Java runtime that were recorded on Linux: the texts of the operating system and what it allows on a directory differ on macOS (the module is `cfg(all(test, target_os = "linux"))`) |
 | `fpp/tests/layout_locale.rs` | `a_stale_file_outside_ascii_stays_in_the_c_locale` | the expected results are the reference's on Linux: on macOS the Java runtime reads file names as UTF-8 in every locale (`scripts/differential-locales.py --system` covers macOS) |
 | `fpp/tests/layout_locale.rs` | `a_stale_file_outside_ascii_is_deleted_in_a_utf8_locale` | as above |
 | `fpp/tests/layout_locale.rs` | `a_directory_outside_ascii_is_no_path_in_the_c_locale` | as above |

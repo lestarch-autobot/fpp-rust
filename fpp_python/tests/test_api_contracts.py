@@ -185,20 +185,24 @@ def test_lookup_compares_every_enclosing_name():
 
 def test_nested_modules_are_analyzed_in_time_that_grows_with_the_depth():
     # The index of the qualified names of 20,000 modules nested in one
-    # another held 200,000,000 identifiers: 9 s for 10,000 modules
+    # another held 200,000,000 identifiers: 9 s for 10,000 modules, which is
+    # 144 s for these 40,000. With an index that grows with the depth they
+    # take 0.5 s (Linux x86-64).
+    #
+    # One limit between the two, 60 times the one and a fifth of the other,
+    # and no ratio of two times: the shorter run of a ratio (0.08 s on the
+    # macOS runner) is too short to measure, and the ratio failed there once
+    # at x12.5 on a linear curve.
     import time
 
-    def taken(n):
-        src = "".join(f"module M{k} {{" for k in range(n)) + " constant c = 1 " + "}" * n
-        start = time.monotonic()
-        m = analyzed(src)
-        elapsed = time.monotonic() - start
-        name = ".".join(f"M{k}" for k in range(n)) + ".c"
-        assert len(m.lookup_all(name)) == 1
-        return elapsed
-
-    small, large = taken(5_000), taken(20_000)
-    assert large <= 10 * max(small, 0.05), (small, large)
+    n = 40_000
+    src = "".join(f"module M{k} {{" for k in range(n)) + " constant c = 1 " + "}" * n
+    start = time.monotonic()
+    m = analyzed(src)
+    elapsed = time.monotonic() - start
+    name = ".".join(f"M{k}" for k in range(n)) + ".c"
+    assert len(m.lookup_all(name)) == 1
+    assert elapsed < 30, elapsed
 
 
 def test_lookup_kind_filters_lookup_all_too():

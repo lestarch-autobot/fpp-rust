@@ -123,6 +123,7 @@ in the workflow):
 | --- | --- |
 | The lossless syntax tree that the one parser records is the text parsed and has the syntax error of the compiler tools, message and place, exactly when they report one (reference suites, supplemental tests, F Prime, and random edits of each file) | `cargo test -p fpp_lsp_parser --test corpus -- --ignored` |
 | Language server over LSP stdio: diagnostics equal to `fpp-check` (clean model and injected errors), hover, definition, references, completion, formatting equal to `fpp-format` | `python3 scripts/lsp-smoke.py --fprime <fprime>` |
+| Go to definition, hover and find references at every token of the models of the reference and of F Prime, against the maps of the analysis ([what each identifier names](lsp-navigation.md)) | `FPP_NAVIGATION_FPRIME=<fprime> cargo test --release -p fpp_lsp_server --bins navigation_sweep_tests -- --include-ignored` |
 | Diagrams of every topology, component and state machine | `python3 scripts/diagram-smoke.py --fprime <fprime>` |
 | Python bindings | `cd fpp_python && pytest tests` |
 | No input hangs, exhausts memory or ends the language server or the Python bindings ([contract](lsp-robustness.md)): expensive shapes, special files and injected faults under `ulimit -v` and small limits | `python3 scripts/robustness-soak.py` |

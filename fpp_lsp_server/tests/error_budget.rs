@@ -114,8 +114,9 @@ fn the_budget_is_counted_work() {
         let found = diagnostics("error_budget_count", &text, 0);
         assert_eq!(messages(&found), expected, "{levels} levels: {found:?}");
         let start = std::time::Instant::now();
-        // 4 ms at each of the about 3,800 questions whether to stop
-        let slowed = diagnostics("error_budget_count_slow", &text, 4);
+        // 10 ms at each of the about 1,500 questions whether to stop: the
+        // waits alone take the time, in a build of any speed
+        let slowed = diagnostics("error_budget_count_slow", &text, 10);
         let took = start.elapsed();
         println!("{levels} levels, slowed: {:.1} s", took.as_secs_f64());
         assert_eq!(found, slowed, "{levels} levels");
@@ -141,7 +142,8 @@ fn a_late_request_fails_and_the_diagnostics_are_those_of_the_text() {
     let client = Client::spawn_with(
         &["--fault-injection"],
         &[
-            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "2"),
+            // The waits alone take over 5 s, in a build of any speed
+            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "5"),
             ("FPP_LSP_TIME_LIMIT_MS", "1000"),
             ("FPP_LSP_EDIT_LIMIT_MS", "600000"),
         ],

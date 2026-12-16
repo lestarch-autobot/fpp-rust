@@ -110,6 +110,16 @@ pub const DEPTH_BOUND: usize = 100_000;
 /// `docs/depth-bound.md` has the measurements that the number comes from.
 pub const IMPORT_CHAIN_BOUND: usize = 6_000;
 
+/// The greatest number of diagnostics that the developer tools show: the
+/// language server for one document, `fpp-query` for one run. One more says
+/// that the others are left out. An input can have a diagnostic for every
+/// few bytes (16 MiB of stray characters: 3 million of them, 1.5 GiB of text
+/// printed, over 4 GiB held by the server). The count is of diagnostics in
+/// the order in which they are reported, so what is shown is a function of
+/// the input. The compiler tools show every diagnostic, as the reference
+/// does.
+pub const DIAGNOSTICS_LIMIT: usize = 10_000;
+
 /// The answer of [`with_depth_bound`] for input that the developer tools
 /// refuse
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

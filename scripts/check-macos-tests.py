@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The table of docs/macos-tests.md is the tests that are compiled for
-Linux only: fails when the two differ."""
+Linux only: fails when the two differ. `--self-test` checks the forms of
+the gate that it sees."""
 
 import os
 import re
@@ -8,26 +9,70 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GATE = 'cfg(target_os = "linux")]'
+# A `cfg` attribute that names Linux: `cfg(target_os = "linux")`,
+# `cfg(all(test, target_os = "linux"))`, ... An attribute that excludes it
+# (`not(target_os = "linux")`) or a `cfg_attr` is none.
+ATTRIBUTE = re.compile(r'#!?\[cfg\((.*)\)\]')
+LINUX = 'target_os = "linux"'
+
+
+def is_gate(line, inner=None):
+    found = ATTRIBUTE.search(line)
+    if not found or (inner is not None and line.lstrip().startswith("#![") != inner):
+        return False
+    condition = found.group(1)
+    return LINUX in condition and "not(" + LINUX not in condition.replace("not( ", "not(")
+
+
+def gated_lines(lines):
+    """The lines inside a module that a gate is on (`#[cfg(...)] mod m { ... }`)"""
+    inside = set()
+    for at, line in enumerate(lines):
+        if not re.match(r"\s*(pub(\([a-z]+\))? )?mod \w+ \{", line):
+            continue
+        if not any(is_gate(before, inner=False) for before in lines[max(0, at - 3):at]):
+            continue
+        depth = 0
+        for end in range(at, len(lines)):
+            depth += lines[end].count("{") - lines[end].count("}")
+            inside.add(end)
+            if depth <= 0:
+                break
+    return inside
 
 
 def gated():
     files = subprocess.run(["git", "ls-files", "*.rs"], cwd=ROOT, capture_output=True, text=True, check=True)
     found = set()
     for path in files.stdout.split():
-        if "/tests/" not in path or path.startswith("reference/"):
+        if path.startswith("reference/"):
             continue
         lines = open(os.path.join(ROOT, path), encoding="utf-8").read().splitlines()
-        whole = any(line.startswith("#![") and GATE in line for line in lines)
+        whole = any(is_gate(line, inner=True) for line in lines)
+        inside = gated_lines(lines)
         for at, line in enumerate(lines):
             if line.strip() != "#[test]":
                 continue
-            before = "\n".join(lines[max(0, at - 3):at])
-            after = "\n".join(lines[at + 1:at + 4])
-            name = re.search(r"fn (\w+)", after)
-            if name and (whole or GATE in before or GATE in after.split("fn ")[0]):
+            around = lines[max(0, at - 3):at] + "\n".join(lines[at + 1:at + 4]).split("fn ")[0].splitlines()
+            name = re.search(r"fn (\w+)", "\n".join(lines[at + 1:at + 4]))
+            if name and (whole or at in inside or any(is_gate(l, inner=False) for l in around)):
                 found.add((path, name.group(1)))
     return found
+
+
+def self_test():
+    """Each form of the gate is seen, and what is no gate is not"""
+    gates = ['#[cfg(target_os = "linux")]', '#[cfg(all(test, target_os = "linux"))]',
+             '#[cfg(any(target_os = "linux", target_os = "android"))]', '#![cfg(target_os = "linux")]',
+             '#![cfg(all(unix, target_os = "linux"))]']
+    others = ['#[cfg(not(target_os = "linux"))]', '#[cfg(target_os = "macos")]', '#[cfg(test)]',
+              '#[cfg_attr(target_os = "linux", ignore)]', '// cfg(target_os = "linux")']
+    module = ['#[cfg(all(test, target_os = "linux"))]', "mod probe_tests {", "    #[test]", "    fn a() {",
+              "    }", "}", "#[test]", "fn b() {}"]
+    ok = (all(is_gate(g) for g in gates) and not any(is_gate(o) for o in others)
+          and gated_lines(module) == {1, 2, 3, 4, 5})
+    print("self-test: %s" % ("ok" if ok else "FAILED"))
+    return 0 if ok else 1
 
 
 def listed():
@@ -36,6 +81,8 @@ def listed():
 
 
 def main():
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     have, said = gated(), listed()
     for path, name in sorted(have - said):
         print("not in docs/macos-tests.md: %s %s" % (path, name))
