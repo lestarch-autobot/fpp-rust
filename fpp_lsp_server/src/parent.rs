@@ -58,8 +58,17 @@ mod unix {
             let Ok(signal) = signals.wait() else {
                 return;
             };
-            if let Some(worker) = running_worker() {
-                let _ = kill(Pid::from_raw(worker as i32), Signal::SIGKILL);
+            // Also a worker in which the program does not run yet: it is
+            // ended until the thread that starts it has it, for a moment
+            // at most
+            for _ in 0..400 {
+                if let Some(worker) = running_worker() {
+                    let _ = kill(Pid::from_raw(worker as i32), Signal::SIGKILL);
+                }
+                if !crate::supervisor::end_starting() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
             }
             // End as the signal ends a process that does not handle it, so
             // that whoever sent it sees the status it expects

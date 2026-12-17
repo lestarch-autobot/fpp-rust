@@ -2,10 +2,10 @@
 
 use super::queue::ToWorker;
 use super::wire::FromWorker;
-use crossbeam_channel::{Receiver, Sender};
+use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,11 @@ const ERRORS_WAIT: Duration = Duration::from_millis(200);
 
 /// The most of a line of the standard error of a worker that is passed on
 const MAX_ERROR_LINE: u64 = 1 << 16;
+
+/// How long the supervisor waits, when it gives up a worker that has not
+/// started, for the thread that starts it; it ends the process that thread
+/// has made all the while
+const START_WAIT: Duration = Duration::from_secs(2);
 
 /// How the supervisor starts its workers
 #[derive(Clone, Debug)]
@@ -37,6 +42,35 @@ static RUNNING: AtomicU32 = AtomicU32::new(0);
 /// The process identifier of the worker that runs
 pub(crate) fn running() -> Option<u32> {
     Some(RUNNING.load(Ordering::SeqCst)).filter(|process| *process != 0)
+}
+
+/// The thread that is starting a worker, by the number the system gives it,
+/// or zero. Linux makes the process before the program runs in it, and the
+/// thread waits until it does: a process that is stopped just then
+/// (`SIGSTOP`) is known to no one else, and it has not yet asked to end
+/// with its parent (`crate::parent::end_with_parent`).
+static STARTING: AtomicI32 = AtomicI32::new(0);
+
+/// Ends the process of a worker that the system has made and in which the
+/// program does not run yet: the supervisor gives that worker up or ends.
+/// Without Linux there is no such process: the system starts the program
+/// before anyone can stop it. Returns whether a worker is being started.
+pub(crate) fn end_starting() -> bool {
+    let thread = STARTING.load(Ordering::SeqCst);
+    #[cfg(target_os = "linux")]
+    if thread != 0 {
+        use nix::sys::signal::{Signal, kill};
+        // The children of that thread: it starts one process and no other.
+        // They stay children of this process until it has waited for them,
+        // so the numbers are not those of other processes.
+        let children = std::fs::read_to_string(format!("/proc/self/task/{thread}/children"));
+        for child in children.unwrap_or_default().split_whitespace() {
+            if let Ok(child) = child.parse::<i32>() {
+                let _ = kill(nix::unistd::Pid::from_raw(child), Signal::SIGKILL);
+            }
+        }
+    }
+    thread != 0
 }
 
 /// The process of a worker
@@ -64,6 +98,9 @@ pub(crate) struct Worker {
     /// error: whether an allocation of the worker failed. It ends when that
     /// stream does.
     errors: Receiver<bool>,
+    /// Ends when the thread that starts the process has started it or has
+    /// found that it cannot
+    started: Receiver<()>,
 }
 
 fn locked(process: &Mutex<Process>) -> MutexGuard<'_, Process> {
@@ -105,11 +142,17 @@ impl Worker {
         let (events, output) = crossbeam_channel::bounded::<FromWorker>(1);
         let process = Arc::new(Mutex::new(Process::Starting));
         let started = Arc::clone(&process);
+        let (starting, has_started) = crossbeam_channel::bounded::<()>(0);
         // The channels end when this thread and the one it starts do: when
         // the process cannot start, when its pipes close, or when the
         // supervisor drops the worker
         std::thread::Builder::new().spawn(move || {
-            let pipes = match run(command, &started) {
+            #[cfg(target_os = "linux")]
+            STARTING.store(nix::unistd::gettid().as_raw(), Ordering::SeqCst);
+            let pipes = run(command, &started);
+            STARTING.store(0, Ordering::SeqCst);
+            drop(starting);
+            let pipes = match pipes {
                 Ok(Some(pipes)) => pipes,
                 Ok(None) => return,
                 Err(error) => {
@@ -140,6 +183,7 @@ impl Worker {
             output,
             memory: None,
             errors,
+            started: has_started,
         })
     }
 
@@ -167,8 +211,21 @@ impl Worker {
     pub(crate) fn stop_after(&mut self, grace: Duration) -> (String, bool) {
         let mut process = locked(&self.process);
         let Process::Running(child) = &mut *process else {
-            // The thread that starts it ends it when it has started
+            // The thread that starts it ends it when it has started. A
+            // process in which the program does not run yet is ended here:
+            // if it is stopped, that thread waits for it without end, and
+            // it would outlive the supervisor.
             *process = Process::GivenUp;
+            drop(process);
+            let until = Instant::now() + START_WAIT;
+            loop {
+                end_starting();
+                let wait = Duration::from_millis(5);
+                let ended = self.started.recv_timeout(wait) != Err(RecvTimeoutError::Timeout);
+                if ended || Instant::now() >= until {
+                    break;
+                }
+            }
             return ("it did not start".to_string(), false);
         };
         let until = Instant::now() + grace;

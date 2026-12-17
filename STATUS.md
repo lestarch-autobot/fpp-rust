@@ -2372,6 +2372,16 @@ Open:
     (`-32601`): the formatter lays out a whole document.
   - `fpp/diagram` lists the connections as `fpp-diagram` does: the graphs
     by name, those of a graph by where they are written.
+- **A worker stopped before its program ran outlived the supervisor
+  (Linux).** Found by one failure of `supervisor_states` under load
+  (`workers outlive the server`), then reproduced in 119 of 200 runs by
+  stopping the child as soon as it is there. The process was not yet the
+  supervisor's worker, so nothing ended it. Fixed: the supervisor ends the
+  children of the thread that starts the worker when it gives the worker
+  up, ends by its input or by a signal it catches
+  (`fpp_lsp_server/tests/worker_start.rs`, which fails without the fix).
+  Not covered: SIGKILL of the supervisor at that moment
+  (`docs/lsp-robustness.md`, rule 11). The state test is unchanged.
 - **Low memory test, not as the eleventh review asked.** The review asked
   that no end by a signal be accepted but that of the loader.
   `fpp_lsp_server/tests/out_of_memory.rs` accepts the loader only below

@@ -18,6 +18,7 @@ no longer is.
 | `fpp_lsp_server/tests/out_of_memory.rs` | `the_outcomes_are_told_apart_by_the_whole_of_standard_error` | `ulimit -v` |
 | `fpp_lsp_server/tests/out_of_memory.rs` | `a_server_without_memory_for_its_threads_says_so_and_exits_with_status_1` | `ulimit -v` |
 | `fpp_lsp_server/tests/out_of_memory.rs` | `a_crash_of_the_server_is_no_end_of_the_loader` | `ulimit -v` (the file) |
+| `fpp_lsp_server/tests/out_of_memory.rs` | `a_process_that_aborts_is_judged_by_what_it_wrote` | `ulimit -v` (the file) |
 | `fpp/tests/ascii_reads_no_locale.rs` | `a_run_of_ascii_alone_opens_no_file_of_locales` | plants the file of the locale as a named pipe through `LOCPATH`, which only the C library of Linux (glibc) reads |
 | `fpp_layout_writer/src/java_files.rs` | `create_directories_does_what_the_runtime_does` | replays answers of the Java runtime that were recorded on Linux: the texts of the operating system and what it allows on a directory differ on macOS (the module is `cfg(all(test, target_os = "linux"))`) |
 | `fpp/tests/layout_locale.rs` | `a_stale_file_outside_ascii_stays_in_the_c_locale` | the expected results are the reference's on Linux: on macOS the Java runtime reads file names as UTF-8 in every locale (`scripts/differential-locales.py --system` covers macOS) |
@@ -36,6 +37,8 @@ no longer is.
 | `fpp/tests/template_author.rs` | `a_user_without_a_password_entry_is_a_question_mark` | needs a user namespace (`unshare --user`) |
 | `fpp/tests/template_author.rs` | `the_author_is_the_real_user_and_not_the_effective_user` | needs `setpriv` |
 | `fpp_lsp_server/tests/supervisor_states.rs` | `a_worker_that_is_stopped_before_it_runs` | finds the child that has not run its program yet in `/proc/<pid>/task` |
+| `fpp_lsp_server/tests/worker_start.rs` | `a_worker_stopped_before_its_program_runs_ends_with_the_input` | finds the child that has not run its program yet in `/proc/<pid>/task` (the file) |
+| `fpp_lsp_server/tests/worker_start.rs` | `a_worker_stopped_before_its_program_runs_ends_with_a_signal` | finds the child that has not run its program yet in `/proc/<pid>/task` (the file) |
 | `fpp_lsp_server/tests/memory.rs` | `alternating_edits` | reads the resident set from `/proc`; on macOS the soak (`scripts/robustness-soak.py`) holds the resident bound |
 | `fpp_lsp_server/tests/memory.rs` | `distinct_invalid_edits` | as above |
 | `fpp_lsp_server/tests/unread_flood.rs` | `a_flood_that_is_not_read_ends_the_session_within_the_stated_memory` | reads the peak resident set from `/proc` |

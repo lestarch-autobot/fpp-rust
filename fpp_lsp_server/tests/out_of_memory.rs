@@ -289,3 +289,31 @@ fn a_crash_of_the_server_is_no_end_of_the_loader() {
         );
     }
 }
+
+/// A process that really ends by `abort`, as a server with a defect would:
+/// it fails, whatever it wrote, unless that is the message of the runtime
+/// (eleventh review of unit F, finding 7).
+#[test]
+fn a_process_that_aborts_is_judged_by_what_it_wrote() {
+    let aborted = |words: &str| {
+        let output = Command::new("sh")
+            .arg("-c")
+            .arg("printf '%s' \"$0\" >&2; kill -ABRT $$")
+            .arg(words)
+            .stdin(Stdio::null())
+            .output()
+            .expect("the shell runs");
+        assert_eq!(output.status.signal(), Some(SIGABRT));
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        judge(true, output.status.signal(), output.status.code(), &stderr)
+    };
+    assert!(aborted("").is_err());
+    assert!(aborted(&format!("{NO_SHUTDOWN}\n")).is_err());
+    assert!(aborted(&format!("{OUT_OF_MEMORY}\n")).is_err());
+    assert!(aborted("free(): invalid pointer\n").is_err());
+    assert!(aborted("thread 'main' panicked at src/main.rs:1:1:\n").is_err());
+    assert_eq!(
+        aborted("memory allocation of 8 bytes failed\n"),
+        Ok(End::Runtime)
+    );
+}
