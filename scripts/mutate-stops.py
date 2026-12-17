@@ -7,9 +7,9 @@ whether the analysis stopped (`scripts/differential-pass-boundaries.py`).
 What a stop protects is the time and the memory that the tool takes on an
 erroneous model, and the diagnostics of the language server, which stops
 at the same places once its budget of work after the first error is spent.
-The stops are the calls of `Analysis::stop_after_error` in
-`fpp_analysis/src/passes`; `STOPS` below names, for each, the tests of its
-effect (`STATUS.md`, "Stops").
+The stops are the calls of `Analysis::stop_after_error` anywhere in the
+crate `fpp_analysis`, whatever the receiver is called; `STOPS` below names,
+for each, the tests of its effect (`STATUS.md`, "Stops").
 
 This script first runs those tests on the tree as it is, which must pass;
 then, for each stop in turn, it takes the call out of the source, runs the
@@ -26,20 +26,22 @@ a stop cannot be added without the test of its effect.
 import argparse
 import glob
 import os
+import re
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PASSES = os.path.join(ROOT, "fpp_analysis", "src", "passes")
-CALL = "a.stop_after_error()"
-# The file of each stop (one per file) with the tests of its effect:
-# (package, test target, name of the test)
+CRATE = os.path.join(ROOT, "fpp_analysis")
+#: A call with its receiver: `a.stop_after_error()`, `self.analysis.stop_after_error()`
+CALL = re.compile(r"[\w.]*\bstop_after_error\(\)")
+# The file of each stop (one per file, its path in the crate) with the tests
+# of its effect: (package, test target, name of the test)
 STOPS = {
-    "check_interface_defs.rs": [
+    "src/passes/check_interface_defs.rs": [
         # Time and memory of fpp-check
         ("fpp", "growth_rate", "an_interface_diamond_ends_at_its_first_error"),
     ],
-    "check_topology_defs.rs": [
+    "src/passes/check_topology_defs.rs": [
         ("fpp", "growth_rate", "a_topology_diamond_ends_at_its_first_error"),
     ],
 }
@@ -48,10 +50,10 @@ STOPS = {
 def stops():
     """(path, index of the line) of every stop, in the order of the files"""
     found = []
-    for path in sorted(glob.glob(os.path.join(PASSES, "**", "*.rs"), recursive=True)):
+    for path in sorted(glob.glob(os.path.join(CRATE, "**", "*.rs"), recursive=True)):
         with open(path) as source:
             for index, line in enumerate(source.read().split("\n")):
-                if CALL in line and not line.strip().startswith("//"):
+                if CALL.search(line) and not line.strip().startswith("//"):
                     found.append((path, index))
     return found
 
@@ -59,9 +61,9 @@ def stops():
 def without(line):
     """The line with its stop taken out: nothing for a statement, a pass that
     goes on for a value"""
-    if line.strip() == CALL + "?;":
+    if CALL.fullmatch(line.strip().removesuffix("?;")) and line.strip().endswith("?;"):
         return ""
-    return line.replace(CALL, "std::ops::ControlFlow::Continue(())")
+    return CALL.sub("std::ops::ControlFlow::Continue(())", line)
 
 
 def test(package, target, name):
@@ -87,7 +89,7 @@ def main():
         for path, index in found:
             print(f"{os.path.relpath(path, ROOT)}:{index + 1}")
         return 0
-    files = sorted(os.path.basename(path) for path, _ in found)
+    files = sorted(os.path.relpath(path, CRATE) for path, _ in found)
     if files != sorted(STOPS):
         print(f"the stops are in {files}, STOPS of this script has {sorted(STOPS)}: "
               "name the test of the effect of each stop, one stop per file")
@@ -107,7 +109,7 @@ def main():
         try:
             with open(path, "w") as source:
                 source.write("\n".join(lines))
-            for package, target, name in STOPS[os.path.basename(path)]:
+            for package, target, name in STOPS[os.path.relpath(path, CRATE)]:
                 passed = test(package, target, name)
                 if passed is None:
                     print(f"{place}: {name} did not run without this stop")

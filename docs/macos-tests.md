@@ -45,3 +45,13 @@ The Python tests skip by what the system has, on any platform:
 subinterpreters), and on macOS the test that limits the address space
 (`RLIMIT_AS` is enforced on Linux only) and the test that counts the
 threads of the process in `/proc/self/task`.
+
+## Tests that do not run on Linux aarch64
+
+Every test of the workspace that is compiled for one architecture only, with
+the reason. `scripts/check-macos-tests.py` fails when a test has a gate of
+`target_arch` and is not in this table, or is in the table and has none.
+
+| Test file | Test | Runs on | Why not elsewhere |
+| --- | --- | --- | --- |
+| `fpp/tests/restart_without_backtrace.rs` | `the_tool_starts_once_without_the_variable_and_twice_with_it` | x86_64 (Linux with glibc) | counts the starts of the tool in the statistics that the loader of glibc writes (`LD_DEBUG=statistics`), which it writes on x86-64 only; the other tests of the file show the second start on every architecture of Linux |

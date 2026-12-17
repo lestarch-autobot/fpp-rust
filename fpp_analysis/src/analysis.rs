@@ -33,7 +33,8 @@ pub struct Analysis {
     /// work goes. The argument is the work done so far
     /// ([`Analysis::spend`]): a rule that depends on it and on nothing else
     /// stops at the same place on every machine.
-    pub stop_after_error: Option<fn(u64) -> bool>,
+    /// Set through [`Analysis::stop_after_error_when`].
+    stop_after_error: Option<fn(u64) -> bool>,
     /// Who is told of every early return ([`Analysis::early`])
     early_returns: Option<fn(&'static std::panic::Location<'static>)>,
     /// The work done so far, in units: see [`Analysis::spend`]
@@ -203,6 +204,13 @@ impl Analysis {
         self.early_returns = Some(trace);
     }
 
+    /// Stop the analysis at its stops when `reported` says so, given the work
+    /// done so far (the field `stop_after_error`). Set once, before the
+    /// analysis runs, by the tool that owns it.
+    pub fn stop_after_error_when(&mut self, reported: fn(u64) -> bool) {
+        self.stop_after_error = Some(reported);
+    }
+
     /// Break when the tool stops at the error that was reported
     /// ([`Analysis::stop_after_error`]): the work that follows cannot change
     /// what the tool prints.
@@ -252,7 +260,9 @@ impl Analysis {
         self.hash_budget.is_none_or(|budget| spent <= budget)
     }
 
-    /// The units that hashing took so far ([`Analysis::spend_on_hash`])
+    /// The units that hashing took so far ([`Analysis::spend_on_hash`]).
+    /// For the tests of the bound: no tool reads it.
+    #[doc(hidden)]
     pub fn hash_work(&self) -> u64 {
         self.hash_work.load(std::sync::atomic::Ordering::Relaxed)
     }

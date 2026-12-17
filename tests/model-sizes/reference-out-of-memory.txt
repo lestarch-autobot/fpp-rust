@@ -1,0 +1,17 @@
+# The models of this directory on which a compiler tool of the reference
+# (jar or native image) runs out of 3072 MiB while fpp-rust answers: each has
+# an array of 2^31 - 2 or 2^31 - 1 elements whose default value the reference
+# makes (STATUS.md, "Default value of a very large array"). Nothing checks
+# what fpp-rust prints on them. `scripts/model-sizes.py --reference` fails
+# when the reference runs out of memory on a model that is not listed, and
+# when it answers a listed one.
+all_arrays_with_default.fpp
+array_2147483646.fpp
+array_2147483647.fpp
+array_of_arrays_2147483646.fpp
+array_of_arrays_2147483647.fpp
+array_of_strings_2147483646.fpp
+array_of_strings_2147483647.fpp
+array_with_default_2147483646.fpp
+array_with_default_2147483647.fpp
+nested_arrays.fpp
