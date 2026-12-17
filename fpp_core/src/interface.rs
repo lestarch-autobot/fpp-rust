@@ -78,7 +78,9 @@ impl<'ctx, E: DiagnosticEmitter> CompilerInterface for Container<'ctx, E> {
     }
 
     fn file_uri(&self, file: &SourceFile) -> String {
-        self.ctx.borrow().file_get(file).uri.clone()
+        let ctx = self.ctx.borrow();
+        ctx.count_uri_read();
+        ctx.file_get(file).uri.clone()
     }
 
     fn file_parent(&self, file: &SourceFile) -> Option<SourceFile> {
@@ -259,7 +261,9 @@ impl<E: DiagnosticEmitter> CompilerInterface for RefContainer<'_, E> {
     }
 
     fn file_uri(&self, file: &SourceFile) -> String {
-        self.ctx.borrow().file_get(file).uri.clone()
+        let ctx = self.ctx.borrow();
+        ctx.count_uri_read();
+        ctx.file_get(file).uri.clone()
     }
 
     fn file_parent(&self, file: &SourceFile) -> Option<SourceFile> {

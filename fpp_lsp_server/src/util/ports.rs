@@ -246,6 +246,10 @@ pub fn completion_items_for_port_instance(
         .map(|t| t.text().to_string())
         .collect();
 
+    if segments.is_empty() {
+        return Some(global_instances(state));
+    }
+
     // A one-segment receiver may be an instance template parameter of the
     // template whose body encloses the cursor. Such a parameter is not in any of
     // the scopes the chain walks, so resolve it from its declaration first.
@@ -289,4 +293,56 @@ pub fn completion_items_for_port_instance(
             .map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
             .collect()
     })
+}
+
+/// Completion items for a part of the channel identifier of a packet
+/// (`instance.channel`): the first part and the parts after a qualifier are
+/// the instances there, the part after an instance is a telemetry channel
+/// of its component.
+pub fn completion_items_for_tlm_channel(
+    state: &GlobalState,
+    receiver_tokens: &[SyntaxToken],
+    after_dot: bool,
+    cursor_pos: TextSize,
+    uri: &Uri,
+) -> Option<Vec<CompletionItem>> {
+    let group = NameGroup::PortInterfaceInstance;
+    if !after_dot {
+        return completion_items_in_name_group(state, cursor_pos, group, uri, false);
+    }
+    let segments: Vec<String> = (receiver_tokens.iter())
+        .map(|t| t.text().to_string())
+        .collect();
+    if segments.is_empty() {
+        return Some(global_instances(state));
+    }
+    let symbol = resolve_symbol_in_scope_chain(state, &segments, group, cursor_pos, uri)?;
+    let analysis = &state.analysis;
+    if let Some(instance) = analysis.component_instance_map.get(&symbol) {
+        let component = analysis.component_map.get(&instance.component_symbol)?;
+        return Some(
+            (component.tlm_channel_name_map.keys())
+                .map(|name| CompletionItem {
+                    label: name.clone(),
+                    kind: Some(CompletionItemKind::FIELD),
+                    detail: Some("telemetry channel".to_string()),
+                    ..Default::default()
+                })
+                .collect(),
+        );
+    }
+    analysis.symbol_scope_map.get(&symbol).map(|scope| {
+        (scope.get_group(group).iter())
+            .map(|(_, child)| symbol_to_completion_item(state, child))
+            .collect()
+    })
+}
+
+/// The instances of the global scope: what a name that starts with a dot
+/// (`.c`) starts with
+fn global_instances(state: &GlobalState) -> Vec<CompletionItem> {
+    let group = NameGroup::PortInterfaceInstance;
+    (state.analysis.global_scope.get_group(group).iter())
+        .map(|(_, symbol)| symbol_to_completion_item(state, symbol))
+        .collect()
 }

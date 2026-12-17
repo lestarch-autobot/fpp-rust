@@ -324,6 +324,87 @@ fn diagram_of_an_unknown_element_is_invalid_parameters() {
     client.stop();
 }
 
+/// `fpp/diagram` and `fpp-diagram` list the connections in one order
+/// (eleventh review, finding 8): the graphs by name, and those of a graph by
+/// where they are written. The analysis meets the graphs of imported
+/// topologies in the order of the reference, which is that of the hash
+/// codes of their symbols once there are more than four, and so of the
+/// order of the files: the server reads `a.fpp`, `b.fpp`, `c.fpp`, and the
+/// library that `fpp-diagram` calls is given them from the last to the
+/// first.
+#[test]
+fn the_diagram_of_the_server_has_the_edges_of_fpp_diagram_in_its_order() {
+    const IMPORTED: usize = 12;
+    let topology = |n: usize| {
+        format!(
+            "topology T{n} {{\n  instance x\n  instance y\n  \
+             connections G{n} {{ x.o[{n}] -> y.i[{n}] }}\n  \
+             connections Shared {{ y.o[{n}] -> x.i[{n}] }}\n}}\n"
+        )
+    };
+    let first = format!(
+        "port P\npassive component C {{\n  output port o: [16] P\n  \
+         sync input port i: [16] P\n}}\ninstance x: C base id 0x100\n\
+         instance y: C base id 0x200\n{}",
+        (0..IMPORTED / 2).map(topology).collect::<String>()
+    );
+    let imports: String = (0..IMPORTED).map(|n| format!("  import T{n}\n")).collect();
+    let second = format!(
+        "topology U {{\n{imports}  instance x\n  instance y\n  \
+         connections Alpha {{ y.o[13] -> x.i[13]\n x.o[12] -> y.i[12] }}\n  \
+         connections Shared {{ y.o[14] -> x.i[14] }}\n}}\n"
+    );
+    let third: String = (IMPORTED / 2..IMPORTED).map(topology).collect();
+    let files = [
+        ("a.fpp", first.as_str()),
+        ("b.fpp", second.as_str()),
+        ("c.fpp", third.as_str()),
+    ];
+    let workspace = Workspace::new("edge_order", &files);
+    let mut client = Client::start(&workspace);
+    client.open(&workspace.uri("a.fpp"), &first);
+
+    let mut sink = Vec::new();
+    let mut ctx = fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut sink));
+    fpp_core::run(&mut ctx, || {
+        let mut units: Vec<_> = (files.iter().rev())
+            .map(|(name, text)| {
+                let path = workspace.path(name);
+                let source = fpp_core::SourceFile::new(path.to_str().unwrap(), text.to_string());
+                fpp_parser::parse(source, |p| p.trans_unit(), None)
+            })
+            .collect();
+        let mut a = fpp_analysis::Analysis::new();
+        let _ = fpp_analysis::CheckSemantics::tu_list(&mut a, fpp_fs::FsReader {}, &mut units);
+        let mut edges = 0;
+        for (kind, name, ours) in [
+            ("topology", "T3", fpp_diagram::DiagramKind::Topology),
+            ("topology", "U", fpp_diagram::DiagramKind::Topology),
+            (
+                "connectionGroup",
+                "U.Shared",
+                fpp_diagram::DiagramKind::ConnectionGroup,
+            ),
+            (
+                "connectionGroup",
+                "U.Alpha",
+                fpp_diagram::DiagramKind::ConnectionGroup,
+            ),
+        ] {
+            let mode = fpp_diagram::TransitionActionMode::Uml;
+            let expected = fpp_diagram::lower_to_smodel(&a, ours, name, false, mode).unwrap();
+            let response = client.request("fpp/diagram", json!({"kind": kind, "name": name}));
+            assert!(response["error"].is_null(), "{kind} {name}: {response}");
+            assert_eq!(response["result"], expected, "{kind} {name}");
+            edges += fpp_diagram::lower(&a, ours, name).unwrap().edges.len();
+        }
+        // An imported topology has 2 connections, U those of each and 3 of
+        // its own, its group `Shared` one of each and its own, `Alpha` 2
+        assert_eq!(edges, 2 + (2 * IMPORTED + 3) + (IMPORTED + 1) + 2);
+    });
+    client.stop();
+}
+
 /// Locations in files with odd names. A name that the client sends is
 /// refused where it is not a URI; a file found on disk gets a name that is
 /// one, whatever its path (a space, `%`, and `[`, `^`, `|`, which RFC 3986

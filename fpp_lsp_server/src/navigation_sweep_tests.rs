@@ -33,8 +33,9 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-/// The nodes of the text as written (the analysis also holds the nodes of
-/// the expansions of templates, which are written nowhere)
+/// The nodes of a text: of the text as written, or of the copies of the
+/// bodies of templates that the analysis holds for their expansions (a copy
+/// is written where the body is)
 #[derive(Default)]
 struct Written {
     path: Vec<fpp_core::Node>,
@@ -44,8 +45,8 @@ struct Written {
     /// The members of the state machines, each with its state machine
     members: Vec<(fpp_core::Node, fpp_core::Node)>,
     machines: Vec<fpp_core::Node>,
-    /// (file, end) of the name of each definition
-    own: std::collections::HashSet<(String, usize)>,
+    /// The parameters of the templates
+    parameters: Vec<fpp_core::Node>,
 }
 
 struct WrittenNodes;
@@ -71,6 +72,9 @@ impl<'ast> Visitor<'ast> for WrittenNodes {
                     written.members.push((node.id(), *machine));
                 }
             }
+            Node::TemplateParamConstant(_)
+            | Node::TemplateParamType(_)
+            | Node::TemplateParamInterface(_) => written.parameters.push(node.id()),
             _ => {}
         }
         let is_machine = matches!(node, Node::DefStateMachine(_));
@@ -108,12 +112,22 @@ struct Counts {
     identifiers: usize,
     /// Identifier tokens that are the name of a symbol or a use of one
     symbols: usize,
+    /// ... of them, by the kind of the symbol
+    kinds: BTreeMap<&'static str, usize>,
     /// ... of them, of a member of a state machine
     members: usize,
     /// ... of them, of a symbol that is written nowhere
     unwritten_symbols: usize,
     /// ... of them, a qualifier: the next token is a dot
     qualifiers: usize,
+    /// ... of them, in the body of a template: the copies of the identifier
+    /// in the expansions name the symbol
+    in_templates: usize,
+    /// ... of them, naming one definition in one expansion and another
+    /// definition in another
+    several: usize,
+    /// ... of them, the name of a parameter of a template
+    parameters: usize,
     /// Identifier tokens without a symbol that have a definition
     other_definitions: usize,
     /// Identifier tokens that name nothing
@@ -121,20 +135,78 @@ struct Counts {
     other_tokens: usize,
     /// Entries of the use-def maps that are written at no identifier
     unwritten_uses: usize,
+    /// Hovers whose range was compared with the identifier
+    hovers: usize,
+    /// Uses listed by references that were asked for their definition
+    symmetric: usize,
+}
+
+/// A definition: where its name is written and that name. A definition in
+/// the body of a template is one symbol of the analysis in each expansion,
+/// and one definition here. A symbol that is written nowhere (the
+/// enumeration of the states of a state machine) is at the name of the
+/// symbol around it, under its own name.
+type Key = (String, usize, usize, String);
+
+/// The kind of a symbol
+fn kind(symbol: &fpp_analysis::semantics::Symbol) -> &'static str {
+    use fpp_analysis::semantics::Symbol::*;
+    match symbol {
+        AbsType(_) => "AbsType",
+        AliasType(_) => "AliasType",
+        ArrayType(_) => "ArrayType",
+        Component(_) => "Component",
+        ComponentInstance(_) => "ComponentInstance",
+        Constant(_) => "Constant",
+        EnumType(_) => "EnumType",
+        EnumConstant(_) => "EnumConstant",
+        Interface(_) => "Interface",
+        Module(_) => "Module",
+        Port(_) => "Port",
+        StateMachine(_) => "StateMachine",
+        StructType(_) => "StructType",
+        System(_) => "System",
+        Template(_) => "Template",
+        Topology(_) => "Topology",
+        TemplateConstantArg { .. } => "TemplateConstantArg",
+        TemplateTypeArg { .. } => "TemplateTypeArg",
+        TemplateInterfaceArg { .. } => "TemplateInterfaceArg",
+    }
+}
+
+fn member_kind(
+    member: &fpp_analysis::semantics::state_machine::StateMachineSymbol,
+) -> &'static str {
+    use fpp_analysis::semantics::state_machine::StateMachineSymbol::*;
+    match member {
+        Action(_) => "Action",
+        Guard(_) => "Guard",
+        Choice(_) => "Choice",
+        Signal(_) => "Signal",
+        State(_) => "State",
+    }
 }
 
 struct Sweep<'a> {
     state: &'a GlobalState,
     files: BTreeMap<String, File>,
-    /// (file, end of the token) to the definition of the symbol named there
-    named: HashMap<(String, usize), fpp_core::Node>,
-    /// The definition of a symbol to the location of its name
-    name_of: HashMap<fpp_core::Node, (Location, String)>,
-    /// The definition of a symbol to its uses
-    uses_of: HashMap<fpp_core::Node, BTreeSet<(String, usize, usize)>>,
-    members: std::collections::HashSet<fpp_core::Node>,
+    /// (file, end of the token) to the definitions named there
+    named: HashMap<(String, usize), BTreeSet<Key>>,
+    /// A definition to the location of its name
+    name_of: HashMap<Key, Location>,
+    /// A definition to its uses
+    uses_of: HashMap<Key, BTreeSet<(String, usize, usize)>>,
+    kind_of: HashMap<Key, &'static str>,
+    members: std::collections::HashSet<Key>,
     /// The symbols that are written nowhere
-    unwritten: std::collections::HashSet<fpp_core::Node>,
+    unwritten: std::collections::HashSet<Key>,
+    parameters: std::collections::HashSet<Key>,
+    /// (file, end) of the identifiers that a copy in an expansion names
+    copied: std::collections::HashSet<(String, usize)>,
+    /// (file, end) of the name of each definition
+    own: std::collections::HashSet<(String, usize)>,
+    /// The definitions whose references were asked back
+    asked_back: std::collections::HashSet<Key>,
     counts: Counts,
     failures: Vec<String>,
 }
@@ -176,8 +248,13 @@ impl<'a> Sweep<'a> {
             named: HashMap::new(),
             name_of: HashMap::new(),
             uses_of: HashMap::new(),
+            kind_of: HashMap::new(),
             members: Default::default(),
             unwritten: Default::default(),
+            parameters: Default::default(),
+            copied: Default::default(),
+            own: Default::default(),
+            asked_back: Default::default(),
             counts: Counts::default(),
             failures: vec![],
         };
@@ -223,68 +300,79 @@ impl<'a> Sweep<'a> {
         Some((location, text, end as usize))
     }
 
-    /// Records the name of a symbol, where its definition is
-    fn name(&mut self, definition: fpp_core::Node, name: fpp_core::Node) {
-        if self.name_of.contains_key(&definition) {
-            return;
-        }
-        if let Some((location, text, _)) = self.name_location(name) {
-            self.name_of.insert(definition, (location, text));
-            self.uses_of.entry(definition).or_default();
-        }
+    /// The definition whose name is `at`, under the name `name`; `None`
+    /// when the file of the name is gone
+    fn key(&mut self, at: fpp_core::Node, name: &str, kind: &'static str) -> Option<Key> {
+        let (location, _, end) = self.name_location(at)?;
+        let start = self.place(at)?.1;
+        let key = (
+            location.uri.as_str().to_string(),
+            start,
+            end,
+            name.to_string(),
+        );
+        self.name_of.entry(key.clone()).or_insert(location);
+        self.uses_of.entry(key.clone()).or_default();
+        self.kind_of.entry(key.clone()).or_insert(kind);
+        Some(key)
     }
 
-    /// The identifier that is the written name `name` names the symbol
-    fn named_at(&mut self, name: fpp_core::Node, definition: fpp_core::Node) {
+    /// The definition that a symbol is. A symbol that is written nowhere
+    /// (the enumeration of the states of a state machine, its constants) is
+    /// defined where the symbol around it is.
+    fn symbol_key(&mut self, symbol: &fpp_analysis::semantics::Symbol) -> Option<Key> {
+        let analysis = self.state.analysis.clone();
+        let mut around = symbol;
+        while self
+            .name_location(around.name().id())
+            .is_none_or(|(_, text, _)| text.is_empty())
+            && let Some(parent) = analysis.parent_symbol_map.get(around)
+        {
+            around = parent;
+        }
+        let key = self.key(around.name().id(), &symbol.name().data, kind(symbol))?;
+        if around != symbol {
+            self.unwritten.insert(key.clone());
+        }
+        Some(key)
+    }
+
+    /// The identifier that is the written name `name` names the definition
+    fn named_at(&mut self, name: fpp_core::Node, key: &Key, written: bool) {
         if let Some((location, text, end)) = self.name_location(name)
             && !text.is_empty()
             && self.files.contains_key(location.uri.as_str())
         {
-            self.set((location.uri.as_str().to_string(), end), definition);
+            let at = (location.uri.as_str().to_string(), end);
+            if !written {
+                self.copied.insert(at.clone());
+            }
+            self.own.insert(at.clone());
+            self.named.entry(at).or_default().insert(key.clone());
         }
     }
 
-    fn set(&mut self, at: (String, usize), definition: fpp_core::Node) {
-        if let Some(other) = self.named.insert(at.clone(), definition)
-            && other != definition
-        {
-            self.failures.push(format!(
-                "{at:?}: the maps name two symbols at one identifier"
-            ));
-        }
-    }
-
-    fn used(
-        &mut self,
-        written: &Written,
-        node: fpp_core::Node,
-        definition: fpp_core::Node,
-        name: &fpp_ast::Name,
-    ) {
-        self.name(definition, name.id());
-        let token = match self.name_of.contains_key(&definition) {
-            true => self.token_ending(node, &name.data),
-            // The file of the definition is gone
-            false => None,
-        };
+    fn used(&mut self, written: &Written, node: fpp_core::Node, key: Option<Key>, name: &str) {
+        // `None`: the file of the definition is gone
+        let token = key.as_ref().and_then(|_| self.token_ending(node, name));
         // A definition that implies a use (a special port instance, of its
         // port type) ends with its own name, which may be spelled like the
         // symbol used (`event port Log`, of `Fw.Log`): no use is written
-        let token = token.filter(|(uri, _, end)| !written.own.contains(&(uri.clone(), *end)));
-        match token {
-            Some((uri, start, end)) => {
+        let token = token.filter(|(uri, _, end)| !self.own.contains(&(uri.clone(), *end)));
+        match (token, key) {
+            (Some((uri, start, end)), Some(key)) => {
                 self.uses_of
-                    .entry(definition)
+                    .entry(key.clone())
                     .or_default()
                     .insert((uri.clone(), start, end));
-                // A use in the expansion of a template is a use, but the
-                // identifier of the template names nothing: it may name
-                // another symbol in each expansion
-                if written.nodes.contains(&node) {
-                    self.set((uri, end), definition);
+                // A use in the body of a template is a use in each
+                // expansion, and may be of another symbol in each
+                if !written.nodes.contains(&node) {
+                    self.copied.insert((uri.clone(), end));
                 }
+                self.named.entry((uri, end)).or_default().insert(key);
             }
-            None => self.counts.unwritten_uses += 1,
+            _ => self.counts.unwritten_uses += 1,
         }
     }
 
@@ -295,57 +383,70 @@ impl<'a> Sweep<'a> {
         for cache in self.state.cache.values() {
             let _ = WrittenNodes.visit_trans_unit(&mut written, &cache.ast);
         }
-        written.own = written
-            .names
-            .values()
+        let mut copies = Written::default();
+        for expansion in analysis.template_expansion_map.values() {
+            let node = Node::SpecTemplateExpand(&expansion.expansion);
+            let _ = WrittenNodes.super_visit(&mut copies, node);
+        }
+        // The name of every definition, a symbol or not (a port instance)
+        self.own = (written.names.values().chain(copies.names.values()))
             .filter_map(|name| self.place(*name))
             .map(|(uri, _, end)| (uri, end))
             .collect();
         for (definition, symbol) in &analysis.symbol_map {
-            // A symbol that is written nowhere (the enumeration of the
-            // states of a state machine, its constants) is defined where
-            // the symbol around it is
-            let mut around = symbol;
-            while self
-                .name_location(around.name().id())
-                .is_none_or(|(_, text, _)| text.is_empty())
-                && let Some(parent) = analysis.parent_symbol_map.get(around)
-            {
-                around = parent;
-            }
-            if around != symbol {
-                self.unwritten.insert(symbol.node());
-                self.name(symbol.node(), around.name().id());
-            }
-            self.name(symbol.node(), symbol.name().id());
+            let Some(key) = self.symbol_key(symbol) else {
+                continue;
+            };
             // A module that is defined in several parts has several names
             if let Some(name) = written.names.get(definition) {
-                self.named_at(*name, symbol.node());
+                self.named_at(*name, &key, true);
+            } else if let Some(name) = copies.names.get(definition) {
+                self.named_at(*name, &key, false);
             }
         }
-        for (member, machine) in &written.members {
-            // A state machine that was not analyzed has no members
-            let analyzed = analysis
-                .symbol_map
-                .get(machine)
-                .is_some_and(|symbol| analysis.state_machine_map.contains_key(symbol));
-            if !analyzed {
-                continue;
+        for (is_written, nodes) in [(true, &written), (false, &copies)] {
+            for parameter in &nodes.parameters {
+                let name = nodes.names[parameter];
+                let Some((_, text, _)) = self.name_location(name) else {
+                    continue;
+                };
+                if let Some(key) = self.key(name, plain(&text), "TemplateParameter") {
+                    self.parameters.insert(key.clone());
+                    self.named_at(name, &key, is_written);
+                }
             }
-            let name = written.names[member];
-            self.name(*member, name);
-            if self.name_of.contains_key(member) {
-                self.members.insert(*member);
-                self.named_at(name, *member);
+            for (member, machine) in &nodes.members {
+                // A state machine that was not analyzed has no members
+                let analyzed = analysis
+                    .symbol_map
+                    .get(machine)
+                    .is_some_and(|symbol| analysis.state_machine_map.contains_key(symbol));
+                if !analyzed {
+                    continue;
+                }
+                let name = nodes.names[member];
+                let Some((_, text, _)) = self.name_location(name) else {
+                    continue;
+                };
+                if let Some(key) = self.key(name, plain(&text), "member") {
+                    self.members.insert(key.clone());
+                    self.named_at(name, &key, is_written);
+                }
             }
         }
         for (node, symbol) in &analysis.use_def_map {
-            self.used(&written, *node, symbol.node(), symbol.name());
+            let key = self.symbol_key(symbol);
+            self.used(&written, *node, key, &symbol.name().data);
         }
         for machine in analysis.state_machine_map.values() {
             for (node, member) in &machine.sma.use_def_map {
-                self.members.insert(member.node());
-                self.used(&written, *node, member.node(), member.name());
+                let name = member.name();
+                let key = self.key(name.id(), &name.data, member_kind(member));
+                if let Some(key) = &key {
+                    self.kind_of.insert(key.clone(), member_kind(member));
+                    self.members.insert(key.clone());
+                }
+                self.used(&written, *node, key, &name.data);
             }
         }
     }
@@ -361,7 +462,7 @@ impl<'a> Sweep<'a> {
         }
     }
 
-    fn definition(&self, uri: &str, byte: usize) -> Option<Location> {
+    fn definitions(&self, uri: &str, byte: usize) -> Vec<Location> {
         let answer = handle_goto_definition(
             self.state,
             GotoDefinitionParams {
@@ -372,10 +473,21 @@ impl<'a> Sweep<'a> {
         )
         .unwrap();
         match answer {
-            None => None,
-            Some(GotoDefinitionResponse::Scalar(location)) => Some(location),
+            None => vec![],
+            Some(GotoDefinitionResponse::Scalar(location)) => vec![location],
+            Some(GotoDefinitionResponse::Array(locations)) => {
+                // One definition is answered as one location
+                assert!(locations.len() > 1, "{locations:?}");
+                locations
+            }
             Some(other) => panic!("{other:?}"),
         }
+    }
+
+    fn definition(&self, uri: &str, byte: usize) -> Option<Location> {
+        let mut all = self.definitions(uri, byte);
+        assert!(all.len() < 2, "{all:?}");
+        all.pop()
     }
 
     fn references(&self, uri: &str, byte: usize) -> Option<Vec<Location>> {
@@ -393,19 +505,23 @@ impl<'a> Sweep<'a> {
         .unwrap()
     }
 
-    fn hover(&self, uri: &str, byte: usize) -> bool {
-        handle_hover(
+    /// The range of the hover, if there is one
+    fn hover_range(&self, uri: &str, byte: usize) -> Option<Range> {
+        let hover = handle_hover(
             self.state,
             HoverParams {
                 text_document_position_params: self.at(uri, byte),
                 work_done_progress_params: Default::default(),
             },
         )
-        .unwrap()
-        .is_some()
+        .unwrap()?;
+        Some(hover.range.expect("a hover without a range"))
     }
 
-    /// The text at a location
+    fn hover(&self, uri: &str, byte: usize) -> bool {
+        self.hover_range(uri, byte).is_some()
+    }
+
     fn text_at(&self, location: &Location) -> Option<String> {
         let encoding = self.state.capabilities.negotiated_encoding();
         let text = match self.files.get(location.uri.as_str()) {
@@ -418,8 +534,23 @@ impl<'a> Sweep<'a> {
         text.get(start..end).map(str::to_string)
     }
 
+    fn location(&self, (uri, start, end): &(String, usize, usize)) -> Location {
+        Location {
+            uri: Uri::from_str(uri).unwrap(),
+            range: range(
+                &self.files[uri].lines,
+                self.state.capabilities.negotiated_encoding(),
+                (*start as u32).into(),
+                (*end as u32).into(),
+            ),
+        }
+    }
+
     fn check(&mut self) {
         let encoding = self.state.capabilities.negotiated_encoding();
+        let by_place = |l1: &Location, l2: &Location| {
+            (l1.uri.as_str(), l1.range.start).cmp(&(l2.uri.as_str(), l2.range.start))
+        };
         let uris: Vec<String> = self.files.keys().cloned().collect();
         for uri in uris {
             self.counts.files += 1;
@@ -437,7 +568,6 @@ impl<'a> Sweep<'a> {
                         position.line + 1,
                         position.character + 1
                     ));
-                    let _ = &uri;
                 };
                 if !is_identifier {
                     // The position after an identifier belongs to it
@@ -445,7 +575,7 @@ impl<'a> Sweep<'a> {
                         continue;
                     }
                     self.counts.other_tokens += 1;
-                    if self.definition(&uri, start).is_some()
+                    if !self.definitions(&uri, start).is_empty()
                         || self.references(&uri, start).is_some()
                         || self.hover(&uri, start)
                     {
@@ -458,12 +588,23 @@ impl<'a> Sweep<'a> {
                     continue;
                 }
                 self.counts.identifiers += 1;
-                let named = self.named.get(&(uri.clone(), end)).copied();
-                if let Some(definition) = named {
+                let here = self.location(&(uri.clone(), start, end));
+                let at = (uri.clone(), end);
+                let named: Option<Vec<Key>> =
+                    (self.named.get(&at)).map(|keys| keys.iter().cloned().collect());
+                if let Some(keys) = &named {
                     self.counts.symbols += 1;
-                    self.counts.members += usize::from(self.members.contains(&definition));
-                    self.counts.unwritten_symbols +=
-                        usize::from(self.unwritten.contains(&definition));
+                    for key in keys {
+                        *self.counts.kinds.entry(self.kind_of[key]).or_default() += 1;
+                    }
+                    let any = |set: &std::collections::HashSet<Key>| {
+                        usize::from(keys.iter().any(|key| set.contains(key)))
+                    };
+                    self.counts.members += any(&self.members);
+                    self.counts.unwritten_symbols += any(&self.unwritten);
+                    self.counts.parameters += any(&self.parameters);
+                    self.counts.in_templates += usize::from(self.copied.contains(&at));
+                    self.counts.several += usize::from(keys.len() > 1);
                     let next = tokens.get(index + 1);
                     self.counts.qualifiers +=
                         usize::from(next.is_some_and(|t| &self.files[&uri].text[t.0..t.1] == "."));
@@ -477,66 +618,108 @@ impl<'a> Sweep<'a> {
                 ]);
                 let mut had_definition = false;
                 for byte in bytes {
-                    let definition = self.definition(&uri, byte);
+                    let mut definitions = self.definitions(&uri, byte);
+                    definitions.sort_by(by_place);
                     let references = self.references(&uri, byte);
-                    let hover = self.hover(&uri, byte);
-                    match named {
-                        Some(symbol) => {
-                            let (expected, name) = self.name_of[&symbol].clone();
-                            if definition.as_ref() != Some(&expected) {
+                    let hover = self.hover_range(&uri, byte);
+                    // Whatever the identifier names, the hover is on it
+                    if let Some(range) = hover {
+                        self.counts.hovers += 1;
+                        if range != here.range {
+                            fail(
+                                self,
+                                byte,
+                                format!("the hover is at {range:?}, not at the identifier"),
+                            );
+                        }
+                    }
+                    match &named {
+                        Some(keys) => {
+                            let mut expected: Vec<Location> =
+                                keys.iter().map(|key| self.name_of[key].clone()).collect();
+                            expected.sort_by(by_place);
+                            expected.dedup();
+                            if definitions != expected {
                                 fail(
                                     self,
                                     byte,
                                     format!(
                                         "definition {}, expected {}",
-                                        definition.as_ref().map_or("none".into(), show),
-                                        show(&expected)
+                                        show_all(&Some(definitions.clone())),
+                                        show_all(&Some(expected))
                                     ),
-                                );
-                            } else if plain(&name) != plain(&text)
-                                && !self.unwritten.contains(&symbol)
-                            {
-                                fail(
-                                    self,
-                                    byte,
-                                    format!("the definition {} does not name it", show(&expected)),
                                 );
                             }
-                            let expected: Vec<Location> = self.uses_of[&symbol]
+                            for key in keys {
+                                let written = self.text_at(&self.name_of[key]);
+                                if plain(&key.3) != plain(&text)
+                                    || (!self.unwritten.contains(key)
+                                        && written.as_deref().map(plain) != Some(plain(&text)))
+                                {
+                                    fail(
+                                        self,
+                                        byte,
+                                        format!(
+                                            "the definition {} does not name it",
+                                            show(&self.name_of[key])
+                                        ),
+                                    );
+                                }
+                            }
+                            let mut expected: Vec<Location> = keys
                                 .iter()
-                                .map(|(uri, start, end)| Location {
-                                    uri: Uri::from_str(uri).unwrap(),
-                                    range: range(
-                                        &self.files[uri].lines,
-                                        encoding,
-                                        (*start as u32).into(),
-                                        (*end as u32).into(),
-                                    ),
-                                })
+                                .flat_map(|key| &self.uses_of[key])
+                                .map(|place| self.location(place))
                                 .collect();
+                            expected.sort_by(by_place);
+                            expected.dedup();
                             let mut found = references.clone().unwrap_or_default();
-                            found.sort_by(|l1, l2| {
-                                (l1.uri.as_str(), l1.range.start)
-                                    .cmp(&(l2.uri.as_str(), l2.range.start))
-                            });
-                            let mut sorted = expected.clone();
-                            sorted.sort_by(|l1, l2| {
-                                (l1.uri.as_str(), l1.range.start)
-                                    .cmp(&(l2.uri.as_str(), l2.range.start))
-                            });
-                            if references.is_none() || found != sorted {
+                            found.sort_by(by_place);
+                            if references.is_none() || found != expected {
                                 fail(
                                     self,
                                     byte,
                                     format!(
                                         "references {}, expected {}",
                                         show_all(&references),
-                                        show_all(&Some(sorted))
+                                        show_all(&Some(expected))
                                     ),
                                 );
                             }
-                            if !hover {
+                            if hover.is_none() {
                                 fail(self, byte, "no hover on a symbol".into());
+                            }
+                            // Every use that the references list names the
+                            // definition again, once for each definition
+                            let new: Vec<&Key> = (keys.iter())
+                                .filter(|key| !self.asked_back.contains(*key))
+                                .collect();
+                            if !new.is_empty() {
+                                let wanted: Vec<Location> =
+                                    new.iter().map(|key| self.name_of[*key].clone()).collect();
+                                let mut failed = vec![];
+                                for used in &found {
+                                    let Some(file) = self.files.get(used.uri.as_str()) else {
+                                        continue;
+                                    };
+                                    let Ok(byte) = offset(&file.lines, encoding, used.range.start)
+                                    else {
+                                        continue;
+                                    };
+                                    self.counts.symmetric += 1;
+                                    let back = self.definitions(used.uri.as_str(), byte.into());
+                                    if !back.iter().any(|location| wanted.contains(location)) {
+                                        failed.push(format!(
+                                            "the use {} names {}, not this definition",
+                                            show(used),
+                                            show_all(&Some(back))
+                                        ));
+                                    }
+                                }
+                                for what in failed {
+                                    fail(self, byte, what);
+                                }
+                                self.asked_back.extend(keys.iter().cloned());
                             }
                         }
                         None => {
@@ -550,26 +733,23 @@ impl<'a> Sweep<'a> {
                                     ),
                                 );
                             }
-                            match &definition {
-                                Some(location) => {
-                                    had_definition = true;
-                                    if self.text_at(location).as_deref().map(plain)
-                                        != Some(plain(&text))
-                                    {
-                                        fail(
-                                            self,
-                                            byte,
-                                            format!(
-                                                "the definition {} does not name it",
-                                                show(location)
-                                            ),
-                                        );
-                                    }
+                            for location in &definitions {
+                                had_definition = true;
+                                if self.text_at(location).as_deref().map(plain)
+                                    != Some(plain(&text))
+                                {
+                                    fail(
+                                        self,
+                                        byte,
+                                        format!(
+                                            "the definition {} does not name it",
+                                            show(location)
+                                        ),
+                                    );
                                 }
-                                None if hover => {
-                                    fail(self, byte, "a hover where nothing is named".into())
-                                }
-                                None => {}
+                            }
+                            if definitions.is_empty() && hover.is_some() {
+                                fail(self, byte, "a hover where nothing is named".into())
                             }
                         }
                     }
@@ -626,9 +806,20 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
     let mut files = vec![];
     fpp_files(directory, &mut files, true);
     files.sort();
-    let uris: Vec<Uri> = files
+    let mut uris: BTreeSet<String> = files
         .iter()
-        .map(|file| Uri::from_str(&crate::uri::from_file_path(file).unwrap()).unwrap())
+        .map(|file| crate::uri::from_file_path(file).unwrap())
+        .collect();
+    // An included file has any name (`a.inc`)
+    uris.extend(
+        (state.context.files())
+            .filter(|file| {
+                Uri::from_str(&file.uri).is_ok_and(|uri| crate::uri::disk_path(&uri).is_file())
+            })
+            .map(|file| file.uri.clone()),
+    );
+    let uris: Vec<Uri> = (uris.iter())
+        .map(|uri| Uri::from_str(uri).unwrap())
         .collect();
     fpp_core::run_ref(&state.context, || {
         let mut sweep = Sweep::new(&state, &uris);
@@ -658,7 +849,9 @@ fn copy(from: &Path, to: &Path, skip: &dyn Fn(&Path) -> bool) {
         if path.is_dir() {
             copy(&path, &target, skip);
         } else {
-            std::fs::copy(&path, &target).unwrap();
+            // A test of the compiler tools may hold a file that cannot be
+            // read (a link to itself): the model then does not include it
+            let _ = std::fs::copy(&path, &target);
         }
     }
 }
@@ -674,6 +867,14 @@ fn add(total: &mut Counts, counts: Counts) {
     total.unnamed += counts.unnamed;
     total.other_tokens += counts.other_tokens;
     total.unwritten_uses += counts.unwritten_uses;
+    total.in_templates += counts.in_templates;
+    total.several += counts.several;
+    total.parameters += counts.parameters;
+    total.hovers += counts.hovers;
+    total.symmetric += counts.symmetric;
+    for (kind, count) in counts.kinds {
+        *total.kinds.entry(kind).or_default() += count;
+    }
 }
 
 /// A location in few words
@@ -719,18 +920,9 @@ fn report(failures: &[String], counts: &Counts) {
     );
 }
 
-/// Every `.fpp` file of the tools of the reference, each alone with the
-/// files of its directory that are no model (the files it includes)
-#[test]
-fn the_reference_models() {
-    let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../reference/fpp/compiler/tools");
-    let mut models = vec![];
-    fpp_files(&tools, &mut models, false);
-    models.sort();
-    assert!(
-        models.len() > 1000,
-        "the reference submodule is not checked out"
-    );
+/// Sweeps each model alone, with the files of its directory that are no
+/// model (the files it includes)
+fn sweep_each(name: &str, models: &[PathBuf]) -> (Counts, Vec<String>) {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let chunks: Vec<Vec<(usize, PathBuf)>> = (0..threads)
         .map(|t| {
@@ -748,11 +940,15 @@ fn the_reference_models() {
         let handles: Vec<_> = chunks
             .iter()
             .map(|chunk| {
-                scope.spawn(move || {
+                // The stack of the server (`fpp_core::stack`): some models
+                // nest thousands of levels
+                let thread = std::thread::Builder::new().stack_size(1 << 30);
+                let spawned = thread.spawn_scoped(scope, move || {
                     let mut total = Counts::default();
                     let mut failures = vec![];
                     for (index, model) in chunk {
-                        let directory = scratch(&format!("reference/{index}"));
+                        let started = std::time::Instant::now();
+                        let directory = scratch(&format!("{name}/{index}"));
                         let from = model.parent().unwrap();
                         copy(from, &directory, &|path| {
                             path.is_dir()
@@ -764,9 +960,13 @@ fn the_reference_models() {
                             *failure = format!("{}: {failure}", model.display());
                         }
                         let _ = std::fs::remove_dir_all(&directory);
+                        if started.elapsed().as_secs() >= 5 {
+                            println!("{} s: {}", started.elapsed().as_secs(), model.display());
+                        }
                     }
                     (total, failures)
-                })
+                });
+                spawned.unwrap()
             })
             .collect();
         handles.into_iter().map(|h| h.join().unwrap()).collect()
@@ -776,14 +976,90 @@ fn the_reference_models() {
         failures.append(&mut failed);
     }
     failures.sort();
+    (total, failures)
+}
+
+/// The kinds of symbols and of members of state machines: the sweep of the
+/// models of the reference names each of them
+const KINDS: &[&str] = &[
+    "AbsType",
+    "AliasType",
+    "ArrayType",
+    "Component",
+    "ComponentInstance",
+    "Constant",
+    "EnumType",
+    "EnumConstant",
+    "Interface",
+    "Module",
+    "Port",
+    "StateMachine",
+    "StructType",
+    "Template",
+    "Topology",
+    "TemplateParameter",
+    "Action",
+    "Guard",
+    "Choice",
+    "Signal",
+    "State",
+];
+
+/// Every `.fpp` file of the tools of the reference, each alone
+#[test]
+fn the_reference_models() {
+    let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../reference/fpp/compiler/tools");
+    let mut models = vec![];
+    fpp_files(&tools, &mut models, false);
+    models.sort();
+    assert!(
+        models.len() > 1000,
+        "the reference submodule is not checked out"
+    );
+    let (total, failures) = sweep_each("reference", &models);
     report(&failures, &total);
-    // The sweep is not empty, and has what the review found wrong
+    // The sweep is not empty: it has every kind of symbol and every
+    // construct that a review found wrong
+    for kind in KINDS {
+        assert!(
+            total.kinds.get(kind).is_some_and(|n| *n > 20),
+            "{kind}: {total:?}"
+        );
+    }
     assert!(total.symbols > 8_000, "{total:?}");
     assert!(total.members > 700, "{total:?}");
     assert!(total.unwritten_symbols > 0, "{total:?}");
     assert!(total.qualifiers > 800, "{total:?}");
+    assert!(total.in_templates > 400, "{total:?}");
+    assert!(total.parameters > 300, "{total:?}");
     assert!(total.other_definitions > 2_500, "{total:?}");
     assert!(total.other_tokens > 25_000, "{total:?}");
+    assert!(total.hovers > 15_000, "{total:?}");
+    assert!(total.symmetric > 3_000, "{total:?}");
+}
+
+/// The largest supplemental model that is swept: every request walks the
+/// tree of its file, and the few larger models are generated repetitions
+const SUPPLEMENTAL_BYTES: u64 = 20_000;
+
+/// Every `.fpp` file of the supplemental tests, each alone
+#[test]
+#[ignore = "takes minutes in a debug build: the Developer tools workflow runs it"]
+fn the_supplemental_models() {
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/supplemental");
+    let mut models = vec![];
+    fpp_files(&tests, &mut models, false);
+    models.retain(|model| {
+        // A model that is not UTF-8 is a test of the compiler tools: a
+        // client cannot send it
+        std::fs::metadata(model).is_ok_and(|data| data.len() <= SUPPLEMENTAL_BYTES)
+            && std::fs::read_to_string(model).is_ok()
+    });
+    models.sort();
+    let (total, failures) = sweep_each("supplemental", &models);
+    report(&failures, &total);
+    assert!(total.files > 10_000, "{total:?}");
+    assert!(total.in_templates > 0, "{total:?}");
 }
 
 /// The directories of F Prime that hold the model of the Ref deployment

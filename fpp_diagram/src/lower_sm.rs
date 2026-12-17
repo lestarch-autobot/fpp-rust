@@ -101,7 +101,7 @@ pub fn lower_state_machine(
         });
         let actions = machine_initial_actions(sm.node.members.as_deref(), initial_target, mode);
         edges.push(SmEdge {
-            id: "initial".to_string(),
+            id: SmNode::INITIAL_TRANSITION_ID.to_string(),
             from: SmNode::INITIAL_ID.to_string(),
             to: ids.of_node(initial_target),
             label: String::new(),
@@ -129,7 +129,7 @@ pub fn lower_state_machine(
             .then_with(|| (&a.from, &a.to).cmp(&(&b.from, &b.to)))
     });
     for (seq, (_, mut edge)) in arc_edges.into_iter().enumerate() {
-        edge.id = format!("transition.{seq}");
+        edge.id = crate::ir::synthetic("", &format!("transition{}{seq}", crate::ir::SYNTHETIC));
         edges.push(edge);
     }
 

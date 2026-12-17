@@ -592,6 +592,7 @@
         "@vscode/vsce": "^3.2.1",
         "css-loader": "^7.1.2",
         "elkjs": "^0.10.0",
+        "jsdom": "^26",
         "mermaid": "^11",
         "reflect-metadata": "^0.2.2",
         "sprotty": "^1.2.0",

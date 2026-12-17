@@ -44,7 +44,48 @@ pub(crate) enum Named<'a> {
 pub(crate) struct Target<'a> {
     /// The node of the identifier alone: its range is the range of the token
     pub at: Node<'a>,
+    /// What the identifier names: the hover shows this
     pub named: Named<'a>,
+    /// What the identifier names in the other expansions of the template
+    /// whose body it is written in
+    pub others: Vec<Named<'a>>,
+}
+
+/// Where a name is written: the same for a name in the body of a template
+/// and for its copy in each expansion
+type Written = (usize, BytePos, BytePos);
+
+fn written(state: &GlobalState, node: fpp_core::Node) -> Written {
+    let span = state.context.span_get(&state.context.node_get_span(&node));
+    (span.file.as_ptr() as usize, span.start, span.length)
+}
+
+/// The file, start and end of the identifier that a node is, or `None` for
+/// a node that is no identifier or is written nowhere
+fn identifier_token(
+    state: &GlobalState,
+    node: Node,
+) -> Option<(Arc<fpp_core::SourceFileData>, BytePos, BytePos)> {
+    // The length of the identifier, at the end of the span of the node
+    // (before it an absolute name has its dot)
+    let length = match node {
+        Node::Ident(_) | Node::Name(_) => None,
+        Node::Expr(e) => match &e.kind {
+            ExprKind::Ident { value, .. } => Some(value.len() as BytePos),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let span = state
+        .context
+        .span_get(&state.context.node_get_span(&node.id()));
+    let file = span.file.upgrade()?;
+    let end = span.start + span.length;
+    let start = match length {
+        Some(length) if length < span.length => identifier_start(&file.content, end, length),
+        _ => span.start,
+    };
+    (span.length > 0).then_some((file, start, end))
 }
 
 /// Finds the identifier at a position, with the nodes around it
@@ -64,40 +105,12 @@ impl<'ast> Visitor<'ast> for IdentifierPath<'ast> {
         // The whole tree is walked: the span of a node need not cover the
         // spans of its children (a binary expression is located at its
         // operator, the qualifier `A.B` of `A.B.C` at `B`)
-        // The length of the identifier that the node is, at the end of its
-        // span (before it an absolute name has its dot)
-        let identifier = match node {
-            Node::Ident(_) | Node::Name(_) => Some(None),
-            Node::Expr(e) => match &e.kind {
-                ExprKind::Ident { value, .. } => Some(Some(value.len() as BytePos)),
-                _ => None,
-            },
-            _ => None,
-        };
-        if let Some(length) = identifier {
-            let span = self
-                .state
-                .context
-                .span_get(&self.state.context.node_get_span(&node.id()));
-            let end = span.start + span.length;
-            let start = match length {
-                Some(length) if length < span.length => {
-                    span.file.upgrade().map_or(span.start, |file| {
-                        identifier_start(&file.content, end, length)
-                    })
-                }
-                _ => span.start,
-            };
-            if span.length > 0
-                && start <= self.offset
-                && self.offset <= end
-                && span
-                    .file
-                    .upgrade()
-                    .is_some_and(|file| SourceFile::from(file.as_ref()) == self.file)
-            {
-                return ControlFlow::Break(());
-            }
+        if let Some((file, start, end)) = identifier_token(self.state, node)
+            && start <= self.offset
+            && self.offset <= end
+            && SourceFile::from(file.as_ref()) == self.file
+        {
+            return ControlFlow::Break(());
         }
         node.walk(path, self)?;
         path.pop();
@@ -106,12 +119,13 @@ impl<'ast> Visitor<'ast> for IdentifierPath<'ast> {
 }
 
 /// The identifier at `offset` first, then each node around it up to the
-/// translation unit; `None` when the position is on no identifier
+/// translation unit, and the file that the identifier is in; `None` when the
+/// position is on no identifier
 fn identifier_path<'a>(
     state: &'a GlobalState,
     document: &Uri,
     offset: BytePos,
-) -> Option<Vec<Node<'a>>> {
+) -> Option<(SourceFile, Vec<Node<'a>>)> {
     state.files.get(document.as_str())?.iter().find_map(|file| {
         let cache = state.cache.get(&state.parent_file(*file)?)?;
         let visitor = IdentifierPath {
@@ -125,9 +139,40 @@ fn identifier_path<'a>(
             .is_break()
             .then(|| {
                 path.reverse();
-                path
+                (*file, path)
             })
     })
+}
+
+/// The paths of the copies of the identifier at `offset` of `file`, one for
+/// each expansion of the template `template` that the analysis entered, in
+/// the order of the expansions. A copy has the place in the text of what it
+/// copies.
+fn paths_in_expansions<'a>(
+    state: &'a GlobalState,
+    template: &fpp_ast::DefModuleTemplate,
+    file: SourceFile,
+    offset: BytePos,
+) -> Vec<Vec<Node<'a>>> {
+    let visitor = IdentifierPath {
+        file,
+        offset,
+        state,
+    };
+    let expansions = state.analysis.template_expansion_map.values();
+    expansions
+        .filter(|expansion| expansion.def_node.id() == template.id())
+        .filter_map(|expansion| {
+            let mut path = vec![];
+            visitor
+                .super_visit(&mut path, Node::SpecTemplateExpand(&expansion.expansion))
+                .is_break()
+                .then(|| {
+                    path.reverse();
+                    path
+                })
+        })
+        .collect()
 }
 
 /// The member of a state machine that a node defines
@@ -148,7 +193,41 @@ pub(crate) fn target_at<'a>(
     document: &Uri,
     offset: BytePos,
 ) -> Option<Target<'a>> {
-    let path = identifier_path(state, document, offset)?;
+    let (file, path) = identifier_path(state, document, offset)?;
+    let at = path[0];
+    // The body of a template is analyzed in its expansions only: an
+    // identifier there names what its copy names in each of them
+    let template = path.iter().find_map(|node| match node {
+        Node::DefModuleTemplate(template) => Some(*template),
+        _ => None,
+    });
+    let mut named: Vec<Named<'a>> = vec![];
+    for copy in template
+        .map(|template| paths_in_expansions(state, template, file, offset))
+        .unwrap_or_default()
+    {
+        if let Some(found) = named_by(state, &copy) {
+            let place = |named: &Named| named.place(state);
+            if !named.iter().any(|other| place(other) == place(&found)) {
+                named.push(found);
+            }
+        }
+    }
+    // Not in an expansion: outside a template, in its parameters, or in a
+    // template that is expanded nowhere
+    if named.is_empty() {
+        named.extend(named_by(state, &path));
+    }
+    let mut named = named.into_iter();
+    Some(Target {
+        at,
+        named: named.next()?,
+        others: named.collect(),
+    })
+}
+
+/// What the identifier that `path` starts with names, by the nodes around it
+fn named_by<'a>(state: &'a GlobalState, path: &[Node<'a>]) -> Option<Named<'a>> {
     let at = path[0];
     let around = &path[1..];
     let machine = || enclosing_state_machine(state, around);
@@ -229,7 +308,7 @@ pub(crate) fn target_at<'a>(
             member.or(symbol)?
         }
     };
-    Some(Target { at, named })
+    Some(named)
 }
 
 /// The symbol that the identifier at `position` names, at a use of it or at
@@ -255,73 +334,124 @@ fn port_name(port: &PortInstance) -> fpp_core::Node {
     }
 }
 
-impl Target<'_> {
+/// The name at which a symbol is defined: its own, or for a symbol that is
+/// written nowhere (the enumeration `State` that a state machine implies and
+/// its constants) the name of the symbol around it
+fn symbol_definition(state: &GlobalState, symbol: &Symbol) -> fpp_core::Node {
+    let is_written = |name: &Name| written(state, name.id()).2 > 0;
+    let mut symbol = symbol;
+    while !is_written(symbol.name())
+        && let Some(parent) = state.analysis.parent_symbol_map.get(symbol)
+    {
+        symbol = parent;
+    }
+    symbol.name().id()
+}
+
+impl Named<'_> {
     /// The name in the definition of what is named: for the name of a
     /// definition, that name itself
     ///
     /// The enumeration `State` that a state machine implies and its
     /// constants are written nowhere: their definition is the name of the
     /// state machine.
-    pub(crate) fn definition(&self, state: &GlobalState) -> fpp_core::Node {
-        let is_written = |name: &Name| {
-            let span = state
-                .context
-                .span_get(&state.context.node_get_span(&name.id()));
-            span.length > 0
-        };
-        match &self.named {
-            Named::Symbol(symbol) => {
-                let mut symbol = symbol;
-                while !is_written(symbol.name())
-                    && let Some(parent) = state.analysis.parent_symbol_map.get(symbol)
-                {
-                    symbol = parent;
-                }
-                symbol.name().id()
-            }
+    fn definition(&self, state: &GlobalState) -> fpp_core::Node {
+        match self {
+            Named::Symbol(symbol) => symbol_definition(state, symbol),
             Named::Member(_, member) => member.name().id(),
             Named::Port(port) => port_name(port),
             Named::Definition(name, _) => name.id(),
         }
     }
 
+    /// Where the definition of what is named is written
+    fn place(&self, state: &GlobalState) -> Written {
+        written(state, self.definition(state))
+    }
+}
+
+impl Target<'_> {
+    /// The range of the identifier
+    pub(crate) fn range(&self, state: &GlobalState) -> Option<lsp_types::Range> {
+        let (file, start, end) = identifier_token(state, self.at)?;
+        Some(crate::lsp::utils::range(
+            &crate::lsp::utils::file_lines(&file),
+            state.capabilities.negotiated_encoding(),
+            start.into(),
+            end.into(),
+        ))
+    }
+
+    fn all(&self) -> impl Iterator<Item = &Named<'_>> {
+        std::iter::once(&self.named).chain(&self.others)
+    }
+
+    /// The name in the definition of what is named, for each thing named
+    /// (more than one for an identifier in the body of a template that names
+    /// another definition in another expansion)
+    pub(crate) fn definitions(&self, state: &GlobalState) -> Vec<fpp_core::Node> {
+        self.all().map(|named| named.definition(state)).collect()
+    }
+
     /// The uses of what is named, each as the identifier that names it, in
     /// the order of the text. `None` for what has no uses in the analysis (a
     /// port instance, a definition that is no symbol).
+    ///
+    /// A definition in the body of a template is one definition in each
+    /// expansion: its uses are those of every copy, since all of them are
+    /// written at one name. The uses of a parameter of a template are those
+    /// of what each expansion binds to it.
     ///
     /// A use that is not written (the port type that a special port instance
     /// implies, the enumeration of the states of a state machine) is not
     /// listed: there is no identifier to show.
     pub(crate) fn references(&self, state: &GlobalState) -> Option<Vec<Location>> {
-        let (name, uses): (&str, Vec<fpp_core::Node>) = match &self.named {
-            Named::Symbol(symbol) => (
-                &symbol.name().data,
-                state
-                    .analysis
-                    .use_def_map
-                    .iter()
-                    .filter(|(_, other)| other.node() == symbol.node())
-                    .map(|(node, _)| *node)
-                    .collect(),
-            ),
-            Named::Member(machine, member) => (
-                &member.name().data,
-                machine
-                    .sma
-                    .use_def_map
-                    .iter()
-                    .filter(|(_, other)| other.node() == member.node())
-                    .map(|(node, _)| *node)
-                    .collect(),
-            ),
-            Named::Port(_) | Named::Definition(..) => return None,
-        };
+        let mut uses: Vec<(&str, fpp_core::Node)> = vec![];
+        let mut places: Vec<(Written, &str)> = vec![];
+        for named in self.all() {
+            match named {
+                Named::Symbol(symbol) => {
+                    places.push((named.place(state), &symbol.name().data));
+                }
+                Named::Definition(
+                    name,
+                    Node::TemplateParamConstant(_)
+                    | Node::TemplateParamType(_)
+                    | Node::TemplateParamInterface(_),
+                ) => places.push((named.place(state), &name.data)),
+                Named::Member(machine, member) => uses.extend(
+                    (machine.sma.use_def_map.iter())
+                        .filter(|(_, other)| other.node() == member.node())
+                        .map(|(node, _)| (member.name().data.as_str(), *node)),
+                ),
+                Named::Port(_) | Named::Definition(..) => (),
+            }
+        }
+        if places.is_empty() && !self.all().any(|named| matches!(named, Named::Member(..))) {
+            return None;
+        }
+        if !places.is_empty() {
+            // The place of the name of a symbol, asked once for each symbol
+            let mut place_of: rustc_hash::FxHashMap<fpp_core::Node, Written> = Default::default();
+            for (node, symbol) in state.analysis.use_def_map.iter() {
+                let name = symbol.name().id();
+                let place = *place_of
+                    .entry(name)
+                    .or_insert_with(|| written(state, symbol_definition(state, symbol)));
+                if let Some((_, name)) = (places.iter())
+                    .find(|(wanted, name)| *wanted == place && *name == symbol.name().data)
+                {
+                    uses.push((name, *node));
+                }
+            }
+        }
         let mut locations: Vec<Location> = uses
             .into_iter()
-            .filter_map(|node| identifier_location(state, node, name))
+            .filter_map(|(name, node)| identifier_location(state, node, name))
             .collect();
         // One use is recorded under several nodes that end at the same
-        // identifier (a type name, its qualified identifier, the identifier)
+        // identifier (a type name, its qualified identifier, the identifier),
+        // and a use in the body of a template once for each expansion
         locations.sort_by(|l1, l2| {
             (l1.uri.as_str(), l1.range.start).cmp(&(l2.uri.as_str(), l2.range.start))
         });

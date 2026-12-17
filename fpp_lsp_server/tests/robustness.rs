@@ -127,10 +127,6 @@ fn an_inverted_range_is_an_invalid_parameter() {
     let methods = [
         ("textDocument/semanticTokens/range", json!({})),
         (
-            "textDocument/rangeFormatting",
-            json!({"options": {"tabSize": 2, "insertSpaces": true}}),
-        ),
-        (
             "textDocument/codeAction",
             json!({"context": {"diagnostics": []}}),
         ),

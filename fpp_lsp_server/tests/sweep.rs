@@ -288,12 +288,6 @@ impl Sweep {
                 "textDocument/codeAction",
                 json!({"textDocument": document, "range": range, "context": {"diagnostics": []}}),
             );
-            self.request(
-                name,
-                "RangeFormatting",
-                "textDocument/rangeFormatting",
-                json!({"textDocument": document, "range": range, "options": options}),
-            );
         }
         // The text cut in the middle: a model with a syntax error
         let half = text

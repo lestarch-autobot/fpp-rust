@@ -479,6 +479,7 @@ tests each row against the capabilities of `initialize` and against the answer.
 | `textDocument/codeLens`, `codeLens/resolve` | `codeLensProvider` |
 | `codeAction/resolve`, `completionItem/resolve` | `resolveProvider` of each |
 | `textDocument/documentColor`, `colorPresentation` | `colorProvider` |
+| `textDocument/rangeFormatting`: the formatter lays out a whole document, and an edit of a range may not change text outside it (eleventh review, finding 9; before, the answer replaced the whole document). Format the document instead. | `documentRangeFormattingProvider` |
 | `textDocument/onTypeFormatting` | `documentOnTypeFormattingProvider` |
 | `textDocument/prepareCallHierarchy`, `prepareTypeHierarchy` | `callHierarchyProvider`, `typeHierarchyProvider` |
 | `textDocument/linkedEditingRange`, `moniker`, `inlayHint`, `inlineValue` | the provider of each |

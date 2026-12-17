@@ -88,7 +88,8 @@ pub fn server_capabilities(caps: &ClientCapabilities) -> ServerCapabilities {
             work_done_progress_options: Default::default(),
         })),
         document_formatting_provider: Some(OneOf::Left(true)),
-        document_range_formatting_provider: Some(OneOf::Left(true)),
+        // No range formatting: the formatter lays out a whole document,
+        // and an edit of a range may not change the text outside it
         ..Default::default()
     }
 }

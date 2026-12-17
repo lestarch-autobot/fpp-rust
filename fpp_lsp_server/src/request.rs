@@ -39,7 +39,6 @@ impl GlobalState {
             .on::<lsp_request::CodeActionRequest>(handlers::handle_code_action)
             .on::<lsp_request::References>(handlers::handle_references)
             .on::<lsp_request::Formatting>(handlers::handle_formatting)
-            .on::<lsp_request::RangeFormatting>(handlers::handle_range_formatting)
             .finish();
     }
 }

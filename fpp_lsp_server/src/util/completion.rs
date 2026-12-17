@@ -200,6 +200,58 @@ pub(super) fn completion_items_for_template_params(
         .collect()
 }
 
+/// The scopes around `cursor_pos`, from the global scope to the innermost.
+///
+/// The body of a template is analyzed in its expansions only, so the names
+/// that it defines have a scope there: the scopes inside a template are
+/// those of its first expansion. A template that is not expanded has none,
+/// and the scopes end where it starts.
+pub(super) fn scopes_at<'a>(
+    state: &'a GlobalState,
+    uri: &Uri,
+    cursor_pos: TextSize,
+) -> Vec<&'a Scope> {
+    let analysis = &state.analysis;
+    let mut scopes: Vec<&Scope> = vec![&analysis.global_scope];
+    let mut expansion: Option<&fpp_analysis::semantics::TemplateExpansion> = None;
+    let enclosing = scope_at_offset(state, uri, cursor_pos.into()).unwrap_or_default();
+    for node in enclosing.into_iter().rev() {
+        let name = match node {
+            Node::DefComponent(n) => &n.name.data,
+            Node::DefEnum(n) => &n.name.data,
+            Node::DefModule(n) => &n.name.data,
+            Node::DefStateMachine(n) => &n.name.data,
+            Node::DefModuleTemplate(template) => {
+                expansion = (analysis.template_expansion_map.values())
+                    .filter(|expansion| expansion.def_node.id() == template.id())
+                    .min_by_key(|expansion| expansion.expansion.id());
+                match expansion {
+                    Some(expansion) => scopes.push(&expansion.scope),
+                    None => break,
+                }
+                continue;
+            }
+            _ => unreachable!(),
+        };
+        let inner = (scopes.last())
+            .and_then(|scope| {
+                [NameGroup::Value, NameGroup::Type, NameGroup::StateMachine]
+                    .into_iter()
+                    .find_map(|group| scope.get(group, name))
+            })
+            .and_then(|symbol| {
+                expansion
+                    .and_then(|expansion| expansion.local_scope_map.get(&symbol))
+                    .or_else(|| analysis.symbol_scope_map.get(&symbol))
+            });
+        match inner {
+            Some(scope) => scopes.push(scope),
+            None => break,
+        }
+    }
+    scopes
+}
+
 /// The names visible at `cursor_pos` in name group `ng`, innermost scope first.
 ///
 /// `in_template_param_list` reports whether the cursor is inside a template's
@@ -217,60 +269,14 @@ pub fn completion_items_in_name_group(
     // If this is first token which means we need to list the first level of all valid
     // symbols. Query the analysis to extract the current scope of the cursor.
 
-    let current_scope: Vec<String> = scope_at_offset(state, uri, cursor_pos.into())
-        .unwrap_or(vec![])
+    let items: Vec<Vec<CompletionItem>> = scopes_at(state, uri, cursor_pos)
         .into_iter()
-        .rev()
-        .map(|n| match n {
-            Node::DefComponent(n) => n.name.data.clone(),
-            Node::DefEnum(n) => n.name.data.clone(),
-            Node::DefModule(n) => n.name.data.clone(),
-            Node::DefStateMachine(n) => n.name.data.clone(),
-            _ => unreachable!(),
+        .map(|scope| {
+            (scope.get_group(ng).iter())
+                .map(|(_, s)| symbol_to_completion_item(state, s))
+                .collect()
         })
         .collect();
-
-    // Merge all symbols going up from each scope
-    let items: Vec<Vec<CompletionItem>> = current_scope
-        .iter()
-        .fold(
-            (
-                vec![
-                    state
-                        .analysis
-                        .global_scope
-                        .get_group(ng)
-                        .iter()
-                        .map(|(_, s)| symbol_to_completion_item(state, s))
-                        .collect(),
-                ],
-                Some(&state.analysis.global_scope),
-            ),
-            |(mut out, scope), scope_name| {
-                if let Some(scope) = scope {
-                    let new_scope = scope
-                        .get(ng, scope_name)
-                        .and_then(|symbol| state.analysis.symbol_scope_map.get(&symbol));
-
-                    match new_scope {
-                        None => {}
-                        Some(s) => {
-                            out.push(
-                                s.get_group(ng)
-                                    .iter()
-                                    .map(|(_, s)| symbol_to_completion_item(state, s))
-                                    .collect(),
-                            );
-                        }
-                    }
-
-                    (out, new_scope)
-                } else {
-                    (out, None)
-                }
-            },
-        )
-        .0;
 
     // The closest symbols should appear first
     // Flip the completion items and flatten everything.
@@ -316,7 +322,8 @@ pub fn completion_items_for_postfix_expr(
 
     // Case 1: the receiver resolves to a symbol that owns a scope
     // (e.g. `Svc.Fpy` -> a module, or an enum used as a qualifier).
-    if let Some(items) = symbol_at_position(state, uri, last_token_pos)
+    if let Some(items) = written_symbol(state, &tokens, NameGroup::Value, cursor_pos, uri)
+        .or_else(|| symbol_at_position(state, uri, last_token_pos))
         .and_then(|symbol| state.analysis.symbol_scope_map.get(&symbol))
         .map(|scope| {
             scope
@@ -375,31 +382,7 @@ pub(super) fn resolve_symbol_in_scope_chain(
 ) -> Option<Symbol> {
     let (first, rest) = segments.split_first()?;
 
-    // Build the stack of enclosing scopes from outermost (global) to innermost.
-    let enclosing_names: Vec<String> = scope_at_offset(state, uri, cursor_pos.into())
-        .unwrap_or_default()
-        .into_iter()
-        .rev()
-        .map(|n| match n {
-            Node::DefComponent(n) => n.name.data.clone(),
-            Node::DefEnum(n) => n.name.data.clone(),
-            Node::DefModule(n) => n.name.data.clone(),
-            Node::DefStateMachine(n) => n.name.data.clone(),
-            _ => unreachable!(),
-        })
-        .collect();
-
-    let mut scopes: Vec<&Scope> = vec![&state.analysis.global_scope];
-    for name in &enclosing_names {
-        match scopes
-            .last()
-            .and_then(|s| s.get(ng, name))
-            .and_then(|sym| state.analysis.symbol_scope_map.get(&sym))
-        {
-            Some(scope) => scopes.push(scope),
-            None => break,
-        }
-    }
+    let scopes = scopes_at(state, uri, cursor_pos);
 
     // Resolve the first segment by searching innermost scope outward.
     let mut symbol = scopes.iter().rev().find_map(|scope| scope.get(ng, first))?;
@@ -411,6 +394,20 @@ pub(super) fn resolve_symbol_in_scope_chain(
     }
 
     Some(symbol)
+}
+
+/// The symbol that the written parts of a qualified name stand for, by the
+/// scopes around the cursor. The analysis has no use for a name that was
+/// written after it ran, or that is in a construct it could not read.
+fn written_symbol(
+    state: &GlobalState,
+    parts: &[SyntaxToken],
+    ng: NameGroup,
+    cursor_pos: TextSize,
+    uri: &Uri,
+) -> Option<Symbol> {
+    let parts: Vec<String> = parts.iter().map(|part| part.text().to_string()).collect();
+    resolve_symbol_in_scope_chain(state, &parts, ng, cursor_pos, uri)
 }
 
 pub fn completion_items_for_qual_ident(
@@ -432,13 +429,31 @@ pub fn completion_items_for_qual_ident(
 
     // The final token before the cursor names the scope to complete in
     let Some(last_token) = tokens.last() else {
+        // `.a` names `a` of the global scope
+        let absolute = qual_ident
+            .as_node()
+            .and_then(|node| node.first_token())
+            .is_some_and(|token| {
+                token.kind() == SyntaxKind::DOT && token.text_range().end() <= cursor_pos
+            });
+        if absolute {
+            let global = state.analysis.global_scope.get_group(ng);
+            return Some(
+                (global.iter())
+                    .map(|(_, symbol)| symbol_to_completion_item(state, symbol))
+                    .collect(),
+            );
+        }
         let in_param_list = in_template_param_list(&qual_ident);
         return completion_items_in_name_group(state, cursor_pos, ng, uri, in_param_list);
     };
     let last_token_pos = last_token.text_range().start().into();
 
     // Look up the symbol before the cursor
-    symbol_at_position(state, uri, last_token_pos)
+    // by what is written, which holds while the analysis is of an older
+    // text; then by the analysis
+    written_symbol(state, &tokens, ng, cursor_pos, uri)
+        .or_else(|| symbol_at_position(state, uri, last_token_pos))
         .and_then(|symbol| state.analysis.symbol_scope_map.get(&symbol))
         .map(|scope| {
             // Get all symbols under this symbol's scope in the proper

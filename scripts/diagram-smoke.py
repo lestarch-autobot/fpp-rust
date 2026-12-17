@@ -55,8 +55,10 @@ def ids(model):
 
 
 def endpoint(port_id):
-    """`instance.port.index` of a port, without the qualifier of the instance."""
-    return ".".join(port_id.split(".")[-3:])
+    """`instance.port.index` of a port, without the qualifier of the instance.
+    The id is `<qualified instance>#<port>#<index>`: `#` is in no FPP name."""
+    instance, port, index = port_id.split("#")
+    return ".".join([instance.split(".")[-1], port, index])
 
 
 def declared_ports(name, components, interfaces):
@@ -84,7 +86,7 @@ def state_machine_edges(model):
         element = pending.pop()
         if element["type"] == "edge:transition":
             source, target = (element[end].split(".")[-1] for end in ("sourceId", "targetId"))
-            edges.append(("initial" if source == "__initial__" else source, target))
+            edges.append(("initial" if source == "#initial" else source, target))
         pending.extend(element.get("children", []))
     return sorted(edges)
 
@@ -113,7 +115,7 @@ def diagram_connections(model):
     while pending:
         element = pending.pop()
         if element["type"] == "edge":
-            graph = element["id"].split(".connection.")[0].replace(".", "_")
+            graph = element["id"].split("#connection#")[0].replace(".", "_")
             connections[(graph, endpoint(element["sourceId"]), endpoint(element["targetId"]))] += 1
         elif element["type"] == "port":
             ports.add(endpoint(element["id"]))
@@ -186,10 +188,10 @@ def action_order(bin_dir, workspace):
     # machine is in below S (here `a2` of U) is not on that edge.
     exit_of_u = ["a2"]
     got = {
-        "start": label("[*] --> S") + label("[*] --> S_dT"),
-        "s in S.U": exit_of_u + label("S --> S") + label("[*] --> S_dT"),
+        "start": label("[*] --> n_S") + label("[*] --> n_S_dT"),
+        "s in S.U": exit_of_u + label("n_S --> n_S") + label("[*] --> n_S_dT"),
     }
-    check(got == want and label("S --> S") == ["a1", "a3"] and label("[*] --> S_dT") == ["a2"],
+    check(got == want and label("n_S --> n_S") == ["a1", "a3"] and label("[*] --> n_S_dT") == ["a2"],
           "the flattened labels of a state machine are the actions of the generated C++, in order",
           f"diagram {got}, generated C++ {want}")
 

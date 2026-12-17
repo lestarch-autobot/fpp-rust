@@ -19,8 +19,9 @@
 //! | composite-state initial (empty-label edge) | `[*] --> Child` inside the block |
 //! | transition | `From --> To : signal [guard]` |
 //!
-//! Node ids are fully qualified (`S.C`); the Mermaid identifier is the id
-//! with `.` written `_d` and `_` written `__` (one to one, see `sanitize`),
+//! Node ids are fully qualified (`S.C`); the Mermaid identifier is `n_` and the
+//! id with `.` written `_d` and `_` written `__` (one to one and never a word
+//! of the Mermaid grammar, see `sanitize`),
 //! and the unqualified name is preserved as the display label.
 
 use crate::ir::{SmNode, SmNodeKind, StateMachineDiagram, TransitionActionMode};
@@ -307,13 +308,22 @@ fn is_initial_transition(edge: &crate::ir::SmEdge) -> bool {
     edge.from != SmNode::INITIAL_ID && edge.label.is_empty()
 }
 
-/// The Mermaid identifier (letters, digits and `_`) of a node id. The map is
-/// one to one, so two nodes never share an identifier: `_` is written `__`,
-/// the `.` between the parts of a qualified name `_d`, any other character
-/// `_u` with its code in hexadecimal and `_`. (With `.` written as `_` the
-/// states `RUNNING.IDLE` and `RUNNING_IDLE` were one node.)
+/// The Mermaid identifier (letters, digits and `_`) of a node id: `n_` and
+/// then the id with `_` written `__`, the `.` between the parts of a
+/// qualified name `_d`, any other character `_u` with its code in
+/// hexadecimal and `_`.
+///
+/// - The map is one to one, so two nodes never share an identifier. (With
+///   `.` written as `_` the states `RUNNING.IDLE` and `RUNNING_IDLE` were
+///   one node.)
+/// - No identifier is a word of the Mermaid state grammar (`note`, `state`,
+///   `default`, `class`, `style`, `click`, `href`, `scale`, `end`, ...: the
+///   lexer reads them without regard to case), because none of those words
+///   starts with `n_`. (A state named `Note` made the diagram one that
+///   Mermaid refuses.)
 fn sanitize(id: &str) -> String {
-    let mut out = String::with_capacity(id.len());
+    let mut out = String::with_capacity(id.len() + 2);
+    out.push_str("n_");
     for c in id.chars() {
         match c {
             '_' => out.push_str("__"),

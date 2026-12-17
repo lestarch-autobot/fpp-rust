@@ -5,7 +5,7 @@ use crate::global_state::GlobalState;
 use fpp_analysis::semantics::SymbolInterface;
 use fpp_analysis::semantics::state_machine::{StateMachine, StateMachineSymbol};
 use fpp_ast::Node;
-use fpp_core::BytePos;
+use fpp_core::{BytePos, SourceFile};
 use lsp_types::{
     CompletionItem, CompletionItemKind, Documentation, MarkupContent, MarkupKind, Uri,
 };
@@ -21,8 +21,23 @@ pub(super) fn enclosing_state_machine<'a>(
         Node::DefStateMachine(def) => Some(*def),
         _ => None,
     })?;
-    let sm_symbol = state.analysis.symbol_map.get(&sm_node.node_id)?;
-    state.analysis.state_machine_map.get(sm_symbol)
+    if let Some(machine) = (state.analysis.symbol_map.get(&sm_node.node_id))
+        .and_then(|symbol| state.analysis.state_machine_map.get(symbol))
+    {
+        return Some(machine);
+    }
+    // In the body of a template the state machine is analyzed in the
+    // expansions only: its copy in the first of them, which has the place
+    // in the text of what it copies
+    let place = |node: &fpp_core::Node| {
+        let span = state.context.span_get(&state.context.node_get_span(node));
+        let file = span.file.upgrade()?;
+        Some((SourceFile::from(file.as_ref()), span.start, span.length))
+    };
+    let written = place(&sm_node.node_id)?;
+    (state.analysis.state_machine_map.values())
+        .filter(|machine| place(&machine.node.node_id) == Some(written))
+        .min_by_key(|machine| machine.node.node_id)
 }
 
 /// A state machine completion target, selecting which kind of definitions to

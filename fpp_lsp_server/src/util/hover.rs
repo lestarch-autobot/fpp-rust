@@ -1,11 +1,11 @@
 //! The text of a hover, for symbols, nodes, port instances and the members
 //! of state machines
 
-use super::*;
 use crate::global_state::GlobalState;
 use fpp_analysis::semantics::state_machine::{StateMachine, StateMachineSymbol};
 use fpp_analysis::semantics::{
-    Direction, NameGroup, PortInstance, PortInstanceType, Symbol, SymbolInterface,
+    AnonArrayValue, AnonStructValue, Direction, NameGroup, PortInstance, PortInstanceType, Symbol,
+    SymbolInterface, Value,
 };
 use fpp_ast::{AstNode, FormalParam, FormalParamKind, Name, Node, TemplateParam};
 use lsp_types::{Hover, HoverContents, MarkupContent, MarkupKind};
@@ -56,7 +56,27 @@ pub(super) fn template_param_in_name_group(param: &TemplateParam, ng: NameGroup)
     )
 }
 
-pub fn hover_for_symbol(state: &GlobalState, hover_node: Node, symbol: &Symbol) -> Hover {
+/// The one place where a hover is made: its range is the identifier asked
+/// about, whatever is shown for it
+fn hover(at: Option<lsp_types::Range>, line: String, annotated: &fpp_core::NodeData) -> Hover {
+    let lines = (annotated.pre_annotation.iter().map(String::as_str))
+        .chain(["", &line, ""])
+        .chain(annotated.post_annotation.iter().map(String::as_str))
+        .collect::<Vec<_>>();
+    Hover {
+        contents: HoverContents::Markup(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: lines.join("\n").trim().to_string(),
+        }),
+        range: at,
+    }
+}
+
+pub fn hover_for_symbol(
+    state: &GlobalState,
+    at: Option<lsp_types::Range>,
+    symbol: &Symbol,
+) -> Hover {
     let node_data = state.context.node_get(&symbol.node());
     let symbol_kind = symbol_kind_name(symbol);
 
@@ -80,29 +100,24 @@ pub fn hover_for_symbol(state: &GlobalState, hover_node: Node, symbol: &Symbol) 
         .collect();
     let qual_ident = qualified_idents.join(".");
 
-    let symbol_kind_line = state.analysis.value_map.get(&symbol.node()).map_or_else(
-        || format!("({symbol_kind}) {qual_ident}"),
-        |v| format!("({symbol_kind}) {qual_ident} = {v}"),
-    );
+    let value = state.analysis.value_map.get(&symbol.node());
+    let symbol_kind_line = match value {
+        Some(v) if shown(v, &mut VALUE_SHOWN.clone()) => {
+            format!("({symbol_kind}) {qual_ident} = {v}")
+        }
+        Some(_) => format!("({symbol_kind}) {qual_ident} = (value too large to show)"),
+        None => format!("({symbol_kind}) {qual_ident}"),
+    };
 
-    let markdown_lines: Vec<String> = node_data
-        .pre_annotation
-        .clone()
-        .into_iter()
-        .chain(vec!["".to_string(), symbol_kind_line, "".to_string()])
-        .chain(node_data.post_annotation.clone())
-        .collect();
-
-    Hover {
-        contents: HoverContents::Markup(MarkupContent {
-            kind: MarkupKind::Markdown,
-            value: markdown_lines.join("\n").trim().to_string(),
-        }),
-        range: node_to_range(state, hover_node.id()),
-    }
+    hover(at, symbol_kind_line, node_data)
 }
 
-pub fn hover_for_node(state: &GlobalState, hover_node: &Name, def_node: Node) -> Option<Hover> {
+pub fn hover_for_node(
+    state: &GlobalState,
+    at: Option<lsp_types::Range>,
+    hover_node: &Name,
+    def_node: Node,
+) -> Option<Hover> {
     let symbol_kind = match def_node {
         Node::DefAbsType(_) => "Abstract Type",
         Node::DefAliasType(_) => "Type Alias",
@@ -179,21 +194,7 @@ pub fn hover_for_node(state: &GlobalState, hover_node: &Name, def_node: Node) ->
 
     let symbol_kind_line = format!("({symbol_kind}) {qual_ident}");
 
-    let markdown_lines: Vec<String> = node_data
-        .pre_annotation
-        .clone()
-        .into_iter()
-        .chain(vec!["".to_string(), symbol_kind_line, "".to_string()])
-        .chain(node_data.post_annotation.clone())
-        .collect();
-
-    Some(Hover {
-        contents: HoverContents::Markup(MarkupContent {
-            kind: MarkupKind::Markdown,
-            value: markdown_lines.join("\n").trim().to_string(),
-        }),
-        range: node_to_range(state, hover_node.id()),
-    })
+    Some(hover(at, symbol_kind_line, node_data))
 }
 
 pub(super) fn formal_param_to_string(state: &GlobalState, param: &FormalParam) -> String {
@@ -247,7 +248,11 @@ pub(super) fn port_signature(state: &GlobalState, pi: &PortInstance) -> Option<S
 
 /// Build hover information for a resolved port instance, mirroring the
 /// signature + annotation format used by the port completion items.
-pub fn hover_for_port_instance(state: &GlobalState, hover_node: Node, pi: &PortInstance) -> Hover {
+pub fn hover_for_port_instance(
+    state: &GlobalState,
+    at: Option<lsp_types::Range>,
+    pi: &PortInstance,
+) -> Hover {
     let direction = Direction::show(&pi.get_direction());
     let port_ty = PortInstanceType::show(&state.analysis, &pi.get_type());
     let signature = port_signature(state, pi).unwrap_or_default();
@@ -258,28 +263,14 @@ pub fn hover_for_port_instance(state: &GlobalState, hover_node: Node, pi: &PortI
         pi.get_unqualified_name()
     );
 
-    let markdown_lines: Vec<String> = node_data
-        .pre_annotation
-        .clone()
-        .into_iter()
-        .chain(vec!["".to_string(), kind_line, "".to_string()])
-        .chain(node_data.post_annotation.clone())
-        .collect();
-
-    Hover {
-        contents: HoverContents::Markup(MarkupContent {
-            kind: MarkupKind::Markdown,
-            value: markdown_lines.join("\n").trim().to_string(),
-        }),
-        range: node_to_range(state, hover_node.id()),
-    }
+    hover(at, kind_line, node_data)
 }
 
 /// Build hover information for a resolved state machine symbol, mirroring the
 /// `(kind) qualified.name` format used by [`hover_for_symbol`].
 pub fn hover_for_sm_symbol(
     state: &GlobalState,
-    hover_node: Node,
+    at: Option<lsp_types::Range>,
     state_machine: &StateMachine,
     symbol: &StateMachineSymbol,
 ) -> Hover {
@@ -296,19 +287,45 @@ pub fn hover_for_sm_symbol(
     let qualified_name = format!("{sm_name}.{}", state_machine.sma.get_qualified_name(symbol));
     let kind_line = format!("({kind}) {qualified_name}");
 
-    let markdown_lines: Vec<String> = node_data
-        .pre_annotation
-        .clone()
-        .into_iter()
-        .chain(vec!["".to_string(), kind_line, "".to_string()])
-        .chain(node_data.post_annotation.clone())
-        .collect();
+    hover(at, kind_line, node_data)
+}
 
-    Hover {
-        contents: HoverContents::Markup(MarkupContent {
-            kind: MarkupKind::Markdown,
-            value: markdown_lines.join("\n").trim().to_string(),
-        }),
-        range: node_to_range(state, hover_node.id()),
+/// The size of a value that a hover shows: the bits of its integers, the
+/// bytes of its strings and one for each of its parts, together. A constant
+/// may hold an integer of 2^31 bits, and its decimal digits take minutes.
+const VALUE_SHOWN: u64 = 1 << 16;
+
+/// Whether `value` is within what is `left` of [`VALUE_SHOWN`]
+fn shown(value: &Value, left: &mut u64) -> bool {
+    let mut take = |size: u64| {
+        *left = left.saturating_sub(size.saturating_add(1));
+        *left > 0
+    };
+    match value {
+        Value::PrimitiveInteger(v) => take(v.value.bits()),
+        Value::Integer(v) => take(v.0.bits()),
+        Value::EnumConstant(v) => take(v.value.1.bits()),
+        Value::String(v) => take(v.0.len() as u64),
+        Value::AbsType(_) | Value::Float(_) | Value::Boolean(_) => take(0),
+        Value::AnonArray(v) => shown_array(v, left),
+        Value::Array(v) => shown_array(&v.anon_array, left),
+        Value::AnonStruct(v) => shown_struct(v, left),
+        Value::Struct(v) => shown_struct(&v.anon_struct, left),
     }
+}
+
+fn shown_array(array: &AnonArrayValue, left: &mut u64) -> bool {
+    match &array.scalar {
+        Some(scalar) => shown(scalar, left),
+        None => array
+            .iter()
+            .all(|element| fpp_core::stack::grow(|| shown(element, left))),
+    }
+}
+
+fn shown_struct(members: &AnonStructValue, left: &mut u64) -> bool {
+    (members.members.iter()).all(|(name, member)| {
+        *left = left.saturating_sub(name.len() as u64);
+        fpp_core::stack::grow(|| shown(member, left))
+    })
 }

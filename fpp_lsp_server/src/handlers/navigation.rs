@@ -26,10 +26,17 @@ pub fn handle_goto_definition(
     let Some(target) = target(state, &request.text_document_position_params) else {
         return Ok(None);
     };
-    Ok(Some(GotoDefinitionResponse::Scalar(node_to_location(
-        state,
-        target.definition(state),
-    )?)))
+    let mut locations = vec![];
+    for definition in target.definitions(state) {
+        let location = node_to_location(state, definition)?;
+        if !locations.contains(&location) {
+            locations.push(location);
+        }
+    }
+    Ok(Some(match locations.len() {
+        1 => GotoDefinitionResponse::Scalar(locations.remove(0)),
+        _ => GotoDefinitionResponse::Array(locations),
+    }))
 }
 
 /// The description of what the identifier names; nothing where it names
@@ -38,22 +45,41 @@ pub fn handle_hover(state: &GlobalState, request: HoverParams) -> Result<Option<
     let Some(target) = target(state, &request.text_document_position_params) else {
         return Ok(None);
     };
+    let at = target.range(state);
     Ok(match &target.named {
-        Named::Symbol(symbol) => Some(hover_for_symbol(state, target.at, symbol)),
-        Named::Member(machine, member) => {
-            Some(hover_for_sm_symbol(state, target.at, machine, member))
-        }
-        Named::Port(port) => Some(hover_for_port_instance(state, target.at, port)),
-        Named::Definition(name, def) => hover_for_node(state, name, *def),
+        Named::Symbol(symbol) => Some(hover_for_symbol(state, at, symbol)),
+        Named::Member(machine, member) => Some(hover_for_sm_symbol(state, at, machine, member)),
+        Named::Port(port) => Some(hover_for_port_instance(state, at, port)),
+        Named::Definition(name, def) => hover_for_node(state, at, name, *def),
     })
 }
 
-/// The uses of what the identifier names, each as the identifier of the use
+/// The uses of what the identifier names, each as the identifier of the use,
+/// and with them the names of its definitions when the client asks for the
+/// declaration
 pub fn handle_references(
     state: &GlobalState,
     request: ReferenceParams,
 ) -> Result<Option<Vec<Location>>> {
-    Ok(target(state, &request.text_document_position).and_then(|target| target.references(state)))
+    let Some(target) = target(state, &request.text_document_position) else {
+        return Ok(None);
+    };
+    let Some(mut locations) = target.references(state) else {
+        return Ok(None);
+    };
+    if request.context.include_declaration {
+        for definition in target.definitions(state) {
+            if let Ok(location) = node_to_location(state, definition)
+                && !locations.contains(&location)
+            {
+                locations.push(location);
+            }
+        }
+        locations.sort_by(|l1, l2| {
+            (l1.uri.as_str(), l1.range.start).cmp(&(l2.uri.as_str(), l2.range.start))
+        });
+    }
+    Ok(Some(locations))
 }
 
 #[cfg(test)]
@@ -260,20 +286,24 @@ module M {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A use inside a template body resolves only where the template is expanded,
-    /// so it has no entry in the use-def map of the body as written. It must
-    /// produce no hover rather than describing whichever definition encloses it.
+    /// A use inside a template body is resolved in the expansions of the
+    /// template (eleventh review, finding 1): a use of a parameter hovers as
+    /// that parameter. (Before, it had no hover: the body as written has no
+    /// entry in the use-def map.)
     #[test]
-    fn hover_on_use_inside_template_body_is_empty() {
+    fn hover_on_use_inside_template_body_names_the_parameter() {
         let dir = temp_dir("template-body-use");
         let (state, uri) = state_for(&dir, TEMPLATE_SRC);
 
         // The second `Elem` and `Size` are the uses in `array Arr = [Size] Elem`.
-        for needle in ["Size", "Elem"] {
-            let hover = hover_opt_at(&state, &uri, position_of_nth(TEMPLATE_SRC, needle, 1));
+        for (needle, expected) in [
+            ("Size", "(Constant Template Parameter) Size"),
+            ("Elem", "(Type Template Parameter) Elem"),
+        ] {
+            let value = hover_at(&state, &uri, position_of_nth(TEMPLATE_SRC, needle, 1));
             assert!(
-                hover.is_none(),
-                "hover on the use of `{needle}` in a template body should be empty, got:\n{hover:?}"
+                value.contains(expected),
+                "hover on the use of `{needle}` in a template body, got:\n{value}"
             );
         }
 

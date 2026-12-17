@@ -8,7 +8,7 @@
 //! nodes/ports get fixed label sizes but no positions — layout (ELK) runs in the
 //! JS host. See `docs/visualization-work-to-go.md` §2.1.
 
-use crate::ir::{Diagram, Direction, Node, Port};
+use crate::ir::{Diagram, Direction, Node, Port, synthetic};
 use serde::{Deserialize, Serialize};
 
 /// Fixed label/port sizes, mirroring the legacy `generator.ts`. Because these
@@ -159,7 +159,7 @@ pub fn to_smodel(diagram: &Diagram) -> SModelElement {
     }));
 
     SModelElement::Graph {
-        id: "root".to_string(),
+        id: crate::ir::ROOT_ID.to_string(),
         children,
     }
 }
@@ -221,7 +221,7 @@ pub fn state_machine_to_smodel(diagram: &crate::ir::StateMachineDiagram) -> SMod
     }
 
     SModelElement::Graph {
-        id: "root".to_string(),
+        id: crate::ir::ROOT_ID.to_string(),
         children,
     }
 }
@@ -293,7 +293,7 @@ fn transition_edge_element(edge: &crate::ir::SmEdge) -> SModelElement {
         // The visible label is the trigger only (single line); actions live in
         // `detail` (hover). Size is deterministic without DOM metrics.
         edge_children.push(SModelElement::TransitionLabel {
-            id: format!("{}.label", edge.id),
+            id: synthetic(&edge.id, "label"),
             text: edge.label.clone(),
             size: text_size(&edge.label),
             edge_placement: EdgePlacement {
@@ -399,7 +399,7 @@ impl<'a> Ancestors<'a> {
 /// so state boxes stay small.
 fn sm_node_label(node: &crate::ir::SmNode) -> SModelElement {
     SModelElement::StateLabel {
-        id: format!("{}.label", node.id),
+        id: synthetic(&node.id, "label"),
         text: node.label.clone(),
         size: text_size(&node.label),
     }
@@ -422,14 +422,14 @@ fn node_to_smodel(node: &Node) -> SModelElement {
 
     // Primary label: the instance/component name.
     children.push(SModelElement::ComponentLabel {
-        id: format!("{}.label.name", node.id),
+        id: synthetic(&node.id, "label#name"),
         text: node.name.clone(),
         size: size::COMPONENT_LABEL.into(),
     });
     // Secondary label: the component class name, when present.
     if let Some(class_name) = &node.class_name {
         children.push(SModelElement::ComponentLabel {
-            id: format!("{}.label.class", node.id),
+            id: synthetic(&node.id, "label#class"),
             text: class_name.clone(),
             size: size::COMPONENT_LABEL.into(),
         });
@@ -446,7 +446,7 @@ fn node_to_smodel(node: &Node) -> SModelElement {
 
 fn port_to_smodel(port: &Port) -> SModelElement {
     let label = SModelElement::PortLabel {
-        id: format!("{}.label", port.id),
+        id: synthetic(&port.id, "label"),
         text: port.label.clone(),
         size: size::PORT_LABEL.into(),
     };

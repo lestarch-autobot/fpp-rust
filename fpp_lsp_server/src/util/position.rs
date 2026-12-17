@@ -139,10 +139,6 @@ pub fn node_to_file_range(
     Some((file, range))
 }
 
-pub(super) fn node_to_range(state: &GlobalState, node: fpp_core::Node) -> Option<Range> {
-    node_to_file_range(state, node).map(|(_, range)| range)
-}
-
 /// The location of a node, for an answer to the client.
 ///
 /// An error, never a panic, if the node has no location that the client can
@@ -188,6 +184,7 @@ impl<'ast> Visitor<'ast> for GetScopeVisitor<'ast> {
             // Build up scopes for nodes that can have scopes
             Node::DefStateMachine(_)
             | Node::DefModule(_)
+            | Node::DefModuleTemplate(_)
             | Node::DefComponent(_)
             | Node::DefEnum(_) => match node.walk(a, self) {
                 ControlFlow::Continue(_) => {

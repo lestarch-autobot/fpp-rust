@@ -31,7 +31,11 @@ AST, semantic analysis) that serves both
   visualizers, the formatter, the query tool and the Python bindings. See
   [docs/fpp-tools.md](docs/fpp-tools.md), and
   [docs/developer-tools.md](docs/developer-tools.md) for installing them in
-  editors and visualizers.
+  editors and visualizers. The presets of `fpp-query` give the output of
+  `fpp-filenames` except on a model with a template expansion: there they
+  also name the files of the definitions the expansion contributes (which
+  `fpp-to-cpp` writes), e.g. `AArrayAc.cpp`; see
+  [fpp_query/README.md](fpp_query/README.md).
 
 **Status:** work in progress. [STATUS.md](STATUS.md) lists what each tool
 passes of the reference test suites; a tool that is not implemented yet exits

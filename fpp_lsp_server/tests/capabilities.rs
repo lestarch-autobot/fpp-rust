@@ -13,17 +13,13 @@ use support::{Client, Workspace};
 const MODEL: &str = "module M {\n  constant a = 1\n}\n";
 
 /// Request and the capability that announces it
-const SUPPORTED: [(&str, &str); 13] = [
+const SUPPORTED: [(&str, &str); 12] = [
     ("textDocument/hover", "hoverProvider"),
     ("textDocument/definition", "definitionProvider"),
     ("textDocument/references", "referencesProvider"),
     ("textDocument/completion", "completionProvider"),
     ("textDocument/codeAction", "codeActionProvider"),
     ("textDocument/formatting", "documentFormattingProvider"),
-    (
-        "textDocument/rangeFormatting",
-        "documentRangeFormattingProvider",
-    ),
     ("textDocument/documentLink", "documentLinkProvider"),
     ("documentLink/resolve", "documentLinkProvider"),
     ("textDocument/semanticTokens/full", "semanticTokensProvider"),
@@ -42,7 +38,12 @@ const SUPPORTED: [(&str, &str); 13] = [
 
 /// Request that the server does not support and the capability that would
 /// announce it
-const UNSUPPORTED: [(&str, &str); 30] = [
+const UNSUPPORTED: [(&str, &str); 31] = [
+    // Eleventh review, finding 9: the formatter lays out a whole document
+    (
+        "textDocument/rangeFormatting",
+        "documentRangeFormattingProvider",
+    ),
     ("textDocument/documentSymbol", "documentSymbolProvider"),
     ("textDocument/foldingRange", "foldingRangeProvider"),
     ("textDocument/selectionRange", "selectionRangeProvider"),
