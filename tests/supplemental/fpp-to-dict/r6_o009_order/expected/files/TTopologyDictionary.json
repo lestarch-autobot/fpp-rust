@@ -609,6 +609,53 @@
       "value" : 1
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "_YyByZ",
+      "component" : "C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "Q0ab_Zz9z",
+      "component" : "C",
+      "baseId" : 131072
+    },
+    {
+      "name" : "Yk_0YkA",
+      "component" : "C",
+      "baseId" : 196608
+    },
+    {
+      "name" : "aKYyyB",
+      "component" : "C",
+      "baseId" : 262144
+    },
+    {
+      "name" : "_Z9ZA",
+      "component" : "C",
+      "baseId" : 327680
+    },
+    {
+      "name" : "_YbAyAkYy",
+      "component" : "C",
+      "baseId" : 393216
+    },
+    {
+      "name" : "Z9az0A0",
+      "component" : "C",
+      "baseId" : 458752
+    },
+    {
+      "name" : "Yx9b",
+      "component" : "C",
+      "baseId" : 524288
+    },
+    {
+      "name" : "azYa",
+      "component" : "C",
+      "baseId" : 589824
+    }
+  ],
   "commands" : [
     {
       "name" : "_YyByZ.a0xAABa",

@@ -17,7 +17,7 @@
 # (`pip install ziglang`).
 #
 # The tools of the wheel report the version of the package (`fpp-check
-# --help` prints `fpp-check v4.0.0a2`), because the F Prime build compares
+# --help` prints `fpp-check v4.0.0a3`), because the F Prime build compares
 # the version in the usage text of the tools with the version of
 # `fprime-fpp` that its requirements.txt pins.
 # ----------------------------------------------------------------------

@@ -259,6 +259,8 @@
       "value" : 32
     }
   ],
+  "componentInstances" : [
+  ],
   "commands" : [
   ],
   "parameters" : [

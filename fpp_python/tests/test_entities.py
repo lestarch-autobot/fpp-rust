@@ -327,6 +327,10 @@ def test_other_value_identities_across_handles_and_models():
         assert entry == entries2[ident] and hash(entry) == hash(entries2[ident])
     assert len(set(entries1.values()) | set(entries2.values())) == 4
 
+    # The component instances of a dictionary are those of its topology
+    instances = sorted(i.qualified_name for i in d1.component_instance_set)
+    assert instances and instances == sorted(i.qualified_name for i in t1.component_instance_map)
+
     # TransitionGraphNode
     def graph(model):
         (sm,) = model.analysis.state_machine_map.values()

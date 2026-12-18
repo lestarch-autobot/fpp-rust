@@ -8,8 +8,7 @@
 # usage: scripts/fprime/project.sh <fprime-checkout> <project-dir>
 #
 # The copy of F Prime is the commit that is checked out, without the changes
-# of the work tree: so without patches/cmd-dispatcher-opcode.patch, which
-# such a project does not need (docs/FPRIME.md). Build it with
+# of the work tree (the patches of checkout.sh, if any). Build it with
 # `build.sh <fprime-checkout> <output-dir> project`, which calls this script
 # with a directory whose name has a space and non-ASCII letters.
 # ----------------------------------------------------------------------

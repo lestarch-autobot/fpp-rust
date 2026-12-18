@@ -627,6 +627,33 @@
       "annotation" : "The container user data size"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "instj0",
+      "component" : "C",
+      "baseId" : 1000
+    },
+    {
+      "name" : "instc",
+      "component" : "Q",
+      "baseId" : 2000
+    },
+    {
+      "name" : "instkilo",
+      "component" : "C",
+      "baseId" : 3000
+    },
+    {
+      "name" : "instAaAa",
+      "component" : "Q",
+      "baseId" : 4000
+    },
+    {
+      "name" : "instCc",
+      "component" : "C",
+      "baseId" : 5000
+    }
+  ],
   "commands" : [
     {
       "name" : "instj0.CMDCc",

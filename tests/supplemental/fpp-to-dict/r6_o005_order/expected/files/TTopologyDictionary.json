@@ -496,6 +496,33 @@
       "value" : 0
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "qbxA",
+      "component" : "C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "Z",
+      "component" : "C",
+      "baseId" : 131072
+    },
+    {
+      "name" : "_Z",
+      "component" : "C",
+      "baseId" : 196608
+    },
+    {
+      "name" : "QZy",
+      "component" : "C",
+      "baseId" : 262144
+    },
+    {
+      "name" : "_0B9z9Y",
+      "component" : "C",
+      "baseId" : 327680
+    }
+  ],
   "commands" : [
     {
       "name" : "qbxA.XZKz9y0bay",

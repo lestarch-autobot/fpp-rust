@@ -326,6 +326,13 @@
       "value" : "x\n y\n"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c",
+      "component" : "C",
+      "baseId" : 256
+    }
+  ],
   "commands" : [
   ],
   "parameters" : [

@@ -11,7 +11,7 @@ leaves out the Python launcher that the package puts in front of it.
 
   cargo build --release -p fpp
   scripts/fetch-reference.sh                      # the reference jar
-  pip install fprime-fpp==4.0.0a2                 # the reference native image
+  pip install fprime-fpp==4.0.0a3                 # the reference native image
   native=$(python3 -c 'import fprime_fpp, os; print(os.path.dirname(fprime_fpp.__file__))')/fpp
   scripts/fprime/bench.py --markdown \\
       --tools fpp-rust=target/release \\

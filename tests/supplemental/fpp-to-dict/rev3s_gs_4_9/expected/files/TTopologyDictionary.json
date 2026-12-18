@@ -762,6 +762,53 @@
       "value" : 1
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "instAa",
+      "component" : "C",
+      "baseId" : 1000
+    },
+    {
+      "name" : "instSs",
+      "component" : "Q",
+      "baseId" : 2000
+    },
+    {
+      "name" : "instww",
+      "component" : "C",
+      "baseId" : 3000
+    },
+    {
+      "name" : "instoO",
+      "component" : "Q",
+      "baseId" : 4000
+    },
+    {
+      "name" : "instLL",
+      "component" : "C",
+      "baseId" : 5000
+    },
+    {
+      "name" : "instBB",
+      "component" : "Q",
+      "baseId" : 6000
+    },
+    {
+      "name" : "instuu",
+      "component" : "C",
+      "baseId" : 7000
+    },
+    {
+      "name" : "instalpha",
+      "component" : "Q",
+      "baseId" : 8000
+    },
+    {
+      "name" : "instv",
+      "component" : "C",
+      "baseId" : 9000
+    }
+  ],
   "commands" : [
     {
       "name" : "instAa.CMDn",

@@ -547,6 +547,48 @@
       "value" : -16
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c_K",
+      "component" : "C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "a_",
+      "component" : "C",
+      "baseId" : 131072
+    },
+    {
+      "name" : "Yby0",
+      "component" : "C",
+      "baseId" : 196608
+    },
+    {
+      "name" : "YAaa",
+      "component" : "C",
+      "baseId" : 262144
+    },
+    {
+      "name" : "qZZa",
+      "component" : "C",
+      "baseId" : 327680
+    },
+    {
+      "name" : "a",
+      "component" : "C",
+      "baseId" : 393216
+    },
+    {
+      "name" : "czyzaaKBZZ",
+      "component" : "C",
+      "baseId" : 458752
+    },
+    {
+      "name" : "bBKaKyA",
+      "component" : "C",
+      "baseId" : 524288
+    }
+  ],
   "commands" : [
     {
       "name" : "c_K.ZyKAB",

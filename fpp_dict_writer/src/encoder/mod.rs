@@ -115,6 +115,7 @@ impl<'a> DictionaryJsonEncoder<'a> {
             ("metadata", self.metadata_as_json()),
             ("typeDefinitions", self.type_definitions_as_json()?),
             ("constants", self.constants_as_json()?),
+            ("componentInstances", self.component_instances_as_json()),
             (
                 "commands",
                 entry_map_as_json(&d.command_entry_map, |id, e| self.command_as_json(id, e)),

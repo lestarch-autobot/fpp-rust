@@ -617,6 +617,23 @@
       "value" : true
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "d",
+      "component" : "D",
+      "baseId" : 0
+    },
+    {
+      "name" : "c",
+      "component" : "C",
+      "baseId" : 256
+    },
+    {
+      "name" : "c2",
+      "component" : "C",
+      "baseId" : 4294967040
+    }
+  ],
   "commands" : [
     {
       "name" : "d.A1",

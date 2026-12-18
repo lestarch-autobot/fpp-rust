@@ -460,6 +460,18 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "ia0",
+      "component" : "C",
+      "baseId" : 1994000000
+    },
+    {
+      "name" : "ic9q_1",
+      "component" : "C",
+      "baseId" : 2108400000
+    }
+  ],
   "commands" : [
     {
       "name" : "ia0.Cb9cYXX0",

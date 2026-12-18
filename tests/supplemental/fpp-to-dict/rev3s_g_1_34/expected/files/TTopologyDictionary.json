@@ -1729,6 +1729,178 @@
       "value" : 1.5
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "instww",
+      "component" : "C",
+      "baseId" : 1000
+    },
+    {
+      "name" : "instoO",
+      "component" : "Q",
+      "baseId" : 2000
+    },
+    {
+      "name" : "instalpha",
+      "component" : "C",
+      "baseId" : 3000
+    },
+    {
+      "name" : "instDq",
+      "component" : "Q",
+      "baseId" : 4000
+    },
+    {
+      "name" : "instBBAa",
+      "component" : "C",
+      "baseId" : 5000
+    },
+    {
+      "name" : "instBravo",
+      "component" : "Q",
+      "baseId" : 6000
+    },
+    {
+      "name" : "instf_x",
+      "component" : "C",
+      "baseId" : 7000
+    },
+    {
+      "name" : "instiI",
+      "component" : "Q",
+      "baseId" : 8000
+    },
+    {
+      "name" : "instrr",
+      "component" : "C",
+      "baseId" : 9000
+    },
+    {
+      "name" : "instAaBB",
+      "component" : "Q",
+      "baseId" : 10000
+    },
+    {
+      "name" : "instCc",
+      "component" : "C",
+      "baseId" : 11000
+    },
+    {
+      "name" : "instHk",
+      "component" : "Q",
+      "baseId" : 12000
+    },
+    {
+      "name" : "instc",
+      "component" : "C",
+      "baseId" : 13000
+    },
+    {
+      "name" : "instq",
+      "component" : "Q",
+      "baseId" : 14000
+    },
+    {
+      "name" : "instBBBB",
+      "component" : "C",
+      "baseId" : 15000
+    },
+    {
+      "name" : "instAa",
+      "component" : "Q",
+      "baseId" : 16000
+    },
+    {
+      "name" : "instff",
+      "component" : "C",
+      "baseId" : 17000
+    },
+    {
+      "name" : "instgg",
+      "component" : "Q",
+      "baseId" : 18000
+    },
+    {
+      "name" : "instSs",
+      "component" : "C",
+      "baseId" : 19000
+    },
+    {
+      "name" : "instEEe",
+      "component" : "Q",
+      "baseId" : 20000
+    },
+    {
+      "name" : "instj0",
+      "component" : "C",
+      "baseId" : 21000
+    },
+    {
+      "name" : "instdd",
+      "component" : "Q",
+      "baseId" : 22000
+    },
+    {
+      "name" : "instyy",
+      "component" : "C",
+      "baseId" : 23000
+    },
+    {
+      "name" : "instAaAa",
+      "component" : "Q",
+      "baseId" : 24000
+    },
+    {
+      "name" : "instv",
+      "component" : "C",
+      "baseId" : 25000
+    },
+    {
+      "name" : "instLL",
+      "component" : "Q",
+      "baseId" : 26000
+    },
+    {
+      "name" : "instBB",
+      "component" : "C",
+      "baseId" : 27000
+    },
+    {
+      "name" : "instuu",
+      "component" : "Q",
+      "baseId" : 28000
+    },
+    {
+      "name" : "instt1",
+      "component" : "C",
+      "baseId" : 29000
+    },
+    {
+      "name" : "instEcho9",
+      "component" : "Q",
+      "baseId" : 30000
+    },
+    {
+      "name" : "instmm",
+      "component" : "C",
+      "baseId" : 31000
+    },
+    {
+      "name" : "instkilo",
+      "component" : "Q",
+      "baseId" : 32000
+    },
+    {
+      "name" : "instXx",
+      "component" : "C",
+      "baseId" : 33000
+    },
+    {
+      "name" : "instn",
+      "component" : "Q",
+      "baseId" : 34000
+    }
+  ],
   "commands" : [
     {
       "name" : "instww.CMDmm",

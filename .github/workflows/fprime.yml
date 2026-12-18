@@ -56,7 +56,7 @@ jobs:
         # GTestBase) are the slow ones: compared on one platform in every
         # run, on the other two in the weekly run (`weekly`).
         # project: a project outside the F Prime repository, in a
-        # directory with a space in its name, without the model patch.
+        # directory with a space in its name.
         # macOS only with the repository variable MACOS_CI (docs/macos-ci.md)
         include: >-
           ${{ fromJSON(format('[{0}{1}]',
@@ -89,12 +89,12 @@ jobs:
           if command -v fprime-fpp-implementation; then
             echo "the nasa/fpp package has the command of the fpp-rust wheel" >&2; exit 1
           fi
-          # The local version of the wheel (4.0.0a2+rust.<n>) ranks above
+          # The local version of the wheel (4.0.0a3+rust.<n>) ranks above
           # that of the nasa/fpp package: a plain install replaces it ...
           pip install -q fpp/dist/*.whl
           scripts/fprime/check-implementation.sh fpp-rust
           test "$(fprime-fpp-implementation fpp-rust)" = "fpp-rust $(. scripts/reference.sh && echo "$FPP_REFERENCE_COMMIT")"
-          # ... and the pin of F Prime (fprime-fpp==4.0.0a2) keeps it.
+          # ... and the pin of F Prime (fprime-fpp==4.0.0a3) keeps it.
           pip install -q -r "$FPRIME/requirements.txt"
           scripts/fprime/check-implementation.sh fpp-rust
           # The command of the wheel fails when other tools come first.
@@ -158,8 +158,9 @@ jobs:
           FPRIME_FPP_IMPLEMENTATION=nasa scripts/fprime/build.sh "$FPRIME" out/release $RELEASE_BUILDS
       - name: Compare the generated files, byte for byte
         run: scripts/fprime/compare.sh out/ref out/rust $BUILDS
-      - name: Differences from the fprime-fpp release are the named enumerations
-        run: scripts/fprime/compare-release.py out/release out/rust $RELEASE_BUILDS
+      # The pinned nasa/fpp commit is the release that F Prime pins
+      - name: Compare with the generated files of the fprime-fpp release, byte for byte
+        run: scripts/fprime/compare.sh out/release out/rust $RELEASE_BUILDS
       - name: Upload the build logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

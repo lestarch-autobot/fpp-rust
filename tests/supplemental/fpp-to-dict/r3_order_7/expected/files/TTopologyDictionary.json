@@ -552,6 +552,23 @@
       "annotation" : "The container user data size"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "M.c0",
+      "component" : "M.C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "M.c1",
+      "component" : "M.C",
+      "baseId" : 131072
+    },
+    {
+      "name" : "M.c2",
+      "component" : "M.C",
+      "baseId" : 196608
+    }
+  ],
   "commands" : [
     {
       "name" : "M.c0.K1",

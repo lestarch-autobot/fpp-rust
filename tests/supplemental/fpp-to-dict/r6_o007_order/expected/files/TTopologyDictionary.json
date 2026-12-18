@@ -539,6 +539,43 @@
       "value" : "M.E.Z0y"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "Yx",
+      "component" : "C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "Xz",
+      "component" : "C",
+      "baseId" : 131072
+    },
+    {
+      "name" : "baZ_0zxb",
+      "component" : "C",
+      "baseId" : 196608
+    },
+    {
+      "name" : "aYBAbzabB",
+      "component" : "C",
+      "baseId" : 262144
+    },
+    {
+      "name" : "Y_kBz",
+      "component" : "C",
+      "baseId" : 327680
+    },
+    {
+      "name" : "qybzZkaza",
+      "component" : "C",
+      "baseId" : 393216
+    },
+    {
+      "name" : "QB_9B9AyK",
+      "component" : "C",
+      "baseId" : 458752
+    }
+  ],
   "commands" : [
     {
       "name" : "Yx.caB_ZbY_a",

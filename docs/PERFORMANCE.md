@@ -25,7 +25,7 @@ FPP), and checks that both tools accept every file.
 Measured on nasa/fprime at `6d76adb952` (the commit of
 `conformance/fprime-commit.txt`): 345 model files, 0.53 MB. Linux x86-64, 8
 cores (Intel Xeon), best of 5 runs. The reference is the native image of the
-pinned commit `3dc48312f` (`fpp v4.0.0a2-17-g3dc48312f`), built with the
+commit `3dc48312f`, the pin at the time of the measurement (`fpp v4.0.0a2-17-g3dc48312f`), built with the
 command line of the release script of nasa/fpp; the script prints which
 build it measured against:
 

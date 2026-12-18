@@ -689,6 +689,7 @@ fpp_python_macros::fpp_sem_bindings! {
     entity Dictionary native fpp_analysis::semantics::Dictionary {
         fields {
             used_symbol_set: list(union(Symbol)),
+            component_instance_set: list(rewrap(InterfaceInstance::Component)),
             command_entry_map: map(bigint, entity(CommandEntry)),
             tlm_channel_entry_map: map(bigint, entity(TlmChannelEntry)),
             reverse_tlm_channel_entry_map: map(entity(TlmChannelEntry), bigint),

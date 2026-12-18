@@ -10,7 +10,7 @@ alone, file by file.
 | Name | What it is |
 | --- | --- |
 | fpp-rust | this repository: the executables of `cargo build --release -p fpp` (the ones that `scripts/fprime/wheel.sh` packs into the `fprime-fpp` wheel) |
-| scala-native | the GraalVM native image of the nasa/fpp tools built from the pinned commit `3dc48312f` (`scripts/build-reference-native.sh`, GraalVM CE 25.0.5.1, the command line of the release script of nasa/fpp): the native build that fpp-rust replaces |
+| scala-native | the GraalVM native image of the nasa/fpp tools built from the commit `3dc48312f`, the pin at the time of the measurement (`scripts/build-reference-native.sh`, GraalVM CE 25.0.5.1, the command line of the release script of nasa/fpp): the native build that fpp-rust replaces |
 | upstream-native | the native image that users of F Prime have: the executable `fprime_fpp/fpp` of the `fprime-fpp` 4.0.0a2 wheel of nasa/fpp on PyPI (`manylinux_2_28_x86_64`), started directly. It implements the release, 17 commits before `3dc48312f` |
 | scala-jvm | `fpp.jar` built from the same commit (`scripts/fetch-reference.sh`), on the JVM of GraalVM CE 25.0.5.1 |
 
@@ -28,7 +28,8 @@ ratios that are lower by a tenth to a fifth. Quote the range across both
 machines and against the upstream package, 5 to 9 times for the tools, not
 the top of a table.
 
-The numbers below were measured at the pin `3dc48312f`, with the pinned
+The numbers below were measured at the pin `3dc48312f` (the current pin
+`8677d76` adds a section to the dictionary and changes nothing else), with the pinned
 reference toolchain (JDK 25.0.5.1: `FPP_REFERENCE_JDK` of
 `scripts/reference.sh`, GraalVM by `scripts/fetch-reference-graalvm.sh`).
 The tables of the pin `55fe3cc` (measured on 2026-12-06 with GraalVM CE

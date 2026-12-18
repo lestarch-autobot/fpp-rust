@@ -334,6 +334,13 @@
       "value" : 5.629499534213128E14
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c",
+      "component" : "C",
+      "baseId" : 256
+    }
+  ],
   "commands" : [
     {
       "name" : "c.P_PRM_SET",

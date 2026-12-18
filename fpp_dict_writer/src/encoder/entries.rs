@@ -5,8 +5,8 @@ use super::{DictionaryJsonEncoder, annotation, with_optional_values};
 use crate::json::Json;
 use fpp_analysis::semantics::big_int_scala_hash as big_int_hash;
 use fpp_analysis::semantics::{
-    Command, CommandEntry, ContainerEntry, EventEntry, Limits, NonParamKind, ParamEntry, ParamKind,
-    RecordEntry, Throttle, TlmChannelEntry, TlmPacketSet,
+    Command, CommandEntry, ComponentInstance, ContainerEntry, EventEntry, Limits, NonParamKind,
+    ParamEntry, ParamKind, RecordEntry, Throttle, TlmChannelEntry, TlmPacketSet,
 };
 use fpp_ast::{EventSeverity, FormalParam, FormalParamKind, TlmChannelLimit, TypeName};
 use fpp_core::to_upper_case;
@@ -14,6 +14,27 @@ use fpp_scala::collections::collection_order;
 use num_bigint::BigInt;
 
 impl DictionaryJsonEncoder<'_> {
+    /// The component instances of the dictionary, by base identifier and
+    /// then by name.
+    pub(super) fn component_instances_as_json(&self) -> Json {
+        let mut instances: Vec<&ComponentInstance> =
+            self.dictionary.component_instance_set.iter().collect();
+        // The names are ASCII, so the order of their bytes is the order of
+        // the strings of Java
+        instances
+            .sort_by(|a, b| (&a.base_id, &a.qualified_name).cmp(&(&b.base_id, &b.qualified_name)));
+        Json::array(instances.into_iter().map(|instance| {
+            Json::obj([
+                ("name", Json::string(&instance.qualified_name)),
+                (
+                    "component",
+                    Json::string(self.a.get_qualified_name(&instance.component_symbol)),
+                ),
+                ("baseId", Json::int(instance.base_id.clone())),
+            ])
+        }))
+    }
+
     pub(super) fn command_as_json(&self, opcode: &BigInt, entry: &CommandEntry) -> Json {
         let name = format!(
             "{}.{}",

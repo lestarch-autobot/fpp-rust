@@ -304,6 +304,13 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c",
+      "component" : "C",
+      "baseId" : 4294967295
+    }
+  ],
   "commands" : [
     {
       "name" : "c.a",

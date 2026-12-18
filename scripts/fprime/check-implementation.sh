@@ -2,7 +2,7 @@
 # ----------------------------------------------------------------------
 # Which `fprime-fpp` does this Python environment build with? The package of
 # fpp-rust and the package of nasa/fpp have one name, and `pip install
-# --force-reinstall fprime-fpp==4.0.0a2` puts the second in place of the
+# --force-reinstall fprime-fpp==4.0.0a3` puts the second in place of the
 # first without a word (docs/FPRIME.md, "Reinstalling"). This tells them
 # apart: the package of fpp-rust names its implementation, and the tools
 # first on PATH must be the ones of the package. The wheel of fpp-rust has

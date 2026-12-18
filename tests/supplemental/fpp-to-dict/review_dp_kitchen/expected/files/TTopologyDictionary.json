@@ -463,6 +463,18 @@
       "value" : 3
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "M.dp",
+      "component" : "M.DP",
+      "baseId" : 4096
+    },
+    {
+      "name" : "M.dp2",
+      "component" : "M.DP",
+      "baseId" : 8192
+    }
+  ],
   "commands" : [
     {
       "name" : "M.dp.X",
