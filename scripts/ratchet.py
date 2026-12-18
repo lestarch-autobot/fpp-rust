@@ -229,6 +229,12 @@ def platform_differentials(path=None):
 LIVE_COMMANDS = {("scripts/differential-locales.py", "macos"): "python3 scripts/differential-locales.py --system"}
 # The job whose check `main` requires: a job that compares must gate it
 REQUIRED_JOB = "differential"
+# The one condition that a job on macOS may have: the repository variable
+# that turns the macOS jobs of CI on (docs/macos-ci.md). The required job
+# then tests for the result that the variable makes: a pass with it, and a
+# job that did not run without it
+MACOS_CONDITION = "vars.MACOS_CI == 'true'"
+MACOS_RESULT = "\"${{ vars.MACOS_CI == 'true' && 'success' || 'skipped' }}\""
 
 
 def workflow_jobs(workflow):
@@ -247,10 +253,12 @@ def runs_on(workflow, platform, script):
     """Whether a job of the workflow text `workflow` compares with `script`
     on a runner of `platform`, and the required check depends on it.
 
-    The job has no condition and may not fail quietly; one of its steps is
+    The job has no condition, or on macOS the one of MACOS_CONDITION, and
+    may not fail quietly; one of its steps is
     the command of LIVE_COMMANDS and nothing else (no condition, no
     `continue-on-error`, no other words in the command); and the job
-    REQUIRED_JOB needs the job and has the step that tests its result."""
+    REQUIRED_JOB needs the job and has the step that tests its result: a
+    pass, or MACOS_RESULT for the job with MACOS_CONDITION."""
     command = LIVE_COMMANDS.get((script, platform))
     runner = {"macos": "macos-", "linux": "ubuntu-"}[platform]
     jobs = workflow_jobs(workflow)
@@ -263,20 +271,29 @@ def runs_on(workflow, platform, script):
         commands = [line.strip() for line in step.splitlines() if line.strip().startswith("run:")]
         return not quiet.search("- " + step) and commands == [f"run: {wanted}"]
 
-    def gated(name):
+    def gated(name, expected):
         # `if: always()` is the one condition of the required job: it must
         # run, and fail, when a job that it needs has failed
         conditions = re.findall(r"^    if: (.*)$", required, re.MULTILINE)
-        result = 'test "${{ needs.%s.result }}" = success' % name
+        result = 'test "${{ needs.%s.result }}" = %s' % (name, expected)
         return (name in needed and conditions in ([], ["always()"])
                 and not re.search(r"^\s*continue-on-error:", required, re.MULTILINE)
                 and any(step_runs(step, result) for step in job_steps(required)))
 
+    def expected(job):
+        """What the required job tests the result of the job for, or None
+        for a job that has a condition that is not allowed."""
+        conditions = re.findall(r"^    if:[ \t]*(.*?)[ \t]*$", job, re.MULTILINE)
+        if not conditions:
+            return "success"
+        return MACOS_RESULT if platform == "macos" and conditions == [MACOS_CONDITION] else None
+
     return command is not None and any(
         re.search(rf"^    runs-on: {runner}[\w.-]*[ \t]*$", job, re.MULTILINE)
-        and not re.search(r"^    (if|continue-on-error):", job, re.MULTILINE)
+        and not re.search(r"^    continue-on-error:", job, re.MULTILINE)
+        and expected(job) is not None
         and any(step_runs(step, command) for step in job_steps(job))
-        and gated(name)
+        and gated(name, expected(job))
         for name, job in jobs.items())
 
 

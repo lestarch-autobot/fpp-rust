@@ -51,22 +51,11 @@ jobs:
         # Each wheel is installed and run on its runner. The macOS runner is
         # an arm64 machine; it runs the x86_64 wheel with an x86_64 Python
         # under Rosetta.
-        platform:
-          - runner: ubuntu-latest
-            target: x86_64
-            python: x64
-          - runner: ubuntu-24.04-arm
-            target: aarch64
-            python: arm64
-          - runner: macos-latest
-            target: aarch64
-            python: arm64
-          - runner: macos-latest
-            target: x86_64
-            python: x64
-          - runner: windows-latest
-            target: x64
-            python: x64
+        # macOS only with the repository variable MACOS_CI (docs/macos-ci.md)
+        platform: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"runner":"ubuntu-latest","target":"x86_64","python":"x64"},{"runner":"ubuntu-24.04-arm","target":"aarch64","python":"arm64"},{"runner":"windows-latest","target":"x64","python":"x64"}',
+          vars.MACOS_CI == 'true' && ',{"runner":"macos-latest","target":"aarch64","python":"arm64"},{"runner":"macos-latest","target":"x86_64","python":"x64"}' || '')) }}
         package:
           - name: fprime-fpp-lsp
             dir: fpp_lsp_server

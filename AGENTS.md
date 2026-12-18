@@ -312,8 +312,13 @@ The checks that branch protection of `main` requires (read them with
 `GET /repos/{owner}/{repo}/branches/main/protection`): Rustfmt; Clippy;
 Build & Test, Conformance, End to end (the Developer tools workflow, which
 runs the robustness soak, the lifecycle fuzz and their `--self-test`) and
-F Prime, each on Linux x86_64, Linux aarch64 and macOS; Differential;
-Coverage. A harness that looks for defects has a `--self-test` that plants
+F Prime, each on Linux x86_64 and Linux aarch64; Differential; Coverage.
+The macOS jobs of every workflow are kept and off: they run only when the
+repository variable `MACOS_CI` is `true`, which it is not, because hosted
+macOS runners are not reliably available to this account. Until then macOS
+is qualified for each merge by running those jobs on a macOS machine,
+reported as such and never as CI. [docs/macos-ci.md](docs/macos-ci.md) has
+the mechanism (use it for every new macOS job) and how to turn it on again. A harness that looks for defects has a `--self-test` that plants
 each kind of defect and fails unless it is found; CI runs it next to the
 harness. Add the plant when you add a check.
 

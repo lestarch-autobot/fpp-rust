@@ -79,8 +79,11 @@ repository, without those flags, builds unpatched.
 The generated files of the F Prime framework, the Ref deployment and the unit
 test builds are byte-identical to those of the reference tools at the pinned
 nasa/fpp commit; CI checks it on every pull request (the framework and Ref
-on Linux x86-64, Linux aarch64 and macOS arm64, the unit-test builds on Linux
-x86-64). That commit is newer
+on Linux x86-64 and Linux aarch64, the unit-test builds on Linux
+x86-64). The macOS jobs of CI are kept and turned off, because hosted macOS
+runners are not reliably available to this account: macOS arm64 is checked
+for each merge on a macOS machine instead
+([docs/macos-ci.md](docs/macos-ci.md)). That commit is newer
 than the FPP release that F Prime `devel` pins, which matters for one module:
 read [docs/FPRIME.md](docs/FPRIME.md) first. Timings are in
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
