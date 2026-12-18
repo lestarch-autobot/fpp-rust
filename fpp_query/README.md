@@ -160,7 +160,8 @@ module M {
 ## Reproducing `fpp-filenames`
 
 Upstream FPP ships an `fpp-filenames` tool with these rules built in. All six of its
-modes are expressible here, and ship as presets:
+modes are expressible here, and ship as presets (same output as upstream except
+on template expansions; see below the table):
 
 | Preset                                    | Upstream                          |
 | ----------------------------------------- | --------------------------------- |
@@ -182,13 +183,16 @@ Its comments explain each rule, and it is the tested spelling of them:
 `tests/filenames.rs` runs these presets against upstream's own suite — the models in
 `tests/filenames/` and the `include*` and `ok*` reference outputs are copied verbatim
 from the Scala compiler's `compiler/tools/fpp-filenames/test` — so the file you copy
-is the one held to upstream's output byte for byte, not a transcription of it.
+is the one held to upstream's output, not a transcription of it. The output is
+upstream's byte for byte on a model without a template expansion, and not on a
+model with one:
 
-One deliberate difference: for a model that uses a template expansion, upstream
+**Not byte for byte with `fpp-filenames` on template expansions.** For a model that uses a template expansion, upstream
 `fpp-filenames` leaves out the files of the definitions the expansion contributes,
 while `fpp-to-cpp` writes them. The presets list the files `fpp-to-cpp` writes
 (for `tests/filenames/template.fpp`, also `TemplateArrArrayAc.*` and
-`TemplateCompComponentAc.*`), so on such a model they name more files than
+`TemplateCompComponentAc.*`; for `tools/fpp-to-cpp/test/template/primitive.fpp`
+of the reference, also `AArrayAc.cpp`), so on such a model they name more files than
 `fpp-filenames`; the expected names of those cases are in
 `tests/filenames/expansion*.ref.txt`. On models without template expansions the
 output is the same. For the exact upstream answer use this repository's

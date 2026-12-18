@@ -146,7 +146,7 @@ pub fn lower_connection_group(
     // Keep only the instance nodes that participate in this group.
     let used_nodes: rustc_hash::FxHashSet<&str> = edges
         .iter()
-        .flat_map(|e| [node_id_of_port(&e.from_port), node_id_of_port(&e.to_port)])
+        .flat_map(|e| [Port::node_id(&e.from_port), Port::node_id(&e.to_port)])
         .collect();
 
     let instances: Vec<ComponentInstance> = topology
@@ -170,21 +170,6 @@ pub fn lower_connection_group(
         nodes,
         edges,
     })
-}
-
-/// Recover the node id from a port id (`<node id>.<port>.<index>`), i.e. strip
-/// the final two dot-separated segments.
-fn node_id_of_port(port_id: &str) -> &str {
-    match (
-        port_id.rfind('.'),
-        port_id.get(..port_id.rfind('.').unwrap_or(0)),
-    ) {
-        (Some(_), Some(head)) => match head.rfind('.') {
-            Some(cut) => &head[..cut],
-            None => head,
-        },
-        _ => port_id,
-    }
 }
 
 // --- node construction ------------------------------------------------------
@@ -317,8 +302,8 @@ fn port_kind(pi: &PortInstance) -> ir::PortKind {
 /// Build edges for a topology. When `only_group` is `Some`, only connections in
 /// that named graph are included; otherwise all connections are included.
 ///
-/// Each graph's edges come out in source order, so `{graph}.connection.0` is
-/// the graph's first written connection. The lists of
+/// The graphs come out by name and each graph's edges in source order, so
+/// `{graph}#connection#0` is the graph's first written connection. The lists of
 /// [`Topology::connection_map`] are not in source order: each holds the most
 /// recently added connection first, and resolution re-adds the direct
 /// connections before it adds the imported and the pattern ones. So the
@@ -331,7 +316,13 @@ fn port_kind(pi: &PortInstance) -> ir::PortKind {
 /// local list, which is newest first, so its own list holds them oldest first.
 fn topology_edges(a: &Analysis, topology: &Topology, only_group: Option<&str>) -> Vec<Edge> {
     let mut edges = Vec::new();
-    for (graph_name, connections) in &topology.connection_map {
+    // The graphs by name. The order of `connection_map` is the order in
+    // which the analysis met the graphs, which follows the order of the
+    // files it was given: the language server (the files of the project)
+    // and `fpp-diagram` (one file and the located ones) then differed.
+    let mut graphs: Vec<_> = topology.connection_map.iter().collect();
+    graphs.sort_by_key(|(name, _)| *name);
+    for (graph_name, connections) in graphs {
         if let Some(group) = only_group
             && group != graph_name
         {
@@ -421,7 +412,10 @@ fn connection_edge(
     );
 
     Some(Edge {
-        id: format!("{graph_name}.connection.{seq}"),
+        id: crate::ir::synthetic(
+            graph_name,
+            &format!("connection{}{seq}", crate::ir::SYNTHETIC),
+        ),
         from_port,
         to_port,
         graph_name: graph_name.to_string(),

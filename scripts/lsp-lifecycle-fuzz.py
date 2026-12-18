@@ -129,7 +129,7 @@ TEXTS = [
 ]
 
 # Every request of a text document that takes a range
-RANGE_METHODS = ["semanticTokens/range", "rangeFormatting", "codeAction"]
+RANGE_METHODS = ["semanticTokens/range", "codeAction"]
 INVALID_PARAMS = -32602
 
 # The kinds of file event that a client reports to the server
@@ -240,8 +240,6 @@ class Session:
         method = self.rng.choice(RANGE_METHODS)
         if method == "codeAction":
             params["context"] = {"diagnostics": []}
-        elif method == "rangeFormatting":
-            params["options"] = {"tabSize": 2, "insertSpaces": True}
         self.events.append(f"{method} {start} to {end}")
         client = self.client
         client.next_id += 1

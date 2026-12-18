@@ -71,7 +71,7 @@ fn lowers_topology_nodes_and_edges() {
         let p_out = prod.ports.iter().find(|p| p.name == "pOut").unwrap();
         assert_eq!(p_out.direction, Direction::Output);
         assert_eq!(p_out.kind, PortKind::Output);
-        assert_eq!(p_out.id, "prod.pOut.0");
+        assert_eq!(p_out.id, "prod#pOut#0");
         assert_eq!(p_out.type_name.as_deref(), Some("P"));
 
         let cons = diagram.nodes.iter().find(|n| n.id == "cons").unwrap();
@@ -82,8 +82,8 @@ fn lowers_topology_nodes_and_edges() {
         // The single connection becomes one edge between the two ports.
         assert_eq!(diagram.edges.len(), 1, "edges: {:?}", diagram.edges);
         let edge = &diagram.edges[0];
-        assert_eq!(edge.from_port, "prod.pOut.0");
-        assert_eq!(edge.to_port, "cons.cIn.0");
+        assert_eq!(edge.from_port, "prod#pOut#0");
+        assert_eq!(edge.to_port, "cons#cIn#0");
         assert_eq!(edge.graph_name, "C");
         assert!(!edge.unmatched);
     });
@@ -214,10 +214,10 @@ fn edges_follow_connection_source_order() {
         assert_eq!(
             edges,
             vec![
-                ("C.connection.0", "prod.b.0", "cons.z.0"),
-                ("C.connection.1", "prod.c.0", "cons.x.0"),
-                ("C.connection.2", "prod.a.0", "cons.y.0"),
-                ("C.connection.3", "subProd.a.0", "subCons.x.0"),
+                ("C#connection#0", "prod#b#0", "cons#z#0"),
+                ("C#connection#1", "prod#c#0", "cons#x#0"),
+                ("C#connection#2", "prod#a#0", "cons#y#0"),
+                ("C#connection#3", "subProd#a#0", "subCons#x#0"),
             ]
         );
 
@@ -228,10 +228,10 @@ fn edges_follow_connection_source_order() {
         assert_eq!(
             group_ids,
             vec![
-                "C.connection.0",
-                "C.connection.1",
-                "C.connection.2",
-                "C.connection.3"
+                "C#connection#0",
+                "C#connection#1",
+                "C#connection#2",
+                "C#connection#3"
             ]
         );
     });
@@ -294,23 +294,23 @@ fn pattern_edges_follow_target_order() {
             ports
                 .iter()
                 .enumerate()
-                .map(|(i, port)| (format!("Time.connection.{i}"), port.to_string()))
+                .map(|(i, port)| (format!("Time#connection#{i}"), port.to_string()))
                 .collect()
         };
         assert_eq!(
             edges("Sub"),
-            expected(&["z.timeGetOut.0", "x.timeGetOut.0", "y.timeGetOut.0"])
+            expected(&["z#timeGetOut#0", "x#timeGetOut#0", "y#timeGetOut#0"])
         );
         // The imported pattern, written first, then the local one
         assert_eq!(
             edges("Sys"),
             expected(&[
-                "z.timeGetOut.0",
-                "x.timeGetOut.0",
-                "y.timeGetOut.0",
-                "c.timeGetOut.0",
-                "a.timeGetOut.0",
-                "b.timeGetOut.0",
+                "z#timeGetOut#0",
+                "x#timeGetOut#0",
+                "y#timeGetOut#0",
+                "c#timeGetOut#0",
+                "a#timeGetOut#0",
+                "b#timeGetOut#0",
             ])
         );
     });
@@ -329,7 +329,7 @@ fn lowers_to_sprotty_graph() {
         .expect("topology Sys should lower to sprotty");
 
         assert_eq!(model["type"], "graph");
-        assert_eq!(model["id"], "root");
+        assert_eq!(model["id"], "#root");
 
         let children = model["children"].as_array().unwrap();
         // Two component nodes + one edge.
@@ -350,15 +350,15 @@ fn lowers_to_sprotty_graph() {
         let prod_children = prod["children"].as_array().unwrap();
         let port = prod_children
             .iter()
-            .find(|c| c["type"] == "port" && c["id"] == "prod.pOut.0")
+            .find(|c| c["type"] == "port" && c["id"] == "prod#pOut#0")
             .expect("pOut port");
         assert_eq!(port["isOutput"], true);
         assert_eq!(port["kind"], "output");
 
         // The edge references the exact port ids.
         let edge = children.iter().find(|c| c["type"] == "edge").unwrap();
-        assert_eq!(edge["sourceId"], "prod.pOut.0");
-        assert_eq!(edge["targetId"], "cons.cIn.0");
+        assert_eq!(edge["sourceId"], "prod#pOut#0");
+        assert_eq!(edge["targetId"], "cons#cIn#0");
     });
 }
 
@@ -466,8 +466,8 @@ fn lowers_topology_from_template_expansion() {
 
         assert_eq!(diagram.edges.len(), 1, "edges: {:?}", diagram.edges);
         let edge = &diagram.edges[0];
-        assert_eq!(edge.from_port, "prod.pOut.0");
-        assert_eq!(edge.to_port, "cons.cIn.0");
+        assert_eq!(edge.from_port, "prod#pOut#0");
+        assert_eq!(edge.to_port, "cons#cIn#0");
     });
 }
 

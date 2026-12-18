@@ -58,7 +58,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wire::{FromWorker, ToClient};
 use worker::Worker;
-pub(crate) use worker::{WorkerOptions, running as running_worker};
+pub(crate) use worker::{WorkerOptions, end_starting, running as running_worker};
 
 /// How often the supervisor looks at the clock and at the memory of the worker
 const TICK: Duration = Duration::from_millis(50);

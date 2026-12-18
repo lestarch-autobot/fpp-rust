@@ -26,6 +26,7 @@ import tempfile
 import threading
 from pathlib import Path
 
+import fpp_text_model
 from fprime_model import REPO, Failure, check, copy_model
 
 # Seconds to wait for any single answer of the server.
@@ -47,7 +48,7 @@ CHANNEL_IN_PACKET = "    SG1.Info\n"
 # What the server must offer (the `...Provider` capabilities).
 PROVIDERS = [
     "codeAction", "completion", "definition", "documentFormatting", "documentLink",
-    "documentRangeFormatting", "hover", "references", "semanticTokens",
+    "hover", "references", "semanticTokens",
 ]
 
 # Errors to inject: (name, file, text to replace, replacement, text that the
@@ -206,6 +207,64 @@ def position_of(text, needle, offset=0):
     index = text.index(needle) + offset
     line = text.count("\n", 0, index)
     return {"line": line, "character": index - (text.rfind("\n", 0, index) + 1)}
+
+
+DIAGRAM_KINDS = {
+    "topology": ("topology", "topology"),
+    "component": ("component", "component"),
+    "state machine": ("stateMachine", "state-machine"),
+}
+
+
+def diagrams(client, bin_dir, workspace, files):
+    """`fpp/diagramElements` against `fpp-locate-defs` and the text of the
+    model; `fpp/diagram` of each element is the output of `fpp-diagram`."""
+    located = {
+        (DIAGRAM_KINDS[kind][0], name): file
+        for kind, name, file in re.findall(
+            r'^locate (component|state machine) \.?(\S+) at "(.*)"$',
+            (workspace / "locs.fpp").read_text(), re.MULTILINE,
+        )
+    }
+    # `fpp-locate-defs` locates no topology: those are the ones that the
+    # text of the model declares
+    for file in files:
+        tokens = fpp_text_model.tokens(workspace / file)
+        for name in fpp_text_model.definitions(tokens, ["topology"]):
+            located[("topology", name)] = file
+    # A definition may be in a file that a model file includes: the server
+    # lists it there
+    listed = set()
+    for path in sorted(workspace.rglob("*.fpp*")):
+        if path.name != "locs.fpp" and path.suffix in (".fpp", ".fppi"):
+            elements = client.request("fpp/diagramElements", {"uri": path.as_uri()})
+            listed |= {(e["kind"], e["name"]) for e in elements if e["kind"] != "connectionGroup"}
+    check(listed == set(located) and len(located) > 90,
+          f"fpp/diagramElements lists the {len(located)} topologies, components and state machines "
+          "that fpp-locate-defs locates and the text declares",
+          (sorted(listed - set(located))[:5], sorted(set(located) - listed)[:5]))
+    kinds = {kind: sum(1 for element in located if element[0] == kind)
+             for kind, _ in DIAGRAM_KINDS.values()}
+    check(all(kinds.values()), "some of each kind", kinds)
+    cli = {kind: option for kind, option in DIAGRAM_KINDS.values()}
+    different = []
+    for (kind, name), file in sorted(located.items()):
+        ours = client.request("fpp/diagram", {"kind": kind, "name": name})
+        # The server answers a state machine as Mermaid text
+        mermaid = kind == "stateMachine"
+        result = subprocess.run(
+            [str(bin_dir / "fpp-diagram"), "--kind", cli[kind], "--name", name,
+             "--locs", "locs.fpp", "--format", "mermaid" if mermaid else "sprotty", file],
+            cwd=workspace, capture_output=True, text=True,
+        )
+        # The tool ends its output with a line end
+        theirs = (result.stdout.removesuffix("\n") if mermaid or result.returncode
+                  else json.loads(result.stdout))
+        if result.returncode != 0 or ours != theirs:
+            different.append((kind, name, result.stderr[:200]))
+    check(not different,
+          f"fpp/diagram is the output of fpp-diagram for each of them ({len(located)})",
+          different[:5])
 
 
 def run(args, workspace):
@@ -387,14 +446,6 @@ def checks(args, workspace, clients):
     check(edits and len(edits) == 1 and edits[0]["newText"] == formatted,
           "formatting agrees with fpp-format")
 
-    whole = {"start": {"line": 0, "character": 0},
-             "end": {"line": text[SIGNAL_GEN].count("\n"), "character": 0}}
-    edits = client.request("textDocument/rangeFormatting", {
-        **document(SIGNAL_GEN), "range": whole, "options": {"tabSize": 2, "insertSpaces": True},
-    })
-    check(edits and len(edits) == 1 and edits[0]["newText"] == formatted,
-          "range formatting of the whole file agrees with fpp-format", edits)
-
     # Each `include` is a link to the file it names
     lines = text[SIGNAL_GEN].split("\n")
     includes = sorted(
@@ -433,6 +484,8 @@ def checks(args, workspace, clients):
         [tokens.get(n) for n in range(number, number + 3)])
     untyped = [(n, token) for n, line in tokens.items() for token in line if not token[0].strip()]
     check(not untyped, "every semantic token covers text", untyped[:5])
+
+    diagrams(client, bin_dir, workspace, files)
 
     # Code action: a telemetry channel that no packet holds is an error, and
     # the quick fix omits it from the packet set

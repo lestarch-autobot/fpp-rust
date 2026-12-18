@@ -12,7 +12,7 @@ use fpp_ast::{
     SpecPortMatching, TlmChannelIdentifier, Visitor, Walkable,
 };
 use fpp_core::{LineCol, LineIndex, SourceFile, SourceFileData};
-use fpp_lsp_parser::{SyntaxKind, SyntaxNode, SyntaxToken, TextRange, VisitorResult};
+use fpp_lsp_parser::{SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TextSize, VisitorResult};
 use lsp_types::{SemanticToken, SemanticTokenModifier, SemanticTokenType, SemanticTokens};
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -122,6 +122,7 @@ pub(crate) struct SemanticTokensState {
     analysis: Arc<Analysis>,
     lines: LineIndex,
     encoding: PositionEncoding,
+    text: String,
     raw: Vec<(TextRange, SemanticTokenKind)>,
 }
 
@@ -133,6 +134,7 @@ impl SemanticTokensState {
             analysis,
             lines: utils::client_lines(text),
             encoding,
+            text: text.to_string(),
             raw: Default::default(),
         }
     }
@@ -242,6 +244,28 @@ impl SemanticTokensState {
         }
 
         tokens
+    }
+
+    /// The last name in `range`, which is the range of a use: a use of a
+    /// qualified name covers its qualifier (`S.C`, where `S` is a use of
+    /// its own) and the dot of a name that starts at the top (`.a`), and
+    /// the symbol that it resolves to is the one of its last name.
+    fn name_range(&self, range: TextRange) -> TextRange {
+        let Some(text) = self
+            .text
+            .get(usize::from(range.start())..usize::from(range.end()))
+        else {
+            return range;
+        };
+        let Some(dot) = text.rfind('.') else {
+            return range;
+        };
+        let name = &text[dot + 1..];
+        let skipped = text.len() - name.trim_start().len();
+        match u32::try_from(skipped) {
+            Ok(skipped) => TextRange::new(range.start() + TextSize::from(skipped), range.end()),
+            Err(_) => range,
+        }
     }
 
     #[inline]
@@ -426,7 +450,9 @@ impl<'ast> SemanticUses<'ast> {
                 Symbol::TemplateInterfaceArg { .. } => SemanticTokenKind::InstanceTemplateArg,
             };
 
-            self.mark_node(a, node, semantic_kind);
+            if let Some(range) = self.node_range(&node) {
+                a.add_text_range(a.name_range(range), semantic_kind);
+            }
         }
     }
 }
@@ -506,11 +532,10 @@ impl<'ast> Visitor<'ast> for SemanticUses<'ast> {
         // the outer use-def map is colored: look up each use node's resolved
         // symbol and mark it by kind.
         //
-        // Resolve each use node to a (range, kind). Qualified state uses (`A.B`)
-        // record a use on both the whole qualified-identifier node and its
-        // qualifier, whose ranges nest; the semantic token stream forbids
-        // overlaps, so we keep only the widest range in any overlapping group
-        // (all segments of a state path share the `State` color anyway).
+        // Resolve each use node to a (range, kind). A qualified use (`A.B`)
+        // is a use on the whole name and one on its qualifier: each is
+        // marked at its last name, so `A` has the color of what `A` names
+        // and `B` that of what `A.B` names.
         let mut ranges: Vec<(TextRange, SemanticTokenKind)> = a
             .analysis
             .symbol_map
@@ -522,14 +547,17 @@ impl<'ast> Visitor<'ast> for SemanticUses<'ast> {
                     .use_def_map
                     .iter()
                     .filter_map(|(use_node, sm_symbol)| {
-                        Some((self.node_range(use_node)?, sm_symbol_kind(sm_symbol)))
+                        Some((
+                            a.name_range(self.node_range(use_node)?),
+                            sm_symbol_kind(sm_symbol),
+                        ))
                     })
                     .collect()
             })
             .unwrap_or_default();
 
-        // Sort by start, then widest first, and drop any range that overlaps
-        // one already kept.
+        // Sort by start and drop any range that overlaps one already kept
+        // (the map of a state machine has no order).
         ranges.sort_by(|(a, _), (b, _)| a.start().cmp(&b.start()).then(b.end().cmp(&a.end())));
         let mut last_end = TextRange::default().end();
         for (range, kind) in ranges {
@@ -580,11 +608,21 @@ pub(crate) fn compute(
             .parent_file(source_file)
             .and_then(|parent| global_state.cache.get(&parent))
     {
-        let _ = SemanticUses {
+        let uses = SemanticUses {
             source_file: source_file_data,
             context: global_state,
+        };
+        let _ = uses.visit_trans_unit(&mut state, &cache.ast);
+        // The body of a template is analyzed in its expansions only: the
+        // uses there are those of its copies, which have the place in the
+        // text of what they copy. Where the expansions differ in what an
+        // identifier names, the token is that of the first.
+        for expansion in global_state.analysis.template_expansion_map.values() {
+            if uses.node_range(&expansion.def_node.node_id).is_some() {
+                let _ =
+                    uses.super_visit(&mut state, Node::SpecTemplateExpand(&expansion.expansion));
+            }
         }
-        .visit_trans_unit(&mut state, &cache.ast);
     }
 
     state

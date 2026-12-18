@@ -133,11 +133,11 @@ fn mermaid_tags_choice_branches() {
             fpp_diagram::lower_state_machine_to_mermaid(a, "M", TransitionActionMode::Uml).unwrap();
         // The identifier of `S.C` is `S_dC`
         assert!(
-            mermaid.contains("%% fpp-choice-edge S_dC S1 then"),
+            mermaid.contains("%% fpp-choice-edge n_S_dC n_S1 then"),
             "then branch not tagged:\n{mermaid}"
         );
         assert!(
-            mermaid.contains("%% fpp-choice-edge S_dC S2 else"),
+            mermaid.contains("%% fpp-choice-edge n_S_dC n_S2 else"),
             "else branch not tagged:\n{mermaid}"
         );
         // Ordinary transitions must not be tagged.
@@ -178,7 +178,10 @@ state machine M {
         // The Mermaid edge label stacks the actions under the signal via `<br/>`.
         let mermaid =
             fpp_diagram::lower_state_machine_to_mermaid(a, "M", TransitionActionMode::Uml).unwrap();
-        assert!(mermaid.contains("A --> B : s<br/>/ a1 a2"), "\n{mermaid}");
+        assert!(
+            mermaid.contains("n_A --> n_B : s<br/>/ a1 a2"),
+            "\n{mermaid}"
+        );
     });
 }
 
@@ -235,9 +238,12 @@ fn uml_mode_keeps_entry_exit_in_states() {
         let mermaid =
             fpp_diagram::lower_state_machine_to_mermaid(a, "M", TransitionActionMode::Uml)
                 .expect("mermaid");
-        assert!(mermaid.contains("IDLE : entry / resetStore"), "\n{mermaid}");
         assert!(
-            mermaid.contains("READY : exit / onExitReady"),
+            mermaid.contains("n_IDLE : entry / resetStore"),
+            "\n{mermaid}"
+        );
+        assert!(
+            mermaid.contains("n_READY : exit / onExitReady"),
             "\n{mermaid}"
         );
     });
@@ -270,7 +276,7 @@ state machine M {
         // The composite state LOADING carries its entry action in its label,
         // stacked under the name via `<br/>`, so it stays inside the box.
         assert!(
-            mermaid.contains("state \"LOADING<br/>entry / loadStart\" as LOADING"),
+            mermaid.contains("state \"LOADING<br/>entry / loadStart\" as n_LOADING"),
             "\n{mermaid}"
         );
 
@@ -279,7 +285,7 @@ state machine M {
         // node). (Edges like `IDLE --> LOADING : s` are fine — they are not
         // descriptions of the LOADING node.)
         assert!(
-            !mermaid.contains("note right of LOADING"),
+            !mermaid.contains("note right of n_LOADING"),
             "composite state must not use a note:\n{mermaid}"
         );
         assert!(
@@ -332,7 +338,7 @@ fn flattened_mode_shows_full_action_sequence() {
                 .expect("mermaid");
         assert!(!mermaid.contains("entry /"), "\n{mermaid}");
         assert!(
-            mermaid.contains("READY --> IDLE : s<br/>/ onExitReady resetStore"),
+            mermaid.contains("n_READY --> n_IDLE : s<br/>/ onExitReady resetStore"),
             "\n{mermaid}"
         );
     });
@@ -390,9 +396,9 @@ state machine M {
         let mermaid = fpp_diagram::lower_state_machine_to_mermaid(a, "M", flattened)
             .expect("state machine M should lower");
         for line in [
-            "S --> S : s<br/>/ a1 a3",
-            "[*] --> S : / a1 a2 a3",
-            "[*] --> S_dT : / a2 a2",
+            "n_S --> n_S : s<br/>/ a1 a3",
+            "[*] --> n_S : / a1 a2 a3",
+            "[*] --> n_S_dT : / a2 a2",
         ] {
             assert!(mermaid.contains(line), "{line}\n{mermaid}");
         }
@@ -458,11 +464,11 @@ state machine M {
             let mermaid =
                 fpp_diagram::lower_state_machine_to_mermaid(a, "M", mode).expect("mermaid");
             assert!(
-                mermaid.contains("IDLE : s / a1"),
+                mermaid.contains("n_IDLE : s / a1"),
                 "mode {mode:?}:\n{mermaid}"
             );
             assert!(
-                mermaid.contains("IDLE : t [g] / a1 a2"),
+                mermaid.contains("n_IDLE : t [g] / a1 a2"),
                 "mode {mode:?}:\n{mermaid}"
             );
         });
@@ -676,27 +682,27 @@ fn generates_mermaid_state_diagram() {
         assert!(mermaid.contains("\nstateDiagram-v2\n"), "\n{mermaid}");
 
         // The SM-level initial transition into S.
-        assert!(mermaid.contains("[*] --> S"), "\n{mermaid}");
+        assert!(mermaid.contains("[*] --> n_S"), "\n{mermaid}");
 
         // The nested choice C is a labeled node (styled as a decision) inside
         // S's block, so its name is visible (a bare `<<choice>>` diamond has no
         // label).
-        assert!(mermaid.contains("state S {"), "\n{mermaid}");
-        assert!(mermaid.contains("state \"C\" as S_dC"), "\n{mermaid}");
-        assert!(mermaid.contains("class S_dC choice"), "\n{mermaid}");
+        assert!(mermaid.contains("state n_S {"), "\n{mermaid}");
+        assert!(mermaid.contains("state \"C\" as n_S_dC"), "\n{mermaid}");
+        assert!(mermaid.contains("class n_S_dC choice"), "\n{mermaid}");
 
         // A signal transition from S to the choice, labelled with the signal.
-        assert!(mermaid.contains("S --> S_dC : s"), "\n{mermaid}");
+        assert!(mermaid.contains("n_S --> n_S_dC : s"), "\n{mermaid}");
 
         // The choice's two guarded branches.
-        assert!(mermaid.contains("S_dC --> S1 : [g]"), "\n{mermaid}");
-        assert!(mermaid.contains("S_dC --> S2 : [!g]"), "\n{mermaid}");
+        assert!(mermaid.contains("n_S_dC --> n_S1 : [g]"), "\n{mermaid}");
+        assert!(mermaid.contains("n_S_dC --> n_S2 : [!g]"), "\n{mermaid}");
 
         // Display label for a state preserves its unqualified name. S is a
         // composite state with an entry action, so its actions are folded into
         // the label (stacked under the name via `<br/>`).
         assert!(
-            mermaid.contains("state \"S<br/>entry / onEnterS\" as S"),
+            mermaid.contains("state \"S<br/>entry / onEnterS\" as n_S"),
             "\n{mermaid}"
         );
     });
@@ -752,8 +758,8 @@ state machine M {
         with_analysis(src, |a| {
             let m = fpp_diagram::lower_state_machine_to_mermaid(a, "M", TransitionActionMode::Uml)
                 .unwrap();
-            let a_pos = m.find("state \"A\" as A").expect("A declared");
-            let b_pos = m.find("state \"B\" as B").expect("B declared");
+            let a_pos = m.find("state \"A\" as n_A").expect("A declared");
+            let b_pos = m.find("state \"B\" as n_B").expect("B declared");
             (a_pos, b_pos)
         })
     };
@@ -789,11 +795,11 @@ fn initial_transition_shows_its_actions() {
         };
         assert_eq!(
             lines(TransitionActionMode::Uml),
-            ["[*] --> S_dT : / initAct", "[*] --> S : / initAct"]
+            ["[*] --> n_S_dT : / initAct", "[*] --> n_S : / initAct"]
         );
         assert_eq!(
             lines(TransitionActionMode::Flattened)[1],
-            "[*] --> S : / initAct enterS"
+            "[*] --> n_S : / initAct enterS"
         );
 
         let diagram = fpp_diagram::lower_state_machine(a, "I", TransitionActionMode::Uml).unwrap();
@@ -928,15 +934,15 @@ state machine M {
             .collect();
         assert_eq!(
             identifiers,
-            ["RUNNING", "RUNNING_dIDLE", "RUNNING__IDLE"],
+            ["n_RUNNING", "n_RUNNING_dIDLE", "n_RUNNING__IDLE"],
             "{mermaid}"
         );
         assert!(
-            mermaid.contains("    RUNNING_dIDLE --> RUNNING__IDLE : go\n"),
+            mermaid.contains("    n_RUNNING_dIDLE --> n_RUNNING__IDLE : go\n"),
             "{mermaid}"
         );
         assert!(
-            mermaid.contains("    RUNNING__IDLE --> RUNNING : back\n"),
+            mermaid.contains("    n_RUNNING__IDLE --> n_RUNNING : back\n"),
             "{mermaid}"
         );
     });

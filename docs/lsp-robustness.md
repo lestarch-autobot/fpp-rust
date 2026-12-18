@@ -312,6 +312,17 @@ bindings set neither bound (`docs/MODEL-SIZES.md`).
 | SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`); if it was started to ignore the signal (`nohup`) it ends all the same on Linux, with the status 128 plus the signal (the kernel keeps the signal for the thread that waits for it); macOS drops an ignored signal, so there the supervisor and its worker go on, as `nohup` asks (both measured in CI: `scripts/lsp-restart.py` prints which). Tested with SIGHUP and with SIGINT ignored (`no_worker_outlives_a_supervisor_that_ignores_the_signal`), and the tests pass under `nohup` and as a background job of a shell without job control (SIGINT ignored) |
 | SIGKILL, a crash | Linux: the kernel sends the worker SIGKILL (`PR_SET_PDEATHSIG`). Every platform: a thread of the worker looks every 200 ms whether its parent is still the supervisor and ends the process if not |
 
+A worker in which the program does not run yet is a case of its own on
+Linux: the system makes the process first, and the thread that starts it
+waits until the program runs. Stopped just then (`SIGSTOP`), the process
+is not yet the supervisor's worker and has not yet asked to end with its
+parent. A supervisor that gives such a worker up, or ends by its input or
+by a signal it catches, ends the children of that thread
+(`/proc/self/task/<thread>/children`, `supervisor/worker.rs`
+`end_starting`; `tests/worker_start.rs`). Not covered: SIGKILL of the
+supervisor at that moment. The process stays, stopped, until it is
+continued; it then finds its parent gone and ends.
+
 `Drop` of the worker handle covers none of these: it runs only when the
 supervisor unwinds.
 
@@ -479,6 +490,7 @@ tests each row against the capabilities of `initialize` and against the answer.
 | `textDocument/codeLens`, `codeLens/resolve` | `codeLensProvider` |
 | `codeAction/resolve`, `completionItem/resolve` | `resolveProvider` of each |
 | `textDocument/documentColor`, `colorPresentation` | `colorProvider` |
+| `textDocument/rangeFormatting`: the formatter lays out a whole document, and an edit of a range may not change text outside it (eleventh review, finding 9; before, the answer replaced the whole document). Format the document instead. | `documentRangeFormattingProvider` |
 | `textDocument/onTypeFormatting` | `documentOnTypeFormattingProvider` |
 | `textDocument/prepareCallHierarchy`, `prepareTypeHierarchy` | `callHierarchyProvider`, `typeHierarchyProvider` |
 | `textDocument/linkedEditingRange`, `moniker`, `inlayHint`, `inlineValue` | the provider of each |

@@ -2353,6 +2353,47 @@ Open:
   (`test_every_method_of_every_class_on_a_deep_model[every-kind-*]`,
   `Pytest (Python 3.14)`; reproduced in the `python:3.14.11-slim`
   image). The module now asks once in its initialization.
+- **Eleventh review: what a user sees differently.**
+  - Navigation inside a module-template body: an identifier there resolves
+    through the expansions of the template, a template parameter to its
+    definition, and the references of a definition written in a body list
+    the uses in the body (`docs/lsp-navigation.md`). A template that is
+    expanded nowhere has no resolved uses.
+  - The range of every hover is the identifier under the cursor (before,
+    the whole telemetry packet member in 192 places of F Prime).
+  - Mermaid identifiers start with `n_` (`n_S_dT`, before `S_dT`), so none
+    is a word of the Mermaid state grammar; the made ids of the Sprotty
+    model (ports, labels, the root graph, initial transitions) have `#`,
+    which no FPP name has. Labels are unchanged.
+  - Completion takes its context from the token before the cursor, a
+    partly typed identifier included, and lists every candidate of that
+    context; the client filters.
+  - `textDocument/rangeFormatting` is no longer announced nor answered
+    (`-32601`): the formatter lays out a whole document.
+  - `fpp/diagram` lists the connections as `fpp-diagram` does: the graphs
+    by name, those of a graph by where they are written.
+- **A worker stopped before its program ran outlived the supervisor
+  (Linux).** Found by one failure of `supervisor_states` under load
+  (`workers outlive the server`), then reproduced in 119 of 200 runs by
+  stopping the child as soon as it is there. The process was not yet the
+  supervisor's worker, so nothing ended it. Fixed: the supervisor ends the
+  children of the thread that starts the worker when it gives the worker
+  up, ends by its input or by a signal it catches
+  (`fpp_lsp_server/tests/worker_start.rs`, which fails without the fix).
+  Not covered: SIGKILL of the supervisor at that moment
+  (`docs/lsp-robustness.md`, rule 11). The state test is unchanged.
+- **Low memory test, not as the eleventh review asked.** The review asked
+  that no end by a signal be accepted but that of the loader.
+  `fpp_lsp_server/tests/out_of_memory.rs` accepts the loader only below
+  the first limit at which the program ran, and after it one more end by
+  a signal: SIGABRT with the message of the Rust runtime or of the C
+  library named above (both seen on a runner). SIGSEGV, SIGABRT without
+  that message, and any panic of the server fail.
+- **Every request the server announces has a test on every model against
+  the reference** (`docs/lsp-oracles.md`,
+  `scripts/lsp-requests-vs-scala.py`). The formatted copies of four deeply
+  nested supplemental models are not compared, because the reference
+  ends on them; another model on which it ends fails the run.
 - **The memory of the supervisor has a cap, not the hold, as its bound.**
   At 768 MiB counted the flow is held, and the client is still read: 1.56
   million unread requests end the session with 836 MiB counted and 783 MiB

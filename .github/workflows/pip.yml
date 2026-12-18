@@ -40,7 +40,9 @@ concurrency:
 
 jobs:
   wheels:
-    name: Wheel ${{ matrix.package.name }} (${{ matrix.platform.target }})
+    # The runner is in the name: two platforms build each target, and a
+    # job of one that did not run may not look like the job of the other
+    name: Wheel ${{ matrix.package.name }} (${{ matrix.platform.runner }}, ${{ matrix.platform.target }})
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 15
     strategy:

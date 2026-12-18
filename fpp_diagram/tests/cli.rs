@@ -201,7 +201,7 @@ fn a_model_with_an_error_has_no_diagram() {
         "state machine Good { initial enter S\n state S }\n",
     );
     assert_eq!(out.status.code(), Some(0), "{}", output_text(&out));
-    assert!(String::from_utf8_lossy(&out.stdout).contains("[*] --> S"));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("[*] --> n_S"));
 }
 
 /// Mermaid is the default for a state machine only, and is refused for the
@@ -246,7 +246,7 @@ fn the_annotations_of_connections_are_not_in_the_diagram() {
         };
         let diagram_with = diagram(with);
         assert_eq!(diagram_with, diagram(without), "{kind}");
-        assert!(diagram_with.contains("C.connection.4"), "{kind}");
+        assert!(diagram_with.contains("C#connection#4"), "{kind}");
         assert!(!diagram_with.contains("Pre") && !diagram_with.contains("Post"));
     }
 }

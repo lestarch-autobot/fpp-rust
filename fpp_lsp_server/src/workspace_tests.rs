@@ -1029,3 +1029,403 @@ deployment topology T {
         "a packet set that covers its dictionary should offer no fix, got {actions:?}"
     );
 }
+
+/// The model of the completion positions: every `|` line of
+/// [`COMPLETION_PLACES`] replaces the line of this model that it names
+const COMPLETION_MODEL: &str = r#"module Fw {
+  port Sched(a: U32)
+  type Buffer
+  port Time
+  port Tlm
+  enum Status { OK, FAIL }
+  constant Limit = 2
+  module Deep { constant Lowest = 1 }
+}
+constant NumPorts = 3
+state machine M {
+  signal go
+  guard ready
+  action blink
+  initial enter IDLE
+  state IDLE { on go if ready do { blink } enter RUNNING }
+  state RUNNING {
+    initial enter INNER
+    state INNER
+  }
+}
+passive component C {
+  sync input port schedIn: Fw.Sched
+  output port schedOut: Fw.Sched
+  match schedOut with schedIn
+  time get port timeGetOut
+  telemetry port tlmOut
+  telemetry rate: U32
+}
+instance first: C base id 0x100
+instance second: C base id 0x200
+topology T {
+  instance first
+  instance second
+  connections X {
+    first.schedOut -> second.schedIn
+  }
+  telemetry packets Packets {
+    packet One id 0 group 0 {
+      first.rate
+    }
+  }
+}
+"#;
+
+/// The line of [`COMPLETION_MODEL`] to replace, the line with `|` where
+/// the name is written, and the name that is a candidate there. One row or
+/// more for each context of completion.
+const COMPLETION_PLACES: &[(&str, &str, &str)] = &[
+    // Type names: a port parameter, an array, a structure, an alias, a
+    // port of a component, each part of a qualified name
+    ("  port Sched(a: U32)", "  port Sched(a: |)", "Fw"),
+    ("  port Sched(a: U32)", "  port Sched(a: Fw.|)", "Buffer"),
+    (
+        "  port Sched(a: U32)",
+        "  port Sched(a: U32, b: Fw.|)",
+        "Status",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\narray A = [3] |",
+        "Fw",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\narray A = [3] Fw.|",
+        "Buffer",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nstruct S { x: | }",
+        "Fw",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nstruct S { x: Fw.| }",
+        "Status",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\ntype A = |",
+        "Fw",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\ntype A = Fw.|",
+        "Buffer",
+    ),
+    (
+        "  sync input port schedIn: Fw.Sched",
+        "  sync input port schedIn: |",
+        "Fw",
+    ),
+    (
+        "  sync input port schedIn: Fw.Sched",
+        "  sync input port schedIn: Fw.|",
+        "Sched",
+    ),
+    // Constant expressions and each part of a qualified constant
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = |",
+        "NumPorts",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = |",
+        "Fw",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = Fw.|",
+        "Limit",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = Fw.|",
+        "Status",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = Fw.Status.|",
+        "FAIL",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = Fw.Deep.|",
+        "Lowest",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\narray A = [|] U32",
+        "NumPorts",
+    ),
+    // The component of an instance, the instance of a topology
+    ("instance first: C base id 0x100", "instance first: |", "C"),
+    ("  instance first", "  instance |", "second"),
+    // Both sides of a connection: the instance and its port. The source
+    // is an output port and the target an input port.
+    (
+        "    first.schedOut -> second.schedIn",
+        "    | -> second.schedIn",
+        "first",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    first.| -> second.schedIn",
+        "schedOut",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    first.|",
+        "schedOut",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    first.schedOut -> |",
+        "second",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    first.schedOut -> second.|",
+        "schedIn",
+    ),
+    // State machines: signal, guard, action, state, state in a state
+    (
+        "  state IDLE { on go if ready do { blink } enter RUNNING }",
+        "  state IDLE { on | if ready do { blink } enter RUNNING }",
+        "go",
+    ),
+    (
+        "  state IDLE { on go if ready do { blink } enter RUNNING }",
+        "  state IDLE { on go if | do { blink } enter RUNNING }",
+        "ready",
+    ),
+    (
+        "  state IDLE { on go if ready do { blink } enter RUNNING }",
+        "  state IDLE { on go if ready do { | } enter RUNNING }",
+        "blink",
+    ),
+    (
+        "  state IDLE { on go if ready do { blink } enter RUNNING }",
+        "  state IDLE { on go if ready do { blink } enter | }",
+        "RUNNING",
+    ),
+    (
+        "  state IDLE { on go if ready do { blink } enter RUNNING }",
+        "  state IDLE { on go if ready do { blink } enter RUNNING.| }",
+        "INNER",
+    ),
+    // More places of each kind: members of a structure and of an array,
+    // a name of the global scope, an operand, a base identifier, a port
+    // number, an unmatched connection, a connection after another, a port
+    // of a topology, a pattern, matched ports
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = { x = 1, y = | }",
+        "NumPorts",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = [ 1, Fw.| ]",
+        "Limit",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = .|",
+        "NumPorts",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\narray A = [3] .|",
+        "Fw",
+    ),
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\nconstant d = 1 + |",
+        "NumPorts",
+    ),
+    (
+        "instance first: C base id 0x100",
+        "instance first: C base id |",
+        "NumPorts",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    first.schedOut[|] -> second.schedIn",
+        "NumPorts",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    first.schedOut -> second.schedIn[|]",
+        "NumPorts",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    unmatched | -> second.schedIn",
+        "first",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    unmatched first.| -> second.schedIn",
+        "schedOut",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    first.schedOut -> second.schedIn\n    |",
+        "first",
+    ),
+    (
+        "    first.schedOut -> second.schedIn",
+        "    first.schedOut -> second.schedIn\n    first.|",
+        "schedOut",
+    ),
+    (
+        "  instance second",
+        "  instance second\n  port p = |",
+        "first",
+    ),
+    (
+        "  instance second",
+        "  instance second\n  port p = first.|",
+        "schedIn",
+    ),
+    (
+        "  instance second",
+        "  instance second\n  command connections instance |",
+        "first",
+    ),
+    (
+        "  match schedOut with schedIn",
+        "  match | with schedIn",
+        "schedOut",
+    ),
+    (
+        "  match schedOut with schedIn",
+        "  match schedOut with |",
+        "schedIn",
+    ),
+    // The channels of a packet
+    ("      first.rate", "      |", "second"),
+    ("      first.rate", "      first.|", "rate"),
+    ("      first.rate", "      first.rate\n      |", "first"),
+    // A keyword
+    (
+        "constant NumPorts = 3",
+        "constant NumPorts = 3\npassive |",
+        "component",
+    ),
+];
+
+/// Eleventh review, finding 5: the candidates at a place do not depend on
+/// how much of a name is written there. For every place and every length
+/// of the written part of the name, from none to all of it, the candidates
+/// are those of the place with nothing written, and the name is one of
+/// them. (With one letter written, a type, a constant, a part of a
+/// qualified name and the component of an instance had no candidates.)
+#[test]
+fn completion_at_a_prefix_is_completion_at_its_start() {
+    // The analysis is that of the model before the edit, as it is while a
+    // name is being written: only the text of the document changes
+    let dir = fixture_dir("ws_completion_prefix");
+    let (mut state, uri) = state_with_open_document(&dir, COMPLETION_MODEL);
+    let mut labels = |text: &str, offset: usize| -> Vec<String> {
+        state.vfs.did_open(lsp_types::DidOpenTextDocumentParams {
+            text_document: lsp_types::TextDocumentItem {
+                uri: Uri::from_str(&uri).unwrap(),
+                language_id: "fpp".into(),
+                version: 2,
+                text: text.to_string(),
+            },
+        });
+        let before = &text[..offset];
+        let line = before.matches('\n').count() as u32;
+        let character = (offset - before.rfind('\n').map_or(0, |at| at + 1)) as u32;
+        let params = completion_params_at(&uri, line, character);
+        let mut labels: Vec<String> =
+            completion_items(crate::handlers::handle_completion(&state, params).unwrap())
+                .into_iter()
+                .map(|item| item.label)
+                .collect();
+        labels.sort();
+        labels
+    };
+    let mut positions = 0;
+    for (line, with_cursor, name) in COMPLETION_PLACES {
+        assert!(COMPLETION_MODEL.contains(line), "{line}");
+        let model = COMPLETION_MODEL.replacen(line, with_cursor, 1);
+        let offset = model.find('|').unwrap();
+        let text = |written: &str| model.replacen('|', written, 1);
+        let empty = labels(&text(""), offset);
+        assert!(
+            empty.iter().any(|label| label == name),
+            "{with_cursor:?}: {name} is no candidate: {empty:?}"
+        );
+        for length in 1..=name.len() {
+            let written = &name[..length];
+            let found = labels(&text(written), offset + length);
+            assert_eq!(
+                found, empty,
+                "{with_cursor:?} with {written:?} written, against nothing written"
+            );
+            positions += 1;
+        }
+    }
+    assert!(positions > 150, "{positions} positions");
+}
+
+/// Eleventh review, finding 6: counted work for the unit of a document
+/// that the project does not name. A document that is opened and then
+/// changed reads the URIs of the files of the analysis a number of times
+/// that does not grow with the open documents (the look at every unit
+/// that this replaced read one URI for each of them: 2,000 for the last
+/// of 2,000 documents, and this test fails with it).
+#[test]
+fn the_unit_of_a_document_is_found_without_reading_the_uri_of_every_unit() {
+    /// The URIs read for one change of a document, at most
+    const READS_FOR_ONE: u64 = 4;
+    let dir = fixture_dir("ws_uri_reads");
+    let (mut state, _) = state_with_open_document(&dir, "constant a = 1\n");
+    let update = |state: &mut GlobalState, k: usize, version: i32| {
+        let uri = crate::uri::from_file_path(dir.join(format!("outside/{k}.fpp"))).unwrap();
+        let uri = Uri::from_str(&uri).unwrap();
+        state.vfs.did_open(lsp_types::DidOpenTextDocumentParams {
+            text_document: lsp_types::TextDocumentItem {
+                uri: uri.clone(),
+                language_id: "fpp".into(),
+                version,
+                text: format!("constant c{k} = {version}\n"),
+            },
+        });
+        let before = state.context.uri_reads();
+        state.on_task(Task::Update(uri));
+        state.context.uri_reads() - before
+    };
+    let mut most = 0;
+    for k in 0..2_000 {
+        // Opened, then changed before the analysis ran
+        let opened = update(&mut state, k, 1);
+        let changed = update(&mut state, k, 2);
+        most = most.max(opened).max(changed);
+        assert!(
+            opened <= READS_FOR_ONE && changed <= READS_FOR_ONE,
+            "document {k}: {opened} URIs read when opened, {changed} when changed"
+        );
+    }
+    println!("at most {most} URIs read for one change");
+    assert_eq!(state.cache.len(), 2_001, "the documents are units");
+    // The counter counts: one read of each unit is one count each
+    let before = state.context.uri_reads();
+    let units: Vec<fpp_core::SourceFile> = state.cache.keys().copied().collect();
+    let read = fpp_core::run(&mut state.context, || {
+        units.iter().filter(|file| !file.uri().is_empty()).count()
+    });
+    assert_eq!(read, 2_001);
+    assert_eq!(state.context.uri_reads() - before, 2_001);
+}

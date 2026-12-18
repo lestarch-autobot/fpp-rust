@@ -11,7 +11,7 @@ use fpp_core::LineIndex;
 use fpp_lsp_parser::{SyntaxKind, SyntaxNode, TextRange, TextSize};
 use lsp_types::{
     CodeAction, CodeActionKind, CodeActionOrCommand, CodeActionParams, CodeActionResponse,
-    DocumentFormattingParams, DocumentRangeFormattingParams, TextEdit, WorkspaceEdit,
+    DocumentFormattingParams, TextEdit, WorkspaceEdit,
 };
 
 /// Resolve the [`fpp_format::FormatOptions`] for a document by discovering the
@@ -252,40 +252,6 @@ pub fn handle_formatting(
     request: DocumentFormattingParams,
 ) -> Result<Option<Vec<TextEdit>>> {
     let lines = state.vfs.get_lines(request.text_document.uri.as_str())?;
-    let (original, _, parse) = parse_text_document(state, &request.text_document.uri)?;
-
-    if !parse.errors().is_empty() {
-        tracing::warn!("Cannot format with parse errors: {:?}", parse.errors());
-        return Ok(None);
-    }
-
-    // Format the entire document
-    let syntax = parse.syntax_node();
-    let options = resolve_format_options(&request.text_document.uri);
-    let text = fpp_format::Formatter::new(options).format(&syntax);
-
-    // Replace the range spanning the entire *original* document. The range must
-    // be derived from the original length, not the formatted length, otherwise
-    // a shorter result leaves trailing original bytes (e.g. a stray `}`) behind.
-    let orig_len = fpp_lsp_parser::TextSize::from(original.len() as u32);
-    let text_range = fpp_lsp_parser::TextRange::new(0.into(), orig_len);
-    let range = text_range_to_range(&lines, state.capabilities.negotiated_encoding(), text_range);
-
-    Ok(Some(vec![TextEdit {
-        range,
-        new_text: text,
-    }]))
-}
-
-pub fn handle_range_formatting(
-    state: &GlobalState,
-    request: DocumentRangeFormattingParams,
-) -> Result<Option<Vec<TextEdit>>> {
-    // For initial implementation, format the entire document
-    // Future optimization: extract and format only the specified range
-    let lines = state.vfs.get_lines(request.text_document.uri.as_str())?;
-    let encoding = state.capabilities.negotiated_encoding();
-    crate::lsp::utils::text_range(&lines, encoding, request.range)?;
     let (original, _, parse) = parse_text_document(state, &request.text_document.uri)?;
 
     if !parse.errors().is_empty() {

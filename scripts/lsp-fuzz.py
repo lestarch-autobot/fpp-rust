@@ -93,7 +93,6 @@ def ask_providers(client, rng, document, text):
         ("documentLink", uri),
         ("semanticTokens/full", uri),
         ("formatting", {**uri, "options": options}),
-        ("rangeFormatting", {**uri, "range": whole, "options": options}),
     ]:
         client.request("textDocument/" + method, params)
 

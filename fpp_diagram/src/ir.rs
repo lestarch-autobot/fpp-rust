@@ -167,10 +167,29 @@ pub struct Diagram {
     pub edges: Vec<Edge>,
 }
 
+/// The character before each part of an element id that is no name of the
+/// model. No FPP name has it (a name is letters, digits and `_`, a qualified
+/// name joins names with `.`), so no made id is the id of a named element,
+/// and two made ids differ when their elements or their parts do.
+pub const SYNTHETIC: char = '#';
+
+/// The id of the part `part` of the element `of`: `A.B#label`
+pub fn synthetic(of: &str, part: &str) -> String {
+    format!("{of}{SYNTHETIC}{part}")
+}
+
+/// The id of the graph that holds every element of a diagram
+pub const ROOT_ID: &str = "#root";
+
 impl Port {
     /// Build the stable id for a port element under a node.
     pub fn make_id(node_id: &str, port_name: &str, index: i128) -> String {
-        format!("{node_id}.{port_name}.{index}")
+        synthetic(&synthetic(node_id, port_name), &index.to_string())
+    }
+
+    /// The id of the node of a port id
+    pub fn node_id(port_id: &str) -> &str {
+        port_id.split(SYNTHETIC).next().unwrap_or(port_id)
     }
 }
 
@@ -302,5 +321,8 @@ pub struct StateMachineDiagram {
 
 impl SmNode {
     /// The fixed id of the synthetic initial pseudo-state.
-    pub const INITIAL_ID: &'static str = "__initial__";
+    pub const INITIAL_ID: &'static str = "#initial";
+
+    /// The id of the transition that leaves the initial pseudo-state
+    pub const INITIAL_TRANSITION_ID: &'static str = "#initial#transition";
 }

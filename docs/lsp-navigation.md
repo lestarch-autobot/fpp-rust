@@ -40,6 +40,34 @@ from the order in which lookups are tried.
 - A use that is not written is not a reference: there is no identifier to
   show.
 
+## The body of a module template
+
+The analysis resolves the body of a `module template` only in its
+expansions (`expand T(...)`): each expansion is a copy of the body, with its
+own definitions and its own uses. An identifier in the body as written is
+answered from its copies:
+
+- the name of a definition in the body is one definition in each expansion,
+  all written at that one name: go to definition answers the name, and the
+  references are the uses of every copy;
+- a use in the body names what its copy names in each expansion. That is
+  one place when every expansion agrees (the usual case); when the
+  expansions resolve it to definitions at different places, go to
+  definition answers each place and the hover shows the first;
+- a use of a template parameter names the parameter in the parameter list
+  of the template (the analysis binds it to the argument of each
+  expansion); the references of the parameter are its uses in the body;
+- hover shows a value where the first expansion gives one (`Size = 3`).
+
+Uses that exist only in an expansion: a definition of the body is used
+from outside the template through the expansion (`M.Arr` after
+`expand Tmpl(...)` in `M`). Such a use is a reference of the name written
+in the body, and go to definition on it lands on that name.
+
+A template that is expanded nowhere is not analyzed: the names of its
+definitions and parameters are answered as names (definition and hover),
+and the uses in its body name nothing, like in a model that is wrong.
+
 ## The name of a special port instance
 
 `event port Log` defines the port instance `Log` of the component and implies
@@ -65,3 +93,11 @@ and the last character of every identifier token, and at every other token,
 of the models of the reference and of the F Prime models that CI checks out
 (`FPP_NAVIGATION_FPRIME`), and compares the answers with what the maps of the
 analysis hold. It fails when an identifier of a valid model names nothing.
+
+That test trusts the analysis of the server. `scripts/lsp-requests-vs-scala.py`
+does not: it asks the same requests of every reference and supplemental
+model (with the files they include and the bodies of their templates) and
+of F Prime, and compares with what the Scala reference resolves
+(`docs/lsp-oracles.md`). It requires a count above zero for each kind of
+symbol and each construct, and asks every listed reference back for its
+definition.

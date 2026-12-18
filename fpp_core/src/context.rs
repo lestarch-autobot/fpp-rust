@@ -413,16 +413,31 @@ pub struct CompilerContext<E: DiagnosticEmitter> {
     /// stale.
     reference_holders: std::collections::BTreeMap<usize, usize>,
     emitter: E,
+    /// How many times the URI of a file was read (and so copied). Counted
+    /// work for the tests of the language server: finding the unit of a
+    /// document reads no more of them as more documents are open.
+    uri_reads: std::sync::atomic::AtomicU64,
 
     gc: Option<GarbageCollectionSet>,
 }
 
 impl<E: DiagnosticEmitter> CompilerContext<E> {
+    /// See the field `uri_reads`
+    pub fn uri_reads(&self) -> u64 {
+        self.uri_reads.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn count_uri_read(&self) {
+        self.uri_reads
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
     pub fn new(emitter: E) -> CompilerContext<E> {
         CompilerContext {
             spans: Default::default(),
             files: Default::default(),
             nodes: Default::default(),
+            uri_reads: Default::default(),
             reference_id_count: 0,
             reference_holders: Default::default(),
             emitter,

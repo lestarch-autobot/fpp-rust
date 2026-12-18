@@ -123,6 +123,11 @@ jobs:
           yarn install --frozen-lockfile
           yarn test
 
+      # Mermaid itself, at the version that the state-machine view renders
+      # with, parses every state-machine diagram and every word of its grammar
+      - name: The Mermaid diagrams, parsed by Mermaid
+        run: scripts/mermaid-parse.sh --fprime fprime-model
+
       - name: VS Code extension against the language server
         working-directory: editors/code
         run: |
@@ -190,6 +195,44 @@ jobs:
         run: cargo build --release -p fpp -p fpp_lsp_server
       - name: Every model of tests/supplemental/fpp-check and of the fpp-check tests of the reference
         run: python3 scripts/lsp-diagnostics-vs-check.py --known conformance/lsp-diagnostics-known.txt
+
+  # Every request that the server advertises, on every model, against what
+  # the reference resolves (docs/lsp-oracles.md)
+  requests:
+    name: Editor requests against the reference (linux-x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # The pinned release of the JDK (FPP_REFERENCE_JDK of
+          # scripts/reference.sh), as in ci.yml
+          java-version: '25.0.5+100000002.0.LTS'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: devtools-linux-x86_64
+          save-if: false
+          cache-bin: false
+      - name: Check out F Prime
+        uses: actions/checkout@v4
+        with:
+          repository: nasa/fprime
+          ref: ${{ env.FPRIME_COMMIT }}
+          path: fprime-model
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the tools
+        run: cargo build --release -p fpp -p fpp_lsp_server -p fpp_format
+      - name: Fetch the reference tools
+        run: scripts/fetch-reference.sh
+      - name: Definition, references, hover, tokens, completion, links, formatting and actions
+        run: python3 scripts/lsp-requests-vs-scala.py --fprime fprime-model
 
   depth:
     name: Depth bound of the developer tools (${{ matrix.name }})
