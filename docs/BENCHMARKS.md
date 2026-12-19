@@ -218,7 +218,9 @@ much per run.
 - One machine, one platform: macOS and aarch64 Linux have not been measured.
   The ratio depends on the machine. The fourth external review of this unit
   measured the first table on another machine with this script (20 warm
-  runs, medians in ms):
+  runs, medians in ms). **Old-pin numbers:** this table is of the pin
+  `55fe3cc` and of the reviewer's machine; it cannot be measured again
+  here and is kept for the ratio between two machines only:
 
   | Tool | fpp-rust | native image of `55fe3cc` | upstream 4.0.0a2 native | vs `55fe3cc` | vs upstream |
   | --- | ---: | ---: | ---: | ---: | ---: |
