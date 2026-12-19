@@ -139,6 +139,10 @@ def limit_address_space():
         resource.setrlimit(resource.RLIMIT_AS, (ADDRESS_SPACE, ADDRESS_SPACE))
     except (ValueError, OSError):
         pass
+    # The server is not started to ignore a signal, though the soak may be
+    # (`nohup`, a job in the background): macOS drops an ignored signal
+    for inherited in (signal.SIGHUP, signal.SIGINT):
+        signal.signal(inherited, signal.SIG_DFL)
 
 
 def processes():

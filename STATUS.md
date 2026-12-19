@@ -2888,6 +2888,22 @@ namespace, with the system calls traced. Since then
   Python, so they ran nowhere. `test_robustness.py` has the same two
   checks through the package, to the byte.
 
+### Two additions after the macOS run on 5ad20ae1 (not pushed)
+
+- `scripts/lsp-restart.py` no longer depends on a `MallocLargeCache` that
+  its caller exports: every process it starts gets the caller's environment
+  without the variable, and each case sets its own value. With the variable
+  exported as 1 the script failed 12 cases before; it passes with 0 and 1.
+- An inherited ignored SIGHUP is a matter of the test, not of the product.
+  The documented contract is that a server started to ignore a signal ends
+  on Linux and goes on with its worker on macOS, as `nohup` asks; ending
+  there would need a second mechanism against the caller's wish.
+  `no_worker_outlives_the_supervisor` waited without a bound when the tests
+  themselves ignored the signal; it now holds such a server to the rule of
+  `no_worker_outlives_a_supervisor_that_ignores_the_signal` (3 s, then
+  SIGTERM on macOS). A Rust test cannot reset the disposition without
+  `unsafe`; the two scripts do, before the server starts.
+
 ## Cost report asked by the ninth review (nothing started)
 
 Counts on this tree, with the rule used; the reviewer's rule was not found,
