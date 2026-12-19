@@ -79,7 +79,8 @@ MADE = [("en_US.ISO-8859-1", "ISO-8859-1", "en_US"), ("en_US.eucJP", "EUC-JP", "
         # (of English: the runtime has the messages of its XML parser in
         # Chinese and Japanese, the declared deviation)
         ("en_US.GB2312", "GB2312", "en_US"), ("en_US.GBK", "GBK", "en_US"),
-        ("en_US.SJIS", "SHIFT_JIS", "en_US"), ("en_US.Big5", "BIG5", "en_US")]
+        ("en_US.SJIS", "SHIFT_JIS", "en_US"), ("en_US.Big5", "BIG5", "en_US"),
+        ("en_US.GB18030", "GB18030", "en_US")]
 
 # a directory to put first on PATH, with a program `locale` that is not the
 # one of the C library: the tools must not ask it
@@ -107,6 +108,7 @@ ENVIRONMENTS = [
     ("en_US.GBK", {"LC_ALL": "en_US.GBK"}),
     ("en_US.SJIS", {"LC_ALL": "en_US.SJIS"}),
     ("en_US.Big5", {"LC_ALL": "en_US.Big5"}),
+    ("en_US.GB18030", {"LC_ALL": "en_US.GB18030"}),
 ]
 
 # How the Java runtime finds the language of its default locale: the
@@ -175,6 +177,10 @@ SYSTEM = [
     ("zh_CN.GBK", {"LC_ALL": "zh_CN.GBK"}),
     ("ja_JP.SJIS", {"LC_ALL": "ja_JP.SJIS"}),
     ("ru_RU.KOI8-R", {"LC_ALL": "ru_RU.KOI8-R"}),
+    # character sets that the runtime of macOS does write
+    ("zh_CN.GB18030", {"LC_ALL": "zh_CN.GB18030"}),
+    ("ru_RU.CP866", {"LC_ALL": "ru_RU.CP866"}),
+    ("en_US.ISO8859-15", {"LC_ALL": "en_US.ISO8859-15"}),
 ]
 
 # environment, tool, arguments of the cases of the declared deviation: a

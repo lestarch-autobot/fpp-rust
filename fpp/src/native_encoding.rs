@@ -37,7 +37,8 @@
 //! - which character set that is follows the settings of the user too:
 //!   `Locale::codeset`;
 //! - in a locale of a character set of more than one byte the streams are
-//!   UTF-8 ([`MACOS_MULTIBYTE`]).
+//!   UTF-8, and so in every other that the runtime has no character set
+//!   for: [`MACOS_CODESETS`] has each character set of macOS.
 //!
 //! The C library of macOS writes `ISO8859-N` for `ISO-8859-N`; its other
 //! names that differ from those of the GNU C library are not recorded, and
@@ -103,37 +104,47 @@ fn is_ascii_name(name: &str) -> bool {
     ["ANSI_X3.4-1968", "US-ASCII", "ASCII", "646"].contains(&name)
 }
 
-/// The names that the C library of macOS has for its character sets of
-/// more than one byte. The runtime on macOS writes UTF-8 in a locale of
-/// one of them (measured for `GB2312`, `GBK`, `Big5`, `SJIS` and `eucJP`,
-/// `fpp/tests/macos-streams`; the others are taken to be alike): its
-/// property `stdout.encoding` has the name, and the stream does not.
-const MACOS_MULTIBYTE: [&str; 9] = [
-    "GB2312",
-    "GBK",
-    "Big5",
-    "SJIS",
-    "eucJP",
-    "GB18030",
-    "Big5HKSCS",
-    "eucKR",
-    "CP949",
-];
+/// Every character set of the locales of macOS 26 (`locale -a`), by the
+/// name that its C library has for it (`locale charmap`), and the
+/// character set in which the Java runtime writes the standard streams in
+/// such a locale. Measured, a locale of each
+/// (`fpp/tests/macos-streams`): the runtime has the name of the C library
+/// in its property `stdout.encoding`, and writes UTF-8 where it has no
+/// character set for that name, as for `GBK` and `SJIS`.
+static MACOS_CODESETS: &str = include_str!("macos_codesets.txt");
+
+/// The character set of the streams of the runtime on macOS for the name
+/// `codeset` of the C library, or `None` for a name that is not in
+/// [`MACOS_CODESETS`]: a character set that macOS 26 does not have.
+fn of_macos(codeset: &str) -> Option<Native> {
+    let mut listed = MACOS_CODESETS
+        .lines()
+        .filter_map(|line| line.split_once(' '));
+    let (_, charset) = listed.find(|(name, _)| *name == codeset)?;
+    Some(match charset {
+        "UTF-8" => Native::Utf8,
+        "US-ASCII" => Native::Ascii,
+        charset => Native::Other(Box::new(NativeCharset::of_name(charset)?)),
+    })
+}
+
+/// The character set of the streams for a name of the C library of macOS
+/// that is not listed. Every listed name that the runtime has no character
+/// set for is UTF-8 (13 of 13), so this is too; it is not measured, and
+/// `scripts/macos-streams.sh` fails on a system that has such a name.
+fn of_unlisted_on_macos() -> Native {
+    Native::Utf8
+}
 
 /// The character set that the Java runtime starts with where the C library
 /// names the character set of the locale `codeset`, on macOS or on Linux.
 fn of_codeset(codeset: &str, macos: bool) -> Native {
+    if macos {
+        return of_macos(codeset).unwrap_or_else(of_unlisted_on_macos);
+    }
     if is_ascii_name(codeset) {
         return Native::Ascii;
     }
-    if macos && MACOS_MULTIBYTE.contains(&codeset) {
-        return Native::Utf8;
-    }
-    // the C library of macOS writes ISO8859-1 for ISO-8859-1
-    let codeset = match codeset.strip_prefix("ISO8859-") {
-        Some(part) => format!("ISO-8859-{part}"),
-        None => codeset.to_string(),
-    };
     let mut known = CODESETS.lines().filter_map(|line| line.split_once(' '));
     known
         .find(|(name, _)| *name == codeset)
@@ -336,6 +347,12 @@ mod tests {
         }
     }
 
+    fn names_all() -> impl Iterator<Item = &'static str> {
+        MACOS_CODESETS
+            .lines()
+            .map(|line| line.split_once(' ').unwrap().0)
+    }
+
     /// Every case of the record of the runtime on macOS
     /// (`fpp/tests/macos-streams`): what the tools write in the character
     /// set that the runtime names (`stdout.encoding`) is what the runtime
@@ -363,7 +380,20 @@ mod tests {
             names.insert(name);
             cases += 1;
         }
-        assert!(cases >= 1943 && names.len() >= 11, "{cases} {names:?}");
+        assert!(cases >= 2398 && names.len() >= 29, "{cases} {names:?}");
+        // every character set of the record is listed, and every listed
+        // one is in the record and is one that the tools have
+        let listed = MACOS_CODESETS
+            .lines()
+            .map(|line| line.split_once(' ').unwrap().0);
+        assert_eq!(
+            listed.collect::<Vec<_>>(),
+            names.into_iter().collect::<Vec<_>>()
+        );
+        assert!(names_all().all(|name| of_macos(name).is_some()));
+        // a name that is not listed is a case of its own
+        assert!(of_macos("EBCDIC").is_none() && of_macos("ISO-8859-1").is_none());
+        assert!(matches!(of_codeset("EBCDIC", true), Native::Utf8));
         // on Linux the runtime has these character sets
         assert!(matches!(of_codeset("GBK", false), Native::Other(_)));
     }

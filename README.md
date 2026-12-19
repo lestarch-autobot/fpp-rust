@@ -14,8 +14,17 @@ against that goal, at nasa/fpp `8677d76` (`v4.0.0a3`):
   pass yet; `python3 scripts/conformance.py` prints the current counts.
 - Deliberate differences: where the reference dies with a JVM
   `StackOverflowError` (deep nesting, long expressions) fpp-rust succeeds or
-  reports an error, and JVM stack traces are not reproduced. See
-  [STATUS.md](STATUS.md).
+  reports an error, and JVM stack traces are not reproduced. The messages
+  of the XML parser are English, where the Java runtime has them in the
+  language of its default locale: on Linux in a locale of one of its ten
+  other languages (`LC_ALL=de_DE.UTF-8`); on macOS, measured, not
+  in any locale while the user has no setting `AppleLanguages`, and in
+  such a locale (`LANG=de_DE`) where that setting is an empty list (a
+  state that only the test scripts of this repository were seen to
+  make); where the setting names such a language the default locale has
+  it, and the messages are not measured. In that empty-list
+  state the character set of the standard streams may also differ where
+  `LANG` has an `@`. See [STATUS.md](STATUS.md).
 
 The repository contains one implementation of the FPP front end (lexer, parser,
 AST, semantic analysis) that serves both

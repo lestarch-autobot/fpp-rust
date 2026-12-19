@@ -44,12 +44,15 @@ finish() {
 }
 trap finish EXIT
 
-# names of files that do not exist: U+00E9 in UTF-8, and the byte E9 alone
+# names of files that do not exist: U+00E9 in UTF-8, the byte E9 alone,
+# and the euro sign (which tells ISO-8859-15 from ISO-8859-1)
 utf8=$(printf 'none\303\251.fpp')
 latin1=$(printf 'caf\351.fpp')
+euro=$(printf 'eur\342\202\254.fpp')
 unset_locale="env -u LANG -u LC_ALL -u LC_CTYPE -u LC_MESSAGES -u LC_COLLATE -u LC_TIME -u LC_NUMERIC -u LC_MONETARY -u JDK_JAVA_OPTIONS"
 
 differences=0
+unlisted=0
 cases=0
 # measure STATE: in the settings of now, in each environment
 measure() {
@@ -62,7 +65,7 @@ measure() {
         if ! $record_only; then
             verdict=same
             for tool in fpp-check fpp-from-xml; do
-                for name in "$utf8" "$latin1"; do
+                for name in "$utf8" "$latin1" "$euro"; do
                     # shellcheck disable=SC2086
                     (cd "$out/run" && $unset_locale $environment ../../../target/reference/bin/$tool "$name" > ../scala.txt 2>&1; echo "status $?" >> ../scala.txt)
                     # shellcheck disable=SC2086
@@ -71,7 +74,15 @@ measure() {
                     verdict="DIFFERENT ($tool: reference $(xxd -p "$out/scala.txt" | tr -d '\n'), ours $(xxd -p "$out/rust.txt" | tr -d '\n'))"
                 done
             done
-            test "$verdict" = same || differences=$((differences + 1))
+            # declared (STATUS.md, fpp/tests/macos-streams): with an empty
+            # list of languages and an `@` in `LANG` the runtime takes a
+            # character set from the name of `LANG`, by a rule that is
+            # fitted to a few names only
+            case "$verdict|$(settings_show AppleLanguages)|$environment" in
+                same*) ;;
+                *"|()|"*LANG=*@*) verdict="declared: an empty list of languages and an @ in LANG; ${verdict#DIFFERENT }" ;;
+                *) differences=$((differences + 1)) ;;
+            esac
         fi
         cases=$((cases + 1))
         # shellcheck disable=SC2086
@@ -79,6 +90,11 @@ measure() {
         # shellcheck disable=SC2086
         charmap=$($unset_locale $environment /usr/bin/locale charmap 2> /dev/null | tr -d '\n')
         echo "$1 | env '$environment' | locale: $utility charmap=$charmap | jvm: $runtime | tools: $verdict" | tee -a "$out/record.txt"
+        # a character set that the tools have no line for
+        if test -n "$charmap" && ! grep -q "^$charmap " fpp/src/macos_codesets.txt; then
+            echo "UNLISTED: the character set $charmap of '$environment' is not in fpp/src/macos_codesets.txt" | tee -a "$out/record.txt"
+            unlisted=$((unlisted + 1))
+        fi
     done 3< "$out/environments"
 }
 
@@ -173,6 +189,15 @@ LC_MESSAGES=de_DE LC_CTYPE=en_US.UTF-8
 LC_MESSAGES=de_DE LC_CTYPE=C
 LC_ALL=de_DE.UTF-8
 LC_ALL=en_US LANG=de_DE.UTF-8
+LANG=de_DE@euro LC_CTYPE=en_US.UTF-8
+LANG=de_DE@euro LC_CTYPE=POSIX
+LANG=xx_YY.UTF-8@euro
+LANG=de_DE.KOI8-R@euro
+LANG=de_DE.utf8@euro
+LANG=de_DE@EURO
+LC_MESSAGES=de_DE LC_CTYPE=POSIX
+LC_MESSAGES=de_DE LC_CTYPE=xx_YY
+LC_MESSAGES=de_DE LC_CTYPE=en_US
 ENVIRONMENTS
     /usr/bin/locale -a | awk -F . 'NF == 2 && !seen[$2]++ { print "LC_ALL=" $0 }'
 } | awk '!seen[$0]++' > "$out/environments"
@@ -224,5 +249,5 @@ for region in absent en_US fr_FR; do
     done
 done
 
-echo "$cases cases, $differences differences between the reference and the tools" | tee -a "$out/record.txt"
-test "$differences" = 0
+echo "$cases cases, $differences differences between the reference and the tools, $unlisted character sets that are not listed" | tee -a "$out/record.txt"
+test "$differences" = 0 && test "$unlisted" = 0

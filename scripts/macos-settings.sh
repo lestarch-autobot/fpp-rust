@@ -7,6 +7,9 @@
 #   settings_remove KEY         # status 0 if the global setting is gone
 #   settings_restore            # status 0 if everything is as recorded
 #
+# scripts/macos-in-state.sh runs a command in a state of the settings and
+# puts them back with these.
+#
 # What they touch: the global settings `AppleLanguages` and `AppleLocale`
 # of the user, in `.GlobalPreferences.plist` and, on newer systems,
 # `.GlobalPreferences_m.plist` (which `defaults delete -g` does not change,
@@ -87,8 +90,10 @@ settings_in_file() {
 # with its `Sig_` key. Measured on macOS 26.6.2: `defaults delete -g` may
 # fail ("Domain not found") and leave the setting, and a text that was
 # written into the file where the system wants a list is no setting for
-# `defaults` and stays in the file; so the files are edited, and a file
-# that was binary is made binary again.
+# `defaults` and stays in the file; so the files are edited. The editor
+# writes XML: a file is then put into the form that it had when the
+# settings were recorded (`defaults write` makes an XML file binary), or,
+# without a record, into the form that it has now.
 settings_remove() {
     defaults delete -g "${1:?}" > /dev/null 2>&1
     defaults delete NSGlobalDomain "$1" > /dev/null 2>&1
@@ -97,9 +102,14 @@ settings_remove() {
         test -f "$settings_file" || continue
         settings_in_file "$1" "$settings_file" || settings_in_file "Sig_$1" "$settings_file" || continue
         settings_form=$(head -c 6 "$settings_file")
+        settings_copy=
+        test ! -f "${settings_copies:-}/files" || settings_copy=$(settings_recorded "$settings_file")
+        test -z "$settings_copy" || settings_form=$(head -c 6 "$settings_copies/$settings_copy")
         /usr/libexec/PlistBuddy -c "Delete :$1" "$settings_file" > /dev/null 2>&1
         /usr/libexec/PlistBuddy -c "Delete :Sig_$1" "$settings_file" > /dev/null 2>&1
-        test "$settings_form" != bplist || plutil -convert binary1 "$settings_file"
+        if test "$settings_form" = bplist; then plutil -convert binary1 "$settings_file"
+        else plutil -convert xml1 "$settings_file"
+        fi
         settings_edited=true
     done
     if $settings_edited; then

@@ -8,11 +8,13 @@ says what the settings were, the lines `state | env '...' | locale: ... |
 jvm: ...` that follow are the cases in them.
 
 - macOS 26.6.2 (25G83), arm64, Temurin 25.0.5.1+2; a local run, not CI:
-  1,943 cases, 29 states of the settings in 67 environments. In the
-  states `AppleLanguages=string`, and in those named `absent` after them
-  whose line says `in the file: en`, the file of settings has a text
-  where the system wants a list: no setting for `defaults` nor for the
-  runtime.
+  2,398 cases, 22 states of the settings in 109 environments, among them
+  a locale of every character set of `locale -a`. In the states
+  `AppleLanguages=string` the file of settings has a text where the
+  system wants a list (`in the file: en`): no setting for `defaults` nor
+  for the runtime. `charset=` is the character set of the stream, which
+  `stdout.encoding` does not always name; `sample=` are the bytes of
+  U+20AC, U+044F, U+4E2D, U+D55C, U+0131 and U+03B1 in it.
 - It is expected data. The test `the_streams_of_macos_are_those_of_the_record`
   of `fpp/src/locale.rs` decides, for every line, the character set of
   the streams (`stdout.encoding`) and the language of the default locale
@@ -20,6 +22,8 @@ jvm: ...` that follow are the cases in them.
   utility `locale` in the line. The test
   `the_bytes_written_on_macos_are_those_of_the_record` of
   `fpp/src/native_encoding.rs` requires that the tools write the bytes
-  `written` in that character set. Both run on every platform.
+  `written` and `sample` in that character set, and that
+  `fpp/src/macos_codesets.txt` has exactly the character sets of the
+  record. Both run on every platform.
 - Never edit it. To measure more, add the state or the environment to the
   script, run it on macOS and replace the file.
