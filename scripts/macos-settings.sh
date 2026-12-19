@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by scripts/macos-languages.sh and scripts/macos-streams.sh (bash):
 # the settings of macOS that these scripts change are recorded, removed
 # where a measurement needs none, and put back as they were, byte for
@@ -20,6 +21,16 @@
 #
 # The files are put back as they were at the start: a change that
 # something else made to them during the run is lost.
+#
+# One recording at a time: `settings_record` exports
+# `FPP_MACOS_SETTINGS_RECORDED` and refuses (status 2, nothing changed)
+# where it is set, so a script that records cannot run inside another (the
+# inner one would record the state that the outer one made, in the same
+# directory, and the files of the start would be lost). A recording is
+# that of this shell only: `settings_copies` of the environment is
+# dropped when this file is read, so `settings_remove` cannot take a
+# recording that an earlier run left for its own.
+unset settings_copies
 
 settings_user=$HOME/Library/Preferences
 settings_system=/Library/Preferences/.GlobalPreferences.plist
@@ -56,6 +67,10 @@ settings_daemon() {
 }
 
 settings_record() {
+    if test -n "${FPP_MACOS_SETTINGS_RECORDED:-}"; then
+        echo "settings_record: the settings are recorded already, in $FPP_MACOS_SETTINGS_RECORDED: a script that changes the settings cannot run inside another (nothing is changed)" >&2
+        return 2
+    fi
     settings_copies=${1:?}
     mkdir -p "$settings_copies" || return 1
     rm -f "$settings_copies"/files "$settings_copies"/copy-*
@@ -78,6 +93,7 @@ settings_record() {
     for settings_made in "$settings_managed_directory" "$(dirname "$settings_managed")"; do
         test -d "$settings_made" || printf '%s\n' "$settings_made" >> "$settings_copies/directories"
     done
+    export FPP_MACOS_SETTINGS_RECORDED=$settings_copies
     echo "before: AppleLanguages=$(settings_show AppleLanguages) AppleLocale=$(settings_show AppleLocale); $settings_count files of settings"
 }
 

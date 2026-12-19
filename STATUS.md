@@ -2081,11 +2081,15 @@ status, standard output, written files and the standard error outside the
 text of the message are identical, the message of the reference differs
 from ours, and ours is byte for byte what the reference prints for that
 input in that environment when started with `-Duser.language=en`: the
-English message of the same error. That last check ran on Linux only; on
-macOS it is not measured yet, nor are the other seven languages there
-(Italian, Spanish, Swedish, Portuguese, Korean and both Chinese by the
-setting: expected from the list of bundles of the runtime, and a run in
-such a state fails if they are not as expected).
+English message of the same error. Measured on macOS too (by hand, CI
+has no macOS job now): 0, 8 and 32 cases without the setting, with the
+empty list and with each of the three languages; a planted tool with
+another English message, with the message of the reference or with the
+French one is a difference in all 32. The other seven languages there,
+on the two malformed documents only: `pt-BR`, `es-ES`, `es-419`,
+`it-IT`, `ko-KR`, `sv-SE`, `zh-Hans-CN`, `zh-Hant-TW`, `de-AT`, `de`
+and a list with German first give 32 cases as expected; `pt-PT`, `pt`,
+`en-GB`, `nl-NL` and a list with English first none.
 
 Charsets. The reference reads every charset of its JVM. The reader has
 UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, the 104 single-byte
