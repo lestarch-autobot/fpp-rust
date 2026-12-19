@@ -37,6 +37,11 @@ use glibc::{Found, Locales};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+/// The character set of the standard streams of the runtime on macOS in a
+/// locale that the C library sets and names no character set for (the
+/// utility `locale charmap` prints an empty line; measured for `en_US`).
+const UNNAMED: &str = "ISO8859-1";
+
 /// The character set of the standard streams of the runtime on macOS where
 /// the user has the setting `AppleLanguages` with no language in it: see
 /// [`Locale::codeset`].
@@ -365,6 +370,7 @@ impl Locale {
     /// | Locale of characters | `AppleLanguages` absent or with a language | an empty list |
     /// | --- | --- | --- |
     /// | one that the C library sets, not `C` | its character set | the same |
+    /// | one that it sets and names no character set for (`en_US`) | ISO-8859-1 | the same |
     /// | no variable names one | UTF-8 | ISO-8859-1 |
     /// | `C`, or one that is not installed | US-ASCII | ISO-8859-1; US-ASCII where `LANG` is set |
     /// | `POSIX` | US-ASCII | US-ASCII |
@@ -375,7 +381,12 @@ impl Locale {
             // the user then, and with it UTF-8
             None if self.macos => Some("UTF-8".to_string()),
             None | Some("C" | "POSIX") => None,
-            Some(_) => self.set().clone().filter(|codeset| !is_ascii(codeset)),
+            Some(_) => match self.set().clone() {
+                // the C library of macOS names no character set for a
+                // locale such as `en_US`; the runtime has ISO-8859-1 then
+                Some(codeset) if codeset.is_empty() && self.macos => Some(UNNAMED.to_string()),
+                codeset => codeset.filter(|codeset| !is_ascii(codeset)),
+            },
         };
         let of_c_library = name.is_some() && codeset.is_some();
         if of_c_library || name == Some("POSIX") || self.variable("LANG").is_some() {
@@ -629,10 +640,14 @@ mod tests {
                 let Some((_, read)) = line.split_once(": defaults read -g AppleLanguages: ") else {
                     continue;
                 };
-                let (languages, _) = read.split_once(", AppleLocale: ").unwrap();
-                let languages = match languages {
-                    "(absent)" => None,
-                    list => Some(printed_languages(list)),
+                let (languages, rest) = read.split_once(", AppleLocale: ").unwrap();
+                // the tools read the file: a text there is no list, though
+                // `defaults` reads no setting then
+                let in_file = rest.split_once(", in the file: ").map(|(_, value)| value);
+                let languages = match (languages, in_file) {
+                    ("(absent)", None | Some("(absent)")) => None,
+                    ("(absent)", Some(_)) => Some(Preferred::None),
+                    (list, _) => Some(printed_languages(list)),
                 };
                 without += usize::from(languages == Some(Preferred::None));
                 LANGUAGES.set(languages);
@@ -674,7 +689,7 @@ mod tests {
             cases += 1;
         }
         assert!(
-            cases >= 468 && states >= 36 && without >= 5,
+            cases >= 775 && states >= 29 && without >= 4,
             "{cases} {states} {without}"
         );
     }

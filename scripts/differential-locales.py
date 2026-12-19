@@ -70,7 +70,10 @@ MADE = [("en_US.ISO-8859-1", "ISO-8859-1", "en_US"), ("en_US.eucJP", "EUC-JP", "
         ("de_DE.UTF-8", "UTF-8", "de_DE"),
         # the languages whose upper and lower case differ
         ("tr_TR.UTF-8", "UTF-8", "tr_TR"), ("az_AZ.UTF-8", "UTF-8", "az_AZ"),
-        ("lt_LT.UTF-8", "UTF-8", "lt_LT"), ("tr_TR.ISO-8859-9", "ISO-8859-9", "tr_TR")]
+        ("lt_LT.UTF-8", "UTF-8", "lt_LT"), ("tr_TR.ISO-8859-9", "ISO-8859-9", "tr_TR"),
+        # names without a character set (on macOS the C library names none
+        # for such a locale, and the runtime has ISO-8859-1)
+        ("en_US", "ISO-8859-1", "en_US"), ("de_DE@euro", "ISO-8859-15", "de_DE@euro")]
 
 # a directory to put first on PATH, with a program `locale` that is not the
 # one of the C library: the tools must not ask it
@@ -91,6 +94,9 @@ ENVIRONMENTS = [
     ("az_AZ.UTF-8", {"LC_ALL": "az_AZ.UTF-8"}),
     ("lt_LT.UTF-8", {"LC_ALL": "lt_LT.UTF-8"}),
     ("tr_TR.ISO-8859-9", {"LC_ALL": "tr_TR.ISO-8859-9"}),
+    ("en_US", {"LC_ALL": "en_US"}),
+    ("lang-en_US", {"LANG": "en_US"}),
+    ("de_DE@euro", {"LC_CTYPE": "de_DE@euro"}),
 ]
 
 # How the Java runtime finds the language of its default locale: the
@@ -150,6 +156,10 @@ SYSTEM = [
     ("tr_TR.UTF-8", {"LC_ALL": "tr_TR.UTF-8"}),
     ("lang-tr", {"LANG": "tr_TR.UTF-8"}),
     ("lt_LT.UTF-8", {"LC_ALL": "lt_LT.UTF-8"}),
+    # locales for which the C library of macOS names no character set
+    ("en_US", {"LC_ALL": "en_US"}),
+    ("lang-de_DE", {"LANG": "de_DE"}),
+    ("ctype-ja_JP", {"LC_CTYPE": "ja_JP"}),
 ]
 
 # environment, tool, arguments of the cases of the declared deviation: a

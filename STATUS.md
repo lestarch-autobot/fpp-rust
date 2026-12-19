@@ -1838,27 +1838,37 @@ is not a test:
   the region `AppleLocale` changes the country only). The character set
   of the standard streams follows the settings too (measured on one
   macOS machine, 26.6.2, with the pinned JDK, a local run and not CI:
-  `scripts/macos-streams.sh`, 36 states of `AppleLocale` and
-  `AppleLanguages` in 13 environments; the record is
+  `scripts/macos-streams.sh`, 31 states of `AppleLocale` and
+  `AppleLanguages` in 25 environments; the record is
   `fpp/tests/macos-streams/record.txt`, and a unit test that runs on
-  every platform decides each of its 468 cases from the settings, the
+  every platform decides each of its 775 cases from the settings, the
   environment and the answer of the utility `locale`): `AppleLocale`
   changes nothing; with no `AppleLanguages` or with a language in it the
   streams are in the character set of a locale that the C library sets,
-  UTF-8 where no variable names one, and US-ASCII in `C`, `POSIX` and a
-  locale that is not installed; with `AppleLanguages` an empty list they
-  are in ISO-8859-1 where no variable names a locale, in `C` and in a
-  locale that is not installed, unless `LANG` is set or the name is
-  `POSIX` (US-ASCII then). The arguments are decoded as UTF-8 in every
-  case. An empty list is not the state of a system as installed: these
-  scripts left it behind on a machine that had no setting; they now put
-  every file of settings that they touch back byte for byte and fail
-  otherwise (`scripts/macos-settings.sh`). Not measured: a setting that
-  is no list (the tools take it as an empty list; the first record did
-  not make that state), and with an empty list the environments that
-  the script has gained since (`LANG=POSIX`, `LC_CTYPE=POSIX`, a locale
-  that is not installed named by `LANG` or `LC_CTYPE`, `LC_MESSAGES`
-  alone); other versions of macOS. The tools read the
+  ISO-8859-1 where it sets one and names no character set for it
+  (`LC_ALL=en_US`: `locale charmap` prints an empty line; the tools
+  wrote UTF-8 there, in every state of the settings, until this was
+  measured), UTF-8 where no variable names a locale, and US-ASCII in
+  `C`, `POSIX` and a locale that is not installed; with `AppleLanguages`
+  an empty list they are in ISO-8859-1 where no variable names a locale,
+  in `C` and in a locale that is not installed, unless `LANG` is set or
+  the name is `POSIX` (US-ASCII then). The arguments are decoded as
+  UTF-8 in every case. On Linux a name without a character set has no
+  such case: the C library names the character set of the locale that
+  it finds (`en_US` made in ISO-8859-1 and `de_DE@euro` in ISO-8859-15,
+  by `LC_ALL`, `LANG` and `LC_CTYPE`: equal to the reference, and now in
+  `scripts/differential-locales.py`). An empty list is not the state of
+  a system as installed: these scripts left it behind on a machine that
+  had no setting; they now put every file of settings that they touch
+  back byte for byte and fail otherwise (`scripts/macos-settings.sh`).
+  Not measured: other names without a character set than `en_US`
+  (`fr_FR`, `de_DE`, `ja_JP`, `zh_CN`, with `@euro`, by `LANG` and
+  `LC_CTYPE`; the tools take ISO-8859-1 for each that `locale charmap`
+  has no name for, and the script now has them); `AppleLanguages` a text
+  and no list (on 26.6.2 `defaults write -string` keeps the list, and a
+  text in the file is no setting for `defaults read`; the tools read the
+  file and take it as an empty list; the script now writes it into the
+  file and records the runtime); other versions of macOS. The tools read the
   first preferred language from the files of the settings with a reader
   of their own (`fpp/src/locale/plist.rs`: the binary form and the XML
   form of a property list, the one key `AppleLanguages`; no process, no

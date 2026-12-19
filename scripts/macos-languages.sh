@@ -195,8 +195,13 @@ LANG=az_Latn_AZ.UTF-8
 '
 defaults write -g AppleLanguages -array
 measure "AppleLanguages=()"
+# no list but a text: newer systems keep the list (measured on 26.6.2)
 defaults write -g AppleLanguages -string tr-TR
-measure "AppleLanguages=tr-TR, not a list"
+if test "$(defaults read-type -g AppleLanguages 2> /dev/null)" = "Type is string"; then
+    measure "AppleLanguages=tr-TR, not a list"
+else
+    echo "NOT MEASURED: AppleLanguages a text and no list (defaults keeps $(settings_show AppleLanguages))"
+fi
 MORE_ENVIRONMENTS=
 
 # other places of settings: of this host only, of every user, managed; and

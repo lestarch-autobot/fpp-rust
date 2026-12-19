@@ -7,7 +7,8 @@ runtime of the reference starts with. A line `state: defaults read -g ...`
 says what the settings were, the lines `state | env '...' | locale: ... |
 jvm: ...` that follow are the cases in them.
 
-- macOS 26.6.2 (25G83), arm64, Temurin 25.0.5.1+2; a local run, not CI.
+- macOS 26.6.2 (25G83), arm64, Temurin 25.0.5.1+2; a local run, not CI:
+  775 cases, 31 states of the settings in 25 environments.
 - It is expected data: the test `the_streams_of_macos_are_those_of_the_record`
   of `fpp/src/locale.rs` decides the character set of the streams for every
   line, from the settings, the environment and the answer of the utility

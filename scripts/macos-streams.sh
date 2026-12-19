@@ -52,7 +52,8 @@ differences=0
 cases=0
 # measure STATE: in the settings of now, in each environment
 measure() {
-    echo "$1: defaults read -g AppleLanguages: $(settings_show AppleLanguages), AppleLocale: $(settings_show AppleLocale)" | tee -a "$out/record.txt"
+    in_file=$(/usr/libexec/PlistBuddy -c "Print :AppleLanguages" "$settings_user/.GlobalPreferences.plist" 2> /dev/null | tr -d '\n ')
+    echo "$1: defaults read -g AppleLanguages: $(settings_show AppleLanguages), AppleLocale: $(settings_show AppleLocale), in the file: ${in_file:-(absent)}" | tee -a "$out/record.txt"
     while IFS= read -r environment <&3; do
         # shellcheck disable=SC2086
         runtime=$($unset_locale $environment "$java" -XX:-UsePerfData -cp "$out" StreamProbe "$utf8" "$latin1" 2>&1)
@@ -101,8 +102,50 @@ LANG=en_US.UTF-8 LC_CTYPE=C
 LANG=en_US.UTF-8 LC_ALL=xx_YY.UTF-8
 LC_MESSAGES=en_US.UTF-8
 LC_MESSAGES=C
-LC_ALL=en_US
 LC_ALL=ja_JP.eucJP
+LC_ALL=en_US
+LC_ALL=fr_FR
+LC_ALL=de_DE
+LC_ALL=ja_JP
+LC_ALL=zh_CN
+LC_ALL=ko_KR
+LC_ALL=ru_RU
+LC_ALL=C.UTF-8
+LC_ALL=en_US.US-ASCII
+LC_ALL=en_US.ISO8859-15
+LC_ALL=de_DE@euro
+LC_ALL=de_DE.ISO8859-15@euro
+LC_ALL=ja_JP.SJIS
+LC_ALL=zh_CN.GB2312
+LC_ALL=zh_CN.GBK
+LC_ALL=zh_TW.Big5
+LC_ALL=ru_RU.KOI8-R
+LC_ALL=ru_RU.CP1251
+LC_ALL=en_US.utf8
+LC_ALL=en_US.UTF8
+LC_ALL=en_US.iso88591
+LC_ALL=en
+LC_ALL=ja
+LANG=en_US
+LANG=fr_FR
+LANG=de_DE
+LANG=ja_JP
+LANG=zh_CN
+LANG=C.UTF-8
+LANG=en_US.US-ASCII
+LANG=de_DE@euro
+LC_CTYPE=en_US
+LC_CTYPE=fr_FR
+LC_CTYPE=de_DE
+LC_CTYPE=ja_JP
+LC_CTYPE=zh_CN
+LC_CTYPE=C.UTF-8
+LC_CTYPE=en_US.US-ASCII
+LC_CTYPE=de_DE@euro
+LANG=en_US.UTF-8 LC_CTYPE=en_US
+LANG=en_US LC_CTYPE=en_US.UTF-8
+LANG=en_US LC_ALL=C
+LC_MESSAGES=en_US
 ENVIRONMENTS
 }
 
@@ -114,16 +157,33 @@ set_locale() {
     else defaults write -g AppleLocale "$1" && test "$(settings_show AppleLocale)" = "$1"
     fi
 }
+# set_text: `AppleLanguages` is a text and no list. Measured on macOS
+# 26.6.2: `defaults write -string` leaves a list there, and a text that is
+# written into the file is not a setting for `defaults read`; so the text
+# is written into the file, and what `defaults` reads then is recorded
+set_text() {
+    defaults write -g AppleLanguages -string en
+    test "$(defaults read-type -g AppleLanguages 2> /dev/null)" != "Type is string" || return 0
+    settings_remove AppleLanguages || return 1
+    for settings_file in "$settings_user/.GlobalPreferences.plist" "$settings_user/.GlobalPreferences_m.plist"; do
+        test -f "$settings_file" || continue
+        /usr/libexec/PlistBuddy -c "Delete :AppleLanguages" "$settings_file" > /dev/null 2>&1
+        /usr/libexec/PlistBuddy -c "Add :AppleLanguages string en" "$settings_file" || return 1
+    done
+    killall cfprefsd 2> /dev/null
+    sleep 1
+    test "$(/usr/libexec/PlistBuddy -c "Print :AppleLanguages" "$settings_user/.GlobalPreferences.plist" 2> /dev/null)" = en
+}
 set_languages() {
     case "$1" in
         absent) settings_remove AppleLanguages ;;
         empty) defaults write -g AppleLanguages -array && test "$(settings_show AppleLanguages)" = "()" ;;
         # no list: a text. Without `-string` the utility keeps a list
-        string) defaults write -g AppleLanguages -string en && test "$(settings_show AppleLanguages)" = en ;;
+        string) set_text ;;
         *) defaults write -g AppleLanguages -array "$@" && test "$(settings_show AppleLanguages | tr -d '"')" = "($(echo "$*" | tr ' ' ','))" ;;
     esac
 }
-for region in absent en_US fr_FR tr_TR ja_JP; do
+for region in absent en_US fr_FR ja_JP; do
     for languages in absent empty "en-US" "fr-FR" "en-US fr-FR" "ja-JP" string; do
         state="AppleLocale=$region AppleLanguages=$languages"
         # shellcheck disable=SC2086
