@@ -31,6 +31,7 @@ impl LspDiagnosticsEmitterInner {
     }
 
     /// Returns all diagnostics for a specific URI
+    #[cfg(test)]
     pub fn get(&self, uri: &str) -> Vec<Diagnostic> {
         self.diagnostics
             .get(uri)
@@ -56,6 +57,7 @@ impl LspDiagnosticsEmitter {
     }
 
     /// Returns all diagnostics for a specific URI
+    #[cfg(test)]
     pub fn get(&self, uri: &str) -> Vec<Diagnostic> {
         self.0
             .lock()

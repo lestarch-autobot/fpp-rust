@@ -1,13 +1,15 @@
 -- Tier-1 behavioral tests for the FPP Neovim plugin.
 --
 -- These run under `nvim --headless` (via nvim-busted-action / nlua) so the full
--- `vim` API is available. They exercise plugin logic only — no language server
--- process is spawned.
+-- `vim` API is available. The first group exercises plugin logic only; the
+-- group "against the server" starts the real `fpp_lsp_server` (the path in
+-- $FPP_LSP_SERVER, else `target/release` or `target/debug` of this repository)
+-- and runs every command the plugin registers. A missing server fails it.
 
 describe("fpp.nvim", function()
   local fpp
 
-  local plugin_root = debug.getinfo(1, "S").source:sub(2):gsub("spec/fpp_spec%.lua$", "")
+  local plugin_root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h") .. "/"
   package.path = plugin_root .. "lua/?.lua;" .. plugin_root .. "lua/?/init.lua;" .. package.path
 
   before_each(function()
@@ -61,6 +63,113 @@ describe("fpp.nvim", function()
       assert.is_true(#autocmds > 0)
 
       assert.is_not_nil(vim.api.nvim_get_commands({})["FppReloadWorkspace"])
+    end)
+  end)
+
+  -- Every user command of the plugin, against the real server. The list is
+  -- compared with what `setup()` registers, so a new command without a case
+  -- here fails.
+  describe("against the server", function()
+    local commands = { "FppReloadWorkspace" }
+    local dir, notices, notify
+
+    local function server()
+      local candidates = {
+        -- (not nil: `ipairs` would stop there)
+        vim.env.FPP_LSP_SERVER or "",
+        plugin_root .. "../../target/release/fpp_lsp_server",
+        plugin_root .. "../../target/debug/fpp_lsp_server",
+      }
+      for _, path in ipairs(candidates) do
+        if path ~= "" and vim.fn.executable(path) == 1 then
+          return vim.fn.fnamemodify(path, ":p")
+        end
+      end
+      error("no fpp_lsp_server below " .. plugin_root .. ": build it or set FPP_LSP_SERVER")
+    end
+
+    local function attached()
+      local client = vim.lsp.get_clients({ name = "fpp", bufnr = 0 })[1]
+      return client and client.initialized and client or nil
+    end
+
+    before_each(function()
+      dir = vim.fn.tempname()
+      vim.fn.mkdir(dir, "p")
+      -- The workspace root is the directory of `locs.fpp`
+      vim.fn.writefile({}, dir .. "/locs.fpp")
+      vim.fn.writefile({ "constant a = nosuch" }, dir .. "/a.fpp")
+      notices = {}
+      notify = vim.notify
+      vim.notify = function(message, level) -- luacheck: ignore 122
+        table.insert(notices, { message, level })
+      end
+      dofile(plugin_root .. "ftdetect/fpp.lua")
+      vim.cmd("filetype on")
+      fpp.setup({ server_path = server() })
+    end)
+
+    after_each(function()
+      vim.notify = notify -- luacheck: ignore 122
+      for _, client in ipairs(vim.lsp.get_clients({ name = "fpp" })) do
+        client:stop(true)
+      end
+      vim.cmd("silent! bwipeout!")
+      vim.fn.delete(dir, "rf")
+    end)
+
+    it("has a case for every command that setup() registers", function()
+      -- What a new setup() adds to the commands of an editor without them
+      for _, name in ipairs(commands) do
+        pcall(vim.api.nvim_del_user_command, name)
+      end
+      local before = vim.api.nvim_get_commands({})
+      fpp.setup({ server_path = server() })
+      local registered = {}
+      for name in pairs(vim.api.nvim_get_commands({})) do
+        if not before[name] then
+          table.insert(registered, name)
+        end
+      end
+      table.sort(registered)
+      assert.are.same(commands, registered)
+    end)
+
+    it("FppReloadWorkspace makes the server read a new .fpp-lsp", function()
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.are.equal("fpp", vim.bo.filetype)
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      -- Without a project configuration the file is not analyzed
+      vim.wait(1000, function() return #vim.diagnostic.get(0) > 0 end, 20)
+      assert.are.same({}, vim.diagnostic.get(0))
+
+      -- The server learns about the new file from this command alone: the
+      -- client of this test does not report file changes
+      vim.fn.writefile({ "scanWorkspace: true" }, dir .. "/.fpp-lsp")
+      vim.cmd("FppReloadWorkspace")
+
+      assert.is_true(vim.wait(30000, function() return #vim.diagnostic.get(0) > 0 end, 20))
+      local diagnostics = vim.diagnostic.get(0)
+      assert.are.equal(1, #diagnostics)
+      assert.are.equal("symbol nosuch is not defined", diagnostics[1].message)
+      -- and the command says that the server answered
+      assert.is_true(vim.wait(30000, function()
+        for _, notice in ipairs(notices) do
+          if notice[1] == "FPP: project configuration reloaded" then
+            return true
+          end
+        end
+        return false
+      end, 20))
+    end)
+
+    it("FppReloadWorkspace without a server says so and does not raise", function()
+      vim.cmd("enew")
+      vim.cmd("FppReloadWorkspace")
+      assert.are.same(
+        { { "FPP: no language server is attached to this buffer", vim.log.levels.WARN } },
+        notices
+      )
     end)
   end)
 end)

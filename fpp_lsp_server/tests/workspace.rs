@@ -143,6 +143,73 @@ fn no_project_configuration() {
     client.stop();
 }
 
+/// A project that is closed (its `.fpp-lsp` names nothing any more, as the
+/// VS Code command `fpp.close` leaves it) takes its diagnostics and its
+/// answers with it.
+#[test]
+fn closed_project_reports_nothing() {
+    let workspace = Workspace::new(
+        "closed_project",
+        &[("a.fpp", A), ("b.fpp", "constant b = c\n")],
+    );
+    let b = workspace.uri("b.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&b, "constant b = c\n");
+    assert_eq!(client.diagnostics_when(&b, |d| d.len() == 1).len(), 1);
+    workspace.write(".fpp-lsp", "{}\n");
+    client.request("fpp/reloadWorkspace", Value::Null);
+    assert_eq!(client.diagnostics_when(&b, |d| d.is_empty()), []);
+    let hover = client.request(
+        "textDocument/hover",
+        json!({"textDocument": {"uri": b}, "position": {"line": 0, "character": 9}}),
+    );
+    assert_eq!(hover["result"], Value::Null, "{hover}");
+    // and it comes back
+    workspace.write(".fpp-lsp", "scanWorkspace: true\n");
+    client.request("fpp/reloadWorkspace", Value::Null);
+    assert_eq!(client.diagnostics_when(&b, |d| d.len() == 1).len(), 1);
+    client.stop();
+}
+
+/// Several workspace folders (twelfth review, U6): the server analyzes one
+/// project, the one of the first folder with a `.fpp-lsp`. It tells the user
+/// once which configuration it does not use, rather than leaving it unused
+/// in silence.
+#[test]
+fn second_folder_configuration_is_reported_unused() {
+    let first = Workspace::new("several_roots_1", &[("a.fpp", A)]);
+    let second = Workspace::new("several_roots_2", &[("b.fpp", "constant b = nosuch\n")]);
+    let mut client = Client::spawn();
+    let result = client.request(
+        "initialize",
+        json!({
+            "processId": null,
+            "rootUri": first.root_uri(),
+            "workspaceFolders": [
+                {"uri": first.root_uri(), "name": "first"},
+                {"uri": second.root_uri(), "name": "second"},
+            ],
+            "capabilities": {},
+        }),
+    );
+    assert!(result.get("result").is_some(), "{result}");
+    client.notify("initialized", json!({}));
+    client.sync();
+    let notices = client.messages_shown();
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    let unused = second.path(".fpp-lsp").display().to_string();
+    assert!(notices[0].contains(&unused), "{notices:?}");
+    assert!(
+        !notices[0].contains(&first.path(".fpp-lsp").display().to_string()),
+        "{notices:?}"
+    );
+    // Said once: a reload with the same folders does not repeat it
+    client.request("fpp/reloadWorkspace", Value::Null);
+    client.sync();
+    assert_eq!(client.messages_shown().len(), 1);
+    client.stop();
+}
+
 /// Of two definitions of one name, the one in the file that sorts later is
 /// the redefinition, like `fpp-check a.fpp b.fpp` (finding 4 of the re-review
 /// of unit F, `inputs/lsp/dup_a.fpp` and `dup_b.fpp`): the order of the
@@ -295,5 +362,31 @@ fn the_server_answers_after_many_open_documents_outside_the_project() {
     let answered = (0..20).any(|_| hover(&mut client, &a)["result"].is_object());
     println!("3,000 documents: {:.1?}", start.elapsed());
     assert!(answered, "no hover after the documents");
+    client.stop();
+}
+
+/// A reload to a project of a locations file goes on reporting an open
+/// document that the locations do not name (it was reported again only
+/// after its next edit; found by the VS Code command `fpp.load`).
+#[test]
+fn reload_keeps_open_file_outside_of_locs() {
+    let defs = "module Demo {\n  port Tick(count: U32)\n}\n";
+    let uses = "module Demo {\n  passive component Counter {\n    sync input port tick: Demo.Tick\n    sync input port bad: Demo.Missing\n  }\n}\n";
+    let locs = "locate port Demo.Tick at \"defs.fpp\"\n";
+    let workspace = Workspace::new(
+        "reload_open_outside_locs",
+        &[("defs.fpp", defs), ("uses.fpp", uses), ("locs.fpp", locs)],
+    );
+    let uri = workspace.uri("uses.fpp");
+    let missing = vec![(3, 30, 3, 37, "symbol Missing is not defined".to_string())];
+    let mut client = Client::start(&workspace);
+    client.open(&uri, uses);
+    assert_eq!(client.diagnostics_when(&uri, |d| !d.is_empty()), missing);
+    workspace.write(".fpp-lsp", "{}\n");
+    client.request("fpp/reloadWorkspace", Value::Null);
+    assert_eq!(client.diagnostics_when(&uri, |d| d.is_empty()), []);
+    workspace.write(".fpp-lsp", "locs: locs.fpp\n");
+    client.request("fpp/reloadWorkspace", Value::Null);
+    assert_eq!(client.diagnostics_when(&uri, |d| !d.is_empty()), missing);
     client.stop();
 }

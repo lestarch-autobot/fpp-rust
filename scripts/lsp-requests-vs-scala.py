@@ -27,11 +27,22 @@ On every model that the reference accepts:
   hover covers the identifier under the cursor. Keywords, literals,
   comments and punctuation: no answer.
 - semantic tokens: the token at every use and name is of the type of the
-  kind of its symbol; the tokens of the range of the whole file are the
-  full tokens; after an edit, the delta applied to the previous tokens is
+  kind of its symbol; the tokens of a range are exactly the full tokens
+  that have a character in it (a token that only touches the range at its
+  start or end is not one), asked for the whole file, every line, the part
+  of each line between and inside its tokens, and twelve spans drawn from a
+  seed per file; after an edit, the delta applied to the previous tokens is
   the full tokens of the new text.
-- completion: at the start of every use, and after its first character, the
-  candidates include the name used (the client filters by what is written).
+- completion: at the start of every identifier that the reference resolves
+  to something written elsewhere (a use, each part of a qualified name, a
+  use of a template parameter, a port or channel after an instance) and
+  after each of its characters but the last, the candidates include the
+  name written (the client filters by what is written). The ports of
+  `match` and the candidates themselves (each has a definition when it is
+  written in place of the use) are compared by the sweep of the server
+  (`navigation_sweep_tests.rs`), which shares the resolution of the server.
+- references of a port or channel after an instance: the use is among
+  them, and each of them asked in turn answers that port or channel.
 - document links: one link for each `include`, on its string, to that file.
 - formatting: the syntax tree of the reference (`fpp-syntax -a`) of the
   formatted file is the tree of the file. (Where the runtime of the reference
@@ -42,7 +53,11 @@ On every model that the reference accepts:
   action. The same model with the `omit` list of the set removed, or its
   first packet emptied, when the reference then reports a channel "neither
   used nor marked as omitted": there is one action in the set, and with its
-  edit applied the reference no longer reports that error.
+  edit applied the reference no longer reports that error. The range of the
+  request: there is that action exactly when the range shares a position
+  with the packet set (its ends included), asked at and around both ends of
+  the set, for the file before, after and around it, and for twelve spans
+  drawn from a seed per variant.
 
 Fails unless every kind of symbol, every construct and every request was
 compared at least once, on the corpus.
@@ -55,11 +70,13 @@ import json
 import os
 import pathlib
 import queue
+import random
 import re
 import shutil
 import subprocess
 import sys
 import threading
+import zlib
 
 import scala_oracle
 from scratch import remove_tree
@@ -106,9 +123,14 @@ REQUIRED = [f"kind {kind}" for kind in TOKEN_TYPE] + [
     "kind template parameter", "use", "name of a definition", "part of a qualified name",
     "member of a state machine", "port or channel of an instance", "use in a template",
     "token that is no identifier", "hover", "reference asked back", "semantic token",
-    "semantic tokens of a range", "semantic tokens delta", "completion", "document link",
+    "semantic tokens of a range", "semantic token in a range", "semantic tokens delta",
+    "completion", "completion of a use", "completion of a port or channel of an instance",
+    "completion of a use of a template parameter",
+    "completion of a use of a definition that is no symbol", "document link", "action of a range",
+    "no action of a range",
     "formatted file", "packet set without an action", "action applied",
-    "later definition of a module",
+    "later definition of a module", "definition that is no symbol",
+    "use of a definition that is no symbol", "references of a definition that is no symbol",
 ]
 
 
@@ -625,6 +647,7 @@ def sweep(model, rows):
     client.start(model.workspace)
     legend = None
     asked_back = {}
+    listed, resolved_to = {}, {}
 
     def place(path, i):
         t = files.tokens[path][i]
@@ -643,7 +666,21 @@ def sweep(model, rows):
             return {**document, "position": {"line": line, "character": character}}
 
         pending = []
+        answers = collections.defaultdict(dict)
+
+        def drain():
+            # The server measures a request from its arrival: the requests
+            # of a whole file sent at once are no session of an editor
+            for i, what, ident in pending:
+                try:
+                    answers[i][what] = client.wait(ident)
+                except RuntimeError as error:
+                    answers[i][what] = error
+            pending.clear()
+
         for i, t in enumerate(tokens):
+            if len(pending) >= 64:
+                drain()
             if t.kind == "ident":
                 first, last = at(t.line, t.col), at(t.eline, t.ecol - 1)
                 pending += [
@@ -656,11 +693,11 @@ def sweep(model, rows):
                     (i, "r1", client.send("textDocument/references",
                                           {**last, "context": {"includeDeclaration": True}})),
                 ]
-                if (path, i) in used and chain_of[(path, i)][0] == i:
-                    pending += [
-                        (i, "c0", client.send("textDocument/completion", first)),
-                        (i, "c1", client.send("textDocument/completion", at(t.line, t.col + 1))),
-                    ]
+                # Completion: at the start and after each character but the
+                # last (asked at every identifier, compared where the
+                # reference resolves it to something written elsewhere)
+                pending += [(i, f"c{n}", client.send("textDocument/completion", at(t.line, t.col + n)))
+                            for n in range(t.ecol - t.col if t.eline == t.line else 1)]
                 continue
             # The inside of a token: its ends may touch an identifier
             before = i > 0 and tokens[i - 1].end == t.start and tokens[i - 1].kind == "ident"
@@ -677,12 +714,7 @@ def sweep(model, rows):
                 (i, "nr", client.send("textDocument/references",
                                       {**where, "context": {"includeDeclaration": True}})),
             ]
-        answers = collections.defaultdict(dict)
-        for i, what, ident in pending:
-            try:
-                answers[i][what] = client.wait(ident)
-            except RuntimeError as error:
-                answers[i][what] = error
+        drain()
         for i, a in sorted(answers.items()):
             t = tokens[i]
             errors = [str(v) for v in a.values() if isinstance(v, RuntimeError)]
@@ -710,6 +742,19 @@ def sweep(model, rows):
                     if not r or (uri, r["start"]["line"], r["start"]["character"],
                                  r["end"]["line"], r["end"]["character"]) != here:
                         model.fail("the hover is not on the identifier", path, t, str(r))
+
+            def completed(of):
+                """Every completion on the identifier offers its name"""
+                counts[f"completion of a {of}"] += 1
+                for what in sorted(key for key in a if key[0] == "c"):
+                    result = a[what]
+                    items = result if isinstance(result, list) else (result or {}).get("items", [])
+                    counts["completion"] += 1
+                    if name_of(t) not in {item["label"] for item in items}:
+                        model.fail(f"completion of a {of} without the name written ({what})", path, t,
+                                   f"{len(items)} candidates")
+                        break
+
             keys = used.get((path, i)) or named.get((path, i))
             is_use = (path, i) in used
             if keys:
@@ -740,14 +785,8 @@ def sweep(model, rows):
                     model.fail("no hover on a symbol", path, t)
                 for use in r0:
                     asked_back.setdefault(use, set()).update(want)
-                if is_use and "c0" in a:
-                    for what in ("c0", "c1"):
-                        result = a[what]
-                        items = result if isinstance(result, list) else (result or {}).get("items", [])
-                        counts["completion"] += 1
-                        if name_of(t) not in {item["label"] for item in items}:
-                            model.fail(f"completion without the name used ({what})", path, t,
-                                       f"{len(items)} candidates")
+                if is_use:
+                    completed("use")
             elif (path, i) in parameter_at:
                 counts["kind template parameter"] += 1
                 counts["use in a template"] += 1
@@ -761,6 +800,7 @@ def sweep(model, rows):
                     ok = ok and in_parameters(tokens, target)
                 if not ok or not hover:
                     model.fail("use of a template parameter", path, t, f"{show(d0)} {show(r0)}")
+                completed("use of a template parameter")
             else:
                 expected = member(path, i)
                 if expected:
@@ -771,6 +811,16 @@ def sweep(model, rows):
                                    f"{show(d0)}, expected {show(want)}")
                     if not hover:
                         model.fail("no hover on a port or channel of an instance", path, t)
+                    # Its references: the uses of what it names, this one
+                    # among them, each of which is asked for its definition
+                    if here not in r0:
+                        model.fail("a port or channel of an instance is not among its references",
+                                   path, t, show(r0))
+                    for definition in d0:
+                        resolved_to.setdefault(definition, set()).add(here)
+                    for use in r0:
+                        asked_back.setdefault(use, set()).update(want)
+                    completed("port or channel of an instance")
                 elif d0 == {here} and in_parameters(tokens, i):
                     # The name of a template parameter: the reference has
                     # no symbol for it. Its uses are the uses of that name
@@ -797,9 +847,29 @@ def sweep(model, rows):
                         model.fail("later definition of a module", path, t,
                                    f"{show(d0)} {show(r0)} {show(r1)} {wanted} {firsts}")
                 else:
+                    # The reference has no map for it. A definition that
+                    # is no symbol (port instance, channel, command...)
+                    # answers itself and lists the identifiers that name
+                    # it; an identifier that names one (an operand of
+                    # `match`) is among the references of its definition.
+                    # Both directions are checked once every file is asked
                     counts["identifier that the reference resolves to nothing"] += 1
-                    if r0 or (hover and not d0):
+                    if (r0 or hover) and not d0:
                         model.fail("references or hover without a definition", path, t)
+                    if not r0 <= r1 or (d0 and not d0 <= r1):
+                        model.fail("references with the declaration", path, t, show(r1))
+                    if d0 == {here}:
+                        counts["definition that is no symbol"] += 1
+                        listed[here] = r0
+                    elif d0:
+                        counts["use of a definition that is no symbol"] += 1
+                        if here not in r0:
+                            model.fail("a use is not among its references", path, t, show(r0))
+                        for definition in d0:
+                            resolved_to.setdefault(definition, set()).add(here)
+                        completed("use of a definition that is no symbol")
+                    for use in r0:
+                        asked_back.setdefault(use, set()).update(d0)
         # Semantic tokens
         full = client.request("textDocument/semanticTokens/full", document)
         if legend is None:
@@ -818,13 +888,54 @@ def sweep(model, rows):
                 if got != (t.ecol - t.col, next(iter(kinds))):
                     model.fail("semantic token", path, t, f"{got}, expected {next(iter(kinds))}")
             if tokens:
+                # Ranges: the whole file, every line, each line from its
+                # first token to the middle of its last, and spans drawn
+                # from the seed of the file (between lines, inside tokens,
+                # empty). The answer is exactly the full tokens that have a
+                # character in the range: none that only touches it.
                 last = tokens[-1]
-                whole = {"start": {"line": 0, "character": 0},
-                         "end": {"line": last.eline + 1, "character": 0}}
-                ranged = client.request("textDocument/semanticTokens/range", {**document, "range": whole})
-                counts["semantic tokens of a range"] += 1
-                if (ranged or {}).get("data") != full["data"]:
-                    model.fail("the tokens of the whole range are not the full tokens", path, tokens[0])
+                generator = random.Random(zlib.crc32(os.path.basename(path).encode()))
+                width = {}
+                for (line, column), (length, _) in decoded.items():
+                    width[line] = max(width.get(line, 0), column + length)
+                spans = [((0, 0), (last.eline + 1, 0))]
+                for line in range(last.eline + 1):
+                    spans.append(((line, 0), (line + 1, 0)))
+                for line in sorted(width):
+                    columns = sorted(column for (l, column) in decoded if l == line)
+                    spans.append(((line, columns[0]), (line, columns[-1])))
+                    spans.append(((line, columns[-1]), (line, columns[-1])))
+                    spans.append(((line, columns[0] + 1), (line, width[line] - 1)))
+                for _ in range(12):
+                    a, b = sorted((generator.randint(0, last.eline), generator.randint(0, last.eline)))
+                    start = (a, generator.randint(0, width.get(a, 0) + 1))
+                    end = (b, generator.randint(0, width.get(b, 0) + 1))
+                    spans.append((min(start, end), max(start, end)))
+                for start, end in spans:
+                    start, end = min(start, end), max(start, end)
+                    ranged = client.request("textDocument/semanticTokens/range", {
+                        **document, "range": {
+                            "start": {"line": start[0], "character": start[1]},
+                            "end": {"line": end[0], "character": end[1]}}})
+                    counts["semantic tokens of a range"] += 1
+                    inside = [(line, column, length, kind)
+                              for (line, column), (length, kind) in sorted(decoded.items())
+                              if start < end and (line, column) < end
+                              and (line, column + length) > start]
+                    got = sorted((line, column, length, kind) for (line, column), (length, kind)
+                                 in decode((ranged or {}).get("data", []), legend).items())
+                    counts["semantic token in a range"] += len(inside)
+                    if got != inside:
+                        model.fail(f"the tokens of the range {start}..{end} are not the full "
+                                   "tokens that have a character in it", path, tokens[0],
+                                   f"{got[:3]}, expected {inside[:3]} ({len(got)}, {len(inside)})")
+                        break
+                if ranged is not None and ranged.get("data") is not None and spans:
+                    whole = client.request("textDocument/semanticTokens/range", {
+                        **document, "range": {"start": {"line": 0, "character": 0},
+                                              "end": {"line": last.eline + 1, "character": 0}}})
+                    if (whole or {}).get("data") != full["data"]:
+                        model.fail("the tokens of the whole range are not the full tokens", path, tokens[0])
         # Document links
         links = client.request("textDocument/documentLink", document) or []
         want = {}
@@ -862,11 +973,15 @@ def sweep(model, rows):
             t = tokens[open_]
             where = {"start": {"line": t.eline, "character": t.ecol}}
             where["end"] = where["start"]
-            actions = client.request("textDocument/codeAction", {
-                **document, "range": where, "context": {"diagnostics": []}})
-            counts["packet set without an action"] += 1
-            if actions:
-                model.fail("an action in a packet set that covers every channel", path, t)
+            whole = {"start": {"line": 0, "character": 0},
+                     "end": {"line": tokens[-1].eline + 1, "character": 0}}
+            for asked in (where, whole, {"start": whole["start"], "end": where["end"]},
+                          {"start": where["start"], "end": whole["end"]}):
+                actions = client.request("textDocument/codeAction", {
+                    **document, "range": asked, "context": {"diagnostics": []}})
+                counts["packet set without an action"] += 1
+                if actions:
+                    model.fail("an action in a packet set that covers every channel", path, t)
         # Delta: after an edit, the delta applied to the full tokens
         if full is not None and full.get("resultId") and tokens:
             changed = "\n" + text
@@ -888,6 +1003,17 @@ def sweep(model, rows):
                 model.fail("the tokens after a line was added are not the tokens moved", path, tokens[0])
             client.change(uri, text, 3)
         client.notify("textDocument/didClose", document)
+    # Symmetry: the references of a definition that is no symbol are exactly
+    # the identifiers whose definition it is
+    for definition, uses in sorted(listed.items()):
+        counts["references of a definition that is no symbol"] += len(uses)
+        want = resolved_to.get(definition, set())
+        if uses != want:
+            uri, line, col = definition[:3]
+            model.failures.append(
+                f"{model.name}: {os.path.basename(uri)}:{line + 1}:{col + 1}: references "
+                f"missing {show(want - uses)}, extra {show(uses - want)}")
+            counts["FAIL references of a definition that is no symbol"] += 1
     # Symmetry: each use that references listed answers that definition
     for (uri, line, col, _, _), want in sorted(asked_back.items()):
         got = locations(client.request("textDocument/definition", {
@@ -903,11 +1029,49 @@ def sweep(model, rows):
         text = pathlib.Path(variant).read_text()
         uri = pathlib.Path(path).as_uri()
         client.open(uri, text, 10)
-        before = text[:offset]
-        position = {"line": before.count("\n"), "character": utf16(before[before.rfind("\n") + 1:])}
-        actions = client.request("textDocument/codeAction", {
-            "textDocument": {"uri": uri}, "range": {"start": position, "end": position},
-            "context": {"diagnostics": []}}) or []
+        def position(offset):
+            before = text[:offset]
+            return {"line": before.count("\n"), "character": utf16(before[before.rfind("\n") + 1:])}
+
+        def actions_in(start, end):
+            return client.request("textDocument/codeAction", {
+                "textDocument": {"uri": uri}, "range": {"start": position(start), "end": position(end)},
+                "context": {"diagnostics": []}}) or []
+
+        # The ranges: an action wherever the range shares a position with
+        # the packet set (from `telemetry` to its `}`, ends included), none
+        # where it shares one with no packet set
+        lexed = tokenize(text)
+        def end_of(close):
+            # The set goes on through its `omit { ... }`
+            if close + 1 < len(lexed) and lexed[close + 1].text == "omit":
+                return lexed[block_after(lexed, close + 1, len(lexed) - 1)[1]].end
+            return lexed[close].end
+
+        sets = [(lexed[open_ - 3].start, end_of(close), lexed[open_].end)
+                for open_, close in packet_sets(lexed)]
+        first, last = next((a, b) for a, b, opened in sets if opened == offset)
+        generator = random.Random(zlib.crc32(text.encode()))
+        spans = [(first, first), (last, last), (first - 1, first - 1), (last + 1, last + 1),
+                 (0, first), (0, first - 1), (last, len(text)), (last + 1, len(text)),
+                 (0, len(text)), (first + 1, last - 1)]
+        spans += [tuple(sorted((generator.randint(0, len(text)), generator.randint(0, len(text)))))
+                  for _ in range(12)]
+        for start, end in spans:
+            if not 0 <= start <= end <= len(text):
+                continue
+            touched = [(a, b) for a, b, _ in sets if a <= end and start <= b]
+            if touched and touched[0] != (first, last):
+                counts["[oracle] range of an action on another packet set"] += 1
+                continue
+            found = actions_in(start, end)
+            counts["action of a range" if touched else "no action of a range"] += 1
+            if len(found) != len(touched[:1]):
+                model.failures.append(
+                    f"{model.name}: {os.path.basename(variant)}: {len(found)} actions for the range "
+                    f"{start}..{end}; the packet set is at {first}..{last}")
+                counts["FAIL action of a range"] += 1
+        actions = actions_in(offset, offset)
         edits = [e for action in actions
                  for e in ((action.get("edit") or {}).get("changes") or {}).get(uri, [])]
         if len(actions) != 1 or not edits:

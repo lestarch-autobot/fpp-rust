@@ -51,6 +51,20 @@ const files = {
         "}",
         "",
     ].join("\n"),
+    // For `fpp.load`: a project given by its locations file
+    "locs.fpp": 'locate port Demo.Tick at "defs.fpp"\n',
+    "machine.fpp": [
+        "module Demo {",
+        "  state machine Blink {",
+        "    action light",
+        "    signal toggle",
+        "    initial enter Off",
+        "    state Off { on toggle do { light } enter On }",
+        "    state On { on toggle enter Off }",
+        "  }",
+        "}",
+        "",
+    ].join("\n"),
     "uses.fpp": [
         "module Demo {",
         "  passive component Counter {",
@@ -109,7 +123,9 @@ async function run(mode) {
     console.log(`--- server from: ${mode}`);
     const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "fpp-e2e-"));
     const decoyLog = path.join(workspace, "decoy.log");
-    const settings = { "python.defaultInterpreterPath": "" };
+    // The dialogs of the commands are those of the editor, which the suite
+    // can close, not those of the operating system
+    const settings = { "python.defaultInterpreterPath": "", "files.simpleDialog.enable": true };
     let searchPath = process.env.PATH;
     if (mode === "setting") {
         settings["fpp.serverPath"] = server;
@@ -139,7 +155,7 @@ async function run(mode) {
         await runTests({
             extensionDevelopmentPath: extension.extensionDevelopmentPath,
             extensionTestsPath: path.join(__dirname, "suite.js"),
-            extensionTestsEnv: { PATH: searchPath },
+            extensionTestsEnv: { PATH: searchPath, FPP_E2E_MODE: mode },
             launchArgs: [workspace, ...extension.launchArgs, "--disable-workspace-trust"],
         });
         if (fs.existsSync(decoyLog)) {

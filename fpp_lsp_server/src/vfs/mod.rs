@@ -139,6 +139,18 @@ impl Vfs {
         matches!(self.files.read().unwrap_or_else(PoisonError::into_inner).get(path), Some(file) if matches!(file.content, FileContent::Lsp(_)))
     }
 
+    /// The documents that the editor has open, in the order of their URIs.
+    pub(crate) fn open_uris(&self) -> Vec<String> {
+        let files = self.files.read().unwrap_or_else(PoisonError::into_inner);
+        let mut open: Vec<String> = files
+            .iter()
+            .filter(|(_, file)| matches!(file.content, FileContent::Lsp(_)))
+            .map(|(uri, _)| uri.clone())
+            .collect();
+        open.sort();
+        open
+    }
+
     pub fn clear(&self) {
         let _ = self
             .files

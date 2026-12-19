@@ -169,10 +169,23 @@ pub(crate) fn completion_items_for_sm_state(
         let mut current: Option<&fpp_ast::DefState> = None;
         for (i, seg) in qualifier.iter().enumerate() {
             let next = if i == 0 {
-                sm.node.members.iter().flatten().find_map(|m| match m {
-                    StateMachineMember::DefState(st) if st.name.data == *seg => Some(st),
-                    _ => None,
-                })
+                // The first name is looked up as an unqualified one: in
+                // the states around the cursor, innermost first, then in
+                // the state machine
+                (nodes.iter())
+                    .find_map(|node| match node {
+                        Node::DefState(around) => around.members.iter().find_map(|m| match m {
+                            StateMember::DefState(st) if st.name.data == *seg => Some(st),
+                            _ => None,
+                        }),
+                        _ => None,
+                    })
+                    .or_else(|| {
+                        sm.node.members.iter().flatten().find_map(|m| match m {
+                            StateMachineMember::DefState(st) if st.name.data == *seg => Some(st),
+                            _ => None,
+                        })
+                    })
             } else {
                 current?.members.iter().find_map(|m| match m {
                     StateMember::DefState(st) if st.name.data == *seg => Some(st),

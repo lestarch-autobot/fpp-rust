@@ -12,22 +12,6 @@ use fpp_analysis::semantics::NameGroup;
 use fpp_lsp_parser::{SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TokenAtOffset};
 use lsp_types::{CompletionItem, CompletionItemKind, CompletionParams, CompletionResponse};
 
-/// Determine the required port direction for a port-instance identifier, based
-/// on which connection endpoint (if any) encloses it.
-///
-/// The `from` side of a connection accepts only output ports and the `to` side
-/// only input ports. A topology port alias (`port Foo = i.p`) may re-export a
-/// port of either direction, so it is left unfiltered (`None`) — the direction
-/// of the port being *used* is still surfaced via each item's detail.
-fn connection_endpoint_direction(pii: &SyntaxNode) -> Option<fpp_analysis::semantics::Direction> {
-    use fpp_analysis::semantics::Direction;
-    pii.ancestors().find_map(|s| match s.kind() {
-        SyntaxKind::CONNECTION_FROM => Some(Direction::Output),
-        SyntaxKind::CONNECTION_TO => Some(Direction::Input),
-        _ => None,
-    })
-}
-
 /// Classify a state machine completion context from the token to the left of
 /// the cursor.
 ///
@@ -144,6 +128,8 @@ fn type_name_items(
     let built_in = BUILT_IN.into_iter().map(|name| CompletionItem {
         label: name.to_string(),
         kind: Some(CompletionItemKind::CLASS),
+        // Not a name of the model: written as it is
+        insert_text: Some(name.to_string()),
         ..Default::default()
     });
     let of_the_model =
@@ -322,7 +308,47 @@ fn receiver_at(
     (receiver, last_dot_start.is_some())
 }
 
+/// Whether a name is spelled like a keyword: it is written with a `$`
+fn is_keyword(name: &str) -> bool {
+    let lexed = fpp_lsp_parser::LexedStr::new(name);
+    lexed.len() == 1 && lexed.kind(0).is_keyword()
+}
+
+/// The candidates at a position (`candidates_at`), as they are answered:
+///
+/// - a name is offered once. Where a place has the same name from several
+///   scopes (a parameter of a template and a constant around the template),
+///   the first is the innermost, which is the one that the name stands for
+///   there;
+/// - a name that is spelled like a keyword is inserted with the `$` that
+///   makes it a name (`$time`), so what is inserted names the candidate.
 pub fn handle_completion(
+    state: &GlobalState,
+    request: CompletionParams,
+) -> Result<Option<CompletionResponse>> {
+    let Some(CompletionResponse::Array(mut items)) = candidates_at(state, request)? else {
+        return Ok(None);
+    };
+    let mut offered = std::collections::HashSet::new();
+    items.retain(|item| {
+        offered.insert((
+            item.kind == Some(CompletionItemKind::KEYWORD),
+            item.label.clone(),
+        ))
+    });
+    for item in &mut items {
+        if item.kind != Some(CompletionItemKind::KEYWORD)
+            && item.insert_text.is_none()
+            && is_keyword(&item.label)
+        {
+            item.insert_text = Some(format!("${}", item.label));
+        }
+    }
+    Ok(Some(CompletionResponse::Array(items)))
+}
+
+/// The candidates at a position, by the place of the cursor in the syntax
+fn candidates_at(
     state: &GlobalState,
     request: CompletionParams,
 ) -> Result<Option<CompletionResponse>> {
@@ -487,7 +513,7 @@ pub fn handle_completion(
                 t.kind() == SyntaxKind::IDENT
                     && last_dot_end.is_some_and(|dot_end| t.text_range().end() < dot_end)
             })
-            .map(|t| t.text().to_string())
+            .map(|t| crate::util::plain_name(&t))
             .collect();
 
         return Ok(
@@ -553,19 +579,16 @@ pub fn handle_completion(
         // otherwise we are on the first bare segment and complete instance names.
         let (receiver_tokens, after_dot) = receiver_at(&pii, cursor_pos);
 
-        // Ports on the `from` side of `->` must be outputs, the `to` side
-        // inputs. Topology port aliases (and anything else) are unfiltered.
-        let direction_filter = connection_endpoint_direction(&pii);
-
-        Ok(completion_items_for_port_instance(
-            state,
-            &receiver_tokens,
-            after_dot,
-            direction_filter,
-            cursor_pos,
-            &uri,
+        Ok(
+            completion_items_for_port_instance(
+                state,
+                &receiver_tokens,
+                after_dot,
+                cursor_pos,
+                &uri,
+            )
+            .map(CompletionResponse::Array),
         )
-        .map(CompletionResponse::Array))
     } else if left_token.kind() == SyntaxKind::RIGHT_ARROW
         && left_token
             .parent_ancestors()
@@ -575,52 +598,25 @@ pub fn handle_completion(
         // endpoint identifier has been typed. The empty CONNECTION_TO endpoint
         // does not contain the cursor, so complete the first segment (an
         // interface-instance name) directly.
-        Ok(completion_items_for_port_instance(
-            state,
-            &[],
-            false,
-            Some(fpp_analysis::semantics::Direction::Input),
-            cursor_pos,
-            &uri,
+        Ok(
+            completion_items_for_port_instance(state, &[], false, cursor_pos, &uri)
+                .map(CompletionResponse::Array),
         )
-        .map(CompletionResponse::Array))
     } else if starts_connection(&root, &left_token, cursor_pos) {
         // Where a connection starts, nothing of it is written, so there
         // is no source endpoint that contains the cursor
-        Ok(completion_items_for_port_instance(
-            state,
-            &[],
-            false,
-            Some(fpp_analysis::semantics::Direction::Output),
-            cursor_pos,
-            &uri,
-        )
-        .map(CompletionResponse::Array))
-    } else if let Some(match_node) = left_token
-        .parent_ancestors()
-        .find(|s| s.kind() == SyntaxKind::MATCH_KW)
-    {
-        // Completion for a port-match specifier (`match a with b`). The node
-        // (kind `MATCH_KW`) holds two `NAME_REF` port names. Per the matched
-        // numbering convention the first is an output port and the second an
-        // input port. Decide which name the cursor is on: everything up to and
-        // including the `with` keyword is the first (output) name; after it is
-        // the second (input) name.
-        // Use `descendants_with_tokens` since an incomplete first name parks the
-        // `with` keyword inside an ERROR node rather than as a direct child.
-        let with_end = match_node
-            .descendants_with_tokens()
-            .filter_map(|c| c.into_token())
-            .find(|t| t.kind() == SyntaxKind::WITH_KW)
-            .map(|t| t.text_range().end());
-
-        let direction = match with_end {
-            Some(end) if cursor_pos >= end => fpp_analysis::semantics::Direction::Input,
-            _ => fpp_analysis::semantics::Direction::Output,
-        };
-
         Ok(
-            completion_items_for_port_match(state, &uri, cursor_pos.into(), direction)
+            completion_items_for_port_instance(state, &[], false, cursor_pos, &uri)
+                .map(CompletionResponse::Array),
+        )
+    } else if left_token
+        .parent_ancestors()
+        .any(|s| s.kind() == SyntaxKind::MATCH_KW)
+    {
+        // A port of `match a with b`: either name is any port instance
+        // of the component
+        Ok(
+            completion_items_for_port_match(state, &uri, cursor_pos.into())
                 .map(CompletionResponse::Array),
         )
     } else if let Some(sm_kind) = state_machine_completion_kind(&left_token, cursor_pos) {
@@ -661,7 +657,7 @@ pub fn handle_completion(
         // `port p =`: the port of an instance, of any direction. Nothing of
         // it is written, so no port instance identifier contains the cursor
         Ok(
-            completion_items_for_port_instance(state, &[], false, None, cursor_pos, &uri)
+            completion_items_for_port_instance(state, &[], false, cursor_pos, &uri)
                 .map(CompletionResponse::Array),
         )
     } else if starts_implements_clause_name(&left_token) {

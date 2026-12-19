@@ -34,6 +34,7 @@ fpp_python_macros::fpp_sem_bindings! {
             value_map: map(node, union(Value)),
             framework_definitions: entity(FrameworkDefinitions),
             component_map: map(union(Symbol), entity(Component)),
+            refused_component_map: map(union(Symbol), entity(Component)),
             component_instance_map: map(union(Symbol), rewrap(InterfaceInstance::Component)),
             interface_map: map(union(Symbol), entity(Interface)),
             topology_map: map(union(Symbol), entity(Topology)),
