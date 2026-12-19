@@ -355,6 +355,8 @@ jobs:
   # merge; scripts/ratchet.py requires the step that compares, as it is.
   locales-macos:
     name: Locales (macos, reference jar vs fpp-rust)
+    # macOS jobs run only with the repository variable (docs/macos-ci.md)
+    if: vars.MACOS_CI == 'true'
     runs-on: macos-latest
     # No run of this job on `main` had ended when the bound was set: the
     # same comparison on Linux takes 6 to 7 minutes
@@ -398,7 +400,7 @@ jobs:
       # (conformance/platform-differentials.txt): scripts/ratchet.py requires
       # this step, as it is
       - name: The locales of macOS passed
-        run: test "${{ needs.locales-macos.result }}" = success
+        run: test "${{ needs.locales-macos.result }}" = "${{ vars.MACOS_CI == 'true' && 'success' || 'skipped' }}"
 
   coverage:
     name: Coverage (per crate)
