@@ -25,15 +25,29 @@
 # RUSTUP_TOOLCHAIN=nightly and FPP_COVERAGE_BRANCH=1.
 # ----------------------------------------------------------------------
 
+set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 unit_tests=true
-if test "$1" = "--no-unit-tests"; then unit_tests=false; fi
+if test "${1:-}" = "--no-unit-tests"; then unit_tests=false; fi
 branch=${FPP_COVERAGE_BRANCH:+--branch}
 
 # Instrument every build below and collect the profiles under target/
 eval "$(cargo llvm-cov show-env --export-prefix $branch)"
+
+# The profiles (a file for each process: tens of gigabytes for the suites)
+# are removed when the script ends, also where it fails or is interrupted:
+# the reports are written by then, and the files once filled a disk.
+profiles=$(dirname "${LLVM_PROFILE_FILE:?no profiles: cargo llvm-cov show-env failed}")
+remove_profiles()
+{
+  find "$profiles" -maxdepth 1 -type f -name '*.profraw' \
+    -exec "$root/scripts/remove-tree.sh" {} +
+}
+trap remove_profiles EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 cargo llvm-cov clean --workspace
 
 cargo build -p fpp
