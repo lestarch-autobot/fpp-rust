@@ -264,9 +264,15 @@ jobs:
           test-working-directory: ../fprime/TestDeploymentsProject
           binary: build-artifacts/Linux/Ref/bin/Ref
           gds-args: --dictionary build-artifacts/Linux/Ref/dict/RefTopologyDictionary.json
-          pytest-args: Ref --deployment-config ${{ github.workspace }}/../fprime/TestDeploymentsProject/Ref/test/int/int_config.json
+          pytest-args: Ref --deployment-config ${{ github.workspace }}/../fprime/TestDeploymentsProject/Ref/test/int/int_config.json --junitxml=${{ github.workspace }}/out/integration-tests.xml
           timeout: "600"
           valgrind: "true"
+      # pytest passes with skipped tests: 14 of the 30 skipped here, unseen,
+      # while fprime-wasm was not installed.
+      - name: Every test ran and none was skipped
+        run: |
+          python3 scripts/fprime/check-junit.py --self-test
+          python3 scripts/fprime/check-junit.py out/integration-tests.xml
       # upload-artifact takes no path with `..`, and F Prime is outside the
       # workspace: without the copy, no log of the GDS is kept.
       - name: Copy the logs of the GDS into the workspace

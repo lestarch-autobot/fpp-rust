@@ -262,7 +262,8 @@ and data products against it; the dictionary has the section
 (`ref.yml`), the executable runs under valgrind and `fprime-wasm` is
 installed: without it the 14 tests of `test_rust.py` and `test_fpy.py`
 skip, as they did in this workflow up to `7fa412072` (16 passed, 14
-skipped). Not run: the jobs for other platforms
+skipped). The job fails when a test is skipped
+(`scripts/fprime/check-junit.py`). Not run: the jobs for other platforms
 (cross-compilation, Raspberry Pi, Zephyr and the like), which run the same
 tools on the same models, and the fprime-community reference projects.
 
