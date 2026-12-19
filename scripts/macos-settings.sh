@@ -92,18 +92,24 @@ settings_in_file() {
 # written into the file where the system wants a list is no setting for
 # `defaults` and stays in the file; so the files are edited. The editor
 # writes XML: a file is then put into the form that it had when the
-# settings were recorded (`defaults write` makes an XML file binary), or,
-# without a record, into the form that it has now.
+# settings were recorded. Without a record that form is not known
+# (`defaults write` makes an XML file binary), so the function refuses:
+# status 2 and nothing changed.
 settings_remove() {
+    if test ! -f "${settings_copies:-}/files"; then
+        echo "settings_remove: the settings are not recorded (settings_record first, or scripts/macos-in-state.sh absent COMMAND)" >&2
+        return 2
+    fi
     defaults delete -g "${1:?}" > /dev/null 2>&1
     defaults delete NSGlobalDomain "$1" > /dev/null 2>&1
     settings_edited=false
     for settings_file in "$settings_user/.GlobalPreferences.plist" "$settings_user/.GlobalPreferences_m.plist"; do
         test -f "$settings_file" || continue
         settings_in_file "$1" "$settings_file" || settings_in_file "Sig_$1" "$settings_file" || continue
+        # a file that was not there when the settings were recorded
+        # keeps the form that it has
         settings_form=$(head -c 6 "$settings_file")
-        settings_copy=
-        test ! -f "${settings_copies:-}/files" || settings_copy=$(settings_recorded "$settings_file")
+        settings_copy=$(settings_recorded "$settings_file")
         test -z "$settings_copy" || settings_form=$(head -c 6 "$settings_copies/$settings_copy")
         /usr/libexec/PlistBuddy -c "Delete :$1" "$settings_file" > /dev/null 2>&1
         /usr/libexec/PlistBuddy -c "Delete :Sig_$1" "$settings_file" > /dev/null 2>&1

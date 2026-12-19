@@ -52,6 +52,7 @@ euro=$(printf 'eur\342\202\254.fpp')
 unset_locale="env -u LANG -u LC_ALL -u LC_CTYPE -u LC_MESSAGES -u LC_COLLATE -u LC_TIME -u LC_NUMERIC -u LC_MONETARY -u JDK_JAVA_OPTIONS"
 
 differences=0
+declared=0
 unlisted=0
 cases=0
 # measure STATE: in the settings of now, in each environment
@@ -74,14 +75,23 @@ measure() {
                     verdict="DIFFERENT ($tool: reference $(xxd -p "$out/scala.txt" | tr -d '\n'), ours $(xxd -p "$out/rust.txt" | tr -d '\n'))"
                 done
             done
-            # declared (STATUS.md, fpp/tests/macos-streams): with an empty
-            # list of languages and an `@` in `LANG` the runtime takes a
-            # character set from the name of `LANG`, by a rule that is
-            # fitted to a few names only
-            case "$verdict|$(settings_show AppleLanguages)|$environment" in
-                same*) ;;
-                *"|()|"*LANG=*@*) verdict="declared: an empty list of languages and an @ in LANG; ${verdict#DIFFERENT }" ;;
-                *) differences=$((differences + 1)) ;;
+            # declared (README.md, STATUS.md, the record test of
+            # fpp/src/locale.rs): with an empty list of languages the
+            # runtime takes a character set from a `LANG` with an `@` by a
+            # rule that the tools do not have; in these three environments
+            # the bytes written differ. They must differ there, and
+            # nowhere else.
+            case "$(settings_show AppleLanguages)|$environment" in
+                "()|LANG=de_DE@euro LC_CTYPE=POSIX" | "()|LANG=xx_YY.UTF-8@euro" | "()|LANG=de_DE.utf8@euro")
+                    case "$verdict" in
+                        same)
+                            verdict="DIFFERENT (declared to differ, and the same)"
+                            differences=$((differences + 1)) ;;
+                        *)
+                            verdict="declared: an empty list of languages and this LANG with an @; ${verdict#DIFFERENT }"
+                            declared=$((declared + 1)) ;;
+                    esac ;;
+                *) test "$verdict" = same || differences=$((differences + 1)) ;;
             esac
         fi
         cases=$((cases + 1))
@@ -249,5 +259,5 @@ for region in absent en_US fr_FR; do
     done
 done
 
-echo "$cases cases, $differences differences between the reference and the tools, $unlisted character sets that are not listed" | tee -a "$out/record.txt"
+echo "$cases cases, $differences differences between the reference and the tools, $declared declared (3 in each state with an empty list), $unlisted character sets that are not listed" | tee -a "$out/record.txt"
 test "$differences" = 0 && test "$unlisted" = 0

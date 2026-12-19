@@ -22,8 +22,15 @@ runtime takes.
 
 One deviation is declared (STATUS.md, "Messages of the XML parser"): the
 Java runtime has the messages of its XML parser in ten languages, we have
-them in English. A case of DECLARED must differ in the text of that message
-and in nothing else; if it agrees or differs in more, the run fails.
+them in English. The cases of it are known beforehand (`declares`): each
+must be that deviation and no other case may be, or the run fails; the run
+prints them as `declared` with their number. A case is the deviation
+(`deviation`) if the status, the standard output, the files written and the
+standard error outside the text of the message are identical, the message
+of the reference differs from ours, and ours is, byte for byte, what the
+reference itself prints for the same input in the same environment when
+its language is English (`-Duser.language=en`): so ours is the English
+message of the same error, and that of the reference is not English.
 
 `--self-test` shows that the comparison fails where it should: our tool in a
 UTF-8 locale against the reference in ISO-8859-1 (what a tool that ignores
@@ -188,12 +195,57 @@ SYSTEM = [
 MALFORMED = ("fpp-from-xml", ["bad.xml"])
 DIRECTORY = ("fpp-from-xml", ["."])
 DECLARED = [(name, *case) for name in ("de_DE.UTF-8", "messages-de") for case in (MALFORMED, DIRECTORY)]
-# With `--system` the language of the runtime is that of the settings of
-# the user of macOS, or of the environment where the settings have no
-# language (measured: German in `LANG=de_DE` with an empty list of
-# languages): on the cases of the declared deviation the message may
-# differ in any environment, and nothing else may.
-SYSTEM_MAY_DIFFER = [MALFORMED, DIRECTORY]
+# The languages in which the runtime has the messages of its XML parser,
+# besides English (Portuguese of Brazil only). Measured on macOS: de, fr,
+# ja by the settings, de, zh, ja by the environment.
+MESSAGE_LANGUAGES = {"de", "es", "fr", "it", "ja", "ko", "pt-BR", "sv", "zh"}
+# the reference with its language set to English
+ENGLISH = {"FPP_REF_JAVA_OPTIONS": "-Duser.language=en"}
+
+
+def system_languages():
+    """`AppleLanguages` of the user of macOS as `defaults` prints it: None
+    without the setting (a text where the system wants a list is none), or
+    the list."""
+    try:
+        result = subprocess.run(["defaults", "read", "-g", "AppleLanguages"],
+                                capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return None
+    return printed_languages(result.stdout) if result.returncode == 0 else None
+
+
+def printed_languages(printed):
+    """The list that `defaults read` printed, or None if it is no list."""
+    printed = printed.strip()
+    if not printed.startswith("("):
+        return None
+    return [item.strip().strip('",') for item in printed.strip("()").splitlines() if item.strip()]
+
+
+def has_messages(language):
+    """Whether the runtime has messages for `language`, a name like `de-DE`,
+    `de_DE.UTF-8` or `pt-BR`."""
+    parts = language.replace("_", "-").split(".")[0].split("-")
+    return parts[0] in MESSAGE_LANGUAGES or "-".join(parts[:2]) in MESSAGE_LANGUAGES
+
+
+def declares(environments, name, variables, case, languages):
+    """Whether `case` in the environment `name` is one of the declared
+    deviation. On Linux: the cases of DECLARED. With `--system` (measured
+    on macOS 26, STATUS.md): the two documents that are not well-formed,
+    in every environment if the first language of the settings of the user
+    is one of the runtime's; in none if it is another or there is no
+    setting; and with an empty list where the locale of messages of the
+    environment (`LC_ALL`, `LC_MESSAGES`, `LANG`) names such a language."""
+    if environments is not SYSTEM:
+        return (name, *case) in DECLARED
+    if case not in (MALFORMED, DIRECTORY) or languages is None:
+        return False
+    if languages:
+        return has_messages(languages[0])
+    locale = variables.get("LC_ALL") or variables.get("LC_MESSAGES") or variables.get("LANG") or ""
+    return has_messages(locale)
 
 E_ACUTE = "\u00e9"
 LATIN1_NAME = b"caf\xe9"
@@ -349,29 +401,44 @@ def only_message_differs(scala, rust):
     return scala[2] != rust[2] and position(scala[2]) is not None and position(scala[2]) == position(rust[2])
 
 
+def deviation(scala, rust, english):
+    """Whether `rust` against `scala` is the declared deviation: they
+    differ in the text of the message only, and `rust` is in everything
+    what the reference gives with its language set to English (`english`)."""
+    return only_message_differs(scala, rust) and rust == english
+
+
 def differences(environments, cases, ours=RUST):
     """The number of `cases` (tool, arguments) on which the tools of `ours`
-    differ from the reference in one of `environments` (name, variables)."""
+    differ from the reference in one of `environments` (name, variables),
+    and the number of cases of the declared deviation."""
     count = 0
+    deviations = 0
+    languages = system_languages() if environments is SYSTEM else None
     for name, variables in environments:
         for tool, arguments in cases:
             scala = run(SCALA, tool, arguments, variables)
             rust = run(ours, tool, arguments, variables)
-            declared = (name, tool, arguments) in DECLARED
-            if only_message_differs(scala, rust) if declared else scala == rust:
+            declared = declares(environments, name, variables, (tool, arguments), languages)
+            if not declared and scala == rust:
                 continue
-            if environments is SYSTEM and (tool, arguments) in SYSTEM_MAY_DIFFER and only_message_differs(scala, rust):
+            if declared and deviation(scala, rust, run(SCALA, tool, arguments, {**variables, **ENGLISH})):
+                deviations += 1
                 print(f"declared {name} {tool}: the message of the XML parser is in the language of the runtime "
-                      f"({scala[2].rpartition(b'; ')[2][:60]!r}), nothing else differs")
+                      f"({scala[2].rpartition(b'; ')[2][:60]!r}), ours is that of the reference in English, "
+                      "nothing else differs")
                 continue
             count += 1
             shown = b" ".join(os.fsencode(a) if isinstance(a, str) else a for a in arguments)
             print(f"DIFFERENT {name} {tool} {shown!r}"
-                  + (" (declared: only the message of the XML parser may differ, and must)" if declared else ""))
+                  + (" (declared: the message of the XML parser must differ, ours must be that of the "
+                     "reference in English, and nothing else may differ)" if declared else ""))
             for what, first, second in zip(("status", "stdout", "stderr", "files"), scala, rust):
                 if first != second:
                     print(f"  {what}: reference {str(first)[:300]}\n  {what}: ours      {str(second)[:300]}")
-    return count
+    if environments is SYSTEM:
+        print(f"AppleLanguages: {'no setting' if languages is None else languages}")
+    return count, deviations
 
 
 def listed_tests():
@@ -438,7 +505,27 @@ def main():
         if only_message_differs(german, german) or only_message_differs(german, (0, *english[1:])) \
                 or only_message_differs(german, (*english[:2], english[2].replace(b"47", b"48"), english[3])):
             sys.exit("error: the declared deviation admits more than the text of the message")
-        print("self-test: the declared deviation is the text of the message and nothing else")
+        # ours must be the message of the reference in English: not another
+        # English message, not the German one, not the French one
+        forced = run(SCALA, *MALFORMED, {"LC_ALL": "de_DE.UTF-8", **ENGLISH})
+        other = (*english[:2], english[2].replace(b"must be terminated", b"must be ended"), english[3])
+        french = run(SCALA, *MALFORMED, {"LC_ALL": "de_DE.UTF-8", "FPP_REF_JAVA_OPTIONS": "-Duser.language=fr"})
+        if forced != english or not deviation(german, english, forced) or other == english \
+                or deviation(german, other, forced) or deviation(german, german, forced) \
+                or french in (german, english) or deviation(german, french, forced):
+            sys.exit("error: the declared deviation admits a message that is not that of the reference in English")
+        print("self-test: the declared deviation is the text of the message and nothing else, "
+              "and ours the message of the reference in English")
+        # the cases that `--system` expects of it, as measured on macOS
+        expected = {None: 0, "(\n)": 8, '(\n    "de-DE"\n)': 32, '(\n    "ja-JP",\n    "en-US"\n)': 32,
+                    '(\n    "en-US",\n    "de-DE"\n)': 0, "en": 0, '(\n    "pt-PT"\n)': 0, '(\n    "pt-BR"\n)': 32}
+        for printed, number in expected.items():
+            languages = None if printed is None else printed_languages(printed)
+            found = sum(declares(SYSTEM, name, variables, case, languages)
+                        for name, variables in SYSTEM for case in CASES)
+            if found != number:
+                sys.exit(f"error: {found} cases of the declared deviation with AppleLanguages {printed!r}, not {number}")
+        print("self-test: the cases of the declared deviation with --system are those measured on macOS")
         # tools that print one word and succeed: the comparison itself, as
         # `main` runs it, must report every case and every listed test
         tests = listed_tests()
@@ -465,14 +552,16 @@ def compare(environments, ours):
     on the listed supplemental tests; return the exit status, the number of
     cases, of cases that differ and of listed tests that differ."""
     report_locales(environments)
-    count = differences(environments, CASES, ours)
+    count, deviations = differences(environments, CASES, ours)
     cases = len(environments) * len(CASES)
     if environments is ENVIRONMENTS:
         named = [(str(variables), variables) for variables in CASE_ENVIRONMENTS]
-        count += differences(named, [CASE_OF_ENVIRONMENT], ours)
+        count += differences(named, [CASE_OF_ENVIRONMENT], ours)[0]
         cases += len(named)
         environments = environments + named
-    print(f"{cases} cases in {len(environments)} environments, {count} differences")
+    print(f"{cases} cases in {len(environments)} environments, {count} differences, "
+          f"{deviations} of the declared deviation (each expected: a case that is expected and is not "
+          "the deviation, or is not expected and differs, is a difference)")
     tests = listed_tests()
     listed = listed_differences(tests, ours)
     print(f"{len(tests)} supplemental tests of {ratchet.PLATFORM_DIFFERENTIALS.relative_to(ROOT)} "

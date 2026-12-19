@@ -706,7 +706,20 @@ mod tests {
             value.split(' ').next().unwrap()
         };
         let characters = |line| field(line, "locale: LC_CTYPE=").trim_matches('"');
+        // The environments in which, with an empty list of languages, the
+        // character set of the tools is declared not to be that of the
+        // runtime (README.md, "Deliberate differences"), with what the
+        // tools take: the runtime has ISO8859-1 in the first and US-ASCII
+        // in the others. In the last the bytes of the record are the same
+        // (`?` for its characters, which KOI8-R does not have either).
+        const DECLARED: [(&str, Option<&str>); 4] = [
+            ("LANG=de_DE@euro LC_CTYPE=POSIX", None),
+            ("LANG=xx_YY.UTF-8@euro", Some("UTF-8")),
+            ("LANG=de_DE.utf8@euro", Some("utf8")),
+            ("LANG=de_DE.KOI8-R@euro", Some("KOI8-R")),
+        ];
         let (mut cases, mut states, mut without, mut texts) = (0, 0, 0, 0);
+        let mut declared = 0;
         for line in record.lines() {
             let Some((_, case)) = line.split_once(" | env '") else {
                 // the settings of the cases that follow
@@ -767,7 +780,21 @@ mod tests {
                 "US-ASCII" => None,
                 name => Some(name.to_string()),
             };
-            assert_eq!(locale.codeset(), expected, "{line}");
+            // the declared difference: an empty list of languages and one
+            // of four values of `LANG` with an `@`; the tools take what
+            // DECLARED says there, which is not what the runtime has
+            let empty = LANGUAGES.with_borrow(|languages| *languages == Some(Preferred::None));
+            let of_tools = DECLARED
+                .iter()
+                .find(|(declared, _)| empty && *declared == environment);
+            match of_tools {
+                Some((_, of_tools)) => {
+                    assert_eq!(locale.codeset().as_deref(), *of_tools, "{line}");
+                    assert_ne!(locale.codeset(), expected, "declared, and equal: {line}");
+                    declared += 1;
+                }
+                None => assert_eq!(locale.codeset(), expected, "{line}"),
+            }
             // the language of the default locale: `en` and `en_001` are
             // what the runtime has where the tools have no language
             let language = language_of(field(line, " default="));
@@ -794,9 +821,9 @@ mod tests {
             assert!(line.contains(arguments), "arguments are UTF-8: {line}");
             cases += 1;
         }
-        assert!(
-            cases >= 2398 && states >= 22 && without >= 3 && texts >= 3,
-            "{cases} {states} {without} {texts}"
+        assert_eq!(
+            (cases, states, without, texts, declared),
+            (2596, 22, 3, 3, 3 * DECLARED.len())
         );
     }
 

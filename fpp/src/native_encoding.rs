@@ -380,7 +380,7 @@ mod tests {
             names.insert(name);
             cases += 1;
         }
-        assert!(cases >= 2398 && names.len() >= 29, "{cases} {names:?}");
+        assert!(cases == 2596 && names.len() == 29, "{cases} {names:?}");
         // every character set of the record is listed, and every listed
         // one is in the record and is one that the tools have
         let listed = MACOS_CODESETS

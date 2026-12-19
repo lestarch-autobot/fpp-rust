@@ -15,16 +15,22 @@ against that goal, at nasa/fpp `8677d76` (`v4.0.0a3`):
 - Deliberate differences: where the reference dies with a JVM
   `StackOverflowError` (deep nesting, long expressions) fpp-rust succeeds or
   reports an error, and JVM stack traces are not reproduced. The messages
-  of the XML parser are English, where the Java runtime has them in the
-  language of its default locale: on Linux in a locale of one of its ten
-  other languages (`LC_ALL=de_DE.UTF-8`); on macOS, measured, not
-  in any locale while the user has no setting `AppleLanguages`, and in
-  such a locale (`LANG=de_DE`) where that setting is an empty list (a
-  state that only the test scripts of this repository were seen to
-  make); where the setting names such a language the default locale has
-  it, and the messages are not measured. In that empty-list
-  state the character set of the standard streams may also differ where
-  `LANG` has an `@`. See [STATUS.md](STATUS.md).
+  of the XML parser (`fpp-from-xml` on a document that is not
+  well-formed) are English, where the Java runtime has them in ten other
+  languages; nothing else of the output differs. On Linux that is in a
+  locale of such a language (`LC_ALL=de_DE.UTF-8`, or `LC_MESSAGES`
+  alone: `Content ist nicht zulässig in Prolog.` for `Content is not
+  allowed in prolog.`). On macOS (measured on 26.6.2) it is where the
+  first language of the user's setting `AppleLanguages` is such a
+  language (`de-DE`, `fr-FR`, `ja-JP` measured), in every environment,
+  `LC_ALL=C` included, and never without that setting, whatever the
+  locale. Only where the setting is an empty list, a state that only the
+  test scripts of this repository were seen to make: the language is that
+  of the locale as on Linux, and the bytes written differ in three
+  environments with an `@` in `LANG` (`LANG=de_DE@euro LC_CTYPE=POSIX`:
+  the reference writes `é` as the byte E9, fpp-rust `?`;
+  `LANG=xx_YY.UTF-8@euro` and `LANG=de_DE.utf8@euro`: the reference
+  writes `?` for `€`, fpp-rust UTF-8). See [STATUS.md](STATUS.md).
 
 The repository contains one implementation of the FPP front end (lexer, parser,
 AST, semantic analysis) that serves both

@@ -1885,24 +1885,30 @@ is not a test:
   An empty list is not the state of a system as installed: these
   scripts left it behind on a machine that had no setting; they now put
   every file of settings that they touch back byte for byte and fail
-  otherwise (`scripts/macos-settings.sh`). Declared for that state only:
-  (1) where `LANG` has an `@`, the runtime takes a character set from
-  the name in `LANG`; the rule above is fitted to nine names, all of
-  locales that are not installed (`@euro`: the character set of the
-  name, ISO-8859-1 without one; `@zz`: nothing), and
-  `scripts/macos-streams.sh` prints a difference there as `declared`
-  and does not count it; (2) the default locale of the runtime has the
-  language of the environment, so in a locale of German, Chinese or
-  Japanese the messages of the XML parser are in that language: the
-  declared deviation below ("Messages of the XML parser"), which
-  `differential-locales.py --system` accepts in that message only and
-  prints as `declared`. With no setting or a language in the list the
-  runtime prints them in the language of the list (English on the
-  machine measured), whatever the environment. One oddity of the
-  runtime, without effect on the tools: with the language `ja-JP` in
-  the locales `kk_KZ.PT154` and `zh_HK.Big5HKSCS` its default locale is
-  `jz_JP`. Not measured: other versions of macOS; a `LANG` with `@`
-  beside a locale that the C library sets. The tools read the
+  otherwise (`scripts/macos-settings.sh`). Declared for that state only
+  (the tools differ from the reference there, in the bytes written and
+  not only in a name): with an empty list the runtime takes a character
+  set from a `LANG` with an `@` by a rule that the tools have only in
+  part (`@euro`: the character set that the name has, ISO-8859-1 without
+  one; any other name: nothing). Of the 15 such environments of the
+  record it holds in 11.
+  In `LANG=de_DE@euro LC_CTYPE=POSIX` the runtime has ISO-8859-1 and
+  writes U+00E9 as the byte E9, the tools write `?`; in
+  `LANG=xx_YY.UTF-8@euro` and `LANG=de_DE.utf8@euro` it has US-ASCII
+  and writes `?` for U+20AC, the tools write UTF-8; in
+  `LANG=de_DE.KOI8-R@euro` it has US-ASCII and the tools KOI8-R (the
+  bytes of the record are the same; a Cyrillic letter would differ).
+  The rule is not fitted further. The record test has these four
+  environments by name: it requires the difference there (12 cases) and
+  the character set of the record in the other 2,584;
+  `scripts/macos-streams.sh` requires a difference in the first three
+  (`declared`, 3 in each state with an empty list) and none elsewhere.
+  The language of the messages of the XML parser, in this state and in
+  the others, is the deviation below ("Messages of the XML parser").
+  One oddity of the runtime, without effect on the tools: with the
+  language `ja-JP` in the locales `kk_KZ.PT154` and `zh_HK.Big5HKSCS`
+  its default locale is `jz_JP`. Not measured: other versions of macOS.
+  The tools read the
   first preferred language from the files of the settings with a reader
   of their own (`fpp/src/locale/plist.rs`: the binary form and the XML
   form of a property list, the one key `AppleLanguages`; no process, no
@@ -2042,11 +2048,44 @@ locale of German, French, Italian, Spanish, Swedish, Portuguese (Brazil),
 Japanese, Korean or Chinese (simplified, traditional), the standard error
 of `fpp-from-xml` for a document that is not well-formed therefore differs
 from the reference in the text of the message; the position, the exit
-status and the output are the same. Of the ten languages **only German is
-measured**: `scripts/differential-locales.py` has such a document and a
-German locale (`LC_ALL`, and `LC_MESSAGES` alone), in CI, and requires of
-those cases that the message differs and nothing else does. The other nine
-are declared from the list of bundles of the runtime, not measured.
+status and the output are the same. Where the language is another, measured:
+
+- **Linux:** the locale of messages of the environment (`LC_ALL`,
+  `LC_MESSAGES`, `LANG`). In `LC_ALL=de_DE.UTF-8` and with
+  `LC_MESSAGES=de_DE.UTF-8` alone the reference prints `Elementtyp "x"
+  muss mit dem entsprechenden Endtag "</x>" beendet werden.` and `Content
+  ist nicht zulässig in Prolog.` where the tools print `The element type
+  "x" must be terminated by the matching end-tag "</x>".` and `Content is
+  not allowed in prolog.`
+- **macOS** (26.6.2): the first language of the user's setting
+  `AppleLanguages`, **whatever the environment**. With `("de-DE")` the
+  reference prints the two German messages above in each of 16
+  environments, `LC_ALL=C` and `LANG=en_US.UTF-8` among them (`Content
+  ist nicht zul?ssig in Prolog.` in `C`); with `("fr-FR")` `Le type
+  d'élément "x" doit se terminer par la balise de fin correspondante
+  "</x>".` and `Contenu non autorisé dans le prologue.`; with `("ja-JP")`
+  the Japanese ones (`?` for each character in a character set without
+  them). 32 cases in each of the three states. Without the setting the
+  reference prints English in every environment, German locales
+  included: no case. With an empty list (a state that only the test
+  scripts of this repository were seen to make) the language is that of
+  the environment as on Linux: 8 cases (`LANG=de_DE`,
+  `LC_ALL=zh_CN.GBK`, `zh_CN.GB18030`, `ja_JP.SJIS`).
+
+`scripts/differential-locales.py` knows these cases beforehand
+(`declares`: on Linux four, in CI; with `--system` from `defaults read -g
+AppleLanguages` and the environment) and fails if a case that it expects
+is not the deviation or a case that it does not expect differs; it prints
+each as `declared` and their number. A case is the deviation only if
+status, standard output, written files and the standard error outside the
+text of the message are identical, the message of the reference differs
+from ours, and ours is byte for byte what the reference prints for that
+input in that environment when started with `-Duser.language=en`: the
+English message of the same error. That last check ran on Linux only; on
+macOS it is not measured yet, nor are the other seven languages there
+(Italian, Spanish, Swedish, Portuguese, Korean and both Chinese by the
+setting: expected from the list of bundles of the runtime, and a run in
+such a state fails if they are not as expected).
 
 Charsets. The reference reads every charset of its JVM. The reader has
 UTF-8, CESU-8, UTF-16 and UCS-2, UTF-32 and UCS-4, the 104 single-byte
