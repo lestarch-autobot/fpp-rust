@@ -154,6 +154,9 @@ def main():
     macos = macos_ci(args.repo)
     print(f"macOS jobs of CI: {'on' if macos else 'off'} (repository variable MACOS_CI)")
     problems, passed = verdict(runs, macos)
+    ran = {run["name"] for run in runs if run.get("conclusion") == "success"}
+    not_run = sorted(set(passed) - ran)
+    passed = sorted(set(passed) & ran)
     counts = collections.Counter(
         next((platform for platform in PLATFORMS if f"({platform}" in name), "no platform in the name")
         for name in passed
@@ -164,7 +167,10 @@ def main():
         print(f"NOT GREEN {problem}")
     if problems:
         sys.exit(f"{args.sha}: {len(problems)} checks did not run to a pass")
-    print(f"{args.sha}: {len(passed)} checks passed, none cancelled, running or failed")
+    for name in not_run:
+        print(f"     skipped by design: {name}")
+    print(f"{args.sha}: {len(passed)} checks passed, {len(not_run)} skipped by design, "
+          "none cancelled, running or failed")
 
 
 if __name__ == "__main__":
