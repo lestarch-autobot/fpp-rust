@@ -278,7 +278,34 @@ def platform_rule_cases():
         ("the required job does not run when the job failed", changed("    if: always()\n", "    if: success()\n")),
         ("another job than the required one needs the job", changed("  differential:", "  other:")),
     ]
+    # the macOS jobs of CI are off without a repository variable
+    # (docs/macos-ci.md): the job has that condition and no other, and the
+    # required job tests for the result that the variable makes
+    condition = f"    runs-on: macos-latest\n    if: {ratchet.MACOS_CONDITION}\n"
+    variable_gate = gate.replace("success", ratchet.MACOS_RESULT)
+    by_variable = changed("    runs-on: macos-latest\n", condition).replace(gate, variable_gate)
+    assert by_variable.count("vars.MACOS_CI") == 2
+    no_comparison += [
+        ("the job has the condition of the variable and the required job tests for a pass only",
+         changed("    runs-on: macos-latest\n", condition)),
+        ("the required job tests for the result of the variable and the job has no condition",
+         changed(gate, variable_gate)),
+        ("the job has the condition of another variable",
+         by_variable.replace(condition, condition.replace("MACOS_CI", "OTHER"))),
+        ("the job has the condition of the variable with a value that is never set",
+         by_variable.replace(condition, condition.replace("'true'", "'never'"))),
+        ("the job has the condition of the variable and another",
+         by_variable.replace(condition, condition.rstrip("\n") + " && false\n")),
+        ("the job has the condition of the variable and may fail",
+         by_variable.replace(condition, condition + "    continue-on-error: true\n")),
+        ("the required job accepts a job that did not run, whatever the variable",
+         by_variable.replace(variable_gate, gate.replace("success", "skipped"))),
+        ("a job on Linux has the condition of the variable",
+         by_variable.replace("macos-latest", "ubuntu-latest")),
+    ]
     return [
+        ("macOS left out, the live comparison named and run by CI on macOS when the variable is set",
+         "linux\n", [line], by_variable, None),
         ("a test without the file", None, [], workflow, None),
         ("every platform", "linux\nmacos\n", [], workflow, None),
         ("macOS left out to hide a failure there: no live comparison is named",

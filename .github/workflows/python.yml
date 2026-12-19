@@ -40,11 +40,11 @@ jobs:
           - { python-version: "3.12", part: sweeps }
           - { python-version: "3.13", part: sweeps }
         # The other two platforms run one Python, so their sweeps run on it
-        include:
-          - { runner: ubuntu-24.04-arm, python-version: "3.12", part: functional }
-          - { runner: ubuntu-24.04-arm, python-version: "3.12", part: sweeps }
-          - { runner: macos-latest, python-version: "3.12", part: functional }
-          - { runner: macos-latest, python-version: "3.12", part: sweeps }
+        # macOS only with the repository variable MACOS_CI (docs/macos-ci.md)
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"runner":"ubuntu-24.04-arm","python-version":"3.12","part":"functional"},{"runner":"ubuntu-24.04-arm","python-version":"3.12","part":"sweeps"}',
+          vars.MACOS_CI == 'true' && ',{"runner":"macos-latest","python-version":"3.12","part":"functional"},{"runner":"macos-latest","python-version":"3.12","part":"sweeps"}' || '')) }}
     env:
       SWEEPS: tests/test_binding_sweep.py tests/test_model_sizes.py
     steps:

@@ -52,27 +52,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # The unit-test builds (the output of `fpp-to-cpp -u`: TesterBase,
-          # GTestBase) are the slow ones: compared on one platform in every
-          # run, on the other two in the weekly run (`weekly`).
-          - name: linux-x86_64
-            runner: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            # project: a project outside the F Prime repository, in a
-            # directory with a space in its name, without the model patch.
-            builds: framework ref framework-ut ref-ut fpptest-ut project
-            weekly: framework ref framework-ut ref-ut fpptest-ut project
-          - name: linux-aarch64
-            runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
-            builds: framework ref
-            weekly: framework ref framework-ut ref-ut fpptest-ut
-          - name: macos-arm64
-            runner: macos-latest
-            target: aarch64-apple-darwin
-            builds: framework ref
-            weekly: framework ref framework-ut ref-ut fpptest-ut
+        # The unit-test builds (the output of `fpp-to-cpp -u`: TesterBase,
+        # GTestBase) are the slow ones: compared on one platform in every
+        # run, on the other two in the weekly run (`weekly`).
+        # project: a project outside the F Prime repository, in a
+        # directory with a space in its name, without the model patch.
+        # macOS only with the repository variable MACOS_CI (docs/macos-ci.md)
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"name":"linux-x86_64","runner":"ubuntu-latest","target":"x86_64-unknown-linux-gnu","builds":"framework ref framework-ut ref-ut fpptest-ut project","weekly":"framework ref framework-ut ref-ut fpptest-ut project"},{"name":"linux-aarch64","runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","builds":"framework ref","weekly":"framework ref framework-ut ref-ut fpptest-ut"}',
+          vars.MACOS_CI == 'true' && ',{"name":"macos-arm64","runner":"macos-latest","target":"aarch64-apple-darwin","builds":"framework ref","weekly":"framework ref framework-ut ref-ut fpptest-ut"}' || '')) }}
     env:
       BUILDS: ${{ inputs.builds || (github.event_name == 'schedule' && matrix.weekly) || matrix.builds }}
       # The builds that are also compared with the fprime-fpp release.
@@ -278,6 +267,8 @@ jobs:
   wheel-macos-x86_64:
     name: Wheel (macos-x86_64)
     runs-on: macos-15-intel
+    # macOS only with the repository variable MACOS_CI (docs/macos-ci.md)
+    if: vars.MACOS_CI == 'true'
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

@@ -2389,6 +2389,14 @@ Open:
   a signal: SIGABRT with the message of the Rust runtime or of the C
   library named above (both seen on a runner). SIGSEGV, SIGABRT without
   that message, and any panic of the server fail.
+- **macOS is not checked by CI.** Its jobs are kept and off
+  (`docs/macos-ci.md`): hosted macOS runners are not reliably available
+  to this account, so a job was cancelled after an hour in the queue and
+  blocked the merge of pull request 149. The four macOS checks are no
+  longer required by `main`. macOS is qualified for each merge by a run
+  of the macOS jobs on a macOS machine, which is not a run of CI; the
+  supplemental tests that leave out macOS are compared with the reference
+  only there.
 - **Every request the server announces has a test on every model against
   the reference** (`docs/lsp-oracles.md`,
   `scripts/lsp-requests-vs-scala.py`). The formatted copies of four deeply

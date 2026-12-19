@@ -18,7 +18,9 @@ Two jobs may not share a name (the wheel jobs of two runners once did, so
 a cancelled macOS job stood next to a passing Linux job of the same name):
 two runs of one name that belong to one run of a workflow are refused.
 
-Every platform in PLATFORMS must have each of the checks in ON_EVERY.
+Every platform in PLATFORMS must have each of the checks in ON_EVERY; macOS
+only when the repository variable MACOS_CI is `true` (docs/macos-ci.md):
+without it the macOS jobs do not exist or are skipped, and are no run.
 It prints the number of passed checks per platform.
 """
 
@@ -34,14 +36,25 @@ SKIPPED = {
     "Attach the distributions to the release",
 }
 
-PLATFORMS = ["linux-x86_64", "linux-aarch64", "macos"]
+# The jobs of their own on macOS: skipped unless the repository variable
+# MACOS_CI is `true` (docs/macos-ci.md). The macOS jobs of a matrix do not
+# exist without it
+SKIPPED_WITHOUT_MACOS = {
+    "Locales (macos, reference jar vs fpp-rust)",
+    "Wheel (macos-x86_64)",
+}
+
+LINUX = ["linux-x86_64", "linux-aarch64"]
+PLATFORMS = LINUX + ["macos"]
 
 # The checks that every platform has, as `NAME (PLATFORM)`
 ON_EVERY = ["Build & Test", "Conformance", "End to end"]
 
 
-def verdict(runs):
-    """The problems of the check runs of a commit, and the passed names."""
+def verdict(runs, macos=True):
+    """The problems of the check runs of a commit, and the passed names.
+    `macos`: whether the macOS jobs of CI are on."""
+    skipped = SKIPPED if macos else SKIPPED | SKIPPED_WITHOUT_MACOS
     problems, passed = [], []
     by_name = collections.defaultdict(list)
     for run in runs:
@@ -56,16 +69,28 @@ def verdict(runs):
         status, conclusion = last.get("status"), last.get("conclusion")
         if status != "completed":
             problems.append(f"{name}: not ended ({status})")
-        elif conclusion == "success" or (conclusion == "skipped" and name in SKIPPED):
+        elif conclusion == "success" or (conclusion == "skipped" and name in skipped):
             passed.append(name)
         else:
             problems.append(f"{name}: {conclusion}, which is not a run that passed")
-    for platform in PLATFORMS:
+    for platform in PLATFORMS if macos else LINUX:
         for check in ON_EVERY:
             name = f"{check} ({platform})"
             if name not in by_name:
                 problems.append(f"{name}: no such check on this commit")
     return problems, passed
+
+
+def macos_ci(repo):
+    """Whether the repository variable MACOS_CI is `true`. A variable that
+    is not there is off; any other failure to read it is an error."""
+    read = subprocess.run(["gh", "api", f"repos/{repo}/actions/variables/MACOS_CI", "--jq", ".value"],
+                          capture_output=True, text=True, check=False)
+    if read.returncode != 0:
+        if "HTTP 404" in read.stderr:
+            return False
+        sys.exit(f"error: cannot read the variable MACOS_CI of {repo}: {read.stderr.strip()}")
+    return read.stdout.strip() == "true"
 
 
 def self_test():
@@ -94,6 +119,19 @@ def self_test():
     again = green + [run(wheel, "cancelled"), run(wheel, "success", "2026-01-02T00:00:00Z")]
     assert verdict(again)[0] == [], verdict(again)[0]
     assert verdict(green + [run(sorted(SKIPPED)[0], "skipped")])[0] == []
+    # Without the variable macOS has no check, and its own jobs are skipped
+    linux = [r for r in green if "(macos)" not in r["name"]]
+    off = linux + [run(name, "skipped") for name in sorted(SKIPPED_WITHOUT_MACOS)]
+    assert verdict(off, macos=False)[0] == [], verdict(off, macos=False)[0]
+    planted_off = {
+        "macOS off and a macOS job cancelled": (off + [run(wheel, "cancelled")], False),
+        "macOS off and a Linux platform without a check": (off[1:], False),
+        "macOS on and no macOS check": (linux, True),
+        "macOS on and its own job skipped": (green + off[-1:], True),
+    }
+    for what, (runs, macos) in planted_off.items():
+        assert verdict(runs, macos)[0], f"not refused: {what}"
+    planted = {**planted, **planted_off}
     print(f"self-test passed: {len(planted)} planted commits refused")
 
 
@@ -113,7 +151,9 @@ def main():
         capture_output=True, text=True, check=True,
     ).stdout
     runs = [run for page in json.loads(pages) for run in page["check_runs"]]
-    problems, passed = verdict(runs)
+    macos = macos_ci(args.repo)
+    print(f"macOS jobs of CI: {'on' if macos else 'off'} (repository variable MACOS_CI)")
+    problems, passed = verdict(runs, macos)
     counts = collections.Counter(
         next((platform for platform in PLATFORMS if f"({platform}" in name), "no platform in the name")
         for name in passed

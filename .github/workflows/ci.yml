@@ -64,10 +64,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: linux-x86_64, runner: ubuntu-latest }
-          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
-          - { name: macos, runner: macos-latest }
+        # macOS only with the repository variable MACOS_CI (docs/macos-ci.md)
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"name":"linux-x86_64","runner":"ubuntu-latest"},{"name":"linux-aarch64","runner":"ubuntu-24.04-arm"}',
+          vars.MACOS_CI == 'true' && ',{"name":"macos","runner":"macos-latest"}' || '')) }}
     steps:
       # The submodule: the sweeps of the entry points read the models of
       # the reference tests and fail without them
@@ -125,10 +126,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: linux-x86_64, runner: ubuntu-latest }
-          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
-          - { name: macos, runner: macos-latest }
+        # macOS only with the repository variable MACOS_CI (docs/macos-ci.md)
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"name":"linux-x86_64","runner":"ubuntu-latest"},{"name":"linux-aarch64","runner":"ubuntu-24.04-arm"}',
+          vars.MACOS_CI == 'true' && ',{"name":"macos","runner":"macos-latest"}' || '')) }}
     steps:
       - uses: actions/checkout@v4
         with:

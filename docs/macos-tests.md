@@ -4,7 +4,9 @@ Every test of the workspace that is compiled for Linux only (any `cfg`
 that names `target_os = "linux"`, on the test, its module or its file),
 with the reason. `scripts/check-macos-tests.py` (run by CI) fails when a test is
 compiled for Linux only and is not in this table, or is in the table and
-no longer is.
+no longer is. The script runs on Linux and reads the sources, so it holds
+while the macOS jobs of CI are off ([macos-ci.md](macos-ci.md)): the tests
+below are the ones that a run on a macOS machine does not have either.
 
 | Test file | Test | Why not on macOS |
 | --- | --- | --- |
