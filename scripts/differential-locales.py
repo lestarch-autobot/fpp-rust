@@ -73,7 +73,13 @@ MADE = [("en_US.ISO-8859-1", "ISO-8859-1", "en_US"), ("en_US.eucJP", "EUC-JP", "
         ("lt_LT.UTF-8", "UTF-8", "lt_LT"), ("tr_TR.ISO-8859-9", "ISO-8859-9", "tr_TR"),
         # names without a character set (on macOS the C library names none
         # for such a locale, and the runtime has ISO-8859-1)
-        ("en_US", "ISO-8859-1", "en_US"), ("de_DE@euro", "ISO-8859-15", "de_DE@euro")]
+        ("en_US", "ISO-8859-1", "en_US"), ("de_DE@euro", "ISO-8859-15", "de_DE@euro"),
+        # character sets of more than one byte (on macOS the runtime writes
+        # UTF-8 in such a locale; on Linux it writes the character set)
+        # (of English: the runtime has the messages of its XML parser in
+        # Chinese and Japanese, the declared deviation)
+        ("en_US.GB2312", "GB2312", "en_US"), ("en_US.GBK", "GBK", "en_US"),
+        ("en_US.SJIS", "SHIFT_JIS", "en_US"), ("en_US.Big5", "BIG5", "en_US")]
 
 # a directory to put first on PATH, with a program `locale` that is not the
 # one of the C library: the tools must not ask it
@@ -97,6 +103,10 @@ ENVIRONMENTS = [
     ("en_US", {"LC_ALL": "en_US"}),
     ("lang-en_US", {"LANG": "en_US"}),
     ("de_DE@euro", {"LC_CTYPE": "de_DE@euro"}),
+    ("en_US.GB2312", {"LC_ALL": "en_US.GB2312"}),
+    ("en_US.GBK", {"LC_ALL": "en_US.GBK"}),
+    ("en_US.SJIS", {"LC_ALL": "en_US.SJIS"}),
+    ("en_US.Big5", {"LC_ALL": "en_US.Big5"}),
 ]
 
 # How the Java runtime finds the language of its default locale: the
@@ -160,6 +170,11 @@ SYSTEM = [
     ("en_US", {"LC_ALL": "en_US"}),
     ("lang-de_DE", {"LANG": "de_DE"}),
     ("ctype-ja_JP", {"LC_CTYPE": "ja_JP"}),
+    # character sets of more than one byte, and one of one byte that has
+    # no U+00E9: the runtime of macOS writes UTF-8 in the first two
+    ("zh_CN.GBK", {"LC_ALL": "zh_CN.GBK"}),
+    ("ja_JP.SJIS", {"LC_ALL": "ja_JP.SJIS"}),
+    ("ru_RU.KOI8-R", {"LC_ALL": "ru_RU.KOI8-R"}),
 ]
 
 # environment, tool, arguments of the cases of the declared deviation: a
@@ -167,6 +182,12 @@ SYSTEM = [
 MALFORMED = ("fpp-from-xml", ["bad.xml"])
 DIRECTORY = ("fpp-from-xml", ["."])
 DECLARED = [(name, *case) for name in ("de_DE.UTF-8", "messages-de") for case in (MALFORMED, DIRECTORY)]
+# With `--system` the language of the runtime is that of the settings of
+# the user of macOS, or of the environment where the settings have no
+# language (measured: German in `LANG=de_DE` with an empty list of
+# languages): on the cases of the declared deviation the message may
+# differ in any environment, and nothing else may.
+SYSTEM_MAY_DIFFER = [MALFORMED, DIRECTORY]
 
 E_ACUTE = "\u00e9"
 LATIN1_NAME = b"caf\xe9"
@@ -332,6 +353,10 @@ def differences(environments, cases, ours=RUST):
             rust = run(ours, tool, arguments, variables)
             declared = (name, tool, arguments) in DECLARED
             if only_message_differs(scala, rust) if declared else scala == rust:
+                continue
+            if environments is SYSTEM and (tool, arguments) in SYSTEM_MAY_DIFFER and only_message_differs(scala, rust):
+                print(f"declared {name} {tool}: the message of the XML parser is in the language of the runtime "
+                      f"({scala[2].rpartition(b'; ')[2][:60]!r}), nothing else differs")
                 continue
             count += 1
             shown = b" ".join(os.fsencode(a) if isinstance(a, str) else a for a in arguments)

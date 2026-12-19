@@ -78,19 +78,37 @@ settings_record() {
     echo "before: AppleLanguages=$(settings_show AppleLanguages) AppleLocale=$(settings_show AppleLocale); $settings_count files of settings"
 }
 
+# settings_in_file KEY FILE: status 0 if FILE has KEY
+settings_in_file() {
+    /usr/libexec/PlistBuddy -c "Print :$1" "$2" > /dev/null 2>&1
+}
+
+# The setting is removed for `defaults` and from both files of the user,
+# with its `Sig_` key. Measured on macOS 26.6.2: `defaults delete -g` may
+# fail ("Domain not found") and leave the setting, and a text that was
+# written into the file where the system wants a list is no setting for
+# `defaults` and stays in the file; so the files are edited, and a file
+# that was binary is made binary again.
 settings_remove() {
-    defaults delete -g "${1:?}" 2> /dev/null
-    defaults read -g "$1" > /dev/null 2>&1 || return 0
-    defaults delete NSGlobalDomain "$1" 2> /dev/null
-    defaults read -g "$1" > /dev/null 2>&1 || return 0
+    defaults delete -g "${1:?}" > /dev/null 2>&1
+    defaults delete NSGlobalDomain "$1" > /dev/null 2>&1
+    settings_edited=false
     for settings_file in "$settings_user/.GlobalPreferences.plist" "$settings_user/.GlobalPreferences_m.plist"; do
         test -f "$settings_file" || continue
-        defaults delete "${settings_file%.plist}" "$1" 2> /dev/null
+        settings_in_file "$1" "$settings_file" || settings_in_file "Sig_$1" "$settings_file" || continue
+        settings_form=$(head -c 6 "$settings_file")
         /usr/libexec/PlistBuddy -c "Delete :$1" "$settings_file" > /dev/null 2>&1
+        /usr/libexec/PlistBuddy -c "Delete :Sig_$1" "$settings_file" > /dev/null 2>&1
+        test "$settings_form" != bplist || plutil -convert binary1 "$settings_file"
+        settings_edited=true
     done
-    killall cfprefsd 2> /dev/null
-    sleep 1
-    ! defaults read -g "$1" > /dev/null 2>&1
+    if $settings_edited; then
+        killall cfprefsd 2> /dev/null
+        sleep 1
+    fi
+    ! defaults read -g "$1" > /dev/null 2>&1 \
+        && ! settings_in_file "$1" "$settings_user/.GlobalPreferences.plist" \
+        && ! settings_in_file "$1" "$settings_user/.GlobalPreferences_m.plist"
 }
 
 # settings_same KEY WAS_SET BEFORE: whether the global setting is as recorded

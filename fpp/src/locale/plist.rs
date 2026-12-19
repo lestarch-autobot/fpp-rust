@@ -53,8 +53,12 @@
 pub enum Preferred {
     /// The first of the list
     Language(String),
-    /// The list is empty, or the setting is no list
+    /// The list is empty
     None,
+    /// The setting is no list (a text): what the system makes of it is not
+    /// in the file. Measured on macOS 26.6.2: it has no such setting then,
+    /// for the runtime and for the utility `defaults`
+    NoList,
 }
 
 /// The key of the setting.
@@ -190,7 +194,7 @@ impl<'a> Binary<'a> {
             return Some(Some(match (kind, length) {
                 (ARRAY, 0) => Preferred::None,
                 (ARRAY, _) => Preferred::Language(self.text(self.reference(first, 0)?, LIMIT)?),
-                _ => Preferred::None,
+                _ => Preferred::NoList,
             }));
         }
         Some(None)
@@ -239,6 +243,7 @@ fn xml(text: &str) -> Option<Option<Preferred>> {
         }
     }
     Some(Some(match next()?.1 {
+        "array/" => Preferred::None,
         "array" => match next()?.1 {
             "/array" => Preferred::None,
             "string" => match next()? {
@@ -249,7 +254,7 @@ fn xml(text: &str) -> Option<Option<Preferred>> {
             },
             _ => return None,
         },
-        _ => Preferred::None,
+        _ => Preferred::NoList,
     }))
 }
 
@@ -341,7 +346,7 @@ mod tests {
         assert_eq!(of((KEY, Ok(&["az"]))), language("az"));
         assert_eq!(of((KEY, Ok(&["türkçe"]))), language("türkçe"));
         assert_eq!(of((KEY, Ok(&[]))), Some(Some(Preferred::None)));
-        assert_eq!(of((KEY, Err("tr-TR"))), Some(Some(Preferred::None)));
+        assert_eq!(of((KEY, Err("tr-TR"))), Some(Some(Preferred::NoList)));
         assert_eq!(of(("AppleLanguage", Ok(&["tr"]))), Some(None));
         assert_eq!(of(("AppleLanguagesToo", Ok(&["tr"]))), Some(None));
         // a dictionary of many settings, and a long name
@@ -395,7 +400,7 @@ mod tests {
         assert_eq!(of("<key>AppleLanguages</key>\n<array/>\n"), none);
         assert_eq!(
             of("<key>AppleLanguages</key>\n<string>tr-TR</string>\n"),
-            none
+            Some(Some(Preferred::NoList))
         );
         // what is no text, and what ends early
         assert_eq!(
@@ -493,6 +498,7 @@ mod tests {
                 None => "unreadable".to_string(),
                 Some(None) => "no setting".to_string(),
                 Some(Some(Preferred::None)) => "no language".to_string(),
+                Some(Some(Preferred::NoList)) => "no list".to_string(),
                 Some(Some(Preferred::Language(language))) => format!("language {language:?}"),
             };
             found.push(format!("{name}\t{outcome}\n"));

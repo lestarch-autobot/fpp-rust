@@ -15,7 +15,8 @@
 //! On macOS the runtime differs (`scripts/differential-locales.py --system`
 //! compares the tools there):
 //!
-//! - where no variable names a locale, the character set is UTF-8;
+//! - the character set of the standard streams follows the settings of
+//!   the user as well as the environment: [`Locale::codeset`];
 //! - the C library of macOS accepts what the utility `locale` there
 //!   accepts, and the utility is asked for the character set;
 //! - the language is not that of the environment but the first that the
@@ -37,15 +38,10 @@ use glibc::{Found, Locales};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-/// The character set of the standard streams of the runtime on macOS in a
-/// locale that the C library sets and names no character set for (the
-/// utility `locale charmap` prints an empty line; measured for `en_US`).
-const UNNAMED: &str = "ISO8859-1";
-
-/// The character set of the standard streams of the runtime on macOS where
-/// the user has the setting `AppleLanguages` with no language in it: see
-/// [`Locale::codeset`].
-const NO_LANGUAGES: &str = "ISO8859-1";
+/// The character set of the standard streams of the runtime on macOS
+/// where the C library names none that decides: see
+/// [`Locale::codeset_of_macos`].
+const LATIN1: &str = "ISO8859-1";
 
 /// The utility of the C library that prints facts about the locale, by its
 /// path: a program of that name elsewhere on `PATH` is not the C library.
@@ -123,10 +119,22 @@ fn ask_messages(variables: &[(String, String)]) -> Option<String> {
 
 /// The name of the locale of messages in what the utility `locale` prints.
 fn messages_of(categories: &str) -> Option<String> {
-    let line = categories
-        .lines()
-        .find_map(|l| l.strip_prefix("LC_MESSAGES="))?;
+    category_of(categories, "LC_MESSAGES=")
+}
+
+/// The name of the locale of the category that the line starting with
+/// `start` is of, in what the utility `locale` prints.
+fn category_of(categories: &str, start: &str) -> Option<String> {
+    let line = categories.lines().find_map(|l| l.strip_prefix(start))?;
     Some(line.trim().trim_matches('"').to_string())
+}
+
+/// The name of the locale of characters that the C library sets in a
+/// process with the variables `variables` of [`Locale`], as the utility
+/// `locale` prints it (`C` where it sets none), if it can be run.
+fn ask_characters(variables: &[(String, String)]) -> Option<String> {
+    let output = utility(variables).output().ok()?;
+    category_of(&String::from_utf8_lossy(&output.stdout), "LC_CTYPE=")
 }
 
 /// The utility of macOS that prints the settings of the user.
@@ -208,10 +216,17 @@ fn host_languages(home: &std::path::Path, settings: &str) -> Option<Preferred> {
     ask_settings(settings, true)
 }
 
-/// The preferred languages in the file `path` of settings, if it has them.
-/// Only a regular file is opened: a named pipe without a writer would
-/// hold the tool for ever, and a device has no end.
+/// The preferred languages in the file `path` of settings, if it has
+/// them as a list. Where the setting is no list the file does not answer:
+/// the system is asked what it makes of it.
 pub fn read_languages(path: &std::path::Path) -> Option<Preferred> {
+    read_setting(path).filter(|languages| *languages != Preferred::NoList)
+}
+
+/// The setting of the preferred languages in the file `path` of settings,
+/// if it has one. Only a regular file is opened: a named pipe without a
+/// writer would hold the tool for ever, and a device has no end.
+pub fn read_setting(path: &std::path::Path) -> Option<Preferred> {
     use std::io::Read;
     let mut bytes = Vec::new();
     let is_regular = |data: std::fs::Metadata| data.is_file().then_some(());
@@ -252,7 +267,7 @@ fn printed_languages(languages: &str) -> Preferred {
 }
 
 /// The language code of the preferred languages (`tr` of `tr-TR`); `None`
-/// if the setting is no list or an empty one.
+/// if the list is empty.
 fn first_language(languages: &Preferred) -> Option<String> {
     let Preferred::Language(first) = languages else {
         return None;
@@ -289,6 +304,8 @@ pub struct Locale {
     languages: fn() -> Option<Preferred>,
     /// Asks the utility `locale` for the locale of messages
     messages: fn(&[(String, String)]) -> Option<String>,
+    /// Asks the utility `locale` for the locale of characters
+    characters: fn(&[(String, String)]) -> Option<String>,
     /// The character set of the locale that the C library sets, once asked
     /// for; `None`: it sets none
     set: OnceLock<Option<String>>,
@@ -333,6 +350,7 @@ impl Locale {
             utility: ask_utility,
             languages: ask_languages,
             messages: ask_messages,
+            characters: ask_characters,
             set: OnceLock::new(),
         }
     }
@@ -362,45 +380,68 @@ impl Locale {
 
     /// The name of the character set in which the runtime writes to the
     /// standard streams, as the C library names it (`nl_langinfo(CODESET)`),
-    /// or `None` for US-ASCII.
-    ///
-    /// On macOS, as measured (`fpp/tests/macos-streams`; the region
-    /// `AppleLocale` changes nothing):
-    ///
-    /// | Locale of characters | `AppleLanguages` absent or with a language | an empty list |
-    /// | --- | --- | --- |
-    /// | one that the C library sets, not `C` | its character set | the same |
-    /// | one that it sets and names no character set for (`en_US`) | ISO-8859-1 | the same |
-    /// | no variable names one | UTF-8 | ISO-8859-1 |
-    /// | `C`, or one that is not installed | US-ASCII | ISO-8859-1; US-ASCII where `LANG` is set |
-    /// | `POSIX` | US-ASCII | US-ASCII |
+    /// or `None` for US-ASCII. On macOS: [`Locale::codeset_of_macos`].
     pub fn codeset(&self) -> Option<String> {
-        let name = self.name_of("LC_CTYPE");
-        let codeset = match name {
-            // the runtime on macOS takes the locale from the settings of
-            // the user then, and with it UTF-8
-            None if self.macos => Some("UTF-8".to_string()),
-            None | Some("C" | "POSIX") => None,
-            Some(_) => match self.set().clone() {
-                // the C library of macOS names no character set for a
-                // locale such as `en_US`; the runtime has ISO-8859-1 then
-                Some(codeset) if codeset.is_empty() && self.macos => Some(UNNAMED.to_string()),
-                codeset => codeset.filter(|codeset| !is_ascii(codeset)),
-            },
-        };
-        let of_c_library = name.is_some() && codeset.is_some();
-        if of_c_library || name == Some("POSIX") || self.variable("LANG").is_some() {
-            return codeset;
+        if self.macos {
+            return self.codeset_of_macos();
         }
-        match self.without_languages() {
-            true => Some(NO_LANGUAGES.to_string()),
-            false => codeset,
+        match self.name_of("LC_CTYPE") {
+            None | Some("C" | "POSIX") => None,
+            Some(_) => self.set().clone().filter(|codeset| !is_ascii(codeset)),
         }
     }
 
+    /// [`Locale::codeset`] of the runtime on macOS, as measured
+    /// (`fpp/tests/macos-streams`). It is a function of three things: what
+    /// the utility `locale charmap` prints in the environment, which
+    /// variables name the locale of characters (the first that is set of
+    /// `LC_ALL`, `LC_CTYPE`, `LANG`), and the setting `AppleLanguages` of
+    /// the user. The region `AppleLocale` changes nothing; a setting that
+    /// is a text and no list is no setting.
+    ///
+    /// | `locale charmap` | Locale of characters | No setting, or a language | An empty list |
+    /// | --- | --- | --- | --- |
+    /// | a name, not US-ASCII | one that the C library sets | that name | the same |
+    /// | an empty line | one that it sets, as `en_US` | ISO-8859-1 | the same |
+    /// | US-ASCII | no variable names one | UTF-8 | ISO-8859-1 |
+    /// | US-ASCII | `C`, or one that is not installed | US-ASCII | ISO-8859-1; with `LANG` US-ASCII, unless `LANG` has an `@` |
+    /// | US-ASCII | `POSIX`, or one of US-ASCII that it sets | US-ASCII | US-ASCII |
+    ///
+    /// The utility prints US-ASCII for a locale that is not installed, as
+    /// for `C`: in the last column the name of the locale of characters
+    /// that it prints (`LC_CTYPE="C"`) tells the last two rows apart.
+    fn codeset_of_macos(&self) -> Option<String> {
+        let name = self.name_of("LC_CTYPE");
+        let charmap = match name {
+            None | Some("C" | "POSIX") => None,
+            Some(_) => self.set().clone(),
+        };
+        match charmap {
+            Some(charmap) if charmap.is_empty() => return Some(LATIN1.to_string()),
+            Some(charmap) if !is_ascii(&charmap) => return Some(charmap),
+            Some(_) | None => {}
+        }
+        // US-ASCII for the C library
+        if !self.without_languages() {
+            // the runtime takes the locale from the settings of the user
+            // where no variable names one, and with it UTF-8
+            return name.is_none().then(|| "UTF-8".to_string());
+        }
+        let of_language = self.variable("LANG");
+        if of_language.is_some_and(|name| !name.contains('@')) {
+            return None;
+        }
+        let is_c = match name {
+            None | Some("C") => true,
+            Some("POSIX") => false,
+            Some(_) => (self.characters)(&self.variables).is_none_or(|name| name == "C"),
+        };
+        is_c.then(|| LATIN1.to_string())
+    }
+
     /// Whether the user of macOS has the setting of the preferred
-    /// languages and no language in it (an empty list, or no list). Not
-    /// the same as no setting at all.
+    /// languages and no language in it (an empty list). Not the same as no
+    /// setting at all.
     fn without_languages(&self) -> bool {
         self.macos && (self.languages)() == Some(Preferred::None)
     }
@@ -417,14 +458,11 @@ impl Locale {
     /// utility `defaults` of the system, a process, is asked only where
     /// the file does not answer), and only when a tool first converts a
     /// text that these languages convert otherwise; where neither answers,
-    /// the rules are those of the root locale. Where that setting is an empty list or
-    /// no list, see [`Locale::language_of_environment`].
+    /// the rules are those of the root locale. Where that setting is an empty list,
+    /// see [`Locale::language_of_environment`].
     pub fn case_language(&self) -> CaseLanguage {
         if self.macos {
-            let Some(languages) = (self.languages)() else {
-                return CaseLanguage::Root;
-            };
-            let language = first_language(&languages).or_else(|| self.language_of_environment());
+            let language = self.language();
             return language.map_or(CaseLanguage::Root, |l| CaseLanguage::of_code(&l));
         }
         let Some(name) = self.name_of("LC_MESSAGES") else {
@@ -438,6 +476,13 @@ impl Locale {
         }
     }
 
+    /// The language of the default locale of the runtime on macOS, if the
+    /// settings or the environment give one: see [`Locale::case_language`].
+    fn language(&self) -> Option<String> {
+        let languages = (self.languages)()?;
+        first_language(&languages).or_else(|| self.language_of_environment())
+    }
+
     /// The language that the runtime on macOS takes from the environment
     /// where the user has no preferred language (measured, as above, in 34
     /// environments): none unless a variable names the locale of
@@ -447,10 +492,12 @@ impl Locale {
     fn language_of_environment(&self) -> Option<String> {
         self.name_of("LC_CTYPE")?;
         let messages = (self.messages)(&self.variables)?;
-        match messages.as_str() {
+        let language = match messages.as_str() {
             "" | "C" | "POSIX" => self.variable("LANG").map(language_of),
             name => Some(language_of(name)),
-        }
+        };
+        // `C.UTF-8` is a locale of no language, as `C`
+        language.filter(|language| !matches!(language.as_str(), "c" | "posix"))
     }
 
     /// The character set of the locale that the C library sets for the
@@ -616,14 +663,17 @@ mod tests {
 
     /// Every case of the record of `scripts/macos-streams.sh` on macOS
     /// (`fpp/tests/macos-streams`): the settings, the environment and the
-    /// answer of the utility `locale` are those of the line, and the
-    /// character set must be `stdout.encoding` of the runtime.
+    /// answers of the utility `locale` are those of the line; the
+    /// character set must be `stdout.encoding` of the runtime, and the
+    /// language that of its default locale.
     #[test]
     fn the_streams_of_macos_are_those_of_the_record() {
         use std::cell::RefCell;
         thread_local! {
             static LANGUAGES: RefCell<Option<Preferred>> = const { RefCell::new(None) };
             static CHARMAP: RefCell<String> = const { RefCell::new(String::new()) };
+            static CHARACTERS: RefCell<String> = const { RefCell::new(String::new()) };
+            static MESSAGES: RefCell<String> = const { RefCell::new(String::new()) };
         }
         let record = include_str!("../tests/macos-streams/record.txt");
         let field = |line: &'static str, name: &str| -> &'static str {
@@ -633,7 +683,13 @@ mod tests {
             let value = &line[start + name.len()..];
             value.split(' ').next().unwrap()
         };
-        let (mut cases, mut states, mut without) = (0, 0, 0);
+        let characters = |line| field(line, "locale: LC_CTYPE=").trim_matches('"');
+        // the locales that the C library sets: the record has the name of
+        // the locale of characters only, and that of messages is set
+        // where the same name is set for characters in another case
+        let cases = || record.lines().filter(|line| line.contains(" | env '"));
+        let set: std::collections::HashSet<&str> = cases().map(characters).collect();
+        let (mut cases, mut states, mut without, mut texts) = (0, 0, 0, 0);
         for line in record.lines() {
             let Some((_, case)) = line.split_once(" | env '") else {
                 // the settings of the cases that follow
@@ -641,12 +697,22 @@ mod tests {
                     continue;
                 };
                 let (languages, rest) = read.split_once(", AppleLocale: ").unwrap();
-                // the tools read the file: a text there is no list, though
-                // `defaults` reads no setting then
                 let in_file = rest.split_once(", in the file: ").map(|(_, value)| value);
                 let languages = match (languages, in_file) {
                     ("(absent)", None | Some("(absent)")) => None,
-                    ("(absent)", Some(_)) => Some(Preferred::None),
+                    // a text in the file and no list: the tools ask the
+                    // utility `defaults` then, which has no setting
+                    ("(absent)", Some(text)) => {
+                        let file = format!(
+                            "<plist><dict><key>AppleLanguages</key><string>{text}</string></dict></plist>"
+                        );
+                        assert_eq!(
+                            plist::preferred(file.as_bytes()),
+                            Some(Some(Preferred::NoList))
+                        );
+                        texts += 1;
+                        None
+                    }
                     (list, _) => Some(printed_languages(list)),
                 };
                 without += usize::from(languages == Some(Preferred::None));
@@ -659,7 +725,20 @@ mod tests {
                 let (name, value) = variable.split_once('=')?;
                 Some((name.to_string(), value.to_string()))
             });
+            let variables: Vec<(String, String)> = variables.collect();
             CHARMAP.set(field(line, " charmap=").to_string());
+            CHARACTERS.set(characters(line).to_string());
+            let named = |category: &str| {
+                let names = ["LC_ALL", category, "LANG"];
+                let value = |name| variables.iter().find(|(n, _)| n == name);
+                names.into_iter().find_map(value).map(|(_, v)| v.as_str())
+            };
+            let messages = match line.split_once(" LC_MESSAGES=") {
+                // a later record has the name that the utility prints
+                Some((_, name)) => name.split(' ').next().map(|name| name.trim_matches('"')),
+                None => named("LC_MESSAGES").filter(|name| set.contains(name)),
+            };
+            MESSAGES.set(messages.unwrap_or("C").to_string());
             let locale = Locale {
                 // the utility of macOS does not warn
                 utility: |_| {
@@ -668,15 +747,23 @@ mod tests {
                         warns: false,
                     })
                 },
+                characters: |_| Some(CHARACTERS.with_borrow(String::clone)),
+                messages: |_| Some(MESSAGES.with_borrow(String::clone)),
                 languages: || LANGUAGES.with_borrow(Option::clone),
                 directory: PathBuf::from("/nonexistent"),
-                ..Locale::new(variables.collect(), true)
+                ..Locale::new(variables, true)
             };
             let expected = match field(line, "stdout.encoding=") {
                 "US-ASCII" => None,
                 name => Some(name.to_string()),
             };
             assert_eq!(locale.codeset(), expected, "{line}");
+            // the language of the default locale: `en` and `en_001` are
+            // what the runtime has where the tools have no language
+            let language = language_of(field(line, " default="));
+            let expected = Some(language).filter(|language| language != "en");
+            let found = locale.language().filter(|language| language != "en");
+            assert_eq!(found, expected, "{line}");
             // what the tools take for granted on macOS
             assert_eq!(
                 field(line, "stderr.encoding="),
@@ -689,8 +776,8 @@ mod tests {
             cases += 1;
         }
         assert!(
-            cases >= 775 && states >= 29 && without >= 4,
-            "{cases} {states} {without}"
+            cases >= 1943 && states >= 29 && without >= 4 && texts >= 7,
+            "{cases} {states} {without} {texts}"
         );
     }
 
@@ -794,6 +881,10 @@ mod tests {
         assert_eq!(read_languages(&file), turkish);
         std::fs::write(&file, list("")).unwrap();
         assert_eq!(read_languages(&file), Some(Preferred::None));
+        // a text and no list: the file does not answer, the utility is asked
+        let text = "<plist><dict><key>AppleLanguages</key><string>en</string></dict></plist>";
+        std::fs::write(&file, text).unwrap();
+        assert_eq!(read_languages(&file), None);
         std::fs::write(&file, "<plist><dict></dict></plist>").unwrap();
         assert_eq!(read_languages(&file), None);
         std::fs::write(&file, "bplist00").unwrap();

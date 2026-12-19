@@ -3,8 +3,9 @@
 # writes its standard streams and decodes its arguments, for each state of
 # the settings of the user (the region `AppleLocale`, the preferred
 # languages `AppleLanguages`: absent, an empty list, values) in each
-# environment (no variable, `C`, `POSIX`, a locale of UTF-8, of ISO-8859-1,
-# one that is not installed, alone and with `LANG`); and whether the tools write the same bytes as
+# environment (no variable, `C`, `POSIX`, a locale of each character set
+# that the system has, names without a character set, names that are not
+# installed; by `LC_ALL`, `LC_CTYPE` and `LANG`); and whether the tools write the same bytes as
 # the reference tools for names that are not ASCII. The settings are those
 # of the user that runs this; they are put back at the end
 # (scripts/macos-settings.sh): every file of settings is as it was, byte
@@ -74,11 +75,17 @@ measure() {
         fi
         cases=$((cases + 1))
         # shellcheck disable=SC2086
-        utility=$($unset_locale $environment /usr/bin/locale 2>&1 | grep -E 'LC_CTYPE|locale:' | tr '\n' ' ')
+        utility=$($unset_locale $environment /usr/bin/locale 2>&1 | grep -E 'LC_CTYPE|LC_MESSAGES|locale:' | tr '\n' ' ')
         # shellcheck disable=SC2086
         charmap=$($unset_locale $environment /usr/bin/locale charmap 2> /dev/null | tr -d '\n')
         echo "$1 | env '$environment' | locale: $utility charmap=$charmap | jvm: $runtime | tools: $verdict" | tee -a "$out/record.txt"
-    done 3<< 'ENVIRONMENTS'
+    done 3< "$out/environments"
+}
+
+# the environments: those listed, and a locale of each character set that
+# the system has
+{
+    cat << 'ENVIRONMENTS'
 
 LC_ALL=C
 LANG=C
@@ -146,8 +153,30 @@ LANG=en_US.UTF-8 LC_CTYPE=en_US
 LANG=en_US LC_CTYPE=en_US.UTF-8
 LANG=en_US LC_ALL=C
 LC_MESSAGES=en_US
+LANG=en
+LANG=xx_YY
+LANG=en_US.utf8
+LANG=en_US@euro
+LANG=xx_YY@zz
+LANG=de_DE.UTF-8@euro
+LANG=de_DE.ISO8859-15@euro
+LANG=de_DE@euro LC_ALL=C
+LANG=de_DE@euro LC_CTYPE=C
+LANG=de_DE@euro LC_MESSAGES=C
+LANG=de_DE@euro LC_MESSAGES=fr_FR
+LANG=de_DE LC_ALL=C
+LANG=de_DE LC_CTYPE=C
+LANG=xx_YY LC_ALL=C
+LANG=de_DE LC_MESSAGES=fr_FR
+LANG=de_DE LC_MESSAGES=C
+LC_MESSAGES=de_DE LC_CTYPE=en_US.UTF-8
+LC_MESSAGES=de_DE LC_CTYPE=C
+LC_ALL=de_DE.UTF-8
+LC_ALL=en_US LANG=de_DE.UTF-8
 ENVIRONMENTS
-}
+    /usr/bin/locale -a | awk -F . 'NF == 2 && !seen[$2]++ { print "LC_ALL=" $0 }'
+} | awk '!seen[$0]++' > "$out/environments"
+echo "$(wc -l < "$out/environments" | tr -d ' ') environments" | tee -a "$out/record.txt"
 
 measure "as found"
 # set_locale REGION|absent; set_languages absent|empty|string|VALUES...:
@@ -167,7 +196,6 @@ set_text() {
     settings_remove AppleLanguages || return 1
     for settings_file in "$settings_user/.GlobalPreferences.plist" "$settings_user/.GlobalPreferences_m.plist"; do
         test -f "$settings_file" || continue
-        /usr/libexec/PlistBuddy -c "Delete :AppleLanguages" "$settings_file" > /dev/null 2>&1
         /usr/libexec/PlistBuddy -c "Add :AppleLanguages string en" "$settings_file" || return 1
     done
     killall cfprefsd 2> /dev/null
@@ -183,7 +211,7 @@ set_languages() {
         *) defaults write -g AppleLanguages -array "$@" && test "$(settings_show AppleLanguages | tr -d '"')" = "($(echo "$*" | tr ' ' ','))" ;;
     esac
 }
-for region in absent en_US fr_FR ja_JP; do
+for region in absent en_US fr_FR; do
     for languages in absent empty "en-US" "fr-FR" "en-US fr-FR" "ja-JP" string; do
         state="AppleLocale=$region AppleLanguages=$languages"
         # shellcheck disable=SC2086

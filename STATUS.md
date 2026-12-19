@@ -1838,37 +1838,62 @@ is not a test:
   the region `AppleLocale` changes the country only). The character set
   of the standard streams follows the settings too (measured on one
   macOS machine, 26.6.2, with the pinned JDK, a local run and not CI:
-  `scripts/macos-streams.sh`, 31 states of `AppleLocale` and
-  `AppleLanguages` in 25 environments; the record is
-  `fpp/tests/macos-streams/record.txt`, and a unit test that runs on
-  every platform decides each of its 775 cases from the settings, the
-  environment and the answer of the utility `locale`): `AppleLocale`
-  changes nothing; with no `AppleLanguages` or with a language in it the
-  streams are in the character set of a locale that the C library sets,
-  ISO-8859-1 where it sets one and names no character set for it
-  (`LC_ALL=en_US`: `locale charmap` prints an empty line; the tools
-  wrote UTF-8 there, in every state of the settings, until this was
-  measured), UTF-8 where no variable names a locale, and US-ASCII in
-  `C`, `POSIX` and a locale that is not installed; with `AppleLanguages`
-  an empty list they are in ISO-8859-1 where no variable names a locale,
-  in `C` and in a locale that is not installed, unless `LANG` is set or
-  the name is `POSIX` (US-ASCII then). The arguments are decoded as
-  UTF-8 in every case. On Linux a name without a character set has no
-  such case: the C library names the character set of the locale that
-  it finds (`en_US` made in ISO-8859-1 and `de_DE@euro` in ISO-8859-15,
-  by `LC_ALL`, `LANG` and `LC_CTYPE`: equal to the reference, and now in
-  `scripts/differential-locales.py`). An empty list is not the state of
-  a system as installed: these scripts left it behind on a machine that
-  had no setting; they now put every file of settings that they touch
-  back byte for byte and fail otherwise (`scripts/macos-settings.sh`).
-  Not measured: other names without a character set than `en_US`
-  (`fr_FR`, `de_DE`, `ja_JP`, `zh_CN`, with `@euro`, by `LANG` and
-  `LC_CTYPE`; the tools take ISO-8859-1 for each that `locale charmap`
-  has no name for, and the script now has them); `AppleLanguages` a text
-  and no list (on 26.6.2 `defaults write -string` keeps the list, and a
-  text in the file is no setting for `defaults read`; the tools read the
-  file and take it as an empty list; the script now writes it into the
-  file and records the runtime); other versions of macOS. The tools read the
+  `scripts/macos-streams.sh`, 29 states of `AppleLocale` and
+  `AppleLanguages` in 67 environments; the record is
+  `fpp/tests/macos-streams/record.txt`, and unit tests that run on
+  every platform decide each of its 1,943 cases: the character set and
+  the language of the default locale from the settings, the environment
+  and the answers of the utility `locale`, and the bytes written from
+  the character set). The rule is a function of what `locale charmap`
+  prints, of the variables that name the locale of characters, and of
+  `AppleLanguages`; `AppleLocale` changes nothing:
+
+  | `locale charmap` | Locale of characters | No `AppleLanguages`, or a language | An empty list |
+  | --- | --- | --- | --- |
+  | a name, not US-ASCII | one that the C library sets | that character set | the same |
+  | an empty line | one that it sets, as `en_US` | ISO-8859-1 | the same |
+  | US-ASCII | no variable names one | UTF-8 | ISO-8859-1 |
+  | US-ASCII | `C`, or one that is not installed | US-ASCII | ISO-8859-1; with `LANG` US-ASCII, unless `LANG` has an `@` |
+  | US-ASCII | `POSIX`, or one of US-ASCII that it sets | US-ASCII | US-ASCII |
+
+  In a locale of a character set of more than one byte (`GB2312`, `GBK`,
+  `Big5`, `SJIS`, `eucJP`) the runtime on macOS names the character set
+  in `stdout.encoding` and writes UTF-8; the tools wrote `?` in `GB2312`
+  and `GBK` for a character outside them, in every state of the
+  settings, until this was measured (the names of the other three are
+  not those of the GNU C library, so the tools wrote UTF-8 by chance).
+  On Linux the runtime writes the character set itself, and so do the
+  tools (`en_US.GB2312`, `en_US.GBK`, `en_US.SJIS`, `en_US.Big5` are in
+  `scripts/differential-locales.py`). The tools wrote UTF-8 too where
+  the C library names no character set (`LC_ALL=en_US`), in every state.
+  The arguments are decoded as UTF-8 in every case. On Linux a name
+  without a character set has no such case: the C library names the
+  character set of the locale that it finds (`en_US` made in ISO-8859-1
+  and `de_DE@euro` in ISO-8859-15, by `LC_ALL`, `LANG` and `LC_CTYPE`:
+  equal to the reference). `AppleLanguages` a text and no list: on
+  26.6.2 `defaults write -string` keeps the list, and a text written
+  into the file is no setting, for `defaults read` and for the runtime
+  (as with no setting, in 67 environments); the tools ask `defaults`
+  where the file has a text, so they follow the system. An empty list
+  is not the state of a system as installed: these scripts left it
+  behind on a machine that had no setting; they now put every file of
+  settings that they touch back byte for byte and fail otherwise
+  (`scripts/macos-settings.sh`). What rests on one environment of the
+  record: with an empty list, ISO-8859-1 where `LANG` has an `@`
+  (`LANG=de_DE@euro`, not installed; `LANG=xx_YY.UTF-8` has US-ASCII);
+  each of `ISO8859-15`, `KOI8-R`, `CP1251` and the five character sets
+  above (one locale each, by `LC_ALL`); a locale of US-ASCII that the
+  C library sets (`en_US.US-ASCII`). Not measured: the other character
+  sets of macOS (`GB18030`, `Big5HKSCS`, `eucKR`, `CP949` are taken to
+  be UTF-8 like the five; those of one byte are taken from the table of
+  Linux); whether `ISO8859-15` is written as such (the record has no
+  character that tells it from ISO-8859-1); other versions of macOS.
+  The script now has a locale of every character set of the system and
+  more names in `LANG`. With an empty list the default locale of the
+  runtime has the language of the environment, so in `LANG=de_DE` the
+  messages of the XML parser are German: the declared deviation below
+  ("Messages of the XML parser"), which `differential-locales.py
+  --system` accepts in that message only. The tools read the
   first preferred language from the files of the settings with a reader
   of their own (`fpp/src/locale/plist.rs`: the binary form and the XML
   form of a property list, the one key `AppleLanguages`; no process, no
@@ -1890,8 +1915,8 @@ is not a test:
   -g AppleLanguages` (by its path) is asked only where the file of the
   user is missing, cannot be read or has no such key; where it cannot be
   run or the setting is missing, the case is that of the root
-  locale; where the setting is an empty list or no list (a state macOS
-  does not make itself), the runtime takes the language of the
+  locale; where the setting is an empty list (a state macOS
+  does not make itself; a text and no list is asked of `defaults`), the runtime takes the language of the
   environment, and so do the tools, by the rule measured in 34
   environments: none unless `LC_ALL`, `LC_CTYPE` or `LANG` is set; else
   that of the locale of messages that the C library sets (asked of

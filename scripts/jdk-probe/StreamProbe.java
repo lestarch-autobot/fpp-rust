@@ -29,6 +29,12 @@ public class StreamProbe {
         stream.print("\u00e9|\u3042|\ufffd");
         stream.flush();
         line.append("written=").append(hex(bytes.toByteArray()));
+        // the character set of the stream, which the property may not name,
+        // and characters that tell the character sets apart
+        bytes.reset();
+        stream.print("\u20ac|\u044f|\u4e2d|\ud55c|\u0131|\u03b1");
+        stream.flush();
+        line.append(" charset=").append(charset.name()).append(" sample=").append(hex(bytes.toByteArray()));
         for (String argument : arguments) {
             line.append(" argument=");
             for (char unit : argument.toCharArray()) line.append(String.format("%04x.", (int) unit));
