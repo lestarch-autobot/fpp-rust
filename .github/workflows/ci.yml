@@ -386,6 +386,12 @@ jobs:
       - name: Compare with the reference tools in the languages of a user
         if: always()
         run: scripts/macos-languages.sh
+      # The character set of the standard streams follows these settings
+      # too: each state (absent, an empty list, values) is set, measured
+      # and put back
+      - name: Compare with the reference tools in the character sets of the streams
+        if: always()
+        run: scripts/macos-streams.sh
 
   differential:
     name: Differential (reference jar vs fpp-rust)
