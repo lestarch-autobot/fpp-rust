@@ -952,11 +952,25 @@ mod tests {
                       'read -g AppleLanguages') printf '(\\n    \"tr-TR\",\\n    en\\n)\\n';;\n\
                       '-currentHost read -g AppleLanguages') printf '(\\n    az\\n)\\n';;\n\
                       *) exit 2;;\nesac\n";
-        std::fs::write(&utility, script).unwrap();
-        std::fs::set_permissions(&utility, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // a script can be run once no process has it open for writing; a
+        // test on another thread that starts a process meanwhile takes a
+        // copy of the open file ("Text file busy")
+        let executable = |path: &Path, script: &str| {
+            std::fs::write(path, script).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            for _ in 0..500 {
+                match std::process::Command::new(path).output() {
+                    Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                    }
+                    started => return drop(started.unwrap()),
+                }
+            }
+            panic!("{} stays busy", path.display());
+        };
+        executable(&utility, script);
         let fails = directory.join("fails");
-        std::fs::write(&fails, "#!/bin/sh\nexit 1\n").unwrap();
-        std::fs::set_permissions(&fails, std::fs::Permissions::from_mode(0o755)).unwrap();
+        executable(&fails, "#!/bin/sh\nexit 1\n");
         let (utility, fails) = (utility.to_str().unwrap(), fails.to_str().unwrap());
         let azerbaijani = Some(Preferred::Language("az".to_string()));
         assert_eq!(ask_settings(utility, false), turkish);
