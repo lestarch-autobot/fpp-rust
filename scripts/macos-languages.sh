@@ -4,8 +4,9 @@
 # preferred languages `AppleLanguages` and the region `AppleLocale` of the
 # global preferences) and from the environment; and whether the tools have
 # the same upper case. The settings are those of the user that runs this;
-# they are put back at the end (scripts/macos-settings.sh): a setting that
-# was absent is absent again, or the run fails.
+# they are put back at the end (scripts/macos-settings.sh): every file of
+# settings that this touches (of the user, of the user on this host, of
+# every user, managed) is as it was, byte for byte, or the run fails.
 #
 #   scripts/macos-languages.sh           # record, and fail where the tools differ
 #
@@ -49,23 +50,9 @@ MODEL
 
 . scripts/macos-settings.sh
 settings_record "$out/settings" || exit 2
-restored=0
-restore() {
-    defaults -currentHost delete -g AppleLanguages 2> /dev/null
-    rm -f "$HOME"/Library/Preferences/ByHost/.GlobalPreferences.00000000-0000-0000-0000-000000000000.plist
-    if test -n "${system_set:-}"; then
-        if test "$system_set" = 0; then sudo defaults write /Library/Preferences/.GlobalPreferences AppleLanguages "$system_before"
-        else sudo defaults delete /Library/Preferences/.GlobalPreferences AppleLanguages 2> /dev/null
-        fi
-    fi
-    test -z "${managed:-}" || sudo rm -f "$managed"
-    settings_restore || restored=1
-}
-# the settings are put back, and the run fails if they are not as before
 finish() {
     status=$?
-    restore
-    test "$restored" = 0 || exit 1
+    settings_restore || exit 1
     exit "$status"
 }
 trap finish EXIT
@@ -208,7 +195,7 @@ LANG=az_Latn_AZ.UTF-8
 '
 defaults write -g AppleLanguages -array
 measure "AppleLanguages=()"
-defaults write -g AppleLanguages tr-TR
+defaults write -g AppleLanguages -string tr-TR
 measure "AppleLanguages=tr-TR, not a list"
 MORE_ENVIRONMENTS=
 

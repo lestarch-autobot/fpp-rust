@@ -38,14 +38,8 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 /// The character set of the standard streams of the runtime on macOS where
-/// the user has the setting `AppleLanguages` with no language in it and the
-/// environment names no locale of characters or `C`. PROVISIONAL: from two
-/// observations on one machine (macOS 26.6.2, `AppleLanguages=()`,
-/// `AppleLocale=en_US`): under `LC_ALL=C` the runtime reports
-/// `stdout.encoding = ISO8859-1` and writes U+00E9 as the byte E9; with no
-/// variable it writes `?` for U+FFFD. With `AppleLanguages=("en-US")` and
-/// with no setting it is US-ASCII under `C` and UTF-8 with no variable.
-/// `scripts/macos-streams.sh` measures the rest.
+/// the user has the setting `AppleLanguages` with no language in it: see
+/// [`Locale::codeset`].
 const NO_LANGUAGES: &str = "ISO8859-1";
 
 /// The utility of the C library that prints facts about the locale, by its
@@ -75,6 +69,12 @@ const CONFINEMENT: &str = "/etc/apparmor.d/locale";
 /// The name that the GNU C library has for US-ASCII, the character set of
 /// the locale `C`.
 const ASCII: &str = "ANSI_X3.4-1968";
+
+/// Whether `codeset` is a name of US-ASCII in a C library (macOS:
+/// `US-ASCII`).
+fn is_ascii(codeset: &str) -> bool {
+    codeset == ASCII || codeset == "US-ASCII"
+}
 
 /// What the utility `locale` says of the locale of the environment.
 pub struct Answer {
@@ -357,24 +357,39 @@ impl Locale {
 
     /// The name of the character set in which the runtime writes to the
     /// standard streams, as the C library names it (`nl_langinfo(CODESET)`),
-    /// or `None` for the US-ASCII of the locale `C`.
+    /// or `None` for US-ASCII.
+    ///
+    /// On macOS, as measured (`fpp/tests/macos-streams`; the region
+    /// `AppleLocale` changes nothing):
+    ///
+    /// | Locale of characters | `AppleLanguages` absent or with a language | an empty list |
+    /// | --- | --- | --- |
+    /// | one that the C library sets, not `C` | its character set | the same |
+    /// | no variable names one | UTF-8 | ISO-8859-1 |
+    /// | `C`, or one that is not installed | US-ASCII | ISO-8859-1; US-ASCII where `LANG` is set |
+    /// | `POSIX` | US-ASCII | US-ASCII |
     pub fn codeset(&self) -> Option<String> {
-        match self.name_of("LC_CTYPE") {
-            None | Some("C" | "POSIX") if self.without_languages() => {
-                Some(NO_LANGUAGES.to_string())
-            }
+        let name = self.name_of("LC_CTYPE");
+        let codeset = match name {
             // the runtime on macOS takes the locale from the settings of
             // the user then, and with it UTF-8
             None if self.macos => Some("UTF-8".to_string()),
-            None => None,
-            Some("C" | "POSIX") => None,
-            Some(_) => self.set().clone().filter(|codeset| codeset != ASCII),
+            None | Some("C" | "POSIX") => None,
+            Some(_) => self.set().clone().filter(|codeset| !is_ascii(codeset)),
+        };
+        let of_c_library = name.is_some() && codeset.is_some();
+        if of_c_library || name == Some("POSIX") || self.variable("LANG").is_some() {
+            return codeset;
+        }
+        match self.without_languages() {
+            true => Some(NO_LANGUAGES.to_string()),
+            false => codeset,
         }
     }
 
     /// Whether the user of macOS has the setting of the preferred
-    /// languages and no language in it (an empty list, or no list): see
-    /// [`NO_LANGUAGES`]. Not the same as no setting at all.
+    /// languages and no language in it (an empty list, or no list). Not
+    /// the same as no setting at all.
     fn without_languages(&self) -> bool {
         self.macos && (self.languages)() == Some(Preferred::None)
     }
@@ -588,37 +603,80 @@ mod tests {
         assert_eq!(of(&[("LC_ALL", "tr_TR.UTF-8")], true, sets).1, root);
     }
 
+    /// Every case of the record of `scripts/macos-streams.sh` on macOS
+    /// (`fpp/tests/macos-streams`): the settings, the environment and the
+    /// answer of the utility `locale` are those of the line, and the
+    /// character set must be `stdout.encoding` of the runtime.
     #[test]
-    fn the_streams_of_macos_are_latin_1_where_the_languages_are_an_empty_list() {
-        type Languages = fn() -> Option<Preferred>;
-        let of = |languages: Languages, variables: &[(&str, &str)], macos| {
-            let variables = variables
-                .iter()
-                .map(|(n, v)| (n.to_string(), v.to_string()));
-            let locale = Locale {
-                utility: sets,
-                languages,
-                directory: PathBuf::from("/nonexistent"),
-                ..Locale::new(variables.collect(), macos)
-            };
-            locale.codeset()
+    fn the_streams_of_macos_are_those_of_the_record() {
+        use std::cell::RefCell;
+        thread_local! {
+            static LANGUAGES: RefCell<Option<Preferred>> = const { RefCell::new(None) };
+            static CHARMAP: RefCell<String> = const { RefCell::new(String::new()) };
+        }
+        let record = include_str!("../tests/macos-streams/record.txt");
+        let field = |line: &'static str, name: &str| -> &'static str {
+            let start = line
+                .find(name)
+                .unwrap_or_else(|| panic!("{name} in {line}"));
+            let value = &line[start + name.len()..];
+            value.split(' ').next().unwrap()
         };
-        let empty: Languages = || Some(printed_languages("(\n)\n"));
-        let english: Languages = || Some(printed_languages("(\n    \"en-US\"\n)\n"));
-        let latin1 = Some("ISO8859-1".to_string());
-        for variables in [&[][..], &[("LC_ALL", "C")], &[("LANG", "POSIX")]] {
-            assert_eq!(of(empty, variables, true), latin1, "{variables:?}");
-            // not on Linux, where nothing asks for the settings
-            assert_eq!(of(|| unreachable!(), variables, false), None);
+        let (mut cases, mut states, mut without) = (0, 0, 0);
+        for line in record.lines() {
+            let Some((_, case)) = line.split_once(" | env '") else {
+                // the settings of the cases that follow
+                let Some((_, read)) = line.split_once(": defaults read -g AppleLanguages: ") else {
+                    continue;
+                };
+                let (languages, _) = read.split_once(", AppleLocale: ").unwrap();
+                let languages = match languages {
+                    "(absent)" => None,
+                    list => Some(printed_languages(list)),
+                };
+                without += usize::from(languages == Some(Preferred::None));
+                LANGUAGES.set(languages);
+                states += 1;
+                continue;
+            };
+            let (environment, _) = case.split_once("' | ").unwrap();
+            let variables = environment.split(' ').filter_map(|variable| {
+                let (name, value) = variable.split_once('=')?;
+                Some((name.to_string(), value.to_string()))
+            });
+            CHARMAP.set(field(line, " charmap=").to_string());
+            let locale = Locale {
+                // the utility of macOS does not warn
+                utility: |_| {
+                    Some(Answer {
+                        charmap: CHARMAP.with_borrow(String::clone),
+                        warns: false,
+                    })
+                },
+                languages: || LANGUAGES.with_borrow(Option::clone),
+                directory: PathBuf::from("/nonexistent"),
+                ..Locale::new(variables.collect(), true)
+            };
+            let expected = match field(line, "stdout.encoding=") {
+                "US-ASCII" => None,
+                name => Some(name.to_string()),
+            };
+            assert_eq!(locale.codeset(), expected, "{line}");
+            // what the tools take for granted on macOS
+            assert_eq!(
+                field(line, "stderr.encoding="),
+                field(line, "stdout.encoding=")
+            );
+            assert_eq!(field(line, "sun.jnu.encoding="), "UTF-8", "{line}");
+            let arguments = "argument=006e.006f.006e.0065.00e9.002e.0066.0070.0070. \
+                             argument=0063.0061.0066.fffd.002e.0066.0070.0070. ";
+            assert!(line.contains(arguments), "arguments are UTF-8: {line}");
+            cases += 1;
         }
-        // languages, or no setting: as before
-        for languages in [english, || None] {
-            assert_eq!(of(languages, &[("LC_ALL", "C")], true), None);
-            assert_eq!(of(languages, &[], true).as_deref(), Some("UTF-8"));
-        }
-        // a locale that is named decides
-        let named = [("LC_ALL", "en_US.UTF-8")];
-        assert_eq!(of(|| unreachable!(), &named, true), latin1);
+        assert!(
+            cases >= 468 && states >= 36 && without >= 5,
+            "{cases} {states} {without}"
+        );
     }
 
     #[test]

@@ -1,38 +1,81 @@
-# Sourced by scripts/macos-languages.sh and scripts/macos-streams.sh: the
-# global settings `AppleLanguages` and `AppleLocale` of the user of macOS
-# are recorded, removed where a measurement needs none, and put back as
-# they were: a setting that was absent is absent again.
+# Sourced by scripts/macos-languages.sh and scripts/macos-streams.sh (bash):
+# the settings of macOS that these scripts change are recorded, removed
+# where a measurement needs none, and put back as they were, byte for
+# byte; a run fails if anything that they touch is not as it was.
 #
 #   settings_record DIRECTORY   # once, before the first change
-#   settings_remove KEY         # status 0 if the setting is gone
-#   settings_restore            # status 0 if both are as recorded
+#   settings_remove KEY         # status 0 if the global setting is gone
+#   settings_restore            # status 0 if everything is as recorded
 #
-# Where the settings are: `defaults read -g` shows the file
-# `.GlobalPreferences.plist` of the user and, on newer systems, also
-# `.GlobalPreferences_m.plist`, which `defaults delete -g` does not change.
+# What they touch: the global settings `AppleLanguages` and `AppleLocale`
+# of the user, in `.GlobalPreferences.plist` and, on newer systems,
+# `.GlobalPreferences_m.plist` (which `defaults delete -g` does not change,
+# and where the system adds `Sig_` keys on a write); the global settings
+# of the user on a host (`ByHost`), of every user (`/Library/Preferences`)
+# and the managed ones of the user (`/Library/Managed Preferences`), the
+# last two with `sudo` and only by scripts/macos-languages.sh.
+#
+# The files are put back as they were at the start: a change that
+# something else made to them during the run is lost.
 
-settings_directory=$HOME/Library/Preferences
-settings_files=".GlobalPreferences.plist .GlobalPreferences_m.plist"
+settings_user=$HOME/Library/Preferences
+settings_system=/Library/Preferences/.GlobalPreferences.plist
+settings_managed_directory="/Library/Managed Preferences"
+settings_managed="$settings_managed_directory/$(id -un)/.GlobalPreferences.plist"
 
 # settings_show KEY: the setting on one line, or `(absent)`
 settings_show() {
-    defaults read -g "$1" 2> /dev/null | tr -d '\n ' || true
-    defaults read -g "$1" > /dev/null 2>&1 || printf '(absent)'
+    if defaults read -g "$1" > /dev/null 2>&1; then defaults read -g "$1" | tr -d '\n '
+    else printf '(absent)'
+    fi
+}
+
+# settings_files: the files of settings that are there or were recorded
+settings_files() {
+    {
+        printf '%s\n' "$settings_user/.GlobalPreferences.plist" "$settings_user/.GlobalPreferences_m.plist" \
+            "$settings_system" "$settings_managed"
+        ls "$settings_user"/ByHost/.GlobalPreferences.*.plist 2> /dev/null
+        test ! -f "${settings_copies:-}/files" || cut -f 2- "$settings_copies/files"
+    } | sort -u
+}
+
+# settings_sudo COMMAND...: with `sudo` if it asks for no password
+settings_sudo() {
+    if sudo -n true 2> /dev/null; then sudo "$@"; else "$@"; fi
+}
+
+# settings_daemon: the daemon of the settings reads the files again
+settings_daemon() {
+    killall cfprefsd 2> /dev/null
+    settings_sudo killall cfprefsd 2> /dev/null
+    sleep 2
 }
 
 settings_record() {
     settings_copies=${1:?}
     mkdir -p "$settings_copies" || return 1
+    rm -f "$settings_copies"/files "$settings_copies"/copy-*
     languages_before=$(defaults read -g AppleLanguages 2> /dev/null)
     languages_set=$?
     locale_before=$(defaults read -g AppleLocale 2> /dev/null)
     locale_set=$?
-    for settings_file in $settings_files; do
-        rm -f "$settings_copies/$settings_file"
-        test ! -f "$settings_directory/$settings_file" \
-            || cp -p "$settings_directory/$settings_file" "$settings_copies/$settings_file" || return 1
+    # a line `copy<TAB>file` for each file that is there, and its copy
+    settings_count=0
+    settings_files > "$settings_copies/candidates"
+    while IFS= read -r settings_file; do
+        test -f "$settings_file" || continue
+        settings_count=$((settings_count + 1))
+        cp -p "$settings_file" "$settings_copies/copy-$settings_count" || return 1
+        printf 'copy-%s\t%s\n' "$settings_count" "$settings_file" >> "$settings_copies/files"
+    done < "$settings_copies/candidates"
+    touch "$settings_copies/files"
+    # the directories that scripts/macos-languages.sh makes
+    : > "$settings_copies/directories"
+    for settings_made in "$settings_managed_directory" "$(dirname "$settings_managed")"; do
+        test -d "$settings_made" || printf '%s\n' "$settings_made" >> "$settings_copies/directories"
     done
-    echo "before: AppleLanguages=$(settings_show AppleLanguages) AppleLocale=$(settings_show AppleLocale)"
+    echo "before: AppleLanguages=$(settings_show AppleLanguages) AppleLocale=$(settings_show AppleLocale); $settings_count files of settings"
 }
 
 settings_remove() {
@@ -40,17 +83,17 @@ settings_remove() {
     defaults read -g "$1" > /dev/null 2>&1 || return 0
     defaults delete NSGlobalDomain "$1" 2> /dev/null
     defaults read -g "$1" > /dev/null 2>&1 || return 0
-    for settings_file in $settings_files; do
-        test -f "$settings_directory/$settings_file" || continue
-        defaults delete "$settings_directory/${settings_file%.plist}" "$1" 2> /dev/null
-        /usr/libexec/PlistBuddy -c "Delete :$1" "$settings_directory/$settings_file" > /dev/null 2>&1
+    for settings_file in "$settings_user/.GlobalPreferences.plist" "$settings_user/.GlobalPreferences_m.plist"; do
+        test -f "$settings_file" || continue
+        defaults delete "${settings_file%.plist}" "$1" 2> /dev/null
+        /usr/libexec/PlistBuddy -c "Delete :$1" "$settings_file" > /dev/null 2>&1
     done
     killall cfprefsd 2> /dev/null
     sleep 1
     ! defaults read -g "$1" > /dev/null 2>&1
 }
 
-# settings_same KEY WAS_SET BEFORE: whether the setting is as recorded
+# settings_same KEY WAS_SET BEFORE: whether the global setting is as recorded
 settings_same() {
     settings_now=$(defaults read -g "$1" 2> /dev/null)
     settings_status=$?
@@ -61,31 +104,67 @@ settings_same() {
     fi
 }
 
+# settings_recorded FILE: the name of the copy of FILE, or nothing
+settings_recorded() {
+    awk -F '\t' -v file="$1" '$2 == file { print $1 }' "$settings_copies/files"
+}
+
+# settings_check: status 0 if every file and both settings are as recorded;
+# what is not is printed
+settings_check() {
+    settings_wrong=0
+    settings_files > "$settings_copies/candidates"
+    while IFS= read -r settings_file; do
+        settings_copy=$(settings_recorded "$settings_file")
+        if test -z "$settings_copy"; then
+            test ! -e "$settings_file" && continue
+            echo "NOT RESTORED: $settings_file was not there" >&2
+        else
+            cmp -s "$settings_copies/$settings_copy" "$settings_file" && continue
+            echo "NOT RESTORED: $settings_file is not as it was ($(file -b "$settings_copies/$settings_copy") then, $(file -b "$settings_file" 2>&1) now):" >&2
+            diff <(plutil -p "$settings_copies/$settings_copy" 2>&1) <(plutil -p "$settings_file" 2>&1) >&2
+        fi
+        settings_wrong=1
+    done < "$settings_copies/candidates"
+    while IFS= read -r settings_made; do
+        test ! -e "$settings_made" && continue
+        echo "NOT RESTORED: the directory $settings_made was not there" >&2
+        settings_wrong=1
+    done < "$settings_copies/directories"
+    settings_same AppleLanguages "$languages_set" "$languages_before" || {
+        echo "NOT RESTORED: AppleLanguages is $(settings_show AppleLanguages)" >&2
+        settings_wrong=1
+    }
+    settings_same AppleLocale "$locale_set" "$locale_before" || {
+        echo "NOT RESTORED: AppleLocale is $(settings_show AppleLocale)" >&2
+        settings_wrong=1
+    }
+    return "$settings_wrong"
+}
+
 settings_restore() {
-    if test "$languages_set" = 0; then defaults write -g AppleLanguages "$languages_before"
-    else settings_remove AppleLanguages
-    fi
-    if test "$locale_set" = 0; then defaults write -g AppleLocale "$locale_before"
-    else settings_remove AppleLocale
-    fi
-    if ! settings_same AppleLanguages "$languages_set" "$languages_before" \
-        || ! settings_same AppleLocale "$locale_set" "$locale_before"; then
-        # the files as they were, read again by the daemon of the settings
-        for settings_file in $settings_files; do
-            if test -f "$settings_copies/$settings_file"; then
-                cp -p "$settings_copies/$settings_file" "$settings_directory/$settings_file"
-            else
-                rm -f "$settings_directory/$settings_file"
-            fi
-        done
-        killall cfprefsd 2> /dev/null
-        sleep 2
-    fi
+    # the daemon first, so that it writes nothing over the files after
+    settings_daemon
+    settings_files > "$settings_copies/candidates"
+    while IFS= read -r settings_file; do
+        settings_copy=$(settings_recorded "$settings_file")
+        case "$settings_file" in "$HOME"/*) settings_as="" ;; *) settings_as=settings_sudo ;; esac
+        if test -z "$settings_copy"; then
+            test ! -e "$settings_file" || $settings_as rm -f "$settings_file"
+        elif ! cmp -s "$settings_copies/$settings_copy" "$settings_file"; then
+            $settings_as cp -p "$settings_copies/$settings_copy" "$settings_file"
+        fi
+    done < "$settings_copies/candidates"
+    # the directories that were made, the inner one first; only if empty
+    sort -r "$settings_copies/directories" | while IFS= read -r settings_made; do
+        test ! -d "$settings_made" || settings_sudo rmdir "$settings_made"
+    done
+    settings_daemon
     echo "restored: AppleLanguages=$(settings_show AppleLanguages) AppleLocale=$(settings_show AppleLocale)"
-    if settings_same AppleLanguages "$languages_set" "$languages_before" \
-        && settings_same AppleLocale "$locale_set" "$locale_before"; then
+    if settings_check; then
+        echo "restored: every file of settings is as it was, byte for byte"
         return 0
     fi
-    echo "NOT RESTORED: the settings are not as they were; the files as they were are in $settings_copies" >&2
+    echo "NOT RESTORED: the files as they were are in $settings_copies ($settings_copies/files names them)" >&2
     return 1
 }

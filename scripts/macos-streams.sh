@@ -3,12 +3,12 @@
 # writes its standard streams and decodes its arguments, for each state of
 # the settings of the user (the region `AppleLocale`, the preferred
 # languages `AppleLanguages`: absent, an empty list, values) in each
-# environment (no variable, `C`, a locale of UTF-8, of ISO-8859-1, one
-# that is not installed); and whether the tools write the same bytes as
+# environment (no variable, `C`, `POSIX`, a locale of UTF-8, of ISO-8859-1,
+# one that is not installed, alone and with `LANG`); and whether the tools write the same bytes as
 # the reference tools for names that are not ASCII. The settings are those
 # of the user that runs this; they are put back at the end
-# (scripts/macos-settings.sh): a setting that was absent is absent again,
-# or the run fails.
+# (scripts/macos-settings.sh): every file of settings is as it was, byte
+# for byte, or the run fails.
 #
 #   scripts/macos-streams.sh             # record, and fail where the tools differ
 #   scripts/macos-streams.sh --record    # record the runtime only (no build of the tools)
@@ -36,11 +36,9 @@ $record_only || cargo build --release -p fpp || exit 2
 
 . scripts/macos-settings.sh
 settings_record "$out/settings" || exit 2
-restored=0
 finish() {
     status=$?
-    settings_restore || restored=1
-    test "$restored" = 0 || exit 1
+    settings_restore || exit 1
     exit "$status"
 }
 trap finish EXIT
@@ -93,23 +91,36 @@ LC_ALL=fr_FR.UTF-8
 LC_ALL=xx_YY.UTF-8
 LANG=en_US.UTF-8 LC_ALL=C
 LANG=C LC_CTYPE=en_US.UTF-8
+LANG=POSIX
+LC_CTYPE=POSIX
+LANG=xx_YY.UTF-8
+LC_CTYPE=xx_YY.UTF-8
+LANG=xx_YY.UTF-8 LC_ALL=C
+LANG=C LC_ALL=C
+LANG=en_US.UTF-8 LC_CTYPE=C
+LANG=en_US.UTF-8 LC_ALL=xx_YY.UTF-8
+LC_MESSAGES=en_US.UTF-8
+LC_MESSAGES=C
+LC_ALL=en_US
+LC_ALL=ja_JP.eucJP
 ENVIRONMENTS
 }
 
 measure "as found"
 # set_locale REGION|absent; set_languages absent|empty|string|VALUES...:
-# status 1 if the state cannot be made
+# status 1 if the state cannot be made, or is not what `defaults` reads
 set_locale() {
     if test "$1" = absent; then settings_remove AppleLocale
-    else defaults write -g AppleLocale "$1"
+    else defaults write -g AppleLocale "$1" && test "$(settings_show AppleLocale)" = "$1"
     fi
 }
 set_languages() {
     case "$1" in
         absent) settings_remove AppleLanguages ;;
-        empty) defaults write -g AppleLanguages -array ;;
-        string) defaults write -g AppleLanguages en ;;
-        *) defaults write -g AppleLanguages -array "$@" ;;
+        empty) defaults write -g AppleLanguages -array && test "$(settings_show AppleLanguages)" = "()" ;;
+        # no list: a text. Without `-string` the utility keeps a list
+        string) defaults write -g AppleLanguages -string en && test "$(settings_show AppleLanguages)" = en ;;
+        *) defaults write -g AppleLanguages -array "$@" && test "$(settings_show AppleLanguages | tr -d '"')" = "($(echo "$*" | tr ' ' ','))" ;;
     esac
 }
 for region in absent en_US fr_FR tr_TR ja_JP; do
@@ -120,7 +131,7 @@ for region in absent en_US fr_FR tr_TR ja_JP; do
             sleep 1
             measure "$state"
         else
-            echo "NOT MEASURED: $state (the setting cannot be removed)" | tee -a "$out/record.txt"
+            echo "NOT MEASURED: $state (the state cannot be made: AppleLanguages=$(settings_show AppleLanguages) AppleLocale=$(settings_show AppleLocale))" | tee -a "$out/record.txt"
         fi
     done
 done
