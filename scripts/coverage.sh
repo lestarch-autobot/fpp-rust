@@ -40,10 +40,16 @@ eval "$(cargo llvm-cov show-env --export-prefix $branch)"
 # are removed when the script ends, also where it fails or is interrupted:
 # the reports are written by then, and the files once filled a disk.
 profiles=$(dirname "${LLVM_PROFILE_FILE:?no profiles: cargo llvm-cov show-env failed}")
+#
+# So are the instrumented builds of the workspace: cargo does not see the
+# instrumentation (a compiler wrapper adds it), so a later `cargo test`
+# would take them for its own, run slower, and leave a profile
+# `default_*.profraw` in the working directory of every process.
 remove_profiles()
 {
   find "$profiles" -maxdepth 1 -type f -name '*.profraw' \
     -exec "$root/scripts/remove-tree.sh" {} +
+  cargo llvm-cov clean --workspace
 }
 trap remove_profiles EXIT
 trap 'exit 130' INT
