@@ -3475,6 +3475,68 @@
       "value" : -10
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "iZ011",
+      "component" : "C",
+      "baseId" : 373400000
+    },
+    {
+      "name" : "i_2",
+      "component" : "C",
+      "baseId" : 1072800000
+    },
+    {
+      "name" : "iZYqY0",
+      "component" : "C",
+      "baseId" : 1370000000
+    },
+    {
+      "name" : "ic0_bY_3",
+      "component" : "C",
+      "baseId" : 1416200000
+    },
+    {
+      "name" : "icaq5",
+      "component" : "C",
+      "baseId" : 1484000000
+    },
+    {
+      "name" : "iYqXYb1",
+      "component" : "C",
+      "baseId" : 1727400000
+    },
+    {
+      "name" : "ib07",
+      "component" : "C",
+      "baseId" : 1756800000
+    },
+    {
+      "name" : "iaXc_98",
+      "component" : "C",
+      "baseId" : 2135200000
+    },
+    {
+      "name" : "i09Z4",
+      "component" : "C",
+      "baseId" : 2746600000
+    },
+    {
+      "name" : "ia__ba9",
+      "component" : "C",
+      "baseId" : 3085600000
+    },
+    {
+      "name" : "i9Y10",
+      "component" : "C",
+      "baseId" : 3713000000
+    },
+    {
+      "name" : "ia0XYZ6",
+      "component" : "C",
+      "baseId" : 3800400000
+    }
+  ],
   "commands" : [
     {
       "name" : "iZ011.Cac_XZ0",

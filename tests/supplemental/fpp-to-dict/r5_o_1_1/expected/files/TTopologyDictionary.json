@@ -332,6 +332,13 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "i9bc90",
+      "component" : "C",
+      "baseId" : 3440000000
+    }
+  ],
   "commands" : [
     {
       "name" : "i9bc90.C_0",

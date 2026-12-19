@@ -6,12 +6,15 @@ use crate::semantics::{
 };
 use indexmap::IndexMap;
 use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
+use std::collections::BTreeSet;
 
 /// An FPP dictionary
 #[derive(Debug, Clone, Default)]
 pub struct Dictionary {
     /// A set of symbols used in the dictionary
     pub used_symbol_set: HashSet<Symbol>,
+    /// The set of component instances in the dictionary
+    pub component_instance_set: BTreeSet<ComponentInstance>,
     /// The map from global IDs to command entries
     pub command_entry_map: IndexMap<CommandOpcode, CommandEntry, FxBuildHasher>,
     /// The map from global IDs to telemetry channel entries

@@ -325,6 +325,13 @@
       "annotation" : "ann \u0001 \u007f \u009f \t tab"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c",
+      "component" : "C",
+      "baseId" : 256
+    }
+  ],
   "commands" : [
   ],
   "parameters" : [

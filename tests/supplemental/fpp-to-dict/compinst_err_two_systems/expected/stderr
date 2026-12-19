@@ -1,0 +1,10 @@
+fpp-to-dict
+[ local path prefix ]/m.fpp:11.1
+system Top: M.D
+^
+error: duplicate system definition
+previous definition is here:
+[ local path prefix ]/m.fpp:9.3
+  system S: D
+  ^
+note: each model may have at most one system definition

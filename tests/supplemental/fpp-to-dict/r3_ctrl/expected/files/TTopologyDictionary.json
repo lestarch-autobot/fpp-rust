@@ -820,6 +820,13 @@
       "annotation" : "ann 2029 [ ]\npost [ ]"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c",
+      "component" : "C",
+      "baseId" : 256
+    }
+  ],
   "commands" : [
   ],
   "parameters" : [

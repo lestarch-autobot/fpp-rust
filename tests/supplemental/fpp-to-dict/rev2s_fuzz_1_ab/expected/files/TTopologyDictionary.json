@@ -345,6 +345,13 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c1",
+      "component" : "C",
+      "baseId" : 256
+    }
+  ],
   "commands" : [
     {
       "name" : "c1.R2_PRM_SET",

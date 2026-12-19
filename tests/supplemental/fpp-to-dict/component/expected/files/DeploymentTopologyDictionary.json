@@ -379,6 +379,18 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "App.worker1",
+      "component" : "App.Worker",
+      "baseId" : 4096
+    },
+    {
+      "name" : "App.worker2",
+      "component" : "App.Worker",
+      "baseId" : 8192
+    }
+  ],
   "commands" : [
     {
       "name" : "App.worker1.BLOCK",

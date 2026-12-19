@@ -4,7 +4,7 @@ A native Rust implementation of [FPP (F Prime Prime)](https://github.com/nasa/fp
 the modeling language of NASA's [F Prime](https://github.com/nasa/fprime) flight
 software framework. The goal is a drop-in replacement for the `nasa/fpp` tools
 that produces byte-identical output and runs much faster. Where it stands
-against that goal, at nasa/fpp `3dc4831`:
+against that goal, at nasa/fpp `8677d76` (`v4.0.0a3`):
 
 - In an F Prime build (framework, Ref, FppTest and their unit-test builds at
   the pinned nasa/fprime commit) every generated file is byte-identical to
@@ -53,28 +53,24 @@ environment of the project:
 
 ```sh
 pip install -r fprime/requirements.txt       # as usual
-pip install fprime_fpp-4.0.0a2+rust.*.whl     # replaces the nasa/fpp tools
+pip install fprime_fpp-4.0.0a3+rust.*.whl     # replaces the nasa/fpp tools
 fprime-fpp-implementation fpp-rust           # fails unless these tools are first on PATH
 fprime-util generate && fprime-util build
 ```
 
-**The wheel is numbered 4.0.0a2 but generates the code of nasa/fpp
-`3dc4831`**, 17 commits after that release (the local version label
+**The wheel is numbered 4.0.0a3 and generates the code of nasa/fpp
+`8677d76`**, the commit of that release (the local version label
 `+rust.<n>` tells it from the nasa/fpp package; F Prime's pin
-`fprime-fpp==4.0.0a2` accepts it). With it, `fprime-util` prints on each
+`fprime-fpp==4.0.0a3` accepts it). With it, `fprime-util` prints on each
 build, and then builds:
 
 ```text
-[WARNING] fprime-fpp has unexpected version. Expected: 4.0.0a2 found 4.0.0a2+rust.1
+[WARNING] fprime-fpp has unexpected version. Expected: 4.0.0a3 found 4.0.0a3+rust.1
 ```
 
 The nasa/fpp wheel does not cause that line; it is how a build says that it
-runs fpp-rust. The wheel does not replace the published 4.0.0a2 wheel unchanged: a it does not replace the published 4.0.0a2 wheel unchanged: a
-build inside the F Prime repository at `devel` (framework, Ref, FppTest,
-which compile with `-Wshadow -Werror`) fails in `Svc/CmdDispatcher` until
-`scripts/fprime/patches/cmd-dispatcher-opcode.patch` is applied, exactly as
-with the Scala tools built from `3dc4831`. A project outside the F Prime
-repository, without those flags, builds unpatched.
+runs fpp-rust. F Prime at `devel` builds with the wheel as it is, and the
+generated files are those of the published 4.0.0a3 wheel.
 
 The generated files of the F Prime framework, the Ref deployment and the unit
 test builds are byte-identical to those of the reference tools at the pinned
@@ -83,9 +79,8 @@ on Linux x86-64 and Linux aarch64, the unit-test builds on Linux
 x86-64). The macOS jobs of CI are kept and turned off, because hosted macOS
 runners are not reliably available to this account: macOS arm64 is checked
 for each merge on a macOS machine instead
-([docs/macos-ci.md](docs/macos-ci.md)). That commit is newer
-than the FPP release that F Prime `devel` pins, which matters for one module:
-read [docs/FPRIME.md](docs/FPRIME.md) first. Timings are in
+([docs/macos-ci.md](docs/macos-ci.md)). See
+[docs/FPRIME.md](docs/FPRIME.md). Timings are in
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Build and test
@@ -119,7 +114,7 @@ Azerbaijani). On Linux the locale of the environment decides. See
 ## Reference
 
 The behavior to match is `nasa/fpp` at commit
-`3dc48312f81b4b284530cb575aa8292b6d4b6fc8` (the `reference/fpp` submodule).
+`8677d76b3ae48669e0c698349f4e3f838b1e9595` (the `reference/fpp` submodule).
 
 ## License
 

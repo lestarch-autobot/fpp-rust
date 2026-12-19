@@ -321,6 +321,13 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "A.B.c",
+      "component" : "A.B.C",
+      "baseId" : 1
+    }
+  ],
   "commands" : [
   ],
   "parameters" : [

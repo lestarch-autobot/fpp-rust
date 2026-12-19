@@ -59,7 +59,7 @@ CppDocHppWriter.scala:117 StrictOptimizedIterableOps.flatten `flatten` of a `Lis
 CppDocWriter.scala:42 IterableOps.$plus$plus `++` of `List`s of lines
 CppWriterUtils.scala:311 IterableOnceOps.mkString a `List` of argument strings
 DictionaryJsonEncoder.scala:267 IterableOnceOps.mkString a `List` of annotation lines
-DictionaryJsonEncoder.scala:649 IterableOnceOps.mkString a `List` of annotation lines
+DictionaryJsonEncoder.scala:664 IterableOnceOps.mkString a `List` of annotation lines
 EnumCppWriter.scala:83 StrictOptimizedIterableOps.flatten `flatten` of a `List` of lists
 EnumCppWriter.scala:108 StrictOptimizedIterableOps.flatten `flatten` of a `List` of lists
 EnumCppWriter.scala:136 IterableOps.$plus$plus `++` of `List`s of lines

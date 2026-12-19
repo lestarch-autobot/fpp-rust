@@ -19,6 +19,7 @@ impl<'a> DictionaryEntries<'a> {
     }
 
     pub fn update_entries(&self, d: &mut Dictionary) {
+        d.component_instance_set = self.t.component_instance_map().into_keys().collect();
         d.command_entry_map = self.get_command_entry_map();
         d.tlm_channel_entry_map = self.get_tlm_channel_entry_map();
         d.event_entry_map = self.get_event_entry_map();

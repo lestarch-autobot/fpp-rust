@@ -429,6 +429,23 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "_k",
+      "component" : "C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "ayYbz_Bykz",
+      "component" : "C",
+      "baseId" : 131072
+    },
+    {
+      "name" : "Xby0yY",
+      "component" : "C",
+      "baseId" : 196608
+    }
+  ],
   "commands" : [
     {
       "name" : "_k._KAaxxk",

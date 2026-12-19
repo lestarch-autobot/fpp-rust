@@ -308,6 +308,13 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "M.d",
+      "component" : "M.C",
+      "baseId" : 4096
+    }
+  ],
   "commands" : [
     {
       "name" : "M.d.K",

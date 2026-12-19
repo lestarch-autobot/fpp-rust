@@ -304,6 +304,23 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "M.c1",
+      "component" : "M.C",
+      "baseId" : 256
+    },
+    {
+      "name" : "M.c2",
+      "component" : "M.C",
+      "baseId" : 512
+    },
+    {
+      "name" : "M.C3",
+      "component" : "M.C",
+      "baseId" : 768
+    }
+  ],
   "commands" : [
   ],
   "parameters" : [

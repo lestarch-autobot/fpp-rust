@@ -934,6 +934,13 @@
       "value" : -0.0
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c",
+      "component" : "C",
+      "baseId" : 256
+    }
+  ],
   "commands" : [
     {
       "name" : "c.PF_PRM_SET",

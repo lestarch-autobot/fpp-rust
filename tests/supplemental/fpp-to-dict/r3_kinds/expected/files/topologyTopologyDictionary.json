@@ -615,6 +615,13 @@
       "value" : "enum.type"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "instance",
+      "component" : "module.component",
+      "baseId" : 0
+    }
+  ],
   "commands" : [
     {
       "name" : "instance.command",

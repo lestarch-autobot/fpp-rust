@@ -1,4 +1,4 @@
-fpp-syntax v4.0.0a2-17-g3dc48312f
+fpp-syntax v4.0.0a3
 Usage: fpp-syntax [options] [file ...]
 
   -a, --ast     print the abstract syntax tree (ast)

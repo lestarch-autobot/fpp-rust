@@ -6,7 +6,7 @@ fpp-rust is a Rust implementation of the FPP tools of
 which provides the front end and the developer tools, extended with the
 command-line tools and code generators of the reference implementation.
 
-The reference is `nasa/fpp` at commit `3dc48312f81b4b284530cb575aa8292b6d4b6fc8`,
+The reference is `nasa/fpp` at commit `8677d76b3ae48669e0c698349f4e3f838b1e9595`,
 checked out as the submodule `reference/fpp`. "Matches the reference" always
 means byte-identical standard output, standard error, exit status and generated
 files.

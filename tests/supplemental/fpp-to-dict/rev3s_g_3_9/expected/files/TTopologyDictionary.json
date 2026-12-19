@@ -769,6 +769,53 @@
       "value" : "s3"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "instc",
+      "component" : "C",
+      "baseId" : 1000
+    },
+    {
+      "name" : "instXx",
+      "component" : "Q",
+      "baseId" : 2000
+    },
+    {
+      "name" : "instBBBB",
+      "component" : "C",
+      "baseId" : 3000
+    },
+    {
+      "name" : "instyy",
+      "component" : "Q",
+      "baseId" : 4000
+    },
+    {
+      "name" : "instff",
+      "component" : "C",
+      "baseId" : 5000
+    },
+    {
+      "name" : "instt1",
+      "component" : "Q",
+      "baseId" : 6000
+    },
+    {
+      "name" : "instAaAa",
+      "component" : "C",
+      "baseId" : 7000
+    },
+    {
+      "name" : "instn",
+      "component" : "Q",
+      "baseId" : 8000
+    },
+    {
+      "name" : "instBravo",
+      "component" : "C",
+      "baseId" : 9000
+    }
+  ],
   "commands" : [
     {
       "name" : "instc.CMDpp",

@@ -130,7 +130,7 @@ bound, on a chain of n links; the developer tools take the same within
 | 8,000 | 19.1 s | 862 MiB | stack overflow | 312.5 s, 1,970 MiB |
 | 12,000 | 49.2 s | 1,838 MiB | stack overflow | - |
 
-The native image is the one built at the pin (`3dc48312`). What it accepts
+The native image is the one built at the pin of the measurement (`3dc48312`). What it accepts
 depends on the order of the definitions: with `topology T0 { import T1 }`
 first in the file it recurses along the chain and its stack ends between
 2,880 and 2,900 links; with the imported topology defined before the one

@@ -25,23 +25,27 @@ FPP), and checks that both tools accept every file.
 Measured on nasa/fprime at `6d76adb952` (the commit of
 `conformance/fprime-commit.txt`): 345 model files, 0.53 MB. Linux x86-64, 8
 cores (Intel Xeon), best of 5 runs. The reference is the native image of the
-pinned commit `3dc48312f` (`fpp v4.0.0a2-17-g3dc48312f`), built with the
+pinned commit `8677d76b3` (`fpp v4.0.0a3`), built with the
 command line of the release script of nasa/fpp; the script prints which
 build it measured against:
 
 | Workload | Reference native (ms) | fpp-rust (ms) | Speed-up |
 | --- | ---: | ---: | ---: |
-| per file: one process per model file, as a build runs the tool | 1723.9 | 730.7 | 2.4x |
-| all files: one process for all model files | 457.4 | 42.4 | 10.8x |
-| x20: one process, every model file twenty times | 11728.0 | 968.8 | 12.1x |
+| per file: one process per model file, as a build runs the tool | 2460.7 | 560.0 | 4.4x |
+| all files: one process for all model files | 566.6 | 45.7 | 12.4x |
+| x20: one process, every model file twenty times | 12304.8 | 809.1 | 15.2x |
 
 The first row is dominated by process start-up (about 2 ms per process for
 fpp-rust, about 5 ms for the native image); the last row is the lexer and
-parser alone: about 11 MB/s for fpp-rust against about 1 MB/s for the
+parser alone: about 13 MB/s for fpp-rust against about 1 MB/s for the
 reference. On the models of the reference tests of fpp-to-cpp (185 files,
 0.09 MB, best of 7 runs, the workload of the floors of CI) the same build
-measured 1.8x per file, 8.5x for all files and 7.3x for x20.
+measured 2.9x per file, 9.4x for all files and 7.9x for x20.
 
+At the pin `3dc48312f`, on the same files, the rows were 2.4x, 10.8x and
+12.1x (730.7 ms, 42.4 ms and 968.8 ms for fpp-rust); the per-file row
+varies most between measurements (the native image took 1.7 s then and
+2.5 s now on the same workload), so the pin is not what changed it.
 At the pin `55fe3cc`, on nasa/fprime `83221ba82a` (342 files), the rows
 were 4.2x, 12.1x and 13.5x (450.0 ms, 38.8 ms and 922.4 ms for fpp-rust).
 The first row was measured before every tool asked `locale charmap` for the

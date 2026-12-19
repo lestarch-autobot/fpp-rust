@@ -89,8 +89,7 @@ describes the workflows that use them.
 | `fprime/check-implementation.sh` | which `fprime-fpp` an environment builds with: fpp-rust or nasa/fpp (pip cannot tell) |
 | `fprime/build.sh` | build F Prime with the tools on `PATH`; collect generated files and tool runs |
 | `fprime/project.sh` | make a project outside the F Prime repository (the build `project`) |
-| `fprime/compare.sh` | compare two collections byte for byte |
-| `fprime/compare-release.py` | explain the differences from the `fprime-fpp` release |
+| `fprime/compare.sh` | compare two collections byte for byte (fpp-rust with the reference, and with the `fprime-fpp` release) |
 | `fprime/bench.py`, `bench-syntax.py`, `gen-ring-topology.py` | timings ([docs/BENCHMARKS.md](../docs/BENCHMARKS.md)) |
 | `bench-from-xml.py` | time and peak memory of `fpp-from-xml` on three large documents (valid, mostly comments, rejected at its end), against the reference on the JVM (`--gate`) and its native image (`--native DIR --gate-native`), within the limits of the script for each document; a tool that cannot be started is an error |
 

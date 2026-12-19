@@ -10,34 +10,38 @@ alone, file by file.
 | Name | What it is |
 | --- | --- |
 | fpp-rust | this repository: the executables of `cargo build --release -p fpp` (the ones that `scripts/fprime/wheel.sh` packs into the `fprime-fpp` wheel) |
-| scala-native | the GraalVM native image of the nasa/fpp tools built from the pinned commit `3dc48312f` (`scripts/build-reference-native.sh`, GraalVM CE 25.0.5.1, the command line of the release script of nasa/fpp): the native build that fpp-rust replaces |
-| upstream-native | the native image that users of F Prime have: the executable `fprime_fpp/fpp` of the `fprime-fpp` 4.0.0a2 wheel of nasa/fpp on PyPI (`manylinux_2_28_x86_64`), started directly. It implements the release, 17 commits before `3dc48312f` |
+| scala-native | the GraalVM native image of the nasa/fpp tools built from the pinned commit `8677d76` (`scripts/build-reference-native.sh`, GraalVM CE 25.0.5.1, the command line of the release script of nasa/fpp): the native build that fpp-rust replaces |
+| upstream-native | the native image that users of F Prime have: the executable `fprime_fpp/fpp` of the `fprime-fpp` 4.0.0a3 wheel of nasa/fpp on PyPI (`manylinux_2_28_x86_64`), started directly. It is the release of the same commit, built by nasa/fpp |
 | scala-jvm | `fpp.jar` built from the same commit (`scripts/fetch-reference.sh`), on the JVM of GraalVM CE 25.0.5.1 |
 
 fpp-rust, scala-native and scala-jvm implement the same nasa/fpp commit and
-write the same files. nasa/fpp publishes no native image of a commit that is
-not a release, so it is built here; the weekly Reference provenance workflow
-builds it too and attaches it to its run. The native image of the 4.0.0a2
-release, which F Prime pins and users have, is faster on the tools than the
-one built here (6 to 15 %; start-up is the same within the ranges), so the
+write the same files. The pinned commit is the 4.0.0a3 release, so the
+native image that nasa/fpp published is of the same commit; the one built
+here stays in the tables because nasa/fpp publishes no native image of a
+commit that is not a release, which the pin usually is (the weekly Reference
+provenance workflow builds it too and attaches it to its run). The native
+image of the release, which F Prime pins and users have, is faster on the
+tools than the one built here (1 to 13 %; start-up is the same within the
+ranges), so the
 ratios against it are smaller: both baselines are in the third table.
 
 **The numbers depend on the machine.** They are medians on one virtual
 machine; a second machine (the external review, under "Limits") measured
 ratios that are lower by a tenth to a fifth. Quote the range across both
-machines and against the upstream package, 5 to 9 times for the tools, not
+machines and against the upstream package, 5 to 11 times for the tools, not
 the top of a table.
 
-The numbers below were measured at the pin `3dc48312f`, with the pinned
-reference toolchain (JDK 25.0.5.1: `FPP_REFERENCE_JDK` of
+The numbers below were measured at the pin `8677d76` (`v4.0.0a3`), with
+the pinned reference toolchain (JDK 25.0.5.1: `FPP_REFERENCE_JDK` of
 `scripts/reference.sh`, GraalVM by `scripts/fetch-reference-graalvm.sh`).
-The tables of the pin `55fe3cc` (measured on 2026-12-06 with GraalVM CE
-25.0.1, on a virtual machine that reports the same processor and kernel) are in
-the history of this file; times of the two measurements are not
-comparable, since every tool set was faster in the second (the native
-image by 1.6 to 1.8 times on the tools, for a reason that was not looked
-for). The JVM rows ran with `JDK_JAVA_OPTIONS` set by the machine
-(`-XX:-UseBASE64Intrinsics`). The table of the external review under "Limits" is of
+The tables of the pins `3dc48312f` (2026-12-11) and `55fe3cc` (2026-12-06,
+GraalVM CE 25.0.1) are in the history of this file. Times of the three
+measurements are not comparable: the virtual machine reports the same
+processor and kernel each time, but every tool set was faster in the second
+measurement than in the first and slower again in this one, with wider
+ranges (the native image by 1.3 to 1.6 times on the tools against the
+second, for a reason that was not looked for). Compare the tool sets within
+one table. The table of the external review under "Limits" is of
 `55fe3cc`.
 
 ## Method
@@ -45,7 +49,7 @@ for). The JVM rows ran with `JDK_JAVA_OPTIONS` set by the machine
 ```sh
 scripts/fprime/checkout.sh ~/fprime               # nasa/fprime at the pinned commit
 python3 -m venv ~/venv && . ~/venv/bin/activate
-pip install -r ~/fprime/requirements.txt          # fprime-util, cmake, fprime-fpp 4.0.0a2
+pip install -r ~/fprime/requirements.txt          # fprime-util, cmake, fprime-fpp 4.0.0a3
 cargo build --release -p fpp
 mkdir ~/rust-tools && ln -s $PWD/target/release/fpp-* ~/rust-tools   # the tools (and `*.d` files, which nothing runs)
 scripts/fetch-reference.sh                        # target/reference/bin
@@ -57,7 +61,7 @@ scripts/fprime/bench.py --markdown \
     --tools scala-native=multicall:target/reference/native/fpp \
     --tools scala-jvm=target/reference/bin ~/fprime
 # Table 1a: the same against the native image of the nasa/fpp package
-pip download --no-deps --only-binary :all: -d ~/upstream fprime-fpp==4.0.0a2
+pip download --no-deps --only-binary :all: -d ~/upstream fprime-fpp==4.0.0a3
 unzip -q ~/upstream/*.whl -d ~/upstream
 scripts/fprime/bench.py --markdown \
     --tools fpp-rust=$HOME/rust-tools \
@@ -76,7 +80,7 @@ scripts/fprime/bench.py --markdown --runs 7 --replay ~/record/ref --end-to-end \
 ```
 
 The script copies the model of the Ref deployment (the framework and Ref
-without unit-test models: 226 files, 0.46 MB) to a scratch directory, locates
+without unit-test models: 222 files, 0.46 MB) to a scratch directory, locates
 its definitions, and runs every tool once over all files, in one process: the
 whole model through the lexer, the parser, the analysis and the generator.
 Each number is the median wall-clock time of 20 runs, with the fastest and
@@ -90,10 +94,10 @@ an empty build cache.
 
 Machine: Linux x86-64 (Ubuntu 22.04, kernel 6.8.0-1060-aws), 8 virtual CPUs of
 an "Intel(R) Xeon(R) Processor" (a cloud virtual machine, which does not name
-the model), 31 GB of memory. nasa/fprime `devel` at `6d76adb952` with
-`scripts/fprime/patches`; fpp-rust at `650827e8f` (the pin move);
-the native image and the jar of nasa/fpp `3dc48312f`; gcc 15.3, CMake 3.28.4,
-ninja 1.11.1. Measured on 2026-12-11. Other processes of the virtual machine's host are not under
+the model), 31 GB of memory. nasa/fprime `devel` at `93b672bac7`,
+unchanged; fpp-rust at the commit that moved the pin to `8677d76`;
+the native image and the jar of nasa/fpp `8677d76`; gcc 15.3, CMake 3.28.4,
+ninja 1.11.1. Measured on 2026-12-19, without `JDK_JAVA_OPTIONS`. Other processes of the virtual machine's host are not under
 control: read the ranges, not only the medians.
 
 ### The tools alone, whole model in one process
@@ -102,68 +106,71 @@ Warm page cache, 20 runs:
 
 | Tool | fpp-rust (ms) | scala-native (ms) | scala-jvm (ms) | fpp-rust vs scala-native | fpp-rust vs scala-jvm |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| fpp-syntax | 40.1 (39.5-46.7) | 382.0 (365.6-471.1) | 1373.3 (1301.4-1822.6) | 9.5x | 34.2x |
-| fpp-check | 98.8 (93.9-160.6) | 742.1 (684.7-997.6) | 2724.2 (2541.9-3404.5) | 7.5x | 27.6x |
-| fpp-depend | 44.1 (41.6-82.3) | 267.1 (249.3-523.9) | 1453.4 (1309.0-1774.1) | 6.1x | 32.9x |
-| fpp-locate-defs | 64.4 (61.7-113.1) | 465.6 (439.7-622.5) | 1781.3 (1664.4-2068.9) | 7.2x | 27.6x |
-| fpp-to-cpp | 310.4 (292.6-355.9) | 2005.9 (1870.5-2526.3) | 4765.4 (4461.1-6406.3) | 6.5x | 15.4x |
-| fpp-to-dict | 115.0 (111.0-148.3) | 746.4 (714.6-900.9) | 2966.8 (2708.0-3861.5) | 6.5x | 25.8x |
-| fpp-to-layout | 100.6 (96.4-132.0) | 737.4 (704.2-891.0) | 2829.4 (2495.0-3851.6) | 7.3x | 28.1x |
-| start-up | 2.1 (1.9-4.6) | 3.4 (3.2-5.9) | 332.4 (291.1-429.1) | 1.6x | 156.4x |
+| fpp-syntax | 49.6 (40.8-196.3) | 606.7 (432.4-1402.1) | 1949.8 (1486.3-5281.5) | 12.2x | 39.3x |
+| fpp-check | 133.6 (101.2-306.5) | 1039.5 (865.0-1625.1) | 3887.9 (3269.5-6512.5) | 7.8x | 29.1x |
+| fpp-depend | 51.3 (42.2-96.0) | 382.5 (312.9-559.1) | 1756.8 (1622.9-2685.2) | 7.5x | 34.3x |
+| fpp-locate-defs | 75.8 (65.8-128.2) | 666.8 (544.9-1157.4) | 2360.4 (1877.3-3574.2) | 8.8x | 31.1x |
+| fpp-to-cpp | 430.4 (308.6-693.2) | 3153.6 (2190.8-4095.0) | 6174.8 (4966.5-7204.4) | 7.3x | 14.3x |
+| fpp-to-dict | 178.3 (117.3-306.6) | 1169.0 (930.4-1768.7) | 4257.8 (3413.6-5458.1) | 6.6x | 23.9x |
+| fpp-to-layout | 140.2 (111.1-188.7) | 1190.5 (1089.3-1519.9) | 3905.7 (3520.2-4941.7) | 8.5x | 27.9x |
+| start-up | 2.4 (2.0-9.5) | 5.3 (4.3-25.0) | 505.6 (386.1-640.7) | 2.2x | 212.1x |
 
 Cold page cache (dropped before every run), 5 runs:
 
 | Tool | fpp-rust (ms) | scala-native (ms) | scala-jvm (ms) | fpp-rust vs scala-native | fpp-rust vs scala-jvm |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| fpp-syntax | 99.7 (95.4-121.7) | 530.9 (511.8-559.5) | 1723.7 (1686.4-1768.3) | 5.3x | 17.3x |
-| fpp-check | 170.2 (165.5-342.3) | 864.6 (854.1-960.8) | 3070.2 (2978.2-3202.6) | 5.1x | 18.0x |
-| fpp-depend | 95.4 (88.0-113.7) | 388.4 (360.7-423.9) | 1631.6 (1582.9-1656.5) | 4.1x | 17.1x |
-| fpp-locate-defs | 135.1 (128.7-146.0) | 575.2 (570.9-722.9) | 2093.2 (1991.7-2150.8) | 4.3x | 15.5x |
-| fpp-to-cpp | 375.3 (360.3-416.0) | 2281.9 (1991.5-2551.3) | 5052.2 (4992.3-5609.4) | 6.1x | 13.5x |
-| fpp-to-dict | 185.6 (183.1-212.8) | 928.4 (854.4-1047.6) | 3295.2 (3191.3-3623.9) | 5.0x | 17.8x |
-| fpp-to-layout | 179.0 (168.4-198.0) | 893.4 (842.9-947.4) | 3120.0 (3088.9-3369.2) | 5.0x | 17.4x |
-| start-up | 16.4 (15.5-23.2) | 32.3 (28.2-34.5) | 470.2 (413.0-518.3) | 2.0x | 28.7x |
+| fpp-syntax | 123.1 (114.1-138.2) | 584.1 (548.4-676.7) | 1724.5 (1572.6-1944.1) | 4.7x | 14.0x |
+| fpp-check | 194.2 (181.4-232.2) | 1316.9 (1038.2-1406.6) | 4118.8 (3813.5-4761.2) | 6.8x | 21.2x |
+| fpp-depend | 101.2 (98.0-127.2) | 399.7 (373.8-488.4) | 1718.8 (1595.6-1938.8) | 4.0x | 17.0x |
+| fpp-locate-defs | 171.0 (144.0-356.2) | 932.7 (690.7-1649.8) | 3431.7 (2404.4-5030.8) | 5.5x | 20.1x |
+| fpp-to-cpp | 518.6 (406.2-784.8) | 3722.8 (2834.8-4296.8) | 5608.4 (5346.5-7528.2) | 7.2x | 10.8x |
+| fpp-to-dict | 234.6 (227.5-310.7) | 1244.5 (1125.9-2118.0) | 4281.9 (4154.6-5113.9) | 5.3x | 18.2x |
+| fpp-to-layout | 244.4 (200.3-252.9) | 1257.8 (1184.5-1973.2) | 4104.9 (3513.3-5324.2) | 5.1x | 16.8x |
+| start-up | 20.6 (19.1-21.8) | 37.9 (34.3-39.7) | 558.4 (479.3-622.7) | 1.8x | 27.1x |
 
-Against the native image of the nasa/fpp 4.0.0a2 package, the one users
+Against the native image of the nasa/fpp 4.0.0a3 package, the one users
 have (warm page cache, 20 runs; the first three columns are a new
 measurement of the same workloads as above):
 
 | Tool | fpp-rust (ms) | scala-native (ms) | upstream-native (ms) | fpp-rust vs scala-native | fpp-rust vs upstream-native |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| fpp-syntax | 41.8 (37.9-128.2) | 400.6 (361.6-534.1) | 342.7 (316.9-464.6) | 9.6x | 8.2x |
-| fpp-check | 97.6 (90.0-182.5) | 727.8 (677.4-1264.2) | 682.0 (638.8-1086.7) | 7.5x | 7.0x |
-| fpp-depend | 44.0 (40.6-75.6) | 270.7 (249.1-352.9) | 231.0 (218.5-318.1) | 6.1x | 5.2x |
-| fpp-locate-defs | 66.0 (61.0-97.1) | 463.3 (446.6-533.8) | 415.7 (391.2-602.8) | 7.0x | 6.3x |
-| fpp-to-cpp | 318.2 (293.8-583.8) | 2119.5 (1951.6-3287.6) | 1943.2 (1817.1-2234.3) | 6.7x | 6.1x |
-| fpp-to-dict | 125.1 (113.1-248.1) | 803.4 (739.0-1328.8) | 745.4 (672.1-1144.3) | 6.4x | 6.0x |
-| fpp-to-layout | 105.7 (101.4-245.6) | 872.7 (761.3-1470.8) | 773.1 (679.4-1131.4) | 8.3x | 7.3x |
-| start-up | 1.7 (1.6-4.9) | 2.8 (2.5-15.0) | 3.0 (2.7-5.2) | 1.6x | 1.7x |
+| fpp-syntax | 54.6 (43.3-80.0) | 623.6 (493.8-876.2) | 584.1 (438.1-671.7) | 11.4x | 10.7x |
+| fpp-check | 134.0 (107.6-226.8) | 1165.1 (918.3-1702.5) | 1101.5 (868.6-1583.3) | 8.7x | 8.2x |
+| fpp-depend | 69.0 (50.8-108.0) | 452.2 (341.8-569.9) | 399.9 (319.8-664.9) | 6.6x | 5.8x |
+| fpp-locate-defs | 92.2 (70.9-159.6) | 692.2 (605.9-1086.0) | 624.1 (538.7-825.6) | 7.5x | 6.8x |
+| fpp-to-cpp | 457.0 (325.6-561.9) | 3389.2 (2265.7-4086.6) | 3210.2 (2383.9-4561.7) | 7.4x | 7.0x |
+| fpp-to-dict | 126.1 (111.8-238.8) | 924.0 (803.9-1706.0) | 887.9 (747.9-1462.4) | 7.3x | 7.0x |
+| fpp-to-layout | 102.5 (97.5-145.0) | 852.4 (791.2-1299.2) | 843.3 (755.4-1575.6) | 8.3x | 8.2x |
+| start-up | 1.4 (1.2-2.1) | 2.9 (2.7-4.2) | 3.1 (2.9-7.2) | 2.1x | 2.2x |
 
-On this machine `fpp-syntax`, which is lexing and parsing alone, is 10
+On this machine `fpp-syntax`, which is lexing and parsing alone, is 12
 times faster than the native image built here with a warm page cache (5
-times with a cold one) and 8 times faster than the upstream one; the other
-tools are 6 to 8 times (cold: 4 to 6) and 5 to 7 times faster; start-up is
-1.6 to 2 times faster than either image. Against the JVM the tools are 13
-to 34 times faster. On the machine of the external review the same ratios
+times with a cold one) and 11 times faster than the upstream one; the other
+tools are 7 to 9 times (cold: 4 to 7) and 6 to 8 times faster; start-up is
+about 2 times faster than either image. Against the JVM the tools are 14
+to 39 times faster. On the machine of the external review the same ratios
 are lower (see "Limits").
 
 ### Peak memory, whole model in one process
 
 Peak resident memory (`ru_maxrss` of `wait4`) of the workloads of the first
-table, the least of 3 runs, at the pin `3dc48312f` on the same machine.
+table, the least of 3 runs, at the pin `8677d76` on the same machine.
 `scripts/fprime/bench.py` does not measure memory: this was measured by
-hand with its model and its command lines.
+hand with its model and its command lines, each under `/usr/bin/time -f %M`.
+(The table of `3dc48312f` started the tools from a Python process, whose
+own memory at the fork is a floor of the reading: its small numbers, of
+fpp-rust above all, were too high.)
 
 | Tool | fpp-rust (MB) | scala-native (MB) | upstream-native (MB) | scala-native / fpp-rust |
 | --- | ---: | ---: | ---: | ---: |
-| fpp-syntax | 21.9 | 71.5 | 79.2 | 3.3x |
-| fpp-check | 39.6 | 81.8 | 86.9 | 2.1x |
-| fpp-depend | 24.9 | 71.3 | 77.9 | 2.9x |
-| fpp-locate-defs | 29.1 | 78.5 | 84.6 | 2.7x |
-| fpp-to-cpp | 44.9 | 85.5 | 94.4 | 1.9x |
-| fpp-to-dict | 41.9 | 86.5 | 92.5 | 2.1x |
-| fpp-to-layout | 39.8 | 81.9 | 89.7 | 2.1x |
-| start-up | 10.6 | 13.6 | 13.9 | 1.3x |
+| fpp-syntax | 13.9 | 71.7 | 71.8 | 5.1x |
+| fpp-check | 35.8 | 80.8 | 87.1 | 2.3x |
+| fpp-depend | 16.6 | 71.2 | 75.8 | 4.3x |
+| fpp-locate-defs | 23.6 | 76.1 | 81.7 | 3.2x |
+| fpp-to-cpp | 41.2 | 84.7 | 90.1 | 2.1x |
+| fpp-to-dict | 38.2 | 87.9 | 92.3 | 2.3x |
+| fpp-to-layout | 36.0 | 82.3 | 89.3 | 2.3x |
+| start-up | 4.2 | 13.8 | 14.1 | 3.2x |
 
 ### The tool runs of the Ref build, and the Ref deployment end to end
 
@@ -176,13 +183,13 @@ repetitions, the executables started directly):
 
 | Tool runs of the Ref build | fpp-rust (ms) | scala-native (ms) | scala-jvm (ms) | fpp-rust vs scala-native | fpp-rust vs scala-jvm |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| fpp-depend, 155 runs | 1925.0 (1835.1-2066.6) | 8803.3 (8211.8-9405.2) | 120888.3 (118598.0-129704.2) | 4.6x | 62.8x |
-| fpp-locate-defs, 1 run | 57.5 (53.5-58.5) | 446.4 (414.9-587.1) | 1752.9 (1624.1-1968.8) | 7.8x | 30.5x |
-| fpp-to-cpp, 141 runs | 869.8 (823.4-941.5) | 5867.7 (5409.9-6868.3) | 132061.8 (127814.4-135573.9) | 6.7x | 151.8x |
-| fpp-to-dict, 1 run | 76.7 (71.6-87.8) | 516.9 (503.6-612.9) | 2588.4 (2434.4-3013.6) | 6.7x | 33.8x |
+| fpp-depend, 151 runs | 2199.9 (1668.5-2580.5) | 11654.6 (9065.9-13880.2) | 155877.7 (141022.0-177518.2) | 5.3x | 70.9x |
+| fpp-locate-defs, 1 run | 60.1 (55.9-85.9) | 522.3 (498.4-735.6) | 2072.1 (1808.7-2463.3) | 8.7x | 34.5x |
+| fpp-to-cpp, 137 runs | 985.8 (738.7-1403.3) | 7606.3 (6131.0-11732.6) | 160343.2 (139481.1-178399.0) | 7.7x | 162.7x |
+| fpp-to-dict, 1 run | 88.4 (72.0-169.6) | 803.9 (619.7-879.4) | 3667.5 (2971.7-4411.2) | 9.1x | 41.5x |
 
-Per run, `fpp-to-cpp` takes 6 ms against 42 ms and `fpp-depend` 12 ms against
-57 ms. In the build these runs are spread over 8 cores, so the totals are
+Per run, `fpp-to-cpp` takes 7 ms against 56 ms and `fpp-depend` 15 ms against
+77 ms. In the build these runs are spread over 8 cores, so the totals are
 processor time, not time that the build waits.
 
 `fprime-util generate` and `fprime-util build --all` of Ref, each from an
@@ -191,12 +198,12 @@ fastest and slowest):
 
 | Ref deployment | fpp-rust (s) | scala-native (s) | scala-jvm (s) | fpp-rust vs scala-native | fpp-rust vs scala-jvm |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| fprime-util generate | 5.2 (5.0-5.7) | 6.6 (6.4-7.0) | 53.0 (52.6-61.1) | 1.3x | 10.2x |
-| fprime-util build | 9.8 (9.3-11.5) | 11.0 (10.6-12.0) | 62.4 (58.2-68.8) | 1.1x | 6.4x |
+| fprime-util generate | 7.3 (6.1-11.8) | 8.8 (7.5-12.4) | 68.0 (53.3-78.3) | 1.2x | 9.3x |
+| fprime-util build | 13.7 (12.2-15.7) | 14.8 (11.2-20.1) | 83.7 (61.1-85.3) | 1.1x | 6.1x |
 
-End to end the gain over the native image is small, about 1.4 s of 6.6 s for
-the generation and 1.2 s of 11 s for the build on 8 cores (the ranges of the
-build overlap): most of that time is CMake itself and the C++ compiler,
+End to end the gain over the native image is small, about 1.5 s of 8.8 s for
+the generation and 1.1 s of 15 s for the build on 8 cores (the ranges of
+both overlap): most of that time is CMake itself and the C++ compiler,
 which do not depend on the FPP tools.
 
 The `fprime-fpp` package of nasa/fpp starts its native image from a Python
@@ -224,9 +231,9 @@ much per run.
   | fpp-to-layout | 167.2 | 1012.5 | 868.4 | 6.1x | 5.2x |
   | start-up | 1.7 | 7.5 | 3.3 | 4.3x | 1.9x |
 
-  Taken together, across both machines: 5 to 9 times faster per tool than
-  the native image of the nasa/fpp package (6 to 13 times than a native
-  image built here), 1.6 to 2 times at start-up (1.6 to 4 times), and 1.1 to
+  Taken together, across both machines: 5 to 11 times faster per tool than
+  the native image of the nasa/fpp package (6 to 12 times than a native
+  image built here), 2 times at start-up (2 to 4 times), and 1.1 to
   1.5 times for a whole F Prime generation or build. The tool runs of the
   Ref build and the end-to-end rows have not been measured against the
   upstream image.

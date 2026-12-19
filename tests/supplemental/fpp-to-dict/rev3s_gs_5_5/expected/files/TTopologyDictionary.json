@@ -624,6 +624,33 @@
       "value" : true
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "instCc",
+      "component" : "C",
+      "baseId" : 1000
+    },
+    {
+      "name" : "instff",
+      "component" : "Q",
+      "baseId" : 2000
+    },
+    {
+      "name" : "instXx",
+      "component" : "C",
+      "baseId" : 3000
+    },
+    {
+      "name" : "instEcho9",
+      "component" : "Q",
+      "baseId" : 4000
+    },
+    {
+      "name" : "instww",
+      "component" : "C",
+      "baseId" : 5000
+    }
+  ],
   "commands" : [
     {
       "name" : "instCc.CMDt1",

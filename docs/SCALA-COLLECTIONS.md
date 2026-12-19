@@ -52,7 +52,7 @@ collection does not reach the output.
 | `PatternResolver.scala:54`, `:144`, `:147` | `portMap.values.filter` (grow-only), the ports found and their names in the "ambiguous" error | `pattern_resolver.rs` | `string_map_values` |
 | `PatternResolver.scala:40`, `:76`, `ResolvePartiallyNumbered.scala:57` | `ConnectionPattern.targets` (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md) |
 | `MatchedPortNumbering.scala:207` | `unmatchedConnectionSet` (identity hash) | `matched_port_numbering.rs` | not deterministic (STATUS.md) |
-| `MatchedPortNumbering.scala:213`, `ResolveUnconnectedPorts.scala:12`, `GeneralPortNumbering.scala:48`, `ResolvePartiallyNumbered.scala:79`, `DictionaryEntries.scala:48`, `DictionaryUsedSymbols.scala:17` | `componentInstanceMap.keys`: a `TreeMap` behind a `Map` type | `Topology::component_instance_map` | sorted (`BTreeMap`) |
+| `MatchedPortNumbering.scala:213`, `ResolveUnconnectedPorts.scala:12`, `GeneralPortNumbering.scala:48`, `ResolvePartiallyNumbered.scala:79`, `DictionaryEntries.scala:49`, `DictionaryUsedSymbols.scala:17` | `componentInstanceMap.keys`: a `TreeMap` behind a `Map` type | `Topology::component_instance_map` | sorted (`BTreeMap`) |
 | `ResolveUnconnectedPorts.scala:13`, `GeneralPortNumbering.scala:49` | `portMap.values` (grow-only) | `resolve_unconnected_ports.rs`, `general_port_numbering.rs` | each port is handled on its own; results go to sorted collections |
 | `MatchedPortNumbering.scala:228` | `icm1.toList`: remote instances to connections (grow-only), first missing connection | `matched_port_numbering.rs` `check_for_missing_connections` | `collection_order` by `component_instance_scala_hash` (found by the run of the reference, `rev3s_missing_connection_*`) |
 | `MatchedPortNumbering.scala:166` | `icm1.toList.sortWith` | `matched_port_numbering.rs` | sorted by connection |
@@ -69,7 +69,7 @@ collection does not reach the output.
 | `ComputeFlattenedStateTransitionMap.scala:49` | `signalTransitionMap` folded into `flattenedStateTransitionMap` | `compute_flattened_state_transition_map.rs` | the result is only looked up (`StateMachineCppWriter.scala:231`) |
 | `EnterTemplateExpansionSymbols.scala:176-179` | module symbols of a scope collected to a set and folded into `localScopeMap` | `enter_template_expansion_symbols.rs` | the result is only looked up (`CheckUses.scala:21`, `:27`) |
 | `Component.scala:79` | `map.keys.max` | `component.rs` | a maximum |
-| `DictionaryEntries.scala:46` | specifier map of a component folded into an entry map (grow-only) | `dictionary` entries | the entry maps are sorted by identifier where written; `collection_order` among equal names (`TlmPacketSetCppWriter.scala:37`) |
+| `DictionaryEntries.scala:47` | specifier map of a component folded into an entry map (grow-only) | `dictionary` entries | the entry maps are sorted by identifier where written; `collection_order` among equal names (`TlmPacketSetCppWriter.scala:37`) |
 | `DictionaryUsedSymbols.scala:13-20`, `:53-60`, `:68-69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (STATUS.md) |
 | `PatternResolver.scala:70`, `:71`, `ResolvePartiallyNumbered.scala:85` | targets of a pattern and the connections made from them (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md); the connections go to `TreeSet`s |
 | `Lexer.scala:139` | `keywords.keys` to a set | `fpp_lexer` | lookup |
@@ -77,7 +77,7 @@ collection does not reach the output.
 | `TlmPacketSet.scala:50` | `getUsedIdSet` | `tlm_packet_set.rs` | lookup |
 | `TlmPacketSet.scala:54` | `packetMap.values.flatMap(...).toMap` (grow-only; the last packet wins) | `tlm_packet_set.rs` `get_used_id_location_map` | `big_int_map_values` |
 | `TlmPacketSet.scala:134` | `tlmChannelEntryMap.keys` (grow-only) | `tlm_packet_set.rs` `check_channel_usage` | `collection_order` |
-| `Dictionary.scala:30` | `tlmChannelEntryMap` folded into the reverse map | `dictionary.rs` | lookup |
+| `Dictionary.scala:32` | `tlmChannelEntryMap` folded into the reverse map | `dictionary.rs` | lookup |
 | `Analysis.scala:632` | `checkDictionaryNames(dictionary.toList)`: the command, event, channel, parameter, record, container and packet maps (grow-only) | `checks.rs` `check_dictionary_names` | `big_int_map_values` (`IdMap::values_in_order`) |
 | `UsedSymbols.scala:132-134` | `usedSymbolSet.flatMap` | `used_symbols.rs` | the consumers sort or reorder the set (below) |
 | `AddDependencies.scala:44`, `:45` | `locationSpecifierMap.values` (grow-only), folded with `addDependencies`: the first dependency file that does not parse is the error | `add_dependencies.rs` `visit_def_topology` | `collection_order` by `location_specifier_key_scala_hash` |
@@ -105,10 +105,10 @@ collection does not reach the output.
 | `TopHelperFns.scala:58` | `fnNames: Set[String]` | `fpp_cpp_writer/src/topology` | lookup |
 | `StateMachineCppWriterUtils.scala:36` | leaf states | `fpp_cpp_writer` state machines | sorted |
 | `ComponentInternalStateMachines.scala:630`, `:658` | `Set[Type]` of the signal types, sorted by name where written | `internal_state_machines.rs` `signal_types_and_string_size` | sorted by name; the set is one of `Type` values, not of names: two readings of one definition that differ (a member type read before and after its definition was finalized, in another file) are two elements and the name is written twice. The elements are told apart by `type_scala_hash` |
-| `DictionaryJsonEncoder.scala:41-66`, `:654-656`, `:666-667` | `usedSymbolSet` and the sets selected from it (`filter`, `collect`: derived from more than four framework definitions) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order` |
+| `DictionaryJsonEncoder.scala:41-66`, `:669-671`, `:681-682` | `usedSymbolSet` and the sets selected from it (`filter`, `collect`: derived from more than four framework definitions) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order` |
 | `DictionaryJsonEncoder.scala:33-34`, `:71-96` | entry maps keyed by identifier | `encoder/entries.rs` | sorted by identifier |
-| `DictionaryJsonEncoder.scala:37-38`, `:574`, `:587` | `tlmPacketSetMap`, `packetMap`, `omittedIdSet` (grow-only) | `encoder/entries.rs` | `collection_order` |
-| `DictionaryJsonEncoder.scala:180`, `:492`, `:631`, `:643` | members, limits and optional fields as JSON objects (grow-only) | `encoder/mod.rs` | `collection_order` by key |
+| `DictionaryJsonEncoder.scala:37-38`, `:584`, `:597` | `tlmPacketSetMap`, `packetMap`, `omittedIdSet` (grow-only) | `encoder/entries.rs` | `collection_order` |
+| `DictionaryJsonEncoder.scala:180`, `:492`, `:642`, `:643` | members, limits and optional fields as JSON objects (grow-only) | `encoder/mod.rs` | `collection_order` by key |
 | `TopComponentCppWriter.scala:16`, `:234` | `portNameMap`, `portNumberMap` | `fpp_cpp_writer/src/topology` | sorted by key |
 | `XmlFppWriter.scala:30-182` | sets inside `scala.xml` (`Node.toString`) | `fpp_from_xml` | internal to the XML library: text and attributes are sequences |
 | `LayoutWriter.scala:39` | `connectionMap` (grow-only) | `fpp_layout_writer/src/layout.rs` | `collection_order` by graph name: the order shows where two names are one file (a file system that ignores case) |
@@ -125,7 +125,8 @@ order.
 | `Type.scala:296`, `:374`, `:446` | `members.values.forall` | a Boolean |
 | `Topology.scala:350` | `cs.foldLeft` into a `Set[Int]` of used port numbers | the set is looked up only (`GeneralPortNumbering.scala:30`) |
 | `ComputeFrameworkDependencies.scala:24` | `s ++ d` on the `Set[FrameworkDependency]` | `fpp-depend.scala:65` sorts the set (`FrameworkDependency.sort`) |
-| `DictionaryJsonEncoder.scala:644` | `optionals.foldLeft` | every caller passes a literal `Map` of at most three entries: insertion order, which `dictionary_json_encoder.rs` follows |
+| `DictionaryEntries.scala:10`, `DictionaryJsonEncoder.scala:616` | `componentInstanceMap.keys.toSet` into `componentInstanceSet`, and its `toList` | the list is sorted at once by base identifier and name, and no two instances have one name: `component_instances_as_json` sorts by the same pair |
+| `DictionaryJsonEncoder.scala:659` | `optionals.foldLeft` | every caller passes a literal `Map` of at most three entries: insertion order, which `dictionary_json_encoder.rs` follows |
 
 ## Hashes that depend on finalization
 

@@ -325,6 +325,13 @@
       "annotation" : "crlf ann\nsecond\npost"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c",
+      "component" : "C",
+      "baseId" : 256
+    }
+  ],
   "commands" : [
   ],
   "parameters" : [

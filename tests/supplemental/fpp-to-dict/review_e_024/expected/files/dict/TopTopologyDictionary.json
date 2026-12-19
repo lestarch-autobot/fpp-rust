@@ -721,6 +721,18 @@
       "annotation" : "Value encoded during serialization for boolean true"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "Ete.c1",
+      "component" : "Ete.Cmp",
+      "baseId" : 4096
+    },
+    {
+      "name" : "Ete.c2",
+      "component" : "Ete.Cmp",
+      "baseId" : 8192
+    }
+  ],
   "commands" : [
     {
       "name" : "Ete.c1.Opcode",

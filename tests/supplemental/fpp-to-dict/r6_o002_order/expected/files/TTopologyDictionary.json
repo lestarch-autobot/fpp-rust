@@ -388,6 +388,18 @@
       "value" : true
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "ba",
+      "component" : "C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "ZbKbY",
+      "component" : "C",
+      "baseId" : 131072
+    }
+  ],
   "commands" : [
     {
       "name" : "ba.Q9z9",

@@ -350,6 +350,13 @@
       "value" : 255
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "q0xKa9BYk",
+      "component" : "C",
+      "baseId" : 65536
+    }
+  ],
   "commands" : [
     {
       "name" : "q0xKa9BYk.aa0yB0Ya_",

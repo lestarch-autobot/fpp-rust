@@ -304,6 +304,23 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c2",
+      "component" : "C",
+      "baseId" : 300000
+    },
+    {
+      "name" : "c0",
+      "component" : "C",
+      "baseId" : 2800000
+    },
+    {
+      "name" : "c1",
+      "component" : "C",
+      "baseId" : 3900000
+    }
+  ],
   "commands" : [
     {
       "name" : "c2.c6",

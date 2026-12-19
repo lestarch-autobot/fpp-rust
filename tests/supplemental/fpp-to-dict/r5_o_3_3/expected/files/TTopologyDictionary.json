@@ -425,6 +425,23 @@
       "value" : 2
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "i_Y_2",
+      "component" : "C",
+      "baseId" : 145800000
+    },
+    {
+      "name" : "i9Y01",
+      "component" : "C",
+      "baseId" : 1677400000
+    },
+    {
+      "name" : "ibqZqc_0",
+      "component" : "C",
+      "baseId" : 2327000000
+    }
+  ],
   "commands" : [
     {
       "name" : "i_Y_2.CZcZcZ1",

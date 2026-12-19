@@ -337,6 +337,68 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c0a",
+      "component" : "C0",
+      "baseId" : 0
+    },
+    {
+      "name" : "c0b",
+      "component" : "C0",
+      "baseId" : 2048
+    },
+    {
+      "name" : "c1a",
+      "component" : "C1",
+      "baseId" : 4096
+    },
+    {
+      "name" : "c1b",
+      "component" : "C1",
+      "baseId" : 6144
+    },
+    {
+      "name" : "c2a",
+      "component" : "C2",
+      "baseId" : 8192
+    },
+    {
+      "name" : "c2b",
+      "component" : "C2",
+      "baseId" : 10240
+    },
+    {
+      "name" : "c3a",
+      "component" : "C3",
+      "baseId" : 12288
+    },
+    {
+      "name" : "c3b",
+      "component" : "C3",
+      "baseId" : 14336
+    },
+    {
+      "name" : "c4a",
+      "component" : "C4",
+      "baseId" : 16384
+    },
+    {
+      "name" : "c4b",
+      "component" : "C4",
+      "baseId" : 18432
+    },
+    {
+      "name" : "c5a",
+      "component" : "C5",
+      "baseId" : 20480
+    },
+    {
+      "name" : "c5b",
+      "component" : "C5",
+      "baseId" : 22528
+    }
+  ],
   "commands" : [
     {
       "name" : "c0a.c",

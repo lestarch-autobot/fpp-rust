@@ -1151,6 +1151,18 @@
       "value" : 0.3333333333333333
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "c1",
+      "component" : "C",
+      "baseId" : 4096
+    },
+    {
+      "name" : "c2",
+      "component" : "C",
+      "baseId" : 4294901760
+    }
+  ],
   "commands" : [
     {
       "name" : "c1.C1",

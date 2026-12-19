@@ -400,6 +400,13 @@
       "value" : 256
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "A.c",
+      "component" : "A.C",
+      "baseId" : 256
+    }
+  ],
   "commands" : [
     {
       "name" : "A.c.DoIt",

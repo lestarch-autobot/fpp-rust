@@ -794,6 +794,88 @@
       "value" : "M.E.Z9z0B9a0"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "ZxzBBYZA",
+      "component" : "C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "ZaYB",
+      "component" : "C",
+      "baseId" : 131072
+    },
+    {
+      "name" : "Qayx",
+      "component" : "C",
+      "baseId" : 196608
+    },
+    {
+      "name" : "QyzxxKB",
+      "component" : "C",
+      "baseId" : 262144
+    },
+    {
+      "name" : "XBZxZkY9bx",
+      "component" : "C",
+      "baseId" : 327680
+    },
+    {
+      "name" : "X_bYbzKk",
+      "component" : "C",
+      "baseId" : 393216
+    },
+    {
+      "name" : "ZYY",
+      "component" : "C",
+      "baseId" : 458752
+    },
+    {
+      "name" : "XkA_0kYZ9k",
+      "component" : "C",
+      "baseId" : 524288
+    },
+    {
+      "name" : "ZxKZ0ZKyy",
+      "component" : "C",
+      "baseId" : 589824
+    },
+    {
+      "name" : "ZKkb9AK99k",
+      "component" : "C",
+      "baseId" : 655360
+    },
+    {
+      "name" : "bkKBb",
+      "component" : "C",
+      "baseId" : 720896
+    },
+    {
+      "name" : "Qz",
+      "component" : "C",
+      "baseId" : 786432
+    },
+    {
+      "name" : "aY",
+      "component" : "C",
+      "baseId" : 851968
+    },
+    {
+      "name" : "Y0yxba9xa",
+      "component" : "C",
+      "baseId" : 917504
+    },
+    {
+      "name" : "b0x0z",
+      "component" : "C",
+      "baseId" : 983040
+    },
+    {
+      "name" : "aYbKZBYkzK",
+      "component" : "C",
+      "baseId" : 1048576
+    }
+  ],
   "commands" : [
     {
       "name" : "ZxzBBYZA.qZaaAYzy",

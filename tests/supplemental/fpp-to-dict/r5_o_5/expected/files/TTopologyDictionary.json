@@ -490,6 +490,33 @@
       "value" : -4
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "iac9Z4",
+      "component" : "C",
+      "baseId" : 1796600000
+    },
+    {
+      "name" : "i0a_0",
+      "component" : "C",
+      "baseId" : 2051000000
+    },
+    {
+      "name" : "iccYY_2",
+      "component" : "C",
+      "baseId" : 2657800000
+    },
+    {
+      "name" : "iaaZqc1",
+      "component" : "C",
+      "baseId" : 3657400000
+    },
+    {
+      "name" : "i_cqbX3",
+      "component" : "C",
+      "baseId" : 3771200000
+    }
+  ],
   "commands" : [
     {
       "name" : "iac9Z4.CZaaaYq1",

@@ -451,6 +451,28 @@
       "value" : "s"
     }
   ],
+  "componentInstances" : [
+    {
+      "name" : "Y0",
+      "component" : "C",
+      "baseId" : 65536
+    },
+    {
+      "name" : "__aB",
+      "component" : "C",
+      "baseId" : 131072
+    },
+    {
+      "name" : "cZK_kk9_9a",
+      "component" : "C",
+      "baseId" : 196608
+    },
+    {
+      "name" : "b",
+      "component" : "C",
+      "baseId" : 262144
+    }
+  ],
   "commands" : [
     {
       "name" : "Y0.Z",

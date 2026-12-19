@@ -1,0 +1,6 @@
+fpp-to-dict
+[ local path prefix ]/m.fpp:2.25
+instance neg: A base id -1
+                        ^
+error: invalid integer value -1
+value may not be negative
