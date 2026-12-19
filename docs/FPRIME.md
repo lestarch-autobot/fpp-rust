@@ -244,11 +244,12 @@ Run with the wheel installed by pip in a fresh environment, version check on
 | Ref unit tests | the same in `TestDeploymentsProject` | pass: 2 of 2 tests |
 | FppTest | `fprime-util generate --ut` in `FppTestProject`, `fprime-util build --ut` and `fprime-util check` in `FppTestProject/FppTest` | pass: 19 of 19 tests |
 | FppTest, direct port calls | the same with `-DFPRIME_ENABLE_DIRECT_PORT_CALLS=ON` | pass: 2 of 2 tests |
-| Ref integration tests | `fprime-gds -n -g none --dictionary RefTopologyDictionary.json`, the `Ref` executable, `pytest Ref --deployment-config Ref/test/int/int_config.json` | pass: 19 of 19 tests |
+| Ref integration tests | `fprime-gds -n -g none --dictionary RefTopologyDictionary.json`, the `Ref` executable, `pytest Ref --deployment-config Ref/test/int/int_config.json` | pass: 30 of 30 tests, under valgrind (2026-12-19, `main` at `7fa412072`, nasa/fprime `93b672bac7`, `fprime-gds` 4.4.2a3, `fprime-wasm` v0.2.0-rc.7) |
 
 The workflow runs the first five rows on every pull request (the builds on
 three platforms, the unit tests on Linux x86-64 in the job `F Prime unit
-tests`), and the integration tests once a week and when started by hand (job
+tests`), and the integration tests on every push to `main`, once a week and when
+started by hand, not on pull requests (job
 `F Prime Ref integration tests with the GDS`): they wait on a live system,
 which is too slow and too dependent on timing to gate every pull request.
 The direct-port row was run by hand on Linux x86-64: it repeats the FppTest
@@ -256,8 +257,13 @@ build.
 
 The integration tests load the dictionary that `fpp-to-dict` wrote into the
 F Prime GDS, send commands and check events, telemetry, parameters, sequences
-and data products against it. They ran without valgrind (the F Prime CI runs
-the executable under valgrind). Not run: the jobs for other platforms
+and data products against it; the dictionary has the section
+`componentInstances`, which the GDS reads past. As in the F Prime CI
+(`ref.yml`), the executable runs under valgrind and `fprime-wasm` is
+installed: without it the 14 tests of `test_rust.py` and `test_fpy.py`
+skip, as they did in this workflow up to `7fa412072` (16 passed, 14
+skipped). The job fails when a test is skipped
+(`scripts/fprime/check-junit.py`). Not run: the jobs for other platforms
 (cross-compilation, Raspberry Pi, Zephyr and the like), which run the same
 tools on the same models, and the fprime-community reference projects.
 

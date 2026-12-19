@@ -213,7 +213,7 @@ jobs:
     name: F Prime Ref integration tests with the GDS (linux-x86_64)
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -235,6 +235,26 @@ jobs:
           pip install -q "fprime-fpy[wasm]"
           pip install --force-reinstall --no-deps fpp/dist/*.whl
           echo "$PWD/venv/bin" >> "$GITHUB_PATH"
+      # The Rust and Fpy tests (Ref/test/int/test_rust.py, test_fpy.py) skip
+      # without fprime-wasm: 14 of the 30 tests. Release and checksum as in
+      # ref.yml of the pinned nasa/fprime commit.
+      - name: Install fprime-wasm
+        env:
+          FPRIME_WASM_VERSION: v0.2.0-rc.7
+          FPRIME_WASM_SHA256: 6e012fe12d5df7ac0f7e0be50be918ae0b951dde1cca4325fb4e31a3d94e5fe9
+        run: |
+          rustup target add wasm32v1-none
+          name="fprime-wasm-${FPRIME_WASM_VERSION}-x86_64-unknown-linux-musl"
+          curl -sSfL --retry 3 -O "https://github.com/fprime-community/fprime-wasm/releases/download/${FPRIME_WASM_VERSION}/${name}.tar.gz"
+          echo "${FPRIME_WASM_SHA256}  ${name}.tar.gz" | sha256sum -c -
+          tar xzf "${name}.tar.gz"
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 "${name}/fprime-wasm" "$HOME/.local/bin/fprime-wasm"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install valgrind
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y valgrind
       - name: Build Ref (tools version check on)
         run: FPRIME_FPP_IMPLEMENTATION=fpp-rust FPRIME_KEEP_CACHE=1 scripts/fprime/build.sh "$FPRIME" out/rust ref
       - name: Integration tests
@@ -244,8 +264,15 @@ jobs:
           test-working-directory: ../fprime/TestDeploymentsProject
           binary: build-artifacts/Linux/Ref/bin/Ref
           gds-args: --dictionary build-artifacts/Linux/Ref/dict/RefTopologyDictionary.json
-          pytest-args: Ref --deployment-config ${{ github.workspace }}/../fprime/TestDeploymentsProject/Ref/test/int/int_config.json
+          pytest-args: Ref --deployment-config ${{ github.workspace }}/../fprime/TestDeploymentsProject/Ref/test/int/int_config.json --junitxml=${{ github.workspace }}/out/integration-tests.xml
           timeout: "600"
+          valgrind: "true"
+      # pytest passes with skipped tests: 14 of the 30 skipped here, unseen,
+      # while fprime-wasm was not installed.
+      - name: Every test ran and none was skipped
+        run: |
+          python3 scripts/fprime/check-junit.py --self-test
+          python3 scripts/fprime/check-junit.py out/integration-tests.xml
       # upload-artifact takes no path with `..`, and F Prime is outside the
       # workspace: without the copy, no log of the GDS is kept.
       - name: Copy the logs of the GDS into the workspace

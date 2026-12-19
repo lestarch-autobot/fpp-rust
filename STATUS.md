@@ -520,11 +520,9 @@ and `fpp-to-layout`" under "State per tool". Open:
   `scripts/differential-oversized.sh` need about 26 GB; the workflow
   `differential-oversized.yml` runs them on request on a runner that has the
   memory (none is configured, so it has no schedule and has not run). Last
-  full run, by hand: 2026-12-08 (UTC), on the tree of the pull request that
-  added this line (`main` at `87b9a25e` with the fifth review of
-  `fpp-from-xml` and the sixth review of unit D), against the native image
-  of `55fe3cc` built with GraalVM CE for JDK 25.0.5.1, Linux x86-64, 31 GB:
-  13 identical, 0 different.
+  full run, by hand: 2026-12-19 (UTC), on `main` at `7fa412072`, against the
+  native image of the current pin `8677d76` built with GraalVM CE for JDK
+  25.0.5.1, Linux x86-64, 31 GB: 13 identical, 0 different.
 - **Codesets outside `fpp/src/native_codesets.txt`** are not compared.
 - **The heap of the reference**: inputs on which Scala dies of `Java heap
   space` (the reviewers' `h_*`) have no test; `fpp-to-dict` gives the
@@ -577,9 +575,9 @@ the connections of a direct connection graph).
   parsing against the native image) is measured again against the native
   image of `3dc48312f`, Linux x86-64, and so are the tables of
   docs/BENCHMARKS.md (tools, tool runs of the Ref build, generation and
-  build of Ref, and peak memory). Not measured again, and each quoted
-  with the pin `55fe3cc` where it stands: the oversized dictionaries, and the memory of `fpp-from-xml` against the
-  native image. The floors of `conformance/speed-floors.txt` are medians
+  build of Ref, and peak memory). The oversized dictionaries and the memory of `fpp-from-xml` against the
+  native image were measured again at `8677d76` (below, and under
+  `fpp-from-xml`). The floors of `conformance/speed-floors.txt` are medians
   of CI runs against the native image of `55fe3cc`; the Conformance jobs
   build the native image of the pin of the tree, so they hold against
   `3dc48312f` on the three platforms.
@@ -619,9 +617,10 @@ the tag `v4.0.0a3` (pull request #1205 of nasa/fpp: the section
   fpp-rust wrote and ignore the section.
 - **Measured again at this pin** (Linux x86-64 only): the lexing and
   parsing table of docs/PERFORMANCE.md and the time and peak-memory tables
-  of docs/BENCHMARKS.md. Not measured again, and labelled with their pin
-  where they stand: the oversized dictionaries and the memory of
-  `fpp-from-xml`.
+  of docs/BENCHMARKS.md. Since then also the oversized dictionaries and the time
+  and memory of `fpp-from-xml` on large documents. Old-pin numbers that
+  remain, each marked where it stands: the table of the external review in
+  docs/BENCHMARKS.md ("Limits", `55fe3cc`, another machine).
 
 ### F Prime integration (unit E)
 
@@ -2130,22 +2129,22 @@ no difference outside the stack traces.
 Large input (`scripts/bench-from-xml.py`): three documents of 700,000
 items, best of 3 runs on one machine (Linux x86-64), time and peak resident
 memory against the reference on the JVM (JDK 25.0.5.1) and against its
-native image (`55fe3cc`, GraalVM CE 25.0.5.1,
+native image (`8677d76`, the current pin, measured 2026-12-19; GraalVM CE 25.0.5.1,
 `scripts/build-reference-native.sh`). The part `xml` of the Differential
 check runs it with both gates (`--gate --native DIR --gate-native`); a tool
 that cannot be started ends it with an error.
 
 | Document | fpp-rust | Reference (JVM) | Time, memory of the JVM | Gate | Native image | Time, memory of the native image | Gate |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| a valid enumeration (54 MB) | 3.6 s, 775 MB | 5.9 s, 1730 MB | 0.61, 0.45 | 0.75, 0.75 | 11.7 s, 860 MB | 0.31, 0.90 | 0.75, 1.0 |
-| one constant after comments, processing instructions and CDATA sections (38 MB) | 0.8 s, 243 MB | 2.3 s, 643 MB | 0.37, 0.38 | 0.75, 0.75 | 2.3 s, 351 MB | 0.36, 0.69 | 0.75, 0.9 |
-| constants, then an end tag that does not match (33 MB) | 1.1 s, 366 MB | 1.4 s, 389 MB | 0.81, 0.94 | 0.9, 1.25 | 2.1 s, 302 MB | 0.55, 1.22 | 0.9, 1.4 |
+| a valid enumeration (54 MB) | 3.3 s, 753 MB | 6.6 s, 1588 MB | 0.49, 0.47 | 0.75, 0.75 | 10.9 s, 845 MB | 0.30, 0.89 | 0.75, 1.0 |
+| one constant after comments, processing instructions and CDATA sections (38 MB) | 0.8 s, 243 MB | 2.6 s, 670 MB | 0.31, 0.36 | 0.75, 0.75 | 2.6 s, 416 MB | 0.31, 0.58 | 0.75, 0.9 |
+| constants, then an end tag that does not match (33 MB) | 1.2 s, 366 MB | 1.8 s, 461 MB | 0.68, 0.79 | 0.9, 1.25 | 1.9 s, 326 MB | 0.65, 1.12 | 0.9, 1.4 |
 
 So fpp-rust is faster than both on each document, and needs less memory
 than the JVM on each. **Known difference: on a document that is rejected
-at its end it needs more memory than the native image, 1.22 times** (the
+at its end it needs more memory than the native image, 1.12 times** (the
 seventh review measured 1.78 before the change below, and 1.07 on the
-valid enumeration, now 0.90): the whole file is read before it is parsed
+valid enumeration, now 0.89): the whole file is read before it is parsed
 (33 MB here), and the tree is complete when the document is rejected,
 about 480 bytes for each element with its two attributes and the text
 after it. The gates of the third row only keep that from growing. The
