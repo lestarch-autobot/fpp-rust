@@ -617,8 +617,11 @@ the tag `v4.0.0a3` (pull request #1205 of nasa/fpp: the section
   nasa/fprime documents the section (`docs/reference/fpp-json-dict.md`);
   the loaders of `fprime-gds` 4.4.2a3 read the dictionary of Ref that
   fpp-rust wrote and ignore the section.
-- **Not measured again:** the tables of docs/PERFORMANCE.md and
-  docs/BENCHMARKS.md are those of the pin `3dc48312f`, and say so.
+- **Measured again at this pin** (Linux x86-64 only): the lexing and
+  parsing table of docs/PERFORMANCE.md and the time and peak-memory tables
+  of docs/BENCHMARKS.md. Not measured again, and labelled with their pin
+  where they stand: the oversized dictionaries and the memory of
+  `fpp-from-xml`.
 
 ### F Prime integration (unit E)
 
@@ -2883,7 +2886,7 @@ namespace, with the system calls traced. Since then
 - `fpp::scopt` reproduces the scopt behavior that the differential CLI check
   exercises (help, version, unknown and repeated options, missing values,
   option groups, `--`). Combinations beyond that are unverified.
-- The version string is the reference version (`v4.0.0a2-17-g3dc48312f`) unless
+- The version string is the reference version (`v4.0.0a3`) unless
   `FPP_VERSION` is set at build time; unit E decides the release value.
 
 ## Cost report asked by the ninth review (nothing started)
