@@ -80,8 +80,9 @@ inside your virtual environment. Automatic discovery (walking up for a venv,
 
 Project setup — which `locs.fpp` to index, or whether to scan the whole workspace
 — lives in a `.clangd`-style `.fpp-lsp` YAML file at your workspace root. The
-language server discovers and loads it automatically (and reloads when it changes),
-so there is nothing editor-specific to configure. Example:
+language server discovers and loads it when it starts, so there is nothing
+editor-specific to configure. After changing the file, run `:FppReloadWorkspace`: the server reads it again
+when the editor reports the change, and Neovim is not asked to watch it. Example:
 
 ```yaml
 # .fpp-lsp

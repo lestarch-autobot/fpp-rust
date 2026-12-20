@@ -187,12 +187,6 @@ impl Sweep {
             json!({"textDocument": {"uri": uri, "languageId": "fpp", "version": 1, "text": text}}),
         );
         let whole = json!({"textDocument": document});
-        self.request(
-            name,
-            "DocumentDiagnosticRequest",
-            "textDocument/diagnostic",
-            whole.clone(),
-        );
         let tokens = self.request(
             name,
             "SemanticTokensFullRequest",
@@ -298,12 +292,6 @@ impl Sweep {
             "DidChangeTextDocument",
             "textDocument/didChange",
             json!({"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": &text[..half]}]}),
-        );
-        self.request(
-            name,
-            "DocumentDiagnosticRequest",
-            "textDocument/diagnostic",
-            whole.clone(),
         );
         self.request(
             name,

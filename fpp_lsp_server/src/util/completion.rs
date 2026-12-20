@@ -12,6 +12,21 @@ use lsp_types::{
 };
 use std::ops::Deref;
 
+/// The name that an identifier token stands for: without the `$` that
+/// escapes a keyword. The scopes and maps of the analysis hold names so.
+pub(crate) fn plain_name(token: &SyntaxToken) -> String {
+    let text = token.text();
+    text.strip_prefix('$').unwrap_or(text).to_string()
+}
+
+/// Whether the name that these identifiers are the parts of starts with a
+/// dot: `.A.b`
+pub(crate) fn is_absolute(parts: &[SyntaxToken]) -> bool {
+    (parts.first())
+        .and_then(|first| first.prev_token())
+        .is_some_and(|before| before.kind() == SyntaxKind::DOT)
+}
+
 pub fn symbol_to_completion_item(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
     let symbol_kind = symbol_kind_name(symbol);
     let description = {
@@ -72,7 +87,7 @@ pub fn symbol_to_completion_item(state: &GlobalState, symbol: &Symbol) -> Comple
             .analysis
             .value_map
             .get(&symbol.node())
-            .map(|value| format!(" = {value}")),
+            .map(|value| format!(" = {}", super::hover::value_text(value))),
         Symbol::TemplateTypeArg { .. } => state
             .analysis
             .type_map
@@ -231,6 +246,17 @@ pub(super) fn scopes_at<'a>(
                 }
                 continue;
             }
+            // An expansion that is written with its members (`expand T(...)
+            // { ... }`): they see the arguments of the template and what
+            // the expansion defines
+            Node::SpecTemplateExpand(expand) => {
+                expansion = analysis.template_expansion_map.get(&expand.node_id);
+                match expansion {
+                    Some(expansion) => scopes.extend([&expansion.param_scope, &expansion.scope]),
+                    None => break,
+                }
+                continue;
+            }
             _ => unreachable!(),
         };
         let inner = (scopes.last())
@@ -376,13 +402,19 @@ pub fn completion_items_for_postfix_expr(
 pub(super) fn resolve_symbol_in_scope_chain(
     state: &GlobalState,
     segments: &[String],
+    absolute: bool,
     ng: NameGroup,
     cursor_pos: TextSize,
     uri: &Uri,
 ) -> Option<Symbol> {
     let (first, rest) = segments.split_first()?;
 
-    let scopes = scopes_at(state, uri, cursor_pos);
+    // A name that starts with a dot (`.A.b`) starts in the global scope
+    let scopes = if absolute {
+        vec![&state.analysis.global_scope]
+    } else {
+        scopes_at(state, uri, cursor_pos)
+    };
 
     // Resolve the first segment by searching innermost scope outward.
     let mut symbol = scopes.iter().rev().find_map(|scope| scope.get(ng, first))?;
@@ -406,8 +438,8 @@ fn written_symbol(
     cursor_pos: TextSize,
     uri: &Uri,
 ) -> Option<Symbol> {
-    let parts: Vec<String> = parts.iter().map(|part| part.text().to_string()).collect();
-    resolve_symbol_in_scope_chain(state, &parts, ng, cursor_pos, uri)
+    let names: Vec<String> = parts.iter().map(plain_name).collect();
+    resolve_symbol_in_scope_chain(state, &names, is_absolute(parts), ng, cursor_pos, uri)
 }
 
 pub fn completion_items_for_qual_ident(

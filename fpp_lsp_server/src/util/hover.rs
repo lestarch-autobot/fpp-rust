@@ -102,10 +102,7 @@ pub fn hover_for_symbol(
 
     let value = state.analysis.value_map.get(&symbol.node());
     let symbol_kind_line = match value {
-        Some(v) if shown(v, &mut VALUE_SHOWN.clone()) => {
-            format!("({symbol_kind}) {qual_ident} = {v}")
-        }
-        Some(_) => format!("({symbol_kind}) {qual_ident} = (value too large to show)"),
+        Some(v) => format!("({symbol_kind}) {qual_ident} = {}", value_text(v)),
         None => format!("({symbol_kind}) {qual_ident}"),
     };
 
@@ -136,6 +133,7 @@ pub fn hover_for_node(
         Node::DefSystem(_) => "System",
         Node::DefTopology(_) => "Topology",
         Node::DefChoice(_) => "Choice",
+        Node::DefAction(_) => "Action",
         Node::DefGuard(_) => "Guard",
         Node::DefSignal(_) => "Signal",
         Node::DefState(_) => "State",
@@ -145,6 +143,7 @@ pub fn hover_for_node(
         Node::SpecContainer(_) => "Container",
         Node::SpecEvent(_) => "Event",
         Node::SpecGeneralPortInstance(_) => "Port Instance",
+        Node::SpecInternalPort(_) => "Internal Port",
         Node::SpecParam(_) => "Parameter",
         Node::SpecRecord(_) => "Record",
         Node::SpecSpecialPortInstance(_) => "Special Port Instance",
@@ -154,6 +153,8 @@ pub fn hover_for_node(
         Node::SpecTlmPacketSet(_) => "Telemetry Packet Set",
         Node::SpecTopPort(_) => "Topology Port",
         Node::FormalParam(_) => "Formal Parameter",
+        Node::StructTypeMember(_) => "Struct Member",
+        Node::StructExprMember(_) => "Struct Value Member",
         // A template parameter binds a name only where the template is expanded,
         // so it is not in the symbol map: the qualified name below falls back to
         // the unqualified one.
@@ -294,6 +295,15 @@ pub fn hover_for_sm_symbol(
 /// bytes of its strings and one for each of its parts, together. A constant
 /// may hold an integer of 2^31 bits, and its decimal digits take minutes.
 const VALUE_SHOWN: u64 = 1 << 16;
+
+/// The text of `value` in a hover and in the detail of a completion item
+pub(crate) fn value_text(value: &Value) -> String {
+    if shown(value, &mut VALUE_SHOWN.clone()) {
+        value.to_string()
+    } else {
+        "(value too large to show)".to_string()
+    }
+}
 
 /// Whether `value` is within what is `left` of [`VALUE_SHOWN`]
 fn shown(value: &Value, left: &mut u64) -> bool {

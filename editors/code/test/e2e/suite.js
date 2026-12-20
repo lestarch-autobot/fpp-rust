@@ -2,6 +2,7 @@
 // the language server, and the editor's own providers must return its answers.
 
 const assert = require("assert");
+const fs = require("fs");
 const path = require("path");
 const vscode = require("vscode");
 
@@ -62,4 +63,260 @@ exports.run = async function run() {
     workspaceEdit.set(uses, edits);
     await vscode.workspace.applyEdit(workspaceEdit);
     assert.match(document.getText(), /port bad: Demo\.Missing/);
+    await document.save();
+
+    await commands(root, uses);
 };
+
+/**
+ * Every command of the extension, run against the server (twelfth review,
+ * order C). The cases are compared with the commands that the extension
+ * declares and registers, so a command without a case fails.
+ */
+async function commands(root, uses) {
+    const manifest = vscode.extensions.all.find(
+        (e) => e.packageJSON.name === "fpp" && e.packageJSON.contributes?.languages
+    );
+    assert.ok(manifest, "the extension is installed");
+    const api = manifest.exports;
+    const configFile = path.join(root, ".fpp-lsp");
+    const config = () => (fs.existsSync(configFile) ? fs.readFileSync(configFile, "utf8") : "");
+    const missing = [[3, "symbol Missing is not defined"]];
+    const shown = () =>
+        vscode.languages.getDiagnostics(uses).map((d) => [d.range.start.line, d.message]);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const run = (name, ...args) => vscode.commands.executeCommand(name, ...args);
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // What the extension sends to the server and what the server answers
+    let sent = [];
+    const record = () => {
+        const client = api.client();
+        if (client.recorded) {
+            return client;
+        }
+        client.recorded = true;
+        const request = client.sendRequest.bind(client);
+        client.sendRequest = async (type, ...rest) => {
+            const entry = { method: type.method || type, params: rest[0] };
+            sent.push(entry);
+            entry.result = await request(type, ...rest);
+            entry.answered = true;
+            return entry.result;
+        };
+        const notify = client.sendNotification.bind(client);
+        client.sendNotification = (type, ...rest) => {
+            sent.push({ method: type.method || type, params: rest[0], answered: true });
+            return notify(type, ...rest);
+        };
+        return client;
+    };
+    const answered = (method, matches = () => true) =>
+        eventually(`an answer to ${method}`, () =>
+            sent.find((e) => e.method === method && e.answered && matches(e.params))
+        );
+    const webviews = () =>
+        vscode.window.tabGroups.all
+            .flatMap((group) => group.tabs)
+            .filter((tab) => tab.input instanceof vscode.TabInputWebview);
+    /** Choose the item `index` of the quick pick that `command` shows. */
+    const pick = async (command, index) => {
+        const done = run(command);
+        await pause(1500);
+        for (let i = 0; i < index; i++) {
+            await run("workbench.action.quickOpenSelectNext");
+        }
+        await run("workbench.action.acceptSelectedQuickOpenItem");
+        return done;
+    };
+    record();
+
+    const cases = {
+        // Asks the server to read the project again: the server answers
+        "fpp.reload": async () => {
+            await run("fpp.reload");
+            await answered("fpp/reloadWorkspace");
+            assert.deepStrictEqual(shown(), missing);
+        },
+        // A new server process, that reports the same
+        "fpp.restartLsp": async () => {
+            const before = api.client();
+            await run("fpp.restartLsp");
+            const after = record();
+            assert.notStrictEqual(after, before);
+            assert.strictEqual(after.isRunning(), true);
+            await eventually("diagnostics of the new server", () => same(shown(), missing));
+            const [definition] = await run(
+                "vscode.executeDefinitionProvider", uses, new vscode.Position(2, 32)
+            );
+            assert.strictEqual(
+                path.basename((definition.targetUri || definition.uri).fsPath), "defs.fpp"
+            );
+        },
+        // No project: the configuration loses it and nothing is reported
+        "fpp.close": async () => {
+            assert.match(config(), /scanWorkspace: true/);
+            await run("fpp.close");
+            assert.doesNotMatch(config(), /scanWorkspace|locs/);
+            await answered("fpp/reloadWorkspace");
+            await eventually("no diagnostics", () => same(shown(), []));
+        },
+        // The project of a locations file: written, and analyzed again
+        "fpp.load": async () => {
+            sent = [];
+            await run("fpp.load", vscode.Uri.file(path.join(root, "locs.fpp")));
+            assert.match(config(), /locs: locs\.fpp/);
+            await answered("fpp/reloadWorkspace");
+            await eventually("diagnostics of the project", () => same(shown(), missing));
+        },
+        // Without a file it asks for one, like `fpp.open`: closing the dialog
+        // changes nothing
+        "fpp.open": async () => {
+            const before = config();
+            for (const command of [["fpp.open"], ["fpp.load"]]) {
+                await run(...command);
+                await pause(1500);
+                await run("workbench.action.closeQuickOpen");
+                await pause(500);
+            }
+            assert.strictEqual(config(), before);
+            assert.deepStrictEqual(shown(), missing);
+        },
+        // The second choice is the whole workspace
+        "fpp.select": async () => {
+            await run("fpp.close");
+            await eventually("no diagnostics", () => same(shown(), []));
+            sent = [];
+            await pick("fpp.select", 1);
+            await eventually("the configuration", () => /scanWorkspace: true/.test(config()));
+            await answered("fpp/reloadWorkspace");
+            await eventually("diagnostics of the workspace", () => same(shown(), missing));
+        },
+        // The server writes the tree to its log: all that the editor sees is
+        // that the notification is sent and the server goes on answering
+        "fpp.dumpActiveTextEditorSyntaxTree": async () => {
+            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uses));
+            sent = [];
+            await run("fpp.dumpActiveTextEditorSyntaxTree");
+            const dump = await answered("fpp/dumpSyntaxTree");
+            assert.strictEqual(dump.params.uri, uses.toString());
+            const hovers = await run(
+                "vscode.executeHoverProvider", uses, new vscode.Position(2, 32)
+            );
+            assert.ok(hovers.length > 0);
+        },
+        // The code lens of a component: its diagram, from the server
+        "fpp.displayDiagram": async () => {
+            sent = [];
+            assert.strictEqual(webviews().length, 0);
+            await run("fpp.displayDiagram", "component", "Demo.Counter", uses);
+            const drawn = await answered("fpp/diagram", (p) => p.kind === "component");
+            assert.deepStrictEqual(drawn.params, {
+                kind: "component", name: "Demo.Counter", hideUnusedPorts: true,
+            });
+            assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
+            assert.strictEqual(webviews().length, 1);
+        },
+        // The same panel for the file of the editor
+        "fpp.diagram.open": async () => {
+            await run("fpp.diagram.open", uses);
+            await pause(1000);
+            assert.strictEqual(webviews().length, 1);
+        },
+        // The model is asked again, with the ports that nothing connects, and back
+        "fpp.diagram.toggle-unused-ports": async () => {
+            sent = [];
+            await run("fpp.diagram.toggle-unused-ports");
+            const drawn = await answered("fpp/diagram", (p) => p.hideUnusedPorts === false);
+            assert.strictEqual(drawn.params.name, "Demo.Counter");
+            sent = [];
+            await run("fpp.diagram.toggle-unused-ports");
+            await answered("fpp/diagram", (p) => p.hideUnusedPorts === true);
+        },
+        // These three act inside the panel and ask the server nothing: they
+        // run, the panel stays, and the server is asked nothing
+        "fpp.diagram.fit": async () => inPanel("fpp.diagram.fit"),
+        "fpp.diagram.center": async () => inPanel("fpp.diagram.center"),
+        "fpp.diagram.export": async () => inPanel("fpp.diagram.export"),
+        // The state machine view: Mermaid text from the server
+        "fpp.stateMachine.view-source": async () => {
+            sent = [];
+            await run("fpp.displayDiagram", "stateMachine", "Demo.Blink", uses);
+            const drawn = await answered("fpp/diagram", (p) => p.kind === "stateMachine");
+            assert.strictEqual(drawn.params.transitionActionMode, "uml");
+            assert.match(String(drawn.result), /stateDiagram/);
+            await eventually("the panel of the state machine", () => webviews().length === 2);
+            await run("fpp.stateMachine.view-source");
+            const source = await eventually("the source", () => {
+                const editor = vscode.window.activeTextEditor;
+                return editor && editor.document.isUntitled && editor.document;
+            });
+            assert.strictEqual(source.getText(), String(drawn.result));
+            await run("workbench.action.revertAndCloseActiveEditor");
+        },
+        // The diagram is asked again in the other mode, and back
+        "fpp.stateMachine.toggle-action-mode": async () => {
+            sent = [];
+            await run("fpp.stateMachine.toggle-action-mode");
+            const flat = await answered("fpp/diagram", (p) => p.transitionActionMode === "flattened");
+            assert.strictEqual(flat.params.name, "Demo.Blink");
+            sent = [];
+            await run("fpp.stateMachine.toggle-action-mode");
+            await answered("fpp/diagram", (p) => p.transitionActionMode === "uml");
+        },
+        "fpp.stateMachine.fit": async () => inPanel("fpp.stateMachine.fit"),
+        // The view answers with its picture and the editor asks where to
+        // save it: closing that dialog writes nothing
+        "fpp.stateMachine.export": async () => {
+            await inPanel("fpp.stateMachine.export");
+            await pause(1500);
+            await run("workbench.action.closeQuickOpen");
+        },
+        // Last: in the mode that names the server by a setting, "Auto-discover"
+        // (the second choice) clears the setting; elsewhere there is nothing
+        // to clear and the client stays
+        "fpp.selectServer": async () => {
+            const before = api.client();
+            const setting = () =>
+                vscode.workspace.getConfiguration().inspect("fpp.serverPath").workspaceValue;
+            await pick("fpp.selectServer", 1);
+            if (process.env.FPP_E2E_MODE === "setting") {
+                await eventually("the setting to be cleared", () => setting() === undefined);
+            } else {
+                await pause(1000);
+                assert.strictEqual(setting(), undefined);
+                assert.strictEqual(api.client(), before);
+            }
+        },
+    };
+    async function inPanel(command) {
+        const panels = webviews().length;
+        sent = [];
+        await run(command);
+        await pause(500);
+        assert.strictEqual(webviews().length, panels);
+        // The editor asks on its own (code actions, links) while a panel
+        // takes the focus: only a request of the extension counts
+        assert.deepStrictEqual(sent.map((e) => e.method).filter((m) => m.startsWith("fpp/")), []);
+    }
+
+    const declared = manifest.packageJSON.contributes.commands.map((c) => c.command);
+    const registered = (await vscode.commands.getCommands(true)).filter((c) => c.startsWith("fpp."));
+    assert.deepStrictEqual(
+        [...new Set([...declared, ...registered])].sort(),
+        Object.keys(cases).sort(),
+        "a case for every command"
+    );
+    assert.deepStrictEqual(
+        declared.filter((c) => !registered.includes(c)), [], "every declared command is registered"
+    );
+    for (const [name, check] of Object.entries(cases)) {
+        console.log(`command ${name}`);
+        try {
+            await check();
+        } catch (error) {
+            error.message = `${name}: ${error.message}`;
+            throw error;
+        }
+    }
+}

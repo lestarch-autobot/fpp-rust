@@ -93,6 +93,9 @@ pub struct GlobalState {
 
     /// True once the client was told that the workspace has no `.fpp-lsp`.
     pub(crate) no_project_notice_sent: bool,
+    /// The `.fpp-lsp` files of other workspace folders that the client was
+    /// last told are not used.
+    pub(crate) unused_configurations_noticed: Vec<std::path::PathBuf>,
 
     pub(crate) capabilities: Arc<lsp::capabilities::ClientCapabilities>,
 
@@ -117,6 +120,7 @@ impl GlobalState {
             vfs: vfs::Vfs::new(),
             shutdown_requested: false,
             no_project_notice_sent: false,
+            unused_configurations_noticed: vec![],
             workspace_folders,
             workspace: Workspace::None,
             diagnostics: diagnostics.clone(),

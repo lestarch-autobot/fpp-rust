@@ -205,7 +205,9 @@ tasks {
         dependsOn("vendorWebview")
     }
 
-    prepareSandbox {
+    // Every sandbox, the one of the tests too: a test that opens an FPP file
+    // loads the bundle
+    withType<org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask> {
         from(layout.projectDirectory.dir("textmate/package.json")) {
             into(pluginName.map { "$it/textmate/" })
         }

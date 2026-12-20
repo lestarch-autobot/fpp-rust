@@ -634,6 +634,7 @@ dependencies = [
  "fpp_lsp_parser",
  "fpp_parser",
  "ignore",
+ "indexmap",
  "lsp-server",
  "lsp-types",
  "nix",

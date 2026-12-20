@@ -31,7 +31,9 @@ from the order in which lookups are tried.
 | --- | --- | --- | --- |
 | symbol | the name in its definition | yes | its written uses, from `Analysis.use_def_map` |
 | member of a state machine | the name in its definition | yes | its written uses, from the `use_def_map` of the state machine |
-| port instance, other definition | the name in its definition | yes | none: the analysis records no uses of them |
+| port instance | the name in its definition | yes | its written uses: the port of `instance.port` in a connection and in a topology port, and the operands of `match a with b` in its component |
+| telemetry channel | the name in its definition | yes | its written uses: the channel of `instance.channel` in a telemetry packet and in `omit` |
+| other definition (command, event, parameter, record, container, struct member...) | the name in its definition | yes | an empty list: the language has no place where such a name is written as a use |
 
 - The definition is always the range of a name that is spelled like the
   identifier asked about.
@@ -39,6 +41,20 @@ from the order in which lookups are tried.
   written nowhere; their definition is the name of the state machine.
 - A use that is not written is not a reference: there is no identifier to
   show.
+- The uses of a port instance and of a channel are in no map of the
+  analysis. They are found by asking, at every identifier written in such a
+  place, what it names (the resolution above), and keeping those that name
+  the definition asked about. So an identifier is a reference of exactly
+  the definition that go to definition answers on it, in both directions
+  (`navigation_sweep_tests.rs` and `scripts/lsp-requests-vs-scala.py`
+  check both on every identifier of their corpora).
+
+- A component that the checker refuses as a whole (a `match` of a port
+  with itself, of two ports of different sizes, a missing required port)
+  keeps the ports it was built with (`Analysis.refused_component_map`): the
+  operands of its `match` still name them. So every port that completion
+  offers in a `match` has a definition once written, also when the checker
+  then refuses the matching.
 
 ## The body of a module template
 
@@ -63,6 +79,20 @@ Uses that exist only in an expansion: a definition of the body is used
 from outside the template through the expansion (`M.Arr` after
 `expand Tmpl(...)` in `M`). Such a use is a reference of the name written
 in the body, and go to definition on it lands on that name.
+
+Completion in the body is answered from the copy of the first expansion:
+the scopes are those of that expansion, and what is looked up around the
+position (the component of a `match`, a state machine) is the copy there,
+which the analysis has, and not the node as written, which it has not. The
+parameters of the template are offered too. In the members that an
+expansion is written with (`expand T(constant 1) { constant d = a }`) the
+candidates are the arguments of the template and what the expansion
+defines; in the name of the template and in its arguments they are not.
+
+The value of a constant in a hover and in the detail of a candidate is
+shown up to 2^16 bits of integers and bytes of strings together, else as
+`(value too large to show)`: the decimal digits of an integer of 2^30 bits
+take longer than the time limit of a request.
 
 A template that is expanded nowhere is not analyzed: the names of its
 definitions and parameters are answered as names (definition and hover),

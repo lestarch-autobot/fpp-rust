@@ -3029,6 +3029,48 @@ namespace, with the system calls traced. Since then
   SIGTERM on macOS). A Rust test cannot reset the disposition without
   `unsafe`; the two scripts do, before the server starts.
 
+## Twelfth external review of the editor unit (c743564f; not pushed)
+
+Five findings, all in `fpp_lsp_server` and the editor plugins. Docs:
+`docs/lsp-navigation.md`, `docs/lsp-oracles.md`.
+
+- **Completion of a `match` operand** offered ports by a direction that the
+  language does not ask for. The candidates are now the ports of the
+  component that definition resolves the operand in (`util/ports.rs`).
+- **Completion after an escaped name** (`$health.`) was empty: the receiver
+  was looked up with its `$`. Names are compared without it everywhere
+  (`plain_name`); a candidate that is a keyword is inserted with it.
+- **Completion in a file included in a template body** had no template
+  parameters: the scopes are now those of the expansion copy, also for a
+  `match` in a template body and for the members written in `expand T(...) { }`.
+- **Neovim `:FppReloadWorkspace`** raised (no handler). It passes one; the
+  spec runs the command against the real server and without a server.
+- **Oracle of `textDocument/semanticTokens/range`** asked the whole file.
+  It asks each line, sub-ranges, empty ranges and seeded random spans, with
+  the exact set expected. A token counts when a character of it is in the
+  range; one that only touches the edge does not.
+
+Also:
+
+- Completion is asked at every identifier for which definition answers, at
+  its start and after every prefix: the identifier must be offered, no
+  candidate twice, and sampled candidates must resolve when inserted
+  (`navigation_sweep_tests.rs`, `scripts/lsp-requests-vs-scala.py`).
+- References of port instances, commands, events, channels and parameters
+  come from the lookup of definition (connections, `match`, topology ports,
+  packets), checked both ways over the corpus.
+- A component that the analysis refuses is kept
+  (`Analysis::refused_component_map`, also in the Python package) so that
+  its ports resolve in an invalid model. No tool output changes.
+- The detail of a candidate shows a constant's value within the bound of
+  hover, else `(value too large to show)`.
+- Hover answers on a struct member definition; a shadowed name is offered
+  once; `textDocument/diagnostic` answers -32601; dead relative links fail
+  CI (`scripts/check-doc-links.py`); workspaces of several folders are
+  documented (`docs/fpp-lsp-config.md`).
+- Every command of the four plugins is listed and run against the real
+  server in that plugin's tests (IntelliJ: `FppServerCommandsTest`).
+
 ## Cost report asked by the ninth review (nothing started)
 
 Counts on this tree, with the rule used; the reviewer's rule was not found,

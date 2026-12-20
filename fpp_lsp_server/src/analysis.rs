@@ -190,11 +190,42 @@ impl GlobalState {
 
                 // Re-read the `.fpp-lsp` project config so external edits to it are
                 // picked up. This is the single source of truth for project setup.
-                self.workspace = crate::config::discover(self.workspace_folders.as_deref());
+                let (workspace, unused) =
+                    crate::config::discover(self.workspace_folders.as_deref());
+                self.workspace = workspace;
+                // One project is analyzed: a folder whose configuration is
+                // not the one in use is told to the user, once per set
+                if !unused.is_empty() && self.unused_configurations_noticed != unused {
+                    let unused_names: Vec<String> =
+                        unused.iter().map(|p| p.display().to_string()).collect();
+                    self.send_notification::<lsp_types::notification::ShowMessage>(
+                        lsp_types::ShowMessageParams {
+                            typ: lsp_types::MessageType::WARNING,
+                            message: format!(
+                                "FPP: the workspace has several folders with a .fpp-lsp project \
+                                 configuration. The server analyzes one project: the first \
+                                 folder's configuration is used; not used: {}",
+                                unused_names.join(", ")
+                            ),
+                        },
+                    );
+                }
+                self.unused_configurations_noticed = unused;
 
                 match self.workspace.clone() {
                     Workspace::None => {
                         tracing::info!("no .fpp-lsp project config found; workspace not indexed");
+                        // The project that was there is gone, and with it what
+                        // was analyzed and reported of it: an editor that keeps
+                        // the errors of a closed project shows a state that no
+                        // longer exists (found by the VS Code command `fpp.close`)
+                        self.diagnostics.clear();
+                        self.cache = Default::default();
+                        self.units = Default::default();
+                        self.files = Default::default();
+                        self.analysis = Arc::new(Analysis::new());
+                        self.analysis_gc = Default::default();
+                        self.publish_diagnostics();
                         // Without a project there is nothing to analyze, and an
                         // editor without diagnostics looks like a clean model.
                         if !mem::replace(&mut self.no_project_notice_sent, true) {
@@ -312,6 +343,17 @@ impl GlobalState {
                     "finished reparsing workspace in {:.1}s",
                     now.elapsed().as_secs_f64()
                 );
+                // A document that is open and that the locations do not
+                // name is analyzed with the project, as when it is opened
+                // (`Task::Update`): a reload must not lose it until its next
+                // edit (found by the VS Code command `fpp.load`)
+                for uri in self.vfs.open_uris() {
+                    if !self.units.contains_key(&uri)
+                        && let Ok(uri) = Uri::from_str(&uri)
+                    {
+                        self.task(Task::Update(uri));
+                    }
+                }
                 self.task(Task::Analysis);
                 progress.finish(None);
             }

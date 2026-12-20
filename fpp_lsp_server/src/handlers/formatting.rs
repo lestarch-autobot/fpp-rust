@@ -8,7 +8,7 @@ use anyhow::Result;
 use fpp_analysis::semantics::{Symbol as SymbolKind, TlmPacketSet};
 use fpp_ast::{AstNode, Node, TopologyMember};
 use fpp_core::LineIndex;
-use fpp_lsp_parser::{SyntaxKind, SyntaxNode, TextRange, TextSize};
+use fpp_lsp_parser::{SyntaxKind, SyntaxNode, TextRange};
 use lsp_types::{
     CodeAction, CodeActionKind, CodeActionOrCommand, CodeActionParams, CodeActionResponse,
     DocumentFormattingParams, TextEdit, WorkspaceEdit,
@@ -119,10 +119,48 @@ fn omit_channels_edit(
     })
 }
 
+/// The position of the packet set that a code action request is about: the
+/// start of the first packet set (from `telemetry` to its `}`) that shares a
+/// position with the range of the request. The ends count, of the range and
+/// of the packet set: a cursor (an empty range) right before `telemetry` or
+/// right after the `}` is in the set, and so is a selection that ends where
+/// the set starts.
+fn packet_set_in_range(
+    state: &GlobalState,
+    request: &CodeActionParams,
+) -> Option<(u32, SyntaxNode)> {
+    let uri = &request.text_document.uri;
+    let start = position_to_offset(state, uri, &request.range.start)?;
+    let end = position_to_offset(state, uri, &request.range.end)?;
+    let (_, _, parse) = parse_text_document(state, uri).ok()?;
+    let written = |node: &fpp_lsp_parser::SyntaxNode| {
+        let mut tokens = (node.descendants_with_tokens())
+            .filter_map(|element| element.into_token())
+            .filter(|token| {
+                !matches!(
+                    token.kind(),
+                    SyntaxKind::WHITESPACE | SyntaxKind::COMMENT | SyntaxKind::EOL
+                ) && !token.text().trim().is_empty()
+            });
+        let first = tokens.next()?;
+        let last = tokens.last().unwrap_or_else(|| first.clone());
+        Some((
+            u32::from(first.text_range().start()),
+            u32::from(last.text_range().end()),
+        ))
+    };
+    (parse.syntax_node().descendants())
+        .filter(|node| node.kind() == SyntaxKind::TLM_PACKET_SET)
+        .filter_map(|node| Some((written(&node)?, node)))
+        .find(|((first, last), _)| *first <= end && start <= *last)
+        .map(|((first, _), node)| (first, node))
+}
+
 /// The quick fix that marks every telemetry channel left uncovered by the packet
 /// set under the request's cursor as omitted.
 ///
-/// The fix is offered anywhere inside the packet set rather than on the channels
+/// The fix is offered wherever the range of the request shares a position with
+/// the packet set (`packet_set_in_range`) rather than on the channels
 /// themselves: an uncovered channel has no mention in the packet set at all, and
 /// that is where the error is reported.
 fn omit_uncovered_channels_action(
@@ -130,7 +168,7 @@ fn omit_uncovered_channels_action(
     request: &CodeActionParams,
 ) -> Option<CodeAction> {
     let uri = &request.text_document.uri;
-    let offset = position_to_offset(state, uri, &request.range.start)?;
+    let (offset, set) = packet_set_in_range(state, request)?;
     let set_node =
         nodes_at_offset(state, uri, offset)?
             .into_iter()
@@ -175,11 +213,6 @@ fn omit_uncovered_channels_action(
         return None;
     }
     let lines = state.vfs.get_lines(uri.as_str()).ok()?;
-    let set = parse
-        .syntax_node()
-        .covering_element(TextRange::empty(TextSize::new(offset)))
-        .ancestors()
-        .find(|node| node.kind() == SyntaxKind::TLM_PACKET_SET)?;
     let indent_width = resolve_format_options(uri).indent_width;
     let edit = omit_channels_edit(
         &text,

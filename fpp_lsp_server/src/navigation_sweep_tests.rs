@@ -12,8 +12,14 @@
 //!   name of that symbol and its text is the identifier; the references are
 //!   exactly the tokens that the maps hold as uses of it; there is a hover;
 //! - a token without a symbol (the name of a port instance, a command...,
-//!   a port in a connection): no references; a definition, if any, is a
-//!   range whose text is the identifier; no hover without a definition;
+//!   a port in a connection): a definition, if any, is a range whose text
+//!   is the identifier; the references are exactly the identifiers that go
+//!   to definition resolves to that definition from elsewhere (so the two
+//!   requests are symmetric), and there are none where nothing is defined;
+//!   a hover exactly where there is a definition;
+//! - an identifier that names a definition written elsewhere (a use):
+//!   completion offers that identifier at its start and after each of its
+//!   characters but the last;
 //! - every other token (keyword, punctuation, literal): nothing at all.
 //!
 //! The models: every `.fpp` file of the tools of the reference, each alone,
@@ -22,7 +28,7 @@
 #![cfg(test)]
 
 use crate::global_state::{GlobalState, Task};
-use crate::handlers::{handle_goto_definition, handle_hover, handle_references};
+use crate::handlers::{handle_completion, handle_goto_definition, handle_hover, handle_references};
 use crate::lsp::utils::{client_lines, offset, range};
 use fpp_analysis::semantics::SymbolInterface;
 use fpp_ast::{AstNode, MoveWalkable, Node, Visitor};
@@ -139,6 +145,21 @@ struct Counts {
     hovers: usize,
     /// Uses listed by references that were asked for their definition
     symmetric: usize,
+    /// Identifier tokens without a symbol whose references were compared
+    /// with the identifiers that go to definition resolves to the same
+    /// definition (port instances, channels, commands...)
+    other_references: usize,
+    /// ... the uses in those lists
+    other_uses: usize,
+    /// Uses (identifiers that name a definition written elsewhere) at which
+    /// completion was asked, by what is used and where
+    completed: BTreeMap<String, usize>,
+    /// Candidates of completion that were written in place of the use and
+    /// asked for their definition
+    inserted: usize,
+    /// Completion requests: one at the start of each such use and one after
+    /// each of its characters but the last
+    completions: usize,
 }
 
 /// A definition: where its name is written and that name. A definition in
@@ -207,6 +228,10 @@ struct Sweep<'a> {
     own: std::collections::HashSet<(String, usize)>,
     /// The definitions whose references were asked back
     asked_back: std::collections::HashSet<Key>,
+    /// (file, start, end, candidates) of the uses at which candidates of
+    /// completion are to be written and resolved
+    to_insert: Vec<(String, usize, usize, Vec<String>)>,
+    uses: usize,
     counts: Counts,
     failures: Vec<String>,
 }
@@ -255,6 +280,8 @@ impl<'a> Sweep<'a> {
             copied: Default::default(),
             own: Default::default(),
             asked_back: Default::default(),
+            to_insert: vec![],
+            uses: 0,
             counts: Counts::default(),
             failures: vec![],
         };
@@ -518,6 +545,82 @@ impl<'a> Sweep<'a> {
         Some(hover.range.expect("a hover without a range"))
     }
 
+    /// The names that completion offers, without the `$` of a keyword
+    fn completion(&self, uri: &str, byte: usize) -> Vec<String> {
+        (self.inserted(uri, byte, false).iter())
+            .map(|name| plain(name).to_string())
+            .collect()
+    }
+
+    /// What completion would insert, for each candidate
+    /// `only_names`: without the modules, which are offered as the
+    /// qualifier of a name in them and name nothing alone where the
+    /// name of something else is written
+    fn inserted(&self, uri: &str, byte: usize, only_names: bool) -> Vec<String> {
+        let answer = handle_completion(
+            self.state,
+            CompletionParams {
+                text_document_position: self.at(uri, byte),
+                work_done_progress_params: Default::default(),
+                partial_result_params: Default::default(),
+                context: None,
+            },
+        )
+        .unwrap();
+        match answer {
+            None => vec![],
+            Some(CompletionResponse::Array(items)) => {
+                // A name is offered once (twelfth review, U2)
+                let mut offered = std::collections::HashSet::new();
+                for item in &items {
+                    let keyword = item.kind == Some(CompletionItemKind::KEYWORD);
+                    assert!(
+                        offered.insert((keyword, &item.label)),
+                        "{uri} at byte {byte}: `{}` is offered twice",
+                        item.label
+                    );
+                }
+                (items.iter())
+                    .filter(|item| !only_names || item.kind != Some(CompletionItemKind::MODULE))
+                    .map(|item| item.insert_text.as_ref().unwrap_or(&item.label).to_string())
+                    .collect()
+            }
+            Some(other) => panic!("{other:?}"),
+        }
+    }
+
+    /// What the use at a token is a use of, and where it is written: the
+    /// kinds that a sweep must have
+    fn use_kinds(&self, uri: &str, start: usize, named: &Option<Vec<Key>>) -> Vec<String> {
+        let text = &self.files[uri].text;
+        let line = text[..start].rfind('\n').map_or(0, |at| at + 1);
+        let before = text[line..start].trim_start();
+        let after = &text[start..];
+        let rest = &after[..after.find('\n').unwrap_or(after.len())];
+        let mut kinds = vec![];
+        if let Some(keys) = named {
+            kinds.push(self.kind_of[&keys[0]].to_string());
+        } else if before.starts_with("match ") {
+            kinds.push("port of a match".to_string());
+        } else if before.contains("->") || rest.contains("->") {
+            kinds.push("port of a connection".to_string());
+        } else if before.starts_with("port ") {
+            kinds.push("port of a topology port".to_string());
+        } else {
+            kinds.push("channel of a packet".to_string());
+        }
+        // `$a.b`: at `b`
+        let receiver = before.strip_suffix('.').unwrap_or("");
+        let receiver = receiver.rsplit([' ', '.']).next().unwrap_or("");
+        if receiver.starts_with('$') {
+            kinds.push("after an escaped name".to_string());
+        }
+        if !uri.ends_with(".fpp") {
+            kinds.push("in an included file".to_string());
+        }
+        kinds
+    }
+
     fn hover(&self, uri: &str, byte: usize) -> bool {
         self.hover_range(uri, byte).is_some()
     }
@@ -552,6 +655,25 @@ impl<'a> Sweep<'a> {
             (l1.uri.as_str(), l1.range.start).cmp(&(l2.uri.as_str(), l2.range.start))
         };
         let uris: Vec<String> = self.files.keys().cloned().collect();
+        // What names a definition that is no symbol: every identifier that
+        // go to definition resolves to it from elsewhere
+        let mut used_at: HashMap<(String, Position), Vec<Location>> = HashMap::new();
+        for uri in &uris {
+            for (start, end, is_identifier) in self.files[uri].tokens.clone() {
+                if !is_identifier || self.named.contains_key(&(uri.clone(), end)) {
+                    continue;
+                }
+                let here = self.location(&(uri.clone(), start, end));
+                for definition in self.definitions(uri, start) {
+                    if definition != here {
+                        used_at
+                            .entry((definition.uri.to_string(), definition.range.start))
+                            .or_default()
+                            .push(here.clone());
+                    }
+                }
+            }
+        }
         for uri in uris {
             self.counts.files += 1;
             let tokens = self.files[&uri].tokens.clone();
@@ -723,15 +845,48 @@ impl<'a> Sweep<'a> {
                             }
                         }
                         None => {
-                            if references.is_some() {
+                            // What has a definition has a hover
+                            if !definitions.is_empty() && hover.is_none() {
+                                fail(self, byte, "a definition and no hover".into());
+                            }
+                            // The references are the identifiers
+                            // that name the same definition from
+                            // elsewhere; none where nothing is named
+                            let before = index.checked_sub(1).map(|i| tokens[i]);
+                            let before = before.map_or("", |t| &self.files[&uri].text[t.0..t.1]);
+                            let unanalyzed_member = definitions == [here.clone()]
+                                && ["action", "guard", "signal", "state", "choice"]
+                                    .contains(&before);
+                            let mut expected: Vec<Location> = (definitions.iter())
+                                .flat_map(|definition| {
+                                    used_at
+                                        .get(&(definition.uri.to_string(), definition.range.start))
+                                        .cloned()
+                                        .unwrap_or_default()
+                                })
+                                .collect();
+                            expected.sort_by(by_place);
+                            expected.dedup();
+                            let expected = (!definitions.is_empty()).then_some(expected);
+                            let mut found = references.clone();
+                            if let Some(found) = &mut found {
+                                found.sort_by(by_place);
+                            }
+                            if found.is_none() && unanalyzed_member {
+                                // Its uses are not known
+                            } else if found != expected {
                                 fail(
                                     self,
                                     byte,
                                     format!(
-                                        "references {} without a symbol",
-                                        show_all(&references)
+                                        "references {}, expected {}",
+                                        show_all(&found),
+                                        show_all(&expected)
                                     ),
                                 );
+                            } else if let Some(found) = &found {
+                                self.counts.other_references += 1;
+                                self.counts.other_uses += found.len();
                             }
                             for location in &definitions {
                                 had_definition = true;
@@ -751,6 +906,48 @@ impl<'a> Sweep<'a> {
                             if definitions.is_empty() && hover.is_some() {
                                 fail(self, byte, "a hover where nothing is named".into())
                             }
+                        }
+                    }
+                }
+                // A use is completed to itself, whatever is written of it
+                let defined = self.definitions(&uri, start);
+                // (not the name of a definition that is defined elsewhere
+                // too: the second `module M`)
+                let is_name = crate::util::target_at(
+                    self.state,
+                    &Uri::from_str(&uri).unwrap(),
+                    start as fpp_core::BytePos,
+                )
+                .is_some_and(|target| matches!(target.at, Node::Name(_)));
+                if !defined.is_empty() && !defined.contains(&here) && !is_name {
+                    for kind in self.use_kinds(&uri, start, &named) {
+                        *self.counts.completed.entry(kind).or_default() += 1;
+                    }
+                    let boundaries: Vec<usize> =
+                        (text.char_indices()).map(|(at, _)| start + at).collect();
+                    // A sample: one use in five, four candidates of it
+                    self.uses += 1;
+                    if self.uses % 5 == 1 {
+                        let all = self.inserted(&uri, start, true);
+                        let step = all.len().div_ceil(4).max(1);
+                        let some = all.into_iter().step_by(step).collect();
+                        self.to_insert.push((uri.clone(), start, end, some));
+                    }
+                    for byte in boundaries {
+                        self.counts.completions += 1;
+                        let offered = self.completion(&uri, byte);
+                        if !offered.iter().any(|name| name == plain(&text)) {
+                            let mut offered = offered;
+                            offered.truncate(8);
+                            fail(
+                                self,
+                                byte,
+                                format!(
+                                    "completion after {} bytes does not offer it: {offered:?}",
+                                    byte - start
+                                ),
+                            );
+                            break;
                         }
                     }
                 }
@@ -821,12 +1018,64 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
     let uris: Vec<Uri> = (uris.iter())
         .map(|uri| Uri::from_str(uri).unwrap())
         .collect();
-    fpp_core::run_ref(&state.context, || {
+    let (mut counts, mut to_insert) = fpp_core::run_ref(&state.context, || {
         let mut sweep = Sweep::new(&state, &uris);
         sweep.check();
         failures.append(&mut sweep.failures);
-        sweep.counts
-    })
+        (sweep.counts, sweep.to_insert)
+    });
+    // Every candidate that completion offers names something where it is
+    // offered: written in place of the use, it has a definition. In a
+    // large workspace a few uses are asked (each is an analysis of all).
+    if uris.len() > 50 {
+        let step = to_insert.len().div_ceil(12).max(1);
+        to_insert = to_insert.into_iter().step_by(step).collect();
+    }
+    drop(state);
+    for (uri, start, end, candidates) in to_insert {
+        let path = crate::uri::disk_path(&Uri::from_str(&uri).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        for candidate in candidates {
+            let changed = format!("{}{candidate}{}", &text[..start], &text[end..]);
+            std::fs::write(&path, &changed).unwrap();
+            let state = workspace(directory);
+            let position = crate::lsp::utils::position(
+                &client_lines(&changed),
+                state.capabilities.negotiated_encoding(),
+                ((start + candidate.len()) as u32).into(),
+            );
+            let defined = fpp_core::run_ref(&state.context, || {
+                handle_goto_definition(
+                    &state,
+                    GotoDefinitionParams {
+                        text_document_position_params: TextDocumentPositionParams {
+                            text_document: TextDocumentIdentifier {
+                                uri: Uri::from_str(&uri).unwrap(),
+                            },
+                            position,
+                        },
+                        work_done_progress_params: Default::default(),
+                        partial_result_params: Default::default(),
+                    },
+                )
+                .unwrap()
+                .is_some()
+            });
+            counts.inserted += 1;
+            // A name of the language (`U32`, a keyword) has no definition
+            let of_language = LexedStr::new(&candidate).kind(0) != SyntaxKind::IDENT;
+            if !defined && !of_language {
+                failures.push(format!(
+                    "{}:{}: the candidate `{candidate}` in place of `{}` has no definition",
+                    path.file_name().unwrap().to_string_lossy(),
+                    text[..start].matches('\n').count() + 1,
+                    &text[start..end]
+                ));
+            }
+        }
+        std::fs::write(&path, &text).unwrap();
+    }
+    counts
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -872,6 +1121,13 @@ fn add(total: &mut Counts, counts: Counts) {
     total.parameters += counts.parameters;
     total.hovers += counts.hovers;
     total.symmetric += counts.symmetric;
+    total.completions += counts.completions;
+    total.inserted += counts.inserted;
+    total.other_references += counts.other_references;
+    total.other_uses += counts.other_uses;
+    for (kind, count) in counts.completed {
+        *total.completed.entry(kind).or_default() += count;
+    }
     for (kind, count) in counts.kinds {
         *total.kinds.entry(kind).or_default() += count;
     }
@@ -1038,13 +1294,55 @@ fn the_reference_models() {
     assert!(total.symmetric > 3_000, "{total:?}");
 }
 
+/// The models of the twelfth external review (`tests/models/reviewed`),
+/// each directory one workspace: ports of `match`, of connections and of
+/// topology ports, channels of packets, members after an escaped name, a
+/// file included in the body of a template
+#[test]
+fn the_reviewed_models() {
+    let models = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/models/reviewed");
+    let mut total = Counts::default();
+    let mut failures = vec![];
+    let mut directories: Vec<PathBuf> = (std::fs::read_dir(&models).unwrap().flatten())
+        .map(|entry| entry.path())
+        .collect();
+    directories.sort();
+    assert!(directories.len() >= 10, "{directories:?}");
+    for model in directories {
+        let name = model.file_name().unwrap().to_string_lossy().to_string();
+        let directory = scratch(&format!("reviewed/{name}"));
+        copy(&model, &directory, &|_| false);
+        let before = failures.len();
+        add(&mut total, sweep(&directory, &mut failures));
+        for failure in &mut failures[before..] {
+            *failure = format!("{name}: {failure}");
+        }
+    }
+    report(&failures, &total);
+    for kind in [
+        "port of a match",
+        "port of a connection",
+        "port of a topology port",
+        "channel of a packet",
+        "after an escaped name",
+        "in an included file",
+        "TemplateParameter",
+    ] {
+        assert!(
+            total.completed.get(kind).is_some_and(|n| *n >= 3),
+            "{kind}: {total:?}"
+        );
+    }
+    assert!(total.other_uses > 40 && total.inserted > 40, "{total:?}");
+}
+
 /// The largest supplemental model that is swept: every request walks the
 /// tree of its file, and the few larger models are generated repetitions
 const SUPPLEMENTAL_BYTES: u64 = 20_000;
 
 /// Every `.fpp` file of the supplemental tests, each alone
 #[test]
-#[ignore = "takes minutes in a debug build: the Developer tools workflow runs it"]
+#[ignore = "takes half an hour in a release build: run by hand, no workflow runs it"]
 fn the_supplemental_models() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/supplemental");
     let mut models = vec![];
@@ -1165,7 +1463,7 @@ fn reviewed(place: Place) -> (usize, usize) {
 /// instance and not the port type that it implies (`docs/lsp-navigation.md`)
 #[test]
 fn the_shapes_of_the_tenth_review() {
-    let directory = scratch("reviewed");
+    let directory = scratch("tenth-review");
     std::fs::write(directory.join("m.fpp"), REVIEWED).unwrap();
     let state = workspace(&directory);
     let uri = Uri::from_str(&crate::uri::from_file_path(directory.join("m.fpp")).unwrap()).unwrap();
@@ -1214,10 +1512,11 @@ fn the_shapes_of_the_tenth_review() {
             Some(&[(23, "B"), (28, "B")]),
         ),
         (&[(28, "J"), (26, "J")], (28, "J"), Some(&[(26, "J")])),
-        // The names of port instances: the instance, which has no uses in
-        // the maps of the analysis
-        (&[(10, "p")], (10, "p"), None),
-        (&[(13, "Log")], (13, "Log"), None),
+        // The names of port instances: the instance. Its uses are the
+        // ports of connections, topology ports and matches, and this model
+        // has none
+        (&[(10, "p")], (10, "p"), Some(&[])),
+        (&[(13, "Log")], (13, "Log"), Some(&[])),
         (&[(31, "Log")], (31, "Log"), Some(&[])),
     ];
     let nothing: &[Place] = &[
@@ -1291,4 +1590,42 @@ fn the_shapes_of_the_tenth_review() {
             }
         }
     });
+}
+
+/// The detail of a candidate shows the value of a constant as the hover
+/// does: not the digits of an integer of 2^17 bits (one of 2^30 bits took
+/// the time limit of the request)
+#[test]
+fn a_candidate_shows_no_huge_value() {
+    let directory = scratch("huge");
+    let mut model = "constant a = 2\nconstant p0 = a * a\n".to_string();
+    for n in 1..=16 {
+        model += &format!("constant p{n} = p{} * p{}\n", n - 1, n - 1);
+    }
+    model += "constant q = p16\n";
+    std::fs::write(directory.join("m.fpp"), &model).unwrap();
+    let state = workspace(&directory);
+    let uri = Uri::from_str(&crate::uri::from_file_path(directory.join("m.fpp")).unwrap()).unwrap();
+    let answer = handle_completion(
+        &state,
+        CompletionParams {
+            text_document_position: TextDocumentPositionParams {
+                text_document: TextDocumentIdentifier { uri },
+                position: Position::new(18, 13),
+            },
+            work_done_progress_params: Default::default(),
+            partial_result_params: Default::default(),
+            context: None,
+        },
+    )
+    .unwrap();
+    let Some(CompletionResponse::Array(items)) = answer else {
+        panic!("{answer:?}")
+    };
+    let detail = |label: &str| {
+        let item = items.iter().find(|item| item.label == label).unwrap();
+        item.label_details.clone().unwrap().detail.unwrap()
+    };
+    assert_eq!(detail("p3"), " = 65536");
+    assert_eq!(detail("p16"), " = (value too large to show)");
 }

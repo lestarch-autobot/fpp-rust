@@ -534,10 +534,9 @@ impl Component {
     }
 
     /// Complete a component definition
-    pub fn complete(mut self) -> SemanticResult<Component> {
+    pub fn complete(&mut self) -> SemanticResult {
         self.port_matching_list = self.construct_port_matching_list()?;
-        self.check_validity()?;
-        Ok(self)
+        self.check_validity()
     }
 
     /// Construct the port matching list
