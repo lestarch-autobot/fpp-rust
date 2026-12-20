@@ -116,6 +116,7 @@ describes the workflows that use them.
 | `measure-reference-depth.py` | the greatest depth of each construct that the reference accepts (native image, jar with `-Xss1g`); needs the reference tools |
 | `depth-time-vs-reference.py` | time of the native image of the reference and of the Rust `fpp-check` at the same depth, per construct; needs the native image |
 | `check-job-timeouts.py` | fails unless every job of every workflow has `timeout-minutes` (CI, with the workflow lint) |
+| `check-doc-links.py` | fails when a relative link of a tracked Markdown file names no file (CI, with the workflow lint); `--self-test` checks it on planted links |
 | `test-each.py` | run every test of the workspace in a process of its own, as the `Test` step of CI does: a line when each starts and ends, its peak memory, and an end to a test that passes its time or memory bound (`--self-test`) |
 | `ci-watchdog.py` | run a command of CI under a watch on memory, processes and time, and end it with a log before the runner is lost (`--self-test`) |
 | `robustness-soak.py`, `robustness_shapes.py` | the language server and the Python bindings on hostile input (the shapes of the reviews, special files, injected faults) under memory and time limits |
