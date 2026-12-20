@@ -44,6 +44,7 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 NAME = "MallocLargeCache"
+BACKTRACE = "RUST_BACKTRACE"
 MACOS = sys.platform == "darwin"
 WAIT = 60
 
@@ -52,14 +53,15 @@ class Failure(Exception):
     pass
 
 
-def environment(pid):
-    """The value of the variable in process `pid`, or None"""
+def environment(pid, name=None):
+    """The value of the variable (or of `name`) in process `pid`, or None"""
+    name = name or NAME
     if MACOS:
         said = subprocess.run(["ps", "-E", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
         words = said.split()
     else:
         words = pathlib.Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace").split("\0")
-    values = [word.split("=", 1)[1] for word in words if word.startswith(NAME + "=")]
+    values = [word.split("=", 1)[1] for word in words if word.startswith(name + "=")]
     return values[-1] if values else None
 
 
@@ -137,6 +139,10 @@ def session(command, expected, cwd=None, env=None, end="shutdown"):
                 seen = environment(worker)
                 if seen != expected:
                     raise Failure(f"the worker has {NAME}={seen}, expected {expected}")
+            # The server runs without the variable of the stack trace
+            for pid in [process.pid, *workers]:
+                if environment(pid, BACKTRACE) is not None:
+                    raise Failure(f"process {pid} of the server has {BACKTRACE}")
             if end == "shutdown":
                 answer(process, {"jsonrpc": "2.0", "id": 3, "method": "shutdown"})
                 process.stdin.write(frame({"jsonrpc": "2.0", "method": "exit"}))
@@ -314,6 +320,15 @@ def main():
     for value in ("0", "1"):
         left = dict(os.environ, **{NAME: value})
         check(f"{NAME}={value} set by the client", lambda value=value, left=left: session([str(server)], value, env=left))
+    # The server also starts itself again without RUST_BACKTRACE (every
+    # system): it is still one process, and says one line at most
+    traced = dict(os.environ, **{BACKTRACE: "1"})
+    traced.pop(NAME, None)
+    check(f"{BACKTRACE}=1", lambda: session([str(server)], applied, env=traced))
+    for value in ("0", "1"):
+        left = dict(traced, **{NAME: value})
+        check(f"{BACKTRACE}=1 and {NAME}={value} set by the client",
+              lambda value=value, left=left: session([str(server)], value, env=left))
 
     if MACOS:
         check("the program is removed before the server looks for it", lambda: unlinked(server))

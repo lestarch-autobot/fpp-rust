@@ -216,7 +216,11 @@ outside, and a failed allocation ends the whole process.
   the server running as it was. A server that runs without the value 0
   says so in one line on standard error (`fpp_lsp_server: running without
   MallocLargeCache=0: ...`): when the client set another value, and when
-  it could not start itself again. The second is checked end to end on
+  it could not start itself again. With `RUST_BACKTRACE` set the server
+  also starts itself again without that variable; it does so first and
+  adds the value 0 to that start, so it starts once and says the line
+  once (`scripts/lsp-restart.py` runs with the variable set, without
+  `MallocLargeCache` and with 0 and 1). The second is checked end to end on
   the macOS runner by `scripts/lsp-restart.py`, which starts the server
   suspended and removes its program before it runs: the server stays the
   process it was, says the line, answers `initialize` (with an error,

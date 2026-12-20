@@ -2998,6 +2998,21 @@ namespace, with the system calls traced. Since then
 - The version string is the reference version (`v4.0.0a3`) unless
   `FPP_VERSION` is set at build time; unit E decides the release value.
 
+## After the macOS run on fd7467b8 (not pushed)
+
+- **The line about `MallocLargeCache` was printed twice** on macOS with
+  `RUST_BACKTRACE=1` and `MallocLargeCache=1`: the server said it, then
+  started itself again without `RUST_BACKTRACE` and said it again. The
+  start without `RUST_BACKTRACE` now comes first and carries the switch.
+  `scripts/lsp-restart.py` has three cases with `RUST_BACKTRACE=1` and
+  checks that no process of the server keeps that variable. They pass on
+  Linux, where the line is never printed; the count of lines is checked
+  on macOS only, and was not run there.
+- **The two unit tests of `fpp_python/src/text.rs` are deleted.** The
+  library has `test = false` because its tests cannot be linked without
+  Python, so they ran nowhere. `test_robustness.py` has the same two
+  checks through the package, to the byte.
+
 ## Cost report asked by the ninth review (nothing started)
 
 Counts on this tree, with the rule used; the reviewer's rule was not found,

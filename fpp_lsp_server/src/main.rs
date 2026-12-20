@@ -89,6 +89,10 @@ struct Args {
 }
 
 fn main() {
+    // First, and with the switch of the allocator: a process that starts
+    // again for both reasons does so once, and what it says about the
+    // switch it says once
+    fpp_core::stack::restart_without_backtrace(memory::with_freed_memory_given_back);
     memory::give_freed_memory_back();
     fpp_core::stack::exit_when_out_of_memory();
     // The server refuses input that recurses deeper than the bound of the

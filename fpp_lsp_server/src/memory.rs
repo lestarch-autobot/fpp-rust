@@ -101,6 +101,21 @@ fn start_again(program: &std::path::Path) -> std::io::Error {
     again.exec()
 }
 
+/// Adds the switch to a `command` that starts this program again for
+/// another reason, unless the client set the variable: [`give_freed_memory_back`]
+/// then finds it and neither starts the program a third time nor says twice
+/// that it runs without the switch
+#[cfg(target_os = "macos")]
+pub(crate) fn with_freed_memory_given_back(command: &mut std::process::Command) {
+    if std::env::var_os(LARGE_CACHE).is_none() {
+        command.env(LARGE_CACHE, "0");
+    }
+}
+
+/// Nothing to add to a `command` that starts this program again
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn with_freed_memory_given_back(_: &mut std::process::Command) {}
+
 /// Makes the system allocator give freed memory back: it does, here
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn give_freed_memory_back() {}

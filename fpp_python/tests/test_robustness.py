@@ -170,6 +170,24 @@ def diamond(levels):
     return "\n".join(lines + [f"struct S{levels} {{ x: U32 }}", ""])
 
 
+def test_a_short_text_is_whole_and_a_long_one_is_cut_at_the_bound():
+    """The bound of `text.rs`, to the byte: the unit tests of the crate cannot
+    be linked without Python (its library has `test = false`)"""
+    short = fpp.analyze(source='constant s = { x = "é" }\n')
+    assert [str(value) for value in short.analysis.value_map.values() if "x" in str(value)] == ['{ x = "é" }'] * 2
+    for first in ("", "a"):
+        # 40 members of 200 bytes: far fewer values than are written out,
+        # and twice the bytes; `é` is two bytes, so a cut may fall inside it
+        members = ", ".join(f'm{i} = "{first}{"é" * 100}"' for i in range(40))
+        model = fpp.analyze(source=f"constant s = {{ {members} }}\n")
+        assert model.diagnostics == []
+        cut = [str(value) for value in model.analysis.value_map.values() if len(str(value)) > 300]
+        assert cut
+        for text in cut:
+            assert text.endswith("é...") or text.endswith('"...') or text.endswith(" ..."), text[-8:]
+            assert 4096 - 1 <= len(text.encode()) - 3 <= 4096, len(text.encode())
+
+
 def test_repr_and_str_of_a_shared_value_are_bounded():
     model = fpp.analyze(source=diamond(30))
     assert model.diagnostics == []
