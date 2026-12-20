@@ -60,9 +60,19 @@ function M.setup(opts)
   -- re-run discovery on demand.
   vim.api.nvim_create_user_command("FppReloadWorkspace", function()
     local client = vim.lsp.get_clients({ name = "fpp", bufnr = 0 })[1]
-    if client then
-      client:request("fpp/reloadWorkspace", nil)
+    if not client then
+      vim.notify("FPP: no language server is attached to this buffer", vim.log.levels.WARN)
+      return
     end
+    -- `client:request` requires a handler when none is registered for the
+    -- method: without one it raises on every use
+    client:request("fpp/reloadWorkspace", nil, function(err)
+      if err then
+        vim.notify("FPP: reload failed: " .. tostring(err.message), vim.log.levels.ERROR)
+      else
+        vim.notify("FPP: project configuration reloaded", vim.log.levels.INFO)
+      end
+    end)
   end, { desc = "FPP: re-run project discovery (.fpp-lsp)" })
 end
 

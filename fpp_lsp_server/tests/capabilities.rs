@@ -13,7 +13,7 @@ use support::{Client, Workspace};
 const MODEL: &str = "module M {\n  constant a = 1\n}\n";
 
 /// Request and the capability that announces it
-const SUPPORTED: [(&str, &str); 12] = [
+const SUPPORTED: [(&str, &str); 11] = [
     ("textDocument/hover", "hoverProvider"),
     ("textDocument/definition", "definitionProvider"),
     ("textDocument/references", "referencesProvider"),
@@ -31,14 +31,14 @@ const SUPPORTED: [(&str, &str); 12] = [
         "textDocument/semanticTokens/range",
         "semanticTokensProvider",
     ),
-    // Answered for a client that pulls, but not advertised: the server
-    // pushes diagnostics (fpp_lsp_server/src/lsp/capabilities.rs)
-    ("textDocument/diagnostic", ""),
 ];
 
 /// Request that the server does not support and the capability that would
 /// announce it
-const UNSUPPORTED: [(&str, &str); 31] = [
+const UNSUPPORTED: [(&str, &str); 32] = [
+    // Twelfth review, U4: the server pushes diagnostics and advertises no
+    // pull, so a pull is refused like every other request it does not offer
+    ("textDocument/diagnostic", "diagnosticProvider"),
     // Eleventh review, finding 9: the formatter lays out a whole document
     (
         "textDocument/rangeFormatting",

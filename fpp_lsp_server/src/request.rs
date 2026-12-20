@@ -31,7 +31,6 @@ impl GlobalState {
             .on_mut::<lsp_request::SemanticTokensFullRequest>(handlers::handle_semantic_tokens_full)
             .on_mut::<lsp_request::SemanticTokensFullDeltaRequest>(handlers::handle_semantic_tokens_full_delta)
             .on::<lsp_request::SemanticTokensRangeRequest>(handlers::handle_semantic_tokens_range)
-            .on_mut::<lsp_request::DocumentDiagnosticRequest>(handlers::handle_document_diagnostics)
             .on::<lsp_request::DocumentLinkRequest>(handlers::handle_document_link_request)
             .on::<lsp_request::DocumentLinkResolve>(handlers::handle_document_link_resolve)
             .on::<lsp_request::GotoDefinition>(handlers::handle_goto_definition)

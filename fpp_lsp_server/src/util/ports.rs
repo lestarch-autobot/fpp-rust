@@ -79,24 +79,57 @@ pub(super) fn template_param_port_interface<'a>(
     interface_declared_by_param(state, param)
 }
 
-/// The port instance that the port name of `instance.port` names.
-///
-/// Port names in connections resolve to a `PortInstance`, not a `Symbol`, so
-/// they are absent from `use_def_map`. This is the resolution of
-/// [`fpp_analysis::semantics::PortInstanceIdentifier::from_node`]: the
-/// instance qualifier is in `use_def_map`, so it is resolved with
-/// [`Analysis::get_interface_instance`] and the port is looked up by name.
-/// The request runs under `fpp_core::run_ref`, which these helpers need.
+/// The names that a place of the text looks up, each with what it names.
+/// Go to definition, hover and find references take the entry of the name
+/// written at the place (`named_by` in `target.rs`); completion offers the
+/// keys. So a name is offered exactly where it resolves.
+pub(super) type Names<'a, T> = &'a indexmap::IndexMap<String, T, rustc_hash::FxBuildHasher>;
+
+/// The ports after `instance.` in a connection or a topology port, for the
+/// symbol that `instance` names: those of its port interface
+pub(super) fn ports_of_instance<'a>(
+    state: &'a GlobalState,
+    instance: &Symbol,
+) -> Option<Names<'a, PortInstance>> {
+    port_interface_for_instance_symbol(state, instance).map(|interface| &interface.port_map)
+}
+
+/// The ports of `match a with b`: those of the component around it
+pub(super) fn ports_of_match<'a>(
+    state: &'a GlobalState,
+    around: &[Node<'_>],
+) -> Option<Names<'a, PortInstance>> {
+    enclosing_component(state, around).map(Component::port_map)
+}
+
+/// The channels after `instance.` in a telemetry packet, for the symbol that
+/// `instance` names: those of the component of the instance
+pub(super) fn channels_of_instance<'a>(
+    state: &'a GlobalState,
+    instance: &Symbol,
+) -> Option<Names<'a, fpp_analysis::semantics::TlmChannel>> {
+    let analysis = &state.analysis;
+    let component = &analysis
+        .component_instance_map
+        .get(instance)?
+        .component_symbol;
+    Some(&analysis.component_map.get(component)?.tlm_channel_name_map)
+}
+
+/// The port instance that the port name of `instance.port` names: the
+/// instance is a use of a symbol, the port is looked up in the ports of
+/// what the symbol names ([`ports_of_instance`]).
 pub(super) fn port_of_identifier(
     state: &GlobalState,
     pii: &fpp_ast::PortInstanceIdentifier,
 ) -> Option<PortInstance> {
-    state
-        .analysis
-        .get_interface_instance(pii.interface_instance.id())
-        .ok()??
-        .lookup_port_instance(&state.analysis, &pii.port_name)
-        .ok()
+    let analysis = &state.analysis;
+    let instance = analysis
+        .get_interface_instance_symbol(pii.interface_instance.id())
+        .ok()??;
+    ports_of_instance(state, &instance)?
+        .get(&pii.port_name.data)
+        .cloned()
 }
 
 /// The resolved component enclosing the cursor, if any, given the AST nodes
@@ -110,62 +143,44 @@ pub(super) fn enclosing_component<'a>(
         _ => None,
     })?;
     let symbol = state.analysis.symbol_map.get(&component_node.node_id)?;
-    state.analysis.component_map.get(symbol)
+    let analysis = &state.analysis;
+    // A component that the analysis refused as a whole still has the ports
+    // it was built with: a `match` that is wrong does not unname them
+    (analysis.component_map.get(symbol)).or_else(|| analysis.refused_component_map.get(symbol))
 }
 
-/// Completion items for a port name in a port-match specifier (`match a with b`).
-///
-/// Both names refer to general port instances of the enclosing component. Per
-/// the matched-numbering convention the first name is an output port and the
-/// second an input port, so we filter by `direction`. The enclosing component
-/// is resolved through the semantic AST (via [`enclosing_component`]), which is
-/// robust to the specifier being incomplete in the lossless parse.
+/// Completion items for a port name of `match a with b`: the names of
+/// [`ports_of_match`], every one of them. The language has no rule about
+/// which of the two is the output port, and a name that the rules of the
+/// language refuse there (a special port, the port it is matched with, a
+/// port of another size) is still one that go to definition resolves.
 pub(crate) fn completion_items_for_port_match(
     state: &GlobalState,
     document: &Uri,
     position: BytePos,
-    direction: Direction,
 ) -> Option<Vec<CompletionItem>> {
     let nodes = nodes_at_offset(state, document, position)?;
-    let component = enclosing_component(state, &nodes)?;
     Some(completion_items_for_ports(
         state,
-        &component.port_interface,
-        Some(direction),
-        true,
+        ports_of_match(state, &nodes)?,
     ))
 }
 
-/// Build completion items for the ports of a port interface.
-///
-/// The `port_map` holds every port instance (general, special, and internal),
-/// which is the set of names valid after `instance.` in a connection endpoint
-/// or topology port alias.
+/// Completion items for the ports that a place looks up ([`ports_of_instance`],
+/// [`ports_of_match`]): every one (general, special and internal). No port is
+/// left out for its direction: a name that go to definition resolves is
+/// offered, and the detail of each item says the direction.
 ///
 /// Each item is formatted like a function-call lookup: the label detail carries
 /// the port's `(params): ReturnType` signature (from the underlying port
 /// definition) alongside its direction and port type, and the port instance's
 /// annotation is shown as documentation.
-///
-/// `direction_filter` restricts the results to ports of a given direction: the
-/// `from` side of a connection accepts only outputs and the `to` side only
-/// inputs. `None` keeps every port (used for topology port aliases, which may
-/// alias either direction). Internal ports have no direction, so any directional
-/// filter also (correctly) excludes them — they cannot be connected.
 pub(super) fn completion_items_for_ports(
     state: &GlobalState,
-    port_interface: &PortInterface,
-    direction_filter: Option<Direction>,
-    general_only: bool,
+    ports: Names<'_, PortInstance>,
 ) -> Vec<CompletionItem> {
-    let mut items: Vec<CompletionItem> = port_interface
-        .port_map
+    let mut items: Vec<CompletionItem> = ports
         .values()
-        .filter(|pi| !general_only || matches!(pi, PortInstance::General(_)))
-        .filter(|pi| match direction_filter {
-            Some(want) => pi.get_direction() == Some(want),
-            None => true,
-        })
         .map(|pi| {
             let direction = Direction::show(&pi.get_direction());
             let port_ty = PortInstanceType::show(&state.analysis, &pi.get_type());
@@ -214,14 +229,11 @@ pub(super) fn completion_items_for_ports(
 /// `receiver_tokens` are the `IDENT` tokens of the qualifier before the final
 /// dot. `after_dot` indicates whether the cursor follows a `.` (so we complete
 /// port names / nested instances) versus sitting on the first bare segment (so
-/// we complete interface-instance names). `direction_filter` restricts port
-/// results by direction: outputs on the `from` side of `->`, inputs on the `to`
-/// side, and `None` (unfiltered) for topology port aliases.
+/// we complete interface-instance names).
 pub fn completion_items_for_port_instance(
     state: &GlobalState,
     receiver_tokens: &[SyntaxToken],
     after_dot: bool,
-    direction_filter: Option<Direction>,
     cursor_pos: TextSize,
     uri: &Uri,
 ) -> Option<Vec<CompletionItem>> {
@@ -241,10 +253,7 @@ pub fn completion_items_for_port_instance(
     // After a dot: resolve the receiver through the scope chain. We cannot use
     // `use_def_map` here because an incomplete `instance.` endpoint fails to
     // parse in the semantic parser, so the receiver has no use-def entry.
-    let segments: Vec<String> = receiver_tokens
-        .iter()
-        .map(|t| t.text().to_string())
-        .collect();
+    let segments: Vec<String> = receiver_tokens.iter().map(plain_name).collect();
 
     if segments.is_empty() {
         return Some(global_instances(state));
@@ -254,33 +263,25 @@ pub fn completion_items_for_port_instance(
     // template whose body encloses the cursor. Such a parameter is not in any of
     // the scopes the chain walks, so resolve it from its declaration first.
     if let [name] = segments.as_slice()
+        && !is_absolute(receiver_tokens)
         && let Some(port_interface) =
             template_param_port_interface(state, uri, cursor_pos.into(), name)
     {
-        return Some(completion_items_for_ports(
-            state,
-            port_interface,
-            direction_filter,
-            false,
-        ));
+        return Some(completion_items_for_ports(state, &port_interface.port_map));
     }
 
     let symbol = resolve_symbol_in_scope_chain(
         state,
         &segments,
+        is_absolute(receiver_tokens),
         NameGroup::PortInterfaceInstance,
         cursor_pos,
         uri,
     )?;
 
     // If the receiver is an interface instance, complete its ports.
-    if let Some(port_interface) = port_interface_for_instance_symbol(state, &symbol) {
-        return Some(completion_items_for_ports(
-            state,
-            port_interface,
-            direction_filter,
-            false,
-        ));
+    if let Some(ports) = ports_of_instance(state, &symbol) {
+        return Some(completion_items_for_ports(state, ports));
     }
 
     // Otherwise the receiver is a qualifier still being typed (e.g. a
@@ -310,18 +311,21 @@ pub fn completion_items_for_tlm_channel(
     if !after_dot {
         return completion_items_in_name_group(state, cursor_pos, group, uri, false);
     }
-    let segments: Vec<String> = (receiver_tokens.iter())
-        .map(|t| t.text().to_string())
-        .collect();
+    let segments: Vec<String> = receiver_tokens.iter().map(plain_name).collect();
     if segments.is_empty() {
         return Some(global_instances(state));
     }
-    let symbol = resolve_symbol_in_scope_chain(state, &segments, group, cursor_pos, uri)?;
-    let analysis = &state.analysis;
-    if let Some(instance) = analysis.component_instance_map.get(&symbol) {
-        let component = analysis.component_map.get(&instance.component_symbol)?;
+    let symbol = resolve_symbol_in_scope_chain(
+        state,
+        &segments,
+        is_absolute(receiver_tokens),
+        group,
+        cursor_pos,
+        uri,
+    )?;
+    if let Some(channels) = channels_of_instance(state, &symbol) {
         return Some(
-            (component.tlm_channel_name_map.keys())
+            (channels.keys())
                 .map(|name| CompletionItem {
                     label: name.clone(),
                     kind: Some(CompletionItemKind::FIELD),
@@ -331,6 +335,7 @@ pub fn completion_items_for_tlm_channel(
                 .collect(),
         );
     }
+    let analysis = &state.analysis;
     analysis.symbol_scope_map.get(&symbol).map(|scope| {
         (scope.get_group(group).iter())
             .map(|(_, child)| symbol_to_completion_item(state, child))

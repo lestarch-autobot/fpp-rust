@@ -1080,13 +1080,45 @@ fn none_is_left(workers: &[u32], name: &str, end: End) {
     }
 }
 
+/// A supervisor that ignores the signal it was just sent ends with the
+/// status `code` of that signal where the system keeps an ignored signal
+/// for the thread that waits for it (Linux). Where the system drops it
+/// (macOS), the supervisor goes on, which is said, and is ended by SIGTERM.
+fn ended_though_ignored(session: &mut Session, code: i32, what: &str, end: End) {
+    let since = Instant::now();
+    let status = loop {
+        if let Some(status) = session.child.try_wait().unwrap() {
+            break Some(status);
+        }
+        if since.elapsed() > Duration::from_secs(3) {
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    match status {
+        Some(status) => {
+            assert!(status.code() == Some(code), "{what} {end:?}: {status}");
+        }
+        None => {
+            if cfg!(target_os = "linux") {
+                panic!("{what} {end:?}: the supervisor goes on");
+            }
+            eprintln!("{what} {end:?}: the system dropped the signal");
+            signal(session.child.id(), "-TERM");
+            let status = session.child.wait().unwrap();
+            assert!(status.code().is_none(), "-TERM {end:?}: {status}");
+        }
+    }
+}
+
 /// No worker outlives a supervisor that is ended from outside, whether the
 /// worker is idle, busy or stopped (sixth review of unit F, finding 3).
 #[test]
 fn no_worker_outlives_the_supervisor() {
     for name in ["-TERM", "-HUP", "-INT", "-KILL"] {
-        // A signal that is ignored ends nothing by itself: the supervisor
-        // ends with the status a shell gives for it
+        // The servers inherit what the tests ignore (`nohup cargo test`),
+        // and a test cannot undo that without `unsafe`: such a signal is
+        // then the case of the next test
         let ignored = match name {
             "-HUP" if is_ignored(name) => Some(129),
             "-INT" if is_ignored(name) => Some(130),
@@ -1096,9 +1128,15 @@ fn no_worker_outlives_the_supervisor() {
             let mut session = Session::start(format!("states_signal{name}_{end:?}"));
             let workers = workers_of(&mut session, name, end);
             signal(session.child.id(), name);
-            let status = session.child.wait().unwrap();
-            // Else as the signal ends a process that does not handle it
-            assert!(status.code() == ignored, "{name} {end:?}: {status}");
+            match ignored {
+                // The tests themselves were started to ignore the signal
+                Some(code) => ended_though_ignored(&mut session, code, name, end),
+                None => {
+                    let status = session.child.wait().unwrap();
+                    // As the signal ends a process that does not handle it
+                    assert!(status.code().is_none(), "{name} {end:?}: {status}");
+                }
+            }
             none_is_left(&workers, name, end);
         }
     }
@@ -1119,30 +1157,7 @@ fn no_worker_outlives_a_supervisor_that_ignores_the_signal() {
             let mut session = Session::start_as(name, LIMITS, Some(ignored));
             let workers = workers_of(&mut session, &what, end);
             signal(session.child.id(), &format!("-{ignored}"));
-            let since = Instant::now();
-            let status = loop {
-                if let Some(status) = session.child.try_wait().unwrap() {
-                    break Some(status);
-                }
-                if since.elapsed() > Duration::from_secs(3) {
-                    break None;
-                }
-                std::thread::sleep(Duration::from_millis(20));
-            };
-            match status {
-                Some(status) => {
-                    assert!(status.code() == Some(code), "{what} {end:?}: {status}");
-                }
-                None => {
-                    if cfg!(target_os = "linux") {
-                        panic!("{what} {end:?}: the supervisor goes on");
-                    }
-                    eprintln!("{what} {end:?}: the system dropped the signal");
-                    signal(session.child.id(), "-TERM");
-                    let status = session.child.wait().unwrap();
-                    assert!(status.code().is_none(), "-TERM {end:?}: {status}");
-                }
-            }
+            ended_though_ignored(&mut session, code, &what, end);
             none_is_left(&workers, &what, end);
         }
     }

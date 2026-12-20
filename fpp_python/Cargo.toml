@@ -14,6 +14,7 @@ publish = false
 # Imported from Python as the top-level `fpp` module.
 name = "fpp"
 crate-type = ["cdylib", "rlib"]
+# Its unit tests cannot be linked without Python: the tests are in `tests/`
 test = false
 doctest = false
 

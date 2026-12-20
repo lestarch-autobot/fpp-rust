@@ -44,22 +44,36 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 NAME = "MallocLargeCache"
+BACKTRACE = "RUST_BACKTRACE"
 MACOS = sys.platform == "darwin"
 WAIT = 60
+
+
+# What the servers and tools are started with: not the value of the variable
+# that whoever runs this script may have, which every case sets for itself
+CALLER = {name: value for name, value in os.environ.items() if name != NAME}
+
+
+def default_signals():
+    """In the started process: SIGHUP and SIGINT end it, though this script
+    may be started to ignore them (`nohup`, a job in the background)"""
+    for inherited in (signal.SIGHUP, signal.SIGINT):
+        signal.signal(inherited, signal.SIG_DFL)
 
 
 class Failure(Exception):
     pass
 
 
-def environment(pid):
-    """The value of the variable in process `pid`, or None"""
+def environment(pid, name=None):
+    """The value of the variable (or of `name`) in process `pid`, or None"""
+    name = name or NAME
     if MACOS:
         said = subprocess.run(["ps", "-E", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
         words = said.split()
     else:
         words = pathlib.Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace").split("\0")
-    values = [word.split("=", 1)[1] for word in words if word.startswith(NAME + "=")]
+    values = [word.split("=", 1)[1] for word in words if word.startswith(name + "=")]
     return values[-1] if values else None
 
 
@@ -110,8 +124,8 @@ def session(command, expected, cwd=None, env=None, end="shutdown"):
     value of the variable in the supervisor and in its worker"""
     with tempfile.TemporaryDirectory() as workspace, tempfile.TemporaryFile() as stderr:
         uri = pathlib.Path(workspace).resolve().as_uri()
-        process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=stderr)
+        process = subprocess.Popen(command, cwd=cwd, env=env or CALLER, stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=stderr, preexec_fn=default_signals)
         try:
             response = answer(process, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                         "params": {"processId": os.getpid(), "rootUri": uri, "capabilities": {}}})
@@ -137,6 +151,10 @@ def session(command, expected, cwd=None, env=None, end="shutdown"):
                 seen = environment(worker)
                 if seen != expected:
                     raise Failure(f"the worker has {NAME}={seen}, expected {expected}")
+            # The server runs without the variable of the stack trace
+            for pid in [process.pid, *workers]:
+                if environment(pid, BACKTRACE) is not None:
+                    raise Failure(f"process {pid} of the server has {BACKTRACE}")
             if end == "shutdown":
                 answer(process, {"jsonrpc": "2.0", "id": 3, "method": "shutdown"})
                 process.stdin.write(frame({"jsonrpc": "2.0", "method": "exit"}))
@@ -200,7 +218,7 @@ class Suspended:
         if any(steps):
             raise Failure(f"cannot prepare the suspended start: {steps}")
         arguments = (ctypes.c_char_p * 2)(os.fsencode(program), None)
-        variables = [os.fsencode(f"{name}={value}") for name, value in os.environ.items() if name != NAME]
+        variables = [os.fsencode(f"{name}={value}") for name, value in CALLER.items()]
         environment = (ctypes.c_char_p * (len(variables) + 1))(*variables, None)
         pid = ctypes.c_int()
         status = libc.posix_spawn(ctypes.byref(pid), os.fsencode(program), ctypes.byref(actions),
@@ -303,7 +321,7 @@ def main():
         link = pathlib.Path(links) / "language-server"
         link.symlink_to(server)
         check("symbolic link", lambda: session([str(link)], applied))
-    path = dict(os.environ, PATH=f"{directory}{os.pathsep}{os.environ['PATH']}")
+    path = dict(CALLER, PATH=f"{directory}{os.pathsep}{os.environ['PATH']}")
     check("name in PATH", lambda: session(["fpp_lsp_server"], applied, env=path))
     check("--stdio --fault-injection", lambda: session([str(server), "--stdio", "--fault-injection"], applied))
     check("exit without shutdown", lambda: session([str(server)], applied, end="exit"))
@@ -312,8 +330,16 @@ def main():
     for sent in (signal.SIGTERM, signal.SIGINT, signal.SIGKILL):
         check(f"signal {sent.name}", lambda sent=sent: session([str(server)], applied, end=sent))
     for value in ("0", "1"):
-        left = dict(os.environ, **{NAME: value})
+        left = dict(CALLER, **{NAME: value})
         check(f"{NAME}={value} set by the client", lambda value=value, left=left: session([str(server)], value, env=left))
+    # The server also starts itself again without RUST_BACKTRACE (every
+    # system): it is still one process, and says one line at most
+    traced = dict(CALLER, **{BACKTRACE: "1"})
+    check(f"{BACKTRACE}=1", lambda: session([str(server)], applied, env=traced))
+    for value in ("0", "1"):
+        left = dict(traced, **{NAME: value})
+        check(f"{BACKTRACE}=1 and {NAME}={value} set by the client",
+              lambda value=value, left=left: session([str(server)], value, env=left))
 
     if MACOS:
         check("the program is removed before the server looks for it", lambda: unlinked(server))
@@ -327,7 +353,7 @@ def main():
         def by_node():
             with tempfile.TemporaryDirectory() as workspace:
                 uri = pathlib.Path(workspace).resolve().as_uri()
-                process = subprocess.Popen([node, "-e", NODE, str(server)], stdin=subprocess.PIPE,
+                process = subprocess.Popen([node, "-e", NODE, str(server)], env=CALLER, stdin=subprocess.PIPE,
                                            stdout=subprocess.PIPE)
                 try:
                     response = answer(process, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -351,10 +377,12 @@ def main():
         print("  started by Node: skipped, there is no node", flush=True)
 
     def arguments():
-        said = subprocess.run([str(server), "--version"], capture_output=True, text=True, timeout=WAIT)
+        said = subprocess.run([str(server), "--version"], capture_output=True, text=True, timeout=WAIT,
+                              env=CALLER)
         if said.returncode != 0 or "(fpp-rust)" not in said.stdout or said.stderr:
             raise Failure(f"--version: status {said.returncode}, {said.stdout!r}, {said.stderr!r}")
-        said = subprocess.run([str(server), "--no-such-option"], capture_output=True, text=True, timeout=WAIT)
+        said = subprocess.run([str(server), "--no-such-option"], capture_output=True, text=True, timeout=WAIT,
+                              env=CALLER)
         if said.returncode != 2 or said.stdout or "--no-such-option" not in said.stderr:
             raise Failure(f"an unknown option: status {said.returncode}, {said.stdout!r}, {said.stderr!r}")
     check("--version and an unknown option", arguments)
@@ -369,7 +397,7 @@ def main():
         if named != ["fpp_lsp_server/src/memory.rs"]:
             raise Failure(f"{NAME} is named in {named}")
         # A tool that waits for its input can be looked at
-        tool = subprocess.Popen([str(directory / "fpp-check")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        tool = subprocess.Popen([str(directory / "fpp-check")], env=CALLER, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
         try:
             time.sleep(1.0)

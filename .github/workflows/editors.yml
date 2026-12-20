@@ -6,11 +6,15 @@ on:
     paths:
       - "editors/nvim/**"
       - "editors/emacs/**"
+      - "fpp_lsp_server/**"
+      - "Cargo.lock"
       - ".github/workflows/editors.yml"
   pull_request:
     paths:
       - "editors/nvim/**"
       - "editors/emacs/**"
+      - "fpp_lsp_server/**"
+      - "Cargo.lock"
       - ".github/workflows/editors.yml"
   release:
     types: [ published ]
@@ -23,7 +27,7 @@ concurrency:
 
 jobs:
   # Lint + behavioral (Tier 1) tests for the Neovim plugin. busted runs under
-  # Neovim (via nlua) so specs can use the `vim` API without spawning the server.
+  # Neovim (via nlua) so specs can use the `vim` API; they start the real server.
   neovim:
     name: Neovim
     runs-on: ubuntu-latest
@@ -54,6 +58,17 @@ jobs:
           sudo luarocks install busted
           sudo luarocks install luacheck
 
+      # The tests run every command of the plugin against the real server
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: editors
+          save-if: false
+          cache-bin: false
+      - name: Build the language server
+        working-directory: .
+        run: cargo build -p fpp_lsp_server
+
       - name: Lint (luacheck)
         run: luacheck lua spec
 
@@ -80,6 +95,17 @@ jobs:
         uses: purcell/setup-emacs@master
         with:
           version: ${{ matrix.emacs_version }}
+
+      # The tests run every command of the plugin against the real server
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: editors
+          save-if: false
+          cache-bin: false
+      - name: Build the language server
+        working-directory: .
+        run: cargo build -p fpp_lsp_server
 
       - name: Byte-compile
         run: emacs --batch -L . -f batch-byte-compile fpp-mode.el

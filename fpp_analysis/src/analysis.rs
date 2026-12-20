@@ -112,6 +112,11 @@ pub struct Analysis {
     pub framework_definitions: FrameworkDefinitions,
     /// The map from component symbols to components
     pub component_map: HashMap<Symbol, Component>,
+    /// The components that were refused when they were complete (a port
+    /// matching or a rule of the whole component), as far as they were
+    /// built. No pass of the compiler reads them: an editor resolves the
+    /// names of their members in them
+    pub refused_component_map: HashMap<Symbol, Component>,
     /// The component under construction
     pub(crate) component: Option<Component>,
     /// The map from component instance symbols to component instances, in
@@ -317,6 +322,7 @@ impl Analysis {
             used_symbol_set: Default::default(),
             framework_definitions: Default::default(),
             component_map: Default::default(),
+            refused_component_map: Default::default(),
             component: None,
             component_instance_map: Default::default(),
             component_instance: None,

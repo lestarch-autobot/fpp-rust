@@ -5,10 +5,7 @@ use crate::global_state::GlobalState;
 use crate::lsp;
 use crate::lsp::utils::semantic_token_delta;
 use anyhow::Result;
-use lsp_types::{
-    DocumentDiagnosticReportResult, SemanticTokensFullDeltaResult, SemanticTokensRangeResult,
-    SemanticTokensResult,
-};
+use lsp_types::{SemanticTokensFullDeltaResult, SemanticTokensRangeResult, SemanticTokensResult};
 
 pub fn handle_semantic_tokens_full(
     state: &mut GlobalState,
@@ -89,19 +86,4 @@ pub fn handle_semantic_tokens_full_delta(
         .insert(request.text_document.uri, semantic_tokens_clone);
 
     Ok(Some(semantic_tokens.into()))
-}
-
-pub fn handle_document_diagnostics(
-    state: &mut GlobalState,
-    request: lsp_types::DocumentDiagnosticParams,
-) -> Result<DocumentDiagnosticReportResult> {
-    Ok(DocumentDiagnosticReportResult::Report(
-        lsp_types::DocumentDiagnosticReport::Full(lsp_types::RelatedFullDocumentDiagnosticReport {
-            full_document_diagnostic_report: lsp_types::FullDocumentDiagnosticReport {
-                items: state.diagnostics.get(request.text_document.uri.as_str()),
-                ..Default::default()
-            },
-            ..Default::default()
-        }),
-    ))
 }

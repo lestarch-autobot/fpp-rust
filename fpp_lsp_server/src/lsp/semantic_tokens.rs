@@ -171,8 +171,13 @@ impl SemanticTokensState {
         let mut last = LineCol { line: 0, col: 0 };
 
         for (range, kind) in self.raw {
+            // The tokens of a range are those that have a character in it:
+            // a token that only ends where the range starts, or starts where
+            // it ends, is not one, and an empty range has no token
             if let Some(filter_range) = filter_range
-                && filter_range.intersect(range).is_none()
+                && filter_range
+                    .intersect(range)
+                    .is_none_or(|common| common.is_empty())
             {
                 continue;
             }
@@ -202,6 +207,16 @@ impl SemanticTokensState {
                         None => start_col,
                     }
                 };
+
+                // Of a token on several lines, the lines in the range
+                if let (Some(filter_range), Some(line_range)) =
+                    (filter_range, self.lines.line(line))
+                    && (range.intersect(line_range))
+                        .and_then(|piece| piece.intersect(filter_range))
+                        .is_none_or(|common| common.is_empty())
+                {
+                    continue;
+                }
 
                 if start_col >= end_col {
                     // Empty segment (e.g. a range that ends exactly at a line

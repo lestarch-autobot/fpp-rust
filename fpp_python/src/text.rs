@@ -328,35 +328,3 @@ fn type_parts_within(ty: &Type, room: &mut usize) -> bool {
         | Type::Enum(_) => true,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{MAX_TEXT_BYTES, bounded};
-    use std::fmt;
-
-    /// Writes itself twice per level: 2^depth leaves
-    struct Doubling(u32);
-
-    impl fmt::Display for Doubling {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            match self.0 {
-                0 => f.write_str("é"),
-                depth => write!(f, "({} {})", Doubling(depth - 1), Doubling(depth - 1)),
-            }
-        }
-    }
-
-    #[test]
-    fn short_text_is_whole() {
-        assert_eq!(bounded(format_args!("<A {}>", Doubling(1))), "<A (é é)>");
-    }
-
-    #[test]
-    fn long_text_is_cut_without_being_made() {
-        // 2^200 leaves: made whole, this would not end
-        let text = bounded(format_args!("<A {}>", Doubling(200)));
-        assert!(text.ends_with("..."), "{text}");
-        assert!(text.len() <= MAX_TEXT_BYTES + 3);
-        assert!(text.len() >= MAX_TEXT_BYTES - 1);
-    }
-}

@@ -252,27 +252,15 @@ fn named_by<'a>(state: &'a GlobalState, path: &[Node<'a>]) -> Option<Named<'a>> 
             Named::Port(port_of_identifier(state, pii)?)
         }
         // A port of `match a with b`
-        (Node::Ident(ident), Some(Node::SpecPortMatching(_))) => Named::Port(
-            enclosing_component(state, around)?
-                .port_map()
-                .get(&ident.data)?
-                .clone(),
-        ),
+        (Node::Ident(ident), Some(Node::SpecPortMatching(_))) => {
+            Named::Port(ports_of_match(state, around)?.get(&ident.data)?.clone())
+        }
         // The channel of `instance.channel` in a telemetry packet
         (Node::Ident(ident), Some(Node::TlmChannelIdentifier(channel)))
             if channel.channel_name.id() == ident.id() =>
         {
-            let analysis = &state.analysis;
-            let instance = analysis.use_def_map.get(&channel.component_instance.id())?;
-            let component = &analysis
-                .component_instance_map
-                .get(instance)?
-                .component_symbol;
-            let channel = analysis
-                .component_map
-                .get(component)?
-                .tlm_channel_name_map
-                .get(&ident.data)?;
+            let instance = (state.analysis.use_def_map).get(&channel.component_instance.id())?;
+            let channel = channels_of_instance(state, instance)?.get(&ident.data)?;
             Named::Definition(&channel.node.name, Node::SpecTlmChannel(&channel.node))
         }
         // A use: the name that ends at this identifier
@@ -394,8 +382,16 @@ impl Target<'_> {
     }
 
     /// The uses of what is named, each as the identifier that names it, in
-    /// the order of the text. `None` for what has no uses in the analysis (a
-    /// port instance, a definition that is no symbol).
+    /// the order of the text. `None` only for a member of a state machine
+    /// that was not analyzed.
+    ///
+    /// A port instance and a telemetry channel are used where [`named_by`]
+    /// resolves a name to them: the port of `instance.port` in a connection
+    /// or a topology port, a port of `match a with b`, the channel of
+    /// `instance.channel` in a packet. Their uses are the identifiers there
+    /// that it resolves to the same definition. No construct of the
+    /// language names another definition that is no symbol (a command, an
+    /// event, a parameter, a record...): it has no uses.
     ///
     /// A definition in the body of a template is one definition in each
     /// expansion: its uses are those of every copy, since all of them are
@@ -408,6 +404,9 @@ impl Target<'_> {
     pub(crate) fn references(&self, state: &GlobalState) -> Option<Vec<Location>> {
         let mut uses: Vec<(&str, fpp_core::Node)> = vec![];
         let mut places: Vec<(Written, &str)> = vec![];
+        // The definitions that are used by a name that is no symbol
+        let mut unsymbolic: Vec<(Written, String)> = vec![];
+        let mut unknown = false;
         for named in self.all() {
             match named {
                 Named::Symbol(symbol) => {
@@ -424,11 +423,35 @@ impl Target<'_> {
                         .filter(|(_, other)| other.node() == member.node())
                         .map(|(node, _)| (member.name().data.as_str(), *node)),
                 ),
-                Named::Port(_) | Named::Definition(..) => (),
+                Named::Port(port) => {
+                    unsymbolic.push((named.place(state), port.get_unqualified_name().to_string()))
+                }
+                // A member of a state machine that was not analyzed: its
+                // uses are not known
+                Named::Definition(_, def) if member_defined(def).is_some() => unknown = true,
+                Named::Definition(name, _) => {
+                    unsymbolic.push((named.place(state), name.data.clone()))
+                }
             }
         }
-        if places.is_empty() && !self.all().any(|named| matches!(named, Named::Member(..))) {
+        if unknown && places.is_empty() && unsymbolic.is_empty() && uses.is_empty() {
             return None;
+        }
+        let mut locations: Vec<Location> = vec![];
+        if !unsymbolic.is_empty() {
+            let visitor = UnsymbolicUses {
+                state,
+                wanted: &unsymbolic,
+            };
+            let mut found = (vec![], vec![]);
+            for cache in state.cache.values() {
+                let _ = visitor.visit_trans_unit(&mut found, &cache.ast);
+            }
+            for expansion in state.analysis.template_expansion_map.values() {
+                let _ =
+                    visitor.super_visit(&mut found, Node::SpecTemplateExpand(&expansion.expansion));
+            }
+            locations.extend(found.1);
         }
         if !places.is_empty() {
             // The place of the name of a symbol, asked once for each symbol
@@ -445,10 +468,10 @@ impl Target<'_> {
                 }
             }
         }
-        let mut locations: Vec<Location> = uses
-            .into_iter()
-            .filter_map(|(name, node)| identifier_location(state, node, name))
-            .collect();
+        locations.extend(
+            uses.into_iter()
+                .filter_map(|(name, node)| identifier_location(state, node, name)),
+        );
         // One use is recorded under several nodes that end at the same
         // identifier (a type name, its qualified identifier, the identifier),
         // and a use in the body of a template once for each expansion
@@ -457,6 +480,57 @@ impl Target<'_> {
         });
         locations.dedup();
         Some(locations)
+    }
+}
+
+/// Finds the names that are no use of a symbol and name one of the
+/// definitions `wanted` (each with its name): ports and channels
+struct UnsymbolicUses<'a> {
+    state: &'a GlobalState,
+    wanted: &'a [(Written, String)],
+}
+
+impl<'ast> Visitor<'ast> for UnsymbolicUses<'ast> {
+    type Break = ();
+    /// The nodes from the translation unit down to the node visited, and
+    /// the uses found
+    type State = (Vec<Node<'ast>>, Vec<Location>);
+
+    fn super_visit(&self, found: &mut Self::State, node: Node<'ast>) -> ControlFlow<()> {
+        let is_use = match (node, found.0.last()) {
+            (Node::Ident(ident), Some(around)) => {
+                matches!(
+                    around,
+                    Node::PortInstanceIdentifier(_)
+                        | Node::SpecPortMatching(_)
+                        | Node::TlmChannelIdentifier(_)
+                ) && self.wanted.iter().any(|(_, name)| *name == ident.data)
+            }
+            _ => false,
+        };
+        found.0.push(node);
+        if is_use {
+            let path: Vec<Node<'ast>> = found.0.iter().rev().copied().collect();
+            let named = named_by(self.state, &path)
+                .filter(|named| !matches!(named, Named::Symbol(_) | Named::Member(..)));
+            if let Some(named) = named
+                && let place = named.place(self.state)
+                && self.wanted.iter().any(|(wanted, _)| *wanted == place)
+                && let Some((file, start, end)) = identifier_token(self.state, node)
+                && let Ok(uri) = std::str::FromStr::from_str(&file.uri)
+            {
+                let range = crate::lsp::utils::range(
+                    &crate::lsp::utils::file_lines(&file),
+                    self.state.capabilities.negotiated_encoding(),
+                    start.into(),
+                    end.into(),
+                );
+                found.1.push(Location { uri, range });
+            }
+        }
+        node.walk(found, self)?;
+        found.0.pop();
+        ControlFlow::Continue(())
     }
 }
 

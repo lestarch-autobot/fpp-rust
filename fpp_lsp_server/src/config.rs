@@ -11,8 +11,9 @@
 //! ```
 //!
 //! Resolution precedence: `locs` -> `<buildCache>/locs.fpp` -> if `scanWorkspace`
-//! is set (or nothing else resolved) scan the entire workspace. Relative paths are
+//! is set scan the entire workspace -> no project. Relative paths are
 //! resolved against the directory containing the `.fpp-lsp` file.
+//! `docs/fpp-lsp-config.md` is the user's description.
 
 use crate::global_state::Workspace;
 use lsp_types::{Uri, WorkspaceFolder};
@@ -136,7 +137,7 @@ pub fn read_fprime_project_root(dir: &Path) -> Option<String> {
 pub fn default_config_yaml(build_cache: &str) -> String {
     format!(
         "# FPP language server project configuration.\n\
-         # See https://github.com/fprime-community/fpp-tools for the full schema.\n\
+         # See docs/fpp-lsp-config.md of fpp-rust for the full schema.\n\
          #\n\
          # `buildCache` points at an F´ build cache directory; the server indexes\n\
          # `<buildCache>/{locs}` to resolve references across the project.\n\
@@ -194,21 +195,29 @@ fn locs_uri(base_dir: &Path, relative: impl AsRef<Path>) -> Option<Uri> {
 /// Search the given workspace folders for a `.fpp-lsp` file and resolve it into a
 /// [`Workspace`]. Returns the first configuration found (folders are searched in
 /// order). Returns `Workspace::None` when no config is present.
-pub fn discover(workspace_folders: Option<&[WorkspaceFolder]>) -> Workspace {
+///
+/// The server analyzes one project. With several workspace folders the
+/// configuration of the first folder that has one is the project; the
+/// second value is the configuration files of the other folders, which are
+/// not used (the server says so to the user, `Task::ReloadWorkspace`).
+pub fn discover(workspace_folders: Option<&[WorkspaceFolder]>) -> (Workspace, Vec<PathBuf>) {
     let Some(folders) = workspace_folders else {
-        return Workspace::None;
+        return (Workspace::None, vec![]);
     };
 
+    let mut used = None;
+    let mut unused = vec![];
     for folder in folders {
         let Some(root) = folder_path(folder) else {
             continue;
         };
         let config_path = root.join(CONFIG_FILE_NAME);
         match crate::vfs::read_text(&config_path) {
+            Ok(_) if used.is_some() => unused.push(config_path),
             Ok(contents) => {
                 if let Some(cfg) = FppLspConfig::parse(&contents) {
                     tracing::info!(path = %config_path.display(), config = ?cfg, "discovered .fpp-lsp");
-                    return cfg.resolve(&root);
+                    used = Some(cfg.resolve(&root));
                 }
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
@@ -218,7 +227,7 @@ pub fn discover(workspace_folders: Option<&[WorkspaceFolder]>) -> Workspace {
         }
     }
 
-    Workspace::None
+    (used.unwrap_or(Workspace::None), unused)
 }
 
 /// Convert a workspace folder `Uri` into a filesystem path.

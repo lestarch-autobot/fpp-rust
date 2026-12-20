@@ -72,12 +72,15 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs<'ast> {
         let saved = a.component.take();
         a.component = Some(Component::new(symbol.clone(), Arc::new(node.clone())));
         node.walk(a, self)?;
-        if let Some(component) = a.component.take() {
+        if let Some(mut component) = a.component.take() {
             match component.complete() {
-                Ok(c) => {
-                    a.component_map.insert(symbol, c);
+                Ok(()) => {
+                    a.component_map.insert(symbol, component);
                 }
-                Err(err) => err.emit(),
+                Err(err) => {
+                    err.emit();
+                    a.refused_component_map.insert(symbol, component);
+                }
             }
         }
         a.component = saved;

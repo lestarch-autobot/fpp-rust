@@ -2998,6 +2998,79 @@ namespace, with the system calls traced. Since then
 - The version string is the reference version (`v4.0.0a3`) unless
   `FPP_VERSION` is set at build time; unit E decides the release value.
 
+## After the macOS run on fd7467b8 (not pushed)
+
+- **The line about `MallocLargeCache` was printed twice** on macOS with
+  `RUST_BACKTRACE=1` and `MallocLargeCache=1`: the server said it, then
+  started itself again without `RUST_BACKTRACE` and said it again. The
+  start without `RUST_BACKTRACE` now comes first and carries the switch.
+  `scripts/lsp-restart.py` has three cases with `RUST_BACKTRACE=1` and
+  checks that no process of the server keeps that variable. They pass on
+  Linux, where the line is never printed; the count of lines is checked
+  on macOS only, and was not run there.
+- **The two unit tests of `fpp_python/src/text.rs` are deleted.** The
+  library has `test = false` because its tests cannot be linked without
+  Python, so they ran nowhere. `test_robustness.py` has the same two
+  checks through the package, to the byte.
+
+### Two additions after the macOS run on 5ad20ae1 (not pushed)
+
+- `scripts/lsp-restart.py` no longer depends on a `MallocLargeCache` that
+  its caller exports: every process it starts gets the caller's environment
+  without the variable, and each case sets its own value. With the variable
+  exported as 1 the script failed 12 cases before; it passes with 0 and 1.
+- An inherited ignored SIGHUP is a matter of the test, not of the product.
+  The documented contract is that a server started to ignore a signal ends
+  on Linux and goes on with its worker on macOS, as `nohup` asks; ending
+  there would need a second mechanism against the caller's wish.
+  `no_worker_outlives_the_supervisor` waited without a bound when the tests
+  themselves ignored the signal; it now holds such a server to the rule of
+  `no_worker_outlives_a_supervisor_that_ignores_the_signal` (3 s, then
+  SIGTERM on macOS). A Rust test cannot reset the disposition without
+  `unsafe`; the two scripts do, before the server starts.
+
+## Twelfth external review of the editor unit (c743564f; not pushed)
+
+Five findings, all in `fpp_lsp_server` and the editor plugins. Docs:
+`docs/lsp-navigation.md`, `docs/lsp-oracles.md`.
+
+- **Completion of a `match` operand** offered ports by a direction that the
+  language does not ask for. The candidates are now the ports of the
+  component that definition resolves the operand in (`util/ports.rs`).
+- **Completion after an escaped name** (`$health.`) was empty: the receiver
+  was looked up with its `$`. Names are compared without it everywhere
+  (`plain_name`); a candidate that is a keyword is inserted with it.
+- **Completion in a file included in a template body** had no template
+  parameters: the scopes are now those of the expansion copy, also for a
+  `match` in a template body and for the members written in `expand T(...) { }`.
+- **Neovim `:FppReloadWorkspace`** raised (no handler). It passes one; the
+  spec runs the command against the real server and without a server.
+- **Oracle of `textDocument/semanticTokens/range`** asked the whole file.
+  It asks each line, sub-ranges, empty ranges and seeded random spans, with
+  the exact set expected. A token counts when a character of it is in the
+  range; one that only touches the edge does not.
+
+Also:
+
+- Completion is asked at every identifier for which definition answers, at
+  its start and after every prefix: the identifier must be offered, no
+  candidate twice, and sampled candidates must resolve when inserted
+  (`navigation_sweep_tests.rs`, `scripts/lsp-requests-vs-scala.py`).
+- References of port instances, commands, events, channels and parameters
+  come from the lookup of definition (connections, `match`, topology ports,
+  packets), checked both ways over the corpus.
+- A component that the analysis refuses is kept
+  (`Analysis::refused_component_map`, also in the Python package) so that
+  its ports resolve in an invalid model. No tool output changes.
+- The detail of a candidate shows a constant's value within the bound of
+  hover, else `(value too large to show)`.
+- Hover answers on a struct member definition; a shadowed name is offered
+  once; `textDocument/diagnostic` answers -32601; dead relative links fail
+  CI (`scripts/check-doc-links.py`); workspaces of several folders are
+  documented (`docs/fpp-lsp-config.md`).
+- Every command of the four plugins is listed and run against the real
+  server in that plugin's tests (IntelliJ: `FppServerCommandsTest`).
+
 ## Cost report asked by the ninth review (nothing started)
 
 Counts on this tree, with the rule used; the reviewer's rule was not found,

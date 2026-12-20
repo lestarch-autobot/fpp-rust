@@ -6,11 +6,15 @@ on:
     paths:
       - "editors/intellij/**"
       - "editors/code/syntax/**"
+      - "fpp_lsp_server/**"
+      - "Cargo.lock"
       - ".github/workflows/intellij.yml"
   pull_request:
     paths:
       - "editors/intellij/**"
       - "editors/code/syntax/**"
+      - "fpp_lsp_server/**"
+      - "Cargo.lock"
       - ".github/workflows/intellij.yml"
   release:
     types: [ published ]
@@ -80,6 +84,17 @@ jobs:
 
       - name: Build plugin
         run: ./gradlew buildPlugin
+
+      # The tests of the actions start the real server (FppServerCommandsTest)
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: intellij
+          save-if: false
+          cache-bin: false
+      - name: Build the language server
+        working-directory: .
+        run: cargo build -p fpp_lsp_server
 
       - name: Run tests
         run: ./gradlew check

@@ -93,6 +93,9 @@ pub struct GlobalState {
 
     /// True once the client was told that the workspace has no `.fpp-lsp`.
     pub(crate) no_project_notice_sent: bool,
+    /// The `.fpp-lsp` files of other workspace folders that the client was
+    /// last told are not used.
+    pub(crate) unused_configurations_noticed: Vec<std::path::PathBuf>,
 
     pub(crate) capabilities: Arc<lsp::capabilities::ClientCapabilities>,
 
@@ -117,6 +120,7 @@ impl GlobalState {
             vfs: vfs::Vfs::new(),
             shutdown_requested: false,
             no_project_notice_sent: false,
+            unused_configurations_noticed: vec![],
             workspace_folders,
             workspace: Workspace::None,
             diagnostics: diagnostics.clone(),
@@ -375,6 +379,11 @@ impl GlobalState {
 }
 #[cfg(test)]
 impl GlobalState {
+    /// Drop every queued task without running it (test harness only)
+    pub(crate) fn discard_pending_tasks(&mut self) {
+        while self.task_rx.try_recv().is_ok() {}
+    }
+
     /// Drain and run every queued task synchronously (test harness only).
     pub(crate) fn run_pending_tasks(&mut self) {
         while let Ok(msg) = self.task_rx.try_recv() {

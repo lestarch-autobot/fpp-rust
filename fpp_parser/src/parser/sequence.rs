@@ -367,10 +367,10 @@ impl<'a> Parser<'a> {
 
     /// Whether the next token ends a sequence of elements without
     /// annotations. Such a sequence may have nothing around it (`implements
-    /// A, B {`): for the lossless syntax tree it ends where the members of
-    /// the definition begin, so that these are nodes of the tree.
+    /// A, B {`): it ends where the members of the definition begin, so that
+    /// these are read.
     fn at_plain_sequence_end(&self) -> bool {
-        self.at_sequence_end() || (self.is_recording_syntax() && self.peek() == LeftCurly)
+        self.at_sequence_end() || self.peek() == LeftCurly
     }
 
     /// When recovering, after an element that nothing separates from what

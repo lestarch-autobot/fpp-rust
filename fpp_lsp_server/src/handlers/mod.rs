@@ -1,7 +1,7 @@
 //! The request and notification handlers of the language server, one module
 //! per family of requests.
 
-mod completion;
+pub(crate) mod completion;
 mod diagrams;
 mod documents;
 mod fault;

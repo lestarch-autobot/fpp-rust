@@ -216,7 +216,11 @@ outside, and a failed allocation ends the whole process.
   the server running as it was. A server that runs without the value 0
   says so in one line on standard error (`fpp_lsp_server: running without
   MallocLargeCache=0: ...`): when the client set another value, and when
-  it could not start itself again. The second is checked end to end on
+  it could not start itself again. With `RUST_BACKTRACE` set the server
+  also starts itself again without that variable; it does so first and
+  adds the value 0 to that start, so it starts once and says the line
+  once (`scripts/lsp-restart.py` runs with the variable set, without
+  `MallocLargeCache` and with 0 and 1). The second is checked end to end on
   the macOS runner by `scripts/lsp-restart.py`, which starts the server
   suspended and removes its program before it runs: the server stays the
   process it was, says the line, answers `initialize` (with an error,
@@ -309,7 +313,7 @@ bindings set neither bound (`docs/MODEL-SIZES.md`).
 | The supervisor ends by | What stops the worker |
 | --- | --- |
 | `exit`, the end of its input | the supervisor stops it before it leaves |
-| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`); if it was started to ignore the signal (`nohup`) it ends all the same on Linux, with the status 128 plus the signal (the kernel keeps the signal for the thread that waits for it); macOS drops an ignored signal, so there the supervisor and its worker go on, as `nohup` asks (both measured in CI: `scripts/lsp-restart.py` prints which). Tested with SIGHUP and with SIGINT ignored (`no_worker_outlives_a_supervisor_that_ignores_the_signal`), and the tests pass under `nohup` and as a background job of a shell without job control (SIGINT ignored) |
+| SIGTERM, SIGHUP, SIGINT | the supervisor catches the signal, kills the worker and ends by the same signal (`parent.rs`); if it was started to ignore the signal (`nohup`) it ends all the same on Linux, with the status 128 plus the signal (the kernel keeps the signal for the thread that waits for it); macOS drops an ignored signal, so there the supervisor and its worker go on, as `nohup` asks (both measured in CI: `scripts/lsp-restart.py` prints which). Tested with SIGHUP and with SIGINT ignored (`no_worker_outlives_a_supervisor_that_ignores_the_signal`), and the tests pass under `nohup` and as a background job of a shell without job control (SIGINT ignored): a server that inherits the ignored signal from the tests is held to the same rule (`no_worker_outlives_the_supervisor`), and the scripts (`lsp-restart.py`, `robustness-soak.py`) start their servers with the default disposition |
 | SIGKILL, a crash | Linux: the kernel sends the worker SIGKILL (`PR_SET_PDEATHSIG`). Every platform: a thread of the worker looks every 200 ms whether its parent is still the supervisor and ends the process if not |
 
 A worker in which the program does not run yet is a case of its own on

@@ -381,6 +381,10 @@ export async function activate(context: vscode.ExtensionContext) {
     );
 
     await extension.initializeClient();
+
+    // For the end-to-end test (test/e2e/suite.js): the client that talks to
+    // the server now, which a restart replaces
+    return { client: () => extension.client };
 }
 
 export function deactivate(): Thenable<void> | undefined {

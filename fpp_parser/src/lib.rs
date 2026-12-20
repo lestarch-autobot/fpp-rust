@@ -14,6 +14,7 @@ pub use parser::Parser;
 #[cfg(feature = "production-coverage")]
 pub use parser::coverage;
 pub use parser::parse;
+pub use parser::{MISSING_NAME, MISSING_NAMES_TRIED, parse_with_missing_name};
 pub use parser::{Syntax, SyntaxEvent, parse_syntax};
 pub use resolve_spec_include::*;
 pub use syntax_kind::SyntaxKind;

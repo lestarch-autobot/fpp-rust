@@ -62,23 +62,31 @@ impl GlobalState {
 
         GarbageCollectionSet::start();
         self.diagnostics.start_garbage_collection();
+        // The syntax error at a name that is missing is reported
+        self.diagnostics.set_missing_names(uri, Vec::new());
 
         // Produce the initial AST
         let file = SourceFile::new(uri, content);
 
         let first = fpp_core::reference_id_count();
         let (mut parsed, mut included) = (first, first);
+        let mut missing = Vec::new();
         let syntax = fpp_core::stack::with_depth_bound(|| {
-            let mut ast = fpp_ast::TransUnit(fpp_parser::parse(
+            // A text that is being written: the definition around a name
+            // that is missing is read (`docs/lsp-navigation.md`)
+            let (members, name) = fpp_parser::parse_with_missing_name(
                 file,
                 |p: &mut fpp_parser::Parser| p.module_members(),
                 None,
-            ));
+            );
+            missing.extend(name);
+            let mut ast = fpp_ast::TransUnit(members);
 
             parsed = fpp_core::reference_id_count();
             let mut include_context_map = Default::default();
-            let _ = ResolveIncludes::new(&self.vfs)
-                .visit_trans_unit(&mut include_context_map, &mut ast);
+            let includes = ResolveIncludes::new(&self.vfs).with_missing_names();
+            let _ = includes.visit_trans_unit(&mut include_context_map, &mut ast);
+            missing.extend(includes.missing_names());
             included = fpp_core::reference_id_count();
 
             // Synthesize the `State` enum for each state machine. This must run once,
@@ -100,6 +108,11 @@ impl GlobalState {
         });
 
         tracing::debug!(file = %file, file_dbg = ?file, "computed translation unit cache");
+        // What the analysis says of a name that is read there is not
+        let missing = (missing.iter())
+            .map(|name| (name.file().uri(), name.start().pos()))
+            .collect();
+        self.diagnostics.set_missing_names(uri, missing);
 
         Ok(TranslationUnitCache {
             file,
@@ -190,11 +203,42 @@ impl GlobalState {
 
                 // Re-read the `.fpp-lsp` project config so external edits to it are
                 // picked up. This is the single source of truth for project setup.
-                self.workspace = crate::config::discover(self.workspace_folders.as_deref());
+                let (workspace, unused) =
+                    crate::config::discover(self.workspace_folders.as_deref());
+                self.workspace = workspace;
+                // One project is analyzed: a folder whose configuration is
+                // not the one in use is told to the user, once per set
+                if !unused.is_empty() && self.unused_configurations_noticed != unused {
+                    let unused_names: Vec<String> =
+                        unused.iter().map(|p| p.display().to_string()).collect();
+                    self.send_notification::<lsp_types::notification::ShowMessage>(
+                        lsp_types::ShowMessageParams {
+                            typ: lsp_types::MessageType::WARNING,
+                            message: format!(
+                                "FPP: the workspace has several folders with a .fpp-lsp project \
+                                 configuration. The server analyzes one project: the first \
+                                 folder's configuration is used; not used: {}",
+                                unused_names.join(", ")
+                            ),
+                        },
+                    );
+                }
+                self.unused_configurations_noticed = unused;
 
                 match self.workspace.clone() {
                     Workspace::None => {
                         tracing::info!("no .fpp-lsp project config found; workspace not indexed");
+                        // The project that was there is gone, and with it what
+                        // was analyzed and reported of it: an editor that keeps
+                        // the errors of a closed project shows a state that no
+                        // longer exists (found by the VS Code command `fpp.close`)
+                        self.diagnostics.clear();
+                        self.cache = Default::default();
+                        self.units = Default::default();
+                        self.files = Default::default();
+                        self.analysis = Arc::new(Analysis::new());
+                        self.analysis_gc = Default::default();
+                        self.publish_diagnostics();
                         // Without a project there is nothing to analyze, and an
                         // editor without diagnostics looks like a clean model.
                         if !mem::replace(&mut self.no_project_notice_sent, true) {
@@ -312,6 +356,17 @@ impl GlobalState {
                     "finished reparsing workspace in {:.1}s",
                     now.elapsed().as_secs_f64()
                 );
+                // A document that is open and that the locations do not
+                // name is analyzed with the project, as when it is opened
+                // (`Task::Update`): a reload must not lose it until its next
+                // edit (found by the VS Code command `fpp.load`)
+                for uri in self.vfs.open_uris() {
+                    if !self.units.contains_key(&uri)
+                        && let Ok(uri) = Uri::from_str(&uri)
+                    {
+                        self.task(Task::Update(uri));
+                    }
+                }
                 self.task(Task::Analysis);
                 progress.finish(None);
             }

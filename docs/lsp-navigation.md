@@ -31,7 +31,9 @@ from the order in which lookups are tried.
 | --- | --- | --- | --- |
 | symbol | the name in its definition | yes | its written uses, from `Analysis.use_def_map` |
 | member of a state machine | the name in its definition | yes | its written uses, from the `use_def_map` of the state machine |
-| port instance, other definition | the name in its definition | yes | none: the analysis records no uses of them |
+| port instance | the name in its definition | yes | its written uses: the port of `instance.port` in a connection and in a topology port, and the operands of `match a with b` in its component |
+| telemetry channel | the name in its definition | yes | its written uses: the channel of `instance.channel` in a telemetry packet and in `omit` |
+| other definition (command, event, parameter, record, container, struct member...) | the name in its definition | yes | an empty list: the language has no place where such a name is written as a use |
 
 - The definition is always the range of a name that is spelled like the
   identifier asked about.
@@ -39,6 +41,20 @@ from the order in which lookups are tried.
   written nowhere; their definition is the name of the state machine.
 - A use that is not written is not a reference: there is no identifier to
   show.
+- The uses of a port instance and of a channel are in no map of the
+  analysis. They are found by asking, at every identifier written in such a
+  place, what it names (the resolution above), and keeping those that name
+  the definition asked about. So an identifier is a reference of exactly
+  the definition that go to definition answers on it, in both directions
+  (`navigation_sweep_tests.rs` and `scripts/lsp-requests-vs-scala.py`
+  check both on every identifier of their corpora).
+
+- A component that the checker refuses as a whole (a `match` of a port
+  with itself, of two ports of different sizes, a missing required port)
+  keeps the ports it was built with (`Analysis.refused_component_map`): the
+  operands of its `match` still name them. So every port that completion
+  offers in a `match` has a definition once written, also when the checker
+  then refuses the matching.
 
 ## The body of a module template
 
@@ -64,9 +80,149 @@ from outside the template through the expansion (`M.Arr` after
 `expand Tmpl(...)` in `M`). Such a use is a reference of the name written
 in the body, and go to definition on it lands on that name.
 
+Completion in the body is answered from the copy of the first expansion:
+the scopes are those of that expansion, and what is looked up around the
+position (the component of a `match`, a state machine) is the copy there,
+which the analysis has, and not the node as written, which it has not. The
+parameters of the template are offered too. In the members that an
+expansion is written with (`expand T(constant 1) { constant d = a }`) the
+candidates are the arguments of the template and what the expansion
+defines; in the name of the template and in its arguments they are not.
+
+The value of a constant in a hover and in the detail of a candidate is
+shown up to 2^16 bits of integers and bytes of strings together, else as
+`(value too large to show)`: the decimal digits of an integer of 2^30 bits
+take longer than the time limit of a request.
+
 A template that is expanded nowhere is not analyzed: the names of its
 definitions and parameters are answered as names (definition and hover),
 and the uses in its body name nothing, like in a model that is wrong.
+
+## Where the candidates of completion come from
+
+`handlers/completion.rs` reads the place of the cursor in the syntax (a name
+is put at the cursor, and the rule of the grammar that reads it says what
+the place is) and takes the candidates from the lookup that go to definition
+uses. The place decides *which* lookup; no case filters or adds a model name
+by a rule of its own.
+
+| Case | Place | Candidates |
+| --- | --- | --- |
+| `TransitionTarget` | a part of `enter A.B` | the state scopes of the state machine's analysis, innermost first; after a dot, the scope of the state before it |
+| `StateMachineMember` | after `do {`, `if`, `on`, `enter` | the action, guard, signal or state group of those scopes |
+| `TypeName` | where a type name starts | the type names of the scopes around the cursor, after the twelve types of the language (below) |
+| `QualifiedName` | a name of a component, port, interface, instance, state machine or template; any part after a dot | the name group of the rule, in the scopes around the cursor or in the scope of the qualifier |
+| `NameInExpression` | a name in an expression | the value names of the scopes around the cursor |
+| `MemberOfExpression` | after the dot of an expression | the value names in the scope of the receiver, or the members of its struct type |
+| `PortInstance` | a connection endpoint, a topology port | the instances in scope; after an instance, the ports that definition looks its port up in |
+| `MatchPort` | an operand of `match` | the ports of the component that definition resolves the operand in |
+| `Channel` | a channel of a packet | the instances in scope; after an instance, the channels that definition looks up |
+| `ExpectedName`, `ExpectedType`, `ExpectedExpression` | a line after the keyword that the name belongs to | as `QualifiedName`, `TypeName`, `NameInExpression`, for what the parser expects |
+| `Keyword` | where the parser expects one keyword | that keyword |
+
+What is not a lookup of the analysis, and why it stays:
+
+- **The types of the language** (`U32`, `string`, `bool`...) are no
+  definitions, so no scope holds them. They are a fixed list.
+- **Keywords** come from the parser.
+- **The parameters of a template** are taken from the template that is
+  written around the cursor, and go before the scopes: a template that is
+  never expanded is not analyzed and has no scope, and go to definition
+  names the parameter by the same declaration.
+- **The name group of a rule** (`name_group_of`) is a table from the rule
+  of the lossless grammar to the name group that the analysis uses for the
+  same construct. The sweep fails on a wrong entry: the name written there
+  would not be offered.
+
+Until the twelfth review six more cases answered places where nothing is
+written yet (after `->`, the start of a connection, an aliased type, an
+optional expression, a topology port, an `implements` clause), each by
+looking at the tokens around. Since a name is put at the cursor, the
+grammar reads those places as one of the cases above, and no position of
+the corpora or of the tests reached them: they are removed, and each place
+has a model in `every_case_of_completion_has_a_model`. The members of a
+state machine were collected from the definitions of the syntax tree; they
+now come from the scopes of its analysis.
+
+## A name that is not written yet
+
+While a text is being written it has a syntax error where the name is
+missing (`constant a = `, `enum E { X, Y } default `, `c.pout -> d.`). The
+compiler tools stop there. The server went on with the elements that parse
+and skipped the one in error, so the definition around the cursor was not
+analyzed: an enumeration lost its constants, a component its members, a
+topology its instances, exactly when completion is asked.
+
+The server now reads such a text with a name at the place
+(`fpp_parser::parse_with_missing_name`):
+
+- The text is parsed as the compiler tools parse it, and its errors are
+  reported as before.
+- At a syntax error, an identifier of no length, named `<missing>` (no
+  identifier is spelled so), is put after the token before the error (at
+  the end of its line), before the token of the error, or after it. The
+  first of these with which that error is gone, with no more errors than
+  before and the next one after the place, is kept. An included file is
+  read the same way.
+- The other errors of the text stay: a lexer error, a keyword in the place
+  of a name, a brace that is not closed. Their elements are skipped as
+  before, and a name is tried at sixteen syntax errors of a text at most
+  (`MISSING_NAMES_TRIED`), each at most five parses. So a text costs at
+  most eighty more parses, and only when it has a syntax error.
+- `<missing>` is never a candidate of completion, and a diagnostic of the
+  analysis at a location that holds the name is left out: the syntax error
+  says what is wrong there. The definitions after the place are analyzed
+  now, so their diagnostics show while the name is missing. Other requests
+  see a definition or a use with that name (a diagram shows it).
+
+`navigation_sweep_tests.rs` requires it at every use of every corpus (not
+before a dot), not at a sample: the use is taken out of the open document,
+the tasks of an edit run, the analysis is made again, and the name must be
+offered at the empty place. Before the change this failed at 975 of the
+33,206 places that were asked then (a sample); by cause:
+
+| Cause | Places | Now |
+| --- | --- | --- |
+| The name is the last of its line (`default`, `=`, `:`, `+`, `[n]` before it): the element was skipped, and with it the definition whose names are asked (909 of them the constants of an enumeration after `default`) | 968 | read |
+| The name is inside a line (`sizeof()`, `c. -> d.i`, `enter else enter S`): the same | 7 | read |
+
+Now, places asked and places where the name is not offered:
+
+| Corpus | Places | Not offered |
+| --- | --- | --- |
+| Reviewer's models | 209 | 0 |
+| Reference tests | 3,262 | 0 |
+| F Prime Ref | 3,183 | 0 |
+| Supplemental | 140,372 | 1 (below) |
+
+Three more causes showed once every place was asked, and are read now:
+a name at the end of the text (`constant a = ` as the last line: the
+error at the end was hidden by the errors of the second reading), a
+text with more than four other syntax errors (keywords as names in 67
+models; sixteen are tried now), and members after `implements` on a line
+of its own.
+
+### What is left
+
+The sweep fails on any place where the name is not offered, but for these
+two causes, which it counts apart (`after_other_errors`,
+`after_a_lexer_error`):
+
+| Cause | Places | Reason |
+| --- | --- | --- |
+| The text has sixteen or more other syntax errors before the place | 0 | a name is tried at sixteen errors only, to bound the parses of a text in error |
+| The line of the place has a lexer error before it (`constant é = "é" + c` in a template with the parameter `c`) | 1 | completion finds its case in the lossless syntax tree, which is made without the name and skips the element in error. Reading that tree with the name is a change of the tree that the formatter and the highlighter read: not done. The place fails the same way with the name written and with the analysis of before, so it is counted three times |
+
+The second cause has a sibling that no corpus holds, since the sweep takes
+out one name: two names missing in one element or in two that follow each
+other without a line between (`constant q =` then `enum E { X } default`
+at the cursor). The first error takes the next element with it in the
+lossless tree.
+
+`a_definition_with_a_missing_name_is_read` has a model of each place, of a
+text with a lexer error and of a text with a second missing name, and
+requires that `<missing>` is not offered and that the diagnostics are the
+syntax errors.
 
 ## The name of a special port instance
 
