@@ -28,6 +28,7 @@
 #![cfg(test)]
 
 use crate::global_state::{GlobalState, Task};
+use crate::handlers::completion::{Arm, completion_at};
 use crate::handlers::{handle_completion, handle_goto_definition, handle_hover, handle_references};
 use crate::lsp::utils::{client_lines, offset, range};
 use fpp_analysis::semantics::SymbolInterface;
@@ -160,6 +161,18 @@ struct Counts {
     /// Completion requests: one at the start of each such use and one after
     /// each of its characters but the last
     completions: usize,
+    /// ... by the case of `handlers/completion.rs` that answered
+    arms: BTreeMap<String, usize>,
+    /// Uses that were taken out of the open document, as when the name is
+    /// not written yet and the analysis is of the text before, and asked
+    /// for completion in the place left empty: by the case that answered
+    erased: BTreeMap<String, usize>,
+    /// A sample of them that were taken out of the file, so that the
+    /// analysis is of the text without the name: by the case that answered
+    reanalyzed: BTreeMap<String, usize>,
+    /// ... those that do not offer the name: the definition around the
+    /// place, or the next, is not read without it
+    reanalyzed_without_the_name: usize,
 }
 
 /// A definition: where its name is written and that name. A definition in
@@ -231,6 +244,10 @@ struct Sweep<'a> {
     /// (file, start, end, candidates) of the uses at which candidates of
     /// completion are to be written and resolved
     to_insert: Vec<(String, usize, usize, Vec<String>)>,
+    /// (file, start, end) of every use at which completion is asked
+    uses_asked: Vec<(String, usize, usize)>,
+    /// Completion requests by the case that answered
+    arms: std::cell::RefCell<BTreeMap<String, usize>>,
     uses: usize,
     counts: Counts,
     failures: Vec<String>,
@@ -281,6 +298,8 @@ impl<'a> Sweep<'a> {
             own: Default::default(),
             asked_back: Default::default(),
             to_insert: vec![],
+            uses_asked: vec![],
+            arms: Default::default(),
             uses: 0,
             counts: Counts::default(),
             failures: vec![],
@@ -547,9 +566,11 @@ impl<'a> Sweep<'a> {
 
     /// The names that completion offers, without the `$` of a keyword
     fn completion(&self, uri: &str, byte: usize) -> Vec<String> {
-        (self.inserted(uri, byte, false).iter())
-            .map(|name| plain(name).to_string())
-            .collect()
+        let (arm, names) = self.answer(uri, byte, false);
+        *(self.arms.borrow_mut())
+            .entry(format!("{arm:?}"))
+            .or_default() += 1;
+        names.iter().map(|name| plain(name).to_string()).collect()
     }
 
     /// What completion would insert, for each candidate
@@ -557,7 +578,12 @@ impl<'a> Sweep<'a> {
     /// qualifier of a name in them and name nothing alone where the
     /// name of something else is written
     fn inserted(&self, uri: &str, byte: usize, only_names: bool) -> Vec<String> {
-        let answer = handle_completion(
+        self.answer(uri, byte, only_names).1
+    }
+
+    /// ... and the case of completion that answered
+    fn answer(&self, uri: &str, byte: usize, only_names: bool) -> (Arm, Vec<String>) {
+        let (arm, answer) = completion_at(
             self.state,
             CompletionParams {
                 text_document_position: self.at(uri, byte),
@@ -567,7 +593,7 @@ impl<'a> Sweep<'a> {
             },
         )
         .unwrap();
-        match answer {
+        let names = match answer {
             None => vec![],
             Some(CompletionResponse::Array(items)) => {
                 // A name is offered once (twelfth review, U2)
@@ -586,7 +612,8 @@ impl<'a> Sweep<'a> {
                     .collect()
             }
             Some(other) => panic!("{other:?}"),
-        }
+        };
+        (arm, names)
     }
 
     /// What the use at a token is a use of, and where it is written: the
@@ -925,6 +952,7 @@ impl<'a> Sweep<'a> {
                     }
                     let boundaries: Vec<usize> =
                         (text.char_indices()).map(|(at, _)| start + at).collect();
+                    self.uses_asked.push((uri.clone(), start, end));
                     // A sample: one use in five, four candidates of it
                     self.uses += 1;
                     if self.uses % 5 == 1 {
@@ -999,7 +1027,7 @@ fn workspace(directory: &Path) -> GlobalState {
 /// Sweeps the `.fpp` files below `directory`; returns the counts and adds
 /// the failures to `failures`
 fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
-    let state = workspace(directory);
+    let mut state = workspace(directory);
     let mut files = vec![];
     fpp_files(directory, &mut files, true);
     files.sort();
@@ -1018,12 +1046,54 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
     let uris: Vec<Uri> = (uris.iter())
         .map(|uri| Uri::from_str(uri).unwrap())
         .collect();
+    let mut uses_asked = vec![];
     let (mut counts, mut to_insert) = fpp_core::run_ref(&state.context, || {
         let mut sweep = Sweep::new(&state, &uris);
         sweep.check();
         failures.append(&mut sweep.failures);
+        sweep.counts.arms = sweep.arms.take();
+        uses_asked = std::mem::take(&mut sweep.uses_asked);
         (sweep.counts, sweep.to_insert)
     });
+    // A name that is not written yet is offered: the use is taken out of
+    // the open document, and the analysis is still that of the text before
+    // (as it is until the next one ends). Not before a dot: what is left
+    // there is a name of the global scope.
+    for (uri, start, end) in uses_asked {
+        let path = crate::uri::disk_path(&Uri::from_str(&uri).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        if text[end..].starts_with('.') {
+            continue;
+        }
+        let document = Uri::from_str(&uri).unwrap();
+        let position = crate::lsp::utils::position(
+            &client_lines(&text),
+            state.capabilities.negotiated_encoding(),
+            (start as u32).into(),
+        );
+        state.vfs.did_open(lsp_types::DidOpenTextDocumentParams {
+            text_document: lsp_types::TextDocumentItem {
+                uri: document.clone(),
+                language_id: "fpp".to_string(),
+                version: 1,
+                text: format!("{}{}", &text[..start], &text[end..]),
+            },
+        });
+        let (arm, offered) =
+            fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
+        state.vfs.did_close(lsp_types::DidCloseTextDocumentParams {
+            text_document: TextDocumentIdentifier { uri: document },
+        });
+        *counts.erased.entry(format!("{arm:?}")).or_default() += 1;
+        if !offered.iter().any(|name| name == plain(&text[start..end])) {
+            failures.push(format!(
+                "{}:{}: `{}` is not offered where it is not written yet ({arm:?})",
+                path.file_name().unwrap().to_string_lossy(),
+                text[..start].matches('\n').count() + 1,
+                &text[start..end]
+            ));
+        }
+    }
     // Every candidate that completion offers names something where it is
     // offered: written in place of the use, it has a definition. In a
     // large workspace a few uses are asked (each is an analysis of all).
@@ -1035,6 +1105,26 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
     for (uri, start, end, candidates) in to_insert {
         let path = crate::uri::disk_path(&Uri::from_str(&uri).unwrap());
         let text = std::fs::read_to_string(&path).unwrap();
+        // The use taken out of the file: what the analysis of the text
+        // without the name offers there. Counted, not required: a
+        // definition that cannot be read without the name is not analyzed.
+        if !text[end..].starts_with('.') {
+            let changed = format!("{}{}", &text[..start], &text[end..]);
+            std::fs::write(&path, &changed).unwrap();
+            let state = workspace(directory);
+            let position = crate::lsp::utils::position(
+                &client_lines(&changed),
+                state.capabilities.negotiated_encoding(),
+                (start as u32).into(),
+            );
+            let document = Uri::from_str(&uri).unwrap();
+            let (arm, offered) =
+                fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
+            *counts.reanalyzed.entry(format!("{arm:?}")).or_default() += 1;
+            if !offered.iter().any(|name| name == plain(&text[start..end])) {
+                counts.reanalyzed_without_the_name += 1;
+            }
+        }
         for candidate in candidates {
             let changed = format!("{}{candidate}{}", &text[..start], &text[end..]);
             std::fs::write(&path, &changed).unwrap();
@@ -1076,6 +1166,31 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         std::fs::write(&path, &text).unwrap();
     }
     counts
+}
+
+/// The case of completion that answers at a position, and the labels of
+/// its candidates
+fn labels_at(state: &GlobalState, uri: &Uri, position: Position) -> (Arm, Vec<String>) {
+    let (arm, answer) = completion_at(
+        state,
+        CompletionParams {
+            text_document_position: TextDocumentPositionParams {
+                text_document: TextDocumentIdentifier { uri: uri.clone() },
+                position,
+            },
+            work_done_progress_params: Default::default(),
+            partial_result_params: Default::default(),
+            context: None,
+        },
+    )
+    .unwrap();
+    let labels = match answer {
+        Some(CompletionResponse::Array(items)) => {
+            items.into_iter().map(|item| item.label).collect()
+        }
+        _ => vec![],
+    };
+    (arm, labels)
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -1125,6 +1240,16 @@ fn add(total: &mut Counts, counts: Counts) {
     total.inserted += counts.inserted;
     total.other_references += counts.other_references;
     total.other_uses += counts.other_uses;
+    for (arm, count) in counts.arms {
+        *total.arms.entry(arm).or_default() += count;
+    }
+    for (arm, count) in counts.erased {
+        *total.erased.entry(arm).or_default() += count;
+    }
+    for (arm, count) in counts.reanalyzed {
+        *total.reanalyzed.entry(arm).or_default() += count;
+    }
+    total.reanalyzed_without_the_name += counts.reanalyzed_without_the_name;
     for (kind, count) in counts.completed {
         *total.completed.entry(kind).or_default() += count;
     }
@@ -1292,6 +1417,25 @@ fn the_reference_models() {
     assert!(total.other_tokens > 25_000, "{total:?}");
     assert!(total.hovers > 15_000, "{total:?}");
     assert!(total.symmetric > 3_000, "{total:?}");
+    // The cases of completion that the written names of this corpus reach
+    // (the others are reached only where no name is written; see
+    // `every_case_of_completion_has_a_model`)
+    for arm in [
+        Arm::TransitionTarget,
+        Arm::TypeName,
+        Arm::QualifiedName,
+        Arm::MemberOfExpression,
+        Arm::Channel,
+        Arm::PortInstance,
+        Arm::MatchPort,
+        Arm::StateMachineMember,
+        Arm::NameInExpression,
+    ] {
+        let reached = total.arms.get(&format!("{arm:?}")).copied().unwrap_or(0);
+        assert!(reached >= 10, "{arm:?}: {total:?}");
+    }
+    let erased: usize = total.erased.values().sum();
+    assert!(erased > 3_000, "{total:?}");
 }
 
 /// The models of the twelfth external review (`tests/models/reviewed`),
@@ -1628,4 +1772,165 @@ fn a_candidate_shows_no_huge_value() {
     };
     assert_eq!(detail("p3"), " = 65536");
     assert_eq!(detail("p16"), " = (value too large to show)");
+}
+
+/// Every case of `handlers/completion.rs` in which candidates are answered
+/// has a model here: the text with `|` where the cursor is, the case that
+/// answers and a name that it must offer. The sweeps count the cases that
+/// the corpora reach (`arms`, `erased`); this holds for all of them
+/// whatever the corpora hold.
+#[test]
+fn every_case_of_completion_has_a_model() {
+    const BASE: &str = "\
+module Fw { port Tlm\n port Time }
+module M {
+  constant k = 1
+  type T
+  struct S { x: U32 }
+  constant s = { x = 1 }
+  port P
+  interface I { sync input port pin: P }
+  passive component C {
+    sync input port pin: P
+    output port pout: P
+    telemetry port tlmOut
+    time get port timeGetOut
+    telemetry chan: U32
+  }
+  instance c: C base id 0x100
+  instance d: C base id 0x200
+  state machine SM {
+    action act
+    guard grd
+    signal sig
+    initial enter ST
+    state ST { state INNER }
+  }
+}
+";
+    // The six after `ExpectedExpression` are places where nothing is
+    // written yet, each of which had a case of its own until the name
+    // that stands for the cursor was read by the grammar
+    let models: [(Arm, &str, &str); 25] = [
+        (
+            Arm::TransitionTarget,
+            "module M { state machine N { state ST2 { initial enter IN2\n state IN2 } \n initial enter ST2.|IN2 } }",
+            "IN2",
+        ),
+        (
+            Arm::TypeName,
+            "module M { constant a = 1\n array A = [3] |T }",
+            "T",
+        ),
+        (Arm::QualifiedName, "array A = [3] M.|T", "T"),
+        (Arm::MemberOfExpression, "constant a = M.s.|", "x"),
+        (
+            Arm::Channel,
+            "module M { topology Top { instance c\n telemetry packets Pk { packet A id 0 group 0 { c.|chan } } } }",
+            "chan",
+        ),
+        (
+            Arm::PortInstance,
+            "module M { topology Top { instance c\n instance d\n connections X { c.|pout -> d.pin } } }",
+            "pout",
+        ),
+        (
+            Arm::PortInstance,
+            "module M { topology Top { instance c\n instance d\n connections X { c.pout -> | } } }",
+            "d",
+        ),
+        (
+            Arm::PortInstance,
+            "module M { topology Top { instance c\n instance d\n connections X { c.pout -> d.pin\n | } } }",
+            "c",
+        ),
+        (
+            Arm::MatchPort,
+            "module M { passive component D { sync input port pin: [2] P\n output port pout: [2] P\n match pout with |pin } }",
+            "pin",
+        ),
+        (
+            Arm::StateMachineMember,
+            "module M { state machine N { action a2\n initial do { | } enter ST2\n state ST2 } }",
+            "a2",
+        ),
+        (
+            Arm::NameInExpression,
+            "module M { constant a = |k + 1 }",
+            "k",
+        ),
+        (Arm::TypeName, "module M { type A = | }", "T"),
+        (
+            Arm::NameInExpression,
+            "module M { array A = [3] U32 default | }",
+            "k",
+        ),
+        (
+            Arm::PortInstance,
+            "module M { topology Top { instance c\n port p = | } }",
+            "c",
+        ),
+        (
+            Arm::QualifiedName,
+            "module M { topology Top implements | { } }",
+            "I",
+        ),
+        (Arm::Keyword, "module M { instance e: C base | }", "id"),
+        (
+            Arm::ExpectedName,
+            "module M { topology Top { instance\n| } }",
+            "c",
+        ),
+        (Arm::ExpectedType, "module M { array A = [3]\n| }", "T"),
+        (
+            Arm::ExpectedExpression,
+            "module M { array A = [3] U32 default\n| }",
+            "k",
+        ),
+        (
+            Arm::QualifiedName,
+            "module M { topology Top { instance | } }",
+            "c",
+        ),
+        (Arm::TypeName, "module M { array A = [3] | }", "T"),
+        (Arm::NameInExpression, "module M { constant a = | }", "k"),
+        (Arm::Keyword, "module M { active | }", "component"),
+        (
+            Arm::StateMachineMember,
+            "module M { state machine N { guard g2\n signal sg\n state ST2\n initial enter ST2\n state ST3 { on sg if | } } }",
+            "g2",
+        ),
+        (
+            Arm::StateMachineMember,
+            "module M { state machine N { signal sg\n state ST2\n initial enter ST2\n state ST3 { on | } } }",
+            "sg",
+        ),
+    ];
+    let mut modeled = BTreeSet::new();
+    let mut failures = vec![];
+    for (n, (arm, model, name)) in models.into_iter().enumerate() {
+        let directory = scratch(&format!("case-{n}"));
+        let cursor = model.find('|').unwrap();
+        let text = format!("{}{}", &model[..cursor], &model[cursor + 1..]);
+        std::fs::write(directory.join("base.fpp"), BASE).unwrap();
+        std::fs::write(directory.join("m.fpp"), &text).unwrap();
+        let state = workspace(&directory);
+        let uri = crate::uri::from_file_path(directory.join("m.fpp")).unwrap();
+        let position = crate::lsp::utils::position(
+            &client_lines(&text),
+            state.capabilities.negotiated_encoding(),
+            (cursor as u32).into(),
+        );
+        let document = Uri::from_str(&uri).unwrap();
+        let (answered, offered) =
+            fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
+        if answered != arm || !offered.iter().any(|label| label == name) {
+            failures.push(format!(
+                "{arm:?}: answered by {answered:?}, `{name}` in {offered:?}"
+            ));
+        }
+        modeled.insert(answered);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(modeled, BTreeSet::from(Arm::ALL));
 }

@@ -98,6 +98,52 @@ A template that is expanded nowhere is not analyzed: the names of its
 definitions and parameters are answered as names (definition and hover),
 and the uses in its body name nothing, like in a model that is wrong.
 
+## Where the candidates of completion come from
+
+`handlers/completion.rs` reads the place of the cursor in the syntax (a name
+is put at the cursor, and the rule of the grammar that reads it says what
+the place is) and takes the candidates from the lookup that go to definition
+uses. The place decides *which* lookup; no case filters or adds a model name
+by a rule of its own.
+
+| Case | Place | Candidates |
+| --- | --- | --- |
+| `TransitionTarget` | a part of `enter A.B` | the state scopes of the state machine's analysis, innermost first; after a dot, the scope of the state before it |
+| `StateMachineMember` | after `do {`, `if`, `on`, `enter` | the action, guard, signal or state group of those scopes |
+| `TypeName` | where a type name starts | the type names of the scopes around the cursor, after the twelve types of the language (below) |
+| `QualifiedName` | a name of a component, port, interface, instance, state machine or template; any part after a dot | the name group of the rule, in the scopes around the cursor or in the scope of the qualifier |
+| `NameInExpression` | a name in an expression | the value names of the scopes around the cursor |
+| `MemberOfExpression` | after the dot of an expression | the value names in the scope of the receiver, or the members of its struct type |
+| `PortInstance` | a connection endpoint, a topology port | the instances in scope; after an instance, the ports that definition looks its port up in |
+| `MatchPort` | an operand of `match` | the ports of the component that definition resolves the operand in |
+| `Channel` | a channel of a packet | the instances in scope; after an instance, the channels that definition looks up |
+| `ExpectedName`, `ExpectedType`, `ExpectedExpression` | a line after the keyword that the name belongs to | as `QualifiedName`, `TypeName`, `NameInExpression`, for what the parser expects |
+| `Keyword` | where the parser expects one keyword | that keyword |
+
+What is not a lookup of the analysis, and why it stays:
+
+- **The types of the language** (`U32`, `string`, `bool`...) are no
+  definitions, so no scope holds them. They are a fixed list.
+- **Keywords** come from the parser.
+- **The parameters of a template** are taken from the template that is
+  written around the cursor, and go before the scopes: a template that is
+  never expanded is not analyzed and has no scope, and go to definition
+  names the parameter by the same declaration.
+- **The name group of a rule** (`name_group_of`) is a table from the rule
+  of the lossless grammar to the name group that the analysis uses for the
+  same construct. The sweep fails on a wrong entry: the name written there
+  would not be offered.
+
+Until the twelfth review six more cases answered places where nothing is
+written yet (after `->`, the start of a connection, an aliased type, an
+optional expression, a topology port, an `implements` clause), each by
+looking at the tokens around. Since a name is put at the cursor, the
+grammar reads those places as one of the cases above, and no position of
+the corpora or of the tests reached them: they are removed, and each place
+has a model in `every_case_of_completion_has_a_model`. The members of a
+state machine were collected from the definitions of the syntax tree; they
+now come from the scopes of its analysis.
+
 ## The name of a special port instance
 
 `event port Log` defines the port instance `Log` of the component and implies

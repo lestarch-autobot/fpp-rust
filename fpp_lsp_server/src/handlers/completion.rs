@@ -99,21 +99,6 @@ fn state_machine_completion_kind(
     None
 }
 
-/// Whether the cursor starts a name of the implements clause of a topology: the
-/// token to its left is the `implements` keyword or a comma between the port
-/// interface names of the clause.
-///
-/// The list of names may be empty, so a missing name there is no syntax error
-/// and the error-driven completion does not reach it.
-fn starts_implements_clause_name(left_token: &SyntaxToken) -> bool {
-    matches!(
-        left_token.kind(),
-        SyntaxKind::IMPLEMENTS_KW | SyntaxKind::COMMA
-    ) && left_token
-        .parent()
-        .is_some_and(|p| p.kind() == SyntaxKind::IMPLEMENTS_CLAUSE)
-}
-
 /// The names of the types of the language, then those of the model, where
 /// a type name starts
 fn type_name_items(
@@ -136,72 +121,6 @@ fn type_name_items(
         completion_items_for_qual_ident(state, element, cursor_pos, NameGroup::Type, uri)
             .unwrap_or_default();
     built_in.chain(of_the_model).collect()
-}
-
-/// Whether a connection of a connection graph starts at the cursor: the
-/// cursor is in the list of connections, and the token before it is the
-/// `{` of the list or the end of the connection before
-fn starts_connection(
-    root: &SyntaxNode,
-    left: &SyntaxToken,
-    cursor_pos: fpp_lsp_parser::TextSize,
-) -> bool {
-    let nearest = |node: Option<SyntaxNode>| {
-        node.into_iter()
-            .flat_map(|node| node.ancestors())
-            .find(|node| {
-                matches!(
-                    node.kind(),
-                    SyntaxKind::CONNECTION | SyntaxKind::CONNECTION_MEMBER_LIST
-                )
-            })
-    };
-    let at = root.covering_element(TextRange::new(cursor_pos, cursor_pos));
-    let at = at.as_node().cloned().or_else(|| at.parent());
-    let in_list = |node: Option<SyntaxNode>| {
-        nearest(node).is_some_and(|node| node.kind() == SyntaxKind::CONNECTION_MEMBER_LIST)
-    };
-    let ends_one = left.kind() == SyntaxKind::LEFT_CURLY && in_list(left.parent())
-        || nearest(left.parent()).is_some_and(|node| {
-            node.kind() == SyntaxKind::CONNECTION
-                && node.text_range().end() == left.text_range().end()
-                && left.kind() != SyntaxKind::RIGHT_ARROW
-        });
-    ends_one && (in_list(at) || left.text_range().end() < cursor_pos)
-}
-
-/// Whether `left` is the `=` of `type A =`
-fn starts_alias_type(left: &SyntaxToken) -> bool {
-    let before = |token: &SyntaxToken| {
-        std::iter::successors(token.prev_token(), SyntaxToken::prev_token).find(|token| {
-            !matches!(
-                token.kind(),
-                SyntaxKind::EOL
-                    | SyntaxKind::COMMENT
-                    | SyntaxKind::WHITESPACE
-                    | SyntaxKind::PRE_ANNOTATION
-                    | SyntaxKind::POST_ANNOTATION
-            )
-        })
-    };
-    left.kind() == SyntaxKind::EQUALS
-        && before(left)
-            .filter(|name| name.kind() == SyntaxKind::IDENT)
-            .and_then(|name| before(&name))
-            .is_some_and(|token| token.kind() == SyntaxKind::TYPE_KW)
-}
-
-/// Whether an expression may start after `left` where the parser asks for
-/// none: after the `[` of an array, of a size or of an index, and after
-/// the `,` of an array
-fn starts_optional_expression(left: &SyntaxToken) -> bool {
-    match left.kind() {
-        SyntaxKind::LEFT_SQUARE => true,
-        SyntaxKind::COMMA => {
-            left.parent().map(|p| p.kind()) == Some(SyntaxKind::EXPR_ARRAY_MEMBER_LIST)
-        }
-        _ => false,
-    }
 }
 
 /// A name that stands at the cursor while its place is read
@@ -314,6 +233,53 @@ fn is_keyword(name: &str) -> bool {
     lexed.len() == 1 && lexed.kind(0).is_keyword()
 }
 
+/// The place of the cursor that decides where the candidates come from:
+/// one for each case of [`candidates_at`] (`docs/lsp-navigation.md`)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Arm {
+    Nowhere,
+    TransitionTarget,
+    TypeName,
+    QualifiedName,
+    MemberOfExpression,
+    Channel,
+    PortInstance,
+    MatchPort,
+    StateMachineMember,
+    NameInExpression,
+    Keyword,
+    ExpectedName,
+    ExpectedType,
+    ExpectedExpression,
+}
+
+impl Arm {
+    /// Every case in which candidates are answered
+    #[cfg(test)]
+    pub(crate) const ALL: [Arm; 13] = [
+        Arm::TransitionTarget,
+        Arm::TypeName,
+        Arm::QualifiedName,
+        Arm::MemberOfExpression,
+        Arm::Channel,
+        Arm::PortInstance,
+        Arm::MatchPort,
+        Arm::StateMachineMember,
+        Arm::NameInExpression,
+        Arm::Keyword,
+        Arm::ExpectedName,
+        Arm::ExpectedType,
+        Arm::ExpectedExpression,
+    ];
+}
+
+fn tagged(
+    arm: Arm,
+    items: Option<CompletionResponse>,
+) -> Result<(Arm, Option<CompletionResponse>)> {
+    Ok((arm, items))
+}
+
 /// The candidates at a position (`candidates_at`), as they are answered:
 ///
 /// - a name is offered once. Where a place has the same name from several
@@ -326,8 +292,17 @@ pub fn handle_completion(
     state: &GlobalState,
     request: CompletionParams,
 ) -> Result<Option<CompletionResponse>> {
-    let Some(CompletionResponse::Array(mut items)) = candidates_at(state, request)? else {
-        return Ok(None);
+    Ok(completion_at(state, request)?.1)
+}
+
+/// The answer of [`handle_completion`], and the case that made it
+pub(crate) fn completion_at(
+    state: &GlobalState,
+    request: CompletionParams,
+) -> Result<(Arm, Option<CompletionResponse>)> {
+    let (arm, answer) = candidates_at(state, request)?;
+    let Some(CompletionResponse::Array(mut items)) = answer else {
+        return Ok((arm, None));
     };
     let mut offered = std::collections::HashSet::new();
     items.retain(|item| {
@@ -344,14 +319,14 @@ pub fn handle_completion(
             item.insert_text = Some(format!("${}", item.label));
         }
     }
-    Ok(Some(CompletionResponse::Array(items)))
+    Ok((arm, Some(CompletionResponse::Array(items))))
 }
 
 /// The candidates at a position, by the place of the cursor in the syntax
 fn candidates_at(
     state: &GlobalState,
     request: CompletionParams,
-) -> Result<Option<CompletionResponse>> {
+) -> Result<(Arm, Option<CompletionResponse>)> {
     let uri = request.text_document_position.text_document.uri;
 
     let text: String = state.vfs.read_sync(uri.as_str())?;
@@ -359,7 +334,7 @@ fn candidates_at(
     let Some(cursor_pos) =
         position_to_offset(state, &uri, &request.text_document_position.position)
     else {
-        return Ok(None);
+        return Ok((Arm::Nowhere, None));
     };
     let cursor_pos = fpp_lsp_parser::TextSize::from(cursor_pos);
 
@@ -390,7 +365,7 @@ fn candidates_at(
     };
 
     let Some((text, cursor_pos)) = place_text(text, entry_kind, cursor_pos) else {
-        return Ok(None);
+        return Ok((Arm::Nowhere, None));
     };
 
     let parse = fpp_lsp_parser::parse(&text, entry_kind);
@@ -460,11 +435,11 @@ fn candidates_at(
         TokenAtOffset::Between(l, _) => l.kind() == SyntaxKind::COMMENT,
     };
     if in_comment {
-        return Ok(None);
+        return Ok((Arm::Nowhere, None));
     }
 
     let expected_error_range = match &cursor_token {
-        TokenAtOffset::None => return Ok(None),
+        TokenAtOffset::None => return Ok((Arm::Nowhere, None)),
         TokenAtOffset::Single(tok) => non_white_space_left(&root, tok.clone())
             .text_range()
             .cover(non_white_space_right(tok.clone()).text_range()),
@@ -474,7 +449,7 @@ fn candidates_at(
     };
 
     let left_token = match &cursor_token {
-        TokenAtOffset::None => return Ok(None),
+        TokenAtOffset::None => return Ok((Arm::Nowhere, None)),
         TokenAtOffset::Single(tok) => non_white_space_left(&root, tok.clone()),
         TokenAtOffset::Between(l, _) => non_white_space_left(&root, l.clone()),
     };
@@ -516,7 +491,8 @@ fn candidates_at(
             .map(|t| crate::util::plain_name(&t))
             .collect();
 
-        return Ok(
+        return tagged(
+            Arm::TransitionTarget,
             completion_items_for_sm_state(state, &uri, cursor_pos.into(), &qualifier)
                 .map(CompletionResponse::Array),
         );
@@ -538,19 +514,24 @@ fn candidates_at(
 
     if let Some((qual_ident, ng)) = named {
         let first = left_token.kind() != SyntaxKind::DOT;
-        Ok(if first && matches!(ng, NameGroup::Type) {
-            Some(type_name_items(state, qual_ident.into(), cursor_pos, &uri))
+        if first && matches!(ng, NameGroup::Type) {
+            let items = type_name_items(state, qual_ident.into(), cursor_pos, &uri);
+            tagged(Arm::TypeName, Some(CompletionResponse::Array(items)))
         } else {
-            completion_items_for_qual_ident(state, qual_ident.into(), cursor_pos, ng, &uri)
+            tagged(
+                Arm::QualifiedName,
+                completion_items_for_qual_ident(state, qual_ident.into(), cursor_pos, ng, &uri)
+                    .map(CompletionResponse::Array),
+            )
         }
-        .map(CompletionResponse::Array))
     } else if left_token.kind() == SyntaxKind::DOT
         && let Some(postfix_expr) = left_token
             .parent_ancestors()
             .find(|s| s.kind() == SyntaxKind::EXPR_POSTFIX)
     {
         // Member selection on value expressions (e.g. `a.b.c.`)
-        Ok(
+        tagged(
+            Arm::MemberOfExpression,
             completion_items_for_postfix_expr(state, &postfix_expr, cursor_pos, &uri)
                 .map(CompletionResponse::Array),
         )
@@ -562,7 +543,8 @@ fn candidates_at(
         // A channel of a packet (`instance.channel`): as a port instance
         // identifier, with the channels of the instance for its ports
         let (receiver_tokens, after_dot) = receiver_at(&channel, cursor_pos);
-        Ok(
+        tagged(
+            Arm::Channel,
             completion_items_for_tlm_channel(state, &receiver_tokens, after_dot, cursor_pos, &uri)
                 .map(CompletionResponse::Array),
         )
@@ -579,7 +561,8 @@ fn candidates_at(
         // otherwise we are on the first bare segment and complete instance names.
         let (receiver_tokens, after_dot) = receiver_at(&pii, cursor_pos);
 
-        Ok(
+        tagged(
+            Arm::PortInstance,
             completion_items_for_port_instance(
                 state,
                 &receiver_tokens,
@@ -589,40 +572,22 @@ fn candidates_at(
             )
             .map(CompletionResponse::Array),
         )
-    } else if left_token.kind() == SyntaxKind::RIGHT_ARROW
-        && left_token
-            .parent_ancestors()
-            .any(|s| s.kind() == SyntaxKind::CONNECTION)
-    {
-        // Just after the `->` in a connection (`a.b -> `), before any `to`
-        // endpoint identifier has been typed. The empty CONNECTION_TO endpoint
-        // does not contain the cursor, so complete the first segment (an
-        // interface-instance name) directly.
-        Ok(
-            completion_items_for_port_instance(state, &[], false, cursor_pos, &uri)
-                .map(CompletionResponse::Array),
-        )
-    } else if starts_connection(&root, &left_token, cursor_pos) {
-        // Where a connection starts, nothing of it is written, so there
-        // is no source endpoint that contains the cursor
-        Ok(
-            completion_items_for_port_instance(state, &[], false, cursor_pos, &uri)
-                .map(CompletionResponse::Array),
-        )
     } else if left_token
         .parent_ancestors()
         .any(|s| s.kind() == SyntaxKind::MATCH_KW)
     {
         // A port of `match a with b`: either name is any port instance
         // of the component
-        Ok(
+        tagged(
+            Arm::MatchPort,
             completion_items_for_port_match(state, &uri, cursor_pos.into())
                 .map(CompletionResponse::Array),
         )
     } else if let Some(sm_kind) = state_machine_completion_kind(&left_token, cursor_pos) {
         // Completion for state machine definitions: actions in `do { }`, guards
         // after `if`, signals after `on`, and states/choices after `enter`.
-        Ok(
+        tagged(
+            Arm::StateMachineMember,
             completion_items_for_sm(state, &uri, cursor_pos.into(), sm_kind)
                 .map(CompletionResponse::Array),
         )
@@ -632,165 +597,86 @@ fn candidates_at(
             .find(|s| s.kind() == SyntaxKind::EXPR_IDENT)
     }) {
         // A name in an expression
-        Ok(
+        tagged(
+            Arm::NameInExpression,
             completion_items_for_qual_ident(state, expr.into(), cursor_pos, NameGroup::Value, &uri)
                 .map(CompletionResponse::Array),
         )
-    } else if starts_alias_type(&left_token) {
-        // `type A =`: the parser reads `type A` as an abstract type and
-        // then expects nothing at the `=`, so no error names a type here
-        let element = root.covering_element(TextRange::new(cursor_pos, cursor_pos));
-        Ok(Some(CompletionResponse::Array(type_name_items(
-            state, element, cursor_pos, &uri,
-        ))))
-    } else if starts_optional_expression(&left_token) {
-        // An element of an array or an index: the parser accepts the
-        // brackets with nothing there, so no error names an expression
-        let element = root.covering_element(TextRange::new(cursor_pos, cursor_pos));
-        Ok(
-            completion_items_for_qual_ident(state, element, cursor_pos, NameGroup::Value, &uri)
-                .map(CompletionResponse::Array),
-        )
-    } else if left_token.kind() == SyntaxKind::EQUALS
-        && left_token.parent().map(|p| p.kind()) == Some(SyntaxKind::SPEC_TOP_PORT)
-    {
-        // `port p =`: the port of an instance, of any direction. Nothing of
-        // it is written, so no port instance identifier contains the cursor
-        Ok(
-            completion_items_for_port_instance(state, &[], false, cursor_pos, &uri)
-                .map(CompletionResponse::Array),
-        )
-    } else if starts_implements_clause_name(&left_token) {
-        // A port interface name of a topology's implements clause. An
-        // implements clause is never inside a template parameter list.
-        Ok(
-            completion_items_in_name_group(
-                state,
-                cursor_pos,
-                NameGroup::PortInterface,
-                &uri,
-                false,
-            )
-            .map(CompletionResponse::Array),
-        )
     } else {
-        // Check for parsing errors to extract the next expected token
-        Ok(Some(CompletionResponse::Array(
-            parse
-                .errors()
-                .iter()
-                .filter_map(|e| {
-                    if expected_error_range.intersect(e.range()).is_some()
-                        && let Some(expected_kind) = e.expected()
-                    {
-                        match expected_kind {
-                            keyword if keyword.is_keyword() => {
-                                // The debug name of a keyword kind is its text in upper case plus `_KW`
-                                let keyword_dbg = format!("{:?}", keyword);
-                                assert!(keyword_dbg.ends_with("_KW"));
-                                let keyword_s =
-                                    keyword_dbg[..keyword_dbg.len() - 3].to_ascii_lowercase();
-
-                                Some(vec![CompletionItem {
-                                    label: keyword_s,
-                                    kind: Some(CompletionItemKind::KEYWORD),
-                                    ..Default::default()
-                                }])
-                            }
-                            SyntaxKind::QUAL_IDENT => {
-                                let element = parse
-                                    .syntax_node()
-                                    .covering_element(TextRange::new(cursor_pos, cursor_pos));
-
-                                // The enclosing grammar rule decides which names
-                                // may be written here. A cursor parked in the
-                                // whitespace that follows the rule's opening
-                                // keyword is covered only by that whitespace,
-                                // which is a *sibling* of the rule rather than a
-                                // descendant (nothing after the keyword parsed,
-                                // so the rule ends at it). Fall back to the rule
-                                // around the last real token to the left. The
-                                // search stops at the module member list around
-                                // the cursor: a rule outside it, such as the
-                                // template expansion specifier whose members
-                                // the list holds, does not decide the name.
-                                let in_member =
-                                    |n: &SyntaxNode| n.kind() != SyntaxKind::MODULE_MEMBER_LIST;
-                                let mut ancestors = element
-                                    .ancestors()
-                                    .take_while(in_member)
-                                    .chain(left_token.parent_ancestors().take_while(in_member));
-
-                                if let Some(ng) = ancestors.find_map(|n| match n.kind() {
-                                    SyntaxKind::DEF_COMPONENT_INSTANCE => {
-                                        Some(NameGroup::Component)
-                                    }
-                                    SyntaxKind::IMPLEMENTS_CLAUSE => Some(NameGroup::PortInterface),
-                                    SyntaxKind::SPEC_CONNECTION_GRAPH_PATTERN => {
-                                        Some(NameGroup::PortInterfaceInstance)
-                                    }
-                                    SyntaxKind::PATTERN_TARGET_MEMBER_LIST => {
-                                        Some(NameGroup::PortInterfaceInstance)
-                                    }
-                                    SyntaxKind::SPEC_INTERFACE_IMPORT => {
-                                        Some(NameGroup::PortInterface)
-                                    }
-                                    SyntaxKind::SPEC_INSTANCE => {
-                                        Some(NameGroup::PortInterfaceInstance)
-                                    }
-                                    SyntaxKind::SPEC_PORT_INSTANCE_GENERAL => Some(NameGroup::Port),
-                                    SyntaxKind::SPEC_STATE_MACHINE_INSTANCE => {
-                                        Some(NameGroup::StateMachine)
-                                    }
-                                    // An argument or parameter is nested inside
-                                    // the specifier or definition it belongs to,
-                                    // so it is found first and wins.
-                                    SyntaxKind::TEMPLATE_ARG => {
-                                        Some(NameGroup::PortInterfaceInstance)
-                                    }
-                                    SyntaxKind::TEMPLATE_PARAM => Some(NameGroup::PortInterface),
-                                    SyntaxKind::SPEC_TEMPLATE_EXPAND => Some(NameGroup::Template),
-                                    SyntaxKind::TYPE_NAME => Some(NameGroup::Type),
-                                    _ => None,
-                                }) {
-                                    completion_items_in_name_group(
-                                        state,
-                                        cursor_pos,
-                                        ng,
-                                        &uri,
-                                        crate::util::in_template_param_list(&element),
-                                    )
-                                } else {
-                                    None
-                                }
-                            }
-                            SyntaxKind::TYPE_NAME => {
-                                let element = parse
-                                    .syntax_node()
-                                    .covering_element(TextRange::new(cursor_pos, cursor_pos));
-                                Some(type_name_items(state, element, cursor_pos, &uri))
-                            }
-                            SyntaxKind::EXPR => {
-                                let element = parse
-                                    .syntax_node()
-                                    .covering_element(TextRange::new(cursor_pos, cursor_pos));
-
-                                completion_items_for_qual_ident(
-                                    state,
-                                    element,
-                                    cursor_pos,
-                                    NameGroup::Value,
-                                    &uri,
-                                )
-                            }
-                            _ => None,
-                        }
-                    } else {
-                        None
+        // What the parser expects at the place: the keywords, and the
+        // names of the kind that it expects
+        let element = root.covering_element(TextRange::new(cursor_pos, cursor_pos));
+        let mut arm = Arm::Keyword;
+        let mut items = vec![];
+        for error in parse.errors() {
+            if expected_error_range.intersect(error.range()).is_none() {
+                continue;
+            }
+            match error.expected() {
+                Some(keyword) if keyword.is_keyword() => {
+                    // The debug name of a keyword kind is its text in upper case plus `_KW`
+                    let keyword_dbg = format!("{:?}", keyword);
+                    assert!(keyword_dbg.ends_with("_KW"));
+                    items.push(CompletionItem {
+                        label: keyword_dbg[..keyword_dbg.len() - 3].to_ascii_lowercase(),
+                        kind: Some(CompletionItemKind::KEYWORD),
+                        ..Default::default()
+                    });
+                }
+                Some(SyntaxKind::QUAL_IDENT) => {
+                    // The enclosing grammar rule decides which names
+                    // may be written here. A cursor parked in the
+                    // whitespace that follows the rule's opening
+                    // keyword is covered only by that whitespace,
+                    // which is a *sibling* of the rule rather than a
+                    // descendant (nothing after the keyword parsed,
+                    // so the rule ends at it). Fall back to the rule
+                    // around the last real token to the left. The
+                    // search stops at the module member list around
+                    // the cursor: a rule outside it, such as the
+                    // template expansion specifier whose members
+                    // the list holds, does not decide the name.
+                    // An argument or parameter is nested inside the
+                    // specifier or definition it belongs to, so it is
+                    // found first and wins.
+                    let in_member = |n: &SyntaxNode| n.kind() != SyntaxKind::MODULE_MEMBER_LIST;
+                    let group = (element.ancestors().take_while(in_member))
+                        .chain(left_token.parent_ancestors().take_while(in_member))
+                        .find_map(|n| name_group_of(n.kind()));
+                    if let Some(group) = group {
+                        arm = Arm::ExpectedName;
+                        items.extend(
+                            completion_items_in_name_group(
+                                state,
+                                cursor_pos,
+                                group,
+                                &uri,
+                                crate::util::in_template_param_list(&element),
+                            )
+                            .unwrap_or_default(),
+                        );
                     }
-                })
-                .flatten()
-                .collect(),
-        )))
+                }
+                Some(SyntaxKind::TYPE_NAME) => {
+                    arm = Arm::ExpectedType;
+                    items.extend(type_name_items(state, element.clone(), cursor_pos, &uri));
+                }
+                Some(SyntaxKind::EXPR) => {
+                    arm = Arm::ExpectedExpression;
+                    items.extend(
+                        completion_items_for_qual_ident(
+                            state,
+                            element.clone(),
+                            cursor_pos,
+                            NameGroup::Value,
+                            &uri,
+                        )
+                        .unwrap_or_default(),
+                    );
+                }
+                _ => {}
+            }
+        }
+        tagged(arm, Some(CompletionResponse::Array(items)))
     }
 }

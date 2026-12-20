@@ -3,13 +3,14 @@
 use super::*;
 use crate::global_state::GlobalState;
 use fpp_analysis::semantics::SymbolInterface;
-use fpp_analysis::semantics::state_machine::{StateMachine, StateMachineSymbol};
+use fpp_analysis::semantics::state_machine::{
+    StateMachine, StateMachineNameGroup, StateMachineScope, StateMachineSymbol,
+};
 use fpp_ast::Node;
 use fpp_core::{BytePos, SourceFile};
 use lsp_types::{
     CompletionItem, CompletionItemKind, Documentation, MarkupContent, MarkupKind, Uri,
 };
-use std::sync::Arc;
 
 /// The resolved state machine enclosing the cursor, if any, given the AST nodes
 /// covering the cursor position (innermost first).
@@ -54,155 +55,112 @@ pub(crate) enum SmCompletionKind {
     StateOrChoice,
 }
 
+/// The scopes of a state machine around a place, from the scope of the
+/// state machine to that of the innermost state: the ones in which the
+/// analysis looks a name up there (`check_state_machine_uses`). `nodes` are
+/// the nodes that cover the place, innermost first. A state is found by its
+/// name, so the scopes of a copy in an expansion are found from the text of
+/// the template.
+fn scopes_around(
+    sm: &StateMachine,
+    root: &StateMachineScope,
+    nodes: &[Node<'_>],
+) -> Vec<StateMachineScope> {
+    let mut scopes = vec![root.clone()];
+    for node in nodes.iter().rev() {
+        let Node::DefState(around) = node else {
+            continue;
+        };
+        let inner = (scopes.last())
+            .and_then(|scope| scope.get(StateMachineNameGroup::State, &around.name.data))
+            .and_then(|symbol| sm.sma.symbol_scope_map.get(&symbol));
+        match inner {
+            Some(scope) => scopes.push(scope.clone()),
+            None => break,
+        }
+    }
+    scopes
+}
+
 /// Build completion items for state machine definitions of the requested kind,
-/// resolved against the state machine enclosing `position`.
-///
-/// Actions, guards, and signals are top-level state machine definitions.
-/// States and choices may be nested; they are offered by their fully qualified
-/// dotted path (e.g. `S2.S3`), matching how `enter` targets are written.
+/// resolved against the state machine enclosing `position`: the names of
+/// the name group in the scope of the state machine, where the analysis
+/// resolves a use of that kind.
 pub(crate) fn completion_items_for_sm(
     state: &GlobalState,
     document: &Uri,
     position: BytePos,
     kind: SmCompletionKind,
 ) -> Option<Vec<CompletionItem>> {
-    let nodes = nodes_at_offset(state, document, position)?;
-    let sm = enclosing_state_machine(state, &nodes)?;
-
-    let items = match kind {
-        SmCompletionKind::Action => sm
-            .actions
-            .iter()
-            .map(|s| sm_symbol_to_completion_item(state, s))
-            .collect(),
-        SmCompletionKind::Guard => sm
-            .guards
-            .iter()
-            .map(|s| sm_symbol_to_completion_item(state, s))
-            .collect(),
-        SmCompletionKind::Signal => sm
-            .signals
-            .iter()
-            .map(|s| sm_symbol_to_completion_item(state, s))
-            .collect(),
+    let group = match kind {
+        SmCompletionKind::Action => StateMachineNameGroup::Action,
+        SmCompletionKind::Guard => StateMachineNameGroup::Guard,
+        SmCompletionKind::Signal => StateMachineNameGroup::Signal,
         SmCompletionKind::StateOrChoice => {
             // Completed level-by-level (see `completion_items_for_sm_state`).
             return completion_items_for_sm_state(state, document, position, &[]);
         }
     };
-    Some(items)
+    let nodes = nodes_at_offset(state, document, position)?;
+    let sm = enclosing_state_machine(state, &nodes)?;
+    let root = sm.sma.nested_scope.global_scope();
+    Some(
+        (root.inner_scope().get_group(group).iter())
+            .map(|(_, symbol)| sm_symbol_to_completion_item(state, symbol))
+            .collect(),
+    )
 }
 
-/// Complete state/choice names for an `enter` transition target.
+/// Complete state/choice names for an `enter` transition target, by the
+/// scopes of the analysis of the state machine ([`scopes_around`]).
 ///
 /// `qualifier` is the sequence of state names already typed before the final
 /// dot. Two cases:
 ///
-/// * **Empty qualifier** (first, unqualified segment): FPP resolves an
-///   unqualified target through the nested scope chain — the enclosing state,
-///   then each ancestor state, then the state machine root. We offer the direct
-///   states/choices at every level of that chain, so a target defined in a
-///   parent state (e.g. `enter PARENT_CHOICE` from within a substate) is
-///   included. Names shadowed by an inner scope are offered once (innermost
-///   wins), matching resolution.
-/// * **Non-empty qualifier** (after a dot, `enter A.B.`): explicit navigation,
-///   so we offer only the resolved qualifier state's direct children. The editor
-///   re-triggers on `.` to descend.
+/// * **Empty qualifier** (first, unqualified segment): the names of every
+///   scope around the place, the innermost first. A name that an inner
+///   scope shadows is offered once, as the analysis resolves it.
+/// * **Non-empty qualifier** (after a dot, `enter A.B.`): the first name is
+///   looked up as an unqualified one, each next name in the scope of the
+///   state before it, and the names of the scope of the last are offered.
 pub(crate) fn completion_items_for_sm_state(
     state: &GlobalState,
     document: &Uri,
     position: BytePos,
     qualifier: &[String],
 ) -> Option<Vec<CompletionItem>> {
-    use fpp_ast::{StateMachineMember, StateMember};
-
+    let group = StateMachineNameGroup::State;
     let nodes = nodes_at_offset(state, document, position)?;
     let sm = enclosing_state_machine(state, &nodes)?;
-
-    let state_item = |st: &fpp_ast::DefState| {
-        sm_symbol_to_completion_item(state, &StateMachineSymbol::State(Arc::new(st.clone())))
-    };
-    let choice_item = |ch: &fpp_ast::DefChoice| {
-        sm_symbol_to_completion_item(state, &StateMachineSymbol::Choice(Arc::new(ch.clone())))
-    };
-
+    let root = sm.sma.nested_scope.global_scope();
+    let scopes = scopes_around(sm, root.inner_scope(), &nodes);
     let mut items = Vec::new();
-
-    if qualifier.is_empty() {
-        // Offer the direct states/choices of the enclosing scope chain:
-        // innermost enclosing state outward to each ancestor state, then the
-        // state machine root. `nodes_at_offset` yields the enclosing `DefState`s
-        // innermost-first, which is exactly the resolution order.
-        let mut seen = std::collections::HashSet::new();
-        let mut push_state_members = |members: &[StateMember], items: &mut Vec<CompletionItem>| {
-            for member in members {
-                match member {
-                    StateMember::DefState(st) if seen.insert(st.name.data.clone()) => {
-                        items.push(state_item(st))
+    match qualifier.split_first() {
+        None => {
+            let mut seen = std::collections::HashSet::new();
+            for scope in scopes.iter().rev() {
+                for (name, symbol) in scope.get_group(group).iter() {
+                    if seen.insert(name.clone()) {
+                        items.push(sm_symbol_to_completion_item(state, symbol));
                     }
-                    StateMember::DefChoice(ch) if seen.insert(ch.name.data.clone()) => {
-                        items.push(choice_item(ch))
-                    }
-                    _ => {}
                 }
             }
-        };
-        for node in &nodes {
-            if let Node::DefState(st) = node {
-                push_state_members(&st.members, &mut items);
-            }
         }
-        // Finally the state machine root's own states/choices.
-        for member in sm.node.members.iter().flatten() {
-            match member {
-                StateMachineMember::DefState(st) if seen.insert(st.name.data.clone()) => {
-                    items.push(state_item(st))
-                }
-                StateMachineMember::DefChoice(ch) if seen.insert(ch.name.data.clone()) => {
-                    items.push(choice_item(ch))
-                }
-                _ => {}
+        Some((first, rest)) => {
+            let mut symbol = scopes
+                .iter()
+                .rev()
+                .find_map(|scope| scope.get(group, first))?;
+            for name in rest {
+                symbol = sm.sma.symbol_scope_map.get(&symbol)?.get(group, name)?;
             }
-        }
-    } else {
-        // Resolve the qualifier path to the state whose direct children to offer.
-        let mut current: Option<&fpp_ast::DefState> = None;
-        for (i, seg) in qualifier.iter().enumerate() {
-            let next = if i == 0 {
-                // The first name is looked up as an unqualified one: in
-                // the states around the cursor, innermost first, then in
-                // the state machine
-                (nodes.iter())
-                    .find_map(|node| match node {
-                        Node::DefState(around) => around.members.iter().find_map(|m| match m {
-                            StateMember::DefState(st) if st.name.data == *seg => Some(st),
-                            _ => None,
-                        }),
-                        _ => None,
-                    })
-                    .or_else(|| {
-                        sm.node.members.iter().flatten().find_map(|m| match m {
-                            StateMachineMember::DefState(st) if st.name.data == *seg => Some(st),
-                            _ => None,
-                        })
-                    })
-            } else {
-                current?.members.iter().find_map(|m| match m {
-                    StateMember::DefState(st) if st.name.data == *seg => Some(st),
-                    _ => None,
-                })
-            };
-            current = Some(next?);
-        }
-        for member in current?.members.iter() {
-            match member {
-                StateMember::DefState(st) => items.push(state_item(st)),
-                StateMember::DefChoice(ch) => items.push(choice_item(ch)),
-                _ => {}
-            }
+            let scope = sm.sma.symbol_scope_map.get(&symbol)?;
+            items.extend(
+                (scope.get_group(group).iter())
+                    .map(|(_, symbol)| sm_symbol_to_completion_item(state, symbol)),
+            );
         }
     }
-
     items.sort_by(|a, b| a.label.cmp(&b.label));
     Some(items)
 }
