@@ -225,7 +225,7 @@ the tools.
 
 | | |
 | --- | --- |
-| Build | framework-ut (weekly run and runs started by hand on Linux aarch64) |
+| Build | framework-ut, ref-ut and fpptest-ut (weekly run and runs started by hand on Linux aarch64) |
 | File | `Svc/Ccsds/CfdpManager/Engine.cpp:1220:61`, in `Engine::cancelTransaction`, nasa/fprime `93b672bac7` |
 | Error | `'<anonymous>' may be used uninitialized [-Werror=maybe-uninitialized]` |
 | Compiler | `c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0`, aarch64, runner image `ubuntu24-arm64/20261213.212` |

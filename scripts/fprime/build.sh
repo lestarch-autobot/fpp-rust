@@ -124,16 +124,19 @@ collect()
       -not -perm -u+x -print0 | sort -z | tar -cf - --null -T -) | tar -xf - -C "$dest"
 }
 
-# Build the cache $2 of build $1 past its failures and write the compiler
-# errors to $out/$1.failures. Fails unless the build failed in compiling.
+# Build the cache $2 of build $1 past its failures, with the targets of
+# `fprime-util build --all` (`all` and the target of the modules that `all`
+# leaves out, where the cache names one), and write the compiler errors of
+# both runs to $out/$1.failures. Fails unless the build failed in compiling.
 keep_going()
 {
-  local name=$1 cache=$2 flag=-k
+  local name=$1 cache=$2 flag=-k universe
   test -f "$cache/build.ninja" && flag='-k 0'
+  universe=$(sed -n 's/^FPRIME_UNIVERSE_TARGET:[A-Z]*=//p' "$cache/CMakeCache.txt")
   echo "== $name: failed; building on past the failure"
   # shellcheck disable=SC2086
-  cmake --build "$cache" -j "$jobs" -- $flag > "$out/$name.keep-going.log" 2>&1
-  python3 "$(dirname "$0")/failures.py" "$fprime" "$out/$name.keep-going.log" > "$out/$name.failures" || return 1
+  cmake --build "$cache" -j "$jobs" --target all $universe -- $flag > "$out/$name.keep-going.log" 2>&1
+  python3 "$(dirname "$0")/failures.py" "$fprime" "$out/$name.log" "$out/$name.keep-going.log" > "$out/$name.failures" || return 1
   echo "== $name: $(grep -c ' error: ' "$out/$name.failures") compiler errors in $(grep -c '^FAILED ' "$out/$name.failures") translation units"
 }
 

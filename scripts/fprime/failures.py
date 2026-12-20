@@ -2,13 +2,13 @@
 """The compiler errors of a build log of F Prime, in a form that two builds
 of the same sources share.
 
-    scripts/fprime/failures.py <fprime-checkout> <build-log>
+    scripts/fprime/failures.py <fprime-checkout> <build-log>...
     scripts/fprime/failures.py --self-test
 
 Prints, sorted, one line `FAILED <object>` per translation unit that did not
 compile and one line `<file>:<line>:<column>: error: <message>` per compiler
-error, with paths relative to the checkout or its parent. Status 1 when the
-log has no such failure (the build failed elsewhere: say so, do not pass).
+error of the logs together, with paths relative to the checkout or its
+parent. Status 1 when the logs have no such failure (the build failed elsewhere: say so, do not pass).
 """
 
 import re
@@ -21,11 +21,12 @@ ERROR = re.compile(r"^(\S+?):(\d+):(\d+): (?:fatal )?error: (.*)$")
 ESCAPES = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
-def failures(fprime: Path, log: Path) -> list[str]:
-    """The failed objects and the compiler errors of the log."""
+def failures(fprime: Path, logs: list[Path]) -> list[str]:
+    """The failed objects and the compiler errors of the logs."""
     roots = [str(fprime) + "/", str(fprime.parent) + "/"]
     found = set()
-    for raw in log.read_text(encoding="utf-8", errors="replace").splitlines():
+    lines = [line for log in logs for line in log.read_text(encoding="utf-8", errors="replace").splitlines()]
+    for raw in lines:
         line = ESCAPES.sub("", raw)
         if match := FAILED.match(line):
             found.add(f"FAILED {match[1]}")
@@ -58,20 +59,23 @@ def self_test() -> int:
             "FAILED Svc/A/CMakeFiles/A.dir/A.cpp.o",
             "Svc/A/A.cpp:12:3: error: \u2018x\u2019 may be used uninitialized [-Werror=maybe-uninitialized]",
         ]
-        bad = failures(root, log) != expected
+        bad = failures(root, [log]) != expected
+        other = Path(scratch, "other")
+        other.write_text("FAILED: Svc/B/CMakeFiles/B.dir/B.cpp.o \n", encoding="utf-8")
+        bad = bad or failures(root, [log, other]) != sorted(expected + ["FAILED Svc/B/CMakeFiles/B.dir/B.cpp.o"])
         log.write_text("CMake Error at CMakeLists.txt:1 (message):\n  x.cpp:1:1: error: no\n", encoding="utf-8")
-        bad = bad or failures(root, log) != []
-    print("self-test:", "FAILED" if bad else "2 logs as expected")
+        bad = bad or failures(root, [log]) != []
+    print("self-test:", "FAILED" if bad else "3 sets of logs as expected")
     return 1 if bad else 0
 
 
 def main() -> int:
     if sys.argv[1:] == ["--self-test"]:
         return self_test()
-    if len(sys.argv) != 3:
+    if len(sys.argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
-    found = failures(Path(sys.argv[1]).resolve(), Path(sys.argv[2]))
+    found = failures(Path(sys.argv[1]).resolve(), [Path(log) for log in sys.argv[2:]])
     for line in found:
         print(line)
     return 0 if found else 1
