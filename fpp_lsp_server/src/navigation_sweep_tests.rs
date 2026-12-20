@@ -35,7 +35,7 @@ use fpp_analysis::semantics::SymbolInterface;
 use fpp_ast::{AstNode, MoveWalkable, Node, Visitor};
 use fpp_lsp_parser::{LexedStr, SyntaxKind};
 use lsp_types::*;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -167,12 +167,60 @@ struct Counts {
     /// not written yet and the analysis is of the text before, and asked
     /// for completion in the place left empty: by the case that answered
     erased: BTreeMap<String, usize>,
-    /// A sample of them that were taken out of the file, so that the
-    /// analysis is of the text without the name: by the case that answered
+    /// All of them (not before a dot) again, with the analysis of the text
+    /// without the name: by the case that answered
     reanalyzed: BTreeMap<String, usize>,
     /// ... those that do not offer the name: the definition around the
     /// place, or the next, is not read without it
     reanalyzed_without_the_name: usize,
+    /// Places where the name is not offered and that is accepted
+    /// (`docs/lsp-navigation.md`, "What is left"): the text has other
+    /// syntax errors, as many as names are tried at
+    after_other_errors: usize,
+    /// ... the line of the place has a lexer error
+    after_a_lexer_error: usize,
+}
+
+/// The errors of the texts as they are, before a name is taken out
+#[derive(Default)]
+struct OtherErrors {
+    /// The syntax errors of each file
+    syntax: HashMap<String, usize>,
+    /// The lines with a lexer error
+    lexer: HashSet<(String, u32)>,
+}
+
+impl OtherErrors {
+    fn of(state: &GlobalState) -> OtherErrors {
+        let mut errors = OtherErrors::default();
+        for (uri, diagnostics) in state.diagnostics.all() {
+            for diagnostic in diagnostics {
+                let message = &diagnostic.message;
+                if message.starts_with("invalid token") {
+                    errors
+                        .lexer
+                        .insert((uri.clone(), diagnostic.range.start.line));
+                } else if message.ends_with("expected") || message == "unexpected token" {
+                    *errors.syntax.entry(uri.clone()).or_default() += 1;
+                }
+            }
+        }
+        errors
+    }
+
+    /// Whether the text of `uri` has as many syntax errors as names are
+    /// tried at
+    fn many(&self, uri: &str) -> bool {
+        self.syntax
+            .get(uri)
+            .is_some_and(|errors| *errors >= fpp_parser::MISSING_NAMES_TRIED)
+    }
+
+    /// Whether the line of the byte `at` of `text` has a lexer error
+    fn in_line(&self, uri: &str, text: &str, at: usize) -> bool {
+        let line = text[..at].matches('\n').count() as u32;
+        self.lexer.contains(&(uri.to_string(), line))
+    }
 }
 
 /// A definition: where its name is written and that name. A definition in
@@ -223,6 +271,8 @@ fn member_kind(
 
 struct Sweep<'a> {
     state: &'a GlobalState,
+    /// The errors of the texts
+    other_errors: OtherErrors,
     files: BTreeMap<String, File>,
     /// (file, end of the token) to the definitions named there
     named: HashMap<(String, usize), BTreeSet<Key>>,
@@ -286,6 +336,7 @@ impl<'a> Sweep<'a> {
         }
         let mut sweep = Sweep {
             state,
+            other_errors: OtherErrors::of(state),
             files,
             named: HashMap::new(),
             name_of: HashMap::new(),
@@ -965,6 +1016,13 @@ impl<'a> Sweep<'a> {
                         self.counts.completions += 1;
                         let offered = self.completion(&uri, byte);
                         if !offered.iter().any(|name| name == plain(&text)) {
+                            if self
+                                .other_errors
+                                .in_line(&uri, &self.files[&uri].text, start)
+                            {
+                                self.counts.after_a_lexer_error += 1;
+                                break;
+                            }
                             let mut offered = offered;
                             offered.truncate(8);
                             fail(
@@ -1047,6 +1105,7 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         .map(|uri| Uri::from_str(uri).unwrap())
         .collect();
     let mut uses_asked = vec![];
+    let other_errors = OtherErrors::of(&state);
     let (mut counts, mut to_insert) = fpp_core::run_ref(&state.context, || {
         let mut sweep = Sweep::new(&state, &uris);
         sweep.check();
@@ -1059,13 +1118,14 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
     // the open document, and the analysis is still that of the text before
     // (as it is until the next one ends). Not before a dot: what is left
     // there is a name of the global scope.
-    for (uri, start, end) in uses_asked {
-        let path = crate::uri::disk_path(&Uri::from_str(&uri).unwrap());
+    for (uri, start, end) in &uses_asked {
+        let (start, end) = (*start, *end);
+        let path = crate::uri::disk_path(&Uri::from_str(uri).unwrap());
         let text = std::fs::read_to_string(&path).unwrap();
         if text[end..].starts_with('.') {
             continue;
         }
-        let document = Uri::from_str(&uri).unwrap();
+        let document = Uri::from_str(uri).unwrap();
         let position = crate::lsp::utils::position(
             &client_lines(&text),
             state.capabilities.negotiated_encoding(),
@@ -1086,11 +1146,80 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         });
         *counts.erased.entry(format!("{arm:?}")).or_default() += 1;
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
+            if other_errors.in_line(uri, &text, start) {
+                counts.after_a_lexer_error += 1;
+                continue;
+            }
             failures.push(format!(
                 "{}:{}: `{}` is not offered where it is not written yet ({arm:?})",
                 path.file_name().unwrap().to_string_lossy(),
                 text[..start].matches('\n').count() + 1,
                 &text[start..end]
+            ));
+        }
+    }
+    // The same when the analysis is that of the text without the name, as
+    // it is once the user stops typing: every use of every file, through
+    // the tasks that an edit starts. The definition around the name is
+    // read with a name there (`fpp_parser::parse_with_missing_name`).
+    // The tasks that are queued here are those of the load of the
+    // workspace, which `workspace` has done itself; run now they would
+    // report progress to a client that is gone
+    state.discard_pending_tasks();
+    for (uri, start, end) in uses_asked {
+        let path = crate::uri::disk_path(&Uri::from_str(&uri).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        if text[end..].starts_with('.') {
+            continue;
+        }
+        let document = Uri::from_str(&uri).unwrap();
+        let changed = format!("{}{}", &text[..start], &text[end..]);
+        let position = crate::lsp::utils::position(
+            &client_lines(&changed),
+            state.capabilities.negotiated_encoding(),
+            (start as u32).into(),
+        );
+        state.vfs.did_open(lsp_types::DidOpenTextDocumentParams {
+            text_document: lsp_types::TextDocumentItem {
+                uri: document.clone(),
+                language_id: "fpp".to_string(),
+                version: 1,
+                text: changed,
+            },
+        });
+        state.on_task(Task::Update(document.clone()));
+        state.run_pending_tasks_except_analysis();
+        state.on_task(Task::Analysis);
+        let (arm, offered) =
+            fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
+        state.vfs.did_close(lsp_types::DidCloseTextDocumentParams {
+            text_document: TextDocumentIdentifier {
+                uri: document.clone(),
+            },
+        });
+        state.on_task(Task::Update(document));
+        state.run_pending_tasks_except_analysis();
+        *counts.reanalyzed.entry(format!("{arm:?}")).or_default() += 1;
+        if !offered.iter().any(|name| name == plain(&text[start..end])) {
+            if other_errors.in_line(&uri, &text, start) {
+                counts.after_a_lexer_error += 1;
+                continue;
+            }
+            if other_errors.many(&uri) {
+                counts.after_other_errors += 1;
+                continue;
+            }
+            counts.reanalyzed_without_the_name += 1;
+            let line = text[..start].rfind('\n').map_or(0, |at| at + 1);
+            let line_end = text[start..].find('\n').map_or(text.len(), |at| start + at);
+            failures.push(format!(
+                "{}:{}: `{}` is not offered where it is not written, after the analysis of \
+                 the text without it ({arm:?}): {}<>{}",
+                path.file_name().unwrap().to_string_lossy(),
+                text[..start].matches('\n').count() + 1,
+                &text[start..end],
+                &text[line..start],
+                &text[end..line_end],
             ));
         }
     }
@@ -1105,26 +1234,6 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
     for (uri, start, end, candidates) in to_insert {
         let path = crate::uri::disk_path(&Uri::from_str(&uri).unwrap());
         let text = std::fs::read_to_string(&path).unwrap();
-        // The use taken out of the file: what the analysis of the text
-        // without the name offers there. Counted, not required: a
-        // definition that cannot be read without the name is not analyzed.
-        if !text[end..].starts_with('.') {
-            let changed = format!("{}{}", &text[..start], &text[end..]);
-            std::fs::write(&path, &changed).unwrap();
-            let state = workspace(directory);
-            let position = crate::lsp::utils::position(
-                &client_lines(&changed),
-                state.capabilities.negotiated_encoding(),
-                (start as u32).into(),
-            );
-            let document = Uri::from_str(&uri).unwrap();
-            let (arm, offered) =
-                fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
-            *counts.reanalyzed.entry(format!("{arm:?}")).or_default() += 1;
-            if !offered.iter().any(|name| name == plain(&text[start..end])) {
-                counts.reanalyzed_without_the_name += 1;
-            }
-        }
         for candidate in candidates {
             let changed = format!("{}{candidate}{}", &text[..start], &text[end..]);
             std::fs::write(&path, &changed).unwrap();
@@ -1250,6 +1359,8 @@ fn add(total: &mut Counts, counts: Counts) {
         *total.reanalyzed.entry(arm).or_default() += count;
     }
     total.reanalyzed_without_the_name += counts.reanalyzed_without_the_name;
+    total.after_other_errors += counts.after_other_errors;
+    total.after_a_lexer_error += counts.after_a_lexer_error;
     for (kind, count) in counts.completed {
         *total.completed.entry(kind).or_default() += count;
     }
@@ -1288,7 +1399,7 @@ fn show_all(locations: &Option<Vec<Location>>) -> String {
 
 /// Fails with the first failures; `FPP_NAVIGATION_FAILURES` names a file
 /// to write all of them to
-fn report(failures: &[String], counts: &Counts) {
+fn report(failures: &[String], counts: &Counts, left_after_a_lexer_error: usize) {
     println!("{counts:?}");
     if let Ok(file) = std::env::var("FPP_NAVIGATION_FAILURES") {
         std::fs::write(file, failures.join("\n")).unwrap();
@@ -1298,6 +1409,12 @@ fn report(failures: &[String], counts: &Counts) {
         "{} failures, the first of them:\n{}",
         failures.len(),
         failures[..failures.len().min(40)].join("\n")
+    );
+    // What is left is what `docs/lsp-navigation.md` lists ("What is left")
+    assert_eq!(
+        (counts.after_other_errors, counts.after_a_lexer_error),
+        (0, left_after_a_lexer_error),
+        "the places that are left"
     );
 }
 
@@ -1398,7 +1515,7 @@ fn the_reference_models() {
         "the reference submodule is not checked out"
     );
     let (total, failures) = sweep_each("reference", &models);
-    report(&failures, &total);
+    report(&failures, &total, 0);
     // The sweep is not empty: it has every kind of symbol and every
     // construct that a review found wrong
     for kind in KINDS {
@@ -1462,7 +1579,7 @@ fn the_reviewed_models() {
             *failure = format!("{name}: {failure}");
         }
     }
-    report(&failures, &total);
+    report(&failures, &total, 0);
     for kind in [
         "port of a match",
         "port of a connection",
@@ -1498,8 +1615,16 @@ fn the_supplemental_models() {
             && std::fs::read_to_string(model).is_ok()
     });
     models.sort();
+    // A part of the corpus, to look at a failure (the run then fails)
+    let only = std::env::var("FPP_NAVIGATION_ONLY").ok();
+    if let Some(only) = &only {
+        models.retain(|model| model.to_string_lossy().contains(only.as_str()));
+    }
     let (total, failures) = sweep_each("supplemental", &models);
-    report(&failures, &total);
+    // One place, in each of the three ways it is asked
+    let left = only.as_ref().map_or(3, |_| total.after_a_lexer_error);
+    report(&failures, &total, left);
+    assert!(only.is_none(), "a part of the corpus: {total:?}");
     assert!(total.files > 10_000, "{total:?}");
     assert!(total.in_templates > 0, "{total:?}");
 }
@@ -1534,7 +1659,7 @@ fn the_ref_deployment_of_f_prime() {
     }
     let mut failures = vec![];
     let counts = sweep(&directory, &mut failures);
-    report(&failures, &counts);
+    report(&failures, &counts, 0);
     assert!(counts.files > 250, "{counts:?}");
     assert!(counts.symbols > 6_000, "{counts:?}");
     assert!(counts.members > 50, "{counts:?}");
@@ -1774,14 +1899,8 @@ fn a_candidate_shows_no_huge_value() {
     assert_eq!(detail("p16"), " = (value too large to show)");
 }
 
-/// Every case of `handlers/completion.rs` in which candidates are answered
-/// has a model here: the text with `|` where the cursor is, the case that
-/// answers and a name that it must offer. The sweeps count the cases that
-/// the corpora reach (`arms`, `erased`); this holds for all of them
-/// whatever the corpora hold.
-#[test]
-fn every_case_of_completion_has_a_model() {
-    const BASE: &str = "\
+/// The definitions that the models of completion use
+const MODEL_BASE: &str = "\
 module Fw { port Tlm\n port Time }
 module M {
   constant k = 1
@@ -1804,10 +1923,19 @@ module M {
     guard grd
     signal sig
     initial enter ST
-    state ST { state INNER }
+    state ST { initial enter INNER
+ state INNER }
   }
 }
 ";
+/// Every case of `handlers/completion.rs` in which candidates are answered
+/// has a model here: the text with `|` where the cursor is, the case that
+/// answers and a name that it must offer. The sweeps count the cases that
+/// the corpora reach (`arms`, `erased`); this holds for all of them
+/// whatever the corpora hold.
+#[test]
+fn every_case_of_completion_has_a_model() {
+    const BASE: &str = MODEL_BASE;
     // The six after `ExpectedExpression` are places where nothing is
     // written yet, each of which had a case of its own until the name
     // that stands for the cursor was read by the grammar
@@ -1933,4 +2061,127 @@ module M {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_eq!(modeled, BTreeSet::from(Arm::ALL));
+}
+
+/// A definition is read when one name in it is not written yet
+/// (`fpp_parser::parse_with_missing_name`): what it defines and its scope
+/// are offered at the place of the name, the one error of the file is the
+/// syntax error, and the name read there is offered nowhere. The models
+/// are the places of the corpora at which the definition was skipped
+/// before: `|` is the cursor, in `m.fpp` or in the file it includes.
+#[test]
+fn a_definition_with_a_missing_name_is_read() {
+    let models = [
+        (
+            "module M { enum E { X, Y } default |\n constant z = 1 }",
+            "",
+            "X",
+        ),
+        ("module M { enum E { X, Y } default | }", "", "X"),
+        ("module M { type A = |\n constant z = 1 }", "", "T"),
+        // At the end of the text
+        ("type A = M.T\nconstant a = |", "", "M"),
+        ("module M { constant a = |\n constant z = 1 }", "", "k"),
+        ("module M { constant a = k + |\n constant z = 1 }", "", "k"),
+        ("module M { array A = [2] |\n constant z = 1 }", "", "T"),
+        ("module M { constant a = sizeof(|) }", "", "T"),
+        (
+            "module M { topology Top { instance c\n instance d\n connections X { c.| -> d.pin } } }",
+            "",
+            "pout",
+        ),
+        (
+            "module M { topology Top { instance c\n instance d\n connections X {\n c.pout -> d.|\n } } }",
+            "",
+            "pin",
+        ),
+        (
+            "module M { state machine N { guard g\n state S2\n initial enter S2\n choice ch { if g enter |else enter S2 } } }",
+            "",
+            "S2",
+        ),
+        (
+            "module M { passive component D {\n telemetry port tlmOut\n time get port timeGetOut\n include \"d.fppi\"\n} }",
+            "telemetry ch2: |\n telemetry ch3: U32",
+            "T",
+        ),
+        // The definition without its own name
+        ("module M { constant = 1 }\nconstant y = M.|k", "", "k"),
+        // Another name is missing before
+        (
+            "module N { constant q = }\nmodule M { enum E { X, Y } default |\n constant z = 1 }",
+            "",
+            "X",
+        ),
+        // The members of a definition after `implements` are read
+        (
+            "interface I2 { }\ntopology A2 implements I2 { }\ntopology B2 {\n instance |\n }",
+            "",
+            "A2",
+        ),
+        // The only definition of the text, without a line end
+        ("constant a = |", "", "a"),
+        // The next line starts with a keyword
+        ("type A = |\ndictionary type B = U32", "", "B"),
+        ("module M { constant a = |\n constant z = 1 }", "", "a"),
+        ("module M { constant a = |\n constant z = 1 }", "", "z"),
+        ("constant b = 1\nconstant a = b + |", "", "a"),
+        ("constant b = 1\nconstant a = b + |", "", "b"),
+        ("constant a = |\nconstant b = 1", "", "b"),
+        ("constant a = |\n", "", "a"),
+        (
+            "constant e3 = 1 / 0\nconstant e2 = 1 + \"a\"\nconstant e1 = |\n",
+            "",
+            "e1",
+        ),
+        // A lexer error elsewhere
+        (
+            "module \u{c9}t\u{e9} { }\nmodule M { enum E { X, Y } default |\n constant z = 1 }",
+            "",
+            "X",
+        ),
+    ];
+    let mut failures = vec![];
+    for (n, (model, included, name)) in models.into_iter().enumerate() {
+        let directory = scratch(&format!("missing-{n}"));
+        let (file, written) = match included {
+            "" => ("m.fpp", model),
+            _ => ("d.fppi", included),
+        };
+        let cursor = written.find('|').unwrap();
+        let text = format!("{}{}", &written[..cursor], &written[cursor + 1..]);
+        std::fs::write(directory.join("base.fpp"), MODEL_BASE).unwrap();
+        std::fs::write(directory.join("m.fpp"), model).unwrap();
+        std::fs::write(directory.join(file), &text).unwrap();
+        let state = workspace(&directory);
+        let uri = crate::uri::from_file_path(directory.join(file)).unwrap();
+        let position = crate::lsp::utils::position(
+            &client_lines(&text),
+            state.capabilities.negotiated_encoding(),
+            (cursor as u32).into(),
+        );
+        let document = Uri::from_str(&uri).unwrap();
+        let (_, offered) =
+            fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
+        if !offered.iter().any(|label| label == name) {
+            failures.push(format!("{written:?}: `{name}` is not in {offered:?}"));
+        }
+        if offered
+            .iter()
+            .any(|label| label == fpp_parser::MISSING_NAME)
+        {
+            failures.push(format!("{written:?}: the missing name is offered"));
+        }
+        let errors: Vec<String> = (state.diagnostics.all().into_values().flatten())
+            .map(|diagnostic| diagnostic.message)
+            .collect();
+        let expected = 1
+            + usize::from(model.contains('\u{c9}')) * 2
+            + usize::from(model.contains("constant q ="))
+            + usize::from(model.contains("constant e2 ="));
+        if errors.len() != expected || !errors.iter().any(|error| error.contains("expected")) {
+            failures.push(format!("{written:?}: the errors are {errors:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

@@ -305,6 +305,8 @@ pub(crate) fn completion_at(
         return Ok((arm, None));
     };
     let mut offered = std::collections::HashSet::new();
+    // A name that is missing in a definition names nothing
+    items.retain(|item| item.label != fpp_parser::MISSING_NAME);
     items.retain(|item| {
         offered.insert((
             item.kind == Some(CompletionItemKind::KEYWORD),

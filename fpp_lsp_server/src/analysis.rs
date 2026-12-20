@@ -62,23 +62,31 @@ impl GlobalState {
 
         GarbageCollectionSet::start();
         self.diagnostics.start_garbage_collection();
+        // The syntax error at a name that is missing is reported
+        self.diagnostics.set_missing_names(uri, Vec::new());
 
         // Produce the initial AST
         let file = SourceFile::new(uri, content);
 
         let first = fpp_core::reference_id_count();
         let (mut parsed, mut included) = (first, first);
+        let mut missing = Vec::new();
         let syntax = fpp_core::stack::with_depth_bound(|| {
-            let mut ast = fpp_ast::TransUnit(fpp_parser::parse(
+            // A text that is being written: the definition around a name
+            // that is missing is read (`docs/lsp-navigation.md`)
+            let (members, name) = fpp_parser::parse_with_missing_name(
                 file,
                 |p: &mut fpp_parser::Parser| p.module_members(),
                 None,
-            ));
+            );
+            missing.extend(name);
+            let mut ast = fpp_ast::TransUnit(members);
 
             parsed = fpp_core::reference_id_count();
             let mut include_context_map = Default::default();
-            let _ = ResolveIncludes::new(&self.vfs)
-                .visit_trans_unit(&mut include_context_map, &mut ast);
+            let includes = ResolveIncludes::new(&self.vfs).with_missing_names();
+            let _ = includes.visit_trans_unit(&mut include_context_map, &mut ast);
+            missing.extend(includes.missing_names());
             included = fpp_core::reference_id_count();
 
             // Synthesize the `State` enum for each state machine. This must run once,
@@ -100,6 +108,11 @@ impl GlobalState {
         });
 
         tracing::debug!(file = %file, file_dbg = ?file, "computed translation unit cache");
+        // What the analysis says of a name that is read there is not
+        let missing = (missing.iter())
+            .map(|name| (name.file().uri(), name.start().pos()))
+            .collect();
+        self.diagnostics.set_missing_names(uri, missing);
 
         Ok(TranslationUnitCache {
             file,

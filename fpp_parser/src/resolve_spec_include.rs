@@ -28,6 +28,9 @@ pub struct ResolveIncludes<Reader: FileReader> {
     reader: Reader,
     /// The files that include the specifier being resolved
     including: RefCell<IncludingFiles>,
+    /// If an included file is read with a name where one is missing
+    /// ([`crate::parse_with_missing_name`]): the places of those names
+    missing_names: Option<RefCell<Vec<fpp_core::Span>>>,
 }
 
 /// A file and the files that include it, outermost first, with the path of
@@ -87,7 +90,20 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
         ResolveIncludes {
             reader,
             including: RefCell::default(),
+            missing_names: None,
         }
+    }
+
+    /// Read the included files as texts that are being written
+    /// ([`crate::parse_with_missing_name`])
+    pub fn with_missing_names(mut self) -> ResolveIncludes<Reader> {
+        self.missing_names = Some(RefCell::default());
+        self
+    }
+
+    /// The places of the names that were missing in the included files
+    pub fn missing_names(&self) -> Vec<fpp_core::Span> {
+        (self.missing_names.as_ref()).map_or_else(Vec::new, |names| names.borrow().clone())
     }
 
     /// Resolve the include specifiers of a list of translation units
@@ -349,7 +365,15 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
         a.insert(included_file, kind);
 
         // Parse the file
-        let members = parse(included_file, parser, Some(including_loc));
+        let members = match &self.missing_names {
+            Some(self_names) => {
+                let (members, names) =
+                    crate::parse_with_missing_name(included_file, parser, Some(including_loc));
+                self_names.borrow_mut().extend(names);
+                members
+            }
+            None => parse(included_file, parser, Some(including_loc)),
+        };
         fpp_core::stack::grow(|| {
             for member in members {
                 transformer(self, a, member, out);

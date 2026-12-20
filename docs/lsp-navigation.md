@@ -144,6 +144,86 @@ has a model in `every_case_of_completion_has_a_model`. The members of a
 state machine were collected from the definitions of the syntax tree; they
 now come from the scopes of its analysis.
 
+## A name that is not written yet
+
+While a text is being written it has a syntax error where the name is
+missing (`constant a = `, `enum E { X, Y } default `, `c.pout -> d.`). The
+compiler tools stop there. The server went on with the elements that parse
+and skipped the one in error, so the definition around the cursor was not
+analyzed: an enumeration lost its constants, a component its members, a
+topology its instances, exactly when completion is asked.
+
+The server now reads such a text with a name at the place
+(`fpp_parser::parse_with_missing_name`):
+
+- The text is parsed as the compiler tools parse it, and its errors are
+  reported as before.
+- At a syntax error, an identifier of no length, named `<missing>` (no
+  identifier is spelled so), is put after the token before the error (at
+  the end of its line), before the token of the error, or after it. The
+  first of these with which that error is gone, with no more errors than
+  before and the next one after the place, is kept. An included file is
+  read the same way.
+- The other errors of the text stay: a lexer error, a keyword in the place
+  of a name, a brace that is not closed. Their elements are skipped as
+  before, and a name is tried at sixteen syntax errors of a text at most
+  (`MISSING_NAMES_TRIED`), each at most five parses. So a text costs at
+  most eighty more parses, and only when it has a syntax error.
+- `<missing>` is never a candidate of completion, and a diagnostic of the
+  analysis at a location that holds the name is left out: the syntax error
+  says what is wrong there. The definitions after the place are analyzed
+  now, so their diagnostics show while the name is missing. Other requests
+  see a definition or a use with that name (a diagram shows it).
+
+`navigation_sweep_tests.rs` requires it at every use of every corpus (not
+before a dot), not at a sample: the use is taken out of the open document,
+the tasks of an edit run, the analysis is made again, and the name must be
+offered at the empty place. Before the change this failed at 975 of the
+33,206 places that were asked then (a sample); by cause:
+
+| Cause | Places | Now |
+| --- | --- | --- |
+| The name is the last of its line (`default`, `=`, `:`, `+`, `[n]` before it): the element was skipped, and with it the definition whose names are asked (909 of them the constants of an enumeration after `default`) | 968 | read |
+| The name is inside a line (`sizeof()`, `c. -> d.i`, `enter else enter S`): the same | 7 | read |
+
+Now, places asked and places where the name is not offered:
+
+| Corpus | Places | Not offered |
+| --- | --- | --- |
+| Reviewer's models | 209 | 0 |
+| Reference tests | 3,262 | 0 |
+| F Prime Ref | 3,183 | 0 |
+| Supplemental | 140,372 | 1 (below) |
+
+Three more causes showed once every place was asked, and are read now:
+a name at the end of the text (`constant a = ` as the last line: the
+error at the end was hidden by the errors of the second reading), a
+text with more than four other syntax errors (keywords as names in 67
+models; sixteen are tried now), and members after `implements` on a line
+of its own.
+
+### What is left
+
+The sweep fails on any place where the name is not offered, but for these
+two causes, which it counts apart (`after_other_errors`,
+`after_a_lexer_error`):
+
+| Cause | Places | Reason |
+| --- | --- | --- |
+| The text has sixteen or more other syntax errors before the place | 0 | a name is tried at sixteen errors only, to bound the parses of a text in error |
+| The line of the place has a lexer error before it (`constant é = "é" + c` in a template with the parameter `c`) | 1 | completion finds its case in the lossless syntax tree, which is made without the name and skips the element in error. Reading that tree with the name is a change of the tree that the formatter and the highlighter read: not done. The place fails the same way with the name written and with the analysis of before, so it is counted three times |
+
+The second cause has a sibling that no corpus holds, since the sweep takes
+out one name: two names missing in one element or in two that follow each
+other without a line between (`constant q =` then `enum E { X } default`
+at the cursor). The first error takes the next element with it in the
+lossless tree.
+
+`a_definition_with_a_missing_name_is_read` has a model of each place, of a
+text with a lexer error and of a text with a second missing name, and
+requires that `<missing>` is not offered and that the diagnostics are the
+syntax errors.
+
 ## The name of a special port instance
 
 `event port Log` defines the port instance `Log` of the component and implies

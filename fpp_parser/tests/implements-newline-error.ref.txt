@@ -3,8 +3,3 @@
 3 |   I {
   |   ^ { expected
 
- --> [ local path prefix ]/implements-newline-error.fpp:3:5
-  |
-3 |   I {
-  |     ^ unexpected token
-

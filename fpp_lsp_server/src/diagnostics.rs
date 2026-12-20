@@ -18,6 +18,9 @@ struct LspDiagnosticsEmitterInner {
     next_id: usize,
     diagnostics: FxHashMap<String, Vec<LspDiagnostic>>,
     garbage_collection_set: Option<FxHashSet<usize>>,
+    /// For each translation unit, the places where a name that is missing
+    /// was read (`fpp_parser::parse_with_missing_name`): file and offset
+    missing_names: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
 }
 
 /// The diagnostics of the analysis, as the client is told them: grouped by
@@ -28,6 +31,7 @@ pub struct LspDiagnosticsEmitter(Arc<Mutex<LspDiagnosticsEmitterInner>>, Positio
 impl LspDiagnosticsEmitterInner {
     pub fn clear(&mut self) {
         self.diagnostics.clear();
+        self.missing_names.clear();
     }
 
     /// Returns all diagnostics for a specific URI
@@ -54,6 +58,18 @@ impl LspDiagnosticsEmitter {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
+    }
+
+    /// The places where the translation unit `unit` is read with a name
+    /// that is not written. A diagnostic that is reported from now on at a
+    /// location that holds one of them is left out: the syntax error at
+    /// the place, which was reported before, says what is wrong there.
+    pub fn set_missing_names(&self, unit: &str, names: Vec<(String, fpp_core::BytePos)>) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match names.is_empty() {
+            true => state.missing_names.remove(unit),
+            false => state.missing_names.insert(unit.to_string(), names),
+        };
     }
 
     /// Returns all diagnostics for a specific URI
@@ -239,6 +255,16 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
         let encoding = self.1;
         // Before the location: it is not computed for what is left out
         let counted = !BEYOND_LIMIT.get();
+        if let Some(file) = diagnostic.span.file.upgrade() {
+            let state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let span = &diagnostic.span;
+            let is_of_missing_name = state.missing_names.values().flatten().any(|(uri, at)| {
+                *uri == file.uri && (span.start..=span.start + span.length).contains(at)
+            });
+            if is_of_missing_name {
+                return;
+            }
+        }
         if let Some(file) = diagnostic.span.file.upgrade()
             && counted
         {

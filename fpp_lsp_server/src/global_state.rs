@@ -379,6 +379,11 @@ impl GlobalState {
 }
 #[cfg(test)]
 impl GlobalState {
+    /// Drop every queued task without running it (test harness only)
+    pub(crate) fn discard_pending_tasks(&mut self) {
+        while self.task_rx.try_recv().is_ok() {}
+    }
+
     /// Drain and run every queued task synchronously (test harness only).
     pub(crate) fn run_pending_tasks(&mut self) {
         while let Ok(msg) = self.task_rx.try_recv() {

@@ -51,26 +51,144 @@ pub fn parse<T>(
     let mut cursor = Cursor::new(source_file, &content, include_span);
     let has_lexer_errors = cursor.emit_errors();
     let tokens = cursor.tokens();
-    let mut parser = Parser {
-        tokens: &tokens,
-        pos: 0,
-        file: source_file,
-        including_loc: include_span,
-        end: content.len() as BytePos,
-        first_error: None,
-        last_failure: None,
-        recovery: None,
-        syntax: None,
-        expected: Vec::new(),
-        claimed: None,
-        closers: None,
-    };
+    let mut parser = Parser::new(&tokens, source_file, include_span, content.len());
     if has_lexer_errors {
         // The Scala parser stops at lexer errors. Parse what is left for the
         // language server.
         parser.recovery = Some(Recovery::default());
     }
     entry(&mut parser)
+}
+
+/// The name of the identifier that [`parse_with_missing_name`] reads where
+/// one is missing. No identifier of a text is spelled so.
+pub const MISSING_NAME: &str = "<missing>";
+
+/// The most syntax errors of a text at which [`parse_with_missing_name`]
+/// tries a name: each costs a few parses of the text
+pub const MISSING_NAMES_TRIED: usize = 16;
+
+/// [`parse`] for a text that is being written: where the text has a syntax
+/// error and reads without that error (and with no more errors) with a name at its place (or at the
+/// end of the line before it), the result is what is read so, with an
+/// identifier of no length named [`MISSING_NAME`] there. So the definition
+/// around a name that is not written yet is read, and what it defines is
+/// known. The other errors of the text (lexer errors, elements that do not
+/// parse with a name either) are skipped as [`parse`] skips them; a name is
+/// tried at the first [`MISSING_NAMES_TRIED`] errors. The diagnostics are
+/// those of [`parse`]. The places of the names are returned with the result.
+pub fn parse_with_missing_name<T>(
+    source_file: SourceFile,
+    entry: impl Fn(&mut Parser) -> T,
+    include_span: Option<Span>,
+) -> (T, Vec<Span>) {
+    let content = source_file.read().as_ref().to_string();
+    let mut cursor = Cursor::new(source_file, &content, include_span);
+    let has_lexer_errors = cursor.emit_errors();
+    let mut tokens = cursor.tokens();
+    let mut parser = Parser::new(&tokens, source_file, include_span, content.len());
+    if has_lexer_errors {
+        parser.recovery = Some(Recovery::default());
+    }
+    let mut result = entry(&mut parser);
+    let mut names = Vec::new();
+    if parser.errors_at.is_empty() {
+        return (result, names);
+    }
+    // The errors of the text, in the way they are counted below
+    let silent = |tokens: &[Token]| {
+        let mut parser = Parser::new(tokens, source_file, include_span, content.len());
+        parser.silent = true;
+        parser.recovery = Some(Recovery::default());
+        let result = entry(&mut parser);
+        (result, parser.errors_at)
+    };
+    let first = parser.errors_at.first().copied();
+    let mut errors = silent(&tokens).1;
+    // An error at the end of the text is hidden in the count by the ones
+    // of the elements that are read again from the start (`constant a =`)
+    // Such an error is gone when fewer errors are left than were counted.
+    let mut hidden = false;
+    if let Some(first) = first
+        && errors.first() != Some(&first)
+    {
+        errors.insert(0, first);
+        hidden = true;
+    }
+    let mut nth = 0;
+    for _ in 0..MISSING_NAMES_TRIED {
+        let Some(at) = errors.get(nth) else {
+            break;
+        };
+        // The name is tried after the token before the error (at the end
+        // of its line), before the token of the error, and after it
+        // (`type T =` is in error at `=`, after the type `T` without a
+        // definition).
+        let at = (*at).min(tokens.len());
+        let mut before = at;
+        while before > 0 && tokens[before - 1].kind == TokenKind::Eol {
+            before -= 1;
+        }
+        let mut places = vec![(before, true)];
+        if at < tokens.len() {
+            if at != before {
+                places.push((at, false));
+            }
+            places.push((at + 1, true));
+        }
+        let mut found = false;
+        'places: for (place, after_last) in places {
+            let (last, next) = (place.checked_sub(1).map(|i| &tokens[i]), tokens.get(place));
+            let start = match (last, next) {
+                // After the blanks of the line: where the name is written
+                (Some(last), _) if after_last => {
+                    let rest = &content[last.end as usize..];
+                    let blanks = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+                    last.end + blanks as BytePos
+                }
+                (_, Some(next)) => next.start,
+                (_, None) => content.len() as BytePos,
+            };
+            let token = |kind, str| Token::new(kind, str, source_file, start, 0, include_span);
+            let name = || token(TokenKind::Identifier, Some(MISSING_NAME.to_string()));
+            // The lexer drops the end of a line after a token that cannot
+            // end an element (`=`): there the name ends the line
+            let line_ends = match (last, next) {
+                (Some(last), Some(next)) if after_last && next.kind != TokenKind::Eol => {
+                    content[last.end as usize..next.start as usize].contains('\n')
+                }
+                _ => false,
+            };
+            let mut attempts = vec![vec![name()]];
+            if line_ends {
+                attempts.insert(0, vec![name(), token(TokenKind::Eol, None)]);
+            }
+            for attempt in attempts {
+                let count = attempt.len();
+                tokens.splice(place..place, attempt);
+                let (with_name, left) = silent(&tokens);
+                // The error is no more: the errors before it are the
+                // same, there are no more errors than before, and the next
+                // one is after the place
+                let gone = left.len() + 2 * usize::from(hidden) <= errors.len()
+                    && left[..nth.min(left.len())] == errors[..nth]
+                    && left.get(nth).is_none_or(|next| *next > at + count);
+                if gone {
+                    names.push(tokens[place].span);
+                    (result, errors, found, hidden) = (with_name, left, true, false);
+                    break 'places;
+                }
+                tokens.drain(place..place + count);
+            }
+        }
+        if hidden {
+            errors.remove(0);
+            hidden = false;
+        } else if !found {
+            nth += 1;
+        }
+    }
+    (result, names)
 }
 
 /// The parser of a file
@@ -107,6 +225,11 @@ pub struct Parser<'a> {
     /// closes it, or the number of tokens when none does; made at the first
     /// element that is skipped (see `Parser::skip_element`)
     closers: Option<Vec<u32>>,
+    /// The indices of the tokens of the syntax errors, in order
+    errors_at: Vec<usize>,
+    /// Whether the parse reports nothing
+    /// (see [`parse_with_missing_name`])
+    silent: bool,
 }
 
 /// A step in the lossless syntax tree of a file: where a node begins and
@@ -160,6 +283,8 @@ pub fn parse_syntax<T>(source_file: SourceFile, entry: impl FnOnce(&mut Parser) 
         expected: Vec::new(),
         claimed: None,
         closers: None,
+        errors_at: Vec::new(),
+        silent: false,
     };
     entry(&mut parser);
     Syntax {
@@ -266,6 +391,31 @@ pub(crate) fn alternative<T>(production: impl FnOnce() -> T) -> T {
 }
 
 impl<'a> Parser<'a> {
+    /// A parser of `tokens` that stops at the first error
+    fn new(
+        tokens: &'a [Token],
+        file: SourceFile,
+        including_loc: Option<Span>,
+        end: usize,
+    ) -> Parser<'a> {
+        Parser {
+            tokens,
+            pos: 0,
+            file,
+            including_loc,
+            end: end as BytePos,
+            first_error: None,
+            last_failure: None,
+            recovery: None,
+            syntax: None,
+            expected: Vec::new(),
+            claimed: None,
+            closers: None,
+            errors_at: Vec::new(),
+            silent: false,
+        }
+    }
+
     /// Parse the members of a component
     pub fn component_members(&mut self) -> Vec<ComponentMember> {
         self.parse_all_input(Parser::component_members_production)
@@ -322,6 +472,7 @@ impl<'a> Parser<'a> {
             },
             Err(no_success) => no_success,
         };
+        self.errors_at.push(no_success.at);
         self.report(no_success);
         self.recovery = Some(Recovery {
             reported: Some(no_success.at),
@@ -364,7 +515,9 @@ impl<'a> Parser<'a> {
             Some(token) => token.span,
             None => Span::new(self.file, self.end, 0, self.including_loc),
         };
-        no_success.diagnostic(span).emit();
+        if !self.silent {
+            no_success.diagnostic(span).emit();
+        }
     }
 
     /// Report a syntax error found while recovering, unless it is at or
@@ -373,11 +526,14 @@ impl<'a> Parser<'a> {
         let Some(recovery) = &mut self.recovery else {
             return;
         };
-        let is_new = no_success.at < self.tokens.len()
-            && recovery.reported.is_none_or(|at| no_success.at > at);
-        if is_new {
-            recovery.reported = Some(no_success.at);
-            self.report(no_success);
+        if recovery.reported.is_none_or(|at| no_success.at > at) {
+            if self.errors_at.last() != Some(&no_success.at) {
+                self.errors_at.push(no_success.at);
+            }
+            if no_success.at < self.tokens.len() {
+                recovery.reported = Some(no_success.at);
+                self.report(no_success);
+            }
         }
     }
 

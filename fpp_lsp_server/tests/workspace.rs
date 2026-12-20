@@ -75,12 +75,15 @@ fn open_file_outside_of_locs() {
     let b = workspace.uri("b.fpp");
     let mut client = Client::start(&workspace);
     client.open(&b, "constant b = \nconstant d = nosuch\n");
-    let diagnostics = client.diagnostics(&b);
-    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    // The syntax error, where `fpp-check` reports it, and what the analysis
+    // says of the definition after it: `b` is read with a name at the
+    // place of its value, so the line after it is not skipped with it
     assert_eq!(
-        (diagnostics[0].0, diagnostics[0].1),
-        (1, 0),
-        "{diagnostics:?}"
+        client.diagnostics(&b),
+        [
+            (1, 0, 1, 8, "expression expected".to_string()),
+            (1, 13, 1, 19, "symbol nosuch is not defined".to_string())
+        ]
     );
 
     client.change(&b, 2, "constant b = a + nosuch\n");
