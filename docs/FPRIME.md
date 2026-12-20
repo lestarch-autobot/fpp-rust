@@ -207,6 +207,35 @@ and no tool: they run the same tools on the same files plus the test models,
 with `-u` and `-t`. Each takes 10 to 25 minutes per tool set on the hosted
 runners, and the macOS runners are the scarce ones.
 
+### A build that does not compile
+
+A build of the workflow that fails in compiling builds on past the failure
+(`FPRIME_KEEP_GOING=1` of `scripts/fprime/build.sh`) and records its
+compiler errors. `scripts/fprime/compare-failures.sh` then requires the same
+errors, in the same translation units, of the build with the reference
+tools: with them the job passes, prints them and warns in its summary;
+with any difference, or a failure of one tool set alone, it fails. The
+generated files are compared as always. Nothing is built with `-Wno-error`
+and no module is left out. What a failed target keeps from being generated
+is not compared, with either tool set (9 of 6,630 files of framework-ut
+below).
+
+One such failure is known: a defect of the sources of nasa/fprime, not of
+the tools.
+
+| | |
+| --- | --- |
+| Build | framework-ut (weekly run and runs started by hand on Linux aarch64) |
+| File | `Svc/Ccsds/CfdpManager/Engine.cpp:1220:61`, in `Engine::cancelTransaction`, nasa/fprime `93b672bac7` |
+| Error | `'<anonymous>' may be used uninitialized [-Werror=maybe-uninitialized]` |
+| Compiler | `c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0`, aarch64, runner image `ubuntu24-arm64/20261213.212` |
+| With fpp-rust, the reference jar at `8677d76` and `fprime-fpp` 4.0.0a3 | the same error, the only one ([run](https://github.com/lestarch-autobot/fpp-rust/actions/runs/50564867502)) |
+| Linux x86-64 (`ubuntu-latest`, same run) | compiles |
+
+nasa/fprime builds its unit tests on `ubuntu-22.04` (x86-64) and
+`macos-latest` (`framework.yml`, `ref.yml`, `fpp-tests.yml` at the pinned
+commit): no job of its own compiles them with this compiler on aarch64.
+
 `project` is a project outside the F Prime repository
 (`scripts/fprime/project.sh`): F Prime in `lib/fprime`, the Ref deployment,
 no validation flags, in a directory named `my proj ünï`.
