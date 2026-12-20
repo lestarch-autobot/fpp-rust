@@ -3,16 +3,16 @@
 //! argument (`file=`), and as the utility `defaults` prints them
 //! (`defaults=`), on a line each; `-` where there is no answer.
 
-use fpp::locale::{Preferred, ask_settings, read_languages};
+use fpp::locale::{Preferred, ask_settings, read_setting};
 
 fn main() {
     let path = std::env::args().nth(1).expect("the file of settings");
     let show = |answer: Option<Preferred>| match answer {
         None => "-".to_string(),
-        Some(Preferred::None) => "()".to_string(),
+        Some(Preferred::None | Preferred::NoList) => "()".to_string(),
         Some(Preferred::Language(name)) => name,
     };
-    println!("file={}", show(read_languages(std::path::Path::new(&path))));
+    println!("file={}", show(read_setting(std::path::Path::new(&path))));
     println!(
         "defaults={}",
         show(ask_settings("/usr/bin/defaults", false))

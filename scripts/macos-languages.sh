@@ -3,8 +3,10 @@
 # locale, and with it for upper case, from the settings of the user (the
 # preferred languages `AppleLanguages` and the region `AppleLocale` of the
 # global preferences) and from the environment; and whether the tools have
-# the same upper case. The settings are those of the user that runs this
-# (a runner of CI); they are put back at the end.
+# the same upper case. The settings are those of the user that runs this;
+# they are put back at the end (scripts/macos-settings.sh): every file of
+# settings that this touches (of the user, of the user on this host, of
+# every user, managed) is as it was, byte for byte, or the run fails.
 #
 #   scripts/macos-languages.sh           # record, and fail where the tools differ
 #
@@ -46,29 +48,14 @@ passive component C {
 }
 MODEL
 
-languages_before=$(defaults read -g AppleLanguages 2> /dev/null)
-languages_set=$?
-locale_before=$(defaults read -g AppleLocale 2> /dev/null)
-locale_set=$?
-restore() {
-    if test "$languages_set" = 0; then defaults write -g AppleLanguages "$languages_before"
-    else defaults delete -g AppleLanguages 2> /dev/null
-    fi
-    if test "$locale_set" = 0; then defaults write -g AppleLocale "$locale_before"
-    else defaults delete -g AppleLocale 2> /dev/null
-    fi
-    defaults -currentHost delete -g AppleLanguages 2> /dev/null
-    rm -f "$HOME"/Library/Preferences/ByHost/.GlobalPreferences.00000000-0000-0000-0000-000000000000.plist
-    if test -n "${system_set:-}"; then
-        if test "$system_set" = 0; then sudo defaults write /Library/Preferences/.GlobalPreferences AppleLanguages "$system_before"
-        else sudo defaults delete /Library/Preferences/.GlobalPreferences AppleLanguages 2> /dev/null
-        fi
-    fi
-    test -z "${managed:-}" || sudo rm -f "$managed"
-    echo "restored: AppleLanguages=$(defaults read -g AppleLanguages 2>&1 | tr -d '\n ') AppleLocale=$(defaults read -g AppleLocale 2>&1)"
+. scripts/macos-settings.sh
+settings_record "$out/settings" || exit 2
+finish() {
+    status=$?
+    settings_restore || exit 1
+    exit "$status"
 }
-trap restore EXIT
-echo "before: AppleLanguages=$(echo "$languages_before" | tr -d '\n ') AppleLocale=$locale_before"
+trap finish EXIT
 
 differences=0
 now() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }
@@ -161,24 +148,13 @@ defaults write -g AppleLanguages -array tr-TR
 defaults write -g AppleLocale en_US
 measure "AppleLanguages=(tr-TR) AppleLocale=en_US"
 
-# remove KEY: the setting is gone (the utility refuses on some systems)
-remove() {
-    defaults delete -g "$1" 2> /dev/null
-    defaults read -g "$1" > /dev/null 2>&1 || return 0
-    defaults delete NSGlobalDomain "$1" 2> /dev/null
-    defaults read -g "$1" > /dev/null 2>&1 || return 0
-    /usr/libexec/PlistBuddy -c "Delete :$1" "$HOME/Library/Preferences/.GlobalPreferences.plist"
-    killall cfprefsd 2> /dev/null
-    sleep 1
-    ! defaults read -g "$1" > /dev/null 2>&1
-}
 # no languages at all: the region, or nothing
-if remove AppleLanguages; then
+if settings_remove AppleLanguages; then
     for region in tr_TR en_US; do
         defaults write -g AppleLocale "$region"
         measure "no AppleLanguages, AppleLocale=$region"
     done
-    if remove AppleLocale; then
+    if settings_remove AppleLocale; then
         measure "no AppleLanguages, no AppleLocale"
     else
         echo "NOT MEASURED: no AppleLanguages, no AppleLocale (the setting cannot be removed)"
@@ -219,8 +195,13 @@ LANG=az_Latn_AZ.UTF-8
 '
 defaults write -g AppleLanguages -array
 measure "AppleLanguages=()"
-defaults write -g AppleLanguages tr-TR
-measure "AppleLanguages=tr-TR, not a list"
+# no list but a text: newer systems keep the list (measured on 26.6.2)
+defaults write -g AppleLanguages -string tr-TR
+if test "$(defaults read-type -g AppleLanguages 2> /dev/null)" = "Type is string"; then
+    measure "AppleLanguages=tr-TR, not a list"
+else
+    echo "NOT MEASURED: AppleLanguages a text and no list (defaults keeps $(settings_show AppleLanguages))"
+fi
 MORE_ENVIRONMENTS=
 
 # other places of settings: of this host only, of every user, managed; and

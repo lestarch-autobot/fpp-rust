@@ -27,14 +27,18 @@
 //! any other name the runtime starts with UTF-8.
 //!
 //! That is the runtime on Linux, where the expected output of the tests is
-//! generated. On macOS the runtime differs in two things
-//! (`scripts/differential-locales.py --system` compares the tools there in
-//! the locales `C`, none, `en_US.UTF-8` and `en_US.ISO8859-1`):
+//! generated. On macOS the runtime differs (`scripts/macos-streams.sh`
+//! records it, `fpp/tests/macos-streams` is the record, and
+//! `scripts/differential-locales.py --system` compares the tools there):
 //!
 //! - arguments and file names are UTF-8 in every locale, so no file name is
 //!   refused; only the standard streams have the character set of the
 //!   locale;
-//! - where no variable names a locale, the standard streams are UTF-8.
+//! - which character set that is follows the settings of the user too:
+//!   `Locale::codeset`;
+//! - in a locale of a character set of more than one byte the streams are
+//!   UTF-8, and so in every other that the runtime has no character set
+//!   for: [`MACOS_CODESETS`] has each character set of macOS.
 //!
 //! The C library of macOS writes `ISO8859-N` for `ISO-8859-N`; its other
 //! names that differ from those of the GNU C library are not recorded, and
@@ -78,7 +82,7 @@ fn streams() -> &'static Native {
             return Native::Utf8;
         }
         match Locale::of_process().codeset() {
-            Some(codeset) => of_codeset(&codeset),
+            Some(codeset) => of_codeset(&codeset, cfg!(target_os = "macos")),
             None => Native::Ascii,
         }
     })
@@ -100,17 +104,47 @@ fn is_ascii_name(name: &str) -> bool {
     ["ANSI_X3.4-1968", "US-ASCII", "ASCII", "646"].contains(&name)
 }
 
+/// Every character set of the locales of macOS 26 (`locale -a`), by the
+/// name that its C library has for it (`locale charmap`), and the
+/// character set in which the Java runtime writes the standard streams in
+/// such a locale. Measured, a locale of each
+/// (`fpp/tests/macos-streams`): the runtime has the name of the C library
+/// in its property `stdout.encoding`, and writes UTF-8 where it has no
+/// character set for that name, as for `GBK` and `SJIS`.
+static MACOS_CODESETS: &str = include_str!("macos_codesets.txt");
+
+/// The character set of the streams of the runtime on macOS for the name
+/// `codeset` of the C library, or `None` for a name that is not in
+/// [`MACOS_CODESETS`]: a character set that macOS 26 does not have.
+fn of_macos(codeset: &str) -> Option<Native> {
+    let mut listed = MACOS_CODESETS
+        .lines()
+        .filter_map(|line| line.split_once(' '));
+    let (_, charset) = listed.find(|(name, _)| *name == codeset)?;
+    Some(match charset {
+        "UTF-8" => Native::Utf8,
+        "US-ASCII" => Native::Ascii,
+        charset => Native::Other(Box::new(NativeCharset::of_name(charset)?)),
+    })
+}
+
+/// The character set of the streams for a name of the C library of macOS
+/// that is not listed. Every listed name that the runtime has no character
+/// set for is UTF-8 (13 of 13), so this is too; it is not measured, and
+/// `scripts/macos-streams.sh` fails on a system that has such a name.
+fn of_unlisted_on_macos() -> Native {
+    Native::Utf8
+}
+
 /// The character set that the Java runtime starts with where the C library
-/// names the character set of the locale `codeset`.
-fn of_codeset(codeset: &str) -> Native {
+/// names the character set of the locale `codeset`, on macOS or on Linux.
+fn of_codeset(codeset: &str, macos: bool) -> Native {
+    if macos {
+        return of_macos(codeset).unwrap_or_else(of_unlisted_on_macos);
+    }
     if is_ascii_name(codeset) {
         return Native::Ascii;
     }
-    // the C library of macOS writes ISO8859-1 for ISO-8859-1
-    let codeset = match codeset.strip_prefix("ISO8859-") {
-        Some(part) => format!("ISO-8859-{part}"),
-        None => codeset.to_string(),
-    };
     let mut known = CODESETS.lines().filter_map(|line| line.split_once(' '));
     known
         .find(|(name, _)| *name == codeset)
@@ -185,10 +219,18 @@ fn encode_lossy_in(native: fn() -> &'static Native, text: &str) -> Vec<u8> {
     if text.is_ascii() {
         return text.into();
     }
-    match native() {
-        Native::Utf8 => text.into(),
-        Native::Ascii => encode_ascii(text),
-        Native::Other(charset) => charset.encode_lossy(text),
+    native().encode_lossy(text)
+}
+
+impl Native {
+    /// `text` in the character set, `?` for a character that it does not
+    /// have.
+    fn encode_lossy(&self, text: &str) -> Vec<u8> {
+        match self {
+            Native::Utf8 => text.into(),
+            Native::Ascii => encode_ascii(text),
+            Native::Other(charset) => charset.encode_lossy(text),
+        }
     }
 }
 
@@ -281,24 +323,78 @@ mod tests {
 
     #[test]
     fn the_character_sets_of_the_c_library_are_those_of_the_runtime() {
-        assert!(matches!(of_codeset("ANSI_X3.4-1968"), Native::Ascii));
-        assert!(matches!(of_codeset("UTF-8"), Native::Utf8));
+        assert!(matches!(of_codeset("ANSI_X3.4-1968", false), Native::Ascii));
+        assert!(matches!(of_codeset("UTF-8", false), Native::Utf8));
         // a character set that the runtime does not have
-        assert!(matches!(of_codeset("ARMSCII-8"), Native::Utf8));
-        let Native::Other(latin1) = of_codeset("ISO-8859-1") else {
+        assert!(matches!(of_codeset("ARMSCII-8", false), Native::Utf8));
+        let Native::Other(latin1) = of_codeset("ISO-8859-1", false) else {
             panic!("ISO-8859-1 is a character set of the runtime");
         };
         assert_eq!(latin1.decode(b"caf\xE9"), "caf\u{E9}");
         assert_eq!(latin1.encode("caf\u{E9}"), Some(b"caf\xE9".to_vec()));
         assert_eq!(latin1.encode("\u{65E5}"), None);
         assert_eq!(latin1.encode_lossy("caf\u{E9} \u{65E5}"), b"caf\xE9 ?");
-        let Native::Other(euc_jp) = of_codeset("EUC-JP") else {
+        let Native::Other(euc_jp) = of_codeset("EUC-JP", false) else {
             panic!("EUC-JP is a character set of the runtime");
         };
         assert_eq!(euc_jp.encode_lossy("caf\u{E9} \u{65E5}"), b"caf? \xC6\xFC");
         for line in CODESETS.lines() {
             let (codeset, _) = line.split_once(' ').expect("two names");
-            assert!(matches!(of_codeset(codeset), Native::Other(_)), "{codeset}");
+            assert!(
+                matches!(of_codeset(codeset, false), Native::Other(_)),
+                "{codeset}"
+            );
         }
+    }
+
+    fn names_all() -> impl Iterator<Item = &'static str> {
+        MACOS_CODESETS
+            .lines()
+            .map(|line| line.split_once(' ').unwrap().0)
+    }
+
+    /// Every case of the record of the runtime on macOS
+    /// (`fpp/tests/macos-streams`): what the tools write in the character
+    /// set that the runtime names (`stdout.encoding`) is what the runtime
+    /// wrote (`written`).
+    #[test]
+    fn the_bytes_written_on_macos_are_those_of_the_record() {
+        let record = include_str!("../tests/macos-streams/record.txt");
+        let field = |line: &'static str, name: &str| -> &'static str {
+            let value = line.split_once(name).expect(name).1;
+            value.split(' ').next().unwrap()
+        };
+        let (mut cases, mut names) = (0, std::collections::BTreeSet::new());
+        for line in record.lines().filter(|line| line.contains(" | env '")) {
+            let name = field(line, "stdout.encoding=");
+            let written = of_codeset(name, true).encode_lossy("\u{E9}|\u{3042}|\u{FFFD}");
+            let written: String = written.iter().map(|byte| format!("{byte:02x}")).collect();
+            assert_eq!(written, field(line, " written="), "{line}");
+            // a later record has more characters
+            if line.contains(" sample=") {
+                let sample = "\u{20AC}|\u{44F}|\u{4E2D}|\u{D55C}|\u{131}|\u{3B1}";
+                let written = of_codeset(name, true).encode_lossy(sample);
+                let written: String = written.iter().map(|byte| format!("{byte:02x}")).collect();
+                assert_eq!(written, field(line, " sample="), "{line}");
+            }
+            names.insert(name);
+            cases += 1;
+        }
+        assert!(cases == 2596 && names.len() == 29, "{cases} {names:?}");
+        // every character set of the record is listed, and every listed
+        // one is in the record and is one that the tools have
+        let listed = MACOS_CODESETS
+            .lines()
+            .map(|line| line.split_once(' ').unwrap().0);
+        assert_eq!(
+            listed.collect::<Vec<_>>(),
+            names.into_iter().collect::<Vec<_>>()
+        );
+        assert!(names_all().all(|name| of_macos(name).is_some()));
+        // a name that is not listed is a case of its own
+        assert!(of_macos("EBCDIC").is_none() && of_macos("ISO-8859-1").is_none());
+        assert!(matches!(of_codeset("EBCDIC", true), Native::Utf8));
+        // on Linux the runtime has these character sets
+        assert!(matches!(of_codeset("GBK", false), Native::Other(_)));
     }
 }

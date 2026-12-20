@@ -33,7 +33,7 @@ no-prolog.plist	language "tr-TR"
 nonascii-string.plist	language "tr-é"
 pi.plist	language "tr-TR"
 plain.plist	language "tr-TR"
-string-value.plist	no language
+string-value.plist	no list
 string-with-escaped.plist	language "tr-TR"
 string-with-gt.plist	language "tr-TR"
 top-array.plist	unreadable

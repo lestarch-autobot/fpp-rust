@@ -19,6 +19,7 @@
 use super::decode::Encoding;
 use super::jvm_reader::{Decoder, Step};
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 /// The longest byte string of one character (GB18030, EUC-TW).
 const LONGEST: usize = 4;
@@ -34,9 +35,31 @@ type Bytes = (u8, [u8; LONGEST]);
 /// A character set of the Java runtime that can stand for the locale.
 pub struct NativeCharset {
     encoding: Encoding,
-    /// The bytes of each character
+    /// The bytes of each character; of GB18030 those of one and of two
+    /// bytes only
     encoder: HashMap<char, Bytes>,
+    /// Whether the characters that are not in `encoder` have four bytes
+    /// that are computed (GB18030)
+    computed: bool,
+    /// Where they are, the place of each character below U+10000 in the
+    /// order of the strings of four bytes
+    basic: OnceLock<HashMap<char, u32>>,
 }
+
+/// The four bytes of GB18030 at `index` in their order.
+fn four_bytes(index: u32) -> [u8; LONGEST] {
+    let byte = |part: u32, first: u32| (first + part) as u8;
+    [
+        byte(index / 12600, 0x81),
+        byte(index / 1260 % 10, 0x30),
+        byte(index / 10 % 126, 0x81),
+        byte(index % 10, 0x30),
+    ]
+}
+
+/// The index of the four bytes of GB18030 for U+10000, and the number of
+/// strings of four bytes below it: those of the Basic Multilingual Plane.
+const SUPPLEMENTARY: u32 = (0x90 - 0x81) * 12600;
 
 impl NativeCharset {
     /// The character set that the runtime has under the canonical name
@@ -70,24 +93,31 @@ impl NativeCharset {
             Encoding::Utf8Lossy => return None,
             encoding => encoding,
         };
+        // GB18030 has every character, 1.6 million of them in four bytes:
+        // turning all of them around takes seconds, so those are computed
+        // where one is needed
+        let computed = name == "GB18030";
         let mut charset = NativeCharset {
             encoding,
             encoder: HashMap::new(),
+            computed,
+            basic: OnceLock::new(),
         };
+        let longest = if computed { 2 } else { LONGEST };
         let mut decoder = encoding.decoder();
-        charset.invert(decoder.as_mut(), &mut Vec::with_capacity(LONGEST));
+        charset.invert(decoder.as_mut(), &mut Vec::with_capacity(LONGEST), longest);
         charset.encoder.remove(&char::REPLACEMENT_CHARACTER);
         Some(charset)
     }
 
-    /// Record the characters of the byte strings that start with `prefix`,
-    /// the shorter strings first.
-    fn invert(&mut self, decoder: &mut dyn Decoder, prefix: &mut Vec<u8>) {
+    /// Record the characters of the byte strings that start with `prefix`
+    /// and have at most `longest` bytes, the shorter strings first.
+    fn invert(&mut self, decoder: &mut dyn Decoder, prefix: &mut Vec<u8>, longest: usize) {
         let mut longer = Vec::new();
         for byte in 0..=0xFF {
             prefix.push(byte);
             match decoder.step(prefix) {
-                Step::Underflow if prefix.len() < LONGEST => longer.push(byte),
+                Step::Underflow if prefix.len() < longest => longer.push(byte),
                 Step::Output {
                     consumed,
                     units,
@@ -109,7 +139,7 @@ impl NativeCharset {
         }
         for byte in longer {
             prefix.push(byte);
-            self.invert(decoder, prefix);
+            self.invert(decoder, prefix, longest);
             prefix.pop();
         }
     }
@@ -145,9 +175,60 @@ impl NativeCharset {
     }
 
     /// The bytes of `character`, if the character set has it.
-    fn bytes(&self, character: char) -> Option<&[u8]> {
-        let (length, bytes) = self.encoder.get(&character)?;
-        Some(&bytes[..usize::from(*length)])
+    fn bytes(&self, character: char) -> Option<Bytes> {
+        match self.encoder.get(&character) {
+            Some(bytes) => Some(*bytes),
+            None if self.computed => self.four_bytes_of(character),
+            None => None,
+        }
+    }
+
+    /// The character that the decoder reads from the four bytes at
+    /// `index`, if it reads one.
+    fn at(&self, index: u32) -> Option<char> {
+        let mut decoder = self.encoding.decoder();
+        match decoder.step(&four_bytes(index)) {
+            Step::Output {
+                consumed: LONGEST,
+                units,
+                count,
+            } => {
+                let mut characters = char::decode_utf16(units[..count].iter().copied());
+                match (characters.next(), characters.next()) {
+                    (Some(Ok(character)), None) => Some(character),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The four bytes of GB18030 for `character`, which has no shorter
+    /// string. Above U+FFFF they are in the order of the characters; below
+    /// (39,420 strings) the decoder is turned around when the first such
+    /// character is asked for, the first string of a character again.
+    /// U+FFFD is what the decoder reads from bytes that are no character,
+    /// so it has none here.
+    fn four_bytes_of(&self, character: char) -> Option<Bytes> {
+        if character == char::REPLACEMENT_CHARACTER {
+            return None;
+        }
+        let index = match u32::from(character) {
+            point @ 0x10000.. => SUPPLEMENTARY + (point - 0x10000),
+            _ => {
+                let basic = self.basic.get_or_init(|| {
+                    let mut basic = HashMap::new();
+                    for index in 0..SUPPLEMENTARY {
+                        if let Some(found) = self.at(index) {
+                            basic.entry(found).or_insert(index);
+                        }
+                    }
+                    basic
+                });
+                *basic.get(&character)?
+            }
+        };
+        (self.at(index) == Some(character)).then(|| (LONGEST as u8, four_bytes(index)))
     }
 
     /// The bytes that the runtime writes for `text`, if it can encode all of
@@ -155,7 +236,8 @@ impl NativeCharset {
     pub fn encode(&self, text: &str) -> Option<Vec<u8>> {
         let mut bytes = Vec::with_capacity(text.len());
         for character in text.chars() {
-            bytes.extend_from_slice(self.bytes(character)?);
+            let (length, of_character) = self.bytes(character)?;
+            bytes.extend_from_slice(&of_character[..usize::from(length)]);
         }
         Some(bytes)
     }
@@ -165,7 +247,12 @@ impl NativeCharset {
     pub fn encode_lossy(&self, text: &str) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(text.len());
         for character in text.chars() {
-            bytes.extend_from_slice(self.bytes(character).unwrap_or(b"?"));
+            match self.bytes(character) {
+                Some((length, of_character)) => {
+                    bytes.extend_from_slice(&of_character[..usize::from(length)]);
+                }
+                None => bytes.push(b'?'),
+            }
         }
         bytes
     }

@@ -16,6 +16,9 @@ cli)
     scripts/differential-cli.sh
     scripts/test-differential.sh
     scripts/test-differential-corpus.sh
+    # The scripts that change the settings of macOS, with stand-ins for its
+    # utilities: a run inside another is refused and nothing is lost
+    scripts/test-macos-settings.sh
     shellcheck -S warning scripts/*.sh scripts/fprime/*.sh
     # The index of the scripts names every script
     for script in scripts/*.sh scripts/*.py scripts/fprime/*.sh scripts/fprime/*.py; do
