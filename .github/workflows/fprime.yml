@@ -26,6 +26,9 @@ on:
       builds:
         description: Builds to run and compare (see scripts/fprime/build.sh)
         default: framework ref framework-ut ref-ut fpptest-ut project
+      release-builds:
+        description: Builds to run and compare with the fprime-fpp release as well
+        default: framework ref
 
 concurrency:
   # A push to main is its own group: a merge does not cancel the run of
@@ -65,7 +68,13 @@ jobs:
     env:
       BUILDS: ${{ inputs.builds || (github.event_name == 'schedule' && matrix.weekly) || matrix.builds }}
       # The builds that are also compared with the fprime-fpp release.
-      RELEASE_BUILDS: framework ref
+      RELEASE_BUILDS: ${{ inputs.release-builds || 'framework ref' }}
+      # A build that fails to compile goes on and records its compiler
+      # errors (scripts/fprime/build.sh); the step after the builds requires
+      # the same errors of the reference tools. The unit-test builds of
+      # nasa/fprime do not compile with every compiler (docs/FPRIME.md), and
+      # that is not for this job to hide or to turn red on.
+      FPRIME_KEEP_GOING: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -122,7 +131,8 @@ jobs:
         id: key
         run: |
           . scripts/reference.sh
-          echo "key=fprime-reference-${{ matrix.name }}-${FPP_REFERENCE_COMMIT:?}-${{ hashFiles('scripts/fprime/**') }}-${BUILDS// /+}" >> "$GITHUB_OUTPUT"
+          # The image of the runner: its compiler decides what compiles.
+          echo "key=fprime-reference-${{ matrix.name }}-${ImageVersion:-}-${FPP_REFERENCE_COMMIT:?}-${{ hashFiles('scripts/fprime/**') }}-${BUILDS// /+}-${RELEASE_BUILDS// /+}" >> "$GITHUB_OUTPUT"
       - name: Reference files from the cache
         id: cache
         uses: actions/cache@v4
@@ -156,6 +166,13 @@ jobs:
           . scripts/fprime/pins.sh
           pip install -q --force-reinstall --no-deps "fprime-fpp==$FPRIME_FPP_VERSION"
           FPRIME_FPP_IMPLEMENTATION=nasa scripts/fprime/build.sh "$FPRIME" out/release $RELEASE_BUILDS
+      # Before the files: a build that fails with fpp-rust alone fails here.
+      - name: Compare the compiler failures of the builds
+        run: |
+          python3 scripts/fprime/failures.py --self-test
+          scripts/fprime/compare-failures.sh --self-test
+          scripts/fprime/compare-failures.sh out/ref out/rust $BUILDS
+          scripts/fprime/compare-failures.sh out/release out/rust $RELEASE_BUILDS
       - name: Compare the generated files, byte for byte
         run: scripts/fprime/compare.sh out/ref out/rust $BUILDS
       # The pinned nasa/fpp commit is the release that F Prime pins

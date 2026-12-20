@@ -24,6 +24,15 @@
 #                         tool set builds at the same absolute path)
 #   FPRIME_CHECK=1        after a unit-test build, run its tests
 #                         (`fprime-util check --all`)
+#   FPRIME_KEEP_GOING=1   when the build fails, build on past the failure
+#                         (`-k`), write the compiler errors to
+#                         <output-dir>/<b>.failures (failures.py) and go on:
+#                         the generated files are collected all the same.
+#                         A build that fails without a compiler error still
+#                         stops here. Without a failure the file is empty.
+#                         Compare the files of two tool sets with
+#                         compare-failures.sh: a failure is the F Prime
+#                         sources' own only if the reference tools have it too
 #   FPRIME_FPP_IMPLEMENTATION=fpp-rust|nasa
 #                         fail before building unless the installed
 #                         fprime-fpp is that one (check-implementation.sh)
@@ -115,6 +124,19 @@ collect()
       -not -perm -u+x -print0 | sort -z | tar -cf - --null -T -) | tar -xf - -C "$dest"
 }
 
+# Build the cache $2 of build $1 past its failures and write the compiler
+# errors to $out/$1.failures. Fails unless the build failed in compiling.
+keep_going()
+{
+  local name=$1 cache=$2 flag=-k
+  test -f "$cache/build.ninja" && flag='-k 0'
+  echo "== $name: failed; building on past the failure"
+  # shellcheck disable=SC2086
+  cmake --build "$cache" -j "$jobs" -- $flag > "$out/$name.keep-going.log" 2>&1
+  python3 "$(dirname "$0")/failures.py" "$fprime" "$out/$name.keep-going.log" > "$out/$name.failures" || return 1
+  echo "== $name: $(grep -c ' error: ' "$out/$name.failures") compiler errors in $(grep -c '^FAILED ' "$out/$name.failures") translation units"
+}
+
 run_build()
 {
   local name=$1 dir cache ut=
@@ -142,8 +164,14 @@ run_build()
   ) > "$out/$name.log" 2>&1
   then
     tail -n 40 "$out/$name.log" >&2
-    echo "error: build $name failed; see $out/$name.log" >&2
-    exit 1
+    if test -z "${FPRIME_KEEP_GOING:-}" || ! keep_going "$name" "$cache"
+    then
+      echo "error: build $name failed; see $out/$name.log" >&2
+      exit 1
+    fi
+  elif test -n "${FPRIME_KEEP_GOING:-}"
+  then
+    : > "$out/$name.failures"
   fi
   collect "$cache" "$out/$name"
   mv "$out/.record" "$out/$name/fpp-invocations"

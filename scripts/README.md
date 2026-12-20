@@ -88,6 +88,8 @@ describes the workflows that use them.
 | `fprime/wheel.sh`, `fprime/wheel-version.sh` | build the `fprime-fpp` wheel; the version its tools report |
 | `fprime/check-implementation.sh` | which `fprime-fpp` an environment builds with: fpp-rust or nasa/fpp (pip cannot tell) |
 | `fprime/check-junit.py` | fails unless the JUnit report of the Ref integration tests has tests and none failed or was skipped (`--self-test`) |
+| `fprime/failures.py` | the compiler errors of a build log, in a form that builds with two tool sets share (`--self-test`) |
+| `fprime/compare-failures.sh` | a build of F Prime may fail to compile only as it does with the reference tools (`FPRIME_KEEP_GOING=1` of `build.sh`; `--self-test`) |
 | `fprime/build.sh` | build F Prime with the tools on `PATH`; collect generated files and tool runs |
 | `fprime/project.sh` | make a project outside the F Prime repository (the build `project`) |
 | `fprime/compare.sh` | compare two collections byte for byte (fpp-rust with the reference, and with the `fprime-fpp` release) |
