@@ -183,7 +183,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fprime-build-${{ matrix.name }}
-          path: out/*.log
+          path: out/**/*.log
 
   # The unit tests of F Prime that run generated code, built with fpp-rust:
   # the framework (which includes Svc), Ref and FppTest. `fprime-util check`
@@ -219,7 +219,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fprime-unit-tests
-          path: out/*.log
+          path: out/**/*.log
 
   # The integration tests of the Ref deployment, as the F Prime CI runs them
   # (nasa/fprime .github/workflows/ref.yml): the GDS loads the dictionary
