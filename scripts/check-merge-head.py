@@ -8,7 +8,9 @@ Run it on the head of a pull request before merging, and on the merged
 commit. It reads the check runs of the commit (`gh api`) and takes, for
 each name, the run that started last: a job that was run again replaces
 its earlier run. That run must have ended as `success`, or as `skipped`
-for a name in SKIPPED. A check that was cancelled (GitHub found no runner,
+for a name in SKIPPED (the jobs that a condition skips by design: the
+self-test, which CI runs, fails unless the list is the jobs of the
+workflows that have a condition). A check that was cancelled (GitHub found no runner,
 or the run was superseded), that is still running, or that failed, did not
 run to a verdict: the commit is not green, whatever a job of another name
 or an earlier run of the same name says. Run the job again through the API
@@ -26,14 +28,21 @@ It prints the number of passed checks per platform.
 
 import argparse
 import collections
+import glob
 import json
+import os
+import re
 import subprocess
 import sys
 
-# Checks that are skipped by design on a pull request
+# Checks that are skipped by design: on a pull request, or in a repository
+# that is not the one that publishes. `--self-test` fails unless these two
+# sets are the jobs of the workflows that have a condition (`workflow_jobs`)
 SKIPPED = {
     "F Prime Ref integration tests with the GDS (linux-x86_64)",
     "Attach the distributions to the release",
+    "Attach release tarballs",
+    "Publish to crates.io",
 }
 
 # The jobs of their own on macOS: skipped unless the repository variable
@@ -81,6 +90,74 @@ def verdict(runs, macos=True):
     return problems, passed
 
 
+def workflow_jobs(text):
+    """The jobs of a workflow as (name, condition, needs): the condition is
+    None for a job without `if:`. The file is read by indentation, as the
+    workflows of this repository are written (scripts/check-job-timeouts.py);
+    a condition or `needs` that is not on its line is refused."""
+    jobs, inside, job = [], False, None
+    for line in text.splitlines():
+        if re.match(r"\S", line):
+            inside = line.startswith("jobs:")
+        elif inside and (key := re.match(r"  ([\w.-]+):\s*(#.*)?$", line)):
+            job = {"key": key.group(1), "name": key.group(1), "if": None, "needs": []}
+            jobs.append(job)
+        elif inside and job and (field := re.match(r"    (name|if|needs):\s*(.*?)\s*$", line)):
+            what, value = field.groups()
+            if what != "name" and (not value or value[0] in ">|"):
+                sys.exit(f"error: job `{job['key']}`: `{what}:` is not on one line")
+            if what == "needs":
+                job["needs"] = re.findall(r"[\w.-]+", value)
+            else:
+                job[what] = value.strip("'\"") if what == "name" else re.sub(r"^\$\{\{\s*|\s*\}\}$", "", value)
+    return [(job["name"], job["if"], job["needs"]) for job in jobs], {job["key"]: job["name"] for job in jobs}
+
+
+def skippable(text):
+    """The names of the jobs of a workflow that may end as `skipped`, as
+    (by design, without macOS): a job with a condition that is not
+    `always()`, and a job without one that needs such a job."""
+    jobs, names = workflow_jobs(text)
+    design, macos = set(), set()
+    changed = True
+    while changed:
+        changed = False
+        for name, condition, needs in jobs:
+            if name in design | macos or (condition is not None and "always()" in condition):
+                continue
+            needed = {names.get(key) for key in needs}
+            if condition is not None and "MACOS_CI" in condition or condition is None and needed & macos:
+                macos.add(name)
+            elif condition is not None or needed & design:
+                design.add(name)
+            else:
+                continue
+            if "${{" in name:
+                sys.exit(f"error: job `{name}` may be skipped and is named by its matrix")
+            changed = True
+    return design, macos
+
+
+def audit():
+    """Fails unless SKIPPED and SKIPPED_WITHOUT_MACOS are the jobs of the
+    workflows of this checkout that may end as `skipped`."""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
+    design, macos = set(), set()
+    files = sorted(glob.glob(os.path.join(root, "*.yml")) + glob.glob(os.path.join(root, "*.yaml")))
+    for path in files:
+        with open(path) as workflow:
+            of_design, of_macos = skippable(workflow.read())
+        design |= of_design
+        macos |= of_macos
+    problems = []
+    for listed, found, what in ((SKIPPED, design, "SKIPPED"), (SKIPPED_WITHOUT_MACOS, macos, "SKIPPED_WITHOUT_MACOS")):
+        problems += [f"`{name}` may be skipped and is not in {what}" for name in sorted(found - listed)]
+        problems += [f"`{name}` is in {what} and no job with a condition has this name" for name in sorted(listed - found)]
+    if problems or not files:
+        sys.exit("error: scripts/check-merge-head.py and the workflows differ:\n  " + "\n  ".join(problems or ["no workflow"]))
+    print(f"{len(files)} workflows: {len(design)} jobs skipped by design, {len(macos)} without macOS, all listed")
+
+
 def macos_ci(repo):
     """Whether the repository variable MACOS_CI is `true`. A variable that
     is not there is off; any other failure to read it is an error."""
@@ -118,7 +195,31 @@ def self_test():
     # A job that was run again and passed replaces its cancelled run
     again = green + [run(wheel, "cancelled"), run(wheel, "success", "2026-01-02T00:00:00Z")]
     assert verdict(again)[0] == [], verdict(again)[0]
-    assert verdict(green + [run(sorted(SKIPPED)[0], "skipped")])[0] == []
+    for name in sorted(SKIPPED):
+        assert verdict(green + [run(name, "skipped")])[0] == [], name
+        assert verdict(green + [run(name, "cancelled")])[0], name
+    # The jobs of a workflow that may be skipped
+    workflow = """on: push
+jobs:
+  build:
+    name: Build
+    steps: []
+  release:
+    name: Attach release tarballs
+    if: github.event_name == 'release'
+    needs: [ build ]
+  after:
+    needs: release
+  mac:
+    name: "Mac"
+    if: ${{ vars.MACOS_CI == 'true' }}
+  gate:
+    if: always()
+    needs: [mac, release]
+env:
+  if: x
+"""
+    assert skippable(workflow) == ({"Attach release tarballs", "after"}, {"Mac"}), skippable(workflow)
     # Without the variable macOS has no check, and its own jobs are skipped
     linux = [r for r in green if "(macos)" not in r["name"]]
     off = linux + [run(name, "skipped") for name in sorted(SKIPPED_WITHOUT_MACOS)]
@@ -133,6 +234,7 @@ def self_test():
         assert verdict(runs, macos)[0], f"not refused: {what}"
     planted = {**planted, **planted_off}
     print(f"self-test passed: {len(planted)} planted commits refused")
+    audit()
 
 
 def main():
