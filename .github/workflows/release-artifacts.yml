@@ -1,0 +1,162 @@
+name: Release artifacts
+
+# The release of this repository. (release.yml publishes crates under the
+# fpp-tools names and runs in fprime-community/fpp-tools only.)
+#
+# On a tag `v*`: builds the executables for Linux x86-64 and Linux aarch64
+# (macOS only with the repository variable MACOS_CI, docs/macos-ci.md), the
+# fprime-fpp wheels, the fpp-tools wheels and source distributions, the VS
+# Code extensions and a file of SHA-256 checksums; installs and runs them in
+# a container that has nothing of this repository; then creates the GitHub
+# release of the tag with these files.
+#
+# The fpp-tools packages take the version of the tag, which must be a
+# version of Cargo (`v1.2.3`, `v1.2.3-rc.1`); the fprime-fpp wheel and the
+# executables report the version of nasa/fpp that they reproduce
+# (scripts/fprime/wheel-version.sh).
+#
+# By hand (workflow_dispatch), and on a pull request that changes what
+# makes a release: the same builds and the same check, and the files are
+# the artifact `release` of the run. No tag and no release is made.
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+  pull_request:
+    paths:
+      - ".github/workflows/release-artifacts.yml"
+      - ".github/workflows/pip.yml"
+      - ".github/actions/fprime-wheel/**"
+      - "scripts/release/**"
+      - "scripts/package-vsix.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-artifacts-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # What the files are named after: the tag, or the commit of a run by hand
+  LABEL: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.event.pull_request.head.sha || github.sha) }}
+
+jobs:
+  platform:
+    name: Executables, fprime-fpp wheel and VS Code extension (${{ matrix.name }})
+    if: github.repository != 'fprime-community/fpp-tools'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"name":"linux-x86_64","runner":"ubuntu-latest","target":"x86_64-unknown-linux-gnu","vsix":"linux-x64"},{"name":"linux-aarch64","runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","vsix":"linux-arm64"}',
+          vars.MACOS_CI == 'true' && ',{"name":"macos-arm64","runner":"macos-latest","target":"aarch64-apple-darwin","vsix":"darwin-arm64"}' || '')) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build, inspect, install and run the fprime-fpp wheel
+        uses: ./.github/actions/fprime-wheel
+        with:
+          name: release-${{ matrix.name }}
+          target: ${{ matrix.target }}
+      - name: Build and pack the executables
+        run: scripts/release/binaries.sh "$LABEL" "${{ matrix.name }}" release
+      - name: Package the VS Code extension with the language server
+        env:
+          # The one of the archive: built for glibc 2.28 on Linux
+          FPP_LSP_SERVER: target/release-binaries/release/fpp_lsp_server
+        run: |
+          scripts/package-vsix.sh "$PWD/release/fpp-$LABEL-${{ matrix.vsix }}.vsix"
+          unzip -l "release/fpp-$LABEL-${{ matrix.vsix }}.vsix" | grep -q 'extension/server/fpp_lsp_server$'
+      - name: Gather the files of this platform
+        run: cp fpp/dist/*.whl release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files-${{ matrix.name }}
+          path: release/*
+          if-no-files-found: error
+
+  tools-wheels:
+    name: fpp-tools
+    if: github.repository != 'fprime-community/fpp-tools'
+    uses: ./.github/workflows/pip.yml
+    # pip.yml has a job that attaches to a release made by hand; a workflow
+    # that is called may ask for no more than its caller has. The job does
+    # not run here.
+    permissions:
+      contents: write
+    with:
+      # The version of Cargo.toml in a run by hand
+      version: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
+  release:
+    name: Checksums, install in a clean container, release
+    needs: [ platform, tools-wheels ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the files of the platforms
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-files-*
+          path: release
+          merge-multiple: true
+      - name: Download the fpp-tools wheels and source distributions
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-fprime-fpp-*
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sdist-fprime-fpp-*
+          path: release
+          merge-multiple: true
+      - name: Checksums
+        working-directory: release
+        run: |
+          ls -l
+          # A wheel of one name from two jobs would have been merged into one
+          for kind in "fpp-rust-$LABEL-linux-x86_64.tar.gz" "fpp-rust-$LABEL-linux-aarch64.tar.gz" \
+              "fprime_fpp-*x86_64.whl" "fprime_fpp-*aarch64.whl" \
+              "fpp-$LABEL-linux-x64.vsix" "fpp-$LABEL-linux-arm64.vsix" \
+              "fprime_fpp_lsp-*.whl" "fprime_fpp_format-*.whl" "fprime_fpp_query-*.whl" "fprime_fpp_python-*.whl" \
+              "fprime_fpp_lsp-*.tar.gz" "fprime_fpp_format-*.tar.gz" "fprime_fpp_query-*.tar.gz" "fprime_fpp_python-*.tar.gz"
+          do
+            # shellcheck disable=SC2086
+            ls $kind > /dev/null || { echo "::error::no $kind among the release files"; exit 1; }
+          done
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - name: Install the release files in a clean container and run them
+        run: scripts/release/check-install.sh release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/*
+          if-no-files-found: error
+      # Only for a tag: a run by hand ends with the artifact above
+      - name: Create the GitHub release of the tag
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --generate-notes --verify-tag
+          fi
