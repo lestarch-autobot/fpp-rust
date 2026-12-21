@@ -192,10 +192,11 @@ cpp)
     # F Prime at the pinned commit
     scripts/differential-cpp-corpus.py \
         --known conformance/differential-cpp-known.txt reference/fpp/compiler/tools
-    if [ ! -d target/fprime/.git ]; then
+    # shellcheck source=scripts/fprime/pins.sh
+    . scripts/fprime/pins.sh
+    if [ "$(git -C target/fprime rev-parse HEAD 2>/dev/null)" != "$FPRIME_COMMIT" ]; then
         git init -q target/fprime
-        git -C target/fprime fetch -q --depth 1 https://github.com/nasa/fprime.git \
-            "$(cat conformance/fprime-commit.txt)"
+        git -C target/fprime fetch -q --depth 1 "$FPRIME_REPOSITORY" "$FPRIME_COMMIT"
         git -C target/fprime checkout -q FETCH_HEAD
     fi
     scripts/differential-cpp-corpus.py --per-directory \

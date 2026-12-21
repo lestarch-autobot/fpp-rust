@@ -129,11 +129,11 @@ Differential runs of `fpp-to-cpp` against the reference
 | --- | --- | --- | --- |
 | `reference/fpp/compiler/tools` | 1124 | 1124 | 0 |
 | nasa/fprime `devel` (83221ba82a): `Fw Svc Drv Os Utils CFDP default Fpp cmake/platform/unix`, with `--imports` | 215 | 215 | 0 |
-| nasa/fprime `devel` (6d76adb952), `--per-directory`: the files of each directory together, importing all others | 191 runs | 191 | 0 |
+| nasa/fprime `devel` (93b672bac7), `--per-directory`: the files of each directory together, importing all others | 187 runs | 187 | 0 |
 
 CI runs the first and the last row on every PR: the reference tree against
 `conformance/differential-cpp-known.txt`, F Prime at the commit in
-`conformance/fprime-commit.txt`.
+`scripts/fprime/pins.sh`.
 
 No case differs, including the models that the reference rejects.
 

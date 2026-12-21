@@ -18,9 +18,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # nasa/fprime `devel` at the time the smoke tests were last updated. The
-  # tests edit named definitions of the Ref deployment, so the model is pinned.
-  FPRIME_COMMIT: 6d76adb952ebc56b4c74e629dd9ac8cfa21b8e3b
 
 jobs:
   e2e:
@@ -47,12 +44,19 @@ jobs:
           cache-bin: false
       # After the cache step and outside of `target`: restoring the Rust cache
       # replaces `target`, which emptied a model checked out below it.
+      # The tests edit named definitions of the Ref deployment, so the model
+      # is the one pin of nasa/fprime (scripts/fprime/pins.sh).
       - name: Check out F Prime
-        uses: actions/checkout@v4
-        with:
-          repository: nasa/fprime
-          ref: ${{ env.FPRIME_COMMIT }}
-          path: fprime-model
+        run: |
+          . scripts/fprime/pins.sh
+          git init -q fprime-model
+          for attempt in 1 2 3 4; do
+            git -C fprime-model fetch -q --depth 1 "$FPRIME_REPOSITORY" "$FPRIME_COMMIT" && break
+            [ "$attempt" -lt 4 ] || exit 1
+            sleep $((attempt * 20))
+          done
+          git -C fprime-model checkout -q FETCH_HEAD
+          test "$(git -C fprime-model rev-parse HEAD)" = "$FPRIME_COMMIT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -220,12 +224,19 @@ jobs:
           key: devtools-linux-x86_64
           save-if: false
           cache-bin: false
+      # The tests edit named definitions of the Ref deployment, so the model
+      # is the one pin of nasa/fprime (scripts/fprime/pins.sh).
       - name: Check out F Prime
-        uses: actions/checkout@v4
-        with:
-          repository: nasa/fprime
-          ref: ${{ env.FPRIME_COMMIT }}
-          path: fprime-model
+        run: |
+          . scripts/fprime/pins.sh
+          git init -q fprime-model
+          for attempt in 1 2 3 4; do
+            git -C fprime-model fetch -q --depth 1 "$FPRIME_REPOSITORY" "$FPRIME_COMMIT" && break
+            [ "$attempt" -lt 4 ] || exit 1
+            sleep $((attempt * 20))
+          done
+          git -C fprime-model checkout -q FETCH_HEAD
+          test "$(git -C fprime-model rev-parse HEAD)" = "$FPRIME_COMMIT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
