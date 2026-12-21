@@ -185,6 +185,15 @@ fn default_build_cache(dir: &Path) -> String {
     }
 }
 
+/// Whether `uri` names a file that configures the project and is not FPP:
+/// `.fpp-lsp` or the `settings.ini` of F Prime. (The locations file is FPP;
+/// it is `Workspace::LocsFile`.)
+pub fn is_configuration(uri: &Uri) -> bool {
+    let path = uri.path().as_str();
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name == CONFIG_FILE_NAME || name == FPRIME_SETTINGS_FILE
+}
+
 /// Build a file `Uri` for a locs path relative to `base_dir`.
 fn locs_uri(base_dir: &Path, relative: impl AsRef<Path>) -> Option<Uri> {
     let path = base_dir.join(relative);

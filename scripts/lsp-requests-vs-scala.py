@@ -3,6 +3,7 @@
 by model: an oracle that shares no code with the server (docs/lsp-oracles.md).
 
 usage: lsp-requests-vs-scala.py [--jobs N] [--fprime DIR] [--only TEXT] [--no-corpus]
+                                [--planted KIND|each]
 
 The models: every `.fpp` file of the tests of the tools of the reference and
 of tests/supplemental (up to 20,000 bytes), each alone in a workspace with
@@ -58,6 +59,15 @@ On every model that the reference accepts:
   with the packet set (its ends included), asked at and around both ends of
   the set, for the file before, after and around it, and for twelve spans
   drawn from a seed per variant.
+
+With `--planted`, the workspace of every model gets one more file, which
+the reference never sees: a model of its own module with one error
+(fpp_lsp_server/tests/models/planted: a name of `kinds.tsv`, or `each` for
+the errors in turn, model by model). Every answer above must be the same:
+an error in one file takes nothing from the other files. (The sweep of the
+server, `unrelated_error_tests.rs`, compares the answers with and without
+the error; this one compares them with the reference, so an answer that is
+missing both times does not pass.)
 
 Fails unless every kind of symbol, every construct and every request was
 compared at least once, on the corpus.
@@ -1154,12 +1164,40 @@ def fprime(directory):
     return Model("fprime", workspace, sorted(str(p) for p in workspace.rglob("*.fpp")))
 
 
+PLANTED = ROOT / "fpp_lsp_server/tests/models/planted"
+
+
+def planted_kinds():
+    """The errors to plant: name -> text of the file"""
+    valid = (PLANTED / "valid.fpp").read_text()
+    kinds = {}
+    for line in (PLANTED / "kinds.tsv").read_text().splitlines():
+        name, text, replacement = line.split("\t")
+        assert valid.count(text) == 1, line
+        kinds[name] = valid.replace(text, replacement.replace("\\n", "\n"))
+    return kinds
+
+
+def plant(model, text):
+    """Add the file with an error to the workspace of a model"""
+    has_fw = False
+    for path in model.workspace.rglob("*.fpp*"):
+        try:
+            has_fw = has_fw or "module Fw" in path.read_text()
+        except (OSError, UnicodeDecodeError):
+            pass
+    if not has_fw:
+        shutil.copy(PLANTED / "fw.fpp", model.workspace / "zz-planted-fw.fpp")
+    (model.workspace / "zz-planted.fpp").write_text(text)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--fprime")
     parser.add_argument("--only")
     parser.add_argument("--no-corpus", action="store_true")
+    parser.add_argument("--planted")
     arguments = parser.parse_args()
     scala_oracle.build([])
     if SCRATCH.exists():
@@ -1207,6 +1245,15 @@ def main():
             variant.parent.mkdir(exist_ok=True)
             variant.write_text(changed)
             model.variants[str(variant)] = (path, offset)
+
+    planted = collections.Counter()
+    if arguments.planted:
+        kinds = planted_kinds()
+        names = sorted(kinds) if arguments.planted == "each" else [arguments.planted]
+        for number, (model, _) in enumerate(accepted):
+            name = names[number % len(names)]
+            plant(model, kinds[name])
+            planted[name] += 1
 
     def run(pair):
         model, rows = pair
@@ -1262,6 +1309,8 @@ def main():
                 counts["FAIL action applied"] += 1
     for name in ended:
         print(f"not asked, the reference ends on the formatted copy: {name}")
+    for name, count in sorted(planted.items()):
+        print(f"{count:8d} models with an error planted in another file: {name}")
     for what, count in sorted(skipped.items()):
         print(f"{count:8d} not compared: {what}")
     for what, count in sorted(counts.items()):

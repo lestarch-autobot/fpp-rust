@@ -1,0 +1,8 @@
+undefined-symbol	constant zz = 1	constant zz = zzNoSuchName
+duplicate-port	output port other: P	output port pout: P
+repeated-match-name	match pin with pout	match pin with pin
+channel-type-not-displayable	telemetry ch: U32	telemetry ch: T
+channel-type-undefined	telemetry ch: U32	telemetry ch: ZzNoSuchType
+redefinition	type T	type T\n  type T
+use-def-cycle	constant zz = 1	constant zz = zy
+syntax-error	constant zz = 1	constant zz =

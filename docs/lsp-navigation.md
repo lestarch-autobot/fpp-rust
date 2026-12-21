@@ -242,6 +242,44 @@ happens to be spelled like the port type would give two meanings to one
 place; and the port type is named by the kind (`event`), a keyword, which
 names nothing under the rule above.
 
+## An error somewhere else in the project
+
+`fpp-check` stops at the first error. The editor does not: one constant
+with an undefined name made every port and channel of the project
+unknown to definition, hover and completion, and its diagrams empty
+(thirteenth review, finding 1). The analysis of the editor
+(`Analysis::go_on_past_errors`, which the server alone calls) goes on past a pass that fails and past a definition that a pass
+refuses: the definition is left out of what the later passes build (a
+component whose member fails keeps its other members,
+`refused_component_map`), and everything that does not use it is analyzed
+as in a valid model. The diagnostics are still those of `fpp-check`: the
+first error, and nothing on a model that it accepts
+(`scripts/lsp-diagnostics-vs-check.py`). The compiler tools do not take
+this path: they stop at the first error as before
+(`scripts/differential-errors.sh`, `scripts/differential-corpus.py`).
+
+`fpp_lsp_server/src/unrelated_error_tests.rs` adds a file with one error to
+every workspace of the corpus (eight kinds, `tests/models/planted/kinds.tsv`)
+and requires every answer in every other file to be the answer of the valid
+workspace: definition, hover, references, completion, `fpp/diagramElements`
+and `fpp/diagram`. `scripts/lsp-requests-vs-scala.py --planted each` asks
+the same of the Scala reference, so that an answer that is wrong with and
+without the error does not pass.
+
+## A name that the parser supplied
+
+The name that the parser reads where none is written
+(`fpp_parser::MISSING_NAME`) is in no answer and no diagnostic. One place
+removes it: `fpp_lsp_server/src/missing.rs`, which the dispatcher applies to
+the result of every request but those that return the text of the document
+(formatting), and `diagnostics.rs` drops a diagnostic that names it, or
+whose related information does. An element of a list that names it is
+removed, an object that names it becomes `null`, and a request whose whole
+answer is such a text is refused.
+`no_answer_names_what_is_not_written` (`navigation_sweep_tests.rs`) asks
+every request on the models with a name removed and fails on the name in
+any answer or published diagnostic; with the filter off it fails.
+
 ## Test
 
 `fpp_lsp_server/src/navigation_sweep_tests.rs` asks the three requests at the first

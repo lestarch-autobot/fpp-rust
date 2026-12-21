@@ -24,6 +24,36 @@ pub use id_map::IdMap;
 /// about 1.4 s in a release build
 pub const HASHED_ELEMENTS_PER_UNIT: u64 = 1 << 10;
 
+/// The result of a pass, in the list of passes
+pub(crate) trait Pass {
+    /// [`Analysis::after_pass`]
+    fn pass(self, a: &Analysis) -> std::ops::ControlFlow<()>;
+}
+
+impl Pass for std::ops::ControlFlow<()> {
+    #[inline]
+    fn pass(self, a: &Analysis) -> std::ops::ControlFlow<()> {
+        a.after_pass(self)
+    }
+}
+
+/// What a pass keeps of where it is in the model, for
+/// [`Analysis::member`]
+struct Place {
+    scope_name_list: std::collections::VecDeque<String>,
+    nested_scope: NestedScope,
+    parent_symbol: Option<Symbol>,
+    template_def_id: Option<fpp_core::Node>,
+    template_expansion: Option<fpp_core::Node>,
+    template_expansion_id: Option<fpp_core::Node>,
+    /// Whether a component, a component instance, an interface, a
+    /// topology, a dictionary, a set of telemetry packets is under
+    /// construction
+    under_construction: [bool; 6],
+    /// Whether a use-def path is open
+    on_a_path: bool,
+}
+
 /// The analysis data structure
 #[derive(Debug)]
 pub struct Analysis {
@@ -35,6 +65,14 @@ pub struct Analysis {
     /// stops at the same place on every machine.
     /// Set through [`Analysis::stop_after_error_when`].
     stop_after_error: Option<fn(u64) -> bool>,
+    /// Whether [`Analysis::stop_after_error`] has said to stop
+    stopped: std::sync::atomic::AtomicBool,
+    /// Who is told that the analysis goes on where a compiler tool ends:
+    /// see [`Analysis::go_on_past_errors`]. A compiler tool leaves it unset
+    goes_on: Option<fn()>,
+    /// The members of definitions that ended a pass of an analysis that
+    /// goes on: the passes after it leave them out
+    left_out: HashSet<fpp_core::Node>,
     /// Who is told of every early return ([`Analysis::early`])
     early_returns: Option<fn(&'static std::panic::Location<'static>)>,
     /// The work done so far, in units: see [`Analysis::spend`]
@@ -209,6 +247,141 @@ impl Analysis {
         self.early_returns = Some(trace);
     }
 
+    /// Go on where a compiler tool ends the analysis, for an editor, and
+    /// tell `told` each time. A compiler tool never calls this, and then
+    /// nothing below differs from the reference: the first error of a
+    /// pass that cannot go on ends the analysis.
+    ///
+    /// With it, a member of a definition (of a module, a component, a
+    /// topology, ...) on which a pass ends is left out of that pass and of
+    /// every pass after it, and the pass goes on with the next member; a
+    /// pass that ends does not end the passes after it. What does not depend on the member that
+    /// failed is analyzed as in a model without it. What does depend on
+    /// it finds no entry and is left out too ([`Analysis::skip`]), or
+    /// reports an error that is a consequence of the first: `told` is
+    /// called at each such end, so that the editor can leave out what is
+    /// reported after it, as it did when the analysis ended there.
+    pub fn go_on_past_errors(&mut self, told: fn()) {
+        self.goes_on = Some(told);
+    }
+
+    /// Whether the analysis goes on past its errors
+    /// ([`Analysis::go_on_past_errors`])
+    pub(crate) fn goes_on_past_errors(&self) -> bool {
+        self.goes_on.is_some()
+    }
+
+    fn place(&self) -> Place {
+        Place {
+            scope_name_list: self.scope_name_list.clone(),
+            nested_scope: self.nested_scope.clone(),
+            parent_symbol: self.parent_symbol.clone(),
+            template_def_id: self.template_def_id,
+            template_expansion: self.template_expansion,
+            template_expansion_id: self.template_expansion_id,
+            under_construction: [
+                self.component.is_some(),
+                self.component_instance.is_some(),
+                self.interface.is_some(),
+                self.topology.is_some(),
+                self.dictionary.is_some(),
+                self.tlm_packet_set.is_some(),
+            ],
+            on_a_path: !self.use_def_symbol_set.is_empty()
+                || !self.use_def_matching_list.is_empty(),
+        }
+    }
+
+    /// Back to `place`, after a member that ended its walk there. What
+    /// the member left under construction is dropped
+    fn return_to(&mut self, place: Place) {
+        self.scope_name_list = place.scope_name_list;
+        self.nested_scope = place.nested_scope;
+        self.parent_symbol = place.parent_symbol;
+        self.template_def_id = place.template_def_id;
+        self.template_expansion = place.template_expansion;
+        self.template_expansion_id = place.template_expansion_id;
+        let [
+            component,
+            instance,
+            interface,
+            topology,
+            dictionary,
+            packets,
+        ] = place.under_construction;
+        if !component {
+            self.component = None;
+        }
+        if !instance {
+            self.component_instance = None;
+        }
+        if !interface {
+            self.interface = None;
+        }
+        if !topology {
+            self.topology = None;
+        }
+        if !dictionary {
+            self.dictionary = None;
+        }
+        if !packets {
+            self.tlm_packet_set = None;
+        }
+        if !place.on_a_path {
+            self.use_def_symbol_set.clear();
+            self.use_def_matching_list.clear();
+        }
+    }
+
+    /// Visit a member of a definition with `visit` (the `visit_member` of
+    /// the passes). An analysis that goes on past its errors
+    /// ([`Analysis::go_on_past_errors`]) goes on with the next member when
+    /// this one ends the walk; any other ends there, as the reference.
+    #[inline]
+    pub(crate) fn member(
+        &mut self,
+        member: fpp_core::Node,
+        visit: impl FnOnce(&mut Analysis) -> std::ops::ControlFlow<()>,
+    ) -> std::ops::ControlFlow<()> {
+        let Some(told) = self.goes_on else {
+            return visit(self);
+        };
+        if self.left_out.contains(&member) {
+            return std::ops::ControlFlow::Continue(());
+        }
+        let place = self.place();
+        let ended = visit(self);
+        if ended.is_continue() || self.stopped() {
+            return ended;
+        }
+        self.return_to(place);
+        self.left_out.insert(member);
+        told();
+        std::ops::ControlFlow::Continue(())
+    }
+
+    /// The result of a pass that returned `ended`: the same, unless the
+    /// analysis goes on past its errors ([`Analysis::go_on_past_errors`]).
+    /// Then the passes that follow run, except after a stop
+    /// ([`Analysis::stop_after_error`]).
+    pub(crate) fn after_pass(&self, ended: std::ops::ControlFlow<()>) -> std::ops::ControlFlow<()> {
+        let Some(told) = self.goes_on else {
+            return ended;
+        };
+        if self.stopped() {
+            return std::ops::ControlFlow::Break(());
+        }
+        if ended.is_break() {
+            told();
+        }
+        std::ops::ControlFlow::Continue(())
+    }
+
+    /// Whether [`Analysis::stop_after_error`] has said to stop
+    fn stopped(&self) -> bool {
+        self.stopped.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// Stop the analysis at its stops when `reported` says so, given the work
     /// done so far (the field `stop_after_error`). Set once, before the
     /// analysis runs, by the tool that owns it.
@@ -221,7 +394,11 @@ impl Analysis {
     /// what the tool prints.
     pub fn stop_after_error(&self) -> std::ops::ControlFlow<()> {
         match self.stop_after_error {
-            Some(reported) if reported(self.work()) => std::ops::ControlFlow::Break(()),
+            Some(reported) if reported(self.work()) => {
+                self.stopped
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
+                std::ops::ControlFlow::Break(())
+            }
             _ => std::ops::ControlFlow::Continue(()),
         }
     }
@@ -292,6 +469,9 @@ impl Analysis {
             skipped: Default::default(),
             stop_after_error: None,
             early_returns: None,
+            stopped: std::sync::atomic::AtomicBool::new(false),
+            goes_on: None,
+            left_out: Default::default(),
             work: std::sync::atomic::AtomicU64::new(0),
             hash_budget: None,
             hash_work: std::sync::atomic::AtomicU64::new(0),

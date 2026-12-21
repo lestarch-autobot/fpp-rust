@@ -206,6 +206,27 @@ thread_local! {
 }
 
 thread_local! {
+    /// Whether what the analysis on this thread reports from now on is
+    /// left out: see [`analysis_goes_on`]
+    static AFTER_AN_ERROR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The analysis of the server goes on where `fpp-check` ends
+/// (`Analysis::go_on_past_errors`), so that what does not depend on an
+/// error is still analyzed and answered. What it reports from there on is
+/// not published, as before, when it ended there: it may be a consequence
+/// of the error that ended it, and `fpp-check` reports neither.
+pub fn analysis_goes_on() {
+    AFTER_AN_ERROR.set(true)
+}
+
+/// The analysis is over: what this thread reports next (the syntax errors
+/// of the next file it parses) is published
+pub fn analysis_ends() {
+    AFTER_AN_ERROR.set(false)
+}
+
+thread_local! {
     /// Whether what this thread reports now is kept beyond [`DIAGNOSTICS_LIMIT`]
     static BEYOND_LIMIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -227,6 +248,7 @@ pub static SLOW_ANALYSIS_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::A
 pub fn analysis_starts() {
     ERROR_REPORTED.set(false);
     WORK_AT_FIRST_ERROR.set(None);
+    AFTER_AN_ERROR.set(false);
 }
 
 /// Whether the analysis on this thread, which has done `work`, has done
@@ -255,6 +277,9 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
         let encoding = self.1;
         // Before the location: it is not computed for what is left out
         let counted = !BEYOND_LIMIT.get();
+        if AFTER_AN_ERROR.get() && counted {
+            return;
+        }
         if let Some(file) = diagnostic.span.file.upgrade() {
             let state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
             let span = &diagnostic.span;
@@ -325,6 +350,15 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                     "{left_out} more notes are not shown; fpp-check prints all of them"
                 ),
             });
+        }
+        // A diagnostic that follows from a name that is not written yet
+        // and says the synthetic name (`cannot convert ... to array
+        // <missing>`) is not one of the model: the syntax error where the
+        // name is missing, reported before, is what is wrong
+        if crate::missing::names_it(&diagnostic.message)
+            || (related.iter()).any(|note| crate::missing::names_it(&note.message))
+        {
+            return;
         }
         let related_information = Some(related);
 

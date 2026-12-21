@@ -43,8 +43,9 @@ impl CheckSemantics {
     pub fn check_expanded_tu_list(a: &mut Analysis, tul: &[&TransUnit]) -> ControlFlow<()> {
         let _typed = crate::semantics::TypedValues::begin();
         let tul = || tul.iter().copied();
-        ConstructImpliedUseMap.visit_trans_units(a, tul())?;
-        CheckUses::new().visit_trans_units(a, tul())?;
+        use crate::analysis::Pass;
+        ConstructImpliedUseMap.visit_trans_units(a, tul()).pass(a)?;
+        CheckUses::new().visit_trans_units(a, tul()).pass(a)?;
         // The analysis CheckUseDefCycles computes is discarded: the later passes
         // see the use-def bookkeeping as it was before the cycle check
         let visited_symbol_set = std::mem::take(&mut a.visited_symbol_set);
@@ -54,42 +55,57 @@ impl CheckSemantics {
         a.visited_symbol_set = visited_symbol_set;
         a.use_def_symbol_set = use_def_symbol_set;
         a.use_def_matching_list = use_def_matching_list;
-        result?;
-        CheckTypeUses::new().visit_trans_units(a, tul())?;
-        CheckExprTypes::new().visit_trans_units(a, tul())?;
-        CheckFrameworkDefs.visit_trans_units(a, tul())?;
-        EvalImpliedEnumConsts::new().visit_trans_units(a, tul())?;
+        // In an analysis that goes on (`Analysis::go_on_past_errors`),
+        // every member from which a cycle is reached has ended this pass
+        // and is left out of the passes below, which follow the uses of a
+        // definition and end only when there is no cycle
+        result.pass(a)?;
+        CheckTypeUses::new().visit_trans_units(a, tul()).pass(a)?;
+        CheckExprTypes::new().visit_trans_units(a, tul()).pass(a)?;
+        CheckFrameworkDefs.visit_trans_units(a, tul()).pass(a)?;
+        EvalImpliedEnumConsts::new()
+            .visit_trans_units(a, tul())
+            .pass(a)?;
         EvalConstantExprs::new()
             .with_modules(ModuleDefs::new(
                 tul(),
                 a.generated_expansions.iter().copied(),
             ))
-            .visit_trans_units(a, tul())?;
-        FinalizeTypeDefs::new().visit_trans_units(a, tul())?;
-        FinalizeConstantExprs::new().visit_trans_units(a, tul())?;
+            .visit_trans_units(a, tul())
+            .pass(a)?;
+        FinalizeTypeDefs::new()
+            .visit_trans_units(a, tul())
+            .pass(a)?;
+        FinalizeConstantExprs::new()
+            .visit_trans_units(a, tul())
+            .pass(a)?;
         CheckFrameworkConstantValues.check(a);
-        CheckPortDefs.visit_trans_units(a, tul())?;
+        CheckPortDefs.visit_trans_units(a, tul()).pass(a)?;
         let modules = || ModuleDefs::new(tul(), a.generated_expansions.iter().copied());
         let (interface_modules, component_modules) = (modules(), modules());
         CheckInterfaceDefs {
             modules: interface_modules,
         }
-        .visit_trans_units(a, tul())?;
+        .visit_trans_units(a, tul())
+        .pass(a)?;
         CheckComponentDefs {
             modules: component_modules,
         }
-        .visit_trans_units(a, tul())?;
-        CheckComponentInstanceDefs.visit_trans_units(a, tul())?;
+        .visit_trans_units(a, tul())
+        .pass(a)?;
+        CheckComponentInstanceDefs
+            .visit_trans_units(a, tul())
+            .pass(a)?;
         CheckComponentInstanceDefs::check_id_ranges(a);
-        CheckStateMachineDefs.visit_trans_units(a, tul())?;
-        CheckTopologyInstances.visit_trans_units(a, tul())?;
-        CheckTopologyDefs.visit_trans_units(a, tul())?;
+        CheckStateMachineDefs.visit_trans_units(a, tul()).pass(a)?;
+        CheckTopologyInstances.visit_trans_units(a, tul()).pass(a)?;
+        CheckTopologyDefs.visit_trans_units(a, tul()).pass(a)?;
         CheckTemplateInterfaceArgs.check(a);
-        BuildSpecLocMap.visit_trans_units(a, tul())?;
-        CheckSpecLocs.visit_trans_units(a, tul())?;
-        CheckDictionaryDefs.visit_trans_units(a, tul())?;
-        ConstructDictionaryMap.visit_trans_units(a, tul())?;
-        CheckSystemDefs.visit_trans_units(a, tul())?;
+        BuildSpecLocMap.visit_trans_units(a, tul()).pass(a)?;
+        CheckSpecLocs.visit_trans_units(a, tul()).pass(a)?;
+        CheckDictionaryDefs.visit_trans_units(a, tul()).pass(a)?;
+        ConstructDictionaryMap.visit_trans_units(a, tul()).pass(a)?;
+        CheckSystemDefs.visit_trans_units(a, tul()).pass(a)?;
         ControlFlow::Continue(())
     }
 }

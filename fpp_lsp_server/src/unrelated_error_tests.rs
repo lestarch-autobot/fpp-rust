@@ -1,0 +1,480 @@
+//! An error in one file does not change the answers in the other files
+//! (finding 1 of the thirteenth external review).
+//!
+//! Every workspace of the corpus gets one more file, a model of its own
+//! module (`tests/models/planted`): once valid, then once with each error
+//! of `kinds.tsv` (a name that is not defined, a duplicate port, a name
+//! repeated in a `match`, a channel type that is not displayable or not
+//! defined, a redefinition, a use-def cycle, a syntax error). With each
+//! error, on the first character of every identifier of every other file,
+//! go to definition, hover, references and completion answer what they
+//! answer with the valid file, and so do `fpp/diagramElements` of every
+//! other file and `fpp/diagram` of each of its elements.
+//!
+//! That the answers with the valid file are the right ones is what
+//! `navigation_sweep_tests` (against the maps of the analysis) and
+//! `scripts/lsp-requests-vs-scala.py` (against the reference) check; the
+//! latter also runs with each error planted (`--planted`), so that an
+//! answer that is wrong both with and without the error does not pass.
+#![cfg(test)]
+
+use crate::global_state::GlobalState;
+use crate::handlers::{
+    handle_completion, handle_diagram, handle_diagram_elements, handle_goto_definition,
+    handle_hover, handle_references,
+};
+use crate::lsp::utils::client_lines;
+use crate::navigation_sweep_tests::{
+    FPRIME_MODEL, SUPPLEMENTAL_BYTES, copy, fpp_files, scratch, workspace,
+};
+use fpp_lsp_parser::{LexedStr, SyntaxKind};
+use lsp_types::*;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+
+const PLANTED: &str = "zz-planted.fpp";
+
+fn planted() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/models/planted")
+}
+
+/// (name, text of the planted file) of each error
+fn kinds() -> Vec<(String, String)> {
+    let valid = std::fs::read_to_string(planted().join("valid.fpp")).unwrap();
+    let kinds = std::fs::read_to_string(planted().join("kinds.tsv")).unwrap();
+    (kinds.lines())
+        .map(|line| {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let [name, text, replacement] = fields[..] else {
+                panic!("{line:?}")
+            };
+            assert_eq!(valid.matches(text).count(), 1, "{line:?}");
+            let replaced = valid.replace(text, &replacement.replace("\\n", "\n"));
+            (name.to_string(), replaced)
+        })
+        .collect()
+}
+
+/// What was answered, by request
+#[derive(Default, Debug)]
+struct Asked {
+    workspaces: usize,
+    /// Workspaces without a diagnostic with the valid file, times the
+    /// errors planted in them
+    valid_workspaces: usize,
+    identifiers: usize,
+    /// Answers that are not empty, with the valid file
+    answered: BTreeMap<&'static str, usize>,
+    /// Answers compared with those of the valid file, by error
+    compared: BTreeMap<String, usize>,
+}
+
+impl Asked {
+    fn add(&mut self, other: Asked) {
+        self.workspaces += other.workspaces;
+        self.valid_workspaces += other.valid_workspaces;
+        self.identifiers += other.identifiers;
+        for (request, count) in other.answered {
+            *self.answered.entry(request).or_default() += count;
+        }
+        for (kind, count) in other.compared {
+            *self.compared.entry(kind).or_default() += count;
+        }
+    }
+}
+
+/// Every answer in the files of `directory` but the planted one: (file,
+/// offset or element, request) to the answer
+fn answers(
+    state: &GlobalState,
+    directory: &Path,
+) -> BTreeMap<(String, String, &'static str), String> {
+    let mut files = vec![];
+    fpp_files(directory, &mut files, true);
+    files.sort();
+    files.retain(|file| !file.ends_with(PLANTED) && !file.ends_with("zz-planted-fw.fpp"));
+    let mut answers = BTreeMap::new();
+    for file in files {
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+        let name = (file.strip_prefix(directory).unwrap())
+            .to_string_lossy()
+            .to_string();
+        let uri = Uri::from_str(&crate::uri::from_file_path(&file).unwrap()).unwrap();
+        let lines = client_lines(&text);
+        let lexed = LexedStr::new(&text);
+        for token in 0..lexed.len() {
+            if lexed.kind(token) != SyntaxKind::IDENT {
+                continue;
+            }
+            let at = lexed.text_start(token);
+            let position = crate::lsp::utils::position(
+                &lines,
+                state.capabilities.negotiated_encoding(),
+                (at as u32).into(),
+            );
+            let place = TextDocumentPositionParams {
+                text_document: TextDocumentIdentifier { uri: uri.clone() },
+                position,
+            };
+            let definition = handle_goto_definition(
+                state,
+                GotoDefinitionParams {
+                    text_document_position_params: place.clone(),
+                    work_done_progress_params: Default::default(),
+                    partial_result_params: Default::default(),
+                },
+            );
+            let hover = handle_hover(
+                state,
+                HoverParams {
+                    text_document_position_params: place.clone(),
+                    work_done_progress_params: Default::default(),
+                },
+            );
+            let references = handle_references(
+                state,
+                ReferenceParams {
+                    text_document_position: place.clone(),
+                    work_done_progress_params: Default::default(),
+                    partial_result_params: Default::default(),
+                    context: ReferenceContext {
+                        include_declaration: true,
+                    },
+                },
+            );
+            let completion = handle_completion(
+                state,
+                CompletionParams {
+                    text_document_position: place,
+                    work_done_progress_params: Default::default(),
+                    partial_result_params: Default::default(),
+                    context: None,
+                },
+            );
+            let key = |request| (name.clone(), format!("{at:08}"), request);
+            answers.insert(key("definition"), format!("{definition:?}"));
+            answers.insert(key("hover"), format!("{hover:?}"));
+            answers.insert(key("references"), format!("{references:?}"));
+            answers.insert(key("completion"), format!("{completion:?}"));
+        }
+        let elements =
+            handle_diagram_elements(state, crate::lsp_ext::UriRequest { uri: uri.clone() });
+        for element in elements.iter().flatten() {
+            let diagram = handle_diagram(
+                state,
+                crate::lsp_ext::DiagramParams {
+                    kind: element.kind,
+                    name: element.name.clone(),
+                    hide_unused_ports: false,
+                    transition_action_mode: Default::default(),
+                },
+            );
+            answers.insert(
+                (
+                    name.clone(),
+                    format!("{:?} {}", element.kind, element.name),
+                    "diagram",
+                ),
+                format!("{diagram:?}"),
+            );
+        }
+        answers.insert(
+            (name.clone(), String::new(), "diagram elements"),
+            format!("{elements:?}"),
+        );
+    }
+    answers
+}
+
+/// Whether an answer says something
+fn is_answer(request: &str, answer: &str) -> bool {
+    match request {
+        "diagram elements" => answer != "Ok([])",
+        "diagram" => answer.starts_with("Ok("),
+        "references" => answer != "Ok(None)" && answer != "Ok(Some([]))",
+        _ => answer != "Ok(None)" && answer != "Ok(Some(Array([])))",
+    }
+}
+
+/// Compares the answers in `directory` with each error planted to those
+/// with the valid file
+fn sweep(directory: &Path, failures: &mut Vec<String>) -> Asked {
+    let mut asked = Asked {
+        workspaces: 1,
+        ..Default::default()
+    };
+    let mut models = vec![];
+    fpp_files(directory, &mut models, true);
+    let has_fw = models
+        .iter()
+        .any(|model| std::fs::read_to_string(model).is_ok_and(|text| text.contains("module Fw")));
+    if !has_fw {
+        std::fs::copy(
+            planted().join("fw.fpp"),
+            directory.join("zz-planted-fw.fpp"),
+        )
+        .unwrap();
+    }
+    std::fs::copy(planted().join("valid.fpp"), directory.join(PLANTED)).unwrap();
+    let (expected, valid) = {
+        let state = workspace(directory);
+        let valid = state
+            .diagnostics
+            .all()
+            .values()
+            .all(|found| found.is_empty());
+        (
+            fpp_core::run_ref(&state.context, || answers(&state, directory)),
+            valid,
+        )
+    };
+    for ((_, _, request), answer) in &expected {
+        if *request == "definition" {
+            asked.identifiers += 1;
+        }
+        if is_answer(request, answer) {
+            *asked.answered.entry(request).or_default() += 1;
+        }
+    }
+    for (kind, text) in kinds() {
+        std::fs::write(directory.join(PLANTED), text).unwrap();
+        let state = workspace(directory);
+        let found = fpp_core::run_ref(&state.context, || answers(&state, directory));
+        let planted_is_reported = (state.diagnostics.all().iter())
+            .any(|(uri, diagnostics)| uri.ends_with(PLANTED) && !diagnostics.is_empty());
+        // (A model with errors of its own may end the analysis before)
+        if valid && !planted_is_reported {
+            failures.push(format!("{kind}: the planted error is not published"));
+        }
+        if valid {
+            asked.valid_workspaces += 1;
+        }
+        *asked.compared.entry(kind.clone()).or_default() += found.len();
+        if found.len() != expected.len() {
+            failures.push(format!(
+                "{kind}: {} answers, {} with the valid file",
+                found.len(),
+                expected.len()
+            ));
+        }
+        let mut differ = 0;
+        for (key, answer) in &found {
+            if expected.get(key) != Some(answer) {
+                differ += 1;
+                if differ <= 3 {
+                    let was = expected.get(key).map_or("", |answer| answer.as_str());
+                    failures.push(format!(
+                        "{kind}: {}:{} {}: {:.300}\n    with the valid file: {:.300}",
+                        key.0, key.1, key.2, answer, was
+                    ));
+                }
+            }
+        }
+        if differ > 3 {
+            failures.push(format!("{kind}: {differ} answers differ"));
+        }
+    }
+    asked
+}
+
+fn sweep_each(name: &str, models: &[PathBuf]) -> (Asked, Vec<String>) {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let results: Vec<(Asked, Vec<String>)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|t| {
+                // The stack of the server (`fpp_core::stack`)
+                let thread = std::thread::Builder::new().stack_size(1 << 30);
+                let spawned = thread.spawn_scoped(scope, move || {
+                    let mut total = Asked::default();
+                    let mut failures = vec![];
+                    for (index, model) in models.iter().enumerate() {
+                        if index % threads != t {
+                            continue;
+                        }
+                        let directory = scratch(&format!("unrelated-{name}/{index}"));
+                        copy(model.parent().unwrap(), &directory, &|path| {
+                            path.is_dir()
+                                || (path.extension().is_some_and(|e| e == "fpp") && path != model)
+                        });
+                        let before = failures.len();
+                        total.add(sweep(&directory, &mut failures));
+                        for failure in &mut failures[before..] {
+                            *failure = format!("{}: {failure}", model.display());
+                        }
+                        let _ = std::fs::remove_dir_all(&directory);
+                    }
+                    (total, failures)
+                });
+                spawned.unwrap()
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let mut total = Asked::default();
+    let mut failures = vec![];
+    for (asked, mut failed) in results {
+        total.add(asked);
+        failures.append(&mut failed);
+    }
+    failures.sort();
+    (total, failures)
+}
+
+fn report(failures: &[String], asked: &Asked) {
+    println!("{asked:#?}");
+    assert!(
+        failures.is_empty(),
+        "{} failures\n{}",
+        failures.len(),
+        failures[..failures.len().min(60)].join("\n")
+    );
+    assert_eq!(asked.compared.len(), kinds().len(), "{asked:?}");
+    assert!(asked.valid_workspaces >= 8, "{asked:?}");
+}
+
+/// Every error is one: alone with what it needs, it is published in the
+/// planted file, and the valid file has no diagnostic
+#[test]
+fn every_planted_error_is_one() {
+    let directory = scratch("unrelated-alone");
+    std::fs::copy(
+        planted().join("fw.fpp"),
+        directory.join("zz-planted-fw.fpp"),
+    )
+    .unwrap();
+    std::fs::copy(planted().join("valid.fpp"), directory.join(PLANTED)).unwrap();
+    let state = workspace(&directory);
+    let all = state.diagnostics.all();
+    assert!(
+        all.values().all(|diagnostics| diagnostics.is_empty()),
+        "{all:?}"
+    );
+    let kinds = kinds();
+    assert!(kinds.len() >= 8);
+    for (kind, text) in kinds {
+        std::fs::write(directory.join(PLANTED), text).unwrap();
+        let state = workspace(&directory);
+        let all = state.diagnostics.all();
+        let errors = (all.iter())
+            .filter(|(uri, _)| uri.ends_with(PLANTED))
+            .flat_map(|(_, diagnostics)| diagnostics)
+            .count();
+        // (More than one where a pass goes on after its error and reports
+        // what follows from it, as before)
+        assert!(errors >= 1, "{kind}: {all:?}");
+        let others = all.values().flatten().count() - errors;
+        assert_eq!(others, 0, "{kind}: {all:?}");
+    }
+}
+
+/// The models of the twelfth external review, each directory one workspace
+#[test]
+fn the_reviewed_models() {
+    let models = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/models/reviewed");
+    let mut total = Asked::default();
+    let mut failures = vec![];
+    let mut directories: Vec<PathBuf> = (std::fs::read_dir(&models).unwrap().flatten())
+        .map(|entry| entry.path())
+        .collect();
+    directories.sort();
+    for model in directories {
+        let name = model.file_name().unwrap().to_string_lossy().to_string();
+        let directory = scratch(&format!("unrelated-reviewed/{name}"));
+        copy(&model, &directory, &|_| false);
+        let before = failures.len();
+        total.add(sweep(&directory, &mut failures));
+        for failure in &mut failures[before..] {
+            *failure = format!("{name}: {failure}");
+        }
+    }
+    report(&failures, &total);
+    // Ports of connections and of `match`, channels of packets: what an
+    // error elsewhere took away
+    for (request, least) in [
+        ("definition", 500),
+        ("hover", 500),
+        ("references", 500),
+        ("completion", 250),
+        ("diagram elements", 10),
+        ("diagram", 30),
+    ] {
+        let answered = total.answered.get(request).copied().unwrap_or(0);
+        assert!(answered >= least, "{request}: {total:?}");
+    }
+}
+
+/// Every `.fpp` file of the tools of the reference, each alone
+#[test]
+fn the_reference_models() {
+    let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../reference/fpp/compiler/tools");
+    let mut models = vec![];
+    fpp_files(&tools, &mut models, false);
+    models.sort();
+    assert!(
+        models.len() > 1000,
+        "the reference submodule is not checked out"
+    );
+    let (total, failures) = sweep_each("reference", &models);
+    report(&failures, &total);
+    for (request, least) in [
+        ("definition", 10_000),
+        ("hover", 10_000),
+        ("references", 10_000),
+        ("completion", 9_000),
+        ("diagram elements", 500),
+        ("diagram", 1_000),
+    ] {
+        let answered = total.answered.get(request).copied().unwrap_or(0);
+        assert!(answered >= least, "{request}: {total:?}");
+    }
+}
+
+/// Every `.fpp` file of the supplemental tests, each alone
+#[test]
+#[ignore = "takes long in a release build: run by hand, no workflow runs it"]
+fn the_supplemental_models() {
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/supplemental");
+    let mut models = vec![];
+    fpp_files(&tests, &mut models, false);
+    models.retain(|model| {
+        std::fs::metadata(model).is_ok_and(|data| data.len() <= SUPPLEMENTAL_BYTES)
+            && std::fs::read_to_string(model).is_ok()
+    });
+    models.sort();
+    let (total, failures) = sweep_each("supplemental", &models);
+    report(&failures, &total);
+    assert!(total.workspaces > 10_000, "{total:?}");
+}
+
+/// The model of the Ref deployment of F Prime, as one workspace
+#[test]
+#[ignore = "needs a checkout of nasa/fprime: FPP_NAVIGATION_FPRIME"]
+fn the_ref_deployment_of_f_prime() {
+    let fprime = PathBuf::from(
+        std::env::var_os("FPP_NAVIGATION_FPRIME").expect("FPP_NAVIGATION_FPRIME is not set"),
+    );
+    let directory = scratch("unrelated-fprime");
+    for model in FPRIME_MODEL {
+        copy(&fprime.join(model), &directory.join(model), &|path| {
+            path.file_name().is_some_and(|name| name == "test")
+        });
+    }
+    let mut failures = vec![];
+    let asked = sweep(&directory, &mut failures);
+    report(&failures, &asked);
+    assert!(asked.identifiers > 10_000, "{asked:?}");
+    for (request, least) in [
+        ("definition", 10_000),
+        ("hover", 10_000),
+        ("references", 10_000),
+        ("completion", 5_000),
+        ("diagram elements", 100),
+        ("diagram", 100),
+    ] {
+        let answered = asked.answered.get(request).copied().unwrap_or(0);
+        assert!(answered >= least, "{request}: {asked:?}");
+    }
+}

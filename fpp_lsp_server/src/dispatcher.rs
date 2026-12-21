@@ -174,7 +174,14 @@ where
         // Requests are answered one at a time on the main loop, so a
         // `$/cancelRequest` is read only after its request has been answered;
         // answering in full is what LSP asks for in that case.
-        Ok(resp) => Some(lsp_server::Response::new_ok(id, &resp)),
+        Ok(resp) => Some(match answer::<R>(&resp) {
+            Ok(result) => lsp_server::Response::new_ok(id, result),
+            Err(unnamed) => lsp_server::Response::new_err(
+                id,
+                lsp_server::ErrorCode::RequestFailed as i32,
+                unnamed.to_string(),
+            ),
+        }),
         Err(e) => {
             let code = match e.downcast_ref::<InvalidParams>() {
                 Some(_) => lsp_server::ErrorCode::InvalidParams,
@@ -187,6 +194,19 @@ where
             ))
         }
     }
+}
+
+/// What the client is answered for the result `result` of a handler of the
+/// request `R`: the only way from a result to a response, so no answer
+/// names what is not written yet ([`crate::missing`]).
+pub(crate) fn answer<R>(result: &R::Result) -> Result<serde_json::Value, &'static str>
+where
+    R: lsp_types::request::Request,
+    R::Result: Serialize,
+{
+    // As `lsp_server::Response::new_ok`: a result is always serializable
+    let value = serde_json::to_value(result).unwrap_or(serde_json::Value::Null);
+    crate::missing::answer(R::METHOD, value)
 }
 
 /// The error of a handler whose request names something that does not exist:

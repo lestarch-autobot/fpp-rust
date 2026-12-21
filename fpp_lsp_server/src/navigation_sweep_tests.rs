@@ -170,6 +170,11 @@ struct Counts {
     /// All of them (not before a dot) again, with the analysis of the text
     /// without the name: by the case that answered
     reanalyzed: BTreeMap<String, usize>,
+    /// The names of definitions that were taken out, each with an analysis
+    names_removed: usize,
+    /// The answers of every request, asked after the analysis of the text
+    /// without a name, that were looked at for the name read there
+    answers_without_the_name: usize,
     /// ... those that do not offer the name: the definition around the
     /// place, or the next, is not read without it
     reanalyzed_without_the_name: usize,
@@ -296,6 +301,8 @@ struct Sweep<'a> {
     to_insert: Vec<(String, usize, usize, Vec<String>)>,
     /// (file, start, end) of every use at which completion is asked
     uses_asked: Vec<(String, usize, usize)>,
+    /// The names of the definitions: (file, start, end)
+    names_asked: Vec<(String, usize, usize)>,
     /// Completion requests by the case that answered
     arms: std::cell::RefCell<BTreeMap<String, usize>>,
     uses: usize,
@@ -350,6 +357,7 @@ impl<'a> Sweep<'a> {
             asked_back: Default::default(),
             to_insert: vec![],
             uses_asked: vec![],
+            names_asked: vec![],
             arms: Default::default(),
             uses: 0,
             counts: Counts::default(),
@@ -997,6 +1005,9 @@ impl<'a> Sweep<'a> {
                     start as fpp_core::BytePos,
                 )
                 .is_some_and(|target| matches!(target.at, Node::Name(_)));
+                if is_name || defined.contains(&here) {
+                    self.names_asked.push((uri.clone(), start, end));
+                }
                 if !defined.is_empty() && !defined.contains(&here) && !is_name {
                     for kind in self.use_kinds(&uri, start, &named) {
                         *self.counts.completed.entry(kind).or_default() += 1;
@@ -1050,7 +1061,7 @@ impl<'a> Sweep<'a> {
 }
 
 /// The models below a directory, with the files that models include or not
-fn fpp_files(directory: &Path, into: &mut Vec<PathBuf>, included: bool) {
+pub(crate) fn fpp_files(directory: &Path, into: &mut Vec<PathBuf>, included: bool) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };
@@ -1068,7 +1079,7 @@ fn fpp_files(directory: &Path, into: &mut Vec<PathBuf>, included: bool) {
 }
 
 /// The analyzed workspace `directory`
-fn workspace(directory: &Path) -> GlobalState {
+pub(crate) fn workspace(directory: &Path) -> GlobalState {
     std::fs::write(directory.join(".fpp-lsp"), "scanWorkspace: true\n").unwrap();
     let folder = WorkspaceFolder {
         uri: Uri::from_str(&crate::uri::from_file_path(directory).unwrap()).unwrap(),
@@ -1105,6 +1116,7 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         .map(|uri| Uri::from_str(uri).unwrap())
         .collect();
     let mut uses_asked = vec![];
+    let mut names_asked = vec![];
     let other_errors = OtherErrors::of(&state);
     let (mut counts, mut to_insert) = fpp_core::run_ref(&state.context, || {
         let mut sweep = Sweep::new(&state, &uris);
@@ -1112,6 +1124,7 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         failures.append(&mut sweep.failures);
         sweep.counts.arms = sweep.arms.take();
         uses_asked = std::mem::take(&mut sweep.uses_asked);
+        names_asked = std::mem::take(&mut sweep.names_asked);
         (sweep.counts, sweep.to_insert)
     });
     // A name that is not written yet is offered: the use is taken out of
@@ -1166,7 +1179,16 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
     // workspace, which `workspace` has done itself; run now they would
     // report progress to a client that is gone
     state.discard_pending_tasks();
-    for (uri, start, end) in uses_asked {
+    // And the name of a definition is taken out too (it is retyped): no
+    // use is completed there, and every request is asked. In a workspace
+    // of one model, a part of the names: each is an analysis.
+    if uris.len() <= 50 {
+        let step = names_asked.len().div_ceil(NAMES_REMOVED).max(1);
+        names_asked = names_asked.into_iter().step_by(step).collect();
+    }
+    let removed = (uses_asked.into_iter().map(|at| (at, true)))
+        .chain(names_asked.into_iter().map(|at| (at, false)));
+    for ((uri, start, end), is_use) in removed {
         let path = crate::uri::disk_path(&Uri::from_str(&uri).unwrap());
         let text = std::fs::read_to_string(&path).unwrap();
         if text[end..].starts_with('.') {
@@ -1184,7 +1206,7 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
                 uri: document.clone(),
                 language_id: "fpp".to_string(),
                 version: 1,
-                text: changed,
+                text: changed.clone(),
             },
         });
         state.on_task(Task::Update(document.clone()));
@@ -1192,6 +1214,38 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         state.on_task(Task::Analysis);
         let (arm, offered) =
             fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
+        // And no request is answered with the name that is read there
+        // (`crate::missing`), nor is a diagnostic published with it
+        let offsets = offsets_around(&changed, start);
+        let answers = fpp_core::run_ref(&state.context, || {
+            every_answer(&state, &document, &changed, &offsets)
+        });
+        counts.answers_without_the_name += answers.len();
+        let published = state
+            .diagnostics
+            .all()
+            .into_values()
+            .flatten()
+            .map(|diagnostic| ("diagnostic", serde_json::to_string(&diagnostic).unwrap()));
+        for (request, answer) in answers.into_iter().chain(published) {
+            if crate::missing::names_it(&answer) {
+                let at = answer.find(fpp_parser::MISSING_NAME).unwrap_or(0);
+                let from = (0..=at.saturating_sub(80))
+                    .rev()
+                    .find(|at| answer.is_char_boundary(*at))
+                    .unwrap_or(0);
+                let to = (answer.len().min(at + 80)..=answer.len())
+                    .find(|at| answer.is_char_boundary(*at))
+                    .unwrap_or(answer.len());
+                failures.push(format!(
+                    "{}:{}: without `{}`, {request} names what is not written: {}",
+                    path.file_name().unwrap().to_string_lossy(),
+                    text[..start].matches('\n').count() + 1,
+                    &text[start..end],
+                    &answer[from..to]
+                ));
+            }
+        }
         state.vfs.did_close(lsp_types::DidCloseTextDocumentParams {
             text_document: TextDocumentIdentifier {
                 uri: document.clone(),
@@ -1199,6 +1253,10 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         });
         state.on_task(Task::Update(document));
         state.run_pending_tasks_except_analysis();
+        if !is_use {
+            counts.names_removed += 1;
+            continue;
+        }
         *counts.reanalyzed.entry(format!("{arm:?}")).or_default() += 1;
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
             if other_errors.in_line(&uri, &text, start) {
@@ -1293,16 +1351,208 @@ fn labels_at(state: &GlobalState, uri: &Uri, position: Position) -> (Arm, Vec<St
         },
     )
     .unwrap();
-    let labels = match answer {
-        Some(CompletionResponse::Array(items)) => {
-            items.into_iter().map(|item| item.label).collect()
-        }
-        _ => vec![],
-    };
+    // As the client is answered (`crate::dispatcher::answer`)
+    let sent = crate::dispatcher::answer::<lsp_types::request::Completion>(&answer).unwrap();
+    let labels = (sent.as_array().into_iter().flatten())
+        .filter_map(|item| item["label"].as_str().map(str::to_string))
+        .collect();
     (arm, labels)
 }
 
-fn scratch(name: &str) -> PathBuf {
+/// The most names of definitions that are taken out of a workspace of one
+/// model
+const NAMES_REMOVED: usize = 12;
+
+/// The places of a text where every request is asked after the name at
+/// `removed` is taken out: the identifiers next to it, and some of the rest
+fn offsets_around(text: &str, removed: usize) -> Vec<usize> {
+    let lexed = LexedStr::new(text);
+    let identifiers: Vec<usize> = (0..lexed.len())
+        .filter(|token| lexed.kind(*token) == SyntaxKind::IDENT)
+        .map(|token| lexed.text_start(token))
+        .collect();
+    let next = identifiers.partition_point(|at| *at < removed);
+    let near = next.saturating_sub(6)..(next + 6).min(identifiers.len());
+    let step = identifiers.len().div_ceil(12).max(1);
+    let mut offsets: BTreeSet<usize> = identifiers[near].iter().copied().collect();
+    offsets.extend(identifiers.iter().step_by(step));
+    offsets.insert(removed);
+    offsets.into_iter().collect()
+}
+
+/// What the client is answered by every request that names something of
+/// the model, at `offsets` of the document `uri` and for the whole of it:
+/// (request, answer as it is sent). Through `crate::dispatcher::answer`,
+/// the only way from the result of a handler to a response.
+pub(crate) fn every_answer(
+    state: &GlobalState,
+    uri: &Uri,
+    text: &str,
+    offsets: &[usize],
+) -> Vec<(&'static str, String)> {
+    every_request(state, uri, text, offsets, true)
+}
+
+/// The results of the handlers of the same requests, before they are made
+/// answers: what `crate::missing` is given
+fn every_result(
+    state: &GlobalState,
+    uri: &Uri,
+    text: &str,
+    offsets: &[usize],
+) -> Vec<(&'static str, String)> {
+    every_request(state, uri, text, offsets, false)
+}
+
+fn every_request(
+    state: &GlobalState,
+    uri: &Uri,
+    text: &str,
+    offsets: &[usize],
+    as_sent: bool,
+) -> Vec<(&'static str, String)> {
+    use crate::dispatcher::answer;
+    use crate::handlers;
+    use lsp_types::request as lsp;
+    fn sent<T: serde::Serialize>(
+        request: &'static str,
+        result: anyhow::Result<T>,
+        answer: impl Fn(&T) -> Result<serde_json::Value, &'static str>,
+    ) -> (&'static str, String, String) {
+        // As it is sent, and as the handler made it
+        let (text, made) = match result {
+            Ok(result) => (
+                match answer(&result) {
+                    Ok(value) => value.to_string(),
+                    Err(refused) => refused.to_string(),
+                },
+                serde_json::to_string(&result).unwrap(),
+            ),
+            Err(error) => (error.to_string(), error.to_string()),
+        };
+        (request, text, made)
+    }
+    let lines = client_lines(text);
+    let document = TextDocumentIdentifier { uri: uri.clone() };
+    let mut answers = vec![];
+    for at in offsets {
+        let position = crate::lsp::utils::position(
+            &lines,
+            state.capabilities.negotiated_encoding(),
+            (*at as u32).into(),
+        );
+        let place = TextDocumentPositionParams {
+            text_document: document.clone(),
+            position,
+        };
+        answers.push(sent(
+            "definition",
+            handle_goto_definition(
+                state,
+                GotoDefinitionParams {
+                    text_document_position_params: place.clone(),
+                    work_done_progress_params: Default::default(),
+                    partial_result_params: Default::default(),
+                },
+            ),
+            answer::<lsp::GotoDefinition>,
+        ));
+        answers.push(sent(
+            "hover",
+            handle_hover(
+                state,
+                HoverParams {
+                    text_document_position_params: place.clone(),
+                    work_done_progress_params: Default::default(),
+                },
+            ),
+            answer::<lsp::HoverRequest>,
+        ));
+        answers.push(sent(
+            "references",
+            handle_references(
+                state,
+                ReferenceParams {
+                    text_document_position: place.clone(),
+                    work_done_progress_params: Default::default(),
+                    partial_result_params: Default::default(),
+                    context: ReferenceContext {
+                        include_declaration: true,
+                    },
+                },
+            ),
+            answer::<lsp::References>,
+        ));
+        answers.push(sent(
+            "completion",
+            handle_completion(
+                state,
+                CompletionParams {
+                    text_document_position: place,
+                    work_done_progress_params: Default::default(),
+                    partial_result_params: Default::default(),
+                    context: None,
+                },
+            ),
+            answer::<lsp::Completion>,
+        ));
+        answers.push(sent(
+            "code action",
+            handlers::handle_code_action(
+                state,
+                CodeActionParams {
+                    text_document: document.clone(),
+                    range: Range::new(position, position),
+                    context: Default::default(),
+                    work_done_progress_params: Default::default(),
+                    partial_result_params: Default::default(),
+                },
+            ),
+            answer::<lsp::CodeActionRequest>,
+        ));
+    }
+    answers.push(sent(
+        "document links",
+        handlers::handle_document_link_request(
+            state,
+            DocumentLinkParams {
+                text_document: document.clone(),
+                work_done_progress_params: Default::default(),
+                partial_result_params: Default::default(),
+            },
+        ),
+        answer::<lsp::DocumentLinkRequest>,
+    ));
+    let elements =
+        handlers::handle_diagram_elements(state, crate::lsp_ext::UriRequest { uri: uri.clone() });
+    // The diagram of every element, of those too that the client is not
+    // told (it may have been told them before the name was taken out)
+    for element in elements.iter().flatten() {
+        answers.push(sent(
+            "diagram",
+            handlers::handle_diagram(
+                state,
+                crate::lsp_ext::DiagramParams {
+                    kind: element.kind,
+                    name: element.name.clone(),
+                    hide_unused_ports: false,
+                    transition_action_mode: Default::default(),
+                },
+            ),
+            answer::<crate::lsp_ext::Diagram>,
+        ));
+    }
+    answers.push(sent(
+        "diagram elements",
+        elements,
+        answer::<crate::lsp_ext::DiagramElements>,
+    ));
+    (answers.into_iter())
+        .map(|(request, sent, made)| (request, if as_sent { sent } else { made }))
+        .collect()
+}
+
+pub(crate) fn scratch(name: &str) -> PathBuf {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../target/navigation-sweep")
         .join(name);
@@ -1311,7 +1561,7 @@ fn scratch(name: &str) -> PathBuf {
     directory.canonicalize().unwrap()
 }
 
-fn copy(from: &Path, to: &Path, skip: &dyn Fn(&Path) -> bool) {
+pub(crate) fn copy(from: &Path, to: &Path, skip: &dyn Fn(&Path) -> bool) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {
         let path = entry.path();
@@ -1360,6 +1610,8 @@ fn add(total: &mut Counts, counts: Counts) {
     }
     total.reanalyzed_without_the_name += counts.reanalyzed_without_the_name;
     total.after_other_errors += counts.after_other_errors;
+    total.answers_without_the_name += counts.answers_without_the_name;
+    total.names_removed += counts.names_removed;
     total.after_a_lexer_error += counts.after_a_lexer_error;
     for (kind, count) in counts.completed {
         *total.completed.entry(kind).or_default() += count;
@@ -1409,6 +1661,11 @@ fn report(failures: &[String], counts: &Counts, left_after_a_lexer_error: usize)
         "{} failures, the first of them:\n{}",
         failures.len(),
         failures[..failures.len().min(40)].join("\n")
+    );
+    assert!(
+        counts.reanalyzed.is_empty()
+            || (counts.answers_without_the_name > 0 && counts.names_removed > 0),
+        "no request was asked after the analysis without a name"
     );
     // What is left is what `docs/lsp-navigation.md` lists ("What is left")
     assert_eq!(
@@ -1599,7 +1856,7 @@ fn the_reviewed_models() {
 
 /// The largest supplemental model that is swept: every request walks the
 /// tree of its file, and the few larger models are generated repetitions
-const SUPPLEMENTAL_BYTES: u64 = 20_000;
+pub(crate) const SUPPLEMENTAL_BYTES: u64 = 20_000;
 
 /// Every `.fpp` file of the supplemental tests, each alone
 #[test]
@@ -1631,7 +1888,7 @@ fn the_supplemental_models() {
 
 /// The directories of F Prime that hold the model of the Ref deployment
 /// (`scripts/fprime_model.py`)
-const FPRIME_MODEL: &[&str] = &[
+pub(crate) const FPRIME_MODEL: &[&str] = &[
     "CFDP",
     "Drv",
     "Fpp",
@@ -2105,6 +2362,40 @@ fn a_definition_with_a_missing_name_is_read() {
             "telemetry ch2: |\n telemetry ch3: U32",
             "T",
         ),
+        // A bracket that is not closed yet (finding 8 of the thirteenth
+        // external review): at the end of the text, before another
+        // definition, with the start of the name
+        ("module M { struct S9 { z: |", "", "T"),
+        ("module M { struct S9 { z: |\n constant z = 1 }", "", "T"),
+        ("module M { struct S9 { z: T|\n constant z = 1 }", "", "T"),
+        ("module M { struct S9 { y: U32, z: |", "", "T"),
+        ("module M { port Q(b: |", "", "T"),
+        ("module M { port Q(b: |\n constant z = 1 }", "", "T"),
+        ("module M { port Q(a: U32, b: |\n port R }", "", "T"),
+        ("module M { port Q(b: T) -> |\n", "", "T"),
+        ("module M { array A9 = [|\n constant z = 1 }", "", "k"),
+        ("module M { enum E9 { X = |\n constant z = 1 }", "", "k"),
+        (
+            "module M { constant a9 = [ 1, |\n constant z = 1 }",
+            "",
+            "k",
+        ),
+        (
+            "module M { constant a9 = { x = |\n constant z = 1 }",
+            "",
+            "k",
+        ),
+        ("module M { constant a9 = (|\n constant z = 1 }", "", "k"),
+        (
+            "module M { passive component D { sync input port pin: [|\n} }",
+            "",
+            "k",
+        ),
+        (
+            "module M { passive component D { sync command c(a: |\n} }",
+            "",
+            "T",
+        ),
         // The definition without its own name
         ("module M { constant = 1 }\nconstant y = M.|k", "", "k"),
         // Another name is missing before
@@ -2161,10 +2452,12 @@ fn a_definition_with_a_missing_name_is_read() {
             (cursor as u32).into(),
         );
         let document = Uri::from_str(&uri).unwrap();
-        let (_, offered) =
+        let (arm, offered) =
             fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
         if !offered.iter().any(|label| label == name) {
-            failures.push(format!("{written:?}: `{name}` is not in {offered:?}"));
+            failures.push(format!(
+                "{written:?}: `{name}` is not in {offered:?} ({arm:?})"
+            ));
         }
         if offered
             .iter()
@@ -2184,4 +2477,74 @@ fn a_definition_with_a_missing_name_is_read() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The models of `tests/models/missing`, in which names are not written:
+/// no request is answered with the name that the parser reads there, and
+/// no diagnostic is published with it. The handlers do produce it (hover
+/// of a member of a module without a name, the diagram of a component
+/// with a port without a name...): it is taken out in one place,
+/// `crate::missing`, and this fails without it.
+#[test]
+fn no_answer_names_what_is_not_written() {
+    let models = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/models/missing");
+    let mut directories: Vec<PathBuf> = (std::fs::read_dir(&models).unwrap().flatten())
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    directories.sort();
+    assert!(directories.len() >= 5, "{directories:?}");
+    let mut failures = vec![];
+    // By request: the answers, and those of them that held the name before
+    // it was taken out
+    let mut asked: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    let mut diagnostics = 0;
+    for model in directories {
+        let name = model.file_name().unwrap().to_string_lossy().to_string();
+        let directory = scratch(&format!("missing-names-{name}"));
+        copy(&model, &directory, &|_| false);
+        let state = workspace(&directory);
+        let file = directory.join(format!("{name}.fpp"));
+        let text = std::fs::read_to_string(&file).unwrap();
+        let uri = Uri::from_str(&crate::uri::from_file_path(&file).unwrap()).unwrap();
+        let lexed = LexedStr::new(&text);
+        let mut offsets: Vec<usize> = (0..lexed.len())
+            .filter(|token| lexed.kind(*token) == SyntaxKind::IDENT)
+            .map(|token| lexed.text_start(token))
+            .collect();
+        // And where the names are missing: the end of every line
+        offsets.extend(text.match_indices('\n').map(|(at, _)| at));
+        let (sent, raw) = fpp_core::run_ref(&state.context, || {
+            (
+                every_answer(&state, &uri, &text, &offsets),
+                every_result(&state, &uri, &text, &offsets),
+            )
+        });
+        assert_eq!(sent.len(), raw.len());
+        for ((request, answer), (_, result)) in sent.iter().zip(&raw) {
+            let count = asked.entry(request).or_default();
+            count.0 += 1;
+            count.1 += usize::from(crate::missing::names_it(result));
+            if crate::missing::names_it(answer) {
+                failures.push(format!("{name}: {request} answers {answer}"));
+            }
+        }
+        for (uri, published) in state.diagnostics.all() {
+            for diagnostic in published {
+                diagnostics += 1;
+                let sent = serde_json::to_string(&diagnostic).unwrap();
+                if crate::missing::names_it(&sent) {
+                    failures.push(format!("{name}: {uri} has the diagnostic {sent}"));
+                }
+            }
+        }
+    }
+    println!("{asked:?}, {diagnostics} diagnostics");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(diagnostics >= 20, "{diagnostics}");
+    // The requests whose handlers name it: without them the test says
+    // nothing about the place that takes it out
+    for request in ["hover", "diagram", "diagram elements"] {
+        assert!(asked[request].1 > 0, "{request}: {asked:?}");
+    }
 }

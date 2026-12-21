@@ -120,6 +120,21 @@ pub trait Visitor<'ast>: Sized {
         ControlFlow::Continue(())
     }
 
+    /// Visit a member of a module, a component, an interface, a topology,
+    /// a state machine, a state or a set of telemetry packets: `visit`
+    /// walks it. A visitor that goes on with the next member when one ends
+    /// the walk overrides this; by default the walk ends there.
+    #[inline]
+    fn visit_member(
+        &self,
+        a: &mut Self::State,
+        member: fpp_core::Node,
+        visit: impl FnOnce(&mut Self::State) -> ControlFlow<Self::Break>,
+    ) -> ControlFlow<Self::Break> {
+        let _ = member;
+        visit(a)
+    }
+
     /// Visit the members of a translation unit
     fn visit_trans_unit(
         &self,

@@ -11,6 +11,7 @@ pub struct DefStateMachine {
 /// State machine member
 #[ast]
 #[derive(AstAnnotated, Clone, Replicate, DirectWalkable, serde::Serialize)]
+#[visitable(member)]
 pub enum StateMachineMember {
     DefAbsType(DefAbsType),
     DefAliasType(DefAliasType),
@@ -80,6 +81,7 @@ pub struct DefState {
 /// State member
 #[ast]
 #[derive(AstAnnotated, Clone, Replicate, DirectWalkable, serde::Serialize)]
+#[visitable(member)]
 pub enum StateMember {
     DefChoice(DefChoice),
     DefState(DefState),

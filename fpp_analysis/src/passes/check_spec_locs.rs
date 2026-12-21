@@ -18,6 +18,15 @@ impl<'ast> Visitor<'ast> for CheckSpecLocs {
     type Break = ();
     type State = Analysis;
 
+    fn visit_member(
+        &self,
+        a: &mut Analysis,
+        member: fpp_core::Node,
+        visit: impl FnOnce(&mut Analysis) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        a.member(member, visit)
+    }
+
     fn super_visit(&self, a: &mut Self::State, node: Node<'ast>) -> ControlFlow<Self::Break> {
         ModuleAnalyzer::new().visit(self, a, node)
     }

@@ -360,8 +360,12 @@ impl GlobalState {
                 // name is analyzed with the project, as when it is opened
                 // (`Task::Update`): a reload must not lose it until its next
                 // edit (found by the VS Code command `fpp.load`)
+                // Not the locations file itself, which no location names:
+                // its update is this reload, and each would ask for the
+                // other without end.
                 for uri in self.vfs.open_uris() {
                     if !self.units.contains_key(&uri)
+                        && uri != locs_uri.as_str()
                         && let Ok(uri) = Uri::from_str(&uri)
                     {
                         self.task(Task::Update(uri));
@@ -478,6 +482,15 @@ impl GlobalState {
                 if self.workspace == Workspace::LocsFile(uri.clone()) {
                     tracing::info!("workspace locs has updated, refreshing workspace");
                     self.task(Task::ReloadWorkspace);
+                    return;
+                }
+
+                // A file that configures the project is not a model: it is
+                // read from the disk when the project is (`.fpp-lsp`), or
+                // by `--generate-config` only (`settings.ini`). Open as a
+                // document it is not analyzed, so nothing is reported in it.
+                if crate::config::is_configuration(&uri) {
+                    tracing::info!("a configuration file, not analyzed");
                     return;
                 }
 
@@ -627,6 +640,10 @@ impl GlobalState {
                         crate::diagnostics::budget_after_first_error_is_spent,
                     );
                     analysis.bound_hash_work(crate::diagnostics::WORK_AFTER_FIRST_ERROR);
+                    // What does not depend on an error is analyzed: a
+                    // name that does not resolve in one file does not
+                    // take the ports and channels of every other file
+                    analysis.go_on_past_errors(crate::diagnostics::analysis_goes_on);
 
                     for (file, cache) in &self.cache {
                         for (included, include_context) in &cache.include_context_map {
@@ -709,6 +726,7 @@ impl GlobalState {
                                 fpp_analysis::check_semantics(&mut analysis, asts.iter().collect());
                         }
                     }));
+                    crate::diagnostics::analysis_ends();
                     match checked {
                         Ok(()) => (),
                         // Refused before the recursion that would be too

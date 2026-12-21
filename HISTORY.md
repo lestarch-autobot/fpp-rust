@@ -3078,6 +3078,31 @@ Also:
 - Every command of the four plugins is listed and run against the real
   server in that plugin's tests (IntelliJ: `FppServerCommandsTest`).
 
+### Thirteenth review of the developer tools
+
+- The analysis of the editor goes on past an error
+  (`Analysis::go_on_past_errors`, called by the server only): what does not
+  use the definition in error is analyzed as in a valid model. The
+  diagnostics stay those of `fpp-check`; the compiler tools stop at the
+  first error as before. With one error planted in another file, every
+  answer in every other file of the corpus is the answer of the valid
+  workspace (`unrelated_error_tests.rs`, and against the reference:
+  `scripts/lsp-requests-vs-scala.py --planted each`).
+- The name that the parser supplies is removed from every answer and
+  diagnostic in one place (`fpp_lsp_server/src/missing.rs`).
+- A locations file or a configuration file that is an open document no
+  longer makes the server read the project without end; the tasks of the
+  worker and the states of a file of a project are listed with their tests
+  in `docs/lsp-robustness.md`.
+- `scripts/fprime/failures.py` compares every `FAILED:` record of a build,
+  not only objects. `vscode.yml` is named for what it runs.
+- Semantic tokens of a range have a test of their own; completion answers
+  inside a bracket that is not closed.
+- Tests, after the run on macOS of 7765cbf2: the sample of the binding
+  sweep is chosen by the name of a model and a model of the test reaches
+  `ConnectionSet.Large`; `type_chain_growth` measures processor time; two
+  server tests no longer depend on how busy the machine is.
+
 ## Cost report asked by the ninth review (nothing started)
 
 Counts on this tree, with the rule used; the reviewer's rule was not found,

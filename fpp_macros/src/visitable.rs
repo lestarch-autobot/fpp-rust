@@ -101,6 +101,16 @@ pub(super) fn walkable_direct_derive(
 
     s.add_bounds(synstructure::AddBounds::Generics);
 
+    // A member of a definition (`#[visitable(member)]`) is visited through
+    // `Visitor::visit_member`, which a visitor may override to go on with
+    // the next member when this one ends the walk
+    let visit = match has_attr(&s.ast().attrs, "member") {
+        true => {
+            quote! { visitor.visit_member(a, crate::AstNode::id(self), |a| self.walk(a, visitor)) }
+        }
+        false => quote! { self.walk(a, visitor) },
+    };
+
     // Ignore all fields that are manually specified to ignore or that
     // are internal to the AST Node
     s.filter_variants(|v| !has_attr(v.ast().attrs, "ignore"));
@@ -139,7 +149,7 @@ pub(super) fn walkable_direct_derive(
             where __V: crate::visit::Visitor<'__ast>,
         {
             fn visit(&'__ast self, a: &mut __V::State, visitor: &__V) -> ::std::ops::ControlFlow<__V::Break> {
-                self.walk(a, visitor)
+                #visit
             }
         }
 

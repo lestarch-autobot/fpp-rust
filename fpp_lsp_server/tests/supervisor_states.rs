@@ -508,8 +508,23 @@ impl Session {
     /// result. After the worker was made to end, up to `refusals` hovers
     /// may be refused on the way: the worker they are for may just be
     /// ending.
+    ///
+    /// A refusal for the limits of time is not one of them. The runs set
+    /// these limits low (`LIMITS`: 1.5 s and 0.3 s on the clock of the
+    /// wall), so that a worker that hangs is found soon; on a machine that
+    /// runs much else a worker that does not hang is over them too, and
+    /// the server then answers as it must. Such a hover is asked again,
+    /// until `bound()`. (On macOS, in runs of every test binary at once,
+    /// `after_a_restart` failed here with no refusal allowed.)
     fn serve(&mut self, refusals: usize) {
-        for _ in 0..=refusals {
+        const FOR_TIME: [&str; 3] = [
+            "within the time limit",
+            "a document changed while it was busy",
+            "the document changed before the request was answered",
+        ];
+        let start = Instant::now();
+        let mut refused = vec![];
+        while refused.len() <= refusals {
             self.open_or_change_a();
             let id = self.hover();
             let answer = self.answer(id);
@@ -517,14 +532,19 @@ impl Session {
             if answer["result"].to_string().contains("(Constant) a") {
                 return;
             }
-            if answer.get("error").is_none() {
+            let Some(error) = answer.get("error") else {
                 self.fail(&format!("the document is not served: {answer}"));
+            };
+            let message = error["message"].as_str().unwrap_or_default();
+            let for_time = FOR_TIME.iter().any(|reason| message.contains(reason));
+            if !for_time || start.elapsed() > bound() {
+                refused.push(error.to_string());
             }
             self.worker();
             std::thread::sleep(Duration::from_millis(50));
         }
         self.fail(&format!(
-            "the document is not served after {refusals} refusals"
+            "the document is not served after {refusals} refusals: {refused:?}"
         ));
     }
 

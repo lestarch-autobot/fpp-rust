@@ -137,7 +137,7 @@ const PLACEHOLDER: &str = "fppCursorPlace";
 /// the place; the client keeps the ones that start as the word does.
 /// `None` inside a token that is no word (a string, a comment, a number).
 fn place_text(
-    mut text: String,
+    text: String,
     entry_kind: fpp_lsp_parser::TopEntryPoint,
     cursor_pos: fpp_lsp_parser::TextSize,
 ) -> Option<(String, fpp_lsp_parser::TextSize)> {
@@ -167,12 +167,53 @@ fn place_text(
         }
         TokenAtOffset::Between(..) => TextRange::empty(cursor_pos),
     };
-    text.replace_range(
-        usize::from(replaced.start())..usize::from(replaced.end()),
-        &format!("{PLACEHOLDER} "),
-    );
+    // The enclosures that are open at the place, innermost last
+    let mut open = Vec::new();
+    let before = (root.descendants_with_tokens())
+        .filter_map(|element| element.into_token())
+        .take_while(|token| token.text_range().end() <= replaced.start());
+    for token in before {
+        match token.kind() {
+            SyntaxKind::LEFT_CURLY => open.push('}'),
+            SyntaxKind::LEFT_PAREN => open.push(')'),
+            SyntaxKind::LEFT_SQUARE => open.push(']'),
+            SyntaxKind::RIGHT_CURLY | SyntaxKind::RIGHT_PAREN | SyntaxKind::RIGHT_SQUARE => {
+                open.pop();
+            }
+            _ => {}
+        }
+    }
+    let placed = |closed: usize| {
+        let closers: String = open.iter().rev().take(closed).collect();
+        let mut text = text.clone();
+        text.replace_range(
+            usize::from(replaced.start())..usize::from(replaced.end()),
+            &format!("{PLACEHOLDER} {closers}"),
+        );
+        text
+    };
+    // An enclosure that is not closed yet (`struct S { z: `, `port P(a: `)
+    // leaves the tokens in it without a rule around them: the place is
+    // read with the innermost enclosures closed after the name, as few of
+    // them as give the name a rule
+    let in_a_rule = |text: &str| {
+        let root = fpp_lsp_parser::parse(text, entry_kind).syntax_node();
+        match root.token_at_offset(replaced.start()) {
+            TokenAtOffset::Single(token) | TokenAtOffset::Between(_, token) => {
+                token.text() == PLACEHOLDER && token.parent().is_some_and(|rule| rule != root)
+            }
+            TokenAtOffset::None => false,
+        }
+    };
+    let text = (0..=open.len().min(ENCLOSURES_CLOSED))
+        .map(placed)
+        .find(|text| in_a_rule(text))
+        .unwrap_or_else(|| placed(0));
     Some((text, replaced.start()))
 }
+
+/// The most enclosures that are closed after the name at the cursor
+const ENCLOSURES_CLOSED: usize = 3;
 
 /// The names that a qualified identifier may name, by the rule that it is
 /// written in
@@ -305,8 +346,6 @@ pub(crate) fn completion_at(
         return Ok((arm, None));
     };
     let mut offered = std::collections::HashSet::new();
-    // A name that is missing in a definition names nothing
-    items.retain(|item| item.label != fpp_parser::MISSING_NAME);
     items.retain(|item| {
         offered.insert((
             item.kind == Some(CompletionItemKind::KEYWORD),

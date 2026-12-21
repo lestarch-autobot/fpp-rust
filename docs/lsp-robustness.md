@@ -511,6 +511,59 @@ neither now. The folders are those of `initialize`.
 advertised: the server pushes diagnostics, so that a client never reads them
 in the middle of an analysis.
 
+## The states of a project
+
+Each review found a state that no sweep had put the server in. These are
+the states of one file of a project, and the test that puts the server in
+each. "Another file" is one that does not use the file in that state.
+
+| File | Text | Open document | On the disk only | Deleted |
+| --- | --- | --- | --- | --- |
+| Model | valid | navigation sweeps, Scala request oracle | `every_state_of_a_file_of_the_project`, `lsp-lifecycle-fuzz.py` | the same two |
+| Model | syntax error | name-removed sweep (every use of the corpus), `lsp-diagnostics-vs-check.py` | `every_state…`; `unrelated_error_tests` (kind `syntax-error`) | n/a |
+| Model | semantic error, by pass | `every_state…` (one error for each of seven passes) | `unrelated_error_tests` (eight kinds, every identifier of every other file), Scala oracle `--planted`, `lsp-diagnostics-vs-check.py` (first error equal to `fpp-check`) | n/a |
+| Included file | valid, syntax error, each pass | `every_state…` | `every_state…`; sweep kind "in an included file" (valid) | `every_state…` |
+| Locations file (project, build cache) | valid | `configuration_files_are_opened_edited_and_closed` | navigation sweep of F Prime | `every_state…` |
+| Locations file | syntax error, missing file, two locations, not a text | `every_state…` | `every_state…` | n/a |
+| `.fpp-lsp` | valid | `configuration_files_are_opened…` | every test with a workspace | `every_state…` |
+| `.fpp-lsp` | syntax error, unknown key, missing locations file, empty | `every_state…` | `every_state…` | n/a |
+| `settings.ini` | valid | `configuration_files_are_opened…` | the same | not covered: read only to find the build cache |
+
+`every_state_of_a_file_of_the_project` (`fpp_lsp_server/tests/workspace.rs`)
+goes through 104 states in two projects (one with a locations file, one
+that scans). In each, a hover in another file is answered, with the answer
+of the valid project when the state is of a model or an included file; the
+project is read at most twice and then no more; and back in the valid state
+the answer and the diagnostics are those of the start.
+
+Not covered: two files in a state that is not valid at once, other than by
+the lifecycle fuzzer (random) and the reference tests that are invalid in
+several files.
+
+### The tasks of the worker cannot go round
+
+The queue of the worker (`fpp_lsp_server/src/analysis.rs`) has seven tasks.
+What each may queue:
+
+| Task | Queues | Why it ends |
+| --- | --- | --- |
+| `ReloadWorkspace` | `LoadLocsFile` or `LoadFullWorkspace` | one of the two, once |
+| `LoadLocsFile` | `Update` of each open document that the locations do not name, then `Analysis` | never for the locations file itself, nor for a configuration file (below) |
+| `LoadFullWorkspace` | `Analysis` | |
+| `Update` | `ReloadWorkspace` for the locations file of the project; `Reprocess` for a model; nothing for a configuration file | see below |
+| `Reprocess` | `Analysis` (debounced) | |
+| `Analysis` | nothing | |
+| `Response` | nothing | |
+
+The only path back to a task already seen is `Update` → `ReloadWorkspace` →
+`LoadLocsFile` → `Update`. It was a cycle when the locations file was an
+open document: its own update asked for the reload that asked for its
+update (thirteenth review, finding 3). Now `LoadLocsFile` does not update
+the locations file, and `Update` of a configuration file (`.fpp-lsp`,
+`settings.ini`) returns at once, so an `Update` that `LoadLocsFile` queues
+is of a model and queues `Reprocess` only. Both tests above count the
+`$/progress` notifications and fail when the project is read again at rest.
+
 ## Open
 
 The cost in `fpp_analysis` itself: sharing the visits

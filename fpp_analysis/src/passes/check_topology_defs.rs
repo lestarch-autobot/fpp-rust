@@ -131,6 +131,15 @@ impl<'ast> Visitor<'ast> for CheckTopologyDefs {
     type Break = ();
     type State = Analysis;
 
+    fn visit_member(
+        &self,
+        a: &mut Analysis,
+        member: fpp_core::Node,
+        visit: impl FnOnce(&mut Analysis) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        a.member(member, visit)
+    }
+
     /// The developer tools refuse a model with a chain of imports longer
     /// than their bound before any topology is resolved: the resolution
     /// takes the square of the length. The compiler tools resolve it.

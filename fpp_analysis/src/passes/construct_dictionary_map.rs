@@ -54,6 +54,15 @@ impl<'ast> Visitor<'ast> for ConstructDictionaryMap {
     type Break = ();
     type State = Analysis;
 
+    fn visit_member(
+        &self,
+        a: &mut Analysis,
+        member: fpp_core::Node,
+        visit: impl FnOnce(&mut Analysis) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        a.member(member, visit)
+    }
+
     fn visit_def_module(
         &self,
         a: &mut Self::State,

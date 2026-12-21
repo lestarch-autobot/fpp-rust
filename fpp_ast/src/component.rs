@@ -3,6 +3,7 @@ use crate::*;
 /// Component member
 #[ast]
 #[derive(AstAnnotated, Clone, Replicate, DirectWalkable, serde::Serialize)]
+#[visitable(member)]
 pub enum ComponentMember {
     DefAbsType(DefAbsType),
     DefAliasType(DefAliasType),
