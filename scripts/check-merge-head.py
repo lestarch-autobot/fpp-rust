@@ -24,6 +24,15 @@ Every platform in PLATFORMS must have each of the checks in ON_EVERY; macOS
 only when the repository variable MACOS_CI is `true` (docs/macos-ci.md):
 without it the macOS jobs do not exist or are skipped, and are no run.
 It prints the number of passed checks per platform.
+
+This script is advisory, not a required check of `main`: it reads the
+checks of a commit, so it cannot be one of them, and nothing in GitHub
+stops a merge that it refuses. Whoever merges runs it by hand and its exit
+status is the verdict: never read it through a pipe that hides the status.
+What CI does enforce (the required check `Differential`, part `cli`) is
+`--self-test`: the verdict on planted commits, and that the lists of jobs
+skipped by design are the conditional jobs of the workflows, both ways
+(every listed name is such a job, every such job is listed).
 """
 
 import argparse
