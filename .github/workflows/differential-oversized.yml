@@ -5,7 +5,7 @@
 # less it ends with `Java heap space` and the run fails. So this runs on
 # request only, on a runner that is named at the request and has 32 GB or
 # more (a larger runner or a self-hosted one), and has no schedule.
-# STATUS.md records the last full run by hand.
+# HISTORY.md records the last full run by hand.
 name: Differential (oversized dictionaries)
 
 on:

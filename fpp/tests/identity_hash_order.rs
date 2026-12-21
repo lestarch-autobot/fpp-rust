@@ -1,5 +1,5 @@
 //! The two errors whose location the reference chooses by the identity hash
-//! of token positions, which changes from run to run (STATUS.md, "the
+//! of token positions, which changes from run to run (HISTORY.md, "the
 //! reference is not deterministic"): fpp-rust reports one of the locations
 //! the reference can report, in each of the five tools that run that analysis.
 

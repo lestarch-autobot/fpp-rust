@@ -17,7 +17,7 @@ How a collection is built decides which function orders it:
 | derived from a collection of more than four elements by `filter`, `collect`, `map`, `flatMap`, `-` | hash, whatever the size | `hash_set_order` |
 | union of sets (`union`, `++`) | merge of the two trees | `Collection::concat_set` |
 | union of maps with distinct keys (`++`) | merge of the two trees; equal hashes: right operand first | `Collection::concat_map` |
-| holds a `Location` (identity hash) | not deterministic | declared in STATUS.md |
+| holds a `Location` (identity hash) | not deterministic | declared in HISTORY.md |
 
 "sorted" means that the reference sorts the elements before it uses them and
 "lookup" that it only tests membership or gets a value, so the order of the
@@ -50,8 +50,8 @@ collection does not reach the output.
 | `ResolvePartiallyNumbered.scala:78` | `patternMap.values` (grow-only) | `resolve_partially_numbered.rs` | `collection_order` |
 | `ResolvePartiallyNumbered.scala:140-148` | `localConnectionMap` folded into new maps | `resolve_partially_numbered.rs` | the result is a map of at most four graphs in the same order, or a hashed one; connections go to `TreeSet`s |
 | `PatternResolver.scala:54`, `:144`, `:147` | `portMap.values.filter` (grow-only), the ports found and their names in the "ambiguous" error | `pattern_resolver.rs` | `string_map_values` |
-| `PatternResolver.scala:40`, `:76`, `ResolvePartiallyNumbered.scala:57` | `ConnectionPattern.targets` (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md) |
-| `MatchedPortNumbering.scala:207` | `unmatchedConnectionSet` (identity hash) | `matched_port_numbering.rs` | not deterministic (STATUS.md) |
+| `PatternResolver.scala:40`, `:76`, `ResolvePartiallyNumbered.scala:57` | `ConnectionPattern.targets` (identity hash) | `pattern_resolver.rs` | not deterministic (HISTORY.md) |
+| `MatchedPortNumbering.scala:207` | `unmatchedConnectionSet` (identity hash) | `matched_port_numbering.rs` | not deterministic (HISTORY.md) |
 | `MatchedPortNumbering.scala:213`, `ResolveUnconnectedPorts.scala:12`, `GeneralPortNumbering.scala:48`, `ResolvePartiallyNumbered.scala:79`, `DictionaryEntries.scala:49`, `DictionaryUsedSymbols.scala:17` | `componentInstanceMap.keys`: a `TreeMap` behind a `Map` type | `Topology::component_instance_map` | sorted (`BTreeMap`) |
 | `ResolveUnconnectedPorts.scala:13`, `GeneralPortNumbering.scala:49` | `portMap.values` (grow-only) | `resolve_unconnected_ports.rs`, `general_port_numbering.rs` | each port is handled on its own; results go to sorted collections |
 | `MatchedPortNumbering.scala:228` | `icm1.toList`: remote instances to connections (grow-only), first missing connection | `matched_port_numbering.rs` `check_for_missing_connections` | `collection_order` by `component_instance_scala_hash` (found by the run of the reference, `rev3s_missing_connection_*`) |
@@ -70,8 +70,8 @@ collection does not reach the output.
 | `EnterTemplateExpansionSymbols.scala:176-179` | module symbols of a scope collected to a set and folded into `localScopeMap` | `enter_template_expansion_symbols.rs` | the result is only looked up (`CheckUses.scala:21`, `:27`) |
 | `Component.scala:79` | `map.keys.max` | `component.rs` | a maximum |
 | `DictionaryEntries.scala:47` | specifier map of a component folded into an entry map (grow-only) | `dictionary` entries | the entry maps are sorted by identifier where written; `collection_order` among equal names (`TlmPacketSetCppWriter.scala:37`) |
-| `DictionaryUsedSymbols.scala:13-20`, `:53-60`, `:68-69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (STATUS.md) |
-| `PatternResolver.scala:70`, `:71`, `ResolvePartiallyNumbered.scala:85` | targets of a pattern and the connections made from them (identity hash) | `pattern_resolver.rs` | not deterministic (STATUS.md); the connections go to `TreeSet`s |
+| `DictionaryUsedSymbols.scala:13-20`, `:53-60`, `:68-69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (HISTORY.md) |
+| `PatternResolver.scala:70`, `:71`, `ResolvePartiallyNumbered.scala:85` | targets of a pattern and the connections made from them (identity hash) | `pattern_resolver.rs` | not deterministic (HISTORY.md); the connections go to `TreeSet`s |
 | `Lexer.scala:139` | `keywords.keys` to a set | `fpp_lexer` | lookup |
 | `Type.scala:668` | members summed | `serialized_size.rs` | a sum |
 | `TlmPacketSet.scala:50` | `getUsedIdSet` | `tlm_packet_set.rs` | lookup |
@@ -166,13 +166,13 @@ the reference in CI.
   environment, in any of the tools that run the analysis of topologies
   (`fpp-check`, `fpp-locate-uses`, `fpp-to-cpp`, `fpp-to-dict`,
   `fpp-to-layout`). fpp-rust reports one of the elements in error
-  (`STATUS.md`, `fpp/tests/identity_hash_order.rs`, which runs the five
+  (`HISTORY.md`, `fpp/tests/identity_hash_order.rs`, which runs the five
   tools). A differential run on random models
   shows these as differences of standard error, which hide any other
   difference in the same model: generate models without them to test another
   site.
 - **Rejected inputs.** The node identifiers of an input with a syntax error
-  are not compared (`STATUS.md`): the parsers abandon a failed parse at
+  are not compared (`HISTORY.md`): the parsers abandon a failed parse at
   different points, and no tool prints anything that depends on an
   identifier after a syntax error.
 - **The hash functions mirror the case classes of the reference field by

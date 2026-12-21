@@ -6,7 +6,7 @@ usage: scripts/test-each.py [--jobs N] [--minutes M] [--max-mb N] [--log FILE]
 
 `cargo test --workspace` says the name of a test when it has ended, and of
 a test program only the whole memory. A hosted runner that is lost
-(STATUS.md, "the loss of the macOS runner") therefore leaves a log that
+(HISTORY.md, "the loss of the macOS runner") therefore leaves a log that
 names no test. This builds the test programs as `cargo test` does
 (`cargo test --no-run`, with the CARGO OPTIONS), lists their tests, and
 runs each test alone, `--jobs` at a time (default: the processors), in a

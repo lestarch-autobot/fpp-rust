@@ -501,7 +501,7 @@ def test_every_method_of_every_class_on_a_deep_model(shape, levels):
     if (shape, levels) == ("array-value", 99_000):
         # The analysis converts a nested array value in quadratic time
         # (fpp-check takes 160 s for 40,000 levels; the reference takes 62 s
-        # for 2,500: STATUS.md, unit F), so this does not end
+        # for 2,500: HISTORY.md, unit F), so this does not end
         pytest.skip("analysis of nested array values is quadratic")
     classes = deep_walk(shape, levels)
     if shape == "every-kind":

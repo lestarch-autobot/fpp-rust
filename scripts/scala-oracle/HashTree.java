@@ -7,7 +7,7 @@ import fpp.compiler.util.File;
 
 /** Prints the Scala hash code of every telemetry channel entry of every dictionary,
  *  and the tree of hash codes below the entries whose qualified name matches a regex.
- *  Used to port Scala hash codes (see STATUS.md, `omittedArray`).
+ *  Used to port Scala hash codes (see HISTORY.md, `omittedArray`).
  *
  *  javac -cp target/reference/bin/fpp.jar -d target/oracle scripts/scala-oracle/*.java
  *  java -cp target/reference/bin/fpp.jar:target/oracle HashTree <depth> <name-regex> <file.fpp ...> */

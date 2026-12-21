@@ -7,30 +7,23 @@ that produces byte-identical output and runs much faster. Where it stands
 against that goal, at nasa/fpp `8677d76` (`v4.0.0a3`):
 
 - In an F Prime build (framework, Ref, FppTest and their unit-test builds at
-  the pinned nasa/fprime commit) every generated file is byte-identical to
-  that of the reference tools. See [docs/FPRIME.md](docs/FPRIME.md).
-- Of the tool test suites, the tests listed in
-  [conformance/known-failures.txt](conformance/known-failures.txt) do not
-  pass yet; `python3 scripts/conformance.py` prints the current counts.
-- Deliberate differences: where the reference dies with a JVM
-  `StackOverflowError` (deep nesting, long expressions) fpp-rust succeeds or
-  reports an error, and JVM stack traces are not reproduced. The messages
-  of the XML parser (`fpp-from-xml` on a document that is not
-  well-formed) are English, where the Java runtime has them in ten other
-  languages; nothing else of the output differs. On Linux that is in a
-  locale of such a language (`LC_ALL=de_DE.UTF-8`, or `LC_MESSAGES`
-  alone: `Content ist nicht zulässig in Prolog.` for `Content is not
-  allowed in prolog.`). On macOS (measured on 26.6.2) it is where the
-  first language of the user's setting `AppleLanguages` is such a
-  language (`de-DE`, `fr-FR`, `ja-JP` measured), in every environment,
-  `LC_ALL=C` included, and never without that setting, whatever the
-  locale. Only where the setting is an empty list, a state that only the
-  test scripts of this repository were seen to make: the language is that
-  of the locale as on Linux, and the bytes written differ in three
-  environments with an `@` in `LANG` (`LANG=de_DE@euro LC_CTYPE=POSIX`:
-  the reference writes `é` as the byte E9, fpp-rust `?`;
-  `LANG=xx_YY.UTF-8@euro` and `LANG=de_DE.utf8@euro`: the reference
-  writes `?` for `€`, fpp-rust UTF-8). See [STATUS.md](STATUS.md).
+  nasa/fprime `93b672bac7`, the one pin of `scripts/fprime/pins.sh`) every
+  generated file is byte-identical to that of the reference tools. See
+  [docs/FPRIME.md](docs/FPRIME.md).
+- The tool test suites of nasa/fpp pass as written (1,093 tests), and no
+  test is a known failure
+  ([conformance/known-failures.txt](conformance/known-failures.txt) is
+  empty); `python3 scripts/conformance.py` prints the current counts.
+- **Declared deviations.** On input that the reference handles, the output,
+  the exit status and the files are those of the reference. Where the
+  reference crashes or runs out of a resource of the Java runtime, fpp-rust
+  differs on purpose: JVM stack frames are not reproduced, input that
+  overflows the JVM stack is accepted, heap exhaustion gives the outcome of
+  a reference with enough heap, the messages of the XML parser are English
+  only, and the run-time options of the native image (`-Xmx`, `-XX:`, `-D`)
+  are accepted and ignored. **[docs/DEVIATIONS.md](docs/DEVIATIONS.md)
+  lists every one of them with its exact condition**; a difference that is
+  not listed there is a defect.
 
 The repository contains one implementation of the FPP front end (lexer, parser,
 AST, semantic analysis) that serves both
@@ -52,9 +45,9 @@ AST, semantic analysis) that serves both
   `fpp-to-cpp` writes), e.g. `AArrayAc.cpp`; see
   [fpp_query/README.md](fpp_query/README.md).
 
-**Status:** work in progress. [STATUS.md](STATUS.md) lists what each tool
-passes of the reference test suites; a tool that is not implemented yet exits
-with an error, it never silently succeeds.
+**Status:** every tool of nasa/fpp is implemented. [STATUS.md](STATUS.md)
+has the current state: what is verified on which platform, what is open and
+what was not run.
 
 ## Use in an F Prime project
 
@@ -114,7 +107,11 @@ python3 scripts/conformance.py # the nasa/fpp test suites, run against target/re
   the Scala implementation maps to Rust, and who owns which files.
 - [AGENTS.md](AGENTS.md): how to build, test, compare against the reference
   tools, and the conventions for contributions.
-- [STATUS.md](STATUS.md): conformance matrix and known gaps.
+- [STATUS.md](STATUS.md): the current state, open items and what was not run.
+- [docs/DEVIATIONS.md](docs/DEVIATIONS.md): every declared deviation from
+  the reference.
+- [HISTORY.md](HISTORY.md): the record by unit and external review, with the
+  measurements.
 - [docs/FPRIME.md](docs/FPRIME.md): the drop-in package for F Prime builds,
   what it was verified on, and platform notes.
 - [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and
@@ -124,7 +121,7 @@ Platform note: on macOS the tools read the user's and the managed global
 preferences (`AppleLanguages`) for the preferred language, as the JVM of the
 reference tools does; it decides the upper case of `i` (Turkish,
 Azerbaijani). On Linux the locale of the environment decides. See
-[STATUS.md](STATUS.md).
+[HISTORY.md](HISTORY.md), "The locale".
 
 ## Reference
 

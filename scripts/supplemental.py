@@ -315,7 +315,7 @@ def is_jvm_trace(expected):
 
 def matches_jvm_trace(source, expected, actual):
     """The rule for the test in the directory `source` whose expected output
-    is a JVM stack trace (see "Known deviations" in STATUS.md): the frames of
+    is a JVM stack trace (see "Known deviations" in HISTORY.md): the frames of
     the JVM are not reproduced. Everything else must be: the status, the
     standard output, the files written, and the message of the exception (the
     first line of the expected standard error after `Exception in thread

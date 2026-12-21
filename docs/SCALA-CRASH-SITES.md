@@ -33,7 +33,7 @@ aim at it and get an ordinary error (or success) on both sides. The arguments
 are about the reference; the Rust port has, at the same place, the error of
 the reference where it is reached and a `panic!`/`expect` that states the
 invariant where it is not (the tool boundary reports it as `internal error`,
-status 1; see "Panics" in STATUS.md). Tests are in `tests/supplemental/`;
+status 1; see "Panics" in HISTORY.md). Tests are in `tests/supplemental/`;
 `fpp-check/` is implied where no tool is named.
 
 Limits: the bytecode search covers `analysis` only. The sites of `codegen`
@@ -397,4 +397,4 @@ inputs are not shipped as tests.
 | `UsedSymbols.scala:105`, `:131`, `DictionaryUsedSymbols.scala:70`, `CppWriterState.scala:190`, `:196`, and the `val Right(a) = UsedSymbols...` of the C++ writers | resolving uses again after a successful analysis succeeds | invariant: the same uses resolved in `CheckUses` | |
 | `ArrayCppWriter.scala:23`, `AliasCppWriter.scala:23`, `StructCppWriter.scala:22`, `EnumCppWriter.scala:23`, `:43`, `:160`, `:576`, `ComponentCppWriter.scala:341`, `ComponentTestUtils.scala:288`, `ComponentTesterBaseWriter.scala:1468`, `TlmPacketSetCppWriter.scala:18`, `DictionaryJsonEncoder.scala:46`, `:179`, `:217`, `:236`, `:262`, `:295`, `DictionaryJsonWriter.scala:50` | generators find the analysis results of the definition they write | other unit; invariant after a successful analysis | |
 | `ValueCppWriter.scala:37`, `TypeCppWriter.scala:36`, `FppWriter.scala:400`, `AstWriter.scala:297`, `DictionaryJsonEncoder.scala:166`, `:328` | default of a visitor whose cases are all overridden | other unit; invariant | |
-| `XmlFppWriter.scala:341` | `fpp-from-xml`: a qualified name is not empty | other unit (matched there: `fpp-from-xml` tests in STATUS.md) | |
+| `XmlFppWriter.scala:341` | `fpp-from-xml`: a qualified name is not empty | other unit (matched there: `fpp-from-xml` tests in HISTORY.md) | |

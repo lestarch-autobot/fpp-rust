@@ -75,7 +75,7 @@ measure() {
                     verdict="DIFFERENT ($tool: reference $(xxd -p "$out/scala.txt" | tr -d '\n'), ours $(xxd -p "$out/rust.txt" | tr -d '\n'))"
                 done
             done
-            # declared (README.md, STATUS.md, the record test of
+            # declared (README.md, HISTORY.md, the record test of
             # fpp/src/locale.rs): with an empty list of languages the
             # runtime takes a character set from a `LANG` with an `@` by a
             # rule that the tools do not have; in these three environments

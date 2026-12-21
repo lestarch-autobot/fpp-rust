@@ -10,7 +10,7 @@ to 2^64 (`tests/model-sizes/accepted.txt` has the largest accepted value of
 each).
 
 The compiler tools are not bounded here: they follow the reference, which
-writes out what it is asked for (`STATUS.md`, "Resource exhaustion").
+writes out what it is asked for (`HISTORY.md`, "Resource exhaustion").
 
 ## Places
 
@@ -53,7 +53,7 @@ component with a parameter of type `array A = [2147483647] U8` and six
 instances the reference does not get that far: the jar ends with
 `OutOfMemoryError: Java heap space` in `List.fill` (`Type.scala:342`)
 after 100 s with its default heap, and the native image had not answered
-after five minutes (declared in `STATUS.md`, "Huge arrays"). No larger
+after five minutes (declared in `HISTORY.md`, "Huge arrays"). No larger
 heap was tried, so the time of the reference's hash on this model is not
 measured.
 
@@ -95,7 +95,7 @@ connections); `fpp_lsp_server/tests/error_budget.rs`,
 `fpp_python/tests/test_model_sizes.py`.
 
 Integer constants themselves (`constant a = 1 << 100000`-like growth through
-repeated multiplication) are bounded as in the reference (`STATUS.md`).
+repeated multiplication) are bounded as in the reference (`HISTORY.md`).
 
 ## When an allocation fails all the same
 

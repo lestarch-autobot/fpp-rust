@@ -47,7 +47,7 @@ The rule, for every run:
 
 A run that is still going at the deadline is ended and reported as slow,
 not as a failure of the rule: some constructs cost time that is quadratic
-in their depth, in `fpp-check` and in the reference alike (STATUS.md), and
+in their depth, in `fpp-check` and in the reference alike (HISTORY.md), and
 a call without `timeout=` is not bounded in time. `--strict-time` makes it
 a failure.
 

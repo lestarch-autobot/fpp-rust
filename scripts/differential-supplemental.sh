@@ -12,7 +12,7 @@
 # so it also guards against expected output that went stale.
 #
 # A test that differs fails the run unless conformance/known-failures.txt
-# lists it; that difference (a known deviation, see STATUS.md) is only
+# lists it; that difference (a known deviation, see HISTORY.md) is only
 # reported. A test that conformance/jvm-stack-traces.txt lists is compared
 # without the frames of the JVM stack trace of the reference
 # (differential.sh -f) and must be identical in everything else: the list

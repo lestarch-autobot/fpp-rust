@@ -20,7 +20,7 @@ in upper case, also runs in the environments of CASE_ENVIRONMENTS: the
 variables, aliases and missing locales that decide which language the
 runtime takes.
 
-One deviation is declared (STATUS.md, "Messages of the XML parser"): the
+One deviation is declared (HISTORY.md, "Messages of the XML parser"): the
 Java runtime has the messages of its XML parser in ten languages, we have
 them in English. The cases of it are known beforehand (`declares`): each
 must be that deviation and no other case may be, or the run fails; the run
@@ -233,7 +233,7 @@ def has_messages(language):
 def declares(environments, name, variables, case, languages):
     """Whether `case` in the environment `name` is one of the declared
     deviation. On Linux: the cases of DECLARED. With `--system` (measured
-    on macOS 26, STATUS.md): the two documents that are not well-formed,
+    on macOS 26, HISTORY.md): the two documents that are not well-formed,
     in every environment if the first language of the settings of the user
     is one of the runtime's; in none if it is another or there is no
     setting; and with an empty list where the locale of messages of the

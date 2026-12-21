@@ -19,7 +19,7 @@ With --gate it fails unless fpp-rust is within the limits of `LIMITS` for
 each document: a share of the time and of the peak memory of the reference
 on the JVM. The limits are not one number: fpp-rust reads the whole file
 before it parses, so on a document that fails at its end it holds about as
-much as the JVM, which has not built its tree yet (STATUS.md, "Large
+much as the JVM, which has not built its tree yet (HISTORY.md, "Large
 input"). The
 memory is the peak resident set size of the process (`%M` of GNU time): the
 most memory that it held at any moment, not an average.
@@ -30,7 +30,7 @@ unless fpp-rust is within `NATIVE_LIMITS` of it for each document, and
 --max-native-ratio R unless it needs at most R times its time and its memory
 on every document. fpp-rust needs more memory than the native image on the
 document that is rejected at its end; the limit there says how much more,
-and only stops it growing (STATUS.md, "Large input").
+and only stops it growing (HISTORY.md, "Large input").
 
 A tool that cannot be started, or that prints no measurement, ends the run
 with an error that names it.
