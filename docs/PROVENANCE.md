@@ -1,11 +1,48 @@
 # Where the behaviour of the Java runtime comes from
 
 fpp-from-xml reads a document as the reference does: with Xerces on a Java
-runtime. Xerces is under the Apache License and is ported (see `NOTICE`).
-The Java runtime (OpenJDK) is under the GNU General Public License,
-version 2, with the Classpath exception. **No source of it is ported, copied
-or translated in this repository.** This is an engineering precaution, not
-legal advice.
+runtime. Two kinds of source are involved, and they are kept apart:
+
+- **Apache Xerces-J, in the copy that the JDK ships, is ported.** The JDK
+  distributes Xerces 2.12.2 with changes by Oracle as the package
+  `com.sun.org.apache.xerces.internal` of the module `java.xml`. Each file
+  that was a source of the port carries the Apache License 2.0 header
+  (some with an added Oracle copyright line), so the changes by Oracle in
+  those files are under that licence too. The files are listed below.
+- **No file under the GNU General Public License is ported, copied or
+  translated**: not the rest of the Java runtime (OpenJDK: `java.*`,
+  `sun.*`, `jdk.*`), and not the 13 files of
+  `com.sun.org.apache.xerces.internal` and the files of `jdk.xml.internal`
+  (`XMLLimitAnalyzer`, `XMLSecurityManager`, ...) that carry the GPL header
+  with the Classpath exception.
+
+This is an engineering precaution, not legal advice.
+
+## The port of Xerces
+
+Checked in `lib/src.zip` of Temurin 25.0.5.1+2 (the JDK of the reference
+tools); paths are below `java.xml/com/sun/org/apache/xerces/internal/`.
+"Apache + Oracle" is the Apache License 2.0 header with a line
+`Copyright (c) ..., Oracle and/or its affiliates`; none of these files has
+a GPL header.
+
+| File of the JDK | Header | Ported to (`fpp_xml_fpp_writer/src/xml/`) |
+| --- | --- | --- |
+| `util/XMLChar.java`, `util/XML11Char.java` | Apache | `chars.rs`, `chars/names.rs` |
+| `impl/XMLEntityManager.java` | Apache + Oracle | `entity.rs`, `readers.rs`, `stream.rs` |
+| `impl/XMLEntityScanner.java` | Apache + Oracle | `entity.rs`, `entity/scan.rs`, `declaration.rs` |
+| `impl/XML11EntityScanner.java` | Apache + Oracle | `entity.rs`, `entity_11.rs` |
+| `impl/XMLVersionDetector.java` | Apache + Oracle | `entity.rs`, `declaration.rs` |
+| `impl/XMLScanner.java` | Apache + Oracle | `declaration.rs`, `reader.rs`, `reader/content.rs` |
+| `impl/XMLDocumentScannerImpl.java` (with `XMLDeclDriver`), `impl/XMLDocumentFragmentScannerImpl.java` | Apache + Oracle | `reader.rs`, `reader/content.rs`, `reader/tags.rs` |
+| `impl/io/UTF8Reader.java`, `UTF16Reader.java`, `UCSReader.java`, `ASCIIReader.java` | Apache | `readers.rs` |
+| `impl/msg/XMLMessages.properties` (the message texts, among them `JAXP00010001` to `JAXP00010007`; not in `src.zip`, read in openjdk/jdk25u) | Apache + Oracle | the messages in the files above |
+
+The limits of the JDK on a document (depth of elements, attributes of an
+element, length of a name, entity references) are checked where the files
+above check them. Their values are the documented defaults of the module
+`java.xml`; the classes of `jdk.xml.internal` that hold them in the JDK
+are under the GPL and are not a source.
 
 ## The rule
 
@@ -20,8 +57,9 @@ Code that has to behave as the Java runtime is written from
 The programs that ask the runtime are in `scripts/jdk-probe` and
 `fpp_xml_fpp_writer/tools`. They run in CI, on the runtime of the reference
 tools, and compare the answers with those of the Rust code. Do not read the
-sources of the runtime (`java.*`, `sun.*`, from a JDK, a repository or a
-search result) to change these modules; write a probe.
+sources of the runtime (`java.*`, `sun.*`, `jdk.*`, or any file with a GPL
+header, from a JDK, a repository or a search result) to change these
+modules; write a probe.
 
 ## What is where
 
@@ -91,4 +129,4 @@ tables stay, and no character set is dropped.
 | `fpp_dict_writer/src/json.rs` (`Json`) | `io.circe.Json`: field order, `deepMerge`, `Printer.spaces2` | documented and observed behaviour of circe (Apache-2.0); no source translated | written from documented behaviour, named in `NOTICE` (item 7) |
 | `fpp_analysis/src/semantics/java_double.rs` | `Double.toString` as its API documentation specifies it | specification | no action |
 | `scripts/scala-oracle/*.java`, `scripts/scala-audit/*.java` | programs of this project that call the Scala library and the reference tools | Apache-2.0 | no action |
-| `fpp_xml_fpp_writer/src/xml/{entity,entity_11,reader,readers,stream,chars,declaration}.rs`, `xml/entity/scan.rs`, `xml/chars/names.rs`, `xml/reader/{content,tags}.rs` | port of Apache Xerces | Apache-2.0 | attributed in `NOTICE` |
+| `fpp_xml_fpp_writer/src/xml/{entity,entity_11,reader,readers,stream,chars,declaration}.rs`, `xml/entity/scan.rs`, `xml/chars/names.rs`, `xml/reader/{content,tags}.rs` | port of Apache Xerces-J in the copy of the JDK (table "The port of Xerces") | Apache-2.0 | attributed in `NOTICE` (item 4) |

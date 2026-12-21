@@ -41,7 +41,10 @@ License, Version 2.0 (items 1 to 7):
    chars/names.rs, declaration.rs, entity.rs, entity/scan.rs,
    entity_11.rs, reader.rs, reader/content.rs, reader/tags.rs, readers.rs
    and stream.rs of fpp_xml_fpp_writer/src/xml, each of which carries the
-   licence header of the original. The NOTICE of Xerces-J reads:
+   licence header of the original. Every file of the JDK that was a source
+   carries the Apache License 2.0 header, some with a copyright line of
+   Oracle; no file with the header of the GNU General Public License was
+   one. docs/PROVENANCE.md lists the files. The NOTICE of Xerces-J reads:
 
      Apache Xerces Java
      Copyright 1999-2022 The Apache Software Foundation
@@ -86,8 +89,9 @@ on it: its readers, character sets and collator. So do, in smaller ways,
 fpp (the character set of the locale, the URI of a file), fpp_core and
 fpp_fpp_writer (paths), fpp_layout_writer (files and directories),
 fpp_dict_writer (the limits of a string) and fpp_xml_fpp_writer/src/java.rs
-(operations on strings). None of its source is
-included or ported. That code is written from public specifications and
+(operations on strings). Apart from the files of Xerces
+of item 4, which the JDK ships under the Apache License, none of its source
+is included or ported. That code is written from public specifications and
 from the answers of a running Java runtime to calls of its public API, and
 the tables (src/xml/charsets.rs, src/xml/multibyte.bin, src/collation.bin)
 record such answers. docs/PROVENANCE.md has the details.

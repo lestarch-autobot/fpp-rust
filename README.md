@@ -134,4 +134,8 @@ The behavior to match is `nasa/fpp` at commit
 ## License
 
 Apache-2.0, as fpp-tools and FPP. See [LICENSE](LICENSE). The crates imported
-from fpp-tools keep their history and authorship.
+from fpp-tools keep their history and authorship. [NOTICE](NOTICE) attributes the
+works this one derives from (FPP, fpp-tools, the Scala library, Apache
+Xerces-J in the copy of the JDK, scopt, scala-xml);
+[docs/PROVENANCE.md](docs/PROVENANCE.md) names the files that were ported and
+states that no source under the GNU General Public License was.
