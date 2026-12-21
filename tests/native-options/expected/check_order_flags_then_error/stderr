@@ -1,0 +1,11 @@
+  -XX:InitialCollectionPolicy=...              The garbage collection policy. Default: 'Adaptive2'. Former default: 'Adaptive' (deprecated). Serial GC only. Default:
+                                               None
+  -XX:MaxHeapFree=0                            The maximum free bytes reserved for allocations, in bytes (0 for automatic according to GC policy). Serial GC only.
+  -XX:MaxHeapSize=0                            The maximum heap size at run-time, in bytes.
+  -XX:MaxNewSize=0                             The maximum size of the young generation at run-time, in bytes.
+  -XX:MaximumHeapSizePercent=80                The maximum heap size as percent of physical memory. Serial and epsilon GC only.
+  -XX:MaximumYoungGenerationSizePercent=10     The maximum size of the young generation as a percentage of the maximum heap size. Serial and epsilon GC only.
+  -XX:MinHeapSize=0                            The minimum heap size at run-time, in bytes.
+  -XX:PercentTimeInIncrementalCollection=50    Percentage of total collection time that should be spent on young generation collections. Serial GC with collection
+                                               policy 'BySpaceAndTime' only.
+  -XX:StackSize=0                              The size of each thread stack at run-time, in bytes.

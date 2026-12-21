@@ -1,0 +1,1 @@
+Error: Could not find option 'SafepointPromptne'. Did you mean one of these: SafepointPromptnessWarningNanos. Use -XX:PrintFlags= to list all available options.

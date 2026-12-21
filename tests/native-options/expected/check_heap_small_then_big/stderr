@@ -1,0 +1,1 @@
+Error: The specified maximum heap size (40g) must not be larger than the largest possible heap address space (32g). To allow larger values, please disable compressed references when building the image by adding the option '-H:-UseCompressedReferences'

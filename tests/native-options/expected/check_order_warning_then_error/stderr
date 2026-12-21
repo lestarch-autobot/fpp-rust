@@ -1,0 +1,2 @@
+Warning: Option 'TearDownFailureNanos' is deprecated and might be removed from future versions: Use -XX:TearDownFailureSeconds=<secs> instead
+Error: Could not find option 'Bogus'. Use -XX:PrintFlags= to list all available options.

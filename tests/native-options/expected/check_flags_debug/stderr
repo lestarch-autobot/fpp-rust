@@ -1,0 +1,33 @@
+  -XX:ActiveProcessorCount=-1                  Overwrites the available number of processors provided by the OS. Any value <= 0 means using the processor count from
+                                               the OS.
+  -XX:±DumpHeapAndExit                         Create a heap dump and exit. Default: - (disabled).
+  -XX:±ImplicitExceptionWithoutStacktraceIsFatal
+                                               Determines if implicit exceptions are fatal if they don't have a stack trace. Default: - (disabled).
+  -XX:±InstallSegfaultHandler                  Install segfault handler that prints register contents and full Java stacktrace. Default: enabled for an executable,
+                                               disabled for a shared library, disabled when EnableSignalHandling is disabled. 
+  -XX:±LoopOnFatalError                        Execute an endless loop before printing diagnostics for a fatal error. Default: - (disabled).
+  -XX:MissingRegistrationReportingMode=Throw   Select the mode in which the missing reflection registrations will be reported. [Extra help available]
+  -XX:MissingRegistrationWarnContextLines=8    Number of context lines printed for each missing registration error in Warn mode.
+  -XX:±PrintGCSummary                          Print summary GC information after application main method returns. Serial GC only. Default: - (disabled).
+  -XX:±PrintGCTimes                            Print the time for each of the phases of each collection, if +VerboseGC. Serial GC only. Default: - (disabled).
+  -XX:±PrintVMInfoAndExit                      Print some VM information and exit. Default: - (disabled).
+  -XX:SafepointPromptnessFailureNanos=0        Exit the VM if I can not come to a safepoint in this many nanoseconds. 0 implies forever.
+  -XX:SafepointPromptnessWarningNanos=0        Print a warning if I can not come to a safepoint in this many nanoseconds. 0 implies forever.
+  -XX:TearDownFailureNanos=0                   The number of nanoseconds that the isolate teardown can take before a fatal error is thrown. Disabled if less or equal
+                                               to 0.
+  -XX:TearDownFailureSeconds=0                 The number of seconds that the isolate teardown can take before a fatal error is thrown. Disabled if less or equal to 0.
+  -XX:TearDownWarningNanos=0                   The number of nanoseconds that the isolate teardown can take before warnings are printed. Disabled if less or equal to
+                                               0.
+  -XX:TearDownWarningSeconds=0                 The number of seconds that the isolate teardown can take before warnings are printed. Disabled if less or equal to 0.
+  -XX:±TraceClassLoading                       Trace runtime class loading events. Default: - (disabled).
+  -XX:±TraceHeapChunks                         Trace heap chunks during collections, if +VerboseGC. Serial GC only. Default: - (disabled).
+  -XX:TraceMetadata=...                        Enables metadata tracing at run time. This option is only supported if -H:+MetadataTracingSupport is set when building
+                                               the image. Default: None [Extra help available]
+  -XX:TraceMetadataConditionPackages=...       Specifies a comma-separated list of package prefixes used to condition traced metadata. Default: None [Extra help
+                                               available]
+  -XX:±UnsafeDumpOtherThreadStacksOnFatalError Unsafely try to print stack traces of other threads after a fatal error. Stack traces can be entirely incorrect.
+                                               Default: - (disabled).
+  -XX:±UsePerfData                             Flag to disable jvmstat instrumentation for performance testing. Default: + (enabled).
+  -XX:±VerifyAfterGC                           Verify the heap after doing a garbage collection. 
+  -XX:±VerifyBeforeGC                          Verify the heap before doing a garbage collection. 
+  -XX:±VerifyDuringGC                          Verify the heap during a garbage collection. 
