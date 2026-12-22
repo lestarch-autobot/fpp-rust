@@ -3096,6 +3096,11 @@ Also:
   in `docs/lsp-robustness.md`.
 - `scripts/fprime/failures.py` compares every `FAILED:` record of a build,
   not only objects. `vscode.yml` is named for what it runs.
+- The passes after an error rely on one rule, kept in one place
+  (`Analysis::member`, `resolved`, `after_pass`): a pass visits a member
+  only if every pass before it went through that member and every
+  definition it uses. No pass has a guard of its own; a template with a
+  member left out is not expanded (`docs/lsp-navigation.md`).
 - Semantic tokens of a range have a test of their own; completion answers
   inside a bracket that is not closed.
 - Tests, after the run on macOS of 7765cbf2: the sample of the binding
