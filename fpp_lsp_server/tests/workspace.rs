@@ -676,3 +676,27 @@ fn every_state_of_a_file_of_the_project() {
     }
     assert_eq!(asked, 2 * (2 * (2 * 9 + 2) + (2 * 5 + 2) * 2));
 }
+
+/// A topology imports one whose instances are refused: the analysis of the
+/// editor goes on past that error, and the importing topology finds the
+/// imported one not entered (it took that for impossible and the worker
+/// died: found by the navigation sweep of the supplemental models).
+#[test]
+fn a_topology_that_imports_one_in_error_is_analyzed() {
+    let text = "passive component C {}\ninstance c: C base id 0x100\n\
+                topology B {\n  instance c\n  instance c\n}\ntopology A {\n  import B\n  instance c\n}\n";
+    let workspace = Workspace::new("import_in_error", &[("a.fpp", text)]);
+    let uri = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&uri, text);
+    let diagnostics = client.diagnostics_when(&uri, |d| !d.is_empty());
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    let answer = client.request(
+        "textDocument/hover",
+        json!({"textDocument": {"uri": uri}, "position": {"line": 8, "character": 11}}),
+    );
+    assert!(answer.get("error").is_none(), "{answer}");
+    assert!(answer["result"].to_string().contains("c"), "{answer}");
+    assert_eq!(client.messages_shown(), Vec::<String>::new());
+    client.stop();
+}

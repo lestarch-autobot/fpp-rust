@@ -78,6 +78,12 @@ impl CheckTopologyDefs {
             a.early();
             return ControlFlow::Continue(());
         }
+        if !a.partial_topology_map.contains_key(&symbol) {
+            // An analysis that goes on past its errors: CheckTopologyInstances
+            // reported an error in this topology and did not enter it
+            a.skip("a topology that has no instances entered");
+            return ControlFlow::Continue(());
+        }
         // Topology is not in the map: visit it
 
         // Resolve connections on topologies imported into this topology

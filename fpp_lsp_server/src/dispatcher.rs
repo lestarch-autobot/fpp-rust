@@ -175,7 +175,13 @@ where
         // `$/cancelRequest` is read only after its request has been answered;
         // answering in full is what LSP asks for in that case.
         Ok(resp) => Some(match answer::<R>(&resp) {
-            Ok(result) => lsp_server::Response::new_ok(id, result),
+            // Not `Response::new_ok`: it serializes its argument, which
+            // would hold the answer twice (a diagram of 65,535 ports)
+            Ok(result) => lsp_server::Response {
+                id,
+                result: Some(result),
+                error: None,
+            },
             Err(unnamed) => lsp_server::Response::new_err(
                 id,
                 lsp_server::ErrorCode::RequestFailed as i32,
