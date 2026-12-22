@@ -131,6 +131,8 @@ fpp/src/
                          answer for the character set and the language of upper case
   locale/{glibc,archive}.rs   the lookup of a locale in the files of the GNU C library
   native_encoding.rs     arguments, file names and streams in the character set of the locale
+  runtime_options.rs     the run-time options of the native image of the reference (`-D`, `-Xmx`,
+                         `-XX:`): taken out of the arguments before the tool reads them
   tools/<tool>.rs        one module per tool: TOOL = name + command line + run()
   tools/multi.rs         the `fpp <command>` multi-tool
 ```

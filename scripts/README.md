@@ -28,6 +28,7 @@ describes the workflows that use them.
 | `check-reference-current.sh` | exit 1 when `main` of nasa/fpp is ahead of the reference pin, 2 when its head cannot be read (scheduled: `.github/workflows/reference-current.yml`, which opens or updates an issue of this repository; GitHub disables the schedule after 60 days without activity in the repository) |
 | `reference_suites.py` | run the `run` scripts of the reference in a scratch copy (module) |
 | `supplemental.py` | run the supplemental tests, or regenerate their expected output from the reference tools |
+| `native-options.py` | run the tests of the run-time options of the native image (`tests/native-options`), or regenerate their expected output from the native executable of the pinned `fprime-fpp` release; `--self-test` |
 | `vacuous.py` | find the tests that a tool doing nothing passes (module) |
 | `ratchet.py` | the list of known failures and the rules on it (module) |
 | `base-ratchet.sh` | run the conformance check of this tree with the Python modules of the base commit, so that one change cannot weaken the ratchet and lose a test |

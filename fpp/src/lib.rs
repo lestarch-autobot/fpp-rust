@@ -15,17 +15,23 @@ mod multicall;
 pub mod native_encoding;
 pub mod output;
 pub mod reference_emitter;
+pub mod runtime_options;
 pub mod scopt;
 pub mod tool;
 pub mod tools;
 pub mod version;
 
-/// The arguments of the process, decoded as the Java runtime decodes them.
-fn arguments() -> Vec<String> {
-    std::env::args_os()
-        .skip(1)
-        .map(|argument| native_encoding::decode_argument(&argument))
-        .collect()
+/// The arguments of the process without the run-time options of the native
+/// image, decoded as the Java runtime decodes them; or the status with which
+/// such an option ends the process.
+fn arguments() -> Result<Vec<String>, i32> {
+    match runtime_options::take(std::env::args_os().skip(1)) {
+        runtime_options::Arguments::Exit(status) => Err(status),
+        runtime_options::Arguments::Tool(arguments) => Ok(arguments
+            .iter()
+            .map(|argument| native_encoding::decode_argument(argument))
+            .collect()),
+    }
 }
 
 /// The entry point of the binary of the tool `name` (`fpp-check`, ...): run
@@ -62,7 +68,10 @@ fn main(name: &'static str) -> ! {
         });
         // after the panic hook of `status_of`, which it wraps
         fpp_core::stack::exit_when_out_of_memory();
-        run(name, &arguments())
+        match arguments() {
+            Ok(arguments) => run(name, &arguments),
+            Err(status) => status,
+        }
     }))
 }
 
