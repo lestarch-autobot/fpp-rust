@@ -36,8 +36,27 @@ jobs:
           # release of the JDK (FPP_REFERENCE_JDK of scripts/reference.sh)
           java-version: '25.0.5+100000002.0.LTS'
       - uses: sbt/setup-sbt@v1
+      # What sbt fetches from Maven Central (which has answered HTTP 429 to
+      # the runners): kept between runs, so a run fetches only what is new
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.ivy2/cache
+            ~/.sbt
+          key: reference-sbt-${{ hashFiles('.gitmodules', 'scripts/reference.sh') }}
+          restore-keys: reference-sbt-
+      # A fetch that fails is tried again, after a wait; what the attempts
+      # before fetched stays in the caches. Any other failure of the build
+      # fails all three attempts alike and fails the job.
       - name: Build the reference tools from reference/fpp
-        run: scripts/build-reference.sh
+        run: |
+          for attempt in 1 2 3; do
+            if scripts/build-reference.sh; then exit 0; fi
+            echo "::warning::build of the reference tools failed (attempt $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 120))
+          done
+          exit 1
       - name: The reference tools pass every reference test (manifest unchanged)
         if: matrix.shard == 0
         run: |
