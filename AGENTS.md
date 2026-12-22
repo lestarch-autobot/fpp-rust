@@ -240,7 +240,7 @@ scripts/audit-scala-collections.py --static      # calls of the reference that i
 CI runs the last one with `--known conformance/differential-cpp-known.txt`
 (the cases that differ must be exactly those listed), and runs it with
 `--per-directory` on nasa/fprime at the commit in
-`conformance/fprime-commit.txt`, where no case may differ.
+`scripts/fprime/pins.sh` (the one pin of nasa/fprime), where no case may differ.
 
 `fetch-reference.sh` downloads the jar built from the pinned commit (a release
 asset of this repository, checksum-verified). To rebuild it from source instead
