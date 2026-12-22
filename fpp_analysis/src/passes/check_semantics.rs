@@ -39,7 +39,7 @@ impl CheckSemantics {
     /// between two passes. The two stops of a compiler tool
     /// ([`Analysis::stop_after_error`]) are where going on costs more than
     /// the model is large: after the resolution of an interface and of a
-    /// topology (`STATUS.md`, "Stops").
+    /// topology (`HISTORY.md`, "Stops").
     pub fn check_expanded_tu_list(a: &mut Analysis, tul: &[&TransUnit]) -> ControlFlow<()> {
         let _typed = crate::semantics::TypedValues::begin();
         let tul = || tul.iter().copied();

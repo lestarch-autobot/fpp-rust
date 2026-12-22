@@ -231,7 +231,7 @@ resident memory of our developer tools just below the bound
 - The peak at the bound is 39 to 1,706 MiB. (A chain of 100,000 topology
   imports took up to 4,984 MiB; it has its own bound now, above.)
 - "Not finished" is time, not depth: the constructs named there cost time
-  that grows faster than their depth in the analysis (STATUS.md, "Deep
+  that grows faster than their depth in the analysis (HISTORY.md, "Deep
   nesting"). The call with `timeout=` raises `TimeoutError`; the server ends
   the analysis at its time limit.
 

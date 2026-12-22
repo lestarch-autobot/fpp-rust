@@ -471,7 +471,7 @@ fn time_and_memory(dir: &std::path::Path, model: &str) -> (Duration, usize, Opti
 /// eighth: the size, the greatest
 /// ratio of the time at twice the size to the time at the size, and the peak
 /// resident memory of the native image of the reference at the size and at
-/// twice the size, in KB, as measured for `STATUS.md`. `fpp-check` must stay
+/// twice the size, in KB, as measured for `HISTORY.md`. `fpp-check` must stay
 /// below both.
 ///
 /// The chains are quadratic in the reference as well (each topology holds
@@ -629,7 +629,7 @@ fn the_first_error_of_the_interface_diamond_is_that_of_the_reference() {
 /// that error, in time linear in its size and in little memory. Without the
 /// stop the analysis goes on to the levels above, each of which holds what
 /// it imports twice: at 2000 levels the interface diamond takes 1.8 GB and
-/// the topology diamond 15 s (`STATUS.md`, "Stops").
+/// the topology diamond 15 s (`HISTORY.md`, "Stops").
 fn a_diamond_ends_at_its_first_error(name: &str, generate: fn(usize) -> String, error: &str) {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);

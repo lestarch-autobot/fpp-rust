@@ -561,7 +561,7 @@ def reference(directory, seconds, only, shard):
                     continue
                 if theirs == ("out of memory",) and len(mine) == 4:
                     # The reference needs memory by the number of the model
-                    # and fpp-rust does not: STATUS.md, "Huge arrays"
+                    # and fpp-rust does not: HISTORY.md, "Huge arrays"
                     exhausted.setdefault(name, set()).add(f"{tool} ({which})")
                     if name in exempt:
                         continue

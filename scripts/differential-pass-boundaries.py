@@ -18,7 +18,7 @@ byte. A pair is at the boundary after the earlier pass: a tool that runs
 the passes in another order, or that reports by position in the file,
 reports the other error. A tool that goes on past the earlier pass and
 prints only its first error (as fpp-rust would without a stop) is not
-detected: that costs time, not output (STATUS.md, "The stops";
+detected: that costs time, not output (HISTORY.md, "The stops";
 `scripts/mutate-stops.py` has the tests of the time). The script also checks itself against the reference: the parts
 report different messages, and each pair reports the message of its earlier
 pass, so that the table below is in the order of the reference.

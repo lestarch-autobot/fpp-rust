@@ -25,6 +25,14 @@ cargo test --workspace
 cargo build --release -p fpp && python3 scripts/conformance.py
 ```
 
+**The conformance run, not `cargo test`, is what checks the writers.** The
+unit tests of the writer crates (`fpp_cpp_writer`, `fpp_fpp_writer`,
+`fpp_dict_writer`, `fpp_layout_writer`, `fpp_xml_fpp_writer`,
+`fpp_codegen`) do not compare whole output with the reference: a writer
+that prints a wrong byte passes `cargo test` and fails
+`scripts/conformance.py` (and the Differential check). Never report a change
+of a writer as tested on `cargo test` alone.
+
 ## Conformance: the reference test suites
 
 `scripts/conformance.py` runs the test scripts of the reference
@@ -131,7 +139,12 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   `target/conformance/fpp/compiler/tools/fpp-check/test/array/default_error.diff.txt`.
 - Never edit the reference tests or their expected output, and never
   special-case a test input. If the reference looks wrong, match it and say so
-  in `STATUS.md`.
+  in `HISTORY.md`.
+- Where the documents go: `STATUS.md` is the current state and the open
+  items, and stays short; every declared deviation from the reference is a
+  row of `docs/DEVIATIONS.md` (the README links it; nowhere else declares
+  one); measurements and the record of a review go to `HISTORY.md`; what
+  changed goes to `docs/CHANGELOG.md`.
 
 ## Supplemental tests: coverage the reference suites miss
 
@@ -269,7 +282,7 @@ rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 
 The reference toolchain is pinned exactly, the JDK included: messages of the
 Java runtime are part of the output of the reference tools and change
-between patch releases (STATUS.md, "Huge arrays"). `FPP_REFERENCE_JDK` in
+between patch releases (HISTORY.md, "Huge arrays"). `FPP_REFERENCE_JDK` in
 `scripts/reference.sh` is the release (25.0.5.1). `fetch-reference.sh`,
 `build-reference.sh`, `supplemental.py --update` and every script that
 compares with the reference fail on any other

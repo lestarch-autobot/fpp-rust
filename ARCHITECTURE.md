@@ -69,7 +69,7 @@ Tests of the lossless tree (`fpp_lsp_parser/tests`):
 - `integration.rs`: the trees of the reference syntax tests, as text.
 - `nesting.rs`: nesting of any depth and a chain of operators (`a.b.c...`,
   `1 + 2 + 3...`) of any length are accepted with and without the tree.
-  STATUS.md, "Deep nesting", has the measurements.
+  HISTORY.md, "Deep nesting", has the measurements.
 - `speed.rs`: parsing takes a bounded multiple of the time of lexing, a
   guard on the speed of the parser that does not depend on the machine.
 
@@ -446,7 +446,7 @@ error: cannot convert [2] Integer to array B
   `Diagnostic::reference_exception`). The reference format prints
   `Exception in thread "main" <exception>` in place of the diagnostic, without
   the JVM stack trace; the language server, the snippet renderer and the
-  Python bindings leave the child out. STATUS.md lists the inputs.
+  Python bindings leave the child out. HISTORY.md lists the inputs.
 - Locations are rendered by `fpp_core::SpanData::reference_location`
   (`Location.toString`): lines end at `\n` only (a `\r` stays in the source
   line), columns count UTF-16 code units as on the JVM, and an error at the

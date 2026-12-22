@@ -5,7 +5,7 @@ A site is `panic!`, `unreachable!`, `.expect(` or `.unwrap()` outside tests:
 outside a `#[cfg(test)]` item, a module file that its parent declares under
 `#[cfg(test)]`, a `tests` directory, an example and a benchmark.
 
-    scripts/panic-audit.py [crate ...]          the table of STATUS.md
+    scripts/panic-audit.py [crate ...]          the table of HISTORY.md
     scripts/panic-audit.py --sites crate        every site with its message
     scripts/panic-audit.py --check crate ...    fail on a site without a message
 

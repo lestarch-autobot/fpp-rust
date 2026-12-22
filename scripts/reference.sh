@@ -13,7 +13,7 @@ FPP_REFERENCE_JAR_URL="https://github.com/lestarch-autobot/fpp-rust/releases/dow
 # The release of the JDK that runs the reference tools and builds their
 # native image, exactly: text that the tools print comes from the Java
 # runtime (the message of an OutOfMemoryError changed between 25.0.4 and
-# 25.0.5, see STATUS.md), so another release is another reference.
+# 25.0.5, see HISTORY.md), so another release is another reference.
 # scripts/check-reference-jdk.sh fails for any other; the workflows install
 # this one (Temurin for the jar; `java-version` of actions/setup-java is its
 # version in the notation of that action).

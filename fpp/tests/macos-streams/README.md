@@ -22,7 +22,7 @@ jvm: ...` that follow are the cases in them.
   utility `locale` in the line. In four environments with an empty list
   of languages and an `@` in `LANG` (12 lines) the character set of the
   tools is declared not to be that of the runtime (`DECLARED` in the
-  test, STATUS.md): the test requires the difference there and fails on
+  test, HISTORY.md): the test requires the difference there and fails on
   any other. The test
   `the_bytes_written_on_macos_are_those_of_the_record` of
   `fpp/src/native_encoding.rs` requires that the tools write the bytes

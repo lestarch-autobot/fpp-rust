@@ -9,7 +9,7 @@ erroneous model, and the diagnostics of the language server, which stops
 at the same places once its budget of work after the first error is spent.
 The stops are the calls of `Analysis::stop_after_error` anywhere in the
 crate `fpp_analysis`, whatever the receiver is called; `STOPS` below names,
-for each, the tests of its effect (`STATUS.md`, "Stops").
+for each, the tests of its effect (`HISTORY.md`, "Stops").
 
 This script first runs those tests on the tree as it is, which must pass;
 then, for each stop in turn, it takes the call out of the source, runs the
