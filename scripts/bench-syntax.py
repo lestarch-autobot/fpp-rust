@@ -34,7 +34,7 @@ that do not depend on the reference.
 
 The tools are timed without RUST_BACKTRACE in the environment, whatever the
 caller has set (the workflows of CI set it): a tool of fpp-rust that finds
-the variable starts itself again without it (STATUS.md, "Limited address
+the variable starts itself again without it (HISTORY.md, "Limited address
 space"), which a build does not pay unless the user has set the variable. A
 fourth workload, "per file, RUST_BACKTRACE=1", measures that case; its floor
 is --min-traced-speedup Z, the third of the file of floors.

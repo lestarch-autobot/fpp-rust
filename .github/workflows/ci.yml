@@ -89,7 +89,7 @@ jobs:
         # It takes about 5 minutes. A test that hangs, or tests that take
         # the memory of the runner, are ended by the watchdog with a log of
         # what the machine held: a runner that is lost keeps no log
-        # (STATUS.md, "the loss of the macOS runner"). Every test runs in a
+        # (HISTORY.md, "the loss of the macOS runner"). Every test runs in a
         # process of its own (`scripts/test-each.py`): the log has a line
         # when it starts and one when it ends, with its peak memory, and a
         # test whose processes hold more than 3 GiB together is ended.

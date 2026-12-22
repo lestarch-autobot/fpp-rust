@@ -6,7 +6,7 @@ usage: scripts/ci-watchdog.py [--minutes M] [--log FILE] [--min-free-mb N]
 
 A hosted runner that runs out of memory or of processes is lost with its
 log ("the hosted runner lost communication"), and nothing says which test
-did it (STATUS.md, "the loss of the macOS runner"). This runs COMMAND in a
+did it (HISTORY.md, "the loss of the macOS runner"). This runs COMMAND in a
 process group of its own, looks at the machine every two seconds and writes
 each look to `--log`:
 

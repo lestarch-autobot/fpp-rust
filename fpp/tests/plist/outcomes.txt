@@ -2,7 +2,7 @@
 # eighth external review of the unit, plist/sem and two of plist/inputs): the name of
 # the file, a tab, the outcome. "unreadable": the tools go on to the next place of
 # settings and at last ask /usr/bin/defaults. None of these forms is one that macOS
-# writes, and none was compared with the Java runtime; see the module and STATUS.md.
+# writes, and none was compared with the Java runtime; see the module and HISTORY.md.
 after-nested-arrays.plist	language "tr-TR"
 ascii-nul.bplist	language "t\0"
 attr-on-tags.plist	unreadable

@@ -11,7 +11,7 @@ documents in ASCII, in UTF-16 with a byte order mark of either order, and
 with bytes above 0x7F; both tools run on each, and the exit status, the
 standard output and the standard error must be identical (of a JVM stack
 trace, the message). The documents that differ must be exactly those of the
-character sets in KNOWN, which STATUS.md lists.
+character sets in KNOWN, which HISTORY.md lists.
 
 Needs the reference tools (scripts/fetch-reference.sh), their Java runtime
 (FPP_REF_JAVA, JAVA_HOME or PATH) and a release build.
@@ -29,7 +29,7 @@ from pathlib import Path
 
 buffers = importlib.import_module("differential-xml-buffers")
 
-# The character sets that we do not decode (STATUS.md lists them): none
+# The character sets that we do not decode (HISTORY.md lists them): none
 KNOWN = set()
 # Prints `canonical name<TAB>name` for the name and every alias of every set
 LIST_NAMES = """

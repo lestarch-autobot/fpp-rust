@@ -5,6 +5,12 @@ model of nasa/fprime, and the generation and build of the Ref deployment.
 [PERFORMANCE.md](PERFORMANCE.md) has the benchmark of lexing and parsing
 alone, file by file.
 
+**What is faster and what is not.** A run of a tool is 4 to 12 times faster
+than the native image of nasa/fpp. A whole F Prime build is not noticeably
+faster: `fprime-util generate` and `fprime-util build` of Ref gain about
+1.2 and 1.1 times, within the spread of the runs, because CMake and the C++
+compiler take most of that time (see "Results").
+
 ## Tool sets
 
 | Name | What it is |

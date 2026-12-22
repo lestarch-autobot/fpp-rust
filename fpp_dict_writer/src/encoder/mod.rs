@@ -76,7 +76,7 @@ impl From<OutOfMemoryError> for EncodeError {
 /// JVM refuses to start with (measured: `-Xmx64t` starts, `-Xmx128t` does
 /// not). Below it the outcome of the reference depends on the heap of the
 /// machine, and the dictionary is treated as one that a heap holds
-/// ([`Json::printable`]); STATUS.md, "Declared differences from the
+/// ([`Json::printable`]); HISTORY.md, "Declared differences from the
 /// reference", declares that band. The line is that of the Java runtime of
 /// the jar; the native image has `Garbage-collected heap size exceeded.
 /// Consider increasing the maximum Java heap size, for example with '-Xmx'.`
