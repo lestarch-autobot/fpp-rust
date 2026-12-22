@@ -27,14 +27,34 @@ pub const HASHED_ELEMENTS_PER_UNIT: u64 = 1 << 10;
 /// The result of a pass, in the list of passes
 pub(crate) trait Pass {
     /// [`Analysis::after_pass`]
-    fn pass(self, a: &Analysis) -> std::ops::ControlFlow<()>;
+    fn pass(self, a: &mut Analysis) -> std::ops::ControlFlow<()>;
 }
 
 impl Pass for std::ops::ControlFlow<()> {
     #[inline]
-    fn pass(self, a: &Analysis) -> std::ops::ControlFlow<()> {
+    fn pass(self, a: &mut Analysis) -> std::ops::ControlFlow<()> {
         a.after_pass(self)
     }
+}
+
+/// The members of the definitions of the model, for an analysis that goes
+/// on past its errors: which member is in which, and which uses what
+#[derive(Debug, Default)]
+struct Members {
+    /// The members that are being visited, innermost last
+    visited: Vec<fpp_core::Node>,
+    /// The member that each member is in
+    around: HashMap<fpp_core::Node, Option<fpp_core::Node>>,
+    /// The members that are in each member
+    inside: HashMap<fpp_core::Node, Vec<fpp_core::Node>>,
+    /// The members with a use of a definition that each member is
+    users: HashMap<fpp_core::Node, Vec<fpp_core::Node>>,
+    /// The members that hold one that is left out
+    hold_one_left_out: HashSet<fpp_core::Node>,
+    /// The members that were left out since the last pass ended
+    left_out_in_the_pass: Vec<fpp_core::Node>,
+    /// The members whose users and members were left out
+    followed: HashSet<fpp_core::Node>,
 }
 
 /// What a pass keeps of where it is in the model, for
@@ -73,6 +93,9 @@ pub struct Analysis {
     /// The members of definitions that ended a pass of an analysis that
     /// goes on: the passes after it leave them out
     left_out: HashSet<fpp_core::Node>,
+    /// What an analysis that goes on keeps to tell what depends on a
+    /// member that is left out ([`Analysis::leave_out_what_depends`])
+    members: Members,
     /// Who is told of every early return ([`Analysis::early`])
     early_returns: Option<fn(&'static std::panic::Location<'static>)>,
     /// The work done so far, in units: see [`Analysis::spend`]
@@ -349,22 +372,118 @@ impl Analysis {
         if self.left_out.contains(&member) {
             return std::ops::ControlFlow::Continue(());
         }
+        let depth = self.members.visited.len();
+        if !self.members.around.contains_key(&member) {
+            // The first pass that visits a member visits it where it is
+            // written: a later one may come to it from a use
+            let around = self.members.visited.last().copied();
+            self.members.around.insert(member, around);
+            if let Some(around) = around {
+                self.members.inside.entry(around).or_default().push(member);
+            }
+        }
+        self.members.visited.push(member);
         let place = self.place();
         let ended = visit(self);
+        self.members.visited.truncate(depth);
         if ended.is_continue() || self.stopped() {
             return ended;
         }
         self.return_to(place);
-        self.left_out.insert(member);
+        self.leave_out(member);
         told();
         std::ops::ControlFlow::Continue(())
+    }
+
+    /// Leave `member` out of the passes that follow
+    fn leave_out(&mut self, member: fpp_core::Node) {
+        if !self.left_out.insert(member) {
+            return;
+        }
+        self.members.left_out_in_the_pass.push(member);
+        let mut around = self.members.around.get(&member).copied().flatten();
+        while let Some(holds) = around {
+            if !self.members.hold_one_left_out.insert(holds) {
+                break;
+            }
+            around = self.members.around.get(&holds).copied().flatten();
+        }
+    }
+
+    /// Record that the use `used` is resolved to `symbol`
+    pub(crate) fn resolved(&mut self, used: fpp_core::Node, symbol: Symbol) {
+        if self.goes_on.is_some()
+            && let Some(user) = self.members.visited.last().copied()
+            && let Some(defined) = self.member_of(&symbol)
+        {
+            self.members.users.entry(defined).or_default().push(user);
+        }
+        self.use_def_map.insert(used, symbol);
+    }
+
+    /// The member that defines `symbol`, or that the definition is in (a
+    /// constant of an enumeration is no member)
+    fn member_of(&self, symbol: &Symbol) -> Option<fpp_core::Node> {
+        let mut symbol = symbol;
+        loop {
+            let node = symbol.node();
+            if self.members.around.contains_key(&node) {
+                return Some(node);
+            }
+            symbol = self.parent_symbol_map.get(symbol)?;
+        }
+    }
+
+    /// Whether `member`, or a member in it, is left out of the passes
+    /// that follow, in an analysis that goes on past its errors. For a
+    /// pass that analyzes a definition as a whole (a state machine).
+    pub(crate) fn left_out_in(&self, member: fpp_core::Node) -> bool {
+        self.left_out.contains(&member) || self.members.hold_one_left_out.contains(&member)
+    }
+
+    /// The rule that the passes of an analysis that goes on rely on: **a
+    /// pass visits a member only if every pass before it went through
+    /// that member and through every definition the member uses.** So a
+    /// pass finds what the passes before it enter for each definition it
+    /// comes to, by a visit or by a use, as in an analysis without errors.
+    ///
+    /// Enforced here, when a pass ends: every member with a use of a
+    /// definition that the pass left out (or of one in a member that it
+    /// left out) is left out too, and so on for the uses of what those
+    /// define. A pass that analyzes a definition as a whole and not
+    /// member by member (a state machine) asks [`Analysis::left_out_in`].
+    /// Each member is followed once in an analysis.
+    fn leave_out_what_depends(&mut self) {
+        while let Some(member) = self.members.left_out_in_the_pass.pop() {
+            if !self.members.followed.insert(member) {
+                continue;
+            }
+            let mut within = vec![member];
+            while let Some(member) = within.pop() {
+                for user in self.members.users.remove(&member).unwrap_or_default() {
+                    self.leave_out(user);
+                }
+                if let Some(inside) = self.members.inside.get(&member) {
+                    within.extend(
+                        inside
+                            .iter()
+                            .filter(|member| self.members.followed.insert(**member)),
+                    );
+                }
+            }
+        }
     }
 
     /// The result of a pass that returned `ended`: the same, unless the
     /// analysis goes on past its errors ([`Analysis::go_on_past_errors`]).
     /// Then the passes that follow run, except after a stop
-    /// ([`Analysis::stop_after_error`]).
-    pub(crate) fn after_pass(&self, ended: std::ops::ControlFlow<()>) -> std::ops::ControlFlow<()> {
+    /// ([`Analysis::stop_after_error`]), without the members that the
+    /// pass left out and without what depends on them
+    /// ([`Analysis::leave_out_what_depends`]).
+    pub(crate) fn after_pass(
+        &mut self,
+        ended: std::ops::ControlFlow<()>,
+    ) -> std::ops::ControlFlow<()> {
         let Some(told) = self.goes_on else {
             return ended;
         };
@@ -374,6 +493,7 @@ impl Analysis {
         if ended.is_break() {
             told();
         }
+        self.leave_out_what_depends();
         std::ops::ControlFlow::Continue(())
     }
 
@@ -472,6 +592,7 @@ impl Analysis {
             stopped: std::sync::atomic::AtomicBool::new(false),
             goes_on: None,
             left_out: Default::default(),
+            members: Default::default(),
             work: std::sync::atomic::AtomicU64::new(0),
             hash_budget: None,
             hash_work: std::sync::atomic::AtomicU64::new(0),

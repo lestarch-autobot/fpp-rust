@@ -38,6 +38,7 @@ pub(crate) const HELPERS: CheckUsesHelpers<
     get_nested_scope_symbol: Analysis::nested_scope_get,
     get_symbol_scope: Analysis::lookup_scope,
     get_use_def_map: |a| &mut a.use_def_map,
+    resolved: Analysis::resolved,
 };
 
 /// Visit a qualified identifier node in name group `ng` and check the use,
@@ -59,7 +60,7 @@ impl<'ast> CheckUses<'ast> {
         let mapping = |name: &str| a.nested_scope_get(is_absolute, NameGroup::Value, name);
         match HELPERS.get_symbol_for_name(NameGroup::Value, mapping, node.id(), name) {
             Ok(symbol) => {
-                a.use_def_map.insert(node.id(), symbol);
+                a.resolved(node.id(), symbol);
             }
             Err(err) => err.emit(),
         }
@@ -135,7 +136,7 @@ impl<'ast> CheckUses<'ast> {
 
         match symbol {
             Ok(Some(symbol)) => {
-                a.use_def_map.insert(node.id(), symbol);
+                a.resolved(node.id(), symbol);
             }
             Ok(None) => {}
             Err(err) => {
@@ -410,7 +411,7 @@ impl<'ast> UseAnalysisPass<'ast> for CheckUses<'ast> {
             TypeNameKind::QualIdent(qual_ident) => {
                 check_qual_ident(a, NameGroup::Type, qual_ident);
                 if let Some(symbol) = a.use_def_map.get(&qual_ident.id()).cloned() {
-                    a.use_def_map.insert(node.node_id, symbol);
+                    a.resolved(node.node_id, symbol);
                 }
             }
             _ => panic!("type use should be qualified identifier"),

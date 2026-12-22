@@ -189,17 +189,29 @@ where
             ),
         }),
         Err(e) => {
-            let code = match e.downcast_ref::<InvalidParams>() {
-                Some(_) => lsp_server::ErrorCode::InvalidParams,
-                None => lsp_server::ErrorCode::InternalError,
-            };
-            Some(lsp_server::Response::new_err(
-                id,
-                code as i32,
-                e.to_string(),
-            ))
+            let (code, message) = refusal(&e);
+            Some(lsp_server::Response::new_err(id, code as i32, message))
         }
     }
+}
+
+/// What the client is answered for the error `error` of a handler: the only
+/// way from an error to a response, so no error names what is not written
+/// yet either (a request for the diagram of an element that the client was
+/// told before its name was taken out).
+pub(crate) fn refusal(error: &anyhow::Error) -> (lsp_server::ErrorCode, String) {
+    let message = error.to_string();
+    if crate::missing::names_it(&message) {
+        return (
+            lsp_server::ErrorCode::RequestFailed,
+            crate::missing::UNNAMED_ELEMENT.to_string(),
+        );
+    }
+    let code = match error.downcast_ref::<InvalidParams>() {
+        Some(_) => lsp_server::ErrorCode::InvalidParams,
+        None => lsp_server::ErrorCode::InternalError,
+    };
+    (code, message)
 }
 
 /// What the client is answered for the result `result` of a handler of the

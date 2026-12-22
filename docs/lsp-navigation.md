@@ -205,13 +205,14 @@ of its own.
 ### What is left
 
 The sweep fails on any place where the name is not offered, but for these
-two causes, which it counts apart (`after_other_errors`,
-`after_a_lexer_error`):
+three causes, which it counts apart (`after_other_errors`,
+`after_a_lexer_error`, `after_a_syntax_error`):
 
 | Cause | Places | Reason |
 | --- | --- | --- |
 | The text has sixteen or more other syntax errors before the place | 0 | a name is tried at sixteen errors only, to bound the parses of a text in error |
 | The line of the place has a lexer error before it (`constant é = "é" + c` in a template with the parameter `c`) | 1 | completion finds its case in the lossless syntax tree, which is made without the name and skips the element in error. Reading that tree with the name is a change of the tree that the formatter and the highlighter read: not done. The place fails the same way with the name written and with the analysis of before, so it is counted three times |
+| The text as written has a syntax error before the place, in the same definition of the file (`connections Pat { health connections instance x` then `event connections instance x`; a template parameter with a default) | 5 (2 models) | the analysis reads the definition with its own recovery and the lossless tree with another, so completion finds another case there than definition. These places were not asked before the analysis went on past errors: definition answered nothing in such a model. Making the two recoveries one is the parser-recovery redesign that is not done |
 
 The second cause has a sibling that no corpus holds, since the sweep takes
 out one name: two names missing in one element or in two that follow each
@@ -257,6 +258,25 @@ first error, and nothing on a model that it accepts
 (`scripts/lsp-diagnostics-vs-check.py`). The compiler tools do not take
 this path: they stop at the first error as before
 (`scripts/differential-errors.sh`, `scripts/differential-corpus.py`).
+
+The rule that the passes rely on, and its one place: **a pass visits a
+member only if every pass before it went through that member and through
+every definition that the member uses.** A pass therefore finds what the
+passes before it enter for each definition it comes to, by a visit or by
+a use, exactly as in an analysis without errors, and needs no check of
+its own. `Analysis::member` leaves out the member that ends a pass;
+`Analysis::resolved` records which member uses which definition; and
+`Analysis::after_pass`, between two passes, leaves out every member that
+uses a definition left out by the pass, or one inside it, and so on for
+what those members define. Two steps take a definition as a whole and
+ask `Analysis::left_out_in` instead: the typed checks of a state machine,
+and the expansion of a template, which copies the body (a template with a
+member left out is not expanded:
+`a_template_with_a_member_left_out_is_not_expanded`). No pass tests whether an
+earlier one entered a topology or a type. The proof is by sweep: every
+supplemental model, as written and with 8 and 48 words changed, analyzed
+without a panic (`no_supplemental_model_makes_the_analysis_panic`), and
+the models of `the_analysis_goes_on_without_a_panic`.
 
 `fpp_lsp_server/src/unrelated_error_tests.rs` adds a file with one error to
 every workspace of the corpus (eight kinds, `tests/models/planted/kinds.tsv`)

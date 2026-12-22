@@ -746,7 +746,14 @@ impl GlobalState {
                                 });
                             }
                         }
-                        Err(_) => {
+                        Err(_panic) => {
+                            #[cfg(test)]
+                            PANICKED.with(|panicked| {
+                                let said =
+                                    (_panic.downcast_ref::<&str>().map(|said| said.to_string()))
+                                        .or_else(|| _panic.downcast_ref::<String>().cloned());
+                                panicked.borrow_mut().push(said.unwrap_or_default());
+                            });
                             tracing::error!("internal error: the semantic analysis panicked")
                         }
                     }
@@ -779,4 +786,12 @@ impl GlobalState {
             }
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What each analysis of this thread that panicked said: the sweeps of
+    /// the corpus fail on one, for the server keeps only what was analyzed
+    /// before it
+    pub(crate) static PANICKED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) };
 }

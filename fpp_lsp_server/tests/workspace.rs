@@ -683,8 +683,7 @@ fn every_state_of_a_file_of_the_project() {
 /// died: found by the navigation sweep of the supplemental models).
 #[test]
 fn a_topology_that_imports_one_in_error_is_analyzed() {
-    let text = "passive component C {}\ninstance c: C base id 0x100\n\
-                topology B {\n  instance c\n  instance c\n}\ntopology A {\n  import B\n  instance c\n}\n";
+    let text = "port P\ninterface I { sync input port i: P\n output port o: P }\npassive component C { import I }\ninstance c: C base id 1\ninstance d: C base id 0x100\nmodule template T(instance x: I) { topology Top implements I { instance x\n port o = Z.o\n port i = x.i } }\nmodule O { expand T(instance c) }\nmodule O2 { expand T(instance O.Top) }\nmodule O3 { expand T(instance O2.Top) }\ntopology Z { instance O3.Top\n instance d\n connections K { O3.Top.o -> d.i\n d.o -> O3.Top.i } }\n";
     let workspace = Workspace::new("import_in_error", &[("a.fpp", text)]);
     let uri = workspace.uri("a.fpp");
     let mut client = Client::start(&workspace);
@@ -693,7 +692,7 @@ fn a_topology_that_imports_one_in_error_is_analyzed() {
     assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
     let answer = client.request(
         "textDocument/hover",
-        json!({"textDocument": {"uri": uri}, "position": {"line": 8, "character": 11}}),
+        json!({"textDocument": {"uri": uri}, "position": {"line": 4, "character": 9}}),
     );
     assert!(answer.get("error").is_none(), "{answer}");
     assert!(answer["result"].to_string().contains("c"), "{answer}");

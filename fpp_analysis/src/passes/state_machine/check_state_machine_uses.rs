@@ -28,6 +28,9 @@ const HELPERS: CheckUsesHelpers<
     },
     get_symbol_scope: |sma, symbol| sma.symbol_scope_map.get(symbol),
     get_use_def_map: |sma| &mut sma.use_def_map,
+    resolved: |sma, used, symbol| {
+        sma.use_def_map.insert(used, symbol);
+    },
 };
 
 impl CheckStateMachineUses {

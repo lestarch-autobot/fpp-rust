@@ -137,11 +137,17 @@ const PLACEHOLDER: &str = "fppCursorPlace";
 /// the place; the client keeps the ones that start as the word does.
 /// `None` inside a token that is no word (a string, a comment, a number).
 fn place_text(
+    state: &GlobalState,
+    uri: &lsp_types::Uri,
     text: String,
+    written: &fpp_lsp_parser::Parse,
     entry_kind: fpp_lsp_parser::TopEntryPoint,
     cursor_pos: fpp_lsp_parser::TextSize,
-) -> Option<(String, fpp_lsp_parser::TextSize)> {
-    let root = fpp_lsp_parser::parse(&text, entry_kind).syntax_node();
+) -> Option<(
+    std::sync::Arc<fpp_lsp_parser::Parse>,
+    fpp_lsp_parser::TextSize,
+)> {
+    let root = written.syntax_node();
     let word = |token: &SyntaxToken| token.kind() == SyntaxKind::IDENT || token.kind().is_keyword();
     let blank =
         |token: &SyntaxToken| matches!(token.kind(), SyntaxKind::WHITESPACE | SyntaxKind::EOL);
@@ -169,20 +175,33 @@ fn place_text(
     };
     // The enclosures that are open at the place, innermost last
     let mut open = Vec::new();
-    let before = (root.descendants_with_tokens())
-        .filter_map(|element| element.into_token())
-        .take_while(|token| token.text_range().end() <= replaced.start());
-    for token in before {
+    // And how many of them the rest of the text leaves open: an enclosure
+    // that is closed after the place is read as it is written, so a text
+    // whose enclosures are all closed is read once
+    let mut after = 0usize;
+    let mut closed_later = 0usize;
+    for token in (root.descendants_with_tokens()).filter_map(|element| element.into_token()) {
+        let before = token.text_range().end() <= replaced.start();
         match token.kind() {
-            SyntaxKind::LEFT_CURLY => open.push('}'),
-            SyntaxKind::LEFT_PAREN => open.push(')'),
-            SyntaxKind::LEFT_SQUARE => open.push(']'),
-            SyntaxKind::RIGHT_CURLY | SyntaxKind::RIGHT_PAREN | SyntaxKind::RIGHT_SQUARE => {
+            SyntaxKind::LEFT_CURLY if before => open.push('}'),
+            SyntaxKind::LEFT_PAREN if before => open.push(')'),
+            SyntaxKind::LEFT_SQUARE if before => open.push(']'),
+            SyntaxKind::RIGHT_CURLY | SyntaxKind::RIGHT_PAREN | SyntaxKind::RIGHT_SQUARE
+                if before =>
+            {
                 open.pop();
+            }
+            SyntaxKind::LEFT_CURLY | SyntaxKind::LEFT_PAREN | SyntaxKind::LEFT_SQUARE => after += 1,
+            SyntaxKind::RIGHT_CURLY | SyntaxKind::RIGHT_PAREN | SyntaxKind::RIGHT_SQUARE => {
+                match after {
+                    0 => closed_later += 1,
+                    _ => after -= 1,
+                }
             }
             _ => {}
         }
     }
+    let unclosed = open.len().saturating_sub(closed_later);
     let placed = |closed: usize| {
         let closers: String = open.iter().rev().take(closed).collect();
         let mut text = text.clone();
@@ -196,8 +215,8 @@ fn place_text(
     // leaves the tokens in it without a rule around them: the place is
     // read with the innermost enclosures closed after the name, as few of
     // them as give the name a rule
-    let in_a_rule = |text: &str| {
-        let root = fpp_lsp_parser::parse(text, entry_kind).syntax_node();
+    let in_a_rule = |parse: &fpp_lsp_parser::Parse| {
+        let root = parse.syntax_node();
         match root.token_at_offset(replaced.start()) {
             TokenAtOffset::Single(token) | TokenAtOffset::Between(_, token) => {
                 token.text() == PLACEHOLDER && token.parent().is_some_and(|rule| rule != root)
@@ -205,11 +224,16 @@ fn place_text(
             TokenAtOffset::None => false,
         }
     };
-    let text = (0..=open.len().min(ENCLOSURES_CLOSED))
-        .map(placed)
-        .find(|text| in_a_rule(text))
-        .unwrap_or_else(|| placed(0));
-    Some((text, replaced.start()))
+    // Each text is read once: the one that is kept is the one that is used
+    let mut first = None;
+    for closed in 0..=unclosed.min(ENCLOSURES_CLOSED) {
+        let parse = state.parses.of_place(uri, &placed(closed), entry_kind);
+        if in_a_rule(&parse) {
+            return Some((parse, replaced.start()));
+        }
+        first.get_or_insert(parse);
+    }
+    Some((first?, replaced.start()))
 }
 
 /// The most enclosures that are closed after the name at the cursor
@@ -405,11 +429,11 @@ fn candidates_at(
         fpp_parser::IncludeParentKind::State => fpp_lsp_parser::TopEntryPoint::State,
     };
 
-    let Some((text, cursor_pos)) = place_text(text, entry_kind, cursor_pos) else {
+    let written = state.parses.of(&uri, &text, entry_kind);
+    let Some((parse, cursor_pos)) = place_text(state, &uri, text, &written, entry_kind, cursor_pos)
+    else {
         return Ok((Arm::Nowhere, None));
     };
-
-    let parse = fpp_lsp_parser::parse(&text, entry_kind);
 
     fn non_white_space_left(root: &SyntaxNode, mut l: SyntaxToken) -> SyntaxToken {
         loop {
