@@ -69,9 +69,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('editors/intellij/**/*.gradle.kts', 'editors/intellij/gradle.properties', 'editors/intellij/gradle/libs.versions.toml', 'editors/intellij/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-2-${{ runner.os }}-${{ hashFiles('editors/intellij/**/*.gradle.kts', 'editors/intellij/gradle.properties', 'editors/intellij/gradle/libs.versions.toml', 'editors/intellij/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            gradle-${{ runner.os }}-
+            gradle-2-${{ runner.os }}-
 
       # On a release, derive the plugin version from the tag (strips a leading
       # "v"). Gradle picks this up as the `pluginVersion` project property via
@@ -124,6 +124,19 @@ jobs:
         with:
           name: intellij-plugin
           path: editors/intellij/build/plugin-artifact
+
+      # The cache is saved when the job ends. A cache saved with the
+      # transforms of Gradle fails every job that restores it ("The contents
+      # of the immutable workspace ... have been modified", for the unpacked
+      # IDE), so they are left out and made again from the cached download.
+      - name: Leave the transforms of Gradle out of the cache
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          for transforms in ~/.gradle/caches/*/transforms
+          do
+            scripts/remove-tree.sh --below ~/.gradle/caches "$transforms"
+          done
 
       # Attach the (single-zipped) plugin archive to the GitHub release. Release
       # assets are stored as-is, so this file can be uploaded straight to the
