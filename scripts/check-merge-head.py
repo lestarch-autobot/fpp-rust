@@ -62,6 +62,10 @@ SKIPPED_WITHOUT_MACOS = {
     "Wheel (macos-x86_64)",
 }
 
+# A condition that holds in every repository this script is for: the jobs
+# of `release-artifacts.yml` run everywhere but where `release.yml` publishes
+ELSEWHERE = "github.repository != 'fprime-community/fpp-tools'"
+
 LINUX = ["linux-x86_64", "linux-aarch64"]
 PLATFORMS = LINUX + ["macos"]
 
@@ -125,7 +129,7 @@ def workflow_jobs(text):
 def skippable(text):
     """The names of the jobs of a workflow that may end as `skipped`, as
     (by design, without macOS): a job with a condition that is not
-    `always()`, and a job without one that needs such a job."""
+    `always()` nor ELSEWHERE, and a job without one that needs such a job."""
     jobs, names = workflow_jobs(text)
     design, macos = set(), set()
     changed = True
@@ -134,6 +138,8 @@ def skippable(text):
         for name, condition, needs in jobs:
             if name in design | macos or (condition is not None and "always()" in condition):
                 continue
+            if condition == ELSEWHERE:
+                condition = None
             needed = {names.get(key) for key in needs}
             if condition is not None and "MACOS_CI" in condition or condition is None and needed & macos:
                 macos.add(name)
@@ -225,10 +231,16 @@ jobs:
   gate:
     if: always()
     needs: [mac, release]
+  here:
+    name: Here (${{ matrix.name }})
+    if: github.repository != 'fprime-community/fpp-tools'
+  there:
+    name: There
+    if: github.repository == 'fprime-community/fpp-tools'
 env:
   if: x
 """
-    assert skippable(workflow) == ({"Attach release tarballs", "after"}, {"Mac"}), skippable(workflow)
+    assert skippable(workflow) == ({"Attach release tarballs", "after", "There"}, {"Mac"}), skippable(workflow)
     # Without the variable macOS has no check, and its own jobs are skipped
     linux = [r for r in green if "(macos)" not in r["name"]]
     off = linux + [run(name, "skipped") for name in sorted(SKIPPED_WITHOUT_MACOS)]
