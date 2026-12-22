@@ -125,4 +125,6 @@ describes the workflows that use them.
 | `diagram-smoke.py`, `fpp_text_model.py`, `fprime_model.py` | diagrams of the Ref deployment, checked against an independent reading of the model |
 | `wheel-smoke.py` | install a built wheel of a developer tool and run it |
 | `package-vsix.sh` | build the VS Code extension with the language server |
+| `release/binaries.sh` | build the executables of a release for this platform (on Linux for glibc 2.28) and pack them with LICENSE and NOTICE |
+| `release/check-install.sh` | install the files of a release in a container that has nothing of this repository and run them (`release-artifacts.yml`) |
 | `sync-fpp-tools.sh` | merge upstream fprime-community/fpp-tools |
