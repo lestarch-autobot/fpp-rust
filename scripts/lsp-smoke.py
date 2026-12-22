@@ -35,7 +35,8 @@ TIMEOUT = 120
 SIGNAL_GEN = "TestDeploymentsProject/Ref/SignalGen/SignalGen.fpp"
 INSTANCES = "TestDeploymentsProject/Ref/Top/instances.fpp"
 
-PING_RECEIVER = "TestDeploymentsProject/Ref/PingReceiver/PingReceiver.fpp"
+# A component that an instance of INSTANCES uses, in a file the test does not open
+UNOPENED = "TestDeploymentsProject/Ref/DpDemo/DpDemo.fpp"
 
 TELEMETRY = "TestDeploymentsProject/Ref/SignalGen/Telemetry.fppi"
 COMMANDS = "TestDeploymentsProject/Ref/SignalGen/Commands.fppi"
@@ -365,11 +366,11 @@ def checks(args, workspace, clients):
 
     # A file that is not open changes on disk (a checkout, a generator): the
     # editor reports it, and the open files that use it are analyzed again.
-    unopened = (workspace / PING_RECEIVER).read_text()
-    if "component PingReceiver" not in unopened:
-        raise Failure(f"{PING_RECEIVER} no longer defines PingReceiver: update the smoke test")
-    (workspace / PING_RECEIVER).write_text(
-        unopened.replace("component PingReceiver", "component PingSender", 1))
+    unopened = (workspace / UNOPENED).read_text()
+    if "component DpDemo" not in unopened:
+        raise Failure(f"{UNOPENED} no longer defines DpDemo: update the smoke test")
+    (workspace / UNOPENED).write_text(
+        unopened.replace("component DpDemo", "component DpDemoRenamed", 1))
     expected = fpp_check(bin_dir, workspace, files)
     check(expected is not None and expected[0] == uri(INSTANCES),
           "fpp-check rejects: a change on disk of a file that is not open", expected)
@@ -379,9 +380,9 @@ def checks(args, workspace, clients):
         (unopened, lambda p: not p["diagnostics"], "undoing the change on disk clears it"),
     ):
         if content is not None:
-            (workspace / PING_RECEIVER).write_text(content)
+            (workspace / UNOPENED).write_text(content)
         client.notify("workspace/didChangeWatchedFiles", {
-            "changes": [{"uri": uri(PING_RECEIVER), "type": 2}],
+            "changes": [{"uri": uri(UNOPENED), "type": 2}],
         })
         client.wait_for("textDocument/publishDiagnostics",
                         lambda p: p["uri"] == uri(INSTANCES) and accept(p))

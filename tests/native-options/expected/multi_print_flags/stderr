@@ -1,0 +1,68 @@
+  -XX:ActiveProcessorCount=-1                  Overwrites the available number of processors provided by the OS. Any value <= 0 means using the processor count from
+                                               the OS.
+  -XX:±AutomaticReferenceHandling              Determines if the reference handling is executed automatically or manually. Default: + (enabled).
+  -XX:±CollectYoungGenerationSeparately        Determines if a full GC collects the young generation separately or together with the old generation. Serial GC only. 
+  -XX:DiagnosticDetails=""                     Specifies how many details are printed for certain diagnostic thunks, e.g.: 'DumpThreads:1,DumpRegisters:2'. A value of
+                                               1 will result in the maximum amount of information, higher values will print less information. By default, the most
+                                               detailed output is enabled for all diagnostic thunks. Wildcards (*) are supported in the name of the diagnostic thunk.
+  -XX:±DisableExplicitGC                       Ignore calls to System.gc(). Default: - (disabled).
+  -XX:±DumpHeapAndExit                         Create a heap dump and exit. Default: - (disabled).
+  -XX:±EnableSignalHandling                    Enables signal handling. 
+  -XX:±ExitOnOutOfMemoryError                  Exit on the first occurrence of an out-of-memory error that is thrown because the Java heap is out of memory. Default: -
+                                               (disabled).
+  -XX:±ImplicitExceptionWithoutStacktraceIsFatal
+                                               Determines if implicit exceptions are fatal if they don't have a stack trace. Default: - (disabled).
+  -XX:InitialCollectionPolicy=...              The garbage collection policy. Default: 'Adaptive2'. Former default: 'Adaptive' (deprecated). Serial GC only. Default:
+                                               None
+  -XX:±InstallSegfaultHandler                  Install segfault handler that prints register contents and full Java stacktrace. Default: enabled for an executable,
+                                               disabled for a shared library, disabled when EnableSignalHandling is disabled. 
+  -XX:±LoopOnFatalError                        Execute an endless loop before printing diagnostics for a fatal error. Default: - (disabled).
+  -XX:MaxHeapFree=0                            The maximum free bytes reserved for allocations, in bytes (0 for automatic according to GC policy). Serial GC only.
+  -XX:MaxHeapSize=0                            The maximum heap size at run-time, in bytes.
+  -XX:MaxNewSize=0                             The maximum size of the young generation at run-time, in bytes.
+  -XX:MaxRAM=0                                 Physical memory size (in bytes). By default, the value is queried from the OS/container during VM startup.
+  -XX:MaximumHeapSizePercent=80                The maximum heap size as percent of physical memory. Serial and epsilon GC only.
+  -XX:MaximumYoungGenerationSizePercent=10     The maximum size of the young generation as a percentage of the maximum heap size. Serial and epsilon GC only.
+  -XX:±MemoryMaskingAndFencing                 AMD64 only spectre mitigation for runtime compiled code (masking or fencing before accesses). Default: - (disabled).
+  -XX:MinHeapSize=0                            The minimum heap size at run-time, in bytes.
+  -XX:MinTLABSize=0                            Minimum allowed TLAB size (in bytes).
+  -XX:MissingRegistrationReportingMode=Throw   Select the mode in which the missing reflection registrations will be reported. [Extra help available]
+  -XX:MissingRegistrationWarnContextLines=8    Number of context lines printed for each missing registration error in Warn mode.
+  -XX:PercentTimeInIncrementalCollection=50    Percentage of total collection time that should be spent on young generation collections. Serial GC with collection
+                                               policy 'BySpaceAndTime' only.
+  -XX:PrintFlags=...                           Show available options based on comma-separated option-types (allowed categories: User, Expert, Debug). Default: None
+  -XX:PrintFlagsWithExtraHelp=...              Print extra help, if available, based on comma-separated option names. Pass * to show all options that contain extra
+                                               help. Default: None
+  -XX:±PrintGC                                 Print summary GC information after each collection. Default: - (disabled).
+  -XX:±PrintGCSummary                          Print summary GC information after application main method returns. Serial GC only. Default: - (disabled).
+  -XX:±PrintGCTimes                            Print the time for each of the phases of each collection, if +VerboseGC. Serial GC only. Default: - (disabled).
+  -XX:±PrintVMInfoAndExit                      Print some VM information and exit. Default: - (disabled).
+  -XX:±ReportFatalErrorOnOutOfMemoryError      Report a fatal error on the first occurrence of an out-of-memory error that is thrown because the Java heap is out of
+                                               memory. Default: - (disabled).
+  -XX:ReservedAddressSpaceSize=0               The number of bytes that should be reserved for the heap address space.
+  -XX:±ResizeTLAB                              Dynamically resize TLAB size for threads. Default: + (enabled).
+  -XX:SafepointPromptnessFailureNanos=0        Exit the VM if I can not come to a safepoint in this many nanoseconds. 0 implies forever.
+  -XX:SafepointPromptnessWarningNanos=0        Print a warning if I can not come to a safepoint in this many nanoseconds. 0 implies forever.
+  -XX:SoftRefLRUPolicyMSPerMB=1000             This number of milliseconds multiplied by the free heap memory in MByte is the time span for which a soft reference will
+                                               keep its referent alive after its last access.
+  -XX:StackSize=0                              The size of each thread stack at run-time, in bytes.
+  -XX:TLABSize=0                               Starting TLAB size (in bytes); zero means set ergonomically.
+  -XX:TearDownFailureNanos=0                   The number of nanoseconds that the isolate teardown can take before a fatal error is thrown. Disabled if less or equal
+                                               to 0.
+  -XX:TearDownFailureSeconds=0                 The number of seconds that the isolate teardown can take before a fatal error is thrown. Disabled if less or equal to 0.
+  -XX:TearDownWarningNanos=0                   The number of nanoseconds that the isolate teardown can take before warnings are printed. Disabled if less or equal to
+                                               0.
+  -XX:TearDownWarningSeconds=0                 The number of seconds that the isolate teardown can take before warnings are printed. Disabled if less or equal to 0.
+  -XX:±TraceClassLoading                       Trace runtime class loading events. Default: - (disabled).
+  -XX:±TraceHeapChunks                         Trace heap chunks during collections, if +VerboseGC. Serial GC only. Default: - (disabled).
+  -XX:TraceMetadata=...                        Enables metadata tracing at run time. This option is only supported if -H:+MetadataTracingSupport is set when building
+                                               the image. Default: None [Extra help available]
+  -XX:TraceMetadataConditionPackages=...       Specifies a comma-separated list of package prefixes used to condition traced metadata. Default: None [Extra help
+                                               available]
+  -XX:±UnsafeDumpOtherThreadStacksOnFatalError Unsafely try to print stack traces of other threads after a fatal error. Stack traces can be entirely incorrect.
+                                               Default: - (disabled).
+  -XX:±UsePerfData                             Flag to disable jvmstat instrumentation for performance testing. Default: + (enabled).
+  -XX:±VerboseGC                               Print more information about the heap before and after each collection. Default: - (disabled).
+  -XX:±VerifyAfterGC                           Verify the heap after doing a garbage collection. 
+  -XX:±VerifyBeforeGC                          Verify the heap before doing a garbage collection. 
+  -XX:±VerifyDuringGC                          Verify the heap during a garbage collection. 

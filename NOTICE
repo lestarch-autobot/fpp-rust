@@ -102,5 +102,6 @@ allocates and refuses an allocation beyond a limit. It was read before it
 was pinned: one file of 478 lines, no dependencies, no build script; its
 unsafe code is the implementation of GlobalAlloc, which forwards to the
 system allocator. No compiler tool, and not the Python package, links it.
-This repository has no cargo-deny configuration; this paragraph and
-docs/lsp-robustness.md ("Memory") are the vetting record.
+cargo-deny checks every dependency (deny.toml, the workflow Dependencies:
+advisories, yanked versions, licences, sources); this paragraph and
+docs/lsp-robustness.md ("Memory") are the vetting record of cap.

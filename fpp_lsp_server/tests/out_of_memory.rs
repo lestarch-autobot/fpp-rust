@@ -15,6 +15,12 @@ const OUT_OF_MEMORY: &str = "fpp_lsp_server: out of memory";
 const NO_WORKER: &str =
     "fpp_lsp_server: cannot start the worker: Resource temporarily unavailable (os error 11)";
 
+/// The supervisor could not start the process of the worker: the system
+/// refuses a process for want of memory with `ENOMEM` (seen on an aarch64
+/// runner, where the thread was granted and the process was not)
+const NO_WORKER_PROCESS: &str =
+    "fpp_lsp_server: cannot start the worker: Cannot allocate memory (os error 12)";
+
 /// The supervisor started the worker and could not start the thread that
 /// reads its output, so it stops the worker
 const NO_READER: &str =
@@ -53,7 +59,7 @@ enum Outcome {
 /// its own
 fn outcome(stderr: &str) -> Option<Outcome> {
     let lines = stderr.lines().collect::<Vec<_>>();
-    let refused = |line: &&str| [NO_WORKER, NO_READER].contains(line);
+    let refused = |line: &&str| [NO_WORKER, NO_WORKER_PROCESS, NO_READER].contains(line);
     let supervisor = |line: &&str| {
         refused(line)
             || [NO_INITIALIZATION, KEEPS_FAILING, NO_SHUTDOWN].contains(line)
@@ -81,6 +87,7 @@ fn the_outcomes_are_told_apart_by_the_whole_of_standard_error() {
     );
     // Seen on the runners: which thread is refused, and when, is a race
     for seen in [
+        format!("{NO_WORKER_PROCESS}\n{NO_SHUTDOWN}\n"),
         format!("{NO_READER}\n{NO_SHUTDOWN}\n"),
         format!("{NO_READER}\n{NO_INITIALIZATION}\n{NO_SHUTDOWN}\n"),
         format!(
@@ -94,6 +101,9 @@ fn the_outcomes_are_told_apart_by_the_whole_of_standard_error() {
     }
     assert_eq!(outcome(&format!("{NO_SHUTDOWN}\n")), Some(Outcome::Served));
     assert_eq!(outcome(&format!("{NO_SHUTDOWN}\n{NO_SHUTDOWN}\n")), None);
+    // Another error of the system is not the want of memory
+    let denied = "fpp_lsp_server: cannot start the worker: Permission denied (os error 13)";
+    assert_eq!(outcome(&format!("{denied}\n{NO_SHUTDOWN}\n")), None);
     assert_eq!(
         outcome(&format!("{NO_INITIALIZATION}\n{NO_SHUTDOWN}\n")),
         None

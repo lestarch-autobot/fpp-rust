@@ -200,6 +200,22 @@ jobs:
         run: scripts/base-ratchet.sh ${{ steps.base.outputs.sha }} --results target/conformance/base-ratchet-results.txt
       - name: Run the reference and supplemental suites against the known failures
         run: python3 scripts/conformance.py ${{ steps.base.outputs.arguments }}
+      - name: Run the tests of the run-time options of the native image
+        run: |
+          python3 scripts/native-options.py
+          python3 scripts/native-options.py --self-test
+      # Expected output only from the reference: regenerated, it is the same
+      - name: Regenerate the expected output of those tests from the fprime-fpp release
+        if: matrix.name == 'linux-x86_64'
+        run: |
+          . scripts/fprime/pins.sh
+          wheel=$(mktemp -d)
+          python3 -m pip download -q --no-deps --only-binary=:all: -d "$wheel" "fprime-fpp==$FPRIME_FPP_VERSION"
+          unzip -q "$wheel"/*.whl -d "$wheel"
+          chmod +x "$wheel/fprime_fpp/fpp"
+          python3 scripts/native-options.py --update --native "$wheel/fprime_fpp/fpp"
+          git status --porcelain -- tests/native-options
+          test -z "$(git status --porcelain -- tests/native-options)"
       # The test driver of nasa/fpp as it is, with the tools above in its
       # compiler/bin: no ratchet and no list between them, every test passes
       - name: Run compiler/test of nasa/fpp, unmodified, with the fpp-rust tools

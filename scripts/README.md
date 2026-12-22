@@ -28,6 +28,7 @@ describes the workflows that use them.
 | `check-reference-current.sh` | exit 1 when `main` of nasa/fpp is ahead of the reference pin, 2 when its head cannot be read (scheduled: `.github/workflows/reference-current.yml`, which opens or updates an issue of this repository; GitHub disables the schedule after 60 days without activity in the repository) |
 | `reference_suites.py` | run the `run` scripts of the reference in a scratch copy (module) |
 | `supplemental.py` | run the supplemental tests, or regenerate their expected output from the reference tools |
+| `native-options.py` | run the tests of the run-time options of the native image (`tests/native-options`), or regenerate their expected output from the native executable of the pinned `fprime-fpp` release; `--self-test` |
 | `vacuous.py` | find the tests that a tool doing nothing passes (module) |
 | `ratchet.py` | the list of known failures and the rules on it (module) |
 | `base-ratchet.sh` | run the conformance check of this tree with the Python modules of the base commit, so that one change cannot weaken the ratchet and lose a test |
@@ -125,4 +126,6 @@ describes the workflows that use them.
 | `diagram-smoke.py`, `fpp_text_model.py`, `fprime_model.py` | diagrams of the Ref deployment, checked against an independent reading of the model |
 | `wheel-smoke.py` | install a built wheel of a developer tool and run it |
 | `package-vsix.sh` | build the VS Code extension with the language server |
+| `release/binaries.sh` | build the executables of a release for this platform (on Linux for glibc 2.28) and pack them with LICENSE and NOTICE |
+| `release/check-install.sh` | install the files of a release in a container that has nothing of this repository and run them (`release-artifacts.yml`) |
 | `sync-fpp-tools.sh` | merge upstream fprime-community/fpp-tools |

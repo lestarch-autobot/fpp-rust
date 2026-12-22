@@ -1,0 +1,33 @@
+name: Dependencies
+
+# cargo-deny on Cargo.lock with deny.toml: advisories of the RustSec
+# database, yanked versions, licences, and sources other than crates.io.
+# Weekly as well: an advisory is published without any change here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deny:
+    name: cargo deny (advisories, yanked, licences, sources)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: Check
+        run: cargo deny check advisories licenses sources

@@ -9,6 +9,9 @@
 # (where the extension looks first, after the fpp.serverPath setting) and
 # packages a platform-specific VSIX (default: editors/code/fpp-<target>.vsix).
 # Install it with "Extensions: Install from VSIX...".
+#
+# With FPP_LSP_SERVER=<file> that language server is packaged and none is
+# built (a release packages the one built for the oldest supported glibc).
 # ----------------------------------------------------------------------
 
 set -u
@@ -24,11 +27,13 @@ esac
 out=${1:-$root/editors/code/fpp-$target.vsix}
 
 cd "$root"
-cargo build --release -p fpp_lsp_server
+server=${FPP_LSP_SERVER:-${CARGO_TARGET_DIR:-$root/target}/release/fpp_lsp_server}
+if test -z "${FPP_LSP_SERVER:-}"; then cargo build --release -p fpp_lsp_server; fi
+case "$server" in /*) ;; *) server=$root/$server ;; esac
 cd editors/code
 "$root/scripts/remove-tree.sh" --below "$root/editors/code" server
 mkdir server
-cp "${CARGO_TARGET_DIR:-$root/target}/release/fpp_lsp_server" server/
+cp "$server" server/
 yarn install --frozen-lockfile
 yarn vsix --target "$target" --out "$out"
 "$root/scripts/remove-tree.sh" --below "$root/editors/code" server

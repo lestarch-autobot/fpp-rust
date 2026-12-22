@@ -1,0 +1,1 @@
+Error: Could not find option 'VerifyBeforeG'. Did you mean one of these: VerifyBeforeGC. Use -XX:PrintFlags= to list all available options.
