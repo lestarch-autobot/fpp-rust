@@ -1,0 +1,1 @@
+Error: Non-boolean option 'MaxHeapSize' can not use ± prefix. Use 'MaxHeapSize=<value>' format.

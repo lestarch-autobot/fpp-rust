@@ -1,0 +1,415 @@
+# id<TAB>tool<TAB>arguments[<TAB>status-only]; see scripts/native-options.py
+check_define_first	fpp-check	-Dx=y ok.fpp
+check_heap_last	fpp-check	ok.fpp -Xmx1g
+check_after_dashes	fpp-check	-- -XX:-PrintGC -Xss1m ok.fpp
+check_all_kinds	fpp-check	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+check_unknown_name	fpp-check	ok.fpp -XX:Bogus
+check_bad_number	fpp-check	-Xmxfoo ok.fpp
+check_no_name	fpp-check	-XX: ok.fpp
+check_only_options	fpp-check	-Dx -Xmx1g
+check_print_flags	fpp-check	-XX:PrintFlags= ok.fpp	status-only
+depend_define_first	fpp-depend	-Dx=y ok.fpp
+depend_heap_last	fpp-depend	ok.fpp -Xmx1g
+depend_after_dashes	fpp-depend	-- -XX:-PrintGC -Xss1m ok.fpp
+depend_all_kinds	fpp-depend	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+depend_unknown_name	fpp-depend	ok.fpp -XX:Bogus
+depend_bad_number	fpp-depend	-Xmxfoo ok.fpp
+depend_no_name	fpp-depend	-XX: ok.fpp
+depend_only_options	fpp-depend	-Dx -Xmx1g
+depend_print_flags	fpp-depend	-XX:PrintFlags= ok.fpp	status-only
+filenames_define_first	fpp-filenames	-Dx=y ok.fpp
+filenames_heap_last	fpp-filenames	ok.fpp -Xmx1g
+filenames_after_dashes	fpp-filenames	-- -XX:-PrintGC -Xss1m ok.fpp
+filenames_all_kinds	fpp-filenames	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+filenames_unknown_name	fpp-filenames	ok.fpp -XX:Bogus
+filenames_bad_number	fpp-filenames	-Xmxfoo ok.fpp
+filenames_no_name	fpp-filenames	-XX: ok.fpp
+filenames_only_options	fpp-filenames	-Dx -Xmx1g
+filenames_print_flags	fpp-filenames	-XX:PrintFlags= ok.fpp	status-only
+from-xml_define_first	fpp-from-xml	-Dx=y a.xml
+from-xml_heap_last	fpp-from-xml	a.xml -Xmx1g
+from-xml_after_dashes	fpp-from-xml	-- -XX:-PrintGC -Xss1m a.xml
+from-xml_all_kinds	fpp-from-xml	-D -Xms1m a.xml -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+from-xml_unknown_name	fpp-from-xml	a.xml -XX:Bogus
+from-xml_bad_number	fpp-from-xml	-Xmxfoo a.xml
+from-xml_no_name	fpp-from-xml	-XX: a.xml
+from-xml_only_options	fpp-from-xml	-Dx -Xmx1g
+from-xml_print_flags	fpp-from-xml	-XX:PrintFlags= a.xml	status-only
+locate-defs_define_first	fpp-locate-defs	-Dx=y ok.fpp
+locate-defs_heap_last	fpp-locate-defs	ok.fpp -Xmx1g
+locate-defs_after_dashes	fpp-locate-defs	-- -XX:-PrintGC -Xss1m ok.fpp
+locate-defs_all_kinds	fpp-locate-defs	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+locate-defs_unknown_name	fpp-locate-defs	ok.fpp -XX:Bogus
+locate-defs_bad_number	fpp-locate-defs	-Xmxfoo ok.fpp
+locate-defs_no_name	fpp-locate-defs	-XX: ok.fpp
+locate-defs_only_options	fpp-locate-defs	-Dx -Xmx1g
+locate-defs_print_flags	fpp-locate-defs	-XX:PrintFlags= ok.fpp	status-only
+locate-uses_define_first	fpp-locate-uses	-Dx=y ok.fpp
+locate-uses_heap_last	fpp-locate-uses	ok.fpp -Xmx1g
+locate-uses_after_dashes	fpp-locate-uses	-- -XX:-PrintGC -Xss1m ok.fpp
+locate-uses_all_kinds	fpp-locate-uses	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+locate-uses_unknown_name	fpp-locate-uses	ok.fpp -XX:Bogus
+locate-uses_bad_number	fpp-locate-uses	-Xmxfoo ok.fpp
+locate-uses_no_name	fpp-locate-uses	-XX: ok.fpp
+locate-uses_only_options	fpp-locate-uses	-Dx -Xmx1g
+locate-uses_print_flags	fpp-locate-uses	-XX:PrintFlags= ok.fpp	status-only
+syntax_define_first	fpp-syntax	-Dx=y ok.fpp
+syntax_heap_last	fpp-syntax	ok.fpp -Xmx1g
+syntax_after_dashes	fpp-syntax	-- -XX:-PrintGC -Xss1m ok.fpp
+syntax_all_kinds	fpp-syntax	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+syntax_unknown_name	fpp-syntax	ok.fpp -XX:Bogus
+syntax_bad_number	fpp-syntax	-Xmxfoo ok.fpp
+syntax_no_name	fpp-syntax	-XX: ok.fpp
+syntax_only_options	fpp-syntax	-Dx -Xmx1g
+syntax_print_flags	fpp-syntax	-XX:PrintFlags= ok.fpp	status-only
+to-cpp_define_first	fpp-to-cpp	-Dx=y ok.fpp
+to-cpp_heap_last	fpp-to-cpp	ok.fpp -Xmx1g
+to-cpp_after_dashes	fpp-to-cpp	-- -XX:-PrintGC -Xss1m ok.fpp
+to-cpp_all_kinds	fpp-to-cpp	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+to-cpp_unknown_name	fpp-to-cpp	ok.fpp -XX:Bogus
+to-cpp_bad_number	fpp-to-cpp	-Xmxfoo ok.fpp
+to-cpp_no_name	fpp-to-cpp	-XX: ok.fpp
+to-cpp_only_options	fpp-to-cpp	-Dx -Xmx1g
+to-cpp_print_flags	fpp-to-cpp	-XX:PrintFlags= ok.fpp	status-only
+to-dict_define_first	fpp-to-dict	-Dx=y ok.fpp
+to-dict_heap_last	fpp-to-dict	ok.fpp -Xmx1g
+to-dict_after_dashes	fpp-to-dict	-- -XX:-PrintGC -Xss1m ok.fpp
+to-dict_all_kinds	fpp-to-dict	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+to-dict_unknown_name	fpp-to-dict	ok.fpp -XX:Bogus
+to-dict_bad_number	fpp-to-dict	-Xmxfoo ok.fpp
+to-dict_no_name	fpp-to-dict	-XX: ok.fpp
+to-dict_only_options	fpp-to-dict	-Dx -Xmx1g
+to-dict_print_flags	fpp-to-dict	-XX:PrintFlags= ok.fpp	status-only
+to-fpp_define_first	fpp-to-fpp	-Dx=y ok.fpp
+to-fpp_heap_last	fpp-to-fpp	ok.fpp -Xmx1g
+to-fpp_after_dashes	fpp-to-fpp	-- -XX:-PrintGC -Xss1m ok.fpp
+to-fpp_all_kinds	fpp-to-fpp	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+to-fpp_unknown_name	fpp-to-fpp	ok.fpp -XX:Bogus
+to-fpp_bad_number	fpp-to-fpp	-Xmxfoo ok.fpp
+to-fpp_no_name	fpp-to-fpp	-XX: ok.fpp
+to-fpp_only_options	fpp-to-fpp	-Dx -Xmx1g
+to-fpp_print_flags	fpp-to-fpp	-XX:PrintFlags= ok.fpp	status-only
+to-layout_define_first	fpp-to-layout	-Dx=y ok.fpp
+to-layout_heap_last	fpp-to-layout	ok.fpp -Xmx1g
+to-layout_after_dashes	fpp-to-layout	-- -XX:-PrintGC -Xss1m ok.fpp
+to-layout_all_kinds	fpp-to-layout	-D -Xms1m ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+to-layout_unknown_name	fpp-to-layout	ok.fpp -XX:Bogus
+to-layout_bad_number	fpp-to-layout	-Xmxfoo ok.fpp
+to-layout_no_name	fpp-to-layout	-XX: ok.fpp
+to-layout_only_options	fpp-to-layout	-Dx -Xmx1g
+to-layout_print_flags	fpp-to-layout	-XX:PrintFlags= ok.fpp	status-only
+multi_define_first	fpp	-Dx=y check ok.fpp
+multi_heap_last	fpp	check ok.fpp -Xmx1g
+multi_after_dashes	fpp	check -- -XX:-PrintGC -Xss1m ok.fpp
+multi_all_kinds	fpp	-D -Xms1m check ok.fpp -Xmn1m -XX:MaxRAM=1g -XX:-VerboseGC
+multi_unknown_name	fpp	check ok.fpp -XX:Bogus
+multi_bad_number	fpp	-Xmxfoo check ok.fpp
+multi_no_name	fpp	-XX: check ok.fpp
+multi_only_options	fpp	-Dx -Xmx1g
+multi_print_flags	fpp	-XX:PrintFlags= check ok.fpp	status-only
+multi_before_command	fpp	-Dx=y -Xmx1g check ok.fpp
+multi_only_define	fpp	-Dx
+multi_unknown_before_command	fpp	-XX:+Bogus check ok.fpp
+check_not_x_alone	fpp-check	-X ok.fpp
+check_not_x_other	fpp-check	-Xfoo ok.fpp
+check_not_xx_no_colon	fpp-check	-XX ok.fpp
+check_not_xx_no_colon_text	fpp-check	-XXfoo ok.fpp
+check_not_lower_d	fpp-check	-d ok.fpp
+check_not_lower_xx	fpp-check	-xx:+PrintGC ok.fpp
+check_not_xlog	fpp-check	-Xlog:gc ok.fpp
+check_not_xint	fpp-check	-Xint ok.fpp
+check_not_double_dash_d	fpp-check	--D ok.fpp
+check_not_server	fpp-check	-server ok.fpp
+check_not_ea	fpp-check	-ea ok.fpp
+check_not_xmx_upper	fpp-check	-XMX1g ok.fpp
+check_not_space_define	fpp-check	' -Dx' ok.fpp
+check_d_alone	fpp-check	-D ok.fpp
+check_d_equals	fpp-check	-D=x ok.fpp
+check_d_user_dir_same	fpp-check	-Dx.y=/z ok.fpp
+check_d_twice	fpp-check	-Da=1 -Da=2 ok.fpp
+check_d_unicode	fpp-check	-Dé=ü ok.fpp
+check_d_then_error	fpp-check	-Dx bad.fpp
+check_d_missing_file	fpp-check	-Dx missing.fpp
+check_size_mx_001	fpp-check	-Xmx ok.fpp
+check_size_mx_002	fpp-check	-Xmxk ok.fpp
+check_size_mx_003	fpp-check	-Xmxfoo ok.fpp
+check_size_mx_004	fpp-check	-Xmx1kb ok.fpp
+check_size_mx_005	fpp-check	-Xmx0x10 ok.fpp
+check_size_mx_006	fpp-check	-Xmx1.5g ok.fpp
+check_size_mx_007	fpp-check	-Xmx'1 g' ok.fpp
+check_size_mx_008	fpp-check	-Xmx' 1g' ok.fpp
+check_size_mx_009	fpp-check	-Xmx'1g ' ok.fpp
+check_size_mx_010	fpp-check	-Xmx+1g ok.fpp
+check_size_mx_011	fpp-check	-Xmx-1 ok.fpp
+check_size_mx_012	fpp-check	-Xmx-1024 ok.fpp
+check_size_mx_013	fpp-check	-Xmx-1k ok.fpp
+check_size_mx_014	fpp-check	-Xmx1K ok.fpp
+check_size_mx_015	fpp-check	-Xmx1M ok.fpp
+check_size_mx_016	fpp-check	-Xmx1G ok.fpp
+check_size_mx_017	fpp-check	-Xmx1T ok.fpp
+check_size_mx_018	fpp-check	-Xmx1t ok.fpp
+check_size_mx_019	fpp-check	-Xmx1m ok.fpp
+check_size_mx_020	fpp-check	-Xmx16777216t ok.fpp
+check_size_mx_021	fpp-check	-Xmx9223372036854775807 ok.fpp
+check_size_mx_022	fpp-check	-Xmx9223372036854775808 ok.fpp
+check_size_mx_023	fpp-check	-Xmx-9223372036854775808 ok.fpp
+check_size_mx_024	fpp-check	-Xmx-9223372036854775809 ok.fpp
+check_size_mx_025	fpp-check	-Xmx33g ok.fpp
+check_size_mx_026	fpp-check	-Xmx32g ok.fpp
+check_size_mx_027	fpp-check	-Xmx34359738369 ok.fpp
+check_size_mx_028	fpp-check	-Xmx40g ok.fpp
+check_size_mx_029	fpp-check	-Xmx1024g ok.fpp
+check_size_mx_030	fpp-check	-Xmx8388608t ok.fpp
+check_size_mx_031	fpp-check	-Xmx１２３ ok.fpp
+check_size_mx_032	fpp-check	-Xmx١k ok.fpp
+check_size_mx_033	fpp-check	-Xmx1e3 ok.fpp
+check_size_mx_034	fpp-check	-Xmx1_000 ok.fpp
+check_size_mx_035	fpp-check	-Xmx0 ok.fpp
+check_size_ms_036	fpp-check	-Xms ok.fpp
+check_size_ms_037	fpp-check	-Xmsk ok.fpp
+check_size_ms_038	fpp-check	-Xmsfoo ok.fpp
+check_size_ms_039	fpp-check	-Xms1kb ok.fpp
+check_size_ms_040	fpp-check	-Xms0x10 ok.fpp
+check_size_ms_041	fpp-check	-Xms1.5g ok.fpp
+check_size_ms_042	fpp-check	-Xms'1 g' ok.fpp
+check_size_ms_043	fpp-check	-Xms' 1g' ok.fpp
+check_size_ms_044	fpp-check	-Xms'1g ' ok.fpp
+check_size_ms_045	fpp-check	-Xms+1g ok.fpp
+check_size_ms_046	fpp-check	-Xms-1 ok.fpp
+check_size_ms_047	fpp-check	-Xms-1024 ok.fpp
+check_size_ms_048	fpp-check	-Xms-1k ok.fpp
+check_size_ms_049	fpp-check	-Xms1K ok.fpp
+check_size_ms_050	fpp-check	-Xms1M ok.fpp
+check_size_ms_051	fpp-check	-Xms1G ok.fpp
+check_size_ms_052	fpp-check	-Xms1T ok.fpp
+check_size_ms_053	fpp-check	-Xms1t ok.fpp
+check_size_ms_054	fpp-check	-Xms1m ok.fpp
+check_size_ms_055	fpp-check	-Xms16777216t ok.fpp
+check_size_ms_056	fpp-check	-Xms9223372036854775807 ok.fpp
+check_size_ms_057	fpp-check	-Xms9223372036854775808 ok.fpp
+check_size_ms_058	fpp-check	-Xms-9223372036854775808 ok.fpp
+check_size_ms_059	fpp-check	-Xms-9223372036854775809 ok.fpp
+check_size_ms_060	fpp-check	-Xms33g ok.fpp
+check_size_ms_061	fpp-check	-Xms32g ok.fpp
+check_size_ms_062	fpp-check	-Xms34359738369 ok.fpp
+check_size_ms_063	fpp-check	-Xms40g ok.fpp
+check_size_ms_064	fpp-check	-Xms1024g ok.fpp
+check_size_ms_065	fpp-check	-Xms8388608t ok.fpp
+check_size_ms_066	fpp-check	-Xms１２３ ok.fpp
+check_size_ms_067	fpp-check	-Xms١k ok.fpp
+check_size_ms_068	fpp-check	-Xms1e3 ok.fpp
+check_size_ms_069	fpp-check	-Xms1_000 ok.fpp
+check_size_ms_070	fpp-check	-Xms0 ok.fpp
+check_size_mn_071	fpp-check	-Xmn ok.fpp
+check_size_mn_072	fpp-check	-Xmnk ok.fpp
+check_size_mn_073	fpp-check	-Xmnfoo ok.fpp
+check_size_mn_074	fpp-check	-Xmn1kb ok.fpp
+check_size_mn_075	fpp-check	-Xmn0x10 ok.fpp
+check_size_mn_076	fpp-check	-Xmn1.5g ok.fpp
+check_size_mn_077	fpp-check	-Xmn'1 g' ok.fpp
+check_size_mn_078	fpp-check	-Xmn' 1g' ok.fpp
+check_size_mn_079	fpp-check	-Xmn'1g ' ok.fpp
+check_size_mn_080	fpp-check	-Xmn+1g ok.fpp
+check_size_mn_081	fpp-check	-Xmn-1 ok.fpp
+check_size_mn_082	fpp-check	-Xmn-1024 ok.fpp
+check_size_mn_083	fpp-check	-Xmn-1k ok.fpp
+check_size_mn_084	fpp-check	-Xmn1K ok.fpp
+check_size_mn_085	fpp-check	-Xmn1M ok.fpp
+check_size_mn_086	fpp-check	-Xmn1G ok.fpp
+check_size_mn_087	fpp-check	-Xmn1T ok.fpp
+check_size_mn_088	fpp-check	-Xmn1t ok.fpp
+check_size_mn_089	fpp-check	-Xmn1m ok.fpp
+check_size_mn_090	fpp-check	-Xmn16777216t ok.fpp
+check_size_mn_091	fpp-check	-Xmn9223372036854775807 ok.fpp
+check_size_mn_092	fpp-check	-Xmn9223372036854775808 ok.fpp
+check_size_mn_093	fpp-check	-Xmn-9223372036854775808 ok.fpp
+check_size_mn_094	fpp-check	-Xmn-9223372036854775809 ok.fpp
+check_size_mn_095	fpp-check	-Xmn33g ok.fpp
+check_size_mn_096	fpp-check	-Xmn32g ok.fpp
+check_size_mn_097	fpp-check	-Xmn34359738369 ok.fpp
+check_size_mn_098	fpp-check	-Xmn40g ok.fpp
+check_size_mn_099	fpp-check	-Xmn1024g ok.fpp
+check_size_mn_100	fpp-check	-Xmn8388608t ok.fpp
+check_size_mn_101	fpp-check	-Xmn１２３ ok.fpp
+check_size_mn_102	fpp-check	-Xmn١k ok.fpp
+check_size_mn_103	fpp-check	-Xmn1e3 ok.fpp
+check_size_mn_104	fpp-check	-Xmn1_000 ok.fpp
+check_size_mn_105	fpp-check	-Xmn0 ok.fpp
+check_size_ss_106	fpp-check	-Xss ok.fpp
+check_size_ss_107	fpp-check	-Xssk ok.fpp
+check_size_ss_108	fpp-check	-Xssfoo ok.fpp
+check_size_ss_109	fpp-check	-Xss1kb ok.fpp
+check_size_ss_110	fpp-check	-Xss0x10 ok.fpp
+check_size_ss_111	fpp-check	-Xss1.5g ok.fpp
+check_size_ss_112	fpp-check	-Xss' 1g' ok.fpp
+check_size_ss_113	fpp-check	-Xss'1g ' ok.fpp
+check_size_ss_114	fpp-check	-Xss+1g ok.fpp
+check_size_ss_115	fpp-check	-Xss1M ok.fpp
+check_size_ss_116	fpp-check	-Xss1G ok.fpp
+check_size_ss_117	fpp-check	-Xss1m ok.fpp
+check_size_ss_118	fpp-check	-Xss9223372036854775808 ok.fpp
+check_size_ss_119	fpp-check	-Xss-9223372036854775809 ok.fpp
+check_size_ss_120	fpp-check	-Xss1e3 ok.fpp
+check_size_ss_121	fpp-check	-Xss1_000 ok.fpp
+check_named_000	fpp-check	-XX: ok.fpp
+check_named_001	fpp-check	-XX:+ ok.fpp
+check_named_002	fpp-check	-XX:- ok.fpp
+check_named_003	fpp-check	-XX:+Bogus ok.fpp
+check_named_004	fpp-check	-XX:-Bogus ok.fpp
+check_named_005	fpp-check	-XX:Bogus ok.fpp
+check_named_006	fpp-check	-XX:Bogus=1 ok.fpp
+check_named_007	fpp-check	-XX:+Bogus=1 ok.fpp
+check_named_008	fpp-check	-XX:= ok.fpp
+check_named_009	fpp-check	-XX:=x ok.fpp
+check_named_010	fpp-check	-XX:+=x ok.fpp
+check_named_011	fpp-check	-XX:+PrintGC=1 ok.fpp
+check_named_012	fpp-check	-XX:-PrintGC=true ok.fpp
+check_named_013	fpp-check	-XX:PrintGC ok.fpp
+check_named_014	fpp-check	-XX:PrintGC=true ok.fpp
+check_named_015	fpp-check	-XX:PrintGC= ok.fpp
+check_named_016	fpp-check	-XX:+MaxRAM ok.fpp
+check_named_017	fpp-check	-XX:-MaxHeapSize ok.fpp
+check_named_018	fpp-check	-XX:MaxRAM ok.fpp
+check_named_019	fpp-check	-XX:MaxRAM= ok.fpp
+check_named_020	fpp-check	-XX:MaxRAM=x ok.fpp
+check_named_021	fpp-check	-XX:MaxRAM=1g ok.fpp
+check_named_022	fpp-check	-XX:MaxRAM=-1 ok.fpp
+check_named_023	fpp-check	-XX:MaxRAM= 1 ok.fpp
+check_named_024	fpp-check	-XX:MaxHeapSize=foo ok.fpp
+check_named_025	fpp-check	-XX:MaxHeapSize=1g ok.fpp
+check_named_026	fpp-check	-XX:MaxHeapSize=40g ok.fpp
+check_named_027	fpp-check	-XX:MinHeapSize=40g ok.fpp
+check_named_028	fpp-check	-XX:MaxNewSize=40g ok.fpp
+check_named_029	fpp-check	-XX:MinHeapSize=1m ok.fpp
+check_named_030	fpp-check	-XX:MaxNewSize=1m ok.fpp
+check_named_031	fpp-check	-XX:ActiveProcessorCount=1 ok.fpp
+check_named_032	fpp-check	-XX:ActiveProcessorCount=x ok.fpp
+check_named_033	fpp-check	-XX:ActiveProcessorCount=2147483648 ok.fpp
+check_named_034	fpp-check	-XX:ActiveProcessorCount=-2147483649 ok.fpp
+check_named_035	fpp-check	-XX:ActiveProcessorCount=3g ok.fpp
+check_named_036	fpp-check	-XX:SoftRefLRUPolicyMSPerMB=1k ok.fpp
+check_named_037	fpp-check	-XX:StackSize=1m ok.fpp
+check_named_038	fpp-check	-XX:StackSize=x ok.fpp
+check_named_039	fpp-check	-XX:MaxHeapFree=1m ok.fpp
+check_named_040	fpp-check	-XX:ReservedAddressSpaceSize=1g ok.fpp
+check_named_041	fpp-check	-XX:TearDownWarningSeconds=1 ok.fpp
+check_named_042	fpp-check	-XX:TearDownFailureSeconds=x ok.fpp
+check_named_043	fpp-check	-XX:TearDownFailureNanos=1 ok.fpp
+check_named_044	fpp-check	-XX:TearDownWarningNanos=1 ok.fpp
+check_named_045	fpp-check	-XX:TearDownFailureNanos=x ok.fpp
+check_named_046	fpp-check	-XX:TearDownWarningNanos= ok.fpp
+check_named_047	fpp-check	-XX:MissingRegistrationReportingMode=Warn ok.fpp
+check_named_048	fpp-check	-XX:MissingRegistrationReportingMode=Throw ok.fpp
+check_named_049	fpp-check	-XX:MissingRegistrationReportingMode=Exit ok.fpp
+check_named_050	fpp-check	-XX:MissingRegistrationReportingMode=ExitTest ok.fpp
+check_named_051	fpp-check	-XX:MissingRegistrationReportingMode=warn ok.fpp
+check_named_052	fpp-check	-XX:MissingRegistrationReportingMode= ok.fpp
+check_named_053	fpp-check	-XX:MissingRegistrationWarnContextLines=1 ok.fpp
+check_named_054	fpp-check	-XX:LogFile= ok.fpp
+check_named_055	fpp-check	-XX:LogFile ok.fpp
+check_named_056	fpp-check	-XX:+LogFile ok.fpp
+check_named_057	fpp-check	-XX:LogFil=x ok.fpp
+check_named_058	fpp-check	-XX:PrintFlags ok.fpp
+check_named_059	fpp-check	-XX:PrintFlags=user ok.fpp
+check_named_060	fpp-check	-XX:PrintFlags=All ok.fpp
+check_named_061	fpp-check	-XX:PrintFlags=User,x ok.fpp
+check_named_062	fpp-check	-XX:PrintFlags=User, ok.fpp
+check_named_063	fpp-check	-XX:PrintFlags=,User ok.fpp
+check_named_064	fpp-check	-XX:+PrintFlags ok.fpp
+check_named_065	fpp-check	-XX:PrintFlagsWithExtraHelp ok.fpp
+check_named_066	fpp-check	-XX:+PrintFlagsWithExtraHelp ok.fpp
+check_named_067	fpp-check	-XX:DiagnosticDetails= ok.fpp
+check_named_068	fpp-check	-XX:DiagnosticDetails ok.fpp
+check_named_069	fpp-check	-XX:DiagnosticDetails=b ok.fpp
+check_named_070	fpp-check	-XX:DiagnosticDetails=DumpThreads:0 ok.fpp
+check_named_071	fpp-check	-XX:DiagnosticDetails=DumpThreads:+1 ok.fpp
+check_named_072	fpp-check	-XX:DiagnosticDetails=DumpThreads:1,b ok.fpp
+check_named_073	fpp-check	-XX:DiagnosticDetails=b,a:1 ok.fpp
+check_named_074	fpp-check	-XX:DiagnosticDetails=DumpThreads:1,,DumpRegisters:2 ok.fpp
+check_named_075	fpp-check	-XX:DiagnosticDetails=,DumpThreads:1 ok.fpp
+check_named_076	fpp-check	-XX:DiagnosticDetails=DumpThreads:2147483648 ok.fpp
+check_named_077	fpp-check	'-XX:DiagnosticDetails=DumpThreads:1 ' ok.fpp
+check_named_078	fpp-check	-XX:DiagnosticDetails=*:x ok.fpp
+check_named_079	fpp-check	-XX:DiagnosticDetails=a:b:c ok.fpp
+check_named_080	fpp-check	-XX:DiagnosticDetails=a::1 ok.fpp
+check_named_081	fpp-check	-XX:DiagnosticDetails=, ok.fpp
+check_named_082	fpp-check	-XX:DiagnosticDetails=:1 ok.fpp
+check_named_083	fpp-check	-XX:DiagnosticDetails=a: ok.fpp
+check_named_084	fpp-check	-XX:DiagnosticDetails=DumpThreads:1, ok.fpp
+check_named_085	fpp-check	-XX:DiagnosticDetails=DumpThreads:1,, ok.fpp
+check_named_086	fpp-check	-XX:printGC ok.fpp
+check_named_087	fpp-check	-XX:+printGC ok.fpp
+check_named_088	fpp-check	-XX:+PrintG ok.fpp
+check_named_089	fpp-check	-XX:+PrntGC ok.fpp
+check_named_090	fpp-check	-XX:+PrintGCC ok.fpp
+check_named_091	fpp-check	-XX:+MaxHeap ok.fpp
+check_named_092	fpp-check	-XX:MaxHeapSiz=1 ok.fpp
+check_named_093	fpp-check	-XX:+ExitOnOutOfMemoryErro ok.fpp
+check_named_094	fpp-check	-XX:+SafepointPromptne ok.fpp
+check_named_095	fpp-check	-XX:+TearDown ok.fpp
+check_named_096	fpp-check	-XX:+TearDownNanos ok.fpp
+check_named_097	fpp-check	-XX:+Verify ok.fpp
+check_named_098	fpp-check	-XX:+VerifyGC ok.fpp
+check_named_099	fpp-check	-XX:+VerifyBeforeG ok.fpp
+check_named_100	fpp-check	-XX:+TraceMetadat ok.fpp
+check_named_101	fpp-check	-XX:+TLABSiz ok.fpp
+check_named_102	fpp-check	-XX:+PrintFlag ok.fpp
+check_named_103	fpp-check	-XX:+Size ok.fpp
+check_named_104	fpp-check	-XX:+GC ok.fpp
+check_named_105	fpp-check	-XX:+é ok.fpp
+check_named_106	fpp-check	-XX:caf\é ok.fpp
+check_named_107	fpp-check	-XX:+PrintGC+ ok.fpp
+check_named_108	fpp-check	-XX:+ PrintGC ok.fpp
+check_named_109	fpp-check	'-XX:+PrintGC ' ok.fpp
+check_named_110	fpp-check	-XX:++PrintGC ok.fpp
+check_named_111	fpp-check	-XX:+-PrintGC ok.fpp
+check_named_112	fpp-check	-XX:-+PrintGC ok.fpp
+check_named_113	fpp-check	-XX:+DumpHeapAndExit ok.fpp
+check_named_114	fpp-check	-XX:-DumpHeapAndExit ok.fpp
+check_named_115	fpp-check	-XX:-PrintVMInfoAndExit ok.fpp
+check_named_116	fpp-check	-XX:+PrintGCSummaryy ok.fpp
+check_named_117	fpp-check	-XX:UsePerfData ok.fpp
+check_named_118	fpp-check	-XX:-UsePerfData ok.fpp
+check_named_119	fpp-check	-XX:-DisableExplicitGC ok.fpp
+check_named_120	fpp-check	-XX:-AutomaticReferenceHandling ok.fpp
+check_named_121	fpp-check	-XX:+CollectYoungGenerationSeparately ok.fpp
+check_named_122	fpp-check	-XX:-EnableSignalHandling ok.fpp
+check_named_123	fpp-check	-XX:-InstallSegfaultHandler ok.fpp
+check_order_two_errors	fpp-check	-XX:Bogus -Xmxfoo ok.fpp
+check_order_two_errors_rev	fpp-check	-Xmxfoo -XX:Bogus ok.fpp
+check_order_error_then_tool_error	fpp-check	-XX:Bogus -u
+check_order_tool_error_then_error	fpp-check	-u -XX:Bogus
+check_order_warning_then_error	fpp-check	-XX:TearDownFailureNanos=1 -XX:Bogus ok.fpp
+check_order_warning_then_tool_error	fpp-check	-XX:TearDownFailureNanos=1 bad.fpp
+check_order_flags_then_error	fpp-check	-XX:PrintFlags=User -XX:Bogus	status-only
+check_order_error_then_flags	fpp-check	-XX:Bogus -XX:PrintFlags=
+check_order_help_then_error	fpp-check	-XX:PrintFlagsWithExtraHelp=x -XX:Bogus
+check_extra_help_no_match	fpp-check	-XX:PrintFlagsWithExtraHelp=x bad.fpp
+check_dump_heap_bad_input	fpp-check	-XX:+DumpHeapAndExit bad.fpp
+check_dump_heap_off_again	fpp-check	-XX:+DumpHeapAndExit -XX:-DumpHeapAndExit ok.fpp
+check_dump_heap_on_again	fpp-check	-XX:-DumpHeapAndExit -XX:+DumpHeapAndExit ok.fpp
+check_dump_heap_then_error	fpp-check	-XX:+DumpHeapAndExit -XX:Bogus
+check_vm_info	fpp-check	-XX:+PrintVMInfoAndExit bad.fpp	status-only
+check_vm_info_off_again	fpp-check	-XX:+PrintVMInfoAndExit -XX:-PrintVMInfoAndExit ok.fpp
+check_vm_info_and_dump	fpp-check	-XX:+DumpHeapAndExit -XX:+PrintVMInfoAndExit	status-only
+check_heap_twice	fpp-check	-Xmx1g -Xmx2g ok.fpp
+check_heap_big_then_small	fpp-check	-Xmx40g -Xmx1g ok.fpp
+check_heap_small_then_big	fpp-check	-Xmx1g -Xmx40g ok.fpp
+check_heap_two_big	fpp-check	-Xms40g -Xmx41g ok.fpp
+check_heap_two_big_rev	fpp-check	-Xmx41g -Xms40g ok.fpp
+check_heap_big_then_unknown	fpp-check	-Xmx40g -XX:Bogus ok.fpp
+check_heap_unknown_then_big	fpp-check	-XX:Bogus -Xmx40g ok.fpp
+check_heap_big_then_bad_number	fpp-check	-Xmx40g -Xmsfoo ok.fpp
+check_heap_big_then_flags	fpp-check	-Xmx40g -XX:PrintFlags=
+check_heap_big_then_tool_error	fpp-check	-Xmx40g -u
+check_heap_big_named_then_x	fpp-check	-XX:MaxHeapSize=40g -Xmx1g ok.fpp
+check_heap_new_big	fpp-check	-Xmn40g -Xmx1g ok.fpp
+check_help	fpp-check	-Dx --help
+check_help_dashes	fpp-check	-- -Dx --help
+check_version_like	fpp-check	-Dx -h
+check_many	fpp-check	-Da -Db -Dc -Xmx1g -Xms1m -Xmn1m -Xss1m -XX:-PrintGC -XX:MaxRAM=1g ok.fpp
+check_extra_help_match	fpp-check	-XX:PrintFlagsWithExtraHelp=MaxHeapSize ok.fpp	status-only
+check_flags_user	fpp-check	-XX:PrintFlags=User ok.fpp	status-only
+check_flags_expert	fpp-check	-XX:PrintFlags=Expert ok.fpp	status-only
+check_flags_two	fpp-check	-XX:PrintFlags=User,Expert ok.fpp	status-only
+check_flags_debug	fpp-check	-XX:PrintFlags=Debug ok.fpp	status-only

@@ -1,0 +1,21 @@
+  -XX:±AutomaticReferenceHandling              Determines if the reference handling is executed automatically or manually. Default: + (enabled).
+  -XX:±CollectYoungGenerationSeparately        Determines if a full GC collects the young generation separately or together with the old generation. Serial GC only. 
+  -XX:DiagnosticDetails=""                     Specifies how many details are printed for certain diagnostic thunks, e.g.: 'DumpThreads:1,DumpRegisters:2'. A value of
+                                               1 will result in the maximum amount of information, higher values will print less information. By default, the most
+                                               detailed output is enabled for all diagnostic thunks. Wildcards (*) are supported in the name of the diagnostic thunk.
+  -XX:±DisableExplicitGC                       Ignore calls to System.gc(). Default: - (disabled).
+  -XX:±EnableSignalHandling                    Enables signal handling. 
+  -XX:±ExitOnOutOfMemoryError                  Exit on the first occurrence of an out-of-memory error that is thrown because the Java heap is out of memory. Default: -
+                                               (disabled).
+  -XX:MaxRAM=0                                 Physical memory size (in bytes). By default, the value is queried from the OS/container during VM startup.
+  -XX:±MemoryMaskingAndFencing                 AMD64 only spectre mitigation for runtime compiled code (masking or fencing before accesses). Default: - (disabled).
+  -XX:MinTLABSize=0                            Minimum allowed TLAB size (in bytes).
+  -XX:±PrintGC                                 Print summary GC information after each collection. Default: - (disabled).
+  -XX:±ReportFatalErrorOnOutOfMemoryError      Report a fatal error on the first occurrence of an out-of-memory error that is thrown because the Java heap is out of
+                                               memory. Default: - (disabled).
+  -XX:ReservedAddressSpaceSize=0               The number of bytes that should be reserved for the heap address space.
+  -XX:±ResizeTLAB                              Dynamically resize TLAB size for threads. Default: + (enabled).
+  -XX:SoftRefLRUPolicyMSPerMB=1000             This number of milliseconds multiplied by the free heap memory in MByte is the time span for which a soft reference will
+                                               keep its referent alive after its last access.
+  -XX:TLABSize=0                               Starting TLAB size (in bytes); zero means set ergonomically.
+  -XX:±VerboseGC                               Print more information about the heap before and after each collection. Default: - (disabled).

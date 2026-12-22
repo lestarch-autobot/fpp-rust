@@ -183,6 +183,24 @@ may be committed before the Rust tool passes it, as a known failure.
 After moving the reference pin, run `--update` for all tests and review the
 diff.
 
+## Native-option tests: what the native image does with run-time options
+
+The drop-in target is the native executable of `fprime-fpp`, whose runtime
+takes `-D...`, `-Xmx...`, `-XX:...` out of the arguments. The jar on a JVM
+does not, so these tests are kept apart from the supplemental tests:
+`tests/native-options`, with expected output from the native executable of
+the pinned release and from nothing else (never the jar, never fpp-rust).
+
+```sh
+pip download --no-deps -d /tmp/w "fprime-fpp==$(. scripts/fprime/pins.sh; echo $FPRIME_FPP_VERSION)" && unzip -q /tmp/w/*.whl -d /tmp/w
+python3 scripts/native-options.py --update --native /tmp/w/fprime_fpp/fpp   # refuses another executable
+python3 scripts/native-options.py                                           # run against target/release
+```
+
+Add a case as a line of `tests/native-options/cases.txt`. Do not add a
+supplemental test that passes one of these options to a tool. What the tools
+do not reproduce is in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
+
 ## Coverage
 
 ```sh

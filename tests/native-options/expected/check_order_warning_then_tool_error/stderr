@@ -1,0 +1,4 @@
+Warning: Option 'TearDownFailureNanos' is deprecated and might be removed from future versions: Use -XX:TearDownFailureSeconds=<secs> instead
+fpp-check
+[ local path prefix ]/bad.fpp: end of input
+error: expression expected
