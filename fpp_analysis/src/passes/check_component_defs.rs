@@ -38,7 +38,8 @@ fn update(a: &mut Analysis, f: impl FnOnce(&Analysis, &mut Component) -> Semanti
             // An editor keeps the component without the member that
             // failed: its other members are still looked up
             if a.goes_on_past_errors() {
-                a.component = Some(component)
+                a.component = Some(component);
+                a.goes_on_after_an_error();
             }
         }
     }
@@ -100,6 +101,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs<'ast> {
                     // analyzed
                     if a.goes_on_past_errors() {
                         a.component_map.insert(symbol.clone(), component.clone());
+                        a.goes_on_after_an_error();
                     }
                     a.refused_component_map.insert(symbol, component);
                 }

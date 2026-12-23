@@ -300,6 +300,13 @@ answer is such a text is refused.
 every request on the models with a name removed and fails on the name in
 any answer or published diagnostic; with the filter off it fails.
 
+The sweep of the corpora does the same for every use of a name: the name is
+taken out and every request is asked around the place. Completion is asked
+there at the place of the name only, the other requests at every place: an
+answer of completion at another place costs one more reading of the text,
+and that was most of the time of the sweep (supplemental corpus: 100 minutes
+with completion at every place, 34 with it at the place of the name).
+
 ## Test
 
 `fpp_lsp_server/src/navigation_sweep_tests.rs` asks the three requests at the first

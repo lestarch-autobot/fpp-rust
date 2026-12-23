@@ -58,10 +58,14 @@ struct Members {
 }
 
 /// What a pass keeps of where it is in the model, for
-/// [`Analysis::member`]
+/// [`Analysis::member`]. The stacks of scopes are kept by their depths
+/// and not copied: a pass pushes and pops on them and puts back one it
+/// replaces before it ends, so what is below the depth at the start of a
+/// member is as it was. A copy at each member is the square of the depth
+/// of the model.
 struct Place {
-    scope_name_list: std::collections::VecDeque<String>,
-    nested_scope: NestedScope,
+    scope_names: usize,
+    nested_scopes: usize,
     parent_symbol: Option<Symbol>,
     template_def_id: Option<fpp_core::Node>,
     template_expansion: Option<fpp_core::Node>,
@@ -288,6 +292,17 @@ impl Analysis {
         self.goes_on = Some(told);
     }
 
+    /// An analysis that goes on past its errors keeps here what the
+    /// reference drops with the error just reported (a component without
+    /// the member that failed): what is reported from here on may be a
+    /// consequence of that error, and the editor is told so
+    /// ([`Analysis::go_on_past_errors`])
+    pub(crate) fn goes_on_after_an_error(&self) {
+        if let Some(told) = self.goes_on {
+            told();
+        }
+    }
+
     /// Whether the analysis goes on past its errors
     /// ([`Analysis::go_on_past_errors`])
     pub(crate) fn goes_on_past_errors(&self) -> bool {
@@ -296,8 +311,8 @@ impl Analysis {
 
     fn place(&self) -> Place {
         Place {
-            scope_name_list: self.scope_name_list.clone(),
-            nested_scope: self.nested_scope.clone(),
+            scope_names: self.scope_name_list.len(),
+            nested_scopes: self.nested_scope.depth(),
             parent_symbol: self.parent_symbol.clone(),
             template_def_id: self.template_def_id,
             template_expansion: self.template_expansion,
@@ -318,8 +333,10 @@ impl Analysis {
     /// Back to `place`, after a member that ended its walk there. What
     /// the member left under construction is dropped
     fn return_to(&mut self, place: Place) {
-        self.scope_name_list = place.scope_name_list;
-        self.nested_scope = place.nested_scope;
+        // The innermost name is at the front
+        let above = self.scope_name_list.len().saturating_sub(place.scope_names);
+        self.scope_name_list.drain(..above);
+        self.nested_scope.pop_to(place.nested_scopes);
         self.parent_symbol = place.parent_symbol;
         self.template_def_id = place.template_def_id;
         self.template_expansion = place.template_expansion;

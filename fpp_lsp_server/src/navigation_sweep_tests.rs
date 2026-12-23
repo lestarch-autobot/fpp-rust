@@ -1271,7 +1271,21 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         // (`crate::missing`), nor is a diagnostic published with it
         let offsets = offsets_around(&changed, start, whole);
         let answers = fpp_core::run_ref(&state.context, || {
-            every_answer(&state, &document, &changed, &offsets, whole)
+            // Completion where the name was, not at the other places:
+            // it is the one request that reads the text again for each
+            // place it is asked at, which was three quarters of the time
+            // of these answers. There it reads the text that it has just
+            // read for the labels (`handlers::Parses`)
+            let completed = [start];
+            every_request(
+                &state,
+                &document,
+                &changed,
+                &offsets,
+                whole,
+                true,
+                Some(&completed),
+            )
         });
         counts.answers_without_the_name += answers.len();
         let published = state
@@ -1460,7 +1474,7 @@ pub(crate) fn every_answer(
     offsets: &[usize],
     whole: bool,
 ) -> Vec<(&'static str, String)> {
-    every_request(state, uri, text, offsets, whole, true)
+    every_request(state, uri, text, offsets, whole, true, None)
 }
 
 /// The results of the handlers of the same requests, before they are made
@@ -1471,7 +1485,7 @@ fn every_result(
     text: &str,
     offsets: &[usize],
 ) -> Vec<(&'static str, String)> {
-    every_request(state, uri, text, offsets, true, false)
+    every_request(state, uri, text, offsets, true, false, None)
 }
 
 fn every_request(
@@ -1481,6 +1495,7 @@ fn every_request(
     offsets: &[usize],
     whole: bool,
     as_sent: bool,
+    completed: Option<&[usize]>,
 ) -> Vec<(&'static str, String)> {
     use crate::dispatcher::answer;
     use crate::handlers;
@@ -1557,20 +1572,23 @@ fn every_request(
             ),
             answer::<lsp::References>,
         ));
-        answers.push(sent(
-            as_sent,
-            "completion",
-            handle_completion(
-                state,
-                CompletionParams {
-                    text_document_position: place,
-                    work_done_progress_params: Default::default(),
-                    partial_result_params: Default::default(),
-                    context: None,
-                },
-            ),
-            answer::<lsp::Completion>,
-        ));
+        // Completion reads the text again for each place: one read each
+        if completed.is_none_or(|asked| asked.contains(at)) {
+            answers.push(sent(
+                as_sent,
+                "completion",
+                handle_completion(
+                    state,
+                    CompletionParams {
+                        text_document_position: place,
+                        work_done_progress_params: Default::default(),
+                        partial_result_params: Default::default(),
+                        context: None,
+                    },
+                ),
+                answer::<lsp::Completion>,
+            ));
+        }
         answers.push(sent(
             as_sent,
             "code action",

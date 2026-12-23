@@ -84,11 +84,23 @@ impl Asked {
     }
 }
 
+/// Completion at every identifier
+const EVERY: usize = 1;
+
+/// Completion at one identifier in so many, for the supplemental models:
+/// an answer of completion reads the text of the file again, the other
+/// answers do not, so it is most of the time of that sweep (hours with
+/// [`EVERY`]: 154 minutes, 11 with one in 16). The other corpora ask it at
+/// every identifier
+const SUPPLEMENTAL_COMPLETIONS: usize = 8;
+
 /// Every answer in the files of `directory` but the planted one: (file,
-/// offset or element, request) to the answer
+/// offset or element, request) to the answer; completion at one identifier
+/// in `completions`
 fn answers(
     state: &GlobalState,
     directory: &Path,
+    completions: usize,
 ) -> BTreeMap<(String, String, &'static str), String> {
     let mut files = vec![];
     fpp_files(directory, &mut files, true);
@@ -105,10 +117,12 @@ fn answers(
         let uri = Uri::from_str(&crate::uri::from_file_path(&file).unwrap()).unwrap();
         let lines = client_lines(&text);
         let lexed = LexedStr::new(&text);
+        let mut identifiers = 0;
         for token in 0..lexed.len() {
             if lexed.kind(token) != SyntaxKind::IDENT {
                 continue;
             }
+            identifiers += 1;
             let at = lexed.text_start(token);
             let position = crate::lsp::utils::position(
                 &lines,
@@ -145,20 +159,24 @@ fn answers(
                     },
                 },
             );
-            let completion = handle_completion(
-                state,
-                CompletionParams {
-                    text_document_position: place,
-                    work_done_progress_params: Default::default(),
-                    partial_result_params: Default::default(),
-                    context: None,
-                },
-            );
+            let completion = (identifiers % completions == 0).then(|| {
+                handle_completion(
+                    state,
+                    CompletionParams {
+                        text_document_position: place.clone(),
+                        work_done_progress_params: Default::default(),
+                        partial_result_params: Default::default(),
+                        context: None,
+                    },
+                )
+            });
             let key = |request| (name.clone(), format!("{at:08}"), request);
             answers.insert(key("definition"), format!("{definition:?}"));
             answers.insert(key("hover"), format!("{hover:?}"));
             answers.insert(key("references"), format!("{references:?}"));
-            answers.insert(key("completion"), format!("{completion:?}"));
+            if let Some(completion) = completion {
+                answers.insert(key("completion"), format!("{completion:?}"));
+            }
         }
         let elements =
             handle_diagram_elements(state, crate::lsp_ext::UriRequest { uri: uri.clone() });
@@ -201,7 +219,7 @@ fn is_answer(request: &str, answer: &str) -> bool {
 
 /// Compares the answers in `directory` with each error planted to those
 /// with the valid file
-fn sweep(directory: &Path, failures: &mut Vec<String>) -> Asked {
+fn sweep(directory: &Path, completions: usize, failures: &mut Vec<String>) -> Asked {
     let mut asked = Asked {
         workspaces: 1,
         ..Default::default()
@@ -227,7 +245,7 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Asked {
             .values()
             .all(|found| found.is_empty());
         (
-            fpp_core::run_ref(&state.context, || answers(&state, directory)),
+            fpp_core::run_ref(&state.context, || answers(&state, directory, completions)),
             valid,
         )
     };
@@ -242,7 +260,7 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Asked {
     for (kind, text) in kinds() {
         std::fs::write(directory.join(PLANTED), text).unwrap();
         let state = workspace(directory);
-        let found = fpp_core::run_ref(&state.context, || answers(&state, directory));
+        let found = fpp_core::run_ref(&state.context, || answers(&state, directory, completions));
         let planted_is_reported = (state.diagnostics.all().iter())
             .any(|(uri, diagnostics)| uri.ends_with(PLANTED) && !diagnostics.is_empty());
         // (A model with errors of its own may end the analysis before)
@@ -280,7 +298,7 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Asked {
     asked
 }
 
-fn sweep_each(name: &str, models: &[PathBuf]) -> (Asked, Vec<String>) {
+fn sweep_each(name: &str, models: &[PathBuf], completions: usize) -> (Asked, Vec<String>) {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let results: Vec<(Asked, Vec<String>)> = std::thread::scope(|scope| {
         let handles: Vec<_> = (0..threads)
@@ -300,7 +318,7 @@ fn sweep_each(name: &str, models: &[PathBuf]) -> (Asked, Vec<String>) {
                                 || (path.extension().is_some_and(|e| e == "fpp") && path != model)
                         });
                         let before = failures.len();
-                        total.add(sweep(&directory, &mut failures));
+                        total.add(sweep(&directory, completions, &mut failures));
                         for failure in &mut failures[before..] {
                             *failure = format!("{}: {failure}", model.display());
                         }
@@ -385,7 +403,7 @@ fn the_reviewed_models() {
         let directory = scratch(&format!("unrelated-reviewed/{name}"));
         copy(&model, &directory, &|_| false);
         let before = failures.len();
-        total.add(sweep(&directory, &mut failures));
+        total.add(sweep(&directory, EVERY, &mut failures));
         for failure in &mut failures[before..] {
             *failure = format!("{name}: {failure}");
         }
@@ -417,7 +435,7 @@ fn the_reference_models() {
         models.len() > 1000,
         "the reference submodule is not checked out"
     );
-    let (total, failures) = sweep_each("reference", &models);
+    let (total, failures) = sweep_each("reference", &models, EVERY);
     report(&failures, &total);
     for (request, least) in [
         ("definition", 10_000),
@@ -444,7 +462,7 @@ fn the_supplemental_models() {
             && std::fs::read_to_string(model).is_ok()
     });
     models.sort();
-    let (total, failures) = sweep_each("supplemental", &models);
+    let (total, failures) = sweep_each("supplemental", &models, SUPPLEMENTAL_COMPLETIONS);
     report(&failures, &total);
     assert!(total.workspaces > 10_000, "{total:?}");
 }
@@ -463,7 +481,7 @@ fn the_ref_deployment_of_f_prime() {
         });
     }
     let mut failures = vec![];
-    let asked = sweep(&directory, &mut failures);
+    let asked = sweep(&directory, EVERY, &mut failures);
     report(&failures, &asked);
     assert!(asked.identifiers > 10_000, "{asked:?}");
     for (request, least) in [
@@ -471,7 +489,10 @@ fn the_ref_deployment_of_f_prime() {
         ("hover", 10_000),
         ("references", 10_000),
         ("completion", 5_000),
-        ("diagram elements", 100),
+        // The files of the workspace that have an element with a diagram:
+        // 97 at the pinned commit, without an error (101 before the pin left
+        // out four components of Ref)
+        ("diagram elements", 97),
         ("diagram", 100),
     ] {
         let answered = asked.answered.get(request).copied().unwrap_or(0);

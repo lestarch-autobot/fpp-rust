@@ -83,6 +83,36 @@ fn within_the_budget_every_error_is_shown() {
     assert_eq!(found, diagnostics("error_budget_small_slow", &text, 2));
 }
 
+/// A component is kept without the member that failed, for its other
+/// members to be looked up: what the analysis reports of it from there on
+/// may be a consequence of that member and is not shown (here the type of
+/// a channel, the missing record of the container, the channel of the
+/// packet). The record is the error that the analysis showed before it
+/// went on.
+#[test]
+fn what_follows_from_a_member_left_out_of_a_component_is_not_shown() {
+    let text = "module Fw { port Time\n port DpRequest\n port DpResponse\n port DpSend\n \
+                port Tlm\n port DpGet }\n\
+                struct S { a: NoSuchType, b: U32 }\n\
+                passive component C {\n time get port timeCaller\n telemetry port tlmOut\n \
+                product get port productGetOut\n product send port productSendOut\n \
+                product record R: S id 0\n \
+                product container K id 0 default priority 10\n \
+                telemetry Info: S id 5\n telemetry Other: U32 id 6\n}\n\
+                instance c: C base id 0x100\n\
+                topology T { instance c\n telemetry packets P {\n \
+                packet A id 0 group 0 { c.Info\n c.Other }\n } }\n";
+    let found = diagnostics("error_budget_component", text, 0);
+    assert_eq!(
+        messages(&found),
+        [
+            "symbol NoSuchType is not defined",
+            "type of record is not displayable"
+        ],
+        "{found:?}"
+    );
+}
+
 /// The greatest number of levels of [`model`] whose analysis after the
 /// first error is within the budget (`WORK_AFTER_FIRST_ERROR`). It is a
 /// property of the model and of the budget, not of the machine: change it

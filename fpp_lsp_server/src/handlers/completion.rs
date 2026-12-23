@@ -180,9 +180,12 @@ fn place_text(
     // whose enclosures are all closed is read once
     let mut after = 0usize;
     let mut closed_later = 0usize;
-    for token in (root.descendants_with_tokens()).filter_map(|element| element.into_token()) {
-        let before = token.text_range().end() <= replaced.start();
-        match token.kind() {
+    // The tokens are those of the tree: read from the text, which costs
+    // less than a walk of the tree for each request
+    let lexed = fpp_lsp_parser::LexedStr::new(&text);
+    for token in 0..lexed.len() {
+        let before = lexed.text_start(token + 1) <= usize::from(replaced.start());
+        match lexed.kind(token) {
             SyntaxKind::LEFT_CURLY if before => open.push('}'),
             SyntaxKind::LEFT_PAREN if before => open.push(')'),
             SyntaxKind::LEFT_SQUARE if before => open.push(']'),
