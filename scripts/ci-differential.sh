@@ -47,6 +47,9 @@ cli)
     git ls-files '*.py' ':!fpp_python/python/fpp/__init__.py' | xargs python3 -m pyflakes
     # A job without a time limit runs for six hours when a test hangs
     python3 scripts/check-job-timeouts.py
+    # The jobs that the merge check takes as skipped by design are the jobs
+    # with a condition, no more and no fewer
+    python3 scripts/check-merge-head.py --self-test
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;
