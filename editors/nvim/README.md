@@ -65,7 +65,7 @@ require("fpp").setup({
 | -------------- | ------------------ | ------------------------------------------------------------- |
 | `server_path`  | `"fpp_lsp_server"` | Path to the `fpp_lsp_server` executable.                      |
 | `log_level`    | `"error"`          | Server log level: `debug`, `info`, `warn`, `error`, `off`.    |
-| `root_markers` | `{ "locs.fpp", ".git" }` | Files marking the workspace root, in priority order.    |
+| `root_markers` | `{ ".fpp-lsp", "locs.fpp", ".git" }` | Files marking the workspace root, in priority order.    |
 
 ### LSP executable path
 

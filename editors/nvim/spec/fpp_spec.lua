@@ -33,7 +33,7 @@ describe("fpp.nvim", function()
       fpp.setup()
       assert.are.equal("fpp_lsp_server", fpp.config.server_path)
       assert.are.equal("error", fpp.config.log_level)
-      assert.are.same({ "locs.fpp", ".git" }, fpp.config.root_markers)
+      assert.are.same({ ".fpp-lsp", "locs.fpp", ".git" }, fpp.config.root_markers)
     end)
 
     it("merges user overrides over defaults", function()
@@ -41,7 +41,7 @@ describe("fpp.nvim", function()
       assert.are.equal("/venv/bin/fpp_lsp_server", fpp.config.server_path)
       assert.are.equal("debug", fpp.config.log_level)
       -- Unspecified keys keep their defaults.
-      assert.are.same({ "locs.fpp", ".git" }, fpp.config.root_markers)
+      assert.are.same({ ".fpp-lsp", "locs.fpp", ".git" }, fpp.config.root_markers)
     end)
 
     it("reflects overrides in the launch command", function()
@@ -161,6 +161,21 @@ describe("fpp.nvim", function()
         end
         return false
       end, 20))
+    end)
+
+    -- Fourteenth review, finding 8: the root was the repository, where the
+    -- server finds no `.fpp-lsp`, and nothing was analyzed
+    it("takes the directory of .fpp-lsp below a git repository as the root", function()
+      vim.fn.delete(dir .. "/locs.fpp")
+      vim.fn.mkdir(dir .. "/.git", "p")
+      vim.fn.mkdir(dir .. "/project", "p")
+      vim.fn.writefile({ "scanWorkspace: true" }, dir .. "/project/.fpp-lsp")
+      vim.fn.writefile({ "constant a = nosuch" }, dir .. "/project/a.fpp")
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/project/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      assert.are.equal(vim.uv.fs_realpath(dir .. "/project"), vim.uv.fs_realpath(attached().root_dir))
+      assert.is_true(vim.wait(30000, function() return #vim.diagnostic.get(0) > 0 end, 20))
+      assert.are.equal("symbol nosuch is not defined", vim.diagnostic.get(0)[1].message)
     end)
 
     it("FppReloadWorkspace without a server says so and does not raise", function()

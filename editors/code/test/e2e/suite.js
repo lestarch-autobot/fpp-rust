@@ -293,11 +293,15 @@ async function commands(root, uses) {
         const panels = webviews().length;
         sent = [];
         await run(command);
-        await pause(500);
+        // A sequence point, not a wait: the server answers in the order
+        // asked, so what the command asked is in `sent` by this answer
+        await record().sendRequest("fpp/diagramElements", { uri: uses.toString() });
         assert.strictEqual(webviews().length, panels);
-        // The editor asks on its own (code actions, links) while a panel
-        // takes the focus: only a request of the extension counts
-        assert.deepStrictEqual(sent.map((e) => e.method).filter((m) => m.startsWith("fpp/")), []);
+        // The editor asks `fpp/diagramElements` on its own (code lenses) at
+        // any time: a command that asks the server draws or reloads
+        const asked = sent.map((e) => e.method)
+            .filter((m) => m.startsWith("fpp/") && m !== "fpp/diagramElements");
+        assert.deepStrictEqual(asked, []);
     }
 
     const declared = manifest.packageJSON.contributes.commands.map((c) => c.command);
