@@ -209,10 +209,10 @@ async function commands(root, uses) {
         "fpp.displayDiagram": async () => {
             sent = [];
             assert.strictEqual(webviews().length, 0);
-            await run("fpp.displayDiagram", "component", "Demo.Counter", uses);
+            await run("fpp.displayDiagram", "component", "Demo.Whole", uses);
             const drawn = await answered("fpp/diagram", (p) => p.kind === "component");
             assert.deepStrictEqual(drawn.params, {
-                kind: "component", name: "Demo.Counter", hideUnusedPorts: true,
+                kind: "component", name: "Demo.Whole", hideUnusedPorts: true,
             });
             assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
             assert.strictEqual(webviews().length, 1);
@@ -228,7 +228,7 @@ async function commands(root, uses) {
             sent = [];
             await run("fpp.diagram.toggle-unused-ports");
             const drawn = await answered("fpp/diagram", (p) => p.hideUnusedPorts === false);
-            assert.strictEqual(drawn.params.name, "Demo.Counter");
+            assert.strictEqual(drawn.params.name, "Demo.Whole");
             sent = [];
             await run("fpp.diagram.toggle-unused-ports");
             await answered("fpp/diagram", (p) => p.hideUnusedPorts === true);
