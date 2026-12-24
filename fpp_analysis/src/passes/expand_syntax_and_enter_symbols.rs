@@ -71,6 +71,8 @@ impl ExpandSyntaxAndEnterSymbols {
             err.emit();
             return ControlFlow::Break(());
         }
+        // (the expansions that failed are left out: `Analysis::or_leave_out`)
+        a.after_pass(ControlFlow::Continue(()))?;
         EnterTemplateExpansionSymbols
             .visit_trans_units(a, tul.iter())
             .pass(a)

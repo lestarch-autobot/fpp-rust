@@ -141,7 +141,7 @@ fn completion_item_survives_stale_symbol_after_context_rebuild() {
     );
 
     // Building a completion item for the stale symbol must not panic.
-    let item = crate::util::symbol_to_completion_item(&state, &symbol);
+    let item = crate::util::symbol_to_completion_item(&state, &symbol).unwrap();
     assert_eq!(item.label, symbol.name().data);
 }
 

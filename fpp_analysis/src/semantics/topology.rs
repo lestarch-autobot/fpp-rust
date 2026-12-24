@@ -23,6 +23,9 @@ pub struct Topology {
     /// The length of the longest chain of imports that starts at this
     /// topology: 0 for one that imports no topology
     pub(crate) import_chain: usize,
+    /// Whether the resolution came to its end (`resolve_topology`): the
+    /// instances, the connections and the port numbers are all there
+    pub(crate) numbered: bool,
     /// Fully qualified name of the topology
     pub qualified_name: String,
     /// The directly imported topologies
@@ -94,6 +97,7 @@ impl Topology {
             symbol_hash: symbol.scala_hash(),
             symbol,
             import_chain: 0,
+            numbered: false,
             qualified_name,
             direct_topologies: IndexMap::default(),
             direct_component_instances: IndexMap::default(),

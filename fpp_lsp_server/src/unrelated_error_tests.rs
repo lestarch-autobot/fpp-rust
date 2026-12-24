@@ -497,7 +497,9 @@ fn the_reference_models() {
         ("references", 10_000),
         ("completion", 9_000),
         ("diagram elements", 500),
-        ("diagram", 1_000),
+        // (A definition with a member in error has no diagram: 1,000
+        // before that)
+        ("diagram", 650),
     ] {
         let answered = total.answered.get(request).copied().unwrap_or(0);
         assert!(answered >= least, "{request}: {total:?}");
@@ -551,5 +553,129 @@ fn the_ref_deployment_of_f_prime() {
     ] {
         let answered = asked.answered.get(request).copied().unwrap_or(0);
         assert!(answered >= least, "{request}: {asked:?}");
+    }
+}
+
+/// The diagnostics of the workspace as (file, line, message), in order
+fn published(state: &GlobalState) -> Vec<(String, u32, String)> {
+    let mut all: Vec<(String, u32, String)> = (state.diagnostics.all().iter())
+        .flat_map(|(uri, diagnostics)| {
+            let file = uri.rsplit('/').next().unwrap_or_default().to_string();
+            (diagnostics.iter()).map(move |d| (file.clone(), d.range.start.line, d.message.clone()))
+        })
+        .collect();
+    all.sort();
+    all
+}
+
+fn reviewed14(name: &str) -> PathBuf {
+    let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/models/reviewed14");
+    let directory = scratch(&format!("reviewed14/{name}"));
+    copy(&model.join(name), &directory, &|_| false);
+    directory
+}
+
+/// Finding 1 of the fourteenth external review: a matching that fails
+/// leaves the matchings that construct, so the matched ports of the
+/// instances keep their numbers in the diagram of another file
+#[test]
+fn a_failed_matching_keeps_the_numbers_of_the_others() {
+    let directory = reviewed14("fa");
+    let diagram = |state: &GlobalState| {
+        let params = crate::lsp_ext::DiagramParams {
+            kind: crate::lsp_ext::DiagramKind::Topology,
+            name: "T".to_string(),
+            hide_unused_ports: false,
+            transition_action_mode: Default::default(),
+        };
+        fpp_core::run_ref(&state.context, || shown(&handle_diagram(state, params)))
+    };
+    let state = workspace(&directory);
+    assert_eq!(
+        published(&state),
+        [(
+            "m.fpp".to_string(),
+            9,
+            "nosuchPort is not a port instance of component B".to_string()
+        )]
+    );
+    let found = diagram(&state);
+    let text = std::fs::read_to_string(directory.join("m.fpp")).unwrap();
+    std::fs::write(
+        directory.join("m.fpp"),
+        text.replace("  match out with nosuchPort\n", ""),
+    )
+    .unwrap();
+    let state = workspace(&directory);
+    assert_eq!(published(&state), []);
+    let valid = diagram(&state);
+    assert!(valid.contains("b#in#2"), "{valid}");
+    assert!(found == valid, "the diagram differs");
+}
+
+/// Finding 2: an expansion that fails is left out, and the other files
+/// are analyzed
+#[test]
+fn a_failed_expansion_is_left_out() {
+    let directory = reviewed14("fc");
+    let state = workspace(&directory);
+    assert_eq!(
+        published(&state),
+        [(
+            "err.fpp".to_string(),
+            1,
+            "invalid use of symbol M: not a template symbol".to_string()
+        )]
+    );
+    let found = fpp_core::run_ref(&state.context, || answers(&state, &directory, EVERY));
+    std::fs::write(directory.join("err.fpp"), "module M { }\n").unwrap();
+    let state = workspace(&directory);
+    assert_eq!(published(&state), []);
+    let valid = fpp_core::run_ref(&state.context, || answers(&state, &directory, EVERY));
+    let of_a = |answers: &BTreeMap<(String, String, &'static str), String>| {
+        let mut of_a = answers.clone();
+        of_a.retain(|key, _| key.0 == "a.fpp");
+        of_a
+    };
+    assert!(of_a(&valid).len() > 20);
+    assert_eq!(of_a(&found), of_a(&valid));
+}
+
+/// Finding 3: one error in a member of a component is one diagnostic,
+/// that of `fpp-check` (the reference stops at the first: each member is
+/// alone in its component here)
+#[test]
+fn an_error_in_a_member_is_reported_once() {
+    for (member, message) in [
+        ("telemetry RvT: NoSuchT", "symbol NoSuchT is not defined"),
+        (
+            "sync command RvC(a: NoSuchT)",
+            "symbol NoSuchT is not defined",
+        ),
+        (
+            "event RvE(a: NoSuchT) severity activity high format \"{}\"",
+            "symbol NoSuchT is not defined",
+        ),
+        (
+            "param RvP: U32 default \"x\"",
+            "cannot convert string to U32",
+        ),
+        (
+            "product record RvR: NoSuchT id 1",
+            "symbol NoSuchT is not defined",
+        ),
+    ] {
+        let directory = scratch("reviewed14/fe-each");
+        std::fs::write(
+            directory.join("e.fpp"),
+            format!("passive component C {{\n  {member}\n}}\n"),
+        )
+        .unwrap();
+        let state = workspace(&directory);
+        assert_eq!(
+            published(&state),
+            [("e.fpp".to_string(), 1, message.to_string())],
+            "{member}"
+        );
     }
 }

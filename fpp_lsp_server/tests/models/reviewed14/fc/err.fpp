@@ -1,0 +1,2 @@
+module M { }
+expand M

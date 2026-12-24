@@ -187,6 +187,26 @@ struct Counts {
     /// ... the text as it is written has a syntax error before the place,
     /// in the definition of the file that the place is in
     after_a_syntax_error: usize,
+    /// ... the name is of a definition that the analysis left out, for an
+    /// error of the model, before it had the value or the type that a
+    /// hover and a completion item say ([`left_without`]): no hover at a
+    /// use of it and no item then, rather than those of less
+    /// (`planted_error_tests` asserts that, against the valid model)
+    left_without: usize,
+}
+
+/// Whether `name` is the name of a symbol that is left without what is
+/// said of it (`crate::util::is_without_what_is_said`)
+fn left_without(state: &GlobalState, name: &str) -> bool {
+    use fpp_analysis::semantics::SymbolInterface;
+    let analysis = &state.analysis;
+    (analysis.use_def_map.values())
+        .chain(analysis.symbol_map.values())
+        .any(|symbol| {
+            symbol.name().data == name
+                && (crate::util::is_without_what_is_said(state, symbol)
+                    || analysis.is_inside_what_is_left_out(symbol))
+        })
 }
 
 /// The errors of the texts as they are, before a name is taken out
@@ -925,7 +945,9 @@ impl<'a> Sweep<'a> {
                                     ),
                                 );
                             }
-                            if hover.is_none() {
+                            if hover.is_none() && left_without(self.state, plain(&text)) {
+                                self.counts.left_without += 1;
+                            } else if hover.is_none() {
                                 fail(self, byte, "no hover on a symbol".into());
                             }
                             // Every use that the references list names the
@@ -1058,6 +1080,10 @@ impl<'a> Sweep<'a> {
                         self.counts.completions += 1;
                         let offered = self.completion(&uri, byte);
                         if !offered.iter().any(|name| name == plain(&text)) {
+                            if left_without(self.state, plain(&text)) {
+                                self.counts.left_without += 1;
+                                break;
+                            }
                             if self
                                 .other_errors
                                 .in_line(&uri, &self.files[&uri].text, start)
@@ -1200,6 +1226,10 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         });
         *counts.erased.entry(format!("{arm:?}")).or_default() += 1;
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
+            if left_without(&state, plain(&text[start..end])) {
+                counts.left_without += 1;
+                continue;
+            }
             if other_errors.in_line(uri, &text, start) {
                 counts.after_a_lexer_error += 1;
                 continue;
@@ -1326,6 +1356,10 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         }
         *counts.reanalyzed.entry(format!("{arm:?}")).or_default() += 1;
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
+            if left_without(&state, plain(&text[start..end])) {
+                counts.left_without += 1;
+                continue;
+            }
             if other_errors.in_line(&uri, &text, start) {
                 counts.after_a_lexer_error += 1;
                 continue;
@@ -1712,6 +1746,7 @@ fn add(total: &mut Counts, counts: Counts) {
     total.names_removed += counts.names_removed;
     total.after_a_lexer_error += counts.after_a_lexer_error;
     total.after_a_syntax_error += counts.after_a_syntax_error;
+    total.left_without += counts.left_without;
     for (kind, count) in counts.completed {
         *total.completed.entry(kind).or_default() += count;
     }
@@ -2866,11 +2901,13 @@ fn a_definition_with_a_missing_name_is_read() {
         let errors: Vec<String> = (state.diagnostics.all().into_values().flatten())
             .map(|diagnostic| diagnostic.message)
             .collect();
-        let expected = 1
-            + usize::from(model.contains('\u{c9}')) * 2
-            + usize::from(model.contains("constant q ="))
-            + usize::from(model.contains("constant e2 ="));
-        if errors.len() != expected || !errors.iter().any(|error| error.contains("expected")) {
+        // As `fpp-check`, the first syntax error of the file and nothing
+        // after it; what the analysis reports before it is shown
+        let first_is_before = model.contains('\u{c9}') || model.contains("constant q =");
+        let expected = 1 + usize::from(!first_is_before && model.contains("constant e2 ="));
+        let is_of_syntax =
+            |error: &String| error.contains("expected") || error.contains("invalid token");
+        if errors.len() != expected || !errors.iter().any(is_of_syntax) {
             failures.push(format!("{written:?}: the errors are {errors:?}"));
         }
     }
@@ -2939,7 +2976,9 @@ fn no_answer_names_what_is_not_written() {
     }
     println!("{asked:?}, {diagnostics} diagnostics");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(diagnostics >= 20, "{diagnostics}");
+    // (One for each model: after the first syntax error of a file nothing
+    // is published for it, as `fpp-check` reports nothing more)
+    assert!(diagnostics >= 5, "{diagnostics}");
     // The requests whose handlers name it: without them the test says
     // nothing about the place that takes it out
     for request in ["hover", "diagram", "diagram elements"] {

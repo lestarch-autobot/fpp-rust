@@ -292,6 +292,111 @@ The identifiers are chosen by a hash of a fixed seed, the path of the file
 and the index of the identifier (`chosen`), the same on every run and
 platform.
 
+### Every stage, and every place that asks about a failed item
+
+The fourteenth review found three stages outside the rule (a port matching
+that does not construct, a template expansion that fails, the diagnostics
+after a member of a component that failed). They are under it now:
+
+- **A member in which an error is reported is left out**, whether or not
+  its visit ended the pass (`Analysis::member` compares the count of
+  reported errors around the visit). A second diagnostic of the same
+  member is not published: `fpp-check` reports the first only.
+- **An expansion is a member** (`expand_templates.rs` runs inside
+  `Analysis::member`): one that fails is left out, the others are
+  expanded, and what uses a name of the failed one is left out by
+  `after_pass`.
+- **The definition of a type is a member of the pass that finalizes it**
+  (`finalize_type_defs.rs`), so its second visit by a use reports nothing
+  twice.
+- **A component is complete in what it has, or refused.** `Component::complete`
+  keeps every matching that constructs and returns the first error. The
+  editor keeps the component (its instances and their ports are analyzed)
+  and marks it as holding a member left out; the compiler tools refuse it
+  as before. No answer is made from a definition that holds a member left
+  out: no diagram (`LowerError::Incomplete`), so no index of a port that
+  the valid model numbers otherwise.
+- **What may follow from an error is not published.** A member takes one
+  diagnostic, its first. A member that uses a definition holding a member
+  left out is visited with its errors counted and not published
+  (`uses_what_holds_one_left_out`, `InMember::Follows`): what a pass
+  reports there (a port of a topology that lacks one of its instances) may
+  follow from what the definition lacks, so the member is left out without
+  a diagnostic. Errors of members that depend on nothing left out are
+  published: two independent errors are two diagnostics, where `fpp-check`
+  ends at the first.
+- **Syntax errors.** Of a file, the first one is published (as
+  `fpp-check`; the parser reads on for the answers only). If the text is
+  not read to its end with a supplied name (a lexer error, a missing
+  bracket), nothing of the analysis is published in any file: what it
+  finds may follow from what that text no longer defines. With a supplied
+  name the text defines all it says, and the analysis is published.
+
+The places of the code that still ask whether an item failed, each with
+its reason (`git grep -n "left_out_in\|has_all_of\|takes_all_of\|what_is_left_out\|goes_on_past_errors()\|\.skip(\""`):
+
+| Place | Asks | Why it is not the rule itself |
+| --- | --- | --- |
+| `Analysis::member`, `leave_out`, `after_pass` (`leave_out_what_depends`) | the set of members left out | they are the rule |
+| `Analysis::left_out_in`, `has_all_of`, `has_all_of_topology`, `is_inside_what_is_left_out`, `is_by_what_is_left_out`, `member_of` | the same set, for a caller | the one reading of the set; the rows below are its callers |
+| `Analysis::uses_what_holds_one_left_out`, asked by `member` | whether the member uses a definition that holds a member left out | part of the rule: it decides whether the member's errors are published |
+| `Analysis::takes_all_of`, called where a component and an interface import an interface | whether the imported interface holds a member left out | an import copies the members of the interface as a whole within one pass, before `after_pass` runs; the importer is left out through `leave_out`, so its users follow by the rule |
+| `expand_templates.rs` | whether the template holds a member left out | an expansion copies the body as a whole; a copy of a body with a member left out would enter names that no pass went through |
+| `check_state_machine_semantics.rs` | whether the state machine holds a member left out | the typed checks walk the whole machine (transition graph, reachability): without a member they would report what the valid model does not |
+| `check_component_defs.rs` (`left_out_in` before `complete`) | whether the component holds a member left out | what `complete` reports then (a missing port, an unmatched matching) may follow from the member: it is marked as a consequence, not published |
+| `check_component_defs.rs`, `check_topology_defs.rs` (`goes_on_past_errors`) | whether the editor's analysis runs | the two definitions that an editor keeps after their own error: a component with the matchings that construct, a topology only when its numbering ended (`refused_topologies` otherwise). The compiler tools take the other branch |
+| `a.skip("...")`, 59 places in the passes and the semantics | nothing: a map has no entry for a key | not a test of a failed item. Each is where a pass reads what an earlier pass enters; `skip` records the first such return (`Analysis::skipped`); a compiler tool that ends with one and no error reported does not answer as if the model were valid (`fpp/src/tool.rs`). They return instead of indexing so that a breach of the rule is a missing answer and not a dead server |
+| `fpp_diagram/src/lower.rs` (three) | `has_all_of`, `has_all_of_topology` | a diagram of a definition with a member left out would show less than the model, or other indexes: absent instead |
+| `fpp_lsp_server/src/util/completion.rs` | `is_inside_what_is_left_out`, `is_without_what_is_said` | a name defined inside a definition left out is not offered (no pass went through it); a constant, type or port left out before its value or type was known has no item and no hover at a use, rather than ones that say less than the valid model's. Not applied when the file of the definition has a syntax error: the user is typing it |
+| `fpp_lsp_server/src/util/ports.rs` (`refused_component_map`) | the component that the compiler tools refuse | navigation to a port of a component in error |
+
+### The planted errors
+
+`fpp_lsp_server/src/planted_error_tests.rs` replaces the test of the
+thirteenth round, whose errors were all in a file that nothing used.
+`scripts/planted-errors.py` takes every class of error that the Scala
+reference reports in the `fpp-check` tests of `reference/` and
+`tests/supplemental/` (406 classes: the message with names and numbers
+normalized) and writes `tests/models/planted/cases.tsv`; every expected
+diagnostic in it is what Scala reported for that workspace. Each class is
+planted
+
+- in a new file of a valid workspace (reference models; F Prime),
+- in a definition that another file uses: the model of the class with a
+  file that uses every definition of its valid twin, and on F Prime in the
+  place of a line of a component, port, type, enum, struct, array,
+  constant, state machine, instance, topology, connection group, packet
+  set, included `.fppi` and template that other files name (73 hosts).
+
+The test requires the published diagnostics to be exactly Scala's (same
+file, line and message, none more, none twice) and every answer of
+definition, hover, references, completion, `fpp/diagramElements` and
+`fpp/diagram` in the other files to be **equal to the answer of the valid
+workspace, or absent where the place depends on the failed item**; an
+answer that is present and different always fails. "Depends on" is decided
+in the test from the valid workspace only: the units (top-level
+definitions, and members of components and topologies) of the planted
+lines and of the lines Scala reports are failed; a unit depends on a
+failed one when it names it, when the valid analysis records an implied
+use of it, or when it is inside it, transitively; a file that Scala's
+`fpp-syntax` rejects fails as a whole. The server under test supplies no
+expectation.
+
+Bounds, in the test's own text: reference models 10 minutes (measured 2),
+F Prime 45 minutes (measured 5). On F Prime the identifiers asked are one
+in eight, by a hash of a fixed seed, the path and the index (the same on
+every run and platform); diagrams are asked for every file.
+
+Not covered, and counted by the test (`unused`): 31 of the 406 classes
+have a new-file case but none in a used definition.
+
+| Classes | Reason given by the generator | Why |
+| --- | --- | --- |
+| 8 `cannot open file ...` | `twin` | errors of the command line: no definition holds them |
+| 9 others (`end of input`, `group expected`, three overlaps of identifier ranges, two framework types, one conversion, one redefinition) | `twin` | no removal of lines, as written or as the body of a component, that the reference accepts |
+| 11 (`not a component symbol` and its like, three undefined symbols, a template arity) | `users` | the valid twin defines nothing that another file can use |
+| 3 (two overlaps of identifier ranges, one matched numbering) | `moved` | with the users' file the reference reports the error elsewhere |
+
 ## A name that the parser supplied
 
 The name that the parser reads where none is written

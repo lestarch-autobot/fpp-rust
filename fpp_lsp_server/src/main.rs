@@ -252,6 +252,8 @@ fn serve(
 #[cfg(test)]
 mod navigation_sweep_tests;
 #[cfg(test)]
+mod planted_error_tests;
+#[cfg(test)]
 mod unrelated_error_tests;
 mod workspace_tests;
 

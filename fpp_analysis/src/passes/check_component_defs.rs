@@ -36,10 +36,10 @@ fn update(a: &mut Analysis, f: impl FnOnce(&Analysis, &mut Component) -> Semanti
         Err(err) => {
             err.emit();
             // An editor keeps the component without the member that
-            // failed: its other members are still looked up
+            // failed (`Analysis::member` leaves it out for the error):
+            // its other members are still looked up
             if a.goes_on_past_errors() {
                 a.component = Some(component);
-                a.goes_on_after_an_error();
             }
         }
     }
@@ -90,18 +90,23 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs<'ast> {
         a.component = Some(Component::new(symbol.clone(), Arc::new(node.clone())));
         node.walk(a, self)?;
         if let Some(mut component) = a.component.take() {
+            // What the completion of a component without a member that was
+            // left out reports may be a consequence of leaving it out
+            if a.left_out_in(node.node_id) {
+                a.goes_on_after_an_error();
+            }
             match component.complete() {
                 Ok(()) => {
                     a.component_map.insert(symbol, component);
                 }
                 Err(err) => {
                     err.emit();
-                    // An editor goes on with the component as far as it
-                    // was built: its instances and their ports are still
-                    // analyzed
+                    // An editor goes on with the component: its members
+                    // are all built, with the matchings that construct,
+                    // and its instances and their ports are still analyzed
                     if a.goes_on_past_errors() {
                         a.component_map.insert(symbol.clone(), component.clone());
-                        a.goes_on_after_an_error();
+                        a.goes_on_with_the_member();
                     }
                     a.refused_component_map.insert(symbol, component);
                 }
@@ -209,6 +214,9 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs<'ast> {
         a: &mut Self::State,
         node: &'ast SpecInterfaceImport,
     ) -> ControlFlow<Self::Break> {
+        if !a.takes_all_of(node.interface.id()) {
+            return ControlFlow::Continue(());
+        }
         update(a, |a, component| {
             let Some(iface) = a.get_interface(node.interface.id())? else {
                 return Ok(());
