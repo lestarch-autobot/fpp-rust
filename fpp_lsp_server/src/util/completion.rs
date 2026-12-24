@@ -62,7 +62,11 @@ pub fn is_without_what_is_said(state: &GlobalState, symbol: &Symbol) -> bool {
     if !lacks || !analysis.is_by_what_is_left_out(symbol) {
         return false;
     }
-    let span = (state.context).span_get(&state.context.node_get_span(&symbol.node()));
+    // The analysis may be older than the texts (it is debounced): the
+    // definition of the symbol may be of a text read again since
+    let Some(span) = state.context.node_try_get_span(&symbol.node()) else {
+        return true;
+    };
     !(span.file.upgrade()).is_some_and(|file| state.diagnostics.has_a_syntax_error_in(&file.uri))
 }
 

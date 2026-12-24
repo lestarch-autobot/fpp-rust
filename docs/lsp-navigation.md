@@ -220,6 +220,12 @@ other without a line between (`constant q =` then `enum E { X } default`
 at the cursor). The first error takes the next element with it in the
 lossless tree.
 
+Counted apart as well (`beside_a_lexer_error`, 72 places of the
+supplemental corpus): a definition whose identifier is next to a character
+of a lexer error (`constant café = 1`). The parser reads the supplied name
+there, not `caf`, so the sweep does not require that the definition is
+named as written; no answer names it.
+
 `a_definition_with_a_missing_name_is_read` has a model of each place, of a
 text with a lexer error and of a text with a second missing name, and
 requires that `<missing>` is not offered and that the diagnostics are the

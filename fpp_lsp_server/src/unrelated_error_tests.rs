@@ -18,7 +18,7 @@
 //! answer that is wrong both with and without the error does not pass.
 #![cfg(test)]
 
-use crate::global_state::GlobalState;
+use crate::global_state::{GlobalState, Task};
 use crate::handlers::{
     handle_completion, handle_diagram, handle_diagram_elements, handle_goto_definition,
     handle_hover, handle_references,
@@ -703,4 +703,51 @@ fn a_topology_without_an_instance_has_no_dictionary() {
             "symbol NoSuchC is not defined".to_string()
         )]
     );
+}
+
+/// The analysis is older than the texts between an edit and the next
+/// analysis: a definition that it left out, of a text read again since,
+/// is asked about without the worker ending
+#[test]
+fn a_definition_left_out_is_asked_about_after_an_edit() {
+    let directory = scratch("reviewed14/after-an-edit");
+    let text = "struct S { a: NoSuch }\nstruct U { s: S }\n";
+    std::fs::write(directory.join("t.fpp"), text).unwrap();
+    std::fs::write(directory.join(".fpp-lsp"), "scanWorkspace: true\n").unwrap();
+    let folder = WorkspaceFolder {
+        uri: Uri::from_str(&crate::uri::from_file_path(&directory).unwrap()).unwrap(),
+        name: "edited".to_string(),
+    };
+    // Kept: the notifications of progress are sent to it
+    let (sender, _receiver) = crossbeam_channel::unbounded();
+    let mut state = GlobalState::new(Some(vec![folder]), sender, Default::default());
+    for task in [
+        Task::ReloadWorkspace,
+        Task::LoadFullWorkspace,
+        Task::Analysis,
+    ] {
+        state.on_task(task);
+    }
+    state.run_pending_tasks_except_analysis();
+    state.on_task(Task::Analysis);
+    let uri = crate::uri::from_file_path(directory.join("t.fpp")).unwrap();
+    let document = Uri::from_str(&uri).unwrap();
+    state.vfs.did_open(DidOpenTextDocumentParams {
+        text_document: TextDocumentItem {
+            uri: document.clone(),
+            language_id: "fpp".to_string(),
+            version: 1,
+            // Nothing is left of the text: no node of it is one again
+            text: String::new(),
+        },
+    });
+    state.on_task(Task::Update(document));
+    state.run_pending_tasks_except_analysis();
+    let left_out = fpp_core::run_ref(&state.context, || {
+        (state.analysis.symbol_map.values())
+            .filter(|symbol| crate::util::is_without_what_is_said(&state, symbol))
+            .count()
+    });
+    // Both structs: the second is of the type of the first
+    assert_eq!(left_out, 2);
 }

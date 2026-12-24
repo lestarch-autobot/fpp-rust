@@ -184,6 +184,8 @@ struct Counts {
     after_other_errors: usize,
     /// ... the line of the place has a lexer error
     after_a_lexer_error: usize,
+    /// The definitions whose name is next to a character of a lexer error
+    beside_a_lexer_error: usize,
     /// ... the text as it is written has a syntax error before the place,
     /// in the definition of the file that the place is in
     after_a_syntax_error: usize,
@@ -911,6 +913,19 @@ impl<'a> Sweep<'a> {
                             }
                             for key in keys {
                                 let written = self.text_at(&self.name_of[key]);
+                                // An identifier next to a character of a
+                                // lexer error is not the name as written:
+                                // the parser reads the supplied name there
+                                if key.3 == fpp_parser::MISSING_NAME
+                                    && (self.other_errors).in_line(
+                                        &uri,
+                                        &self.files[&uri].text,
+                                        start,
+                                    )
+                                {
+                                    self.counts.beside_a_lexer_error += 1;
+                                    continue;
+                                }
                                 if plain(&key.3) != plain(&text)
                                     || (!self.unwritten.contains(key)
                                         && written.as_deref().map(plain) != Some(plain(&text)))
@@ -1297,6 +1312,11 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         state.on_task(Task::Analysis);
         let (arm, offered) =
             fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
+        // Asked of the state that the completion was asked of (after the
+        // text is closed, the analysis is older than the texts)
+        let is_left_without = fpp_core::run_ref(&state.context, || {
+            left_without(&state, plain(&text[start..end]))
+        });
         // And no request is answered with the name that is read there
         // (`crate::missing`), nor is a diagnostic published with it
         let offsets = offsets_around(&changed, start, whole);
@@ -1356,7 +1376,7 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         }
         *counts.reanalyzed.entry(format!("{arm:?}")).or_default() += 1;
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
-            if left_without(&state, plain(&text[start..end])) {
+            if is_left_without {
                 counts.left_without += 1;
                 continue;
             }
@@ -1745,6 +1765,7 @@ fn add(total: &mut Counts, counts: Counts) {
     total.answers_without_the_name += counts.answers_without_the_name;
     total.names_removed += counts.names_removed;
     total.after_a_lexer_error += counts.after_a_lexer_error;
+    total.beside_a_lexer_error += counts.beside_a_lexer_error;
     total.after_a_syntax_error += counts.after_a_syntax_error;
     total.left_without += counts.left_without;
     for (kind, count) in counts.completed {
