@@ -6,14 +6,20 @@ on:
     paths:
       - "editors/intellij/**"
       - "editors/code/syntax/**"
-      - "fpp_lsp_server/**"
+      # The server is built from every crate it depends on (fourteenth review,
+      # finding 7: a change of `fpp_analysis` alone ran no editor)
+      - "fpp*/**"
+      - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/intellij.yml"
   pull_request:
     paths:
       - "editors/intellij/**"
       - "editors/code/syntax/**"
-      - "fpp_lsp_server/**"
+      # The server is built from every crate it depends on (fourteenth review,
+      # finding 7: a change of `fpp_analysis` alone ran no editor)
+      - "fpp*/**"
+      - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/intellij.yml"
   release:
