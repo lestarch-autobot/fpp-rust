@@ -567,6 +567,7 @@ impl Analysis {
     /// Whether `symbol` is defined by, in or beside a member that an
     /// analysis that goes on past its errors left out: what a pass did
     /// not record for it (a value, a type) may be missing for that.
+    #[doc(hidden)]
     pub fn is_by_what_is_left_out(&self, symbol: &Symbol) -> bool {
         let mut around = self.member_of(symbol);
         while let Some(holds) = around {
@@ -583,6 +584,7 @@ impl Analysis {
     /// member is absent for the passes that follow, and so is what it
     /// holds. The name of a member that is itself left out is not: it is
     /// in the text, and a use of it resolves.
+    #[doc(hidden)]
     pub fn is_inside_what_is_left_out(&self, symbol: &Symbol) -> bool {
         let Some(member) = self.member_of(symbol) else {
             return false;
@@ -602,6 +604,7 @@ impl Analysis {
     /// out, or left a member out of. What presents a definition as a whole
     /// (a diagram) presents it only then: without a member it would be
     /// another definition, not the one in the text.
+    #[doc(hidden)]
     pub fn has_all_of(&self, symbol: &Symbol) -> bool {
         !self.left_out_in(symbol.node())
     }
@@ -609,6 +612,7 @@ impl Analysis {
     /// Whether the analysis has all of `topology`: of its definition, of
     /// the topologies that it imports, of its instances and of their
     /// components ([`Analysis::has_all_of`])
+    #[doc(hidden)]
     pub fn has_all_of_topology(&self, topology: &Topology) -> bool {
         self.has_all_of(&topology.symbol)
             && topology
