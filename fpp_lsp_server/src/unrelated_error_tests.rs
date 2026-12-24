@@ -89,10 +89,54 @@ const EVERY: usize = 1;
 
 /// Completion at one identifier in so many, for the supplemental models:
 /// an answer of completion reads the text of the file again, the other
-/// answers do not, so it is most of the time of that sweep (hours with
-/// [`EVERY`]: 154 minutes, 11 with one in 16). The other corpora ask it at
-/// every identifier
+/// answers do not, so it is most of the time of that sweep (154 minutes
+/// with [`EVERY`], 11 to 23 with one in 8, by the load of the machine). This narrows what the sweep
+/// asks: on the supplemental models seven identifiers in eight are not
+/// asked for completion (they are asked every other request). The other
+/// corpora ask it at every identifier. Which identifiers are asked is
+/// [`chosen`]: the same ones on every run and every platform
 const SUPPLEMENTAL_COMPLETIONS: usize = 8;
+
+/// The seed of the choice of the identifiers at which completion is asked
+const SEED: u64 = 0x13_F0_0D;
+
+/// Whether completion is asked at the `identifier`-th identifier of the
+/// file `name` (its path in the workspace), when it is asked at one in
+/// `completions`: by a hash (FNV-1a) of the seed, the name and the index,
+/// so the choice does not depend on the order of the files, nor on the
+/// platform, and another seed asks at other identifiers
+fn chosen(name: &str, identifier: usize, completions: usize) -> bool {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let bytes = SEED.to_le_bytes().into_iter();
+    let bytes = bytes
+        .chain(name.bytes())
+        .chain((identifier as u64).to_le_bytes());
+    for byte in bytes {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+    }
+    // The high bits: the low ones of FNV-1a follow those of the last byte
+    (hash >> 32).is_multiple_of(completions as u64)
+}
+
+#[test]
+fn the_choice_of_completions_is_seeded_and_about_one_in_so_many() {
+    let asked = |completions| {
+        (0..8000)
+            .filter(|&at| chosen("a/b.fpp", at, completions))
+            .count()
+    };
+    assert_eq!(asked(EVERY), 8000);
+    let some = asked(SUPPLEMENTAL_COMPLETIONS);
+    assert!((800..1200).contains(&some), "{some}");
+    // The same ones each time, and others in another file
+    let of = |name| {
+        (0..64)
+            .filter(|&at| chosen(name, at, 8))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(of("a/b.fpp"), of("a/b.fpp"));
+    assert_ne!(of("a/b.fpp"), of("a/c.fpp"));
+}
 
 /// Every answer in the files of `directory` but the planted one: (file,
 /// offset or element, request) to the answer; completion at one identifier
@@ -159,7 +203,7 @@ fn answers(
                     },
                 },
             );
-            let completion = (identifiers % completions == 0).then(|| {
+            let completion = chosen(&name, identifiers, completions).then(|| {
                 handle_completion(
                     state,
                     CompletionParams {

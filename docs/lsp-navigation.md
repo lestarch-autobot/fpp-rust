@@ -285,6 +285,12 @@ workspace: definition, hover, references, completion, `fpp/diagramElements`
 and `fpp/diagram`. `scripts/lsp-requests-vs-scala.py --planted each` asks
 the same of the Scala reference, so that an answer that is wrong with and
 without the error does not pass.
+On the supplemental corpus the sweep asks completion at one identifier in
+eight (the other requests at every identifier; the other corpora ask
+completion at every identifier too): 154 minutes otherwise, 11 to 23 so.
+The identifiers are chosen by a hash of a fixed seed, the path of the file
+and the index of the identifier (`chosen`), the same on every run and
+platform.
 
 ## A name that the parser supplied
 
