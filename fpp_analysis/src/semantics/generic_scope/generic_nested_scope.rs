@@ -25,12 +25,12 @@ impl<L: Clone> GenericNestedScope<L> {
     }
 
     /// The number of scopes on the stack
-    pub fn depth(&self) -> usize {
+    pub(crate) fn depth(&self) -> usize {
         self.0.len()
     }
 
     /// Pop the scopes above the first `depth`
-    pub fn pop_to(&mut self, depth: usize) {
+    pub(crate) fn pop_to(&mut self, depth: usize) {
         self.0.truncate(depth.max(1));
     }
 
