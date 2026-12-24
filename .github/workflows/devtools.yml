@@ -287,3 +287,27 @@ jobs:
       - name: The 38 shapes at the file limit, through every entry
         if: matrix.name == 'linux-x86_64'
         run: python scripts/depth-bound.py --sizes limit --jobs 1 --deadline 60
+
+  # The two sweeps of the language server over every supplemental model:
+  # too long for the workspace tests (`#[ignore]` there), run here.
+  # Measured on 8 cores: navigation 34 minutes, unrelated errors 23.
+  supplemental:
+    name: Editor sweeps of the supplemental models (${{ matrix.sweep }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        sweep: [navigation_sweep_tests, unrelated_error_tests]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: devtools-linux-x86_64
+          save-if: false
+          cache-bin: false
+      - name: Every request at every identifier of every supplemental model
+        run: cargo test --release -p fpp_lsp_server --bins ${{ matrix.sweep }}::the_supplemental_models -- --ignored --exact --nocapture
