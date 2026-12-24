@@ -591,6 +591,7 @@ pub struct DefModule {
 /// Module member
 #[ast]
 #[derive(AstAnnotated, Clone, Replicate, DirectWalkable, serde::Serialize)]
+#[visitable(member)]
 pub enum ModuleMember {
     DefAbsType(DefAbsType),
     DefAliasType(DefAliasType),
@@ -695,6 +696,7 @@ pub enum SpecPortInstance {
 /// Interface member
 #[ast]
 #[derive(AstAnnotated, Clone, Replicate, DirectWalkable, serde::Serialize)]
+#[visitable(member)]
 pub enum InterfaceMember {
     SpecPortInstance(SpecPortInstance),
     SpecInterfaceImport(SpecInterfaceImport),

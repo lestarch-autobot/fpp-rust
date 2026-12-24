@@ -205,13 +205,14 @@ of its own.
 ### What is left
 
 The sweep fails on any place where the name is not offered, but for these
-two causes, which it counts apart (`after_other_errors`,
-`after_a_lexer_error`):
+three causes, which it counts apart (`after_other_errors`,
+`after_a_lexer_error`, `after_a_syntax_error`):
 
 | Cause | Places | Reason |
 | --- | --- | --- |
 | The text has sixteen or more other syntax errors before the place | 0 | a name is tried at sixteen errors only, to bound the parses of a text in error |
 | The line of the place has a lexer error before it (`constant é = "é" + c` in a template with the parameter `c`) | 1 | completion finds its case in the lossless syntax tree, which is made without the name and skips the element in error. Reading that tree with the name is a change of the tree that the formatter and the highlighter read: not done. The place fails the same way with the name written and with the analysis of before, so it is counted three times |
+| The text as written has a syntax error before the place, in the same definition of the file (`connections Pat { health connections instance x` then `event connections instance x`; a template parameter with a default) | 5 (2 models) | the analysis reads the definition with its own recovery and the lossless tree with another, so completion finds another case there than definition. These places were not asked before the analysis went on past errors: definition answered nothing in such a model. Making the two recoveries one is the parser-recovery redesign that is not done |
 
 The second cause has a sibling that no corpus holds, since the sweep takes
 out one name: two names missing in one element or in two that follow each
@@ -241,6 +242,76 @@ any name (`event port eventOut`); an answer that depended on whether the name
 happens to be spelled like the port type would give two meanings to one
 place; and the port type is named by the kind (`event`), a keyword, which
 names nothing under the rule above.
+
+## An error somewhere else in the project
+
+`fpp-check` stops at the first error. The editor does not: one constant
+with an undefined name made every port and channel of the project
+unknown to definition, hover and completion, and its diagrams empty
+(thirteenth review, finding 1). The analysis of the editor
+(`Analysis::go_on_past_errors`, which the server alone calls) goes on past a pass that fails and past a definition that a pass
+refuses: the definition is left out of what the later passes build (a
+component whose member fails keeps its other members,
+`refused_component_map`), and everything that does not use it is analyzed
+as in a valid model. The diagnostics are still those of `fpp-check`: the
+first error, and nothing on a model that it accepts
+(`scripts/lsp-diagnostics-vs-check.py`). The compiler tools do not take
+this path: they stop at the first error as before
+(`scripts/differential-errors.sh`, `scripts/differential-corpus.py`).
+
+The rule that the passes rely on, and its one place: **a pass visits a
+member only if every pass before it went through that member and through
+every definition that the member uses.** A pass therefore finds what the
+passes before it enter for each definition it comes to, by a visit or by
+a use, exactly as in an analysis without errors, and needs no check of
+its own. `Analysis::member` leaves out the member that ends a pass;
+`Analysis::resolved` records which member uses which definition; and
+`Analysis::after_pass`, between two passes, leaves out every member that
+uses a definition left out by the pass, or one inside it, and so on for
+what those members define. Two steps take a definition as a whole and
+ask `Analysis::left_out_in` instead: the typed checks of a state machine,
+and the expansion of a template, which copies the body (a template with a
+member left out is not expanded:
+`a_template_with_a_member_left_out_is_not_expanded`). No pass tests whether an
+earlier one entered a topology or a type. The proof is by sweep: every
+supplemental model, as written and with 8 and 48 words changed, analyzed
+without a panic (`no_supplemental_model_makes_the_analysis_panic`), and
+the models of `the_analysis_goes_on_without_a_panic`.
+
+`fpp_lsp_server/src/unrelated_error_tests.rs` adds a file with one error to
+every workspace of the corpus (eight kinds, `tests/models/planted/kinds.tsv`)
+and requires every answer in every other file to be the answer of the valid
+workspace: definition, hover, references, completion, `fpp/diagramElements`
+and `fpp/diagram`. `scripts/lsp-requests-vs-scala.py --planted each` asks
+the same of the Scala reference, so that an answer that is wrong with and
+without the error does not pass.
+On the supplemental corpus the sweep asks completion at one identifier in
+eight (the other requests at every identifier; the other corpora ask
+completion at every identifier too): 154 minutes otherwise, 11 to 23 so.
+The identifiers are chosen by a hash of a fixed seed, the path of the file
+and the index of the identifier (`chosen`), the same on every run and
+platform.
+
+## A name that the parser supplied
+
+The name that the parser reads where none is written
+(`fpp_parser::MISSING_NAME`) is in no answer and no diagnostic. One place
+removes it: `fpp_lsp_server/src/missing.rs`, which the dispatcher applies to
+the result of every request but those that return the text of the document
+(formatting), and `diagnostics.rs` drops a diagnostic that names it, or
+whose related information does. An element of a list that names it is
+removed, an object that names it becomes `null`, and a request whose whole
+answer is such a text is refused.
+`no_answer_names_what_is_not_written` (`navigation_sweep_tests.rs`) asks
+every request on the models with a name removed and fails on the name in
+any answer or published diagnostic; with the filter off it fails.
+
+The sweep of the corpora does the same for every use of a name: the name is
+taken out and every request is asked around the place. Completion is asked
+there at the place of the name only, the other requests at every place: an
+answer of completion at another place costs one more reading of the text,
+and that was most of the time of the sweep (supplemental corpus: 100 minutes
+with completion at every place, 34 with it at the place of the name).
 
 ## Test
 

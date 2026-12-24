@@ -60,15 +60,20 @@ impl ExpandSyntaxAndEnterSymbols {
         a: &mut Analysis,
         tul: &mut [TransUnit],
     ) -> ControlFlow<()> {
-        EnterSymbols.visit_trans_units(a, tul.iter())?;
-        CheckTemplateDefs.visit_trans_units(a, tul.iter())?;
-        CheckTemplateExpansions.visit_trans_units(a, tul.iter())?;
-        CheckTemplateUses.visit_trans_units(a, tul.iter())?;
+        use crate::analysis::Pass;
+        EnterSymbols.visit_trans_units(a, tul.iter()).pass(a)?;
+        CheckTemplateDefs.visit_trans_units(a, tul.iter()).pass(a)?;
+        CheckTemplateExpansions
+            .visit_trans_units(a, tul.iter())
+            .pass(a)?;
+        CheckTemplateUses.visit_trans_units(a, tul.iter()).pass(a)?;
         if let Err(err) = ExpandTemplates::transform_list(a, tul) {
             err.emit();
             return ControlFlow::Break(());
         }
-        EnterTemplateExpansionSymbols.visit_trans_units(a, tul.iter())
+        EnterTemplateExpansionSymbols
+            .visit_trans_units(a, tul.iter())
+            .pass(a)
     }
 }
 

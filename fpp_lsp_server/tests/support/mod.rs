@@ -168,6 +168,9 @@ pub struct Client {
     shown: Vec<String>,
     /// The errors that answer no request (their `id` is null)
     rejected: Vec<Value>,
+    /// The `$/progress` notifications that begin a piece of work: one for
+    /// each time the server has read the project
+    pub progress_begun: usize,
 }
 
 impl Client {
@@ -209,6 +212,7 @@ impl Client {
             diagnostics: HashMap::new(),
             shown: vec![],
             rejected: vec![],
+            progress_begun: 0,
         }
     }
 
@@ -292,6 +296,10 @@ impl Client {
             } else if let Some(request) = message.get("id") {
                 // A request of the server (progress token, configuration)
                 self.send(json!({"jsonrpc": "2.0", "id": request, "result": null}));
+            } else if message["method"] == "$/progress" {
+                if message["params"]["value"]["kind"] == "begin" {
+                    self.progress_begun += 1;
+                }
             } else if message["method"] == "window/showMessage" {
                 let text = message["params"]["message"].as_str().unwrap();
                 self.shown.push(text.to_string());

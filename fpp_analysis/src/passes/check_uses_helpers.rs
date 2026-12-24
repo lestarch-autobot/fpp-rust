@@ -27,6 +27,8 @@ pub struct CheckUsesHelpers<A, NG, S: SymbolInterface, M: EnumMap<NG, GenericNam
     pub get_symbol_scope: GetSymbolScope<A, NG, S, M>,
     /// Gets the use-def map
     pub get_use_def_map: GetUseDefMap<A, S>,
+    /// Records that a use is resolved to a symbol: `(a, use, symbol)`
+    pub resolved: fn(&mut A, fpp_core::Node, S),
 }
 
 impl<A, NG, S, M> CheckUsesHelpers<A, NG, S, M>
@@ -82,7 +84,7 @@ where
         };
         // The use is also recorded under the identifier node of the name, which
         // is where the language server looks for the use of a name
-        (self.get_use_def_map)(a).insert(name.id(), symbol);
+        (self.resolved)(a, name.id(), symbol);
         Ok(())
     }
 
@@ -96,7 +98,7 @@ where
     ) -> SemanticResult<S> {
         let mapping = |name: &str| (self.get_nested_scope_symbol)(a, is_absolute, ng, name);
         let symbol = self.get_symbol_for_name(ng, mapping, id, &name.data)?;
-        (self.get_use_def_map)(a).insert(id, symbol.clone());
+        (self.resolved)(a, id, symbol.clone());
         Ok(symbol)
     }
 
@@ -125,7 +127,7 @@ where
             let mapping = |name: &str| scope.get(ng, name);
             self.get_symbol_for_name(ng, mapping, name.id(), &name.data)?
         };
-        (self.get_use_def_map)(a).insert(id, symbol.clone());
+        (self.resolved)(a, id, symbol.clone());
         Ok(symbol)
     }
 }

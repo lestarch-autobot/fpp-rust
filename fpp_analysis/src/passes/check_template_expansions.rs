@@ -44,6 +44,15 @@ impl<'ast> Visitor<'ast> for CheckTemplateExpansions {
     type Break = ();
     type State = Analysis;
 
+    fn visit_member(
+        &self,
+        a: &mut Analysis,
+        member: fpp_core::Node,
+        visit: impl FnOnce(&mut Analysis) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        a.member(member, visit)
+    }
+
     fn visit_trans_unit(&self, a: &mut Analysis, node: &'ast TransUnit) -> ControlFlow<()> {
         node.walk(a, self)
     }

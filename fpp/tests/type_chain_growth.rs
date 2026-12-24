@@ -99,8 +99,15 @@ const USES: [Use; 2] = [
     ("matched", matched, env!("CARGO_BIN_EXE_fpp-check"), &[]),
 ];
 
-/// The time the tool takes on the model, the best of `runs`. A run that
-/// fails or takes longer than `limit` is ended and fails the test.
+/// The processor time in user mode that the tool takes on the model, the
+/// least of `runs`. A run that fails or takes longer than `limit` on the
+/// clock is ended and fails the test.
+///
+/// Not the time of a clock: on a machine that runs other things a process
+/// waits for a processor, and the ratio of two such times says how busy
+/// the machine was (on macOS, in a run of every test binary at once, x11.7
+/// was measured where x10 is the limit). The shell reports the time of the
+/// one child it waited for (`times`), as in `growth_rate.rs`.
 fn time(
     dir: &Path,
     what: &str,
@@ -116,14 +123,18 @@ fn time(
         let _ = std::fs::remove_dir_all(dir.join("out"));
         std::fs::create_dir_all(dir.join("out")).expect("the directory is created");
         let start = Instant::now();
-        let mut child = Command::new(tool)
+        let mut child = Command::new("sh")
             .current_dir(dir)
+            .env("LC_ALL", "C")
+            .arg("-c")
+            .arg("\"$0\" \"$@\" >/dev/null; status=$?; times; exit $status")
+            .arg(tool)
             .args(args)
             .arg("model.fpp")
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .expect("the tool starts");
+            .expect("the shell starts");
         let status = loop {
             if let Some(status) = child.try_wait().expect("the tool is waited for") {
                 break status;
@@ -136,9 +147,30 @@ fn time(
             std::thread::sleep(Duration::from_millis(2));
         };
         assert!(status.success(), "{what}: {status}");
-        best = best.min(start.elapsed());
+        // (Two lines, which the pipe holds)
+        let mut printed = String::new();
+        let mut stdout = child.stdout.take().expect("the output is piped");
+        std::io::Read::read_to_string(&mut stdout, &mut printed).expect("the output is read");
+        best = best.min(user_time_of_children(&printed));
     }
     best
+}
+
+/// The user time of the children of a shell in what its `times` prints: the
+/// first field of the second line, `0m1.230s` (minutes, seconds)
+fn user_time_of_children(times: &str) -> Duration {
+    let field = times
+        .lines()
+        .nth(1)
+        .and_then(|line| line.split_whitespace().next())
+        .unwrap_or_else(|| panic!("`times` printed {times:?}"));
+    let (minutes, seconds) = field
+        .trim_end_matches('s')
+        .split_once('m')
+        .unwrap_or_else(|| panic!("`times` printed {times:?}"));
+    let minutes: f64 = minutes.parse().expect("minutes are a number");
+    let seconds: f64 = seconds.parse().expect("seconds are a number");
+    Duration::from_secs_f64(minutes * 60.0 + seconds)
 }
 
 fn directory(name: &str) -> std::path::PathBuf {

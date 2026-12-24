@@ -183,7 +183,17 @@ fn requests_between_edits() {
         &[("a.fpp", A), ("b.fpp", "constant b = a\n")],
     );
     let (a, b) = (workspace.uri("a.fpp"), workspace.uri("b.fpp"));
-    let mut client = Client::start(&workspace);
+    // The worker is not stopped over the time it takes: rule 2 of
+    // `docs/lsp-robustness.md` gives it 5 s on the clock of the wall from
+    // the first edit that finds it busy to answer all that was asked
+    // before the last one, and on a machine that runs much else it takes
+    // longer over 300 edits. The server then answers `ContentModified`
+    // (-32801) to what was asked before an edit, as it must, and this test
+    // failed that way on macOS in a run of every test binary at once.
+    // With a limit of 20 ms it fails so on any machine. (The limit itself
+    // is tested in `robustness.rs` and `supervisor_states.rs`.)
+    let server = Client::spawn_with(&[], &[("FPP_LSP_EDIT_LIMIT_MS", "600000")]);
+    let mut client = Client::initialize(server, &workspace, json!({}));
     client.open(&a, A);
     client.open(&b, "constant b = a\n");
     let mut ids = vec![];

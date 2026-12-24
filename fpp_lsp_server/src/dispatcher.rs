@@ -174,19 +174,57 @@ where
         // Requests are answered one at a time on the main loop, so a
         // `$/cancelRequest` is read only after its request has been answered;
         // answering in full is what LSP asks for in that case.
-        Ok(resp) => Some(lsp_server::Response::new_ok(id, &resp)),
-        Err(e) => {
-            let code = match e.downcast_ref::<InvalidParams>() {
-                Some(_) => lsp_server::ErrorCode::InvalidParams,
-                None => lsp_server::ErrorCode::InternalError,
-            };
-            Some(lsp_server::Response::new_err(
+        Ok(resp) => Some(match answer::<R>(&resp) {
+            // Not `Response::new_ok`: it serializes its argument, which
+            // would hold the answer twice (a diagram of 65,535 ports)
+            Ok(result) => lsp_server::Response {
                 id,
-                code as i32,
-                e.to_string(),
-            ))
+                result: Some(result),
+                error: None,
+            },
+            Err(unnamed) => lsp_server::Response::new_err(
+                id,
+                lsp_server::ErrorCode::RequestFailed as i32,
+                unnamed.to_string(),
+            ),
+        }),
+        Err(e) => {
+            let (code, message) = refusal(&e);
+            Some(lsp_server::Response::new_err(id, code as i32, message))
         }
     }
+}
+
+/// What the client is answered for the error `error` of a handler: the only
+/// way from an error to a response, so no error names what is not written
+/// yet either (a request for the diagram of an element that the client was
+/// told before its name was taken out).
+pub(crate) fn refusal(error: &anyhow::Error) -> (lsp_server::ErrorCode, String) {
+    let message = error.to_string();
+    if crate::missing::names_it(&message) {
+        return (
+            lsp_server::ErrorCode::RequestFailed,
+            crate::missing::UNNAMED_ELEMENT.to_string(),
+        );
+    }
+    let code = match error.downcast_ref::<InvalidParams>() {
+        Some(_) => lsp_server::ErrorCode::InvalidParams,
+        None => lsp_server::ErrorCode::InternalError,
+    };
+    (code, message)
+}
+
+/// What the client is answered for the result `result` of a handler of the
+/// request `R`: the only way from a result to a response, so no answer
+/// names what is not written yet ([`crate::missing`]).
+pub(crate) fn answer<R>(result: &R::Result) -> Result<serde_json::Value, &'static str>
+where
+    R: lsp_types::request::Request,
+    R::Result: Serialize,
+{
+    // As `lsp_server::Response::new_ok`: a result is always serializable
+    let value = serde_json::to_value(result).unwrap_or(serde_json::Value::Null);
+    crate::missing::answer(R::METHOD, value)
 }
 
 /// The error of a handler whose request names something that does not exist:

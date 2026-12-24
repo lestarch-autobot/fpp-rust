@@ -61,8 +61,8 @@ MUTATIONS = [
     ("undefined type", SIGNAL_GEN, "$type: Ref.SignalType", "$type: Ref.NoSuchType",
      "NoSuchType", [NOT_DISPLAYABLE]),
     ("syntax error", SIGNAL_GEN, "array SignalSet = [4] F32", "array SignalSet = [4 F32", "F32",
-     # A file that does not parse defines nothing
-     [(INSTANCES, "symbol SignalGen is not defined")] * 5),
+     # The definitions around the one in error are read and analyzed
+     []),
     # The reference reports the whole definition
     ("duplicate definition", SIGNAL_GEN, "enum SignalType {", "enum SignalInfo {",
      "enum SignalInfo {\n    TRIANGLE\n    SQUARE\n    SINE\n    NOISE\n  }",

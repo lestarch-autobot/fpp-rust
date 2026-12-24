@@ -115,6 +115,20 @@ pub fn handle_diagram_elements(
         );
     }
 
+    // The components and state machines are in maps hashed by the
+    // identifiers of their nodes, which change with every other file of
+    // the project: they are listed in the order they are written in
+    let rank = |e: &DiagramElement| match e.kind {
+        DiagramKind::Component => 1,
+        DiagramKind::StateMachine => 2,
+        _ => 0,
+    };
+    elements.sort_by(|a, b| {
+        let hashed = |e: &DiagramElement| {
+            (rank(e) > 0).then(|| (e.range.start, e.range.end, e.name.clone()))
+        };
+        (rank(a), hashed(a)).cmp(&(rank(b), hashed(b)))
+    });
     Ok(elements)
 }
 

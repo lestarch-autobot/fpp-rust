@@ -22,6 +22,7 @@ pub struct DefSystem {
 /// Topology member
 #[ast]
 #[derive(AstAnnotated, Clone, Replicate, DirectWalkable, serde::Serialize)]
+#[visitable(member)]
 pub enum TopologyMember {
     SpecInstance(SpecInstance),
     SpecDirectConnectionGraph(SpecDirectConnectionGraph),
@@ -131,6 +132,7 @@ pub struct SpecTlmPacketSet {
 /// Telemetry packet set member
 #[ast]
 #[derive(AstAnnotated, Clone, Replicate, DirectWalkable, serde::Serialize)]
+#[visitable(member)]
 pub enum TlmPacketSetMember {
     SpecInclude(SpecInclude),
     SpecTlmPacket(SpecTlmPacket),
@@ -149,6 +151,7 @@ pub struct SpecTlmPacket {
 /// Telemetry packet member
 #[ast]
 #[derive(Replicate, DirectWalkable, Clone, serde::Serialize)]
+#[visitable(member)]
 pub enum TlmPacketMember {
     SpecInclude(SpecInclude),
     TlmChannelIdentifier(TlmChannelIdentifier),

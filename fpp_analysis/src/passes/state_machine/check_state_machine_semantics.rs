@@ -47,6 +47,13 @@ impl CheckStateMachineSemantics {
                     a.early();
                     return ControlFlow::Continue(());
                 }
+                // An analysis that goes on past its errors: the passes above
+                // read the state machine alone, those below read what the
+                // passes of the model entered for each of its members
+                if a.left_out_in(fpp_ast::AstNode::id(node)) {
+                    a.skip("a state machine with a member that is left out");
+                    return ControlFlow::Continue(());
+                }
                 CheckTypedElements::def_state_machine(a, sma, node)?;
                 ComputeFlattenedStateTransitionMap::def_state_machine(sma, node)?;
                 ComputeFlattenedChoiceTransitionMap::def_state_machine(sma, node)?;

@@ -74,6 +74,11 @@ impl ExpandTemplates {
         let Some(Symbol::Template(def)) = a.get_template_symbol(spec.template.id())? else {
             return Ok(());
         };
+        // The body is copied as a whole: not one with a member that the
+        // analysis left out (`Analysis::left_out_in`)
+        if a.left_out_in(def.node_id) {
+            return Ok(());
+        }
         let def = def.clone();
         a.generated_expansions.insert(spec.node_id);
 

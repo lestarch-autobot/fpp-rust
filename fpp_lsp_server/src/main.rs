@@ -6,6 +6,7 @@ mod global_state;
 mod handlers;
 mod lsp_ext;
 mod memory;
+mod missing;
 mod notification;
 mod parent;
 mod request;
@@ -247,6 +248,8 @@ fn serve(
 
 #[cfg(test)]
 mod navigation_sweep_tests;
+#[cfg(test)]
+mod unrelated_error_tests;
 mod workspace_tests;
 
 /// The connection to the client that the arguments ask for

@@ -68,12 +68,17 @@ pub const MISSING_NAME: &str = "<missing>";
 /// tries a name: each costs a few parses of the text
 pub const MISSING_NAMES_TRIED: usize = 16;
 
+/// The most enclosures that [`parse_with_missing_name`] closes at one place
+const ENCLOSURES_CLOSED: usize = 3;
+
 /// [`parse`] for a text that is being written: where the text has a syntax
 /// error and reads without that error (and with no more errors) with a name at its place (or at the
 /// end of the line before it), the result is what is read so, with an
 /// identifier of no length named [`MISSING_NAME`] there. So the definition
 /// around a name that is not written yet is read, and what it defines is
-/// known. The other errors of the text (lexer errors, elements that do not
+/// known. Where an enclosure is open at the place (`struct S { z:`), the
+/// tokens that close it and the ones around it are read there as well, of
+/// no length. The other errors of the text (lexer errors, elements that do not
 /// parse with a name either) are skipped as [`parse`] skips them; a name is
 /// tried at the first [`MISSING_NAMES_TRIED`] errors. The diagnostics are
 /// those of [`parse`]. The places of the names are returned with the result.
@@ -105,6 +110,62 @@ pub fn parse_with_missing_name<T>(
     };
     let first = parser.errors_at.first().copied();
     let mut errors = silent(&tokens).1;
+    // An enclosure that the text ends in (`module M { struct S { z:` and no
+    // more): the error is reported where the element around it starts, not
+    // where the name and the closing tokens are missing. They are tried at
+    // the end of the text first, and kept when errors go and none comes.
+    if !errors.is_empty() {
+        let mut place = tokens.len();
+        while place > 0 && tokens[place - 1].kind == TokenKind::Eol {
+            place -= 1;
+        }
+        let start = match place.checked_sub(1).map(|last| &tokens[last]) {
+            Some(last) => {
+                let rest = &content[last.end as usize..];
+                let blanks = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+                last.end + blanks as BytePos
+            }
+            None => 0,
+        };
+        let token = |kind, str| Token::new(kind, str, source_file, start, 0, include_span);
+        let open = open_enclosures(&tokens[..place]);
+        // Of the ways to close it, the one that leaves the fewest errors
+        let mut best: Option<(Vec<Token>, bool, T, Vec<usize>)> = None;
+        for closed in 1..=open.len().min(ENCLOSURES_CLOSED) {
+            let closers = || {
+                open.iter()
+                    .rev()
+                    .take(closed)
+                    .map(|kind| token(*kind, None))
+            };
+            let name = token(TokenKind::Identifier, Some(MISSING_NAME.to_string()));
+            let attempts: [(bool, Vec<Token>); 2] = [
+                (true, [name].into_iter().chain(closers()).collect()),
+                (false, closers().collect()),
+            ];
+            for (named, attempt) in attempts {
+                let count = attempt.len();
+                tokens.splice(place..place, attempt);
+                let (with_closers, left) = silent(&tokens);
+                let attempt: Vec<Token> = tokens.drain(place..place + count).collect();
+                let before = |errors: &[usize]| errors.iter().filter(|at| **at < place).count();
+                let fewest = best.as_ref().map_or(errors.len(), |best| best.3.len());
+                if left.len() < fewest && before(&left) <= before(&errors) {
+                    best = Some((attempt, named, with_closers, left));
+                }
+            }
+        }
+        if let Some((attempt, named, with_closers, left)) = best {
+            tokens.splice(place..place, attempt);
+            if named {
+                names.push(tokens[place].span);
+            }
+            (result, errors) = (with_closers, left);
+        }
+    }
+    if errors.is_empty() {
+        return (result, names);
+    }
     // An error at the end of the text is hidden in the count by the ones
     // of the elements that are read again from the start (`constant a =`)
     // Such an error is gone when fewer errors are left than were counted.
@@ -159,11 +220,34 @@ pub fn parse_with_missing_name<T>(
                 }
                 _ => false,
             };
-            let mut attempts = vec![vec![name()]];
+            let mut attempts = vec![(true, vec![name()])];
             if line_ends {
-                attempts.insert(0, vec![name(), token(TokenKind::Eol, None)]);
+                attempts.insert(0, (true, vec![name(), token(TokenKind::Eol, None)]));
             }
-            for attempt in attempts {
+            // An enclosure that is not closed yet (`struct S { z:`,
+            // `port P(a:`): the tokens that close the innermost ones are
+            // read there too, after the name or without one (`z: T`)
+            let open = open_enclosures(&tokens[..place]);
+            for closed in 1..=open.len().min(ENCLOSURES_CLOSED) {
+                let closers = || {
+                    open.iter()
+                        .rev()
+                        .take(closed)
+                        .map(|kind| token(*kind, None))
+                };
+                let eol = || line_ends.then(|| token(TokenKind::Eol, None));
+                attempts.push((
+                    true,
+                    [name()].into_iter().chain(closers()).chain(eol()).collect(),
+                ));
+                attempts.push((false, closers().chain(eol()).collect()));
+                // (`array A = [` and `port p: [`: the size, then the type)
+                if closed == 1 {
+                    let both = [name()].into_iter().chain(closers()).chain([name()]);
+                    attempts.push((true, both.chain(eol()).collect()));
+                }
+            }
+            for (named, attempt) in attempts {
                 let count = attempt.len();
                 tokens.splice(place..place, attempt);
                 let (with_name, left) = silent(&tokens);
@@ -174,7 +258,9 @@ pub fn parse_with_missing_name<T>(
                     && left[..nth.min(left.len())] == errors[..nth]
                     && left.get(nth).is_none_or(|next| *next > at + count);
                 if gone {
-                    names.push(tokens[place].span);
+                    if named {
+                        names.push(tokens[place].span);
+                    }
                     (result, errors, found, hidden) = (with_name, left, true, false);
                     break 'places;
                 }
@@ -189,6 +275,24 @@ pub fn parse_with_missing_name<T>(
         }
     }
     (result, names)
+}
+
+/// The tokens that close the enclosures that are open after `tokens`,
+/// innermost last
+fn open_enclosures(tokens: &[Token]) -> Vec<TokenKind> {
+    let mut open = Vec::new();
+    for token in tokens {
+        match token.kind {
+            TokenKind::LeftCurly => open.push(TokenKind::RightCurly),
+            TokenKind::LeftParen => open.push(TokenKind::RightParen),
+            TokenKind::LeftSquare => open.push(TokenKind::RightSquare),
+            TokenKind::RightCurly | TokenKind::RightParen | TokenKind::RightSquare => {
+                open.pop();
+            }
+            _ => {}
+        }
+    }
+    open
 }
 
 /// The parser of a file

@@ -24,6 +24,16 @@ impl<L: Clone> GenericNestedScope<L> {
         self.0.pop().expect("empty scope stack");
     }
 
+    /// The number of scopes on the stack
+    pub(crate) fn depth(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Pop the scopes above the first `depth`
+    pub(crate) fn pop_to(&mut self, depth: usize) {
+        self.0.truncate(depth.max(1));
+    }
+
     /// Get a relative or absolute symbol from the nested scope
     pub fn get<S>(&self, is_absolute: bool, lookup: impl Fn(&L) -> Option<S>) -> Option<S> {
         match is_absolute {

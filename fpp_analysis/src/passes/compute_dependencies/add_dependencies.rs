@@ -28,6 +28,15 @@ impl<'ast, R: FileReader> Visitor<'ast> for AddDependencies<'_, R> {
     type Break = ();
     type State = Analysis;
 
+    fn visit_member(
+        &self,
+        a: &mut Analysis,
+        member: fpp_core::Node,
+        visit: impl FnOnce(&mut Analysis) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        a.member(member, visit)
+    }
+
     fn super_visit(&self, a: &mut Analysis, node: Node<'ast>) -> ControlFlow<()> {
         BasicUseAnalyzer::new().visit(self, a, node)
     }

@@ -236,6 +236,18 @@ ERRONEOUS = [
     "constant c = \n",
 ]
 
+#: More connections at one port than the set keeps in a list (nine): the
+#: class `ConnectionSet.Large`. In a model of the test itself, so that the
+#: class is reached whatever the sample of the corpus is.
+MANY_CONNECTIONS = (
+    "port P\npassive component A { output port o: [9] P }\n"
+    "passive component B { sync input port i: P }\n"
+    "instance a: A base id 0x100\ninstance b: B base id 0x200\n"
+    "topology T { instance a\n instance b\n connections K {\n"
+    + "".join(f"  a.o[{n}] -> b.i[0]\n" for n in range(9))
+    + " } }\n"
+)
+
 #: Objects of one class that are walked to find others, and that are given
 #: as arguments
 WALKED, GIVEN = 1024, 4
@@ -448,6 +460,7 @@ class Arguments:
 
 def models():
     out = [("valid", fpp.analyze(source=VALID, uri="valid.fpp"))]
+    out.append(("many connections", fpp.analyze(source=MANY_CONNECTIONS, uri="many.fpp")))
     for index, source in enumerate(ERRONEOUS):
         out.append((f"erroneous {index}", fpp.analyze(source=source, uri=f"e{index}.fpp")))
     return out
@@ -456,7 +469,7 @@ def models():
 def test_the_valid_model_is_valid_and_the_erroneous_ones_are_not():
     for name, model in models():
         messages = [d.message for d in model.diagnostics]
-        assert model.has_errors == (name != "valid"), (name, messages)
+        assert model.has_errors == (name not in ("valid", "many connections")), (name, messages)
 
 
 def sweep(cls, objects, model_name, stubs, arguments, pool, called, uncallable):
@@ -646,6 +659,7 @@ def corpus(tops=("tests/supplemental", "fpp_analysis/tests"), every=EVERY):
     sample of one in `every` in the order of their paths. A group is the
     files of one directory: a test of several files is one model."""
     import glob
+    import zlib
 
     root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
     by_directory = {}
@@ -662,7 +676,10 @@ def corpus(tops=("tests/supplemental", "fpp_analysis/tests"), every=EVERY):
             groups += [[os.path.relpath(path, root), [path]] for path in files]
         else:
             groups.append([os.path.relpath(directory, root), files])
-    return groups[::every]
+    # By the name of the group, not by its place in the list: the sample is
+    # the same wherever the tests run, and a model that is added or left
+    # behind by another run moves no other model in or out of it
+    return [group for group in groups if zlib.crc32(group[0].replace(os.sep, "/").encode()) % every == 0]
 
 
 def test_no_method_of_the_bindings_panics_on_any_argument_of_its_types():
@@ -735,8 +752,6 @@ def test_a_process_of_the_sweep_that_does_not_end_fails_by_name():
 UNREACHED = [
     # To subclass, not an object of a model
     "AstVisitor",
-    # More connections at one port than a model of a test has
-    "ConnectionSet.Large",
     # An exception
     "DiagnosticError",
     # No method gives one: `Format.get` gives the replacements only

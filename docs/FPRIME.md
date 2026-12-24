@@ -212,7 +212,8 @@ runners, and the macOS runners are the scarce ones.
 A build of the workflow that fails in compiling builds on past the failure
 (`FPRIME_KEEP_GOING=1` of `scripts/fprime/build.sh`) and records its
 compiler errors. `scripts/fprime/compare-failures.sh` then requires the same
-errors, in the same translation units, of the build with the reference
+errors and the same failed build steps (every `FAILED:` record: translation
+units, links, generated files), of the build with the reference
 tools: with them the job passes, prints them and warns in its summary;
 with any difference, or a failure of one tool set alone, it fails. The
 generated files are compared as always. Nothing is built with `-Wno-error`
