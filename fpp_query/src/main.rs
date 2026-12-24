@@ -1,5 +1,8 @@
 //! `fpp-query` — list the files an FPP autocoder would generate.
 
+// The standard output is written by `fpp_core::output` alone
+#![deny(clippy::print_stdout)]
+
 use fpp_query::{Failed, Output, cli, diag, emit, model};
 use std::process::exit;
 
@@ -59,20 +62,17 @@ fn run() {
             if emitter.has_errors() {
                 exit(1);
             }
-            print!("{text}");
+            write_text(&text);
         }
         Ok(Output::Json(model)) => {
             if emitter.has_errors() {
                 exit(1);
             }
-            match fpp_query::fields::write_json(&model, std::io::stdout().lock()) {
-                Ok(()) => (),
-                // The reader closed the pipe: as `print!` would, but quietly
-                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => exit(1),
-                Err(e) => {
-                    eprintln!("fpp-query: cannot write the model: {e}");
-                    exit(2);
-                }
+            let written =
+                fpp_core::output::to_stdout(|out| fpp_query::fields::write_json(&model, out));
+            if let Err(e) = written {
+                eprintln!("fpp-query: cannot write the model: {e}");
+                exit(2);
             }
         }
         Ok(Output::Paths(text)) => {
@@ -90,7 +90,7 @@ fn run() {
                 exit(1);
             }
             if args.filenames.is_none() {
-                print!("{text}");
+                write_text(&text);
             }
         }
         Err(Failed::Diagnosed) => {
@@ -112,4 +112,13 @@ fn fail_usage(message: &str) -> ! {
     eprintln!("fpp-query: {message}");
     eprintln!("try `fpp-query --help`");
     exit(2)
+}
+
+/// Writes `text` to the standard output: a reader that closed the pipe ends
+/// the output quietly, any other failure is an error of the tool
+fn write_text(text: &str) {
+    if let Err(e) = fpp_core::output::text_to_stdout(text) {
+        eprintln!("fpp-query: cannot write the output: {e}");
+        exit(2);
+    }
 }

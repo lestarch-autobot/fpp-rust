@@ -38,7 +38,7 @@ pub fn write_json(model: &Value, out: impl std::io::Write) -> std::io::Result<()
     let mut serializer = serde_json::Serializer::with_formatter(&mut out, Indented::default());
     model
         .serialize(&mut serializer)
-        .map_err(std::io::Error::other)?;
+        .map_err(std::io::Error::from)?;
     std::io::Write::flush(&mut out)
 }
 

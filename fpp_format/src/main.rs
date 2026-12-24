@@ -1,10 +1,13 @@
+// The standard output is written by `fpp_core::output` alone
+#![deny(clippy::print_stdout)]
+
 use clap::Parser;
 use fpp_format::{
     FormatError, FormatOptions, PartialConfig, format_file_recursive, format_text, load_config,
 };
 use fpp_lsp_parser::TopEntryPoint;
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process;
 
@@ -103,14 +106,7 @@ fn format_stdin(
     } else {
         // A reader that closes early (`fpp-format --stdin | head -1`) ends
         // the output, not the tool with a panic
-        let mut out = io::stdout().lock();
-        match out
-            .write_all(formatted.as_bytes())
-            .and_then(|()| out.flush())
-        {
-            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
-            result => result?,
-        }
+        fpp_core::output::text_to_stdout(&formatted)?;
     }
 
     Ok(())
