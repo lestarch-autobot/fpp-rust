@@ -154,6 +154,25 @@ Without a project nothing is reported; with one, the error is."
                                    (and (consp got) got))))
                      '("symbol nosuch is not defined"))))))
 
+(ert-deftest fpp-mode-takes-the-directory-of-fpp-lsp-as-the-project ()
+  "A project below the root of a repository is the root that eglot names.
+Fourteenth review, finding 8, in this editor: the root was the repository,
+where the server finds no `.fpp-lsp'."
+  (let* ((repository (file-name-as-directory (make-temp-file "fpp-emacs-" t)))
+         (project (file-name-as-directory (expand-file-name "project" repository)))
+         (project-find-functions (list (lambda (_dir) (cons 'transient repository)))))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name "src" project) t)
+          (with-temp-file (expand-file-name ".fpp-lsp" project) (insert "scanWorkspace: true\n"))
+          (with-temp-file (expand-file-name "src/a.fpp" project) (insert fpp-test--model))
+          (with-current-buffer (find-file-noselect (expand-file-name "src/a.fpp" project))
+            (should (eq major-mode 'fpp-mode))
+            (should (equal (file-truename (project-root (project-current)))
+                           (file-truename project)))
+            (kill-buffer)))
+      (delete-directory repository t))))
+
 (ert-deftest fpp-mode-defines-one-command ()
   "The commands of the plugin, listed: a new one needs a test here."
   (let (commands)
