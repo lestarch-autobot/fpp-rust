@@ -248,6 +248,15 @@ jobs:
         run: scripts/fetch-reference.sh
       - name: Definition, references, hover, tokens, completion, links, formatting and actions
         run: python3 scripts/lsp-requests-vs-scala.py --fprime fprime-model
+      # The cases of the planted-error sweep are what the reference
+      # reports now (docs/lsp-navigation.md), and the sweep runs them on
+      # F Prime: bound 45 minutes, stated in the test
+      - name: The planted errors are those that the reference reports
+        run: python3 scripts/planted-errors.py --fprime fprime-model --check
+      - name: Every error class of the reference planted in F Prime, answers against the valid workspace
+        run: cargo test --release -p fpp_lsp_server --bins planted_error_tests::the_f_prime_cases -- --ignored --exact --nocapture
+        env:
+          FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
 
   depth:
     name: Depth bound of the developer tools (${{ matrix.name }})
