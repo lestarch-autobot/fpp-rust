@@ -138,6 +138,16 @@ fn the_choice_of_completions_is_seeded_and_about_one_in_so_many() {
     assert_ne!(of("a/b.fpp"), of("a/c.fpp"));
 }
 
+/// An answer as it is compared: an error by its message, without the
+/// stack backtrace that it carries when `RUST_BACKTRACE` is set (the
+/// frames are not those of the other analysis)
+fn shown<T: std::fmt::Debug, E: std::fmt::Display>(answer: &Result<T, E>) -> String {
+    match answer {
+        Ok(answer) => format!("Ok({answer:?})"),
+        Err(error) => format!("Err({error:#})"),
+    }
+}
+
 /// Every answer in the files of `directory` but the planted one: (file,
 /// offset or element, request) to the answer; completion at one identifier
 /// in `completions`
@@ -215,11 +225,11 @@ fn answers(
                 )
             });
             let key = |request| (name.clone(), format!("{at:08}"), request);
-            answers.insert(key("definition"), format!("{definition:?}"));
-            answers.insert(key("hover"), format!("{hover:?}"));
-            answers.insert(key("references"), format!("{references:?}"));
+            answers.insert(key("definition"), shown(&definition));
+            answers.insert(key("hover"), shown(&hover));
+            answers.insert(key("references"), shown(&references));
             if let Some(completion) = completion {
-                answers.insert(key("completion"), format!("{completion:?}"));
+                answers.insert(key("completion"), shown(&completion));
             }
         }
         let elements =
@@ -240,12 +250,12 @@ fn answers(
                     format!("{:?} {}", element.kind, element.name),
                     "diagram",
                 ),
-                format!("{diagram:?}"),
+                shown(&diagram),
             );
         }
         answers.insert(
             (name.clone(), String::new(), "diagram elements"),
-            format!("{elements:?}"),
+            shown(&elements),
         );
     }
     answers
