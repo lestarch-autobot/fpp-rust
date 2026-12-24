@@ -1,4 +1,9 @@
-name: VSCode Extension
+# The extension WITHOUT a language server: it runs when the extension changes
+# and never starts the server. The tests that run every command of the
+# extension against the real server (editors/code/test/e2e) are the job
+# `End to end` of the `Developer tools` workflow (devtools.yml), which runs on
+# every change of the server, the extension or the tools, and is required.
+name: VS Code extension (static checks, no language server)
 
 on:
   push:
@@ -28,7 +33,7 @@ jobs:
   # every platform, tests the result and uploads it; this workflow has no
   # VSIX of its own and does not publish.
   build-test:
-    name: Build & Test
+    name: Typecheck, bundle, smoke and grammar tests (no language server)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
