@@ -679,3 +679,28 @@ fn an_error_in_a_member_is_reported_once() {
         );
     }
 }
+
+/// A dictionary is of the topology as a whole: after an instance of an
+/// undefined component, the packets that name its channels are not
+/// reported (the one diagnostic is that of `fpp-check`)
+#[test]
+fn a_topology_without_an_instance_has_no_dictionary() {
+    let directory = scratch("reviewed14/dictionary");
+    std::fs::write(
+        directory.join("t.fpp"),
+        "module Fw { port Time; port Tlm }\npassive component C {\n  telemetry port tlmOut\n  time get port timeGetOut\n  \
+         telemetry T: U32\n}\ninstance c: C base id 0x100\ninstance d: NoSuchC base id 0x200\n\
+         deployment topology T {\n  instance c\n  instance d\n  \
+         telemetry packets P {\n    packet A id 0 group 0 {\n      c.T\n      d.T\n    }\n  }\n}\n",
+    )
+    .unwrap();
+    let state = workspace(&directory);
+    assert_eq!(
+        published(&state),
+        [(
+            "t.fpp".to_string(),
+            7,
+            "symbol NoSuchC is not defined".to_string()
+        )]
+    );
+}
