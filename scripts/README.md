@@ -12,6 +12,7 @@ describes the workflows that use them.
 | `check-reference-jdk.sh` | fail unless the Java runtime of the reference tools is the pinned release; called by every script that compares with the reference or generates expected output |
 | `fetch-reference.sh` | download `fpp.jar` of the pinned commit into `target/reference/bin` |
 | `build-reference.sh` | build that jar from `reference/fpp` (JDK >= 23, sbt) |
+| `fetch-reference-jdk.sh` | download Temurin of the pinned JDK release from its GitHub release, checksum-verified; the workflows install the JDK of the reference jar with it |
 | `fetch-reference-graalvm.sh` | download the GraalVM of the pinned JDK release, which builds the native image |
 | `build-reference-native.sh` | build the native image of the jar (GraalVM), the baseline of the benchmarks |
 | `check-charsets.sh` | regenerate the table of Java character sets of `fpp-from-xml` |

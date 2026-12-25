@@ -283,7 +283,9 @@ rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 The reference toolchain is pinned exactly, the JDK included: messages of the
 Java runtime are part of the output of the reference tools and change
 between patch releases (HISTORY.md, "Huge arrays"). `FPP_REFERENCE_JDK` in
-`scripts/reference.sh` is the release (25.0.5.1). `fetch-reference.sh`,
+`scripts/reference.sh` is the release (25.0.5.1). `scripts/fetch-reference-jdk.sh`
+downloads it (Temurin, checksum-verified; the workflows use it, not
+`actions/setup-java`, whose download service has been offline for a day). `fetch-reference.sh`,
 `build-reference.sh`, `supplemental.py --update` and every script that
 compares with the reference fail on any other
 (`scripts/check-reference-jdk.sh`; `FPP_REF_JAVA_UNPINNED=1` turns that into
