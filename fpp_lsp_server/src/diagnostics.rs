@@ -21,6 +21,14 @@ struct LspDiagnosticsEmitterInner {
     /// For each translation unit, the places where a name that is missing
     /// was read (`fpp_parser::parse_with_missing_name`): file and offset
     missing_names: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// The translation unit that is being parsed, if one is
+    parsing: Option<String>,
+    /// By translation unit, the file of its syntax error (the unit or a
+    /// file that it includes). `fpp-check` reports the first syntax error
+    /// of a text and nothing else of it: what the parser reports after it
+    /// are places where it read on, and what the analysis reports there
+    /// is of a text that was not written.
+    syntax_errors: FxHashMap<String, String>,
 }
 
 /// The diagnostics of the analysis, as the client is told them: grouped by
@@ -32,6 +40,7 @@ impl LspDiagnosticsEmitterInner {
     pub fn clear(&mut self) {
         self.diagnostics.clear();
         self.missing_names.clear();
+        self.syntax_errors.clear();
     }
 
     /// Returns all diagnostics for a specific URI
@@ -51,6 +60,13 @@ impl LspDiagnosticsEmitter {
     /// `encoding`.
     pub fn new(encoding: PositionEncoding) -> LspDiagnosticsEmitter {
         LspDiagnosticsEmitter(Default::default(), encoding)
+    }
+
+    /// Whether the text of `uri` has a syntax error
+    pub fn has_a_syntax_error_in(&self, uri: &str) -> bool {
+        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        inner.syntax_errors.values().any(|file| file == uri)
+            || (inner.missing_names.values().flatten()).any(|(file, _)| file == uri)
     }
 
     pub fn clear(&mut self) {
@@ -98,6 +114,16 @@ impl LspDiagnosticsEmitter {
     }
 
     /// Start tracking all diagnostics
+    /// The syntax errors reported from now on are of the translation unit
+    /// `unit`, which is parsed again (`None`: the parse is over)
+    pub fn set_parsing(&self, unit: Option<&str>) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(unit) = unit {
+            state.syntax_errors.remove(unit);
+        }
+        state.parsing = unit.map(str::to_string);
+    }
+
     pub fn start_garbage_collection(&self) {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         assert!(state.garbage_collection_set.is_none());
@@ -288,6 +314,35 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
             });
             if is_of_missing_name {
                 return;
+            }
+        }
+        if diagnostic.level == fpp_core::Level::Error
+            && counted
+            && let Some(file) = diagnostic.span.file.upgrade()
+        {
+            let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            match state.parsing.clone() {
+                // The first syntax error of the unit is the one reported
+                Some(unit) => {
+                    if state.syntax_errors.contains_key(&unit) {
+                        return;
+                    }
+                    state.syntax_errors.insert(unit, file.uri.clone());
+                }
+                // `fpp-check` ends at a syntax error and reports nothing
+                // of the analysis, in any file: what the analysis finds
+                // may follow from what the text with the syntax error no
+                // longer defines. A text that is read to its end with a
+                // name that is not written defines all it says: what the
+                // analysis reports is of the text as written
+                None => {
+                    let state = &*state;
+                    if (state.syntax_errors.keys())
+                        .any(|unit| !state.missing_names.contains_key(unit))
+                    {
+                        return;
+                    }
+                }
             }
         }
         if let Some(file) = diagnostic.span.file.upgrade()

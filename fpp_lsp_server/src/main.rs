@@ -1,3 +1,6 @@
+// The standard output is written by `fpp_core::output` alone
+#![cfg_attr(not(test), deny(clippy::print_stdout))]
+
 mod analysis;
 mod config;
 mod diagnostics;
@@ -113,7 +116,7 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
         let cwd = std::env::current_dir()?;
         match config::generate_config(&cwd) {
             Ok(path) => {
-                println!("Wrote {}", path.display());
+                fpp_core::output::text_to_stdout(&format!("Wrote {}\n", path.display()))?;
                 return Ok(());
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -248,6 +251,8 @@ fn serve(
 
 #[cfg(test)]
 mod navigation_sweep_tests;
+#[cfg(test)]
+mod planted_error_tests;
 #[cfg(test)]
 mod unrelated_error_tests;
 mod workspace_tests;

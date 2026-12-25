@@ -660,6 +660,12 @@ impl<E: DiagnosticEmitter> CompilerContext<E> {
         }
     }
 
+    /// The span of a node, unless the node is of a text read again since
+    pub fn node_try_get_span(&self, node: &Node) -> Option<&SpanData> {
+        self.spans
+            .try_get(self.nodes.try_get(node.handle)?.span_handle)
+    }
+
     pub fn span_get(&self, span: &Span) -> &SpanData {
         self.spans.get(span.handle)
     }

@@ -47,7 +47,12 @@ pub fn handle_hover(state: &GlobalState, request: HoverParams) -> Result<Option<
     };
     let at = target.range(state);
     Ok(match &target.named {
-        Named::Symbol(symbol) => Some(hover_for_symbol(state, at, symbol)),
+        // At its own name a definition is described by what is written;
+        // at a use, one that failed before it had what a hover says of it
+        // is not described at all, rather than with less
+        Named::Symbol(symbol) => (matches!(target.at, fpp_ast::Node::Name(_))
+            || !crate::util::is_without_what_is_said(state, symbol))
+        .then(|| hover_for_symbol(state, at, symbol)),
         Named::Member(machine, member) => Some(hover_for_sm_symbol(state, at, machine, member)),
         Named::Port(port) => Some(hover_for_port_instance(state, at, port)),
         Named::Definition(name, def) => hover_for_node(state, at, name, *def),

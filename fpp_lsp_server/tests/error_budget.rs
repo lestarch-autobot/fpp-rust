@@ -86,9 +86,9 @@ fn within_the_budget_every_error_is_shown() {
 /// A component is kept without the member that failed, for its other
 /// members to be looked up: what the analysis reports of it from there on
 /// may be a consequence of that member and is not shown (here the type of
-/// a channel, the missing record of the container, the channel of the
-/// packet). The record is the error that the analysis showed before it
-/// went on.
+/// the record and of a channel, the missing record of the container, the
+/// channel of the packet): the one error is that of `fpp-check`, the type
+/// that is not defined (finding 3 of the fourteenth external review).
 #[test]
 fn what_follows_from_a_member_left_out_of_a_component_is_not_shown() {
     let text = "module Fw { port Time\n port DpRequest\n port DpResponse\n port DpSend\n \
@@ -105,10 +105,7 @@ fn what_follows_from_a_member_left_out_of_a_component_is_not_shown() {
     let found = diagnostics("error_budget_component", text, 0);
     assert_eq!(
         messages(&found),
-        [
-            "symbol NoSuchType is not defined",
-            "type of record is not displayable"
-        ],
+        ["symbol NoSuchType is not defined"],
         "{found:?}"
     );
 }

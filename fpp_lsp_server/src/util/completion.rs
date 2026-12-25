@@ -27,7 +27,50 @@ pub(crate) fn is_absolute(parts: &[SyntaxToken]) -> bool {
         .is_some_and(|before| before.kind() == SyntaxKind::DOT)
 }
 
-pub fn symbol_to_completion_item(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
+/// The completion item of `symbol`: none for a symbol that the analysis
+/// does not have, because it is inside a member that failed
+/// (`Analysis::is_inside_what_is_left_out`), or has without the value or
+/// the type that the item says ([`is_without_what_is_said`])
+pub fn symbol_to_completion_item(state: &GlobalState, symbol: &Symbol) -> Option<CompletionItem> {
+    (!state.analysis.is_inside_what_is_left_out(symbol) && !is_without_what_is_said(state, symbol))
+        .then(|| completion_item_of(state, symbol))
+}
+
+/// Whether the analysis left `symbol` (or the definition that it is in)
+/// out before it had the value (of a constant) or the type (of a type, of
+/// a parameter of a port) that its hover and its completion item say:
+/// there is neither then, rather than one that says less than that of
+/// the valid definition. Not so in a file with a syntax error, a text
+/// that is being written: its names are described and offered with what
+/// is known of them.
+pub fn is_without_what_is_said(state: &GlobalState, symbol: &Symbol) -> bool {
+    let analysis = &state.analysis;
+    let lacks = match symbol {
+        Symbol::EnumConstant(_) | Symbol::Constant(_) | Symbol::TemplateConstantArg { .. } => {
+            !analysis.value_map.contains_key(&symbol.node())
+        }
+        Symbol::StructType(_)
+        | Symbol::AbsType(_)
+        | Symbol::AliasType(_)
+        | Symbol::ArrayType(_)
+        | Symbol::EnumType(_)
+        | Symbol::TemplateTypeArg { .. } => !analysis.type_map.contains_key(&symbol.node()),
+        Symbol::Port(port) => (port.params.iter())
+            .any(|param| !analysis.type_map.contains_key(&param.type_name.node_id)),
+        _ => false,
+    };
+    if !lacks || !analysis.is_by_what_is_left_out(symbol) {
+        return false;
+    }
+    // The analysis may be older than the texts (it is debounced): the
+    // definition of the symbol may be of a text read again since
+    let Some(span) = state.context.node_try_get_span(&symbol.node()) else {
+        return true;
+    };
+    !(span.file.upgrade()).is_some_and(|file| state.diagnostics.has_a_syntax_error_in(&file.uri))
+}
+
+fn completion_item_of(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
     let symbol_kind = symbol_kind_name(symbol);
     let description = {
         // The symbol may come from a stale analysis snapshot whose backing node
@@ -299,7 +342,7 @@ pub fn completion_items_in_name_group(
         .into_iter()
         .map(|scope| {
             (scope.get_group(ng).iter())
-                .map(|(_, s)| symbol_to_completion_item(state, s))
+                .filter_map(|(_, s)| symbol_to_completion_item(state, s))
                 .collect()
         })
         .collect();
@@ -355,7 +398,7 @@ pub fn completion_items_for_postfix_expr(
             scope
                 .get_group(NameGroup::Value)
                 .iter()
-                .map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
+                .filter_map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
                 .collect::<Vec<_>>()
         })
     {
@@ -472,7 +515,7 @@ pub fn completion_items_for_qual_ident(
             let global = state.analysis.global_scope.get_group(ng);
             return Some(
                 (global.iter())
-                    .map(|(_, symbol)| symbol_to_completion_item(state, symbol))
+                    .filter_map(|(_, symbol)| symbol_to_completion_item(state, symbol))
                     .collect(),
             );
         }
@@ -493,7 +536,7 @@ pub fn completion_items_for_qual_ident(
             scope
                 .get_group(ng)
                 .iter()
-                .map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
+                .filter_map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
                 .collect()
         })
 }

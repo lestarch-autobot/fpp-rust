@@ -79,6 +79,12 @@ pub fn lower_component(a: &Analysis, name: &str) -> Result<Diagram, LowerError> 
     })?;
 
     let qualified_name = a.get_qualified_name(&component.symbol);
+    if !a.has_all_of(&component.symbol) {
+        return Err(LowerError::Incomplete {
+            kind: DiagramKind::Component,
+            name: qualified_name,
+        });
+    }
     check_port_count(DiagramKind::Component, &qualified_name, [component])?;
     let node = component_def_node(a, component, &qualified_name);
 
@@ -98,6 +104,12 @@ pub fn lower_topology(a: &Analysis, name: &str) -> Result<Diagram, LowerError> {
         name: name.to_string(),
     })?;
 
+    if !a.has_all_of_topology(topology) {
+        return Err(LowerError::Incomplete {
+            kind: DiagramKind::Topology,
+            name: topology.qualified_name.clone(),
+        });
+    }
     let instances: Vec<ComponentInstance> = topology.component_instance_map().into_keys().collect();
     check_port_count(
         DiagramKind::Topology,
@@ -130,6 +142,12 @@ pub fn lower_connection_group(
         name: topology_name.to_string(),
     })?;
 
+    if !a.has_all_of_topology(topology) {
+        return Err(LowerError::Incomplete {
+            kind: DiagramKind::ConnectionGroup,
+            name: topology.qualified_name.clone(),
+        });
+    }
     // A group without connections is in the definition only
     let is_defined = |graphs: &[fpp_ast::SpecDirectConnectionGraph]| {
         graphs.iter().any(|graph| graph.name.data == group)

@@ -7,6 +7,7 @@ mod jvm_case;
 mod map;
 mod native_path;
 mod node;
+pub mod output;
 mod reference_location;
 mod span;
 pub mod stack;

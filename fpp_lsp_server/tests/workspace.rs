@@ -699,3 +699,103 @@ fn a_topology_that_imports_one_in_error_is_analyzed() {
     assert_eq!(client.messages_shown(), Vec::<String>::new());
     client.stop();
 }
+
+/// `fpp/reloadWorkspace` reads the project again from the disk: the
+/// configuration, the locations file and every model (fourteenth review,
+/// finding 4: the locations file and the models were taken from the texts
+/// read before, so that nothing was reloaded). The files change on the disk
+/// only: no `didChangeWatchedFiles`, no document is open, edited or closed,
+/// and the reload is the one request sent. It is the one request of the
+/// server that says it reloads (`lsp_ext.rs`); an editor without a file
+/// watcher has no other way to say that the disk changed.
+#[test]
+fn reload_reads_the_changed_files_from_the_disk() {
+    let defs = "module Demo {\n  port Tick(count: U32)\n}\n";
+    let uses = "module Demo {\n  passive component Counter {\n    sync input port tick: Demo.Tick\n  }\n}\n";
+    let locs =
+        "locate port Demo.Tick at \"defs.fpp\"\nlocate component Demo.Counter at \"uses.fpp\"\n";
+    let cache = "locate port Demo.Tick at \"../defs.fpp\"\nlocate component Demo.Counter at \"../uses.fpp\"\n";
+    let projects: [(&str, &str, &str); 3] = [
+        ("locs", "locs: locs.fpp\n", "locs.fpp"),
+        ("cache", "buildCache: build\n", "build/locs.fpp"),
+        ("scan", "scanWorkspace: true\n", "locs.fpp"),
+    ];
+    let undefined = |name: &str| vec![(2, 31, 2, 35, format!("symbol {name} is not defined"))];
+    for (name, configuration, locations) in projects {
+        let workspace = Workspace::new(
+            &format!("reload_from_disk_{name}"),
+            &[
+                (".fpp-lsp", configuration),
+                ("defs.fpp", defs),
+                ("uses.fpp", uses),
+                ("locs.fpp", locs),
+                ("build/locs.fpp", cache),
+            ],
+        );
+        let uri = workspace.uri("uses.fpp");
+        let mut client = Client::start(&workspace);
+        client.sync();
+        assert_eq!(client.diagnostics(&uri), [], "{name}: at the start");
+        // The line of the definition of the port, as the server answers it
+        let defined = |client: &mut Client| {
+            let answer = client.request(
+                "textDocument/definition",
+                json!({"textDocument": {"uri": uri}, "position": {"line": 2, "character": 32}}),
+            );
+            let at = &answer["result"];
+            let at = if at.is_array() { &at[0] } else { at };
+            at.pointer("/range/start/line")
+                .or(at.pointer("/targetSelectionRange/start/line"))
+                .and_then(Value::as_u64)
+        };
+        assert_eq!(defined(&mut client), Some(1), "{name}: at the start");
+
+        // A model changes: the answers are those of the new text
+        workspace.write("defs.fpp", &format!("\n\n{defs}"));
+        client.request("fpp/reloadWorkspace", Value::Null);
+        client.sync();
+        assert_eq!(defined(&mut client), Some(3), "{name}: model changed");
+
+        // A model gets an error: it is reported
+        workspace.write("defs.fpp", &defs.replace("Tick", "Tock"));
+        client.request("fpp/reloadWorkspace", Value::Null);
+        assert_eq!(
+            client.diagnostics_when(&uri, |d| !d.is_empty()),
+            undefined("Tick"),
+            "{name}: model in error"
+        );
+        workspace.write("defs.fpp", defs);
+        client.request("fpp/reloadWorkspace", Value::Null);
+        assert_eq!(
+            client.diagnostics_when(&uri, |d| d.is_empty()),
+            [],
+            "{name}: model restored"
+        );
+
+        // The locations file changes (a project that scans does not read it)
+        if name != "scan" {
+            let text = std::fs::read_to_string(workspace.path(locations)).unwrap();
+            workspace.write(locations, &text.replace("defs.fpp", "nowhere.fpp"));
+            client.request("fpp/reloadWorkspace", Value::Null);
+            let reported = client.diagnostics_when(&uri, |d| !d.is_empty());
+            assert_eq!(reported.len(), 1, "{name}: locations: {reported:?}");
+            workspace.write(locations, &text);
+            client.request("fpp/reloadWorkspace", Value::Null);
+            assert_eq!(
+                client.diagnostics_when(&uri, |d| d.is_empty()),
+                [],
+                "{name}: locations restored"
+            );
+        }
+
+        // A model that the project did not have is read
+        if name == "scan" {
+            workspace.write("more.fpp", "constant c = nosuch\n");
+            let more = workspace.uri("more.fpp");
+            client.request("fpp/reloadWorkspace", Value::Null);
+            let reported = client.diagnostics_when(&more, |d| !d.is_empty());
+            assert_eq!(reported.len(), 1, "{name}: new model: {reported:?}");
+        }
+        client.stop();
+    }
+}

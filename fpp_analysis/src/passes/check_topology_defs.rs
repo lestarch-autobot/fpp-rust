@@ -73,6 +73,11 @@ impl CheckTopologyDefs {
             a.skip("the symbol of a topology");
             return ControlFlow::Continue(());
         };
+        if a.refused_topologies.contains(&symbol) {
+            // Reported where it was resolved: who comes to it again (its
+            // own member, or one that imports it) is left out
+            return ControlFlow::Break(());
+        }
         if a.topology_map.contains_key(&symbol) {
             // Topology is already in the map: nothing to do
             a.early();
@@ -119,6 +124,12 @@ impl CheckTopologyDefs {
         top.import_chain = import_chain;
         if let Err(err) = resolve_topology::resolve(a, &mut top) {
             err.emit();
+            // A topology that is not resolved to its end is not used past
+            // this error (an editor): absent, never half numbered
+            if a.goes_on_past_errors() && !top.numbered {
+                a.refused_topologies.insert(symbol);
+                return ControlFlow::Break(());
+            }
         }
         a.spend(top.members() + 1);
         a.topology_map.insert(symbol, top);

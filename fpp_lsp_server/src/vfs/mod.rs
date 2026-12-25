@@ -134,6 +134,13 @@ impl Vfs {
         }
     }
 
+    /// Forget every text read from disk; the documents that are open in
+    /// the editor keep the text of the editor.
+    pub(crate) fn forget_every_fs(&self) {
+        let mut files = self.files.write().unwrap_or_else(PoisonError::into_inner);
+        files.retain(|_, file| !matches!(file.content, FileContent::Fs(_)));
+    }
+
     /// True if `path` is open in the editor.
     pub(crate) fn is_open(&self, path: &str) -> bool {
         matches!(self.files.read().unwrap_or_else(PoisonError::into_inner).get(path), Some(file) if matches!(file.content, FileContent::Lsp(_)))

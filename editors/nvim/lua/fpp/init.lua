@@ -14,7 +14,7 @@ local defaults = {
   -- Server logging level: debug | info | warn | error | off.
   log_level = "error",
   -- Markers used to locate the workspace root, in priority order.
-  root_markers = { "locs.fpp", ".git" },
+  root_markers = { ".fpp-lsp", "locs.fpp", ".git" },
 }
 
 M.config = vim.deepcopy(defaults)
