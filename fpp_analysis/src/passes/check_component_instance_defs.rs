@@ -87,8 +87,14 @@ impl<'ast> Visitor<'ast> for CheckComponentInstanceDefs {
 }
 
 impl CheckComponentInstanceDefs {
-    /// Ensure that ID ranges do not overlap
-    pub fn check_id_ranges(a: &Analysis) {
+    /// Ensure that ID ranges do not overlap: the error is of the instance
+    /// whose location is reported
+    pub fn check_id_ranges(a: &mut Analysis) -> ControlFlow<()> {
+        let overlap = Self::overlapping_id_ranges(a);
+        a.report_of_members(overlap.into_iter().collect())
+    }
+
+    fn overlapping_id_ranges(a: &Analysis) -> Option<(fpp_core::Node, SemanticError)> {
         // The instances in the iteration order of the Scala map from symbols
         // to instances (CheckComponentInstanceDefs.scala, `checkIdRanges`);
         // the sort is stable, so instances with the same base ID stay in it
@@ -107,7 +113,7 @@ impl CheckComponentInstanceDefs {
             if i2.max_id >= i2.base_id && i1.base_id >= i2.base_id {
                 // Error: i2 has a nonempty ID range, and
                 // base id for i1 lies in the ID range of i2
-                SemanticError::OverlappingIdRanges {
+                let error = SemanticError::OverlappingIdRanges {
                     base_id1: Box::new(i1.base_id.clone()),
                     name1: i1.get_unqualified_name().to_string(),
                     loc1: i1.get_loc(),
@@ -115,15 +121,14 @@ impl CheckComponentInstanceDefs {
                     max_id2: Box::new(i2.max_id.clone()),
                     name2: i2.get_unqualified_name().to_string(),
                     loc2: i2.get_loc(),
-                }
-                .emit();
-                return;
+                };
+                return Some((i1.node.node_id, error));
             } else if i1.max_id < i2.base_id {
                 // OK: ID ranges do not overlap; continue checking
                 idx += 1;
             } else {
                 // Error: Base id for i2 lies in the ID range of i1
-                SemanticError::OverlappingIdRanges {
+                let error = SemanticError::OverlappingIdRanges {
                     base_id1: Box::new(i2.base_id.clone()),
                     name1: i2.get_unqualified_name().to_string(),
                     loc1: i2.get_loc(),
@@ -131,10 +136,10 @@ impl CheckComponentInstanceDefs {
                     max_id2: Box::new(i1.max_id.clone()),
                     name2: i1.get_unqualified_name().to_string(),
                     loc2: i1.get_loc(),
-                }
-                .emit();
-                return;
+                };
+                return Some((i2.node.node_id, error));
             }
         }
+        None
     }
 }

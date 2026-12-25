@@ -893,6 +893,13 @@ struct Counts {
 }
 
 fn report(failures: &[String], counts: &Counts) {
+    // Every error of every case was reported in the visit of a member,
+    // which the rule then left out (`Analysis::errors_outside_the_rule`)
+    assert_eq!(
+        crate::diagnostics::errors_outside_the_rule(),
+        0,
+        "errors were reported outside the rule of failed items"
+    );
     println!("{counts:?}");
     if !failures.is_empty() {
         let shown: Vec<&str> = failures.iter().take(60).map(String::as_str).collect();

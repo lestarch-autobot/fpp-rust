@@ -709,6 +709,43 @@ fn a_topology_without_an_instance_has_no_dictionary() {
     );
 }
 
+/// Fifteenth review, finding 1: the check of the identifier ranges is no
+/// walk of members, and reported outside the rule, so the topology with
+/// the two instances had its dictionary and a packet that named a channel
+/// "not in the dictionary". The one diagnostic is that of `fpp-check`.
+#[test]
+fn an_instance_in_the_range_of_another_is_left_out() {
+    let directory = scratch("reviewed15/id-ranges");
+    for (file, text) in [
+        ("fw.fpp", "module Fw {\n  port Tlm\n  port Time\n}\n"),
+        (
+            "m.fpp",
+            "module M {\n  passive component C {\n    telemetry port tlmOut\n    \
+             time get port timeGet\n    telemetry Ch: U32\n  }\n  \
+             instance c1: C base id 0x100\n  instance c2: C base id 0x100\n}\n",
+        ),
+        (
+            "top.fpp",
+            "module M {\n  deployment topology Top {\n    instance c1\n    instance c2\n    \
+             telemetry packets P {\n      packet A id 1 group 1 {\n        c1.Ch\n        \
+             c2.Ch\n      }\n    }\n  }\n}\n",
+        ),
+    ] {
+        std::fs::write(directory.join(file), text).unwrap();
+    }
+    let state = workspace(&directory);
+    assert_eq!(
+        published(&state),
+        [(
+            "m.fpp".to_string(),
+            6,
+            "base ID 256 for instance c1 lies inside the ID range [256, 256] for instance c2"
+                .to_string()
+        )]
+    );
+    assert_eq!(state.analysis.errors_outside_the_rule(), 0);
+}
+
 /// The analysis is older than the texts between an edit and the next
 /// analysis: a definition that it left out, of a text read again since,
 /// is asked about without the worker ending
