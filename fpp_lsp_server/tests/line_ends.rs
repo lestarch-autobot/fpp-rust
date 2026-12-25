@@ -49,11 +49,14 @@ fn the_first_lexer_error_is_the_one_reported() {
     client.stop();
 }
 
-/// A document can have a diagnostic per line. The server keeps the
-/// first 10,000 of a document, in the order of the analysis, and one more
-/// that says so: the same ones for the same text.
+/// A document with an error of the analysis on every line gets one
+/// diagnostic, the first, which is the one of `fpp-check`
+/// (`docs/lsp-navigation.md`, "One error of the analysis is published").
+/// The count that bounds the diagnostics of a document
+/// (`DIAGNOSTICS_LIMIT`, 10,000) is not reached by the analysis: one below
+/// it, at it, one above and three times it give the same diagnostic.
 #[test]
-fn the_diagnostics_of_a_document_are_kept_up_to_a_count() {
+fn of_an_error_on_every_line_the_first_is_published() {
     let limit = 10_000;
     for errors in [limit - 1, limit, limit + 1, 3 * limit] {
         // Each line but the first defines `a` again
@@ -62,30 +65,14 @@ fn the_diagnostics_of_a_document_are_kept_up_to_a_count() {
         let a = workspace.uri("a.fpp");
         let mut client = Client::start(&workspace);
         client.open(&a, &text);
-        let expected = errors.min(limit + 1);
-        let diagnostics = client.diagnostics_when(&a, |d| d.len() >= expected);
-        assert_eq!(diagnostics.len(), expected, "{errors} errors");
-        for (at, diagnostic) in diagnostics.iter().take(limit).enumerate() {
-            let line = at as u64 + 1;
-            assert_eq!(
-                *diagnostic,
-                (line, 0, line, 14, "redefinition of symbol a".to_string())
-            );
-        }
-        if errors > limit {
-            let line = limit as u64 + 1;
-            assert_eq!(
-                diagnostics[limit],
-                (
-                    line,
-                    0,
-                    line,
-                    14,
-                    "the diagnostics of this document after the first 10000 are not shown"
-                        .to_string()
-                )
-            );
-        }
+        let diagnostics = client.diagnostics_when(&a, |d| !d.is_empty());
+        client.sync();
+        assert_eq!(diagnostics, client.diagnostics(&a), "{errors} errors");
+        assert_eq!(
+            diagnostics,
+            [(1, 0, 1, 14, "redefinition of symbol a".to_string())],
+            "{errors} errors"
+        );
         client.stop();
     }
 }

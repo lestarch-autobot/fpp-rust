@@ -9,4 +9,5 @@ fn the_output_cannot_be_written() {
     let exe = env!("CARGO_BIN_EXE_fpp_lsp_parser");
     cannot_be_written(exe, "fpp_lsp_parser", &[], b"module M { }\n");
     cannot_be_written(exe, "fpp_lsp_parser", &["--help"], b"");
+    cannot_be_written(exe, "fpp_lsp_parser", &["--version"], b"");
 }

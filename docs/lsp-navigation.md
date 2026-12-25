@@ -328,9 +328,20 @@ after a member of a component that failed). They are under it now:
   (`uses_what_holds_one_left_out`, `InMember::Follows`): what a pass
   reports there (a port of a topology that lacks one of its instances) may
   follow from what the definition lacks, so the member is left out without
-  a diagnostic. Errors of members that depend on nothing left out are
-  published: two independent errors are two diagnostics, where `fpp-check`
-  ends at the first.
+  a diagnostic.
+- **One error of the analysis is published: its first.** It is the error
+  that `fpp-check` reports for the model, and `fpp-check` ends there. The
+  analysis of the editor goes on for the answers, and nothing that it
+  reports after its first error is published, whatever the class of
+  either error and whether or not the second depends on the first (two
+  errors that share nothing, in two files: one diagnostic). With the
+  first corrected, the next analysis publishes the next. There is no list
+  of classes that publish more: the rule is in one place
+  (`LspDiagnosticsEmitter::emit`, `AFTER_AN_ERROR`), after the place of
+  the syntax errors, and `of_two_independent_errors_the_first_is_published`
+  holds the server to what the reference reports for nine such models
+  (`tests/models/independent`, checked by `scripts/server-fixtures.py`).
+  Warnings are not errors and are all published.
 - **Syntax errors.** Of a file, the first one is published (as
   `fpp-check`; the parser reads on for the answers only). If the text is
   not read to its end with a supplied name (a lexer error, a missing
@@ -394,15 +405,69 @@ F Prime 45 minutes (measured 5). On F Prime the identifiers asked are one
 in eight, by a hash of a fixed seed, the path and the index (the same on
 every run and platform); diagrams are asked for every file.
 
-Not covered, and counted by the test (`unused`): 31 of the 406 classes
-have a new-file case but none in a used definition.
+Of the 406 classes, 398 have a case in a used definition. For 18 of them
+no model of the tests has a valid twin with definitions to use (the model
+is one line, or the only definition is the one with the error): each has
+a model written for it in `tests/models/planted/written`, which the
+generator tries first and refuses if the reference gives it no such case.
+The fifteenth review found the reason of the generator wrong for the
+overlaps of identifier ranges: the reference prints the place of such an
+error after its message ("c1 is defined here"), and the generator read
+no place; it reads that one now, and those classes have their case from
+the models of the tests.
 
-| Classes | Reason given by the generator | Why |
+Not covered, and required by the test to be exactly these: the 8 classes
+`cannot open file ...` (reason `command line`). They are errors of the
+command line of a test (a file named there that is not), the reference
+accepts the model, and the editor has no command line: no definition can
+hold them.
+
+### Errors outside the rule
+
+A check that reports through `Analysis::member`, `Analysis::or_leave_out`
+or `Analysis::report_of_members` marks the member of the error as failed.
+One that reported by itself would not (the fifteenth review: the overlap
+of two identifier ranges, the values of the framework constants, the
+arguments of an interface template; the instance stayed, and a packet of
+another file got "channel ... is not in the dictionary"). Two proofs keep
+every check under the rule:
+
+- `SemanticError::emit` counts the errors reported while no member is
+  visited, in an analysis that goes on (`Analysis::errors_outside_the_rule`).
+  The planted sweeps (every class of the reference, on the reference
+  models and on F Prime) and the tests of the edits require zero.
+- `every_step_of_the_list_is_a_pass` (`check_semantics.rs`) reads the list
+  of the passes: every step is `.pass(a)?`, and no pass writes a
+  diagnostic of its own.
+
+The list of the checks that are allowed to report outside the rule is
+empty.
+
+## The edits of the server
+
+The requests that answer with an edit of the text, each applied in a test
+and the text with the edit analyzed (`fpp_lsp_server/src/edit_tests.rs`):
+
+| Request | Edit | Test |
 | --- | --- | --- |
-| 8 `cannot open file ...` | `twin` | errors of the command line: no definition holds them |
-| 9 others (`end of input`, `group expected`, three overlaps of identifier ranges, two framework types, one conversion, one redefinition) | `twin` | no removal of lines, as written or as the body of a component, that the reference accepts |
-| 11 (`not a component symbol` and its like, three undefined symbols, a template arity) | `users` | the valid twin defines nothing that another file can use |
-| 3 (two overlaps of identifier ranges, one matched numbering) | `moved` | with the users' file the reference reports the error elsewhere |
+| `textDocument/codeAction` | "Omit N telemetry channels", the only action: adds the channels that no packet holds to the `omit` list of the packet set | six workspaces of `tests/models/edits`, and the Ref deployment of F Prime |
+| `textDocument/formatting` | the whole document | every file of the six workspaces, after the action |
+
+The server has no rename, no range formatting, no on-type formatting and
+no command that edits; a completion item carries the name to insert and
+no edit.
+
+The action writes each channel as `instance.channel` with the shortest
+name of the instance that resolves where the packet set is written (in
+`module Ref { topology Ref { ... } }`, `Ref.cmdSeq` names nothing: `Ref`
+is the topology there). If no name of an instance resolves there, no
+action is offered. Both requests keep the line ends of the document
+(`\r\n` or `\n`, by its first line).
+
+The oracle is not the server: `scripts/server-fixtures.py` runs the
+reference `fpp-check` on `before` (refused), `after` and `formatted`
+(accepted) of each workspace; on F Prime the text with the edit has the
+lines that F Prime has, which the reference accepts.
 
 ## A name that the parser supplied
 

@@ -1,0 +1,2 @@
+a.fpp:1: invalid component instance definition c: passive component may not have queue size
+b.fpp:4: symbol gx is not defined

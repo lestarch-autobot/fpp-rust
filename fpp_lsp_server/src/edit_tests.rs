@@ -14,13 +14,13 @@
 //! `after` is formatted and the edit applied, and the files are those of
 //! `formatted`. The server reports nothing on `after` nor on `formatted`.
 //! That the reference accepts them is not taken from the server:
-//! `scripts/edit-fixtures.py` runs the Scala `fpp-check` on the three
+//! `scripts/server-fixtures.py` runs the Scala `fpp-check` on the three
 //! directories of each case (`before` refused, the other two accepted).
 //! `FPP_EDITS_UPDATE=1` writes `after` and `formatted`.
 #![cfg(test)]
 
 use crate::global_state::GlobalState;
-use crate::navigation_sweep_tests::{copy, scratch, workspace};
+use crate::navigation_sweep_tests::{FPRIME_MODEL, copy, scratch, workspace};
 use lsp_types::{CodeActionOrCommand, CodeActionParams, Position, Range, TextEdit, Uri};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -258,4 +258,66 @@ fn an_edit_keeps_the_line_ends() {
         }
     }
     assert!(seen > 50, "{seen} line ends");
+}
+
+/// The Ref deployment of F Prime, whose module and topology have one name
+/// (`Ref.Ref`): with an entry of its `omit` list removed, the code action
+/// at the diagnostic of the channel is applied, and the file has the lines
+/// that it had in F Prime (the entry as F Prime writes it, which the
+/// reference accepts; at the end of the list, so the lines are compared
+/// in order of text), and the server reports nothing. The entries: of an
+/// instance of the module of the topology, of another module, and the
+/// last one.
+#[test]
+#[ignore = "needs a checkout of nasa/fprime: FPP_NAVIGATION_FPRIME"]
+fn the_omit_action_on_the_ref_deployment_of_f_prime() {
+    const PACKETS: &str = "TestDeploymentsProject/Ref/Top/RefPackets.fppi";
+    let fprime = PathBuf::from(
+        std::env::var_os("FPP_NAVIGATION_FPRIME").expect("FPP_NAVIGATION_FPRIME is not set"),
+    );
+    let directory = scratch("edits/fprime");
+    for model in FPRIME_MODEL {
+        copy(&fprime.join(model), &directory.join(model), &|path| {
+            path.file_name().is_some_and(|name| name == "test")
+        });
+    }
+    let packets = directory.join(PACKETS);
+    let valid = std::fs::read_to_string(&packets).unwrap();
+    let sorted = |text: &str| -> Vec<String> {
+        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+        lines.sort();
+        lines
+    };
+    for entry in [
+        "  cmdSeq.CS_CurrentSequence\n",
+        "  CdhCore.cmdDisp.CommandErrors\n",
+        "  wasmSeq.SeqName\n",
+    ] {
+        assert_eq!(valid.matches(entry).count(), 1, "{entry:?} in {PACKETS}");
+        std::fs::write(&packets, valid.replacen(entry, "", 1)).unwrap();
+        let state = workspace(&directory);
+        let reported = published(&state);
+        let [(file, line, message)] = &reported[..] else {
+            panic!("without {entry:?}: not one diagnostic: {reported:?}");
+        };
+        assert!(message.contains("RefPackets"), "{message}");
+        let file = crate::uri::to_file_path(file).unwrap();
+        let character = (state.diagnostics.all().values().flatten().next())
+            .unwrap()
+            .range
+            .start
+            .character;
+        let actions = code_actions(&state, &file, *line, character);
+        drop(state);
+        for (uri, edits) in edits_of(&actions) {
+            let path = crate::uri::to_file_path(&uri).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            std::fs::write(&path, applied(&text, &edits)).unwrap();
+        }
+        let after = std::fs::read_to_string(&packets).unwrap();
+        assert_eq!(sorted(&after), sorted(&valid), "without {entry:?}");
+        let state = workspace(&directory);
+        assert_eq!(published(&state), vec![], "without {entry:?}");
+        assert_eq!(state.analysis.errors_outside_the_rule(), 0);
+    }
 }

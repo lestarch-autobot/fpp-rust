@@ -48,11 +48,14 @@ Rows (tab separated; `\\n`, `\\t`, `\\\\` escaped in texts):
         names.
     none  class  source  reason
         A class without a row: no lines whose removal the reference
-        accepts (`twin`), no definition of the twin that the users' file can
+        accepts (`twin`), the error is of the command line of the test and
+        the reference accepts the model (`command line`), no definition of the twin that the users' file can
         use (`users`), the error is not in the model with the users' file
         (`moved`), or the reference does not report in that workspace what
         it reports for the model alone, because the model and the workspace
-        define the same names (`another error with ...`).
+        define the same names (`another error with ...`). A class of which
+        no model of the tests has a row in a used definition gets it from a
+        model of `written/`, where there is one.
 """
 import argparse
 import hashlib
@@ -66,6 +69,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "fpp_lsp_server/tests/models/planted/cases.tsv"
+WRITTEN = CASES.parent / "written"
 FPRIME_MODEL = ["CFDP", "Drv", "Fpp", "Fw", "Os", "Svc", "Utils", "cmake", "default",
                 "TestDeploymentsProject/Ref"]
 PLANTED = "zz-planted.fpp"
@@ -138,8 +142,11 @@ class Reference:
         if not error:
             return ("", 0, "?" + done.stderr.strip()[:200])
         place = re.search(r"(?m)^(.*):(\d+)\.(\d+)$", done.stderr)
-        if not place or place.start() > error.start():
+        if not place:
             return ("", 0, error.group(1))
+        # (An error of two definitions has no place of its own: "c1 is
+        # defined here" and its place follow the message, and that first
+        # one is where the editor shows it)
         file = place.group(1)
         try:
             file = str(Path(file).resolve().relative_to(Path(cwd).resolve()))
@@ -253,12 +260,14 @@ FILLERS = ["", "async input port zzIn: serial"]
 ELSEWHERE = 3
 
 
-def twin(reference, text, error_line):
+def twin(reference, text, error_line, open_too=False):
     """(first, last, filler) of the fewest lines whose replacement by
     `filler` (in the first, the others blank) the reference accepts; None
     if none of the first TWIN_TRIES. Lines with the line of the error are
     tried first; then up to ELSEWHERE lines anywhere (the error is in what
-    a definition lacks for those lines, and is reported at its head)."""
+    a definition lacks for those lines, and is reported at its head).
+    The lines close what they open, but with `open_too` (a written model
+    of an unclosed definition)"""
     lines = text.split("\n")
     n = len(lines)
     tries = 0
@@ -279,7 +288,7 @@ def twin(reference, text, error_line):
             last = first + size - 1
             if not any(l.strip() for l in lines[first:last + 1]):
                 continue
-            if not balanced(lines[first:last + 1]):
+            if not open_too and not balanced(lines[first:last + 1]):
                 continue
             for filler in FILLERS:
                 tries += 1
@@ -520,7 +529,7 @@ def generate(args):
         with tempfile.TemporaryDirectory() as tmp:
             write(Path(tmp) / PLANTED, text)
             alone = reference.check([PLANTED], tmp)
-        found = twin(reference, text, alone[1]) if alone else None
+        found = twin(reference, text, alone[1], path.parent == WRITTEN) if alone else None
         wrap = ""
         if found is None:
             # No twin of the model: the model as the body of a component
@@ -548,7 +557,8 @@ def generate(args):
             write(Path(tmp) / PLANTED, text)
             (Path(tmp) / USERS).write_text(users)
             expected = reference.check([PLANTED, USERS], tmp)
-        if not users or expected is None or expected[0] != PLANTED:
+        # (An error at the end of the input has no place in either)
+        if not users or expected is None or (expected[0], expected[2]) != (alone[0], alone[2]):
             return ["none", cls, source, "moved" if users else "users"]
         return ["used", cls, source, str(found[0]), str(found[1]), esc(users),
                 expected[0], str(expected[1]), esc(expected[2]), more(text), wrap, found[2]]
@@ -581,6 +591,18 @@ def generate(args):
         # Not known: the reference names no more than its first error here
         return "*" if errors else ""
 
+    # The models written for the classes of which no model of the tests
+    # has a twin with definitions to use: tried first
+    written = {}
+    for path in sorted(WRITTEN.glob("*.fpp")):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(Path(tmp) / PLANTED, read(path))
+            alone = reference.check([PLANTED], tmp)
+        if alone is None or message_class(alone[2]) not in classes:
+            sys.exit(f"{path}: not a model of a class of the tests")
+        if written.setdefault(message_class(alone[2]), path) != path:
+            sys.exit(f"{path}: the class has another written model")
+
     def of_class(item):
         number, (cls, models) = item
         rows = []
@@ -591,14 +613,18 @@ def generate(args):
             write(Path(tmp) / PLANTED, text)
             alone = reference.check([PLANTED], tmp)
         if alone is None:
-            return [["none", cls, source, "twin"]]
+            if cls in written and (row := used(cls, written[cls]))[0] == "used":
+                return [row]
+            return [["none", cls, source, "command line"]]
         # A new file of F Prime
         with tempfile.TemporaryDirectory() as tmp:
             workspace_of(fprime, files, tmp)
             write(Path(tmp) / PLANTED, text)
             expected = reference.check(files + [PLANTED], tmp)
         others = more(text)
-        tried = [used(cls, path)]
+        tried = [used(cls, written[cls])] if cls in written else []
+        if not tried or tried[-1][0] != "used":
+            tried.append(used(cls, path))
         if expected != alone:
             rows.append(["none", cls, source, "another error with fprime"])
         else:
@@ -624,6 +650,8 @@ def generate(args):
             if tried[-1][0] == "used":
                 break
             tried.append(used(cls, path))
+        if cls in written and tried[0][0] != "used":
+            sys.exit(f"{written[cls]}: no row in a used definition ({tried[0][3]})")
         rows.append(tried[-1] if tried[-1][0] == "used" else tried[0])
         return rows
 

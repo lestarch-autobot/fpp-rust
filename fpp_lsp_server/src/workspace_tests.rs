@@ -446,12 +446,32 @@ module template Tmpl(instance myInst: Iface) {
     );
 }
 
-/// A template body is analyzed once per expansion, so the same line of the body
-/// carries one diagnostic per expansion. Each must point at the expansion
-/// specifier that produced it, or the editor shows indistinguishable duplicates.
+/// A template body is analyzed once per expansion, and an error of it is
+/// reported for the first: it must point at the expansion specifier that
+/// produced it. (The analysis publishes its first error only, as
+/// `fpp-check`: with that expansion corrected or removed, the next one
+/// names its own.)
 #[test]
 fn diagnostics_in_a_template_body_point_at_the_expansion() {
-    let dir = fixture_dir("ws_template_diagnostics");
+    let expansions = |text: &str, name: &str| -> Vec<u32> {
+        let dir = fixture_dir(name);
+        let (state, uri) = state_with_open_document(&dir, text);
+        let diagnostics = state.diagnostics.get(&uri);
+        (diagnostics.iter())
+            .filter(|d| d.range.start.line == 1)
+            .map(|d| {
+                let related = d
+                    .related_information
+                    .as_ref()
+                    .expect("related information present");
+                let expansion = related
+                    .iter()
+                    .find(|r| r.message == "expanded at")
+                    .unwrap_or_else(|| panic!("no expansion location in {related:?}"));
+                expansion.location.range.start.line
+            })
+            .collect()
+    };
     let text = "\
 module template Tmpl() {
   constant C = Undefined
@@ -463,36 +483,12 @@ module B {
   expand Tmpl()
 }
 ";
-    let (state, uri) = state_with_open_document(&dir, text);
-
-    let diagnostics = state.diagnostics.get(&uri);
-    let in_body: Vec<&lsp_types::Diagnostic> = diagnostics
-        .iter()
-        .filter(|d| d.range.start.line == 1)
-        .collect();
+    assert_eq!(expansions(text, "ws_template_diagnostics"), vec![4]);
+    let second_only = text.replace("module A {\n  expand Tmpl()\n}", "module A {\n\n}");
     assert_eq!(
-        in_body.len(),
-        2,
-        "expected one diagnostic per expansion, got {diagnostics:?}"
+        expansions(&second_only, "ws_template_diagnostics_second"),
+        vec![7]
     );
-
-    // Each diagnostic names its own `expand` specifier, so the two are distinct.
-    let mut expansion_lines: Vec<u32> = in_body
-        .iter()
-        .map(|d| {
-            let related = d
-                .related_information
-                .as_ref()
-                .expect("related information present");
-            let expansion = related
-                .iter()
-                .find(|r| r.message == "expanded at")
-                .unwrap_or_else(|| panic!("no expansion location in {related:?}"));
-            expansion.location.range.start.line
-        })
-        .collect();
-    expansion_lines.sort_unstable();
-    assert_eq!(expansion_lines, vec![4, 7]);
 }
 
 /// The server names its files by `file://` URI, while a location specifier names

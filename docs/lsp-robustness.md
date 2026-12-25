@@ -80,8 +80,12 @@ order they are reported, then one that says that the rest is not shown.
 The refusal of a file that is nested too deep is never among those left
 out. `fpp-query` prints up to the same count (`fpp_query/src/diag.rs`). A
 16 MiB file of stray characters has 3 million diagnostics;
-`fpp_lsp_server/tests/line_ends.rs` and `fpp_query/tests/long_lines.rs`
-test one below the count, at it, one above and three times it.
+`fpp_query/tests/long_lines.rs` tests one below the count, at it, one
+above and three times it. The server does not reach the count since it
+publishes one syntax error of a file and one error of the analysis
+(`lsp-navigation.md`): `fpp_lsp_server/tests/line_ends.rs` requires the
+one diagnostic for the same four numbers of errors, and the count stays
+as the bound of the list.
 
 A document that is opened with the text that was read from disk, and that
 includes no file, is not parsed and analyzed again

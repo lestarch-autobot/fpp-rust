@@ -342,6 +342,11 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                     {
                         return;
                     }
+                    // The analysis publishes one error, its first, which
+                    // is the one of `fpp-check`: of what it reports after
+                    // it, some passes would tell what follows from the
+                    // first and some would not
+                    AFTER_AN_ERROR.set(true);
                 }
             }
         }
