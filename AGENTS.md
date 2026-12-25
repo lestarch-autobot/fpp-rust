@@ -173,7 +173,14 @@ tests/supplemental/<tool>/<test>/
               the Java runtime differs between platforms only; see
               `conformance/platform-differentials.txt`
   java-options  JVM options for the reference tool (optional); `-Xss1g` gives
-              it the stack of the reference's native image, for deep nesting
+              it the stack of the reference's native image, for deep nesting.
+              A test whose reference run needs more than half the JVM's
+              default stack (1 MB) has it: near the default, whether the
+              run overflows depends on which JIT compiler has compiled the
+              frames (`fpp-to-fpp/rev4e_384` on a CI runner). To find such
+              tests: `FPP_REF_JAVA_OPTIONS="-Xss512k -XX:TieredStopAtLevel=1"
+              scripts/supplemental.py --update` must change nothing in a
+              test without the file
   *.fpp ...   input files
   expected/   generated: stdout, stderr, status, files/ (files the tool wrote),
               written (permissions and paths of what it created or wrote to)
