@@ -250,6 +250,8 @@ fn serve(
 }
 
 #[cfg(test)]
+mod edit_tests;
+#[cfg(test)]
 mod navigation_sweep_tests;
 #[cfg(test)]
 mod planted_error_tests;
