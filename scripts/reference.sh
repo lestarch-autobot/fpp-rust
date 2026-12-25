@@ -15,9 +15,16 @@ FPP_REFERENCE_JAR_URL="https://github.com/lestarch-autobot/fpp-rust/releases/dow
 # runtime (the message of an OutOfMemoryError changed between 25.0.4 and
 # 25.0.5, see HISTORY.md), so another release is another reference.
 # scripts/check-reference-jdk.sh fails for any other; the workflows install
-# this one (Temurin for the jar; `java-version` of actions/setup-java is its
-# version in the notation of that action).
+# this one (Temurin for the jar, with scripts/fetch-reference-jdk.sh).
 FPP_REFERENCE_JDK=25.0.5.1
+# Temurin of that release, which runs the jar (scripts/fetch-reference-jdk.sh),
+# and the SHA-256 of its archives.
+FPP_REFERENCE_TEMURIN_URL=https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk
+FPP_REFERENCE_TEMURIN_FILE=hotspot_25.0.5.1_2
+FPP_REFERENCE_TEMURIN_SHA256_x64_linux=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
+FPP_REFERENCE_TEMURIN_SHA256_aarch64_linux=c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984
+FPP_REFERENCE_TEMURIN_SHA256_aarch64_mac=248353ea41be39d5d2c1c67c7ce0ae4d1668966aacd0c5308464bc1be42f677b
+FPP_REFERENCE_TEMURIN_SHA256_x64_mac=b4b96fb7b9babd1b4faab1238e1835d0d7dd77b0690d220643c749a9ac00db36
 # GraalVM Community for that JDK, which builds the native image
 # (scripts/fetch-reference-graalvm.sh), and the SHA-256 of its archives.
 FPP_REFERENCE_GRAALVM_URL=https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1

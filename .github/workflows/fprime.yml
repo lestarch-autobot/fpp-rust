@@ -141,13 +141,15 @@ jobs:
             out/ref
             out/release
           key: ${{ steps.key.outputs.key }}
-      - uses: actions/setup-java@v4
+      # Temurin of the pinned release of the JDK (FPP_REFERENCE_JDK of
+      # scripts/reference.sh), from its release on GitHub and not through
+      # actions/setup-java, which needs api.adoptium.net to answer
+      - name: The pinned JDK
         if: steps.cache.outputs.cache-hit != 'true'
-        with:
-          distribution: temurin
-          # Temurin 25.0.5.1+2 in the notation of this action: the pinned
-          # release of the JDK (FPP_REFERENCE_JDK of scripts/reference.sh)
-          java-version: '25.0.5+100000002.0.LTS'
+        run: |
+          home=$(scripts/fetch-reference-jdk.sh)
+          echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+          echo "$home/bin" >> "$GITHUB_PATH"
       - name: Build F Prime with the reference tools
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
