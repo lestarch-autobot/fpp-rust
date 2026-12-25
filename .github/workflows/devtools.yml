@@ -254,6 +254,7 @@ jobs:
       - name: The planted errors are those that the reference reports
         run: python3 scripts/planted-errors.py --fprime fprime-model --check
       - name: Every error class of the reference planted in F Prime, answers against the valid workspace
+        timeout-minutes: 45
         run: cargo test --release -p fpp_lsp_server --bins planted_error_tests::the_f_prime_cases -- --ignored --exact --nocapture
         env:
           FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
@@ -299,9 +300,11 @@ jobs:
         if: matrix.name == 'linux-x86_64'
         run: python scripts/depth-bound.py --sizes limit --jobs 1 --deadline 60
 
-  # The two sweeps of the language server over every supplemental model:
+  # The three sweeps of the language server over every supplemental model:
   # too long for the workspace tests (`#[ignore]` there), run here.
-  # Measured on 8 cores: navigation 34 minutes, unrelated errors 23.
+  # Measured on 8 cores: navigation 30 minutes, unrelated errors 23,
+  # the analysis alone 2; each
+  # is bound to 45 minutes by the timeout of its step.
   supplemental:
     name: Editor sweeps of the supplemental models (${{ matrix.sweep }})
     runs-on: ubuntu-latest
@@ -309,7 +312,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sweep: [navigation_sweep_tests, unrelated_error_tests]
+        sweep:
+          - navigation_sweep_tests::the_supplemental_models
+          - navigation_sweep_tests::no_supplemental_model_makes_the_analysis_panic
+          - unrelated_error_tests::the_supplemental_models
     steps:
       - uses: actions/checkout@v4
         with:
@@ -320,5 +326,8 @@ jobs:
           key: devtools-linux-x86_64
           save-if: false
           cache-bin: false
+      - name: Build the tests
+        run: cargo test --release -p fpp_lsp_server --bins --no-run
       - name: Every request at every identifier of every supplemental model
-        run: cargo test --release -p fpp_lsp_server --bins ${{ matrix.sweep }}::the_supplemental_models -- --ignored --exact --nocapture
+        timeout-minutes: 45
+        run: cargo test --release -p fpp_lsp_server --bins ${{ matrix.sweep }} -- --ignored --exact --nocapture
