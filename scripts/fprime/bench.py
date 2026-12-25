@@ -36,7 +36,8 @@ Each number is the median wall-clock time of N runs (default 20), with the
 fastest and the slowest run in parentheses; a speed-up is a ratio of medians.
 The runs of the tool sets alternate (one run of each set, N times), so that a
 change of the load of the machine reaches all of them. With --cold, the page
-cache of the operating system is dropped before every run (Linux; needs
+cache of the operating system is dropped before every run (Linux, and macOS
+with `purge`; refused elsewhere; needs
 `sudo` without a password). A tool set that fails a
 workload reports `failed`; a note on standard error says when the tool sets
 do not write the same files (tool sets of different FPP versions).
@@ -126,10 +127,16 @@ def written(directory):
     }
 
 
+# By `sys.platform`; `--cold` is refused elsewhere
+DROP_PAGE_CACHE = {
+    "linux": ["sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches"],
+    "darwin": ["sh", "-c", "sync; purge"],
+}
+
+
 def drop_page_cache():
     """Make the next process read its executable and its input from disk."""
-    subprocess.run(["sudo", "-n", "sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches"],
-                   check=True)
+    subprocess.run(["sudo", "-n", *DROP_PAGE_CACHE[sys.platform]], check=True)
 
 
 def time_workload(tool_sets, tool, arguments, model, out, runs, cold):
@@ -338,6 +345,8 @@ def main():
     parser.add_argument("--markdown", action="store_true", help="print Markdown tables")
     parser.add_argument("fprime", type=Path, help="a checkout of nasa/fprime")
     arguments = parser.parse_args()
+    if arguments.cold and sys.platform not in DROP_PAGE_CACHE:
+        parser.error(f"--cold: no way known to drop the page cache on {sys.platform}")
     tool_sets = [ToolSet(spec) for spec in arguments.tools]
     fprime = arguments.fprime.resolve()
     print(f"machine: {machine()}; {arguments.runs} runs, "

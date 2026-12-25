@@ -46,9 +46,14 @@ TOOLS = [
     "fpp-locate-defs", "fpp-locate-uses", "fpp-syntax", "fpp-to-cpp",
     "fpp-to-dict", "fpp-to-fpp", "fpp-to-layout",
 ]
-# fprime_fpp/fpp of fprime-fpp 4.0.0a3, manylinux x86_64
+# fprime_fpp/fpp of every wheel of the release that has a native executable,
+# by the platform tag of the wheel
 NATIVE_SHA256 = {
-    "4.0.0a3": "d353624e26832f918cd24e10f5d8caed8de0740a59709dcb3f44144535438ed5",
+    "4.0.0a3": {
+        "macosx_15_0_arm64": "a63df6e38cdcf7e385ce23eacaca5ea3b80a59d49d4af4d5485112e683947325",
+        "manylinux_2_28_aarch64": "07640a997bb0711913e3b9544c1de7f47c1138f177ff66f9caa4bef602c090f7",
+        "manylinux_2_28_x86_64": "d353624e26832f918cd24e10f5d8caed8de0740a59709dcb3f44144535438ed5",
+    },
 }
 
 
@@ -99,7 +104,8 @@ def native_command(native, tool, arguments):
 def update(native):
     version = pinned_version()
     digest = hashlib.sha256(Path(native).read_bytes()).hexdigest()
-    if NATIVE_SHA256.get(version) != digest:
+    executables = NATIVE_SHA256.get(version, {})
+    if digest not in executables.values():
         sys.exit(f"native-options: {native} is not the native executable of "
                  f"fprime-fpp {version} (SHA-256 {digest})")
     listed = cases()
@@ -114,7 +120,13 @@ def update(native):
     for directory in (TESTS / "expected").iterdir():
         if directory.name not in keep:
             remove_tree(directory, below=TESTS)
-    (TESTS / "REFERENCE").write_text(f"fprime-fpp {version}\n{digest}\n")
+    # Every executable of the release, not the one of this run: the file is
+    # the same on every platform, so `git status` after an update there says
+    # whether that executable printed what `expected/` holds
+    (TESTS / "REFERENCE").write_text(
+        f"fprime-fpp {version}\n"
+        + "".join(f"{sha} {tag}\n" for tag, sha in sorted(executables.items()))
+    )
     print(f"native-options: {len(listed)} cases regenerated from fprime-fpp {version}")
 
 
