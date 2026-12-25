@@ -251,8 +251,17 @@ jobs:
       # The cases of the planted-error sweep are what the reference
       # reports now (docs/lsp-navigation.md), and the sweep runs them on
       # F Prime: bound 45 minutes, stated in the test
+      # Against the native image of the reference, built here from the
+      # jar: 2 minutes with it on 8 cores; with a JVM for each run it had
+      # not ended after 42 minutes on 4
       - name: The planted errors are those that the reference reports
-        run: python3 scripts/planted-errors.py --fprime fprime-model --check
+        timeout-minutes: 45
+        run: |
+          FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+          export FPP_GRAALVM_JAVA_HOME
+          scripts/build-reference-native.sh
+          scripts/check-reference-native.sh
+          python3 scripts/planted-errors.py --fprime fprime-model --check
       - name: Every error class of the reference planted in F Prime, answers against the valid workspace
         timeout-minutes: 45
         run: cargo test --release -p fpp_lsp_server --bins planted_error_tests::the_f_prime_cases -- --ignored --exact --nocapture
