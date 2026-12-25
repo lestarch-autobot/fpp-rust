@@ -92,6 +92,23 @@ struct Args {
     fault_injection: bool,
 }
 
+/// The arguments; the help and the version go through the one writer of
+/// the developer tools, and a usage error is left to `clap`
+fn arguments() -> Args {
+    use clap::Parser;
+    Args::try_parse().unwrap_or_else(|error| {
+        if error.use_stderr() {
+            error.exit()
+        }
+        let text = error.render();
+        fpp_core::output::help_and_exit(
+            "fpp_lsp_server",
+            &text.to_string(),
+            &text.ansi().to_string(),
+        )
+    })
+}
+
 fn main() {
     // First, and with the switch of the allocator: a process that starts
     // again for both reasons does so once, and what it says about the
@@ -103,7 +120,7 @@ fn main() {
     // developer tools: the request or the analysis of it ends with an error
     fpp_core::stack::bound_the_depth_of_this_process();
     // An error ends the server with one line, like the other tools
-    if let Err(error) = run(Args::parse()) {
+    if let Err(error) = run(arguments()) {
         eprintln!("fpp_lsp_server: {error}");
         std::process::exit(1);
     }

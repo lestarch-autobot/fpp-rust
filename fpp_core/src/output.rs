@@ -23,6 +23,23 @@ pub fn text_to_stdout(text: &str) -> io::Result<()> {
     to_stdout(|out| out.write_all(text.as_bytes()))
 }
 
+/// Ends the run of `tool` that was asked for its help or its version:
+/// the text is written as every other output is, so a failure to write it
+/// is an error like any other (a message and the status 1; fifteenth
+/// review, finding 6), and a reader that is gone a quiet end. `styled` is
+/// the text with the escape sequences of a terminal, written to one.
+pub fn help_and_exit(tool: &str, plain: &str, styled: &str) -> ! {
+    use std::io::IsTerminal;
+    let colors = io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    match text_to_stdout(if colors { styled } else { plain }) {
+        Ok(()) => std::process::exit(0),
+        Err(error) => {
+            eprintln!("{tool}: cannot write the help: {error}");
+            std::process::exit(1)
+        }
+    }
+}
+
 fn to(out: impl Write, write: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> io::Result<()> {
     let mut out = io::BufWriter::new(out);
     match write(&mut out).and_then(|()| out.flush()) {

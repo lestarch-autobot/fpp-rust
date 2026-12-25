@@ -26,8 +26,7 @@ fn run() -> Result<(), String> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => {
-                return fpp_core::output::text_to_stdout(USAGE)
-                    .map_err(|e| format!("failed to write the help: {e}"));
+                fpp_core::output::help_and_exit("fpp_lsp_parser", USAGE, USAGE);
             }
             "--entry" => {
                 let name = args

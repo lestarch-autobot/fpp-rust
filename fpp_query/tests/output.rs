@@ -2,7 +2,7 @@
 
 #[path = "../../fpp_core/tests/support/output.rs"]
 mod output;
-use output::{Required, cannot_be_written};
+use output::cannot_be_written;
 
 #[test]
 fn the_output_cannot_be_written() {
@@ -21,10 +21,10 @@ fn the_output_cannot_be_written() {
         &["--rules", rules, model],
     ];
     for args in runs {
-        cannot_be_written(exe, "fpp-query", args, b"", Required::Error);
+        cannot_be_written(exe, "fpp-query", args, b"");
     }
     for args in [["--help"], ["--version"]] {
-        cannot_be_written(exe, "fpp-query", &args, b"", Required::Quiet);
+        cannot_be_written(exe, "fpp-query", &args, b"");
     }
     std::fs::remove_dir_all(&directory).unwrap();
 }
