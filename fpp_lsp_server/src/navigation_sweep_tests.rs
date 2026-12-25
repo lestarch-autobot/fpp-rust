@@ -2018,9 +2018,12 @@ fn the_reviewed_models() {
 /// tree of its file, and the few larger models are generated repetitions
 pub(crate) const SUPPLEMENTAL_BYTES: u64 = 20_000;
 
-/// Every `.fpp` file of the supplemental tests, each alone
+/// Every `.fpp` file of the supplemental tests, each alone.
+///
+/// Run time in a release build: 30 minutes measured on 8 cores; bound 45
+/// minutes, the timeout of the step of `devtools.yml` that runs it
 #[test]
-#[ignore = "takes half an hour in a release build: run by hand, no workflow runs it"]
+#[ignore = "takes half an hour in a release build: devtools.yml runs it"]
 fn the_supplemental_models() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/supplemental");
     let mut models = vec![];
@@ -2252,8 +2255,13 @@ fn words(text: &str) -> Vec<(usize, usize)> {
     words
 }
 
+/// The analysis alone on every supplemental model, as written and with
+/// words changed: it ends, with or without errors.
+///
+/// Run time in a release build: 2 minutes measured on 8 cores; bound 45
+/// minutes, the timeout of the step of `devtools.yml` that runs it
 #[test]
-#[ignore = "takes minutes in a release build: run by hand, no workflow runs it"]
+#[ignore = "takes minutes in a release build: devtools.yml runs it"]
 fn no_supplemental_model_makes_the_analysis_panic() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/supplemental");
     let mut models = vec![];

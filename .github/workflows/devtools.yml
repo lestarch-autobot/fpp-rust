@@ -248,6 +248,25 @@ jobs:
         run: scripts/fetch-reference.sh
       - name: Definition, references, hover, tokens, completion, links, formatting and actions
         run: python3 scripts/lsp-requests-vs-scala.py --fprime fprime-model
+      # The cases of the planted-error sweep are what the reference
+      # reports now (docs/lsp-navigation.md), and the sweep runs them on
+      # F Prime: bound 45 minutes, stated in the test
+      # Against the native image of the reference, built here from the
+      # jar: 2 minutes with it on 8 cores; with a JVM for each run it had
+      # not ended after 42 minutes on 4
+      - name: The planted errors are those that the reference reports
+        timeout-minutes: 45
+        run: |
+          FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+          export FPP_GRAALVM_JAVA_HOME
+          scripts/build-reference-native.sh
+          scripts/check-reference-native.sh
+          python3 scripts/planted-errors.py --fprime fprime-model --check
+      - name: Every error class of the reference planted in F Prime, answers against the valid workspace
+        timeout-minutes: 45
+        run: cargo test --release -p fpp_lsp_server --bins planted_error_tests::the_f_prime_cases -- --ignored --exact --nocapture
+        env:
+          FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
 
   depth:
     name: Depth bound of the developer tools (${{ matrix.name }})
@@ -289,3 +308,35 @@ jobs:
       - name: The 38 shapes at the file limit, through every entry
         if: matrix.name == 'linux-x86_64'
         run: python scripts/depth-bound.py --sizes limit --jobs 1 --deadline 60
+
+  # The three sweeps of the language server over every supplemental model:
+  # too long for the workspace tests (`#[ignore]` there), run here.
+  # Measured on 8 cores: navigation 30 minutes, unrelated errors 23,
+  # the analysis alone 2; each
+  # is bound to 45 minutes by the timeout of its step.
+  supplemental:
+    name: Editor sweeps of the supplemental models (${{ matrix.sweep }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        sweep:
+          - navigation_sweep_tests::the_supplemental_models
+          - navigation_sweep_tests::no_supplemental_model_makes_the_analysis_panic
+          - unrelated_error_tests::the_supplemental_models
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: devtools-linux-x86_64
+          save-if: false
+          cache-bin: false
+      - name: Build the tests
+        run: cargo test --release -p fpp_lsp_server --bins --no-run
+      - name: Every request at every identifier of every supplemental model
+        timeout-minutes: 45
+        run: cargo test --release -p fpp_lsp_server --bins ${{ matrix.sweep }} -- --ignored --exact --nocapture

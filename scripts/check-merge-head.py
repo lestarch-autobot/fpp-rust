@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Fails unless every check of a commit ran and passed, on every platform.
 
-usage: scripts/check-merge-head.py [--repo OWNER/REPO] SHA
+usage: scripts/check-merge-head.py [--repo OWNER/REPO] --event EVENT SHA
        scripts/check-merge-head.py --self-test
+
+EVENT is what made CI run on the commit: `pull_request` for the head of a
+pull request, `push` for the merged commit on `main`.
 
 Run it on the head of a pull request before merging, and on the merged
 commit. It reads the check runs of the commit (`gh api`) and takes, for
@@ -24,6 +27,18 @@ Every platform in PLATFORMS must have each of the checks in ON_EVERY; macOS
 only when the repository variable MACOS_CI is `true` (docs/macos-ci.md):
 without it the macOS jobs do not exist or are skipped, and are no run.
 It prints the number of passed checks per platform.
+
+Every job that the workflows of this checkout define for the event must
+be there (fourteenth review, finding 6: a workflow that never started was
+not missed, and a job skipped on an event on which its condition holds
+passed). A workflow starts when it names the event and, where it names
+paths, one of the files that the commit changes is below one (`gh api`:
+the files of the pull request, or of the commit on `main`). Of a workflow
+that starts, every job must have a check, and a job whose condition holds
+for the event must have run: `skipped` passes only for a job whose
+condition does not hold. A condition that the script cannot decide
+(`decide`) is refused, by the self-test too. Run it from a checkout of
+the commit: the workflows are read from the checkout.
 
 This script is advisory, not a required check of `main`: it reads the
 checks of a commit, so it cannot be one of them, and nothing in GitHub
@@ -73,9 +88,12 @@ PLATFORMS = LINUX + ["macos"]
 ON_EVERY = ["Build & Test", "Conformance", "End to end"]
 
 
-def verdict(runs, macos=True):
+def verdict(runs, macos=True, expected=None):
     """The problems of the check runs of a commit, and the passed names.
-    `macos`: whether the macOS jobs of CI are on."""
+    `macos`: whether the macOS jobs of CI are on. `expected`: the jobs of
+    the workflows that start for the event of the commit (`expected_jobs`),
+    or None to leave them out."""
+    must_run = [job for job in expected or [] if job["runs"]]
     skipped = SKIPPED if macos else SKIPPED | SKIPPED_WITHOUT_MACOS
     problems, passed = [], []
     by_name = collections.defaultdict(list)
@@ -91,6 +109,8 @@ def verdict(runs, macos=True):
         status, conclusion = last.get("status"), last.get("conclusion")
         if status != "completed":
             problems.append(f"{name}: not ended ({status})")
+        elif conclusion == "skipped" and (job := next((j for j in must_run if j["name"].fullmatch(name)), None)):
+            problems.append(f"{name}: skipped, and the condition of the job holds for this event ({job['workflow']})")
         elif conclusion == "success" or (conclusion == "skipped" and name in skipped):
             passed.append(name)
         else:
@@ -100,7 +120,113 @@ def verdict(runs, macos=True):
             name = f"{check} ({platform})"
             if name not in by_name:
                 problems.append(f"{name}: no such check on this commit")
+    for job in expected or []:
+        if not any(job["name"].fullmatch(name) for name in by_name):
+            what = "runs" if job["runs"] else "is skipped"
+            problems.append(f"{job['label']}: no such check on this commit, and {job['workflow']} "
+                            f"starts for this event, where the job {what}")
     return problems, passed
+
+
+def workflow_events(text):
+    """What starts a workflow: {event: fields}, the fields as lists
+    (`paths`, `branches`, `tags`). Read by indentation, like the jobs."""
+    events, inside, event, field = {}, False, None, None
+    for line in text.splitlines():
+        if re.match(r"\S", line):
+            inside = bool(re.match(r"[\"']?on[\"']?:", line))
+            if inside and line.split(":", 1)[1].strip():
+                sys.exit("error: `on:` is not a block")
+        elif not inside or not line.strip() or line.lstrip().startswith("#"):
+            continue
+        elif key := re.match(r"  ([\w-]+):", line):
+            event, field = events.setdefault(key.group(1), {}), None
+        elif event is not None and (key := re.match(r"    ([\w-]+):\s*(.*)$", line)):
+            field = event.setdefault(key.group(1), [])
+            field += re.findall(r"[^\s,\[\]\"']+", key.group(2).split(" #")[0])
+        elif field is not None and (item := re.match(r"      - (.*?)\s*$", line)):
+            field.append(item.group(1).strip("'\""))
+    return events
+
+
+def path_matches(pattern, path):
+    """Whether a `paths:` pattern of a workflow matches a file: `*` is
+    anything but `/`, `**` anything. Other pattern characters are refused."""
+    if re.search(r"[!?\[\]]", pattern):
+        sys.exit(f"error: the path pattern `{pattern}` is not one this script reads")
+    parts = re.split(r"(\*\*|\*)", pattern)
+    regex = "".join(".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part) for part in parts)
+    return re.fullmatch(regex, path) is not None
+
+
+def starts(events, event, files):
+    """Whether a workflow with `events` starts for `event` (`pull_request`,
+    or `push` to `main`) of a commit that changes `files`."""
+    if event not in events:
+        return False
+    fields = events[event]
+    if event == "push" and "main" not in fields.get("branches", ["main"] if "tags" not in fields else []):
+        return False
+    if unread := set(fields) - {"paths", "branches", "tags", "types"}:
+        sys.exit(f"error: `{event}:` has {sorted(unread)}, which this script does not read")
+    return "paths" not in fields or any(path_matches(pattern, path) for pattern in fields["paths"] for path in files)
+
+
+def decide(condition, event, repo, macos):
+    """Whether the condition of a job holds: terms joined by `&&`, each
+    `always()` or a comparison of `github.event_name`, `github.repository`
+    or `vars.MACOS_CI` with a text. Anything else is refused."""
+    values = {"github.event_name": event, "github.repository": repo, "vars.MACOS_CI": "true" if macos else ""}
+    holds = True
+    for term in condition.split("&&"):
+        term = term.strip()
+        if term == "always()":
+            continue
+        compared = re.fullmatch(r"([\w.]+)\s*(==|!=)\s*'([^']*)'", term)
+        if not compared or compared.group(1) not in values:
+            sys.exit(f"error: the condition `{condition}` is not one this script decides")
+        holds &= (values[compared.group(1)] == compared.group(3)) == (compared.group(2) == "==")
+    return holds
+
+
+def expected_jobs(workflows, event, files, repo, macos):
+    """The jobs that a commit must have a check for: those of every
+    workflow in `workflows` ({file: text}) that starts for `event` and
+    `files`. Each as its workflow, a label, the pattern of its check names
+    (a matrix value is any text; a job that calls a workflow is the prefix
+    of the checks of that workflow) and whether it runs: its condition
+    holds, and so does that of every job it needs, unless it has `always()`."""
+    expected = []
+    for file, text in sorted(workflows.items()):
+        if not starts(workflow_events(text), event, files):
+            continue
+        jobs, names = workflow_jobs(text)
+        calls = set(re.findall(r"^  ([\w.-]+):\s*(?:#.*)?\n(?:    .*\n|\s*\n)*?    uses:", text, re.M))
+        runs = {}
+        for _ in jobs:
+            for name, condition, needs in jobs:
+                own = condition is None or decide(condition, event, repo, macos)
+                needed = all(runs.get(names.get(key), True) for key in needs)
+                runs[name] = own and (needed or (condition is not None and "always()" in condition))
+        for key, name in names.items():
+            pattern = re.sub(r"\\\$\\\{\\\{.*?\\\}\\\}", ".+", re.escape(name))
+            if key in calls:
+                pattern += " / .+"
+            elif "${{" not in name:
+                # GitHub adds the values of a matrix that the name leaves out
+                pattern += r"( \(.+\))?"
+            expected.append({"workflow": file, "label": name, "name": re.compile(pattern), "runs": runs[name]})
+    return expected
+
+
+def read_workflows():
+    """The workflows of this checkout: {file name: text}"""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
+    workflows = {}
+    for path in sorted(glob.glob(os.path.join(root, "*.yml")) + glob.glob(os.path.join(root, "*.yaml"))):
+        with open(path) as workflow:
+            workflows[os.path.basename(path)] = workflow.read()
+    return workflows
 
 
 def workflow_jobs(text):
@@ -185,6 +311,20 @@ def macos_ci(repo):
     return read.stdout.strip() == "true"
 
 
+def changed_files(repo, sha, event):
+    """The files that decide which workflows start: those of the pull
+    request with this head, or those of the commit pushed to `main`."""
+    def api(path, jq):
+        return subprocess.run(["gh", "api", "--paginate", f"repos/{repo}/{path}", "--jq", jq],
+                              capture_output=True, text=True, check=True).stdout.split("\n")
+    if event == "push":
+        return [name for name in api(f"commits/{sha}?per_page=100", ".files[].filename") if name]
+    pulls = [number for number in api(f"commits/{sha}/pulls", f'.[] | select(.head.sha == "{sha}") | .number') if number]
+    if len(pulls) != 1:
+        sys.exit(f"error: {sha} is the head of {len(pulls)} pull requests, not of one")
+    return [name for name in api(f"pulls/{pulls[0]}/files?per_page=100", ".[].filename") if name]
+
+
 def self_test():
     def run(name, conclusion, started="2026-01-01T00:00:00Z", suite=1, status="completed"):
         return {"name": name, "status": status, "conclusion": conclusion,
@@ -254,6 +394,66 @@ env:
     for what, (runs, macos) in planted_off.items():
         assert verdict(runs, macos)[0], f"not refused: {what}"
     planted = {**planted, **planted_off}
+    # The jobs of the workflows that start for the event (finding 6 of the
+    # fourteenth review)
+    workflows = {
+        "ci.yml": "on:\n  push:\n    branches: [ main ]\n  pull_request:\njobs:\n"
+                  "  test:\n    name: Unit (${{ matrix.name }})\n"
+                  "  gds:\n    name: GDS\n    if: github.event_name != 'pull_request'\n"
+                  "  after:\n    name: After\n    needs: gds\n",
+        "editors.yml": "on:\n  push:\n    branches: [ main ]\n    paths:\n      - \"fpp*/**\"\n"
+                       "      - Cargo.lock\n  pull_request:\n    paths: [ 'fpp*/**' ]\n  release:\n"
+                       "    types: [ published ]\njobs:\n  nvim:\n    name: Neovim\n"
+                       "  attach:\n    name: Attach\n    if: github.event_name == 'release' && "
+                       "github.repository == 'fprime-community/fpp-tools'\n"
+                       "  wheels:\n    name: Wheels\n    uses: ./.github/workflows/pip.yml\n",
+        "release.yml": "on:\n  push:\n    tags:\n      - v*\njobs:\n  publish:\n    name: Publish\n",
+    }
+
+    def jobs(event, files):
+        return expected_jobs(workflows, event, files, "lestarch-autobot/fpp-rust", False)
+
+    def labels(event, files):
+        return [(job["label"], job["runs"]) for job in jobs(event, files)]
+
+    core, analysis = ["docs/x.md"], ["fpp_analysis/src/lib.rs"]
+    assert labels("pull_request", core) == [("Unit (${{ matrix.name }})", True), ("GDS", False), ("After", False)]
+    assert labels("push", core) == [("Unit (${{ matrix.name }})", True), ("GDS", True), ("After", True)]
+    editors = [("Neovim", True), ("Attach", False), ("Wheels", True)]
+    assert labels("pull_request", analysis)[3:] == editors, labels("pull_request", analysis)
+    assert labels("push", ["Cargo.lock"])[3:] == editors and labels("pull_request", ["Cargo.lock"])[3:] == []
+    assert not path_matches("fpp*/**", "scripts/fpp/x") and path_matches("editors/**", "editors/a/b.c")
+    base = [run("Unit (linux)", "success")]
+    on_pull = base + [run("GDS", "skipped"), run("After", "skipped")]
+    on_push = base + [run("GDS", "success"), run("After", "success")]
+    with_editors = [run("Neovim", "success"), run("Attach", "skipped"), run("Wheels / Wheel (linux)", "success")]
+
+    def refused(runs, event, files):
+        problems = verdict(green + runs, expected=jobs(event, files))[0]
+        return [problem for problem in problems if not problem.startswith(tuple(SKIPPED_NAMES))]
+
+    SKIPPED_NAMES = ["GDS:", "After:", "Attach:"]
+    # (the names of this test are not in SKIPPED: their own skips are left
+    # out above, so what is counted is what the event adds)
+    assert refused(on_pull, "pull_request", core) == [], refused(on_pull, "pull_request", core)
+    assert refused(on_push, "push", core) == []
+    assert refused(on_pull + with_editors, "pull_request", analysis) == []
+    planted_event = {
+        "a job skipped on the event on which its condition holds": (on_pull, "push", core),
+        "a workflow that never started": (on_pull, "pull_request", analysis),
+        "a workflow without one of its jobs": (on_pull + with_editors[:1], "pull_request", analysis),
+        "a workflow without the checks of the workflow it calls": (on_pull + with_editors[:2], "pull_request", analysis),
+        "a matrix job without a check": (on_pull[1:], "pull_request", core),
+    }
+    for what, (runs, event, files) in planted_event.items():
+        problems = verdict(green + runs, expected=jobs(event, files))[0]
+        assert any("holds for this event" in problem or "no such check" in problem for problem in problems), \
+            f"not refused: {what}"
+    planted = {**planted, **planted_event}
+    # Every condition and trigger of the workflows of this checkout is read
+    for event in ("pull_request", "push"):
+        for macos in (True, False):
+            expected_jobs(read_workflows(), event, ["Cargo.lock", "fpp_analysis/src/lib.rs"], "lestarch-autobot/fpp-rust", macos)
     print(f"self-test passed: {len(planted)} planted commits refused")
     audit()
 
@@ -262,12 +462,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default="lestarch-autobot/fpp-rust")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--event", choices=["pull_request", "push"],
+                        help="what made CI run on the commit: the head of a pull request, or a push to main")
     parser.add_argument("sha", nargs="?")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
-    if not args.sha:
-        parser.error("SHA is required")
+    if not args.sha or not args.event:
+        parser.error("SHA and --event are required")
     pages = subprocess.run(
         ["gh", "api", "--paginate", "--slurp",
          f"repos/{args.repo}/commits/{args.sha}/check-runs?per_page=100"],
@@ -276,7 +478,11 @@ def main():
     runs = [run for page in json.loads(pages) for run in page["check_runs"]]
     macos = macos_ci(args.repo)
     print(f"macOS jobs of CI: {'on' if macos else 'off'} (repository variable MACOS_CI)")
-    problems, passed = verdict(runs, macos)
+    files = changed_files(args.repo, args.sha, args.event)
+    expected = expected_jobs(read_workflows(), args.event, files, args.repo, macos)
+    print(f"{args.event}, {len(files)} files changed: {len(expected)} jobs of "
+          f"{len({job['workflow'] for job in expected})} workflows must have a check")
+    problems, passed = verdict(runs, macos, expected)
     ran = {run["name"] for run in runs if run.get("conclusion") == "success"}
     not_run = sorted(set(passed) - ran)
     passed = sorted(set(passed) & ran)

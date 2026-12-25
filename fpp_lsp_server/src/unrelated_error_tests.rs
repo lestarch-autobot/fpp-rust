@@ -506,9 +506,13 @@ fn the_reference_models() {
     }
 }
 
-/// Every `.fpp` file of the supplemental tests, each alone
+/// Every `.fpp` file of the supplemental tests, each alone.
+///
+/// Run time in a release build: 23 minutes measured on 8 cores (with the
+/// narrowing of [`chosen`]); bound 45 minutes, the timeout of the step of
+/// `devtools.yml` that runs it
 #[test]
-#[ignore = "takes long in a release build: run by hand, no workflow runs it"]
+#[ignore = "takes 23 minutes in a release build: devtools.yml runs it"]
 fn the_supplemental_models() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/supplemental");
     let mut models = vec![];
