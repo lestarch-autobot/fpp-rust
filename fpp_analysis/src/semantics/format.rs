@@ -289,7 +289,7 @@ impl<'a> Parser<'a> {
                     kind: self.rational_type()?,
                 }
             }
-            Some('e' | 'f' | 'g') => Field::Rational {
+            Some('e'..='g') => Field::Rational {
                 precision: None,
                 kind: self.rational_type()?,
             },
