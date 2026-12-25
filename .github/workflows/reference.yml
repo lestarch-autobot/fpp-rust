@@ -29,12 +29,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          # Temurin 25.0.5.1+2 in the notation of this action: the pinned
-          # release of the JDK (FPP_REFERENCE_JDK of scripts/reference.sh)
-          java-version: '25.0.5+100000002.0.LTS'
+      # Temurin of the pinned release of the JDK (FPP_REFERENCE_JDK of
+      # scripts/reference.sh), from its release on GitHub and not through
+      # actions/setup-java, which needs api.adoptium.net to answer
+      - name: The pinned JDK
+        run: |
+          home=$(scripts/fetch-reference-jdk.sh)
+          echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+          echo "$home/bin" >> "$GITHUB_PATH"
       - uses: sbt/setup-sbt@v1
       # What sbt fetches from Maven Central (which has answered HTTP 429 to
       # the runners): kept between runs, so a run fetches only what is new
