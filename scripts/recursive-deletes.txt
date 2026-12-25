@@ -30,7 +30,10 @@
 7 fpp_lsp_server/src/config.rs
 6 fpp_lsp_server/src/handlers/navigation.rs
 5 fpp_lsp_server/src/navigation_sweep_tests.rs
+2 fpp_lsp_server/src/planted_error_tests.rs
 1 fpp_lsp_server/src/unrelated_error_tests.rs
 1 fpp_lsp_server/src/workspace_tests.rs
+2 fpp_lsp_server/tests/output.rs
 2 fpp_lsp_server/tests/support/mod.rs
 2 fpp_query/tests/common/mod.rs
+1 fpp_query/tests/output.rs

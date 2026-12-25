@@ -97,6 +97,13 @@ impl<'ast> Visitor<'ast> for ConstructDictionaryMap {
             a.skip("the dictionary of a topology");
             return ControlFlow::Continue(());
         };
+        // A dictionary is of the topology as a whole: without an instance
+        // that the analysis left out, what the packets name would be
+        // reported as missing
+        if !a.has_all_of_topology(&t) {
+            a.skip("the dictionary of a topology that lacks a member");
+            return ControlFlow::Continue(());
+        }
         let d = {
             let mut d = Dictionary::default();
             DictionaryUsedSymbols::new(&t).update_used_symbols(a, &mut d);

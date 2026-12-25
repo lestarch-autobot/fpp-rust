@@ -1,3 +1,6 @@
+// The standard output is written by `fpp_core::output` alone
+#![deny(clippy::print_stdout)]
+
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
@@ -23,8 +26,8 @@ fn run() -> Result<(), String> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => {
-                print!("{USAGE}");
-                return Ok(());
+                return fpp_core::output::text_to_stdout(USAGE)
+                    .map_err(|e| format!("failed to write the help: {e}"));
             }
             "--entry" => {
                 let name = args
@@ -50,9 +53,7 @@ fn run() -> Result<(), String> {
     let out = parse(&src, entry);
     // Written as it is formatted: the dump of a deep tree is far larger than
     // the tree (the indentation grows with the depth).
-    let mut stdout = io::BufWriter::new(io::stdout().lock());
-    out.write_debug_dump(&mut stdout)
-        .and_then(|()| stdout.flush())
+    fpp_core::output::to_stdout(|mut stdout| out.write_debug_dump(&mut stdout))
         .map_err(|e| format!("failed to write the tree: {e}"))?;
 
     Ok(())

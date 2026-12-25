@@ -41,11 +41,19 @@ absolute path inside your virtual environment, e.g.
                  (const "off"))
   :group 'fpp)
 
+(defun fpp--project (dir)
+  "The project of DIR: the nearest directory at or above it with `.fpp-lsp'.
+The server reads `.fpp-lsp' at the root that eglot names, which is otherwise
+the root of the repository."
+  (let ((root (locate-dominating-file dir ".fpp-lsp")))
+    (and root (cons 'transient (expand-file-name root)))))
+
 ;;;###autoload
 (define-derived-mode fpp-mode prog-mode "FPP"
   "Major mode for editing F Prime Prime (FPP) files."
   (setq-local comment-start "# ")
-  (setq-local comment-end ""))
+  (setq-local comment-end "")
+  (add-hook 'project-find-functions #'fpp--project nil t))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.fppi?\\'" . fpp-mode))

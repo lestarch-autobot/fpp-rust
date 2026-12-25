@@ -652,6 +652,20 @@ impl SemanticError {
 
     /// Print the error
     pub fn emit(self) {
+        match IN_MEMBER.get() {
+            InMember::No => {}
+            InMember::Valid => IN_MEMBER.set(InMember::Reported),
+            // The member has its error: the reference reports one
+            InMember::Reported => return,
+            // The error may follow from the member that is left out: it
+            // is counted, so that this member is left out too, and not
+            // reported
+            InMember::Follows => {
+                EMITTED.set(EMITTED.get() + 1);
+                return;
+            }
+        }
+        EMITTED.set(EMITTED.get() + 1);
         let error = EMISSION_NOTES.with_borrow(|stack| {
             stack
                 .iter()
@@ -663,4 +677,48 @@ impl SemanticError {
         });
         Into::<Diagnostic>::into(error).emit();
     }
+}
+
+thread_local! {
+    /// The errors that this thread has emitted ([`SemanticError::emit`])
+    static EMITTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether this thread visits a member for an analysis that goes on past
+/// its errors (`Analysis::member`), and whether an error of the member was
+/// emitted: such an analysis reports the first error of a member, as the
+/// reference does, which ends there, and not what else is wrong with it
+#[derive(Clone, Copy)]
+pub(crate) enum InMember {
+    No,
+    Valid,
+    Reported,
+    /// The member uses a definition that holds a member left out
+    Follows,
+}
+
+thread_local! {
+    static IN_MEMBER: std::cell::Cell<InMember> = const { std::cell::Cell::new(InMember::No) };
+}
+
+/// The visit of a member starts (the state to give to [`leave_member`])
+pub(crate) fn enter_member(follows: bool) -> InMember {
+    let around = IN_MEMBER.get();
+    IN_MEMBER.set(match (around, follows) {
+        (InMember::Follows, _) | (_, true) => InMember::Follows,
+        _ => InMember::Valid,
+    });
+    around
+}
+
+/// The visit of a member ends: `around` is what [`enter_member`] returned
+pub(crate) fn leave_member(around: InMember) {
+    IN_MEMBER.set(around)
+}
+
+/// The number of errors that this thread has emitted: an analysis that
+/// goes on past its errors leaves out the member that one was emitted in
+/// (`Analysis::member`)
+pub(crate) fn emitted() -> u64 {
+    EMITTED.get()
 }

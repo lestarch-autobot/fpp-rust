@@ -535,16 +535,21 @@ impl Component {
 
     /// Complete a component definition
     pub fn complete(&mut self) -> SemanticResult {
-        self.port_matching_list = self.construct_port_matching_list()?;
+        // The matchings that construct are kept when one fails: a
+        // component that is used past this error (an editor) is complete
+        // in what it has, and never has an empty list for a failed one
+        let mut first = Ok(());
+        let mut list = Vec::with_capacity(self.spec_port_matching_list.len());
+        for node in &self.spec_port_matching_list {
+            match self.construct_port_matching(node) {
+                Ok(matching) => list.push(matching),
+                Err(error) if first.is_ok() => first = Err(error),
+                Err(_) => {}
+            }
+        }
+        self.port_matching_list = list;
+        first?;
         self.check_validity()
-    }
-
-    /// Construct the port matching list
-    fn construct_port_matching_list(&self) -> SemanticResult<Vec<PortMatching>> {
-        self.spec_port_matching_list
-            .iter()
-            .map(|node| self.construct_port_matching(node))
-            .collect()
     }
 
     /// Constructs a port matching from a specifier

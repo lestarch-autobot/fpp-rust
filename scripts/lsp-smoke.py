@@ -55,26 +55,26 @@ PROVIDERS = [
 # Errors to inject: (name, file, text to replace, replacement, text that the
 # range of the diagnostic covers, errors that follow from it). fpp-check stops
 # at the first error; the server goes on, and must report exactly the errors
-# listed here, as (file, message), after the error of fpp-check.
-NOT_DISPLAYABLE = (SIGNAL_GEN, "type of record is not displayable")
+# listed here, as (file, message), after the error of fpp-check: those of
+# members that use nothing left out. What may follow from an error (a record
+# "not displayable" after its undefined type) is not one of them.
 MUTATIONS = [
     ("undefined type", SIGNAL_GEN, "$type: Ref.SignalType", "$type: Ref.NoSuchType",
-     "NoSuchType", [NOT_DISPLAYABLE]),
+     "NoSuchType", []),
     ("syntax error", SIGNAL_GEN, "array SignalSet = [4] F32", "array SignalSet = [4 F32", "F32",
      # The definitions around the one in error are read and analyzed
      []),
     # The reference reports the whole definition
     ("duplicate definition", SIGNAL_GEN, "enum SignalType {", "enum SignalInfo {",
      "enum SignalInfo {\n    TRIANGLE\n    SQUARE\n    SINE\n    NOISE\n  }",
-     [(file, "symbol SignalType is not defined") for file in (SIGNAL_GEN, TELEMETRY, COMMANDS, EVENTS)]
-     + [NOT_DISPLAYABLE]),
+     [(file, "symbol SignalType is not defined") for file in (SIGNAL_GEN, TELEMETRY, COMMANDS, EVENTS)]),
     ("undefined component", INSTANCES, "instance SG1: Ref.SignalGen",
      "instance SG1: Ref.NoSuchComponent", "NoSuchComponent", []),
     # Columns count UTF-16 code units: the rocket is two of them, four bytes
     # and one character.
     ("undefined type after a character outside the BMP", SIGNAL_GEN,
      '$time: F32 format "{f}"', '$time: F32 format "\U0001F680{f}", extra: Ref.NoSuchMember',
-     "NoSuchMember", [NOT_DISPLAYABLE]),
+     "NoSuchMember", []),
 ]
 
 

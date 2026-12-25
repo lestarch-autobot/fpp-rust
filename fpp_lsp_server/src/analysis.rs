@@ -19,6 +19,12 @@ pub enum Task {
     Response(lsp_server::Response),
     // Retry(lsp_server::Request),
     ReloadWorkspace,
+    /// `fpp/reloadWorkspace`: the texts read from disk are forgotten
+    /// first, so that the configuration, the locations file and every
+    /// model are read again (an editor without a file watcher has no
+    /// other way to say that the disk changed), then
+    /// [`Task::ReloadWorkspace`]
+    ReloadFromDisk,
     LoadLocsFile(Uri),
     LoadFullWorkspace,
     /// The VFS indicated a file changed, we need to reprocess it in the analysis
@@ -43,6 +49,7 @@ impl Display for Task {
                 )),
             },
             Task::ReloadWorkspace => f.write_str("ReloadWorkspace"),
+            Task::ReloadFromDisk => f.write_str("ReloadFromDisk"),
             Task::LoadLocsFile(uri) => {
                 f.write_fmt(format_args!("LoadLocsFile {{ uri = {} }}", uri.as_str()))
             }
@@ -64,6 +71,7 @@ impl GlobalState {
         self.diagnostics.start_garbage_collection();
         // The syntax error at a name that is missing is reported
         self.diagnostics.set_missing_names(uri, Vec::new());
+        self.diagnostics.set_parsing(Some(uri));
 
         // Produce the initial AST
         let file = SourceFile::new(uri, content);
@@ -107,6 +115,7 @@ impl GlobalState {
             (fpp_ast::TransUnit(Vec::new()), Default::default())
         });
 
+        self.diagnostics.set_parsing(None);
         tracing::debug!(file = %file, file_dbg = ?file, "computed translation unit cache");
         // What the analysis says of a name that is read there is not
         let missing = (missing.iter())
@@ -198,6 +207,11 @@ impl GlobalState {
         let _enter = span.enter();
 
         match task {
+            Task::ReloadFromDisk => {
+                tracing::info!("forgetting the texts read from disk");
+                self.vfs.forget_every_fs();
+                self.on_task(Task::ReloadWorkspace);
+            }
             Task::ReloadWorkspace => {
                 tracing::info!("reloading workspace");
 

@@ -52,7 +52,12 @@ impl ExpandTemplates {
                 }
                 Ok(())
             }
-            ModuleMember::SpecTemplateExpand(spec) => Self::spec_template_expand(a, spec),
+            ModuleMember::SpecTemplateExpand(spec) => {
+                let expanded = Self::spec_template_expand(a, spec);
+                // An expansion that fails is a member left out like any
+                // other, in an analysis that goes on past its errors
+                a.or_leave_out(spec.node_id, expanded)
+            }
             _ => Ok(()),
         }
     }

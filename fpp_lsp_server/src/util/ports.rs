@@ -291,7 +291,7 @@ pub fn completion_items_for_port_instance(
         scope
             .get_group(NameGroup::PortInterfaceInstance)
             .iter()
-            .map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
+            .filter_map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
             .collect()
     })
 }
@@ -338,7 +338,7 @@ pub fn completion_items_for_tlm_channel(
     let analysis = &state.analysis;
     analysis.symbol_scope_map.get(&symbol).map(|scope| {
         (scope.get_group(group).iter())
-            .map(|(_, child)| symbol_to_completion_item(state, child))
+            .filter_map(|(_, child)| symbol_to_completion_item(state, child))
             .collect()
     })
 }
@@ -348,6 +348,6 @@ pub fn completion_items_for_tlm_channel(
 fn global_instances(state: &GlobalState) -> Vec<CompletionItem> {
     let group = NameGroup::PortInterfaceInstance;
     (state.analysis.global_scope.get_group(group).iter())
-        .map(|(_, symbol)| symbol_to_completion_item(state, symbol))
+        .filter_map(|(_, symbol)| symbol_to_completion_item(state, symbol))
         .collect()
 }

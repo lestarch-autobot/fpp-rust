@@ -43,12 +43,20 @@ impl Pass for std::ops::ControlFlow<()> {
 struct Members {
     /// The members that are being visited, innermost last
     visited: Vec<fpp_core::Node>,
+    /// The count of emitted errors (`errors::emitted`) up to which the
+    /// member of each error is left out
+    errors_left_out: u64,
+    /// The count of emitted errors when the analysis was told to go on
+    /// past its errors: a pass that ends with more is one with an error
+    errors_before: u64,
     /// The member that each member is in
     around: HashMap<fpp_core::Node, Option<fpp_core::Node>>,
     /// The members that are in each member
     inside: HashMap<fpp_core::Node, Vec<fpp_core::Node>>,
     /// The members with a use of a definition that each member is
     users: HashMap<fpp_core::Node, Vec<fpp_core::Node>>,
+    /// The members that each member has a use of a definition of
+    uses: HashMap<fpp_core::Node, Vec<fpp_core::Node>>,
     /// The members that hold one that is left out
     hold_one_left_out: HashSet<fpp_core::Node>,
     /// The members that were left out since the last pass ended
@@ -182,6 +190,9 @@ pub struct Analysis {
     /// built. No pass of the compiler reads them: an editor resolves the
     /// names of their members in them
     pub refused_component_map: HashMap<Symbol, Component>,
+    /// The topologies whose resolution an error ended, in an analysis that
+    /// goes on past its errors: they are in no map
+    pub(crate) refused_topologies: std::collections::HashSet<Symbol>,
     /// The component under construction
     pub(crate) component: Option<Component>,
     /// The map from component instance symbols to component instances, in
@@ -290,6 +301,7 @@ impl Analysis {
     /// reported after it, as it did when the analysis ended there.
     pub fn go_on_past_errors(&mut self, told: fn()) {
         self.goes_on = Some(told);
+        self.members.errors_before = crate::errors::emitted();
     }
 
     /// An analysis that goes on past its errors keeps here what the
@@ -301,6 +313,15 @@ impl Analysis {
         if let Some(told) = self.goes_on {
             told();
         }
+    }
+
+    /// As [`Analysis::goes_on_after_an_error`], for an error of a check
+    /// of a member that is complete without it (a component whose members
+    /// are all built): the member is not left out for the error
+    /// ([`Analysis::member`])
+    pub(crate) fn goes_on_with_the_member(&mut self) {
+        self.goes_on_after_an_error();
+        self.members.errors_left_out = crate::errors::emitted();
     }
 
     /// Whether the analysis goes on past its errors
@@ -390,6 +411,10 @@ impl Analysis {
             return std::ops::ControlFlow::Continue(());
         }
         let depth = self.members.visited.len();
+        if depth == 0 {
+            // (what was emitted outside a member is not of this one)
+            self.members.errors_left_out = crate::errors::emitted();
+        }
         if !self.members.around.contains_key(&member) {
             // The first pass that visits a member visits it where it is
             // written: a later one may come to it from a use
@@ -401,15 +426,56 @@ impl Analysis {
         }
         self.members.visited.push(member);
         let place = self.place();
+        let follows = self.uses_what_holds_one_left_out(member);
+        let around = crate::errors::enter_member(follows);
         let ended = visit(self);
+        crate::errors::leave_member(around);
         self.members.visited.truncate(depth);
-        if ended.is_continue() || self.stopped() {
+        if self.stopped() {
             return ended;
         }
-        self.return_to(place);
+        // An error that was emitted in the member and did not end its
+        // walk leaves it out as well: no later check runs on a member
+        // whose error is reported (a member in it that was left out for
+        // the error is not counted again)
+        let emitted = crate::errors::emitted();
+        let reported = emitted > self.members.errors_left_out;
+        self.members.errors_left_out = emitted;
+        if ended.is_continue() && !reported {
+            return ended;
+        }
         self.leave_out(member);
-        told();
+        if ended.is_break() {
+            // (What is reported after an error that did not end the walk
+            // is of other members, as before: the passes that report
+            // every error of theirs)
+            self.return_to(place);
+            told();
+        }
         std::ops::ControlFlow::Continue(())
+    }
+
+    /// The result of a stage that is no walk of members (the expansion
+    /// of a template): `result`, unless the analysis goes on past its
+    /// errors. Then the error is reported and `member` is left out, as
+    /// [`Analysis::member`] does for a walk.
+    pub(crate) fn or_leave_out(
+        &mut self,
+        member: fpp_core::Node,
+        result: crate::errors::SemanticResult,
+    ) -> crate::errors::SemanticResult {
+        let Some(told) = self.goes_on else {
+            return result;
+        };
+        if let Err(error) = result {
+            error.emit();
+            if self.stopped() {
+                return Ok(());
+            }
+            self.leave_out(member);
+            told();
+        }
+        Ok(())
     }
 
     /// Leave `member` out of the passes that follow
@@ -434,8 +500,30 @@ impl Analysis {
             && let Some(defined) = self.member_of(&symbol)
         {
             self.members.users.entry(defined).or_default().push(user);
+            self.members.uses.entry(user).or_default().push(defined);
         }
         self.use_def_map.insert(used, symbol);
+    }
+
+    /// Whether `member`, or a member inside it, uses a definition that
+    /// holds a member left out: what a pass reports in it may follow from
+    /// what the definition lacks (a port of a topology without one of its
+    /// instances), so it is left out without a diagnostic
+    fn uses_what_holds_one_left_out(&self, member: fpp_core::Node) -> bool {
+        if self.members.hold_one_left_out.is_empty() {
+            return false;
+        }
+        let mut within = vec![member];
+        while let Some(member) = within.pop() {
+            let uses = self.members.uses.get(&member);
+            if (uses.into_iter().flatten())
+                .any(|used| *used != member && self.members.hold_one_left_out.contains(used))
+            {
+                return true;
+            }
+            within.extend(self.members.inside.get(&member).into_iter().flatten());
+        }
+        false
     }
 
     /// The member that defines `symbol`, or that the definition is in (a
@@ -451,11 +539,90 @@ impl Analysis {
         }
     }
 
+    /// Whether the member being visited can take the members of the
+    /// definition that the use `used` names (an interface that it
+    /// imports). It cannot when a member of that definition is left out:
+    /// the member being visited is then left out too, as one that depends
+    /// on what failed, and nothing is reported for it.
+    pub(crate) fn takes_all_of(&mut self, used: fpp_core::Node) -> bool {
+        let Some(defined) = self.use_def_map.get(&used).map(SymbolInterface::node) else {
+            return true;
+        };
+        if !self.left_out_in(defined) {
+            return true;
+        }
+        if let Some(user) = self.members.visited.last().copied() {
+            self.leave_out(user);
+        }
+        false
+    }
+
     /// Whether `member`, or a member in it, is left out of the passes
     /// that follow, in an analysis that goes on past its errors. For a
     /// pass that analyzes a definition as a whole (a state machine).
     pub(crate) fn left_out_in(&self, member: fpp_core::Node) -> bool {
         self.left_out.contains(&member) || self.members.hold_one_left_out.contains(&member)
+    }
+
+    /// Whether `symbol` is defined by, in or beside a member that an
+    /// analysis that goes on past its errors left out: what a pass did
+    /// not record for it (a value, a type) may be missing for that.
+    #[doc(hidden)]
+    pub fn is_by_what_is_left_out(&self, symbol: &Symbol) -> bool {
+        let mut around = self.member_of(symbol);
+        while let Some(holds) = around {
+            if self.left_out_in(holds) {
+                return true;
+            }
+            around = self.members.around.get(&holds).copied().flatten();
+        }
+        false
+    }
+
+    /// Whether `symbol` is defined inside a member that an analysis that
+    /// goes on past its errors left out (in an expansion that failed): the
+    /// member is absent for the passes that follow, and so is what it
+    /// holds. The name of a member that is itself left out is not: it is
+    /// in the text, and a use of it resolves.
+    #[doc(hidden)]
+    pub fn is_inside_what_is_left_out(&self, symbol: &Symbol) -> bool {
+        let Some(member) = self.member_of(symbol) else {
+            return false;
+        };
+        let mut around = self.members.around.get(&member).copied().flatten();
+        while let Some(holds) = around {
+            if self.left_out.contains(&holds) {
+                return true;
+            }
+            around = self.members.around.get(&holds).copied().flatten();
+        }
+        false
+    }
+
+    /// Whether the analysis has all of the definition `symbol`: false for
+    /// a definition that an analysis that goes on past its errors left
+    /// out, or left a member out of. What presents a definition as a whole
+    /// (a diagram) presents it only then: without a member it would be
+    /// another definition, not the one in the text.
+    #[doc(hidden)]
+    pub fn has_all_of(&self, symbol: &Symbol) -> bool {
+        !self.left_out_in(symbol.node())
+    }
+
+    /// Whether the analysis has all of `topology`: of its definition, of
+    /// the topologies that it imports, of its instances and of their
+    /// components ([`Analysis::has_all_of`])
+    #[doc(hidden)]
+    pub fn has_all_of_topology(&self, topology: &Topology) -> bool {
+        self.has_all_of(&topology.symbol)
+            && topology
+                .transitive_import_set
+                .iter()
+                .all(|imported| self.has_all_of(imported))
+            && topology.component_instance_map().keys().all(|instance| {
+                !self.left_out_in(fpp_ast::AstNode::id(&*instance.node))
+                    && self.has_all_of(&instance.component_symbol)
+            })
     }
 
     /// The rule that the passes of an analysis that goes on rely on: **a
@@ -507,6 +674,9 @@ impl Analysis {
         if self.stopped() {
             return std::ops::ControlFlow::Break(());
         }
+        // The reference ends after a pass with an error, whether or not
+        // the error ended the walk of the pass (a pass that reports every
+        // error of its own does not end at one)
         if ended.is_break() {
             told();
         }
@@ -641,6 +811,7 @@ impl Analysis {
             framework_definitions: Default::default(),
             component_map: Default::default(),
             refused_component_map: Default::default(),
+            refused_topologies: Default::default(),
             component: None,
             component_instance_map: Default::default(),
             component_instance: None,

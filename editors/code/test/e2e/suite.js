@@ -100,7 +100,12 @@ async function commands(root, uses) {
         client.sendRequest = async (type, ...rest) => {
             const entry = { method: type.method || type, params: rest[0] };
             sent.push(entry);
-            entry.result = await request(type, ...rest);
+            try {
+                entry.result = await request(type, ...rest);
+            } catch (error) {
+                entry.error = error;
+                throw error;
+            }
             entry.answered = true;
             return entry.result;
         };
@@ -112,9 +117,14 @@ async function commands(root, uses) {
         return client;
     };
     const answered = (method, matches = () => true) =>
+        // What was asked and refused is in the message: a refusal is not
+        // an answer that is late
         eventually(`an answer to ${method}`, () =>
             sent.find((e) => e.method === method && e.answered && matches(e.params))
-        );
+        ).catch((error) => {
+            const seen = sent.map((e) => `${e.method}${e.error ? ` (${e.error})` : e.answered ? "" : " (unanswered)"}`);
+            throw new Error(`${error.message}; sent: ${seen.join(", ") || "nothing"}`);
+        });
     const webviews = () =>
         vscode.window.tabGroups.all
             .flatMap((group) => group.tabs)
@@ -209,10 +219,10 @@ async function commands(root, uses) {
         "fpp.displayDiagram": async () => {
             sent = [];
             assert.strictEqual(webviews().length, 0);
-            await run("fpp.displayDiagram", "component", "Demo.Counter", uses);
+            await run("fpp.displayDiagram", "component", "Demo.Whole", uses);
             const drawn = await answered("fpp/diagram", (p) => p.kind === "component");
             assert.deepStrictEqual(drawn.params, {
-                kind: "component", name: "Demo.Counter", hideUnusedPorts: true,
+                kind: "component", name: "Demo.Whole", hideUnusedPorts: true,
             });
             assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
             assert.strictEqual(webviews().length, 1);
@@ -228,7 +238,7 @@ async function commands(root, uses) {
             sent = [];
             await run("fpp.diagram.toggle-unused-ports");
             const drawn = await answered("fpp/diagram", (p) => p.hideUnusedPorts === false);
-            assert.strictEqual(drawn.params.name, "Demo.Counter");
+            assert.strictEqual(drawn.params.name, "Demo.Whole");
             sent = [];
             await run("fpp.diagram.toggle-unused-ports");
             await answered("fpp/diagram", (p) => p.hideUnusedPorts === true);
@@ -252,7 +262,15 @@ async function commands(root, uses) {
                 return editor && editor.document.isUntitled && editor.document;
             });
             assert.strictEqual(source.getText(), String(drawn.result));
+            // The source is beside the panel, and the command closes the
+            // editor that has the focus: the source is given it, and the
+            // panel is still there afterwards
+            const shown = vscode.window.visibleTextEditors.find((e) => e.document === source);
+            await vscode.window.showTextDocument(source, { viewColumn: shown.viewColumn });
             await run("workbench.action.revertAndCloseActiveEditor");
+            await eventually("the source to close", () =>
+                !vscode.window.visibleTextEditors.some((e) => e.document === source));
+            assert.strictEqual(webviews().length, 2);
         },
         // The diagram is asked again in the other mode, and back
         "fpp.stateMachine.toggle-action-mode": async () => {
@@ -293,11 +311,15 @@ async function commands(root, uses) {
         const panels = webviews().length;
         sent = [];
         await run(command);
-        await pause(500);
+        // A sequence point, not a wait: the server answers in the order
+        // asked, so what the command asked is in `sent` by this answer
+        await record().sendRequest("fpp/diagramElements", { uri: uses.toString() });
         assert.strictEqual(webviews().length, panels);
-        // The editor asks on its own (code actions, links) while a panel
-        // takes the focus: only a request of the extension counts
-        assert.deepStrictEqual(sent.map((e) => e.method).filter((m) => m.startsWith("fpp/")), []);
+        // The editor asks `fpp/diagramElements` on its own (code lenses) at
+        // any time: a command that asks the server draws or reloads
+        const asked = sent.map((e) => e.method)
+            .filter((m) => m.startsWith("fpp/") && m !== "fpp/diagramElements");
+        assert.deepStrictEqual(asked, []);
     }
 
     const declared = manifest.packageJSON.contributes.commands.map((c) => c.command);

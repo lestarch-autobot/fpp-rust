@@ -398,7 +398,9 @@ impl<'ast> FinalizeTypeDefs<'ast> {
             return ControlFlow::Continue(finalized.clone());
         }
         let before = a.type_map.get(&id).cloned();
-        visit(a)?;
+        // As the member that the definition is: one whose error is
+        // reported here is left out, and not finalized again
+        a.member(id, visit)?;
         a.visited_symbol_set.remove(&symbol);
         let finalized = match before {
             Some(before) => a.type_map.insert(id, before),

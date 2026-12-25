@@ -71,6 +71,10 @@ const files = {
         "    sync input port tick: Demo.Tick",
         "    sync input port bad:   Demo.Missing",
         "  }",
+        // The diagram is of a component that the server has all of
+        "  passive component Whole {",
+        "    sync input port tick: Demo.Tick",
+        "  }",
         "}",
         "",
     ].join("\n"),

@@ -79,7 +79,8 @@ const ENCLOSURES_CLOSED: usize = 3;
 /// known. Where an enclosure is open at the place (`struct S { z:`), the
 /// tokens that close it and the ones around it are read there as well, of
 /// no length. The other errors of the text (lexer errors, elements that do not
-/// parse with a name either) are skipped as [`parse`] skips them; a name is
+/// parse with a name either) are skipped as [`parse`] skips them, but an
+/// identifier next to a character of a lexer error is read as [`MISSING_NAME`]; a name is
 /// tried at the first [`MISSING_NAMES_TRIED`] errors. The diagnostics are
 /// those of [`parse`]. The places of the names are returned with the result.
 pub fn parse_with_missing_name<T>(
@@ -91,6 +92,24 @@ pub fn parse_with_missing_name<T>(
     let mut cursor = Cursor::new(source_file, &content, include_span);
     let has_lexer_errors = cursor.emit_errors();
     let mut tokens = cursor.tokens();
+    if has_lexer_errors {
+        // A name next to a character that is no token (`Ünï`, read as the
+        // identifier `n`) is not the name that is written: what it would
+        // define is defined without a name
+        let other = |at: BytePos| {
+            content
+                .as_bytes()
+                .get(at as usize)
+                .is_some_and(|b| *b >= 0x80)
+        };
+        for token in &mut tokens {
+            if token.kind == TokenKind::Identifier
+                && (other(token.end) || token.start.checked_sub(1).is_some_and(other))
+            {
+                token.str = Some(MISSING_NAME.to_string());
+            }
+        }
+    }
     let mut parser = Parser::new(&tokens, source_file, include_span, content.len());
     if has_lexer_errors {
         parser.recovery = Some(Recovery::default());

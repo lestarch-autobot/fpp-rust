@@ -12,6 +12,9 @@
 //! build cache of the project's default toolchain (found through the nearest
 //! `settings.ini`).
 
+// The standard output is written by `fpp_core::output` alone
+#![deny(clippy::print_stdout)]
+
 use std::cell::Cell;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -191,7 +194,12 @@ fn run() {
             eprintln!("fpp-diagram: the model has errors: no diagram is written");
             exit(1);
         }
-        Ok(text) => println!("{text}"),
+        Ok(text) => {
+            if let Err(error) = fpp_core::output::text_to_stdout(&format!("{text}\n")) {
+                eprintln!("fpp-diagram: cannot write the diagram: {error}");
+                exit(1);
+            }
+        }
         Err(e) => {
             eprintln!("fpp-diagram: {e}");
             exit(1);
