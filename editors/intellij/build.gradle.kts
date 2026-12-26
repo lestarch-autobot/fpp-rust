@@ -227,8 +227,25 @@ tasks {
     // test framework turns into a failure of whichever test is in tearDown:
     // FppFileTypeTest, 4 of 4, on two pushes of `main` (fifteenth review,
     // finding 4). FppTestIdeTest holds this.
+    //
+    // `-PclionEngine=true` keeps the engine, the IDE as a user has it, and
+    // runs FppClionEngineSmokeTest alone (sixteenth review, finding 7); it
+    // is not part of `check`.
+    val withClionEngine = providers.gradleProperty("clionEngine").map { it == "true" }.getOrElse(false)
     named<org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask>("prepareTestSandbox") {
-        disabledPlugins.add("org.jetbrains.plugins.clion.radler")
+        if (!withClionEngine) {
+            disabledPlugins.add("org.jetbrains.plugins.clion.radler")
+        }
+    }
+
+    test {
+        filter {
+            if (withClionEngine) {
+                includeTestsMatching("*FppClionEngineSmokeTest")
+            } else {
+                excludeTestsMatching("*FppClionEngineSmokeTest")
+            }
+        }
     }
 
     wrapper {
