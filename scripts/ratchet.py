@@ -218,6 +218,37 @@ def changed_tests(git_ref):
     return inputs, expected - inputs
 
 
+# What a file `java-options` of a supplemental test may hold: the size of
+# the stack and of the heap of the JVM of the reference. Any other option
+# (an agent, a class path, a property, `-XX:`) could make the reference say
+# something else than the released tool does.
+JAVA_OPTION = re.compile(r"-X(ss|mx)[1-9][0-9]*[kKmMgG]?")
+
+
+def check_java_options(tests_dir=None):
+    """The problems with the files `java-options` of the supplemental tests
+    below `tests_dir`: an option that is not `-Xss<n>` or `-Xmx<n>`, the
+    same one twice, or no option at all."""
+    tests_dir = tests_dir or ROOT / SUPPLEMENTAL_TESTS
+    problems = []
+    for path in sorted(tests_dir.glob("*/*/java-options")):
+        test = SUPPLEMENTAL + "/".join(path.relative_to(tests_dir).parts[:2])
+        try:
+            options = path.read_text().split()
+        except (OSError, UnicodeDecodeError) as error:
+            problems.append(f"{test}: {error}")
+            continue
+        refused = [option for option in options if not JAVA_OPTION.fullmatch(option)]
+        if refused:
+            problems.append(f"{test}: " + " ".join(refused))
+        elif not options or len({option[:4] for option in options}) != len(options):
+            problems.append(f"{test}: {' '.join(options) or 'no option'}")
+    if problems:
+        return [f"{len(problems)} files `java-options` of supplemental tests hold something else "
+                "than one `-Xss<n>` and one `-Xmx<n>` at most:\n  " + "\n  ".join(problems)]
+    return []
+
+
 def platform_differentials(path=None):
     """[(test id, platform, script)] of PLATFORM_DIFFERENTIALS."""
     path = path or PLATFORM_DIFFERENTIALS

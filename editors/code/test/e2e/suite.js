@@ -263,13 +263,22 @@ async function commands(root, uses) {
             });
             assert.strictEqual(source.getText(), String(drawn.result));
             // The source is beside the panel, and the command closes the
-            // editor that has the focus: the source is given it, and the
+            // editor that has the focus. The focus is given to the source and
+            // read back before the command runs, each time until the source
+            // is closed: a focus that arrives late closes nothing, and the
             // panel is still there afterwards
-            const shown = vscode.window.visibleTextEditors.find((e) => e.document === source);
-            await vscode.window.showTextDocument(source, { viewColumn: shown.viewColumn });
-            await run("workbench.action.revertAndCloseActiveEditor");
-            await eventually("the source to close", () =>
-                !vscode.window.visibleTextEditors.some((e) => e.document === source));
+            await eventually("the source to close", async () => {
+                const shown = vscode.window.visibleTextEditors.find((e) => e.document === source);
+                if (!shown) {
+                    return true;
+                }
+                await vscode.window.showTextDocument(source, { viewColumn: shown.viewColumn });
+                const active = vscode.window.activeTextEditor;
+                if (active && active.document === source) {
+                    await run("workbench.action.revertAndCloseActiveEditor");
+                }
+                return false;
+            });
             assert.strictEqual(webviews().length, 2);
         },
         // The diagram is asked again in the other mode, and back

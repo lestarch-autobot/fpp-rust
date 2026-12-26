@@ -208,6 +208,12 @@ def add_input():
     (DIRECTORY / "locs.fpp").write_text("locate constant a at \"semantic1.fpp\"\n")
 
 
+def java_options(text):
+    """Give a passing test options of the JVM of the reference."""
+    return lambda: (DIRECTORY / "java-options").write_text(text)
+
+
+JAVA_OPTIONS = "hold something else than one `-Xss<n>` and one `-Xmx<n>` at most"
 DEVIATION_WORSE = "now differ in more"
 
 
@@ -408,6 +414,13 @@ MUTATIONS = [
     ("a passing test leaves out macOS and no live comparison is named",
      lambda: leave_out("macos"), NO_LIVE_COMPARISON),
     ("a passing test leaves out Linux", lambda: leave_out("linux", listed=True), NO_LINUX),
+    ("a passing test gets a JVM agent", java_options("-javaagent:agent.jar\n"), JAVA_OPTIONS),
+    ("a passing test gets a JVM property beside the stack",
+     java_options("-Xss1g -Dfile.encoding=ISO-8859-1\n"), JAVA_OPTIONS),
+    ("a passing test gets a JVM class path", java_options("-Xss1g\n-cp\n.\n"), JAVA_OPTIONS),
+    ("a passing test gets the JVM stack twice", java_options("-Xss1g -Xss1k\n"), JAVA_OPTIONS),
+    ("a passing test gets an empty file of JVM options", java_options("\n"), JAVA_OPTIONS),
+    ("a passing test gets a JVM option with a suffix", java_options("-Xss1g,x\n"), JAVA_OPTIONS),
     ("a passing test is listed as a JVM stack-trace deviation", list_passing_test_as_deviation,
      "tests listed as JVM stack-trace deviations pass or do not exist"),
 ]
@@ -618,7 +631,7 @@ def main():
     # Not a mutation: the options of the JVM of the reference are no input
     # of the test (a reference run that they change changes `expected/`)
     try:
-        (DIRECTORY / "java-options").write_text("-Xss1g\n")
+        (DIRECTORY / "java-options").write_text("-Xss1g -Xmx4g\n")
         status, output = conformance()
     finally:
         (DIRECTORY / "java-options").unlink(missing_ok=True)
