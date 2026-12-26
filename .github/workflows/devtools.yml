@@ -146,7 +146,10 @@ jobs:
       - name: Package the VS Code extension with the language server
         run: |
           scripts/package-vsix.sh "$PWD/target/fpp-${{ matrix.name }}.vsix"
-          unzip -l "target/fpp-${{ matrix.name }}.vsix" | grep -q 'extension/server/fpp_lsp_server$'
+          # The list is read to its end before it is searched: `grep -q` ends
+          # at the first match, and `unzip` then fails on a closed pipe
+          files=$(unzip -l "target/fpp-${{ matrix.name }}.vsix")
+          grep -q 'extension/server/fpp_lsp_server$' <<< "$files"
       - name: The packaged VS Code extension, installed, against its own language server
         working-directory: editors/code
         env:

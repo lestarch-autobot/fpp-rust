@@ -113,7 +113,7 @@ jobs:
           fi
           pip check
           command -v fpp-to-cpp
-          fpp-to-cpp --help | head -n 1
+          fpp-to-cpp --help | sed -n 1p
       - name: Build F Prime with fpp-rust (tools version check on)
         run: |
           . venv/bin/activate
