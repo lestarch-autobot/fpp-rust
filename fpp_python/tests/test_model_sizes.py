@@ -83,11 +83,23 @@ def test_the_analysis_does_not_wait_for_the_hash_of_a_filled_array():
 
     import fpp
 
-    start = time.monotonic()
-    model = fpp.analyze(source=HASHED)
-    taken = time.monotonic() - start
-    assert not model.has_errors, [d.message for d in model.diagnostics]
-    assert taken < 1, f"the analysis took {taken:.2f} s"
+    # Against the same model with an array of two elements, the least
+    # processor time of three runs each: milliseconds both, where the hash
+    # of 2^31 - 1 elements takes seconds. No bound in seconds: a loaded or
+    # slow machine lengthens both alike
+    def least(source):
+        times = []
+        for _ in range(3):
+            start = time.process_time()
+            model = fpp.analyze(source=source)
+            times.append(time.process_time() - start)
+            assert not model.has_errors, [d.message for d in model.diagnostics]
+        return min(times)
+
+    assert "2147483647" in HASHED
+    small = least(HASHED.replace("2147483647", "2"))
+    taken = least(HASHED)
+    assert taken < 40 * small + 0.05, f"the analysis took {taken:.3f} s, with two elements {small:.3f} s"
 
 
 def test_the_first_of_several_missing_connections_is_exact():

@@ -423,6 +423,39 @@ Python exception, and Ctrl-C interrupts the call.
   runs for more than 10 minutes, is ended and fails by name. This is the
   memory bound of the tests on macOS, where `RLIMIT_AS` is not enforced.
 
+### Time in the tests
+
+No test of this unit says that a computation is fast enough by a bound in
+seconds; a loaded runner failed one (`many_changes_take_linear_time`, 20 s).
+What a test may do with a clock:
+
+- **Compare two sizes.** The tests of how a time grows
+  (`fpp_core/tests/support/growth.rs`) take the least of three runs at one
+  size and at ten times it and fail above 40 times the time: the changes of
+  a document, the long sum of the formatter, the long chains of the lossless
+  parser and of the server, the nested modules of the Python binding. The
+  refused import chain of `fpp-diagram`, the hash of a filled array in the
+  sweep of the server and in `test_model_sizes.py` are compared with the
+  same input at its small size. `fpp_lsp_parser/tests/speed.rs` compares
+  the parser with the lexer and the lexer with a scan of the bytes.
+- **Bound processor time where the work without the guard is thousands of
+  times the work with it** (`test_robustness.py`, `test_semantics_types.py`:
+  2^30 members, 2^100 steps, five million digits). Processor time is not
+  lengthened by a loaded machine.
+- **Test a limit of time of the product**, which is a time on the wall by
+  its nature: the limits of the supervisor (`robustness.rs`,
+  `supervisor_states.rs`, `worker_start.rs`, `error_budget.rs`, which
+  asserts that the slowed server took at least a time), the `timeout` of
+  the Python calls (`test_timeout_gives_the_call_up`,
+  `test_isolated_call_ends_at_the_time_limit`). Their bounds are many times
+  the limit under test.
+- **End a test that hangs**: the waits of the test clients
+  (`tests/support/mod.rs`), the 30 minutes of `unread_flood.rs`, the stated
+  45 minutes of the sweeps.
+
+Not of this unit and not changed: five tests of
+`fpp_analysis/tests/semantics.rs` bound an analysis at 30 s.
+
 ### Attacks of the seventh review's "Not done" list
 
 Measured on the development machine (Linux x86_64, 8 processors) at the

@@ -205,11 +205,13 @@ def test_the_scala_hash_of_a_chain_of_types_is_taken_once_per_type(definition):
     source = "".join(definition.format(k=k, n=k + 1) + "\n" for k in range(100))
     model = f.analyze(source=source + "type T100 = U32\n", uri="chain.fpp")
     assert not model.has_errors, [d.message for d in model.diagnostics]
-    start = time.monotonic()
+    # Processor time, which a loaded machine does not lengthen: 300 steps
+    # or 2^100, no bound between them is narrow
+    start = time.process_time()
     first = model.analysis.type_scala_hash(rtype(model, "T0"))
     assert model.analysis.type_scala_hash(rtype(model, "T0")) == first
     assert model.analysis.type_scala_hash(rtype(model, "T1")) != first
-    assert time.monotonic() - start < 5
+    assert time.process_time() - start < 5
 
 
 def test_a_symbol_that_opens_no_scope_has_no_scope():
