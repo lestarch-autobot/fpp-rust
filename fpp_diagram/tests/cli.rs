@@ -244,12 +244,7 @@ fn the_annotations_of_connections_are_not_in_the_diagram() {
         let diagram = |connections: &str| {
             let model = format!("{head}{connections}  }}\n}}\n");
             let out = run(&["--name", name, "--kind", kind], &model);
-            // Analyzed to its end: what is asked for is not a state machine
-            assert!(
-                output_text(&out).contains("named `T0`"),
-                "{}",
-                output_text(&out)
-            );
+            assert_eq!(out.status.code(), Some(0), "{}", output_text(&out));
             String::from_utf8(out.stdout).expect("the diagram is text")
         };
         let diagram_with = diagram(with);
