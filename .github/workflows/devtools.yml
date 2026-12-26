@@ -267,6 +267,16 @@ jobs:
         run: cargo test --release -p fpp_lsp_server --bins planted_error_tests::the_f_prime_cases -- --ignored --exact --nocapture
         env:
           FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
+      # The fixtures of the edit tests and of the independent errors hold
+      # what the reference says of them, not what the server does
+      - name: The fixtures of the server tests are what the reference reports
+        timeout-minutes: 10
+        run: python3 scripts/server-fixtures.py
+      - name: The omit action on the Ref deployment of F Prime, the edit applied and analyzed
+        timeout-minutes: 10
+        run: cargo test --release -p fpp_lsp_server --bins edit_tests::the_omit_action_on_the_ref_deployment_of_f_prime -- --ignored --exact --nocapture
+        env:
+          FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
 
   depth:
     name: Depth bound of the developer tools (${{ matrix.name }})
