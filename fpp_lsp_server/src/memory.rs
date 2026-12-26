@@ -75,7 +75,7 @@ pub(crate) fn give_freed_memory_back() {
     };
     // Once, not for every worker: the supervisor says it
     if !std::env::args_os().any(|argument| argument == "--worker") {
-        eprintln!("{}", without_the_switch(&why));
+        fpp_core::error_line!("{}", without_the_switch(&why));
     }
 }
 

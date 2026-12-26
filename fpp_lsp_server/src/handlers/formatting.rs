@@ -199,7 +199,16 @@ fn instance_name_at(
         .rev()
         .map(|start| &parts[start..])
         .find(|name| resolves(name) == Some(true))
-        .map(|name| name.join("."))
+        .map(|name| fpp_name(name.iter().copied()))
+}
+
+/// A name as FPP text: every identifier of it through the one function that
+/// escapes a keyword (`CdhCore.$health`).
+fn fpp_name<'a>(parts: impl Iterator<Item = &'a str>) -> String {
+    parts
+        .map(fpp_lexer::escaped_identifier)
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// The quick fix that marks every telemetry channel left uncovered by the packet
@@ -253,7 +262,8 @@ fn omit_uncovered_channels_action(
             .into_iter()
             .map(|entry| {
                 let instance = instance_name_at(analysis, symbol, &entry.instance)?;
-                Some(format!("{instance}.{}", entry.tlm_channel.get_name()))
+                let channel = fpp_lexer::escaped_identifier(entry.tlm_channel.get_name());
+                Some(format!("{instance}.{channel}"))
             })
             .collect::<Option<_>>()?;
     if channels.is_empty() {

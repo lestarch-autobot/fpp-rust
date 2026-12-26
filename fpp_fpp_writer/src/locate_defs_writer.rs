@@ -62,10 +62,7 @@ impl LocationSpecifier<'_> {
 
 /// Write an identifier, escaping it if it is a reserved word
 fn ident(id: &str) -> String {
-    match fpp_lexer::KeywordKind::get(id) {
-        Some(_) => format!("${id}"),
-        None => id.to_string(),
-    }
+    fpp_lexer::escaped_identifier(id)
 }
 
 /// Write a string literal: on one line if the string has one line

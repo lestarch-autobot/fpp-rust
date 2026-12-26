@@ -265,6 +265,17 @@ impl KeywordKind {
     }
 }
 
+/// An identifier as FPP text: with `$` before it if it is spelled as a
+/// keyword. Every writer of FPP text writes each identifier of a name
+/// through this function, and through no other.
+pub fn escaped_identifier(id: &str) -> String {
+    if KeywordKind::get(id).is_some() {
+        format!("${id}")
+    } else {
+        id.to_string()
+    }
+}
+
 impl std::fmt::Display for KeywordKind {
     fn fmt(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
         formatter.write_str(self.as_str())

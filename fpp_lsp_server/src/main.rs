@@ -1,5 +1,5 @@
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 // The standard output is written by `fpp_core::output` alone
-#![cfg_attr(not(test), deny(clippy::print_stdout))]
 
 mod analysis;
 mod config;
@@ -121,7 +121,7 @@ fn main() {
     fpp_core::stack::bound_the_depth_of_this_process();
     // An error ends the server with one line, like the other tools
     if let Err(error) = run(arguments()) {
-        eprintln!("fpp_lsp_server: {error}");
+        fpp_core::error_line!("fpp_lsp_server: {error}");
         std::process::exit(1);
     }
 }
@@ -137,7 +137,7 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
                 return Ok(());
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                eprintln!("{e}");
+                fpp_core::error_line!("{e}");
                 std::process::exit(1);
             }
             Err(e) => return Err(e.into()),
@@ -190,7 +190,7 @@ fn run(arg: Args) -> Result<(), Box<dyn Error + Sync + Send>> {
     if !clean {
         // LSP 3.17, "Exit Notification": the exit code is 1 unless the client
         // asked for the shutdown first.
-        eprintln!("fpp_lsp_server: the connection ended without a shutdown request");
+        fpp_core::error_line!("fpp_lsp_server: the connection ended without a shutdown request");
         std::process::exit(1);
     }
 

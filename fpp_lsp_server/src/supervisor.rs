@@ -309,7 +309,7 @@ impl Supervisor {
             }
             let for_client = self.to_client.weight();
             if for_client >= CLIENT_GONE || crate::memory::allocated() >= MOST {
-                eprintln!(
+                fpp_core::error_line!(
                     "fpp_lsp_server: the client does not read: {for_client} bytes wait for it"
                 );
                 break;
@@ -373,7 +373,7 @@ impl Supervisor {
             // For the soak: resident memory above its bound is told apart
             // from memory that the supervisor holds
             let most = crate::memory::most_allocated() >> 20;
-            eprintln!("fpp_lsp_server: counted at most {most} MiB");
+            fpp_core::error_line!("fpp_lsp_server: counted at most {most} MiB");
         }
         if let Some(mut worker) = self.worker.take() {
             worker.stop_after(Duration::from_secs(1));
@@ -418,7 +418,7 @@ impl Supervisor {
     fn say_state(&mut self) {
         let state = self.state();
         if self.options.fault_injection && self.said != Some(state) {
-            eprintln!("{}", state.line());
+            fpp_core::error_line!("{}", state.line());
             self.said = Some(state);
         }
     }
@@ -589,7 +589,9 @@ impl Supervisor {
                 ));
             }
             Action::SayWaiting => {
-                eprintln!("fpp_lsp_server: the worker keeps failing; waiting for a change");
+                fpp_core::error_line!(
+                    "fpp_lsp_server: the worker keeps failing; waiting for a change"
+                );
             }
             Action::AskAgain => {
                 for request in std::mem::take(&mut self.again) {
@@ -645,7 +647,7 @@ impl Supervisor {
                 self.handle(Event::Started, &subject);
             }
             Err(error) => {
-                eprintln!("fpp_lsp_server: cannot start the worker: {error}");
+                fpp_core::error_line!("fpp_lsp_server: cannot start the worker: {error}");
                 self.handle(Event::StartFailed { for_initialize }, &subject);
             }
         }
@@ -731,7 +733,7 @@ impl Supervisor {
             why => why,
         };
         let reason = self.reason(why, &status);
-        eprintln!("fpp_lsp_server: the worker was stopped: {reason}");
+        fpp_core::error_line!("fpp_lsp_server: the worker was stopped: {reason}");
         self.to_worker.clear();
         self.open_ids.clear();
         self.open_weight = 0;
@@ -1064,7 +1066,7 @@ impl Supervisor {
                 }
             }
             FromWorker::Problem(problem) => {
-                eprintln!("fpp_lsp_server: the worker wrote no message: {problem}");
+                fpp_core::error_line!("fpp_lsp_server: the worker wrote no message: {problem}");
                 self.handle(Event::WorkerProblem, &Subject::None);
             }
         }

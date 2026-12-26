@@ -1,7 +1,7 @@
 //! `fpp-query` — list the files an FPP autocoder would generate.
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 
 // The standard output is written by `fpp_core::output` alone
-#![deny(clippy::print_stdout)]
 
 use fpp_query::{Failed, Output, cli, diag, emit, model};
 use std::process::exit;
@@ -14,7 +14,7 @@ fn main() {
         Ok(Ok(())) => (),
         // Refused before the recursion that would be too deep
         Ok(Err(too_deep)) => {
-            eprintln!("fpp-query: {too_deep}");
+            fpp_core::error_line!("fpp-query: {too_deep}");
             std::process::exit(1);
         }
         Err(panic) => std::panic::resume_unwind(panic),
@@ -71,7 +71,7 @@ fn run() {
             let written =
                 fpp_core::output::to_stdout(|out| fpp_query::fields::write_json(&model, out));
             if let Err(e) = written {
-                eprintln!("fpp-query: cannot write the model: {e}");
+                fpp_core::error_line!("fpp-query: cannot write the model: {e}");
                 exit(2);
             }
         }
@@ -83,7 +83,7 @@ fn run() {
             if let Some(path) = &args.filenames
                 && let Err(message) = emit::write(path, &text)
             {
-                eprintln!("fpp-query: {message}");
+                fpp_core::error_line!("fpp-query: {message}");
                 exit(2);
             }
             if emitter.has_errors() {
@@ -102,15 +102,15 @@ fn run() {
             exit(1);
         }
         Err(Failed::Io(message)) => {
-            eprintln!("fpp-query: {message}");
+            fpp_core::error_line!("fpp-query: {message}");
             exit(2);
         }
     }
 }
 
 fn fail_usage(message: &str) -> ! {
-    eprintln!("fpp-query: {message}");
-    eprintln!("try `fpp-query --help`");
+    fpp_core::error_line!("fpp-query: {message}");
+    fpp_core::error_line!("try `fpp-query --help`");
     exit(2)
 }
 
@@ -118,7 +118,7 @@ fn fail_usage(message: &str) -> ! {
 /// the output quietly, any other failure is an error of the tool
 fn write_text(text: &str) {
     if let Err(e) = fpp_core::output::text_to_stdout(text) {
-        eprintln!("fpp-query: cannot write the output: {e}");
+        fpp_core::error_line!("fpp-query: cannot write the output: {e}");
         exit(2);
     }
 }

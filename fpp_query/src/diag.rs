@@ -40,7 +40,7 @@ impl DiagnosticEmitter for &mut StderrEmitter {
         self.emitted += 1;
         if self.emitted > DIAGNOSTICS_LIMIT {
             if self.emitted == DIAGNOSTICS_LIMIT + 1 {
-                eprintln!(
+                fpp_core::error_line!(
                     "fpp-query: the diagnostics after the first {DIAGNOSTICS_LIMIT} are not shown"
                 );
             }

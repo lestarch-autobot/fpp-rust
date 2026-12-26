@@ -1,5 +1,5 @@
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 // The standard output is written by `fpp_core::output` alone
-#![deny(clippy::print_stdout)]
 
 use clap::Parser;
 use fpp_format::{
@@ -74,7 +74,7 @@ impl Args {
     /// failures.
     fn resolve_options(&self, dir: &Path) -> FormatOptions {
         let file_config = load_config(dir).unwrap_or_else(|err| {
-            eprintln!("Error reading {}: {}", fpp_format::CONFIG_FILE_NAME, err);
+            fpp_core::error_line!("Error reading {}: {}", fpp_format::CONFIG_FILE_NAME, err);
             process::exit(1);
         });
         file_config.merge(self.cli_overrides()).into_options()
@@ -98,10 +98,10 @@ fn format_stdin(
 
     if check_only {
         if input != formatted {
-            eprintln!("stdin: not formatted");
+            fpp_core::error_line!("stdin: not formatted");
             process::exit(1);
         } else {
-            eprintln!("stdin: already formatted");
+            fpp_core::error_line!("stdin: already formatted");
         }
     } else {
         // A reader that closes early (`fpp-format --stdin | head -1`) ends
@@ -148,18 +148,18 @@ fn apply_unit(
     let changed = original != formatted;
     if check_only {
         if changed {
-            eprintln!("{}: not formatted", path.display());
+            fpp_core::error_line!("{}: not formatted", path.display());
             Ok(false)
         } else {
-            eprintln!("{}: already formatted", path.display());
+            fpp_core::error_line!("{}: already formatted", path.display());
             Ok(true)
         }
     } else if changed {
         fs::write(path, formatted)?;
-        eprintln!("{}: formatted", path.display());
+        fpp_core::error_line!("{}: formatted", path.display());
         Ok(true)
     } else {
-        eprintln!("{}: already formatted", path.display());
+        fpp_core::error_line!("{}: already formatted", path.display());
         Ok(true)
     }
 }
@@ -185,7 +185,7 @@ fn main() {
         Ok(Ok(())) => (),
         // Refused before the recursion that would be too deep
         Ok(Err(too_deep)) => {
-            eprintln!("fpp-format: {too_deep}");
+            fpp_core::error_line!("fpp-format: {too_deep}");
             std::process::exit(1);
         }
         Err(panic) => std::panic::resume_unwind(panic),
@@ -197,8 +197,8 @@ fn main() {
 /// in one line.
 fn report(input: &str, error: &(dyn std::error::Error + 'static)) {
     match error.downcast_ref::<FormatError>() {
-        Some(FormatError::ParseError(failure)) => eprintln!("fpp-format\n{failure}"),
-        _ => eprintln!("Error formatting {input}: {error}"),
+        Some(FormatError::ParseError(failure)) => fpp_core::error_line!("fpp-format\n{failure}"),
+        _ => fpp_core::error_line!("Error formatting {input}: {error}"),
     }
 }
 
