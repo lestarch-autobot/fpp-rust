@@ -1,6 +1,8 @@
 //! Deep and long input does not take the server down (finding 4 of the
 //! external review of unit F): it answers like `fpp-check` does.
 
+#[path = "../../fpp_core/tests/support/growth.rs"]
+mod growth;
 mod support;
 
 use support::{Client, Workspace};
@@ -66,18 +68,20 @@ fn deep_modules() {
 /// all its prefixes were alive at once. The sum is shorter than the one of the
 /// review: the analysis nests as deep as a sum is long, and a build without
 /// optimization has the stack for about 100,000 terms.
+/// Sixteenth review, finding 6: no bound in seconds; ten times the length
+/// takes less than 40 times the time (the server started and stopped in
+/// both).
 #[test]
 fn long_chains() {
-    let start = std::time::Instant::now();
-    let members = format!("constant a = x{}\n", ".y".repeat(20_000));
-    assert_eq!(
-        messages("long_members", &members),
-        ["symbol x is not defined"]
-    );
-    let minus_signs = format!("constant a = {}1\n", "-".repeat(200_000));
-    assert_eq!(messages("long_minus_signs", &minus_signs).len(), 1);
-    let terms = format!("constant a = 1{}\n", " + 1".repeat(50_000));
-    assert_eq!(messages("long_terms", &terms), [""; 0]);
-    let elapsed = start.elapsed();
-    assert!(elapsed.as_secs() < 240, "long chains took {elapsed:?}");
+    growth::grows_linearly("the length of a chain", 1, |scale| {
+        let members = format!("constant a = x{}\n", ".y".repeat(2_000 * scale));
+        assert_eq!(
+            messages("long_members", &members),
+            ["symbol x is not defined"]
+        );
+        let minus_signs = format!("constant a = {}1\n", "-".repeat(20_000 * scale));
+        assert_eq!(messages("long_minus_signs", &minus_signs).len(), 1);
+        let terms = format!("constant a = 1{}\n", " + 1".repeat(5_000 * scale));
+        assert_eq!(messages("long_terms", &terms), [""; 0]);
+    });
 }

@@ -527,19 +527,30 @@ fn no_request_waits_for_the_hash_of_a_filled_array() {
         requests: 0,
         panics: Vec::new(),
     };
-    let start = std::time::Instant::now();
-    sweep.model(&workspace.uri("hash.fpp"), "hash.fpp", &text);
-    let taken = start.elapsed();
+    // The same model with an array of two elements, before and after: the
+    // longer of the two is what the sweep takes with no hash to wait for
+    let small = text.replace("[2147483647]", "[2]");
+    let mut time = |name: &str, text: &str| {
+        let start = std::time::Instant::now();
+        sweep.model(&workspace.uri(name), name, text);
+        start.elapsed()
+    };
+    let before = time("small.fpp", &small);
+    let taken = time("hash.fpp", &text);
+    let without = before.max(time("small.fpp", &small));
     assert!(sweep.sent.contains("Diagram") && sweep.sent.contains("HoverRequest"));
     assert_eq!(sweep.panics, Vec::<String>::new());
     assert_eq!(sweep.client.workers(), workers);
     println!("{} requests in {taken:?}", sweep.requests);
     // One hash of the array alone takes more than two seconds in a
-    // release build and more than twenty in a debug build
-    let limit = if cfg!(debug_assertions) { 10 } else { 2 };
+    // release build and more than twenty in a debug build. No bound in
+    // seconds (sixteenth review, finding 6): three times the sweep of the
+    // small array, and half that hash at least.
+    let hash = std::time::Duration::from_secs(if cfg!(debug_assertions) { 20 } else { 2 });
+    println!("{without:?} with an array of two elements");
     assert!(
-        taken < std::time::Duration::from_secs(limit),
-        "{} requests took {taken:?}",
+        taken < without.max(hash / 6) * 3,
+        "{} requests took {taken:?}, and {without:?} with an array of two elements",
         sweep.requests
     );
     sweep.client.stop();

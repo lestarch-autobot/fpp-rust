@@ -3,6 +3,9 @@
 //! accept, reports deeper input as one error, and takes linear time and
 //! memory on an expression of many operators.
 
+#[path = "../../fpp_core/tests/support/growth.rs"]
+mod growth;
+
 use fpp_lsp_parser::{TopEntryPoint, parse};
 
 /// Counts the diagnostics that `fpp_parser` reports.
@@ -125,27 +128,33 @@ fn chains(length: usize) -> Vec<(&'static str, String)> {
 /// length the compiler tools accept (fourth review of unit F, finding 5:
 /// `inputs/modediff/chain1100.fpp`), in time linear in the length: the chains
 /// of the review take seconds together (one took more than 2 minutes).
+/// Sixteenth review, finding 6: no bound in seconds; ten times the length
+/// takes less than 40 times the time.
 #[test]
 fn long_chains_are_accepted() {
-    let start = std::time::Instant::now();
-    fpp_core::stack::with_large_stack(|| {
-        for length in [1024, 1100, 20_000, 100_000] {
-            for (chain, text) in chains(length) {
-                let errors = lossless_parser_errors(&text);
-                let expected: &[&str] = match chain {
-                    "minus signs" => &["expression expected"],
-                    _ => &[],
-                };
-                assert_eq!(errors, expected, "{chain} of {length}");
-                assert_eq!(
-                    compiler_parser_accepts(&text),
-                    expected.is_empty(),
-                    "{chain} of {length}"
-                );
+    let accepted = |lengths: &[usize]| {
+        let lengths = lengths.to_vec();
+        fpp_core::stack::with_large_stack(move || {
+            for length in lengths {
+                for (chain, text) in chains(length) {
+                    let errors = lossless_parser_errors(&text);
+                    let expected: &[&str] = match chain {
+                        "minus signs" => &["expression expected"],
+                        _ => &[],
+                    };
+                    assert_eq!(errors, expected, "{chain} of {length}");
+                    assert_eq!(
+                        compiler_parser_accepts(&text),
+                        expected.is_empty(),
+                        "{chain} of {length}"
+                    );
+                }
             }
-        }
-    })
-    .unwrap();
-    let elapsed = start.elapsed();
-    assert!(elapsed.as_secs() < 60, "long chains took {elapsed:?}");
+        })
+        .unwrap();
+    };
+    accepted(&[1024, 1100, 20_000]);
+    growth::grows_linearly("the length of a chain", 10_000, |length| {
+        accepted(&[length])
+    });
 }

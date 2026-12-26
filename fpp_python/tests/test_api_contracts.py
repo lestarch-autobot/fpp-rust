@@ -189,20 +189,29 @@ def test_nested_modules_are_analyzed_in_time_that_grows_with_the_depth():
     # 144 s for these 40,000. With an index that grows with the depth they
     # take 0.5 s (Linux x86-64).
     #
-    # One limit between the two, 60 times the one and a fifth of the other,
-    # and no ratio of two times: the shorter run of a ratio (0.08 s on the
-    # macOS runner) is too short to measure, and the ratio failed there once
-    # at x12.5 on a linear curve.
+    # No bound in seconds (sixteenth review of unit F, finding 6: it fails
+    # on a loaded machine). The processor time of this process for 40,000
+    # modules is compared with that for 4,000, the least of three runs
+    # each: 10 times with the index that grows with the depth, 100 times
+    # with the other, and the limit is 40. A ratio failed once on the macOS
+    # runner at x12.5 with a limit of 10 and a shorter run of 0.08 s: the
+    # shorter time counts as 0.05 s at least, which only widens the limit.
     import time
 
-    n = 40_000
-    src = "".join(f"module M{k} {{" for k in range(n)) + " constant c = 1 " + "}" * n
-    start = time.monotonic()
-    m = analyzed(src)
-    elapsed = time.monotonic() - start
-    name = ".".join(f"M{k}" for k in range(n)) + ".c"
-    assert len(m.lookup_all(name)) == 1
-    assert elapsed < 30, elapsed
+    def processor_time(n):
+        src = "".join(f"module M{k} {{" for k in range(n)) + " constant c = 1 " + "}" * n
+        name = ".".join(f"M{k}" for k in range(n)) + ".c"
+        times = []
+        for _ in range(3):
+            start = time.process_time()
+            m = analyzed(src)
+            times.append(time.process_time() - start)
+            assert len(m.lookup_all(name)) == 1
+        return min(times)
+
+    small = max(processor_time(4_000), 0.05)
+    large = processor_time(40_000)
+    assert large < 40 * small, (small, large)
 
 
 def test_lookup_kind_filters_lookup_all_too():
