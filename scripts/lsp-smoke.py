@@ -54,10 +54,10 @@ PROVIDERS = [
 
 # Errors to inject: (name, file, text to replace, replacement, text that the
 # range of the diagnostic covers, errors that follow from it). fpp-check stops
-# at the first error; the server goes on, and must report exactly the errors
-# listed here, as (file, message), after the error of fpp-check: those of
-# members that use nothing left out. What may follow from an error (a record
-# "not displayable" after its undefined type) is not one of them.
+# at the first error; the server goes on for its answers and publishes that
+# first error only (docs/lsp-navigation.md): nothing follows, neither what
+# depends on the error (a record "not displayable" after its undefined type)
+# nor a second error of the model (the uses of a symbol renamed away).
 MUTATIONS = [
     ("undefined type", SIGNAL_GEN, "$type: Ref.SignalType", "$type: Ref.NoSuchType",
      "NoSuchType", []),
@@ -67,7 +67,7 @@ MUTATIONS = [
     # The reference reports the whole definition
     ("duplicate definition", SIGNAL_GEN, "enum SignalType {", "enum SignalInfo {",
      "enum SignalInfo {\n    TRIANGLE\n    SQUARE\n    SINE\n    NOISE\n  }",
-     [(file, "symbol SignalType is not defined") for file in (SIGNAL_GEN, TELEMETRY, COMMANDS, EVENTS)]),
+     []),
     ("undefined component", INSTANCES, "instance SG1: Ref.SignalGen",
      "instance SG1: Ref.NoSuchComponent", "NoSuchComponent", []),
     # Columns count UTF-16 code units: the rocket is two of them, four bytes
@@ -505,7 +505,7 @@ def checks(args, workspace, clients):
                 [(file, edit["newText"].strip(), edit["range"]["start"]["line"] > omit["line"])
                  for file, edits in action["edit"]["changes"].items() for edit in edits])
                for action in actions]
-    check(summary == [("Omit 1 telemetry channel", "quickfix", [(uri(PACKETS), "Ref.SG1.Info", True)])],
+    check(summary == [("Omit 1 telemetry channel", "quickfix", [(uri(PACKETS), "SG1.Info", True)])],
           "the code action omits the uncovered telemetry channel", actions)
 
     check(client.stop() == 0, "server exits cleanly")
