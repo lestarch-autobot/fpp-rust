@@ -515,6 +515,50 @@ neither now. The folders are those of `initialize`.
 advertised: the server pushes diagnostics, so that a client never reads them
 in the middle of an analysis.
 
+## One file, one URI
+
+A file is one document to the server however the client writes its URI
+(sixteenth review, finding 2: under `c%2B%2B/a.fpp` a file that the scan
+had found as `c++/a.fpp` was a second file, and each of its definitions a
+`redefinition of symbol`).
+
+- **One place.** Every URI of a message of the client is rewritten to
+  one form where the message is read (`transport::parse` calls
+  `uri::canonical_message`): each string member named `uri` or ending in
+  `Uri`, at any depth. The URIs the server makes itself
+  (`uri::from_file_path`, `uri::join_relative`) have that form. Nothing
+  after that place compares two spellings.
+- **The form.** For a `file:` URI: the path is decoded and written again,
+  the characters of a path of RFC 3986 (`A-Z a-z 0-9 - . _ ~ ! $ & ' ( ) *
+  + , ; = : @ /`) as they are and every other byte as `%XX` with
+  upper-case hex. The scheme is written `file`, the authority `localhost`
+  is left out, and the segments `.` and `..` are removed as text. A URI of
+  another scheme is kept as received.
+- **Not done: the file system is not asked.** Two paths that are
+  different texts are two files, as they are two files to `fpp-check`
+  when both are given:
+  - A symbolic link is not followed. A workspace whose root is reached
+    through a link is one name space and works; a file opened through a
+    link while the scan found it under its target is a second file
+    (`fpp-check d/a.fpp link/a.fpp` reports the same redefinition).
+  - On a file system that ignores case (macOS, Windows) `A.fpp` and
+    `a.fpp` are two documents if the client and the scan spell them
+    differently.
+  - On a file system that normalizes names (macOS: a name typed composed,
+    NFC, may be listed decomposed, NFD), the two spellings are two
+    documents.
+
+  The last two need the macOS machine and were not run: on Linux the two
+  spellings are two files on disk, which is what
+  `tests/uri_forms.rs` shows.
+- **Tests.** `tests/uri_forms.rs`: 19 directory names (`c++`, `a&b`,
+  `a,b`, `a=b`, `a@b`, `a(b)`, `a'b`, `a!b`, `a$b`, `a;b`, a space,
+  non-ASCII, brackets, `#`, `%`, `~`, `:`, `*`, plain), each opened with
+  every byte encoded in upper-case hex, in lower-case hex, and with
+  nothing encoded; `.` and `..` segments; `FILE:` and `localhost`; a
+  linked directory; a workspace below a link. Each asks for no diagnostic
+  and for a definition in the file the scan found.
+
 ## The states of a project
 
 Each review found a state that no sweep had put the server in. These are
