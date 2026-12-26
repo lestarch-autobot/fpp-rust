@@ -15,7 +15,8 @@ pub struct CheckTemplateInterfaceArgs;
 
 impl CheckTemplateInterfaceArgs {
     /// Check all interface parameters template expansions implement the proper interfaces
-    pub fn check(&self, a: &Analysis) {
+    pub fn check(&self, a: &mut Analysis) -> std::ops::ControlFlow<()> {
+        let mut errors = Vec::new();
         // The arguments that a resolved topology names as instances. Resolving
         // the topology resolved each of them, and it reported the first one
         // that failed to resolve.
@@ -37,10 +38,11 @@ impl CheckTemplateInterfaceArgs {
                 .filter(|param| matches!(param, Symbol::TemplateInterfaceArg { .. }));
             for arg in args {
                 if let Err(err) = Self::check_arg(a, arg, topology_args.contains(arg)) {
-                    err.emit();
+                    errors.push((t.expansion.node_id, err));
                 }
             }
         }
+        a.report_of_members(errors)
     }
 
     /// Check one bound port interface instance template parameter.

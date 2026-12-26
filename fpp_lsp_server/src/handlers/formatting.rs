@@ -5,7 +5,7 @@ use crate::global_state::GlobalState;
 use crate::lsp::capabilities::PositionEncoding;
 use crate::util::{nodes_at_offset, position_to_offset};
 use anyhow::Result;
-use fpp_analysis::semantics::{Symbol as SymbolKind, TlmPacketSet};
+use fpp_analysis::semantics::{NameGroup, Symbol as SymbolKind, TlmPacketSet};
 use fpp_ast::{AstNode, Node, TopologyMember};
 use fpp_core::LineIndex;
 use fpp_lsp_parser::{SyntaxKind, SyntaxNode, TextRange};
@@ -54,6 +54,16 @@ fn last_child(node: &SyntaxNode, kind: SyntaxKind) -> Option<SyntaxNode> {
 
 /// The edit that adds `channels` to the `omit` block of the telemetry packet set
 /// `set`, opening a block if the set does not have one yet.
+/// The line end that an edit of `text` writes: that of its first line
+/// (`\r\n`, or `\n`, which a text of one line gets as well), so that an
+/// edit leaves a file with the line ends it had
+fn line_end(text: &str) -> &'static str {
+    match text.find('\n') {
+        Some(at) if text[..at].ends_with('\r') => "\r\n",
+        _ => "\n",
+    }
+}
+
 fn omit_channels_edit(
     text: &str,
     lines: &LineIndex,
@@ -63,6 +73,7 @@ fn omit_channels_edit(
     indent_width: usize,
 ) -> Option<TextEdit> {
     let indent = line_indent(text, set.text_range().start().into());
+    let eol = line_end(text);
     let omit_list = first_child(set, SyntaxKind::TLM_PACKET_OMIT)
         .as_ref()
         .and_then(|omit| first_child(omit, SyntaxKind::TLM_PACKET_OMIT_MEMBER_LIST));
@@ -86,7 +97,7 @@ fn omit_channels_edit(
     // commas; see the `omit` blocks the formatter emits.
     let members: String = channels
         .iter()
-        .map(|channel| format!("\n{member_indent}{channel}"))
+        .map(|channel| format!("{eol}{member_indent}{channel}"))
         .collect();
 
     let (range, new_text) = match (&omit_list, &last_omitted) {
@@ -95,7 +106,7 @@ fn omit_channels_edit(
             let set_list = first_child(set, SyntaxKind::TLM_PACKET_SET_MEMBER_LIST)?;
             (
                 TextRange::empty(set_list.text_range().end()),
-                format!(" omit {{{members}\n{indent}}}"),
+                format!(" omit {{{members}{eol}{indent}}}"),
             )
         }
         // Append after the last channel already marked omitted, so that anything
@@ -108,7 +119,7 @@ fn omit_channels_edit(
                 list.first_child_or_token_by_kind(&|kind| kind == SyntaxKind::RIGHT_CURLY)?;
             (
                 TextRange::new(open.text_range().end(), close.text_range().start()),
-                format!("{members}\n{indent}"),
+                format!("{members}{eol}{indent}"),
             )
         }
     };
@@ -156,6 +167,41 @@ fn packet_set_in_range(
         .map(|((first, _), node)| (first, node))
 }
 
+/// The shortest name of `instance` that resolves to it where the members
+/// of the topology `topology` are written, as the analysis resolves a
+/// qualified identifier there (the first identifier in the scopes around
+/// the topology, innermost first; each one after it in the scope of what
+/// the one before names). `None` when no name does.
+///
+/// The fully qualified name is not such a name in general: in
+/// `module Ref { topology Ref { ... } }`, as every F Prime deployment is
+/// written, `Ref.c` names the topology `Ref`, which is no qualifier
+/// (fifteenth review, finding 2).
+fn instance_name_at(
+    analysis: &fpp_analysis::Analysis,
+    topology: &SymbolKind,
+    instance: &fpp_analysis::semantics::ComponentInstance,
+) -> Option<String> {
+    let group = NameGroup::PortInterfaceInstance;
+    let symbol = analysis.get_symbol(&*instance.node)?;
+    let qualified = instance.get_qualified_name();
+    let parts: Vec<&str> = qualified.split('.').collect();
+    let scopes = analysis.nested_scope_at(topology);
+    let resolves = |name: &[&str]| {
+        let (first, rest) = name.split_first()?;
+        let mut named = scopes.get(false, |owner| analysis.get_scope(owner)?.get(group, first))?;
+        for part in rest {
+            named = analysis.lookup_scope(&named)?.get(group, part)?;
+        }
+        Some(named == symbol)
+    };
+    (0..parts.len())
+        .rev()
+        .map(|start| &parts[start..])
+        .find(|name| resolves(name) == Some(true))
+        .map(|name| name.join("."))
+}
+
 /// The quick fix that marks every telemetry channel left uncovered by the packet
 /// set under the request's cursor as omitted.
 ///
@@ -182,24 +228,34 @@ fn omit_uncovered_channels_action(
     // spliced into `members`, so the packet set is a direct member of the
     // topology even when it is written in a separate file.
     let analysis = &state.analysis;
-    let (topology, dictionary) = analysis.dictionary_map.iter().find_map(|(symbol, d)| {
-        let SymbolKind::Topology(def) = symbol else {
-            return None;
-        };
-        let contains_set = def.members.iter().any(|member| {
+    let (symbol, topology, dictionary) =
+        analysis.dictionary_map.iter().find_map(|(symbol, d)| {
+            let SymbolKind::Topology(def) = symbol else {
+                return None;
+            };
+            let contains_set = def.members.iter().any(|member| {
             matches!(member, TopologyMember::SpecTlmPacketSet(node) if node.id() == set_node.id())
         });
-        if !contains_set {
-            return None;
-        }
-        Some((analysis.topology_map.get(symbol)?, d))
-    })?;
+            if !contains_set {
+                return None;
+            }
+            Some((symbol, analysis.topology_map.get(symbol)?, d))
+        })?;
 
+    // Each channel as its name resolves where the packet set is written: a
+    // name that the edit writes is read there by `fpp-check`. A channel of
+    // an instance that no name reaches from there (every qualifier of it
+    // is hidden by a nearer definition) cannot be written, and then no
+    // edit is offered: one that omits the others would not make the set
+    // complete.
     let channels: Vec<String> =
         TlmPacketSet::get_uncovered_channels_for_node(analysis, dictionary, topology, set_node)
             .into_iter()
-            .map(|entry| entry.get_qualified_name())
-            .collect();
+            .map(|entry| {
+                let instance = instance_name_at(analysis, symbol, &entry.instance)?;
+                Some(format!("{instance}.{}", entry.tlm_channel.get_name()))
+            })
+            .collect::<Option<_>>()?;
     if channels.is_empty() {
         return None;
     }
@@ -296,6 +352,11 @@ pub fn handle_formatting(
     let syntax = parse.syntax_node();
     let options = resolve_format_options(&request.text_document.uri);
     let text = fpp_format::Formatter::new(options).format(&syntax);
+    // The formatter ends lines with `\n`: a file of `\r\n` keeps its own
+    let text = match line_end(&original) {
+        "\n" => text,
+        eol => text.replace("\r\n", "\n").replace('\n', eol),
+    };
 
     // Replace the range spanning the entire *original* document. The range must
     // be derived from the original length, not the formatted length, otherwise

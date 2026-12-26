@@ -893,6 +893,13 @@ struct Counts {
 }
 
 fn report(failures: &[String], counts: &Counts) {
+    // Every error of every case was reported in the visit of a member,
+    // which the rule then left out (`Analysis::errors_outside_the_rule`)
+    assert_eq!(
+        crate::diagnostics::errors_outside_the_rule(),
+        0,
+        "errors were reported outside the rule of failed items"
+    );
     println!("{counts:?}");
     if !failures.is_empty() {
         let shown: Vec<&str> = failures.iter().take(60).map(String::as_str).collect();
@@ -912,7 +919,8 @@ fn line_of(row: &[String], field: usize) -> usize {
 }
 
 /// The classes: each has a `new` row in F Prime and in a reference model,
-/// or says why not, and the classes without a `used` row are counted
+/// or says why not, and the classes without a `used` row are those of a
+/// command line
 #[test]
 fn the_cases_cover_the_classes() {
     let rows = rows();
@@ -936,8 +944,18 @@ fn the_cases_cover_the_classes() {
     assert!(in_fprime.len() >= 305, "{}", in_fprime.len());
     assert!(in_reference.len() >= 380, "{}", in_reference.len());
     assert_eq!(used.len() + unused.len(), all.len());
-    assert!(used.len() >= 375, "{}", used.len());
-    assert!(unused.len() <= 31, "{unused:?}");
+    assert!(used.len() >= 398, "{}", used.len());
+    // The classes without one are the errors of a command line (a file
+    // that cannot be opened), which no definition holds
+    let of_command_line = classes("none", &|row| row[3] == "command line");
+    let without: Vec<&String> = all.difference(&used).collect();
+    assert!(
+        (without.iter()).all(|class| {
+            of_command_line.contains(*class) && class.starts_with("cannot open file")
+        }),
+        "{without:?}"
+    );
+    assert_eq!(without.len(), 8, "{without:?}");
     let kinds: BTreeSet<&str> = (rows.iter())
         .filter(|row| row[0] == "host")
         .map(|row| row[1].trim_end_matches(" own"))
@@ -1136,4 +1154,53 @@ fn the_f_prime_cases() {
         assert!(counts.cases >= 380, "{counts:?}");
         assert!(counts.diagrams >= 100 * counts.cases / 2, "{counts:?}");
     }
+}
+
+/// Two errors that share nothing, in two files: the analysis publishes one
+/// error, its first, which is the one that the reference reports for the
+/// model (fifteenth review, finding 3). `tests/models/independent`: the
+/// reference reports an error for the model with `a.fpp` and one for the
+/// model with `b.fpp` (`each`), and `expected` for the model with both;
+/// `scripts/server-fixtures.py` writes and checks the two files. With
+/// either file alone the server reports that file's.
+#[test]
+fn of_two_independent_errors_the_first_is_published() {
+    let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/models/independent");
+    let mut names: Vec<String> = (std::fs::read_dir(&cases).unwrap().flatten())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert!(names.len() >= 9, "{names:?}");
+    let error = |line: &str| -> (String, usize, String) {
+        let mut parts = line.splitn(3, ':');
+        let file = parts.next().unwrap().to_string();
+        let at = parts.next().unwrap().parse().unwrap();
+        (file, at, parts.next().unwrap().trim_start().to_string())
+    };
+    let mut failures = vec![];
+    for name in &names {
+        let case = cases.join(name);
+        let read = |file: &str| std::fs::read_to_string(case.join(file)).unwrap();
+        let (each, expected) = (read("each"), read("expected"));
+        let each: Vec<_> = each.lines().map(error).collect();
+        let models: [(&[&str], _); 3] = [
+            (&["b.fpp"], each[0].clone()),
+            (&["a.fpp"], each[1].clone()),
+            (&[], error(expected.trim_end_matches('\n'))),
+        ];
+        for (without, expected) in models {
+            let directory = scratch(&format!("independent/{name}/{}", without.len()));
+            copy(&case, &directory, &|path| {
+                (without.iter()).any(|file| path.file_name().is_some_and(|n| n == *file))
+            });
+            let state = workspace(&directory);
+            let found = published(&state, &directory);
+            if found != [expected.clone()] {
+                failures.push(format!(
+                    "{name} without {without:?}: {found:?}, the reference reports {expected:?}"
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

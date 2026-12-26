@@ -342,6 +342,11 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                     {
                         return;
                     }
+                    // The analysis publishes one error, its first, which
+                    // is the one of `fpp-check`: of what it reports after
+                    // it, some passes would tell what follows from the
+                    // first and some would not
+                    AFTER_AN_ERROR.set(true);
                 }
             }
         }
@@ -484,4 +489,24 @@ fn uris_to_paths(message: String) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The errors that the analyses of this process reported outside the one
+/// rule (`Analysis::errors_outside_the_rule`): what depends on the cause of
+/// such an error is not left out, and reports errors that follow from it
+static ERRORS_OUTSIDE_THE_RULE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// An analysis ended with `errors` reported outside the rule
+pub(crate) fn count_errors_outside_the_rule(errors: u64) {
+    if errors > 0 {
+        tracing::error!("{errors} errors reported outside the rule of failed items");
+        ERRORS_OUTSIDE_THE_RULE.fetch_add(errors, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// The errors that the analyses of this process have reported outside the
+/// rule: the tests that plant errors require that there is none
+#[cfg(test)]
+pub(crate) fn errors_outside_the_rule() -> u64 {
+    ERRORS_OUTSIDE_THE_RULE.load(std::sync::atomic::Ordering::Relaxed)
 }

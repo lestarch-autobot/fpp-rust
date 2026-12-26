@@ -46,6 +46,9 @@ struct Members {
     /// The count of emitted errors (`errors::emitted`) up to which the
     /// member of each error is left out
     errors_left_out: u64,
+    /// [`crate::errors::emitted_outside_the_rule`] when the analysis
+    /// began to go on past its errors
+    outside_before: u64,
     /// The count of emitted errors when the analysis was told to go on
     /// past its errors: a pass that ends with more is one with an error
     errors_before: u64,
@@ -302,6 +305,7 @@ impl Analysis {
     pub fn go_on_past_errors(&mut self, told: fn()) {
         self.goes_on = Some(told);
         self.members.errors_before = crate::errors::emitted();
+        self.members.outside_before = crate::errors::emitted_outside_the_rule();
     }
 
     /// An analysis that goes on past its errors keeps here what the
@@ -468,7 +472,9 @@ impl Analysis {
             return result;
         };
         if let Err(error) = result {
+            let around = crate::errors::enter_member(false);
             error.emit();
+            crate::errors::leave_member(around);
             if self.stopped() {
                 return Ok(());
             }
@@ -476,6 +482,41 @@ impl Analysis {
             told();
         }
         Ok(())
+    }
+
+    /// Report the errors of a check that is no walk of members (one over
+    /// a map of the analysis): each of `errors` is of the member next to
+    /// it. A compiler tool reports them as they are; an analysis that
+    /// goes on past its errors reports the first one of a member and
+    /// leaves the member out, as [`Analysis::member`] does for a walk.
+    pub(crate) fn report_of_members(
+        &mut self,
+        errors: Vec<(fpp_core::Node, crate::errors::SemanticError)>,
+    ) -> std::ops::ControlFlow<()> {
+        let mut ended = std::ops::ControlFlow::Continue(());
+        for (member, error) in errors {
+            ended = std::ops::ControlFlow::Break(());
+            if self.goes_on.is_none() {
+                error.emit();
+            } else if !self.left_out.contains(&member) {
+                // (the result is the member left out: the pass goes on)
+                let _ = self.or_leave_out(member, Err(error));
+            }
+        }
+        ended
+    }
+
+    /// The number of errors that this analysis, one that goes on past
+    /// its errors, has reported outside the visit of a member: none, when
+    /// every check that reports goes through [`Analysis::member`],
+    /// [`Analysis::or_leave_out`] or [`Analysis::report_of_members`]
+    /// (`docs/lsp-navigation.md`, "Errors outside the rule"). Such an error leaves nothing out, and what
+    /// depends on its cause reports errors that follow from it.
+    pub fn errors_outside_the_rule(&self) -> u64 {
+        match self.goes_on {
+            Some(_) => crate::errors::emitted_outside_the_rule() - self.members.outside_before,
+            None => 0,
+        }
     }
 
     /// Leave `member` out of the passes that follow

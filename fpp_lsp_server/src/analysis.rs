@@ -741,6 +741,9 @@ impl GlobalState {
                         }
                     }));
                     crate::diagnostics::analysis_ends();
+                    crate::diagnostics::count_errors_outside_the_rule(
+                        analysis.errors_outside_the_rule(),
+                    );
                     match checked {
                         Ok(()) => (),
                         // Refused before the recursion that would be too

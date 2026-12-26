@@ -7,18 +7,6 @@
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
-/// What is required of a run whose output has no place to go
-// Not every crate that includes this file has both kinds of run
-#[allow(dead_code)]
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Required {
-    /// An ordinary error: a status that is not 0 and a message on standard
-    /// error
-    Error,
-    /// The help and the version, which `clap` writes: it ends quietly
-    Quiet,
-}
-
 fn run(mut command: Command, input: &[u8]) -> Output {
     let mut child = command
         .stdin(Stdio::piped())
@@ -54,7 +42,7 @@ fn ended_in_order(output: &Output, what: &str) -> (i32, String) {
 /// Runs `exe` with `args` and `input`, which writes to its standard output
 /// when it can, with an output that is full (`/dev/full`, Linux) and with
 /// one whose reader is gone (a pipe closed at the other end)
-pub fn cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8], required: Required) {
+pub fn cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8]) {
     let command = || {
         let mut command = Command::new(exe);
         command.args(args);
@@ -81,10 +69,8 @@ pub fn cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8], req
         let output = run(command, input);
         let what = format!("{tool} {args:?} > /dev/full");
         let (status, stderr) = ended_in_order(&output, &what);
-        if required == Required::Error {
-            assert_ne!(status, 0, "{what}: {stderr}");
-            assert!(!stderr.trim().is_empty(), "{what}: {stderr}");
-        }
+        assert_ne!(status, 0, "{what}: {stderr}");
+        assert!(!stderr.trim().is_empty(), "{what}: {stderr}");
     }
 
     // A reader that is gone: a quiet end

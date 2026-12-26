@@ -79,7 +79,7 @@ impl CheckSemantics {
         FinalizeConstantExprs::new()
             .visit_trans_units(a, tul())
             .pass(a)?;
-        CheckFrameworkConstantValues.check(a);
+        CheckFrameworkConstantValues.check(a).pass(a)?;
         CheckPortDefs.visit_trans_units(a, tul()).pass(a)?;
         let modules = || ModuleDefs::new(tul(), a.generated_expansions.iter().copied());
         let (interface_modules, component_modules) = (modules(), modules());
@@ -96,16 +96,78 @@ impl CheckSemantics {
         CheckComponentInstanceDefs
             .visit_trans_units(a, tul())
             .pass(a)?;
-        CheckComponentInstanceDefs::check_id_ranges(a);
+        CheckComponentInstanceDefs::check_id_ranges(a).pass(a)?;
         CheckStateMachineDefs.visit_trans_units(a, tul()).pass(a)?;
         CheckTopologyInstances.visit_trans_units(a, tul()).pass(a)?;
         CheckTopologyDefs.visit_trans_units(a, tul()).pass(a)?;
-        CheckTemplateInterfaceArgs.check(a);
+        CheckTemplateInterfaceArgs.check(a).pass(a)?;
         BuildSpecLocMap.visit_trans_units(a, tul()).pass(a)?;
         CheckSpecLocs.visit_trans_units(a, tul()).pass(a)?;
         CheckDictionaryDefs.visit_trans_units(a, tul()).pass(a)?;
         ConstructDictionaryMap.visit_trans_units(a, tul()).pass(a)?;
         CheckSystemDefs.visit_trans_units(a, tul()).pass(a)?;
         ControlFlow::Continue(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every step of the list of passes ends in `.pass(a)?`
+    /// (`Analysis::after_pass`): a step that reports and is not one leaves
+    /// out nothing of what depends on its error, in an analysis that goes
+    /// on (fifteenth review, finding 1: three checks were called so). And
+    /// no pass makes a diagnostic of its own, which `SemanticError::emit`
+    /// would not count for the member it is in.
+    #[test]
+    fn every_step_of_the_list_is_a_pass() {
+        let source = include_str!("check_semantics.rs");
+        let list = source
+            .split_once("pub fn check_expanded_tu_list")
+            .and_then(|(_, rest)| rest.split_once("ControlFlow::Continue(())"))
+            .map(|(list, _)| list)
+            .expect("the list of passes");
+        let code: String = (list.lines())
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut steps = 0;
+        for statement in code.split(';') {
+            let statement = statement.trim();
+            let checks = ["visit_trans_units(", ".check(", "::check_id_ranges("];
+            if !checks.iter().any(|check| statement.contains(check)) {
+                continue;
+            }
+            steps += 1;
+            assert!(
+                statement.ends_with(".pass(a)?")
+                    // (its bookkeeping is restored first: `result.pass(a)?`)
+                    || statement.starts_with("let result = CheckUseDefCycles"),
+                "a step of the list is no pass: {statement}"
+            );
+        }
+        assert!(code.contains("result.pass(a)?"));
+        assert_eq!(steps, 25, "the steps of the list");
+        let passes = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/passes");
+        let mut files = vec![passes];
+        let mut read = 0;
+        while let Some(path) = files.pop() {
+            if path.is_dir() {
+                files.extend(
+                    std::fs::read_dir(&path)
+                        .unwrap()
+                        .flatten()
+                        .map(|e| e.path()),
+                );
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                read += 1;
+                assert!(
+                    !text.contains(concat!("Diag", "nostic")),
+                    "{} makes a diagnostic of its own",
+                    path.display()
+                );
+            }
+        }
+        assert!(read > 40, "{read} files of passes");
     }
 }

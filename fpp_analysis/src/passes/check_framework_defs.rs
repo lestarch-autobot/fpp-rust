@@ -6,7 +6,7 @@ use fpp_ast::{
     AstNode, DefAbsType, DefAliasType, DefArray, DefConstant, DefEnum, DefModuleTemplate,
     DefStateMachine, DefStruct, MoveWalkable, Node, SpecTemplateExpand, Visitor,
 };
-use fpp_core::{Diagnostic, Spanned};
+use fpp_core::Spanned;
 use std::ops::{ControlFlow, Deref};
 
 /// Check F Prime framework definitions
@@ -242,12 +242,14 @@ fn check_module_qualifiers(a: &Analysis, symbol: &Symbol) -> bool {
                 msg: "not a module symbol".to_string(),
                 def_loc: parent.get_loc(),
             };
-            Diagnostic::from(error)
-                .note(format!(
+            SemanticError::AnnotatedError {
+                error: Box::new(error),
+                notes: vec![format!(
                     "framework definition {} must have module qualifiers",
                     a.get_qualified_name(symbol)
-                ))
-                .emit();
+                )],
+            }
+            .emit();
             return false;
         }
         current = parent;

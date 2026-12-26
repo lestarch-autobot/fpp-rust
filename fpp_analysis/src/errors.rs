@@ -653,7 +653,9 @@ impl SemanticError {
     /// Print the error
     pub fn emit(self) {
         match IN_MEMBER.get() {
-            InMember::No => {}
+            InMember::No => {
+                OUTSIDE.set(OUTSIDE.get() + 1);
+            }
             InMember::Valid => IN_MEMBER.set(InMember::Reported),
             // The member has its error: the reference reports one
             InMember::Reported => return,
@@ -682,6 +684,21 @@ impl SemanticError {
 thread_local! {
     /// The errors that this thread has emitted ([`SemanticError::emit`])
     static EMITTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+thread_local! {
+    /// The errors that this thread has emitted outside a member
+    /// ([`emitted_outside_the_rule`])
+    static OUTSIDE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The number of errors that this thread has emitted outside the visit of
+/// a member (`Analysis::member`, `Analysis::or_leave_out`). In an analysis that goes on past its errors such an error
+/// leaves nothing out, so what depends on its cause is analyzed as if it
+/// were valid: `Analysis::errors_outside_the_rule` counts them, and the
+/// tests of the editor require that there is none.
+pub(crate) fn emitted_outside_the_rule() -> u64 {
+    OUTSIDE.get()
 }
 
 /// Whether this thread visits a member for an analysis that goes on past

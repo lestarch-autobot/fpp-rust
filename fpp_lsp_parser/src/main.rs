@@ -17,6 +17,7 @@ Options:
                            tlm-packet, tlm-packet-set, state-machine,
                            state
   -h, --help             Print this help message
+  -V, --version          Print the version
 ";
 
 fn run() -> Result<(), String> {
@@ -26,8 +27,11 @@ fn run() -> Result<(), String> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => {
-                return fpp_core::output::text_to_stdout(USAGE)
-                    .map_err(|e| format!("failed to write the help: {e}"));
+                fpp_core::output::help_and_exit("fpp_lsp_parser", USAGE, USAGE);
+            }
+            "-V" | "--version" => {
+                let version = concat!("fpp_lsp_parser ", env!("CARGO_PKG_VERSION"), "\n");
+                fpp_core::output::help_and_exit("fpp_lsp_parser", version, version);
             }
             "--entry" => {
                 let name = args

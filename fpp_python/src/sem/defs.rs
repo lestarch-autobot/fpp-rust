@@ -49,6 +49,7 @@ fpp_python_macros::fpp_sem_bindings! {
         methods {
             check_displayable_params(params: ref list(astnode(FormalParam)), msg: str) throws(SemanticError) -> unit,
             check_displayable_type(node: node, loc: span, msg: str) throws(SemanticError) -> unit,
+            errors_outside_the_rule -> usize,
             expansion_at(node: node) -> opt(entity(TemplateExpansion)),
             get_array_size(node: node, loc: span) throws(SemanticError) -> i128,
             get_array_size_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> i128,

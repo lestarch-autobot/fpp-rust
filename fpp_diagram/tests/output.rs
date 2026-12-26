@@ -2,7 +2,7 @@
 
 #[path = "../../fpp_core/tests/support/output.rs"]
 mod output;
-use output::{Required, cannot_be_written};
+use output::cannot_be_written;
 
 const MODEL: &[u8] = b"module M {\n  state machine S {\n    initial enter A\n    state A\n  }\n  passive component C {\n  }\n}\n";
 
@@ -16,9 +16,9 @@ fn the_output_cannot_be_written() {
         &["--no-locs", "--name", "M.S", "--mode", "flattened"],
     ];
     for args in runs {
-        cannot_be_written(exe, "fpp-diagram", args, MODEL, Required::Error);
+        cannot_be_written(exe, "fpp-diagram", args, MODEL);
     }
     for args in [["--help"], ["--version"]] {
-        cannot_be_written(exe, "fpp-diagram", &args, b"", Required::Quiet);
+        cannot_be_written(exe, "fpp-diagram", &args, b"");
     }
 }

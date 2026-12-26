@@ -101,7 +101,15 @@ pub struct Args {
     pub files: Vec<PathBuf>,
 }
 
-/// Parse argv. Usage errors are printed by clap and exit with its own code.
+/// Parse argv. Usage errors are printed by clap and exit with its own code;
+/// the help and the version go through the one writer of the developer
+/// tools.
 pub fn parse() -> Args {
-    Args::parse()
+    Args::try_parse().unwrap_or_else(|error| {
+        if error.use_stderr() {
+            error.exit()
+        }
+        let text = error.render();
+        fpp_core::output::help_and_exit("fpp-query", &text.to_string(), &text.ansi().to_string())
+    })
 }

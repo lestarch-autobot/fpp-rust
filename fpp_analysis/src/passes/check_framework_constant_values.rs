@@ -1,7 +1,8 @@
 use crate::Analysis;
 use crate::errors::SemanticError;
+use crate::semantics::SymbolInterface;
 use crate::semantics::{Symbol, Type};
-use fpp_core::{Diagnostic, Spanned};
+use fpp_core::Spanned;
 use num_bigint::BigInt;
 use num_traits::{Signed, ToPrimitive};
 
@@ -11,22 +12,24 @@ pub struct CheckFrameworkConstantValues;
 impl CheckFrameworkConstantValues {
     /// Checks the value of each framework constant, in the iteration order
     /// of the Scala `Map` of the reference (CheckFrameworkConstantValues.scala)
-    pub fn check(&self, a: &Analysis) {
+    pub fn check(&self, a: &mut Analysis) -> std::ops::ControlFlow<()> {
+        let mut errors = Vec::new();
         let constants = fpp_scala::collections::collection_order(
             a.framework_definitions.constant_map.iter().collect(),
             |(name, _)| fpp_scala::hash::string_hash(name),
         );
         for (name, s) in constants {
-            if let Err(diagnostic) = check_map_entry(a, name, s) {
-                diagnostic.emit();
+            if let Err(error) = check_map_entry(a, name, s) {
+                errors.push((s.node(), error));
             }
         }
+        a.report_of_members(errors)
     }
 }
 
 /// The result of checking the value of a framework constant: the diagnostic of
 /// a value that does not meet its requirement
-type CheckResult = Result<(), Diagnostic>;
+type CheckResult = Result<(), SemanticError>;
 
 /// A requirement on the value of a framework constant, given its name and
 /// symbol
@@ -63,8 +66,7 @@ fn require_nonnegative_integer_constant(a: &Analysis, name: &str, s: &Symbol) ->
                 "framework definition {} must be a nonnegative integer constant",
                 name
             ),
-        }
-        .into())
+        })
     }
 }
 
@@ -83,8 +85,7 @@ fn require_positive_integer_constant(a: &Analysis, name: &str, s: &Symbol) -> Ch
                 "framework definition {} must be a positive integer constant",
                 name
             ),
-        }
-        .into())
+        })
     }
 }
 
@@ -96,12 +97,13 @@ fn require_string_size_constant(a: &Analysis, name: &str, s: &Symbol) -> CheckRe
     if v.to_i128().is_some_and(Type::is_valid_string_size) {
         Ok(())
     } else {
-        Err(
-            Diagnostic::from(SemanticError::InvalidStringSize { loc, size: v }).note(format!(
+        Err(SemanticError::AnnotatedError {
+            error: Box::new(SemanticError::InvalidStringSize { loc, size: v }),
+            notes: vec![format!(
                 "framework definition {} must be a string size constant",
                 name
-            )),
-        )
+            )],
+        })
     }
 }
 

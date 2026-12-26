@@ -118,6 +118,19 @@ struct Args {
     file: Option<String>,
 }
 
+/// The arguments; the help and the version go through the one writer of
+/// the developer tools, and a usage error is left to `clap`
+fn arguments() -> Args {
+    use clap::Parser;
+    Args::try_parse().unwrap_or_else(|error| {
+        if error.use_stderr() {
+            error.exit()
+        }
+        let text = error.render();
+        fpp_core::output::help_and_exit("fpp-diagram", &text.to_string(), &text.ansi().to_string())
+    })
+}
+
 /// The tool recurses over its input, so it runs on a large stack.
 fn main() {
     fpp_core::stack::exit_when_out_of_memory();
@@ -134,7 +147,7 @@ fn main() {
 }
 
 fn run() {
-    let args = Args::parse();
+    let args = arguments();
     let kind: DiagramKind = args.kind.into();
     if args.format == Some(FormatArg::Mermaid) && kind != DiagramKind::StateMachine {
         eprintln!("fpp-diagram: the format mermaid is for state machines only");

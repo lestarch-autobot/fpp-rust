@@ -164,6 +164,19 @@ fn apply_unit(
     }
 }
 
+/// The arguments; the help and the version go through the one writer of
+/// the developer tools, and a usage error is left to `clap`
+fn arguments() -> Args {
+    use clap::Parser;
+    Args::try_parse().unwrap_or_else(|error| {
+        if error.use_stderr() {
+            error.exit()
+        }
+        let text = error.render();
+        fpp_core::output::help_and_exit("fpp-format", &text.to_string(), &text.ansi().to_string())
+    })
+}
+
 /// The tool recurses over its input, so it runs on a large stack.
 fn main() {
     fpp_core::stack::exit_when_out_of_memory();
@@ -190,7 +203,7 @@ fn report(input: &str, error: &(dyn std::error::Error + 'static)) {
 }
 
 fn run() {
-    let args = Args::parse();
+    let args = arguments();
 
     // An explicit `--entry` wins; otherwise default to `Module`, which is
     // correct for normal `.fpp` files and `.fppi` fragments of module members.

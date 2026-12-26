@@ -1,7 +1,9 @@
-//! What the editor shows beyond the first error of `fpp-check`
-//! (`fpp_lsp_server/src/diagnostics.rs`, `WORK_AFTER_FIRST_ERROR`): the
-//! errors the analysis reports until it has done a fixed amount of work
-//! after the first one. The amount is counted in members of the topologies
+//! How far the analysis of the editor goes beyond the first error of
+//! `fpp-check` (`fpp_lsp_server/src/diagnostics.rs`,
+//! `WORK_AFTER_FIRST_ERROR`): until it has done a fixed amount of work
+//! after that error. The error is the one diagnostic of the analysis
+//! (`docs/lsp-navigation.md`, "One error of the analysis is published");
+//! what the analysis reaches after it is what the editor answers. The amount is counted in members of the topologies
 //! and interfaces resolved, not in seconds, so the diagnostics of a model
 //! do not depend on the speed of the machine.
 
@@ -9,10 +11,9 @@ mod support;
 
 use support::{Client, Diagnostic, Workspace};
 
-/// A model with two errors, in the order in which the analysis finds
-/// them: one in the topology `Before`, which is where `fpp-check` stops,
-/// and one in the connections of the topology `After`, which the pass
-/// that resolves the topologies finds. Before `After` the analysis
+/// A model with one error, in the topology `Before`, which is where
+/// `fpp-check` stops, and a valid topology `After`, which the pass that
+/// resolves the topologies reaches after it. Before `After` the analysis
 /// resolves a diamond of `levels` levels of
 /// imports, which is about three times the square of `levels` in units of
 /// work.
@@ -35,15 +36,21 @@ fn model(levels: usize) -> String {
         text += &format!("topology A{level} {{ import {a}\n import {b}\n instance i{level} }}\n");
         text += &format!("topology B{level} {{ import {a}\n import {b} }}\n");
     }
-    text += &format!(
-        "topology After {{ import A{levels}\n connections X {{ i0.o[0] -> i0.i\n i0.o[0] -> i0.i }} }}\n"
-    );
+    text +=
+        &format!("topology After {{ import A{levels}\n connections X {{ i0.o[0] -> i0.i }} }}\n");
     text.replace("import T0\n import T0", "import T0")
 }
 
 /// The diagnostics of `text`, from a server that waits `slow` milliseconds
 /// wherever its analysis asks whether to stop
 fn diagnostics(name: &str, text: &str, slow: u32) -> Vec<Diagnostic> {
+    analysis(name, text, slow).0
+}
+
+/// The diagnostics of `text` and whether the analysis reached the topology
+/// `After` (the server draws it), from a server that waits `slow`
+/// milliseconds wherever its analysis asks whether to stop
+fn analysis(name: &str, text: &str, slow: u32) -> (Vec<Diagnostic>, bool) {
     let workspace = Workspace::new(name, &[("a.fpp", text)]);
     let slow = slow.to_string();
     let client = Client::spawn_with(
@@ -59,8 +66,12 @@ fn diagnostics(name: &str, text: &str, slow: u32) -> Vec<Diagnostic> {
     let uri = workspace.uri("a.fpp");
     client.open(&uri, text);
     let diagnostics = client.diagnostics_when(&uri, |found| !found.is_empty());
+    let after = client.request(
+        "fpp/diagram",
+        serde_json::json!({"kind": "topology", "name": "After"}),
+    );
     client.stop();
-    diagnostics
+    (diagnostics, after.get("result").is_some())
 }
 
 fn messages(diagnostics: &[Diagnostic]) -> Vec<&str> {
@@ -70,17 +81,18 @@ fn messages(diagnostics: &[Diagnostic]) -> Vec<&str> {
         .collect()
 }
 
-/// A model whose analysis is within the budget: every error is shown
+/// A model whose analysis is within the budget: the error of `fpp-check`
+/// is shown and the analysis goes on to its end
 #[test]
-fn within_the_budget_every_error_is_shown() {
+fn within_the_budget_the_analysis_goes_on_to_its_end() {
     let text = model(20);
-    let found = diagnostics("error_budget_small", &text, 0);
+    let (found, after) = analysis("error_budget_small", &text, 0);
+    assert_eq!(messages(&found), ["duplicate instance i0"], "{found:?}");
+    assert!(after, "the topology after the error is not analyzed");
     assert_eq!(
-        messages(&found),
-        ["duplicate instance i0", "too many ports connected here"],
-        "{found:?}"
+        (found, after),
+        analysis("error_budget_small_slow", &text, 2)
     );
-    assert_eq!(found, diagnostics("error_budget_small_slow", &text, 2));
 }
 
 /// A component is kept without the member that failed, for its other
@@ -123,27 +135,26 @@ const LEVELS_WITHIN_BUDGET: usize = 576;
 const SLOWED_AT_LEAST: std::time::Duration = std::time::Duration::from_secs(12);
 
 /// The stop is at a count of work and nowhere else. One level of imports
-/// decides whether the second error is shown, and it decides the same in a
-/// server that is slowed to many seconds between its first error and the
-/// stop. A server that stops after a time fails one of the four: slowed, it
-/// stops before the second error of the smaller model (a limit under
-/// [`SLOWED_AT_LEAST`]), or as it is, it goes on to the second error of the
+/// decides whether the topology after the error is reached, and it decides
+/// the same in a server that is slowed to many seconds between its first
+/// error and the stop. A server that stops after a time fails one of the
+/// four: slowed, it stops before that topology of the smaller model (a
+/// limit under [`SLOWED_AT_LEAST`]), or as it is, it goes on to that of the
 /// larger one (a limit over the time of the analysis).
 #[test]
 fn the_budget_is_counted_work() {
-    let both = ["duplicate instance i0", "too many ports connected here"];
-    let first = ["duplicate instance i0"];
-    for (levels, expected) in [
-        (LEVELS_WITHIN_BUDGET, &both[..]),
-        (LEVELS_WITHIN_BUDGET + 1, &first[..]),
+    for (levels, reached) in [
+        (LEVELS_WITHIN_BUDGET, true),
+        (LEVELS_WITHIN_BUDGET + 1, false),
     ] {
         let text = model(levels);
-        let found = diagnostics("error_budget_count", &text, 0);
-        assert_eq!(messages(&found), expected, "{levels} levels: {found:?}");
+        let found = analysis("error_budget_count", &text, 0);
+        assert_eq!(messages(&found.0), ["duplicate instance i0"], "{levels}");
+        assert_eq!(found.1, reached, "{levels} levels: {found:?}");
         let start = std::time::Instant::now();
         // 10 ms at each of the about 1,500 questions whether to stop: the
         // waits alone take the time, in a build of any speed
-        let slowed = diagnostics("error_budget_count_slow", &text, 10);
+        let slowed = analysis("error_budget_count_slow", &text, 10);
         let took = start.elapsed();
         println!("{levels} levels, slowed: {:.1} s", took.as_secs_f64());
         assert_eq!(found, slowed, "{levels} levels");
@@ -163,7 +174,7 @@ fn the_budget_is_counted_work() {
 fn a_late_request_fails_and_the_diagnostics_are_those_of_the_text() {
     let text = model(LEVELS_WITHIN_BUDGET);
     let expected = diagnostics("error_budget_unloaded", &text, 0);
-    assert_eq!(expected.len(), 2, "{expected:?}");
+    assert_eq!(expected.len(), 1, "{expected:?}");
 
     let workspace = Workspace::new("error_budget_late", &[("a.fpp", &text)]);
     let client = Client::spawn_with(
