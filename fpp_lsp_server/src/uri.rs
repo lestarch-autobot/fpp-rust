@@ -95,13 +95,18 @@ pub fn disk_path(uri: &lsp_types::Uri) -> PathBuf {
 /// (`docs/lsp-robustness.md`, "One file, one URI").
 ///
 /// A URI that is not a `file://` URI, or names no local path, is returned as
-/// it is written.
+/// it is written, and so is a name that is no URI at all (a raw space,
+/// `%zz`): the request that carries it is refused, as before.
 pub fn canonical(uri: &str) -> std::borrow::Cow<'_, str> {
     use std::borrow::Cow;
     if !uri
         .get(..5)
         .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file:"))
     {
+        return Cow::Borrowed(uri);
+    }
+    // A name that is no URI is refused where it is used, not repaired here
+    if uri.parse::<lsp_types::Uri>().is_err() {
         return Cow::Borrowed(uri);
     }
     match to_file_path(uri).map(from_file_path) {
