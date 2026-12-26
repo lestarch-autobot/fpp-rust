@@ -615,6 +615,17 @@ def main():
         if not caught:
             failures += 1
             print(output)
+    # Not a mutation: the options of the JVM of the reference are no input
+    # of the test (a reference run that they change changes `expected/`)
+    try:
+        (DIRECTORY / "java-options").write_text("-Xss1g\n")
+        status, output = conformance()
+    finally:
+        (DIRECTORY / "java-options").unlink(missing_ok=True)
+    print(f"{'PASSED' if status == 0 else 'FAILED'} a passing test gets JVM options for the reference")
+    if status != 0:
+        failures += 1
+        print(output)
     sys.exit(1 if failures else 0)
 
 
