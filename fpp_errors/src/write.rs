@@ -22,8 +22,9 @@ impl<W: Write> DiagnosticEmitter for WriteEmitter<W> {
         let mut out = OwnedDiagnostic::from(&diagnostic).render(&self.renderer);
         out.push('\n');
         out.push('\n');
-        self.write
-            .write_all(out.as_bytes())
-            .expect("failed to write diagnostic");
+        // A stream that cannot be written (a full device, a reader that is
+        // gone) is no second error: there is nowhere to report it
+        // (sixteenth review, finding 3: this was a panic)
+        let _ = self.write.write_all(out.as_bytes());
     }
 }

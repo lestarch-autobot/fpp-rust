@@ -339,3 +339,16 @@ fn a_diagram_draws_the_cap_of_ports_and_not_one_more() {
         }
     }
 }
+
+/// Of the errors of a model one is written, as by `fpp-check` (sixteenth
+/// review, list (b)): here a syntax error and, after it, an undefined symbol
+#[test]
+fn of_the_errors_of_a_model_the_first_is_written() {
+    let out = run(
+        &["--no-locs", "--name", "S"],
+        "constant = 1\nconstant a = b\nconstant c = d\n",
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert_eq!(stderr.matches(" --> ").count(), 1, "{stderr}");
+}

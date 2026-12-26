@@ -22,3 +22,34 @@ fn the_output_cannot_be_written() {
         cannot_be_written(exe, "fpp-diagram", &args, b"");
     }
 }
+
+/// What `fpp-diagram` says on its standard error, where that cannot be
+/// written: a definition that is not there, a model with an error, a
+/// format that the kind does not have
+#[test]
+fn the_error_cannot_be_written() {
+    use output::error_cannot_be_written;
+    let exe = env!("CARGO_BIN_EXE_fpp-diagram");
+    let runs: [(&[&str], &[u8]); 3] = [
+        (
+            &["--no-locs", "--kind", "topology", "--name", "M.Nosuch"],
+            MODEL,
+        ),
+        (&["--no-locs", "--name", "M.S"], b"constant a = b\n"),
+        (
+            &[
+                "--no-locs",
+                "--name",
+                "M.C",
+                "--kind",
+                "component",
+                "--format",
+                "mermaid",
+            ],
+            MODEL,
+        ),
+    ];
+    for (args, input) in runs {
+        error_cannot_be_written(exe, "fpp-diagram", args, input);
+    }
+}

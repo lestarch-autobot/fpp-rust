@@ -2,9 +2,9 @@
 //!
 //! Reads an FPP source file (or stdin), runs semantic analysis, and lowers the
 //! named element to a diagram, emitting either Mermaid `stateDiagram-v2` source
-//! (state machines) or sprotty `SModel` JSON to stdout. The errors of the
-//! analysis go to stderr. With errors the exit code is 1; the diagram is still
-//! written if the element has one, and may then be incomplete.
+//! (state machines) or sprotty `SModel` JSON to stdout. The warnings of the
+//! analysis and its first error (the one `fpp-check` reports) go to stderr.
+//! With an error the exit code is 1 and no diagram is written.
 //!
 //! The input is analyzed together with every file a locs file locates, so it may
 //! use definitions from the rest of its project. The locs file is the one given
@@ -220,7 +220,8 @@ fn run() {
     }
 }
 
-/// Writes the diagnostics to stderr and records whether one is an error.
+/// Writes the warnings and the first error to stderr and records whether
+/// there is an error.
 struct StderrEmitter {
     write: fpp_errors::WriteEmitter<std::io::Stderr>,
     has_errors: Rc<Cell<bool>>,
@@ -228,8 +229,10 @@ struct StderrEmitter {
 
 impl fpp_core::DiagnosticEmitter for StderrEmitter {
     fn emit(&mut self, diagnostic: fpp_core::DiagnosticData) {
-        if diagnostic.level == fpp_core::Level::Error {
-            self.has_errors.set(true);
+        // Of the errors the first is written, the one `fpp-check` reports
+        // and ends at: a later one may follow from it
+        if diagnostic.level == fpp_core::Level::Error && self.has_errors.replace(true) {
+            return;
         }
         self.write.emit(diagnostic);
     }

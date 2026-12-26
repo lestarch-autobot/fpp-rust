@@ -86,3 +86,56 @@ pub fn cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8]) {
         "{what}: {status}\n{stderr}"
     );
 }
+
+/// Runs `exe` with `args` and `input`, which writes to its standard error,
+/// with a standard error that is full (`/dev/full`, Linux) and with one
+/// whose reader is gone: the run ends with the status it has when the
+/// message can be written, and not by a panic (status 101) nor by a signal
+/// (sixteenth review, finding 3).
+#[allow(dead_code)]
+pub fn error_cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8]) {
+    let end = |stderr: Stdio, what: &str| {
+        let mut child = Command::new(exe)
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(stderr)
+            .spawn()
+            .expect("the tool starts");
+        let mut stdin = child.stdin.take().expect("standard input is piped");
+        let _ = stdin.write_all(input);
+        drop(stdin);
+        let output = child.wait_with_output().expect("the tool ends");
+        let status = output.status.code();
+        assert!(
+            status.is_some_and(|status| status != 101),
+            "{tool} {args:?} {what}: {:?}",
+            output.status
+        );
+        (status.unwrap_or_default(), output.stderr)
+    };
+    let (status, stderr) = end(Stdio::piped(), "");
+    assert!(
+        !stderr.is_empty(),
+        "{tool} {args:?} writes nothing to its standard error"
+    );
+    #[cfg(target_os = "linux")]
+    {
+        let full = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/full")
+            .expect("/dev/full opens");
+        assert_eq!(
+            end(full.into(), "2> /dev/full").0,
+            status,
+            "{tool} {args:?} 2> /dev/full"
+        );
+    }
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    assert_eq!(
+        end(writer.into(), "2>&-").0,
+        status,
+        "{tool} {args:?} with no reader of its standard error"
+    );
+}
