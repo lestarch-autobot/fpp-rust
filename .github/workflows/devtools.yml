@@ -75,7 +75,9 @@ jobs:
           FPP_SYNTAX_CORPUS: ${{ github.workspace }}/fprime-model
 
       - name: Definition, hover and references at every identifier of the F Prime models, against the maps of the analysis
-        run: cargo test --release -p fpp_lsp_server --bins the_ref_deployment_of_f_prime -- --ignored --nocapture
+        # The omit action has a step of its own, with the reference: its
+        # name ends alike and is left out here
+        run: cargo test --release -p fpp_lsp_server --bins the_ref_deployment_of_f_prime -- --ignored --nocapture --skip edit_tests::
         env:
           FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
 
