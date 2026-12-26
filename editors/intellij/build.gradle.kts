@@ -219,6 +219,18 @@ tasks {
         }
     }
 
+    // The tests run without CLion's own C/C++ engine (the bundled plugin
+    // `org.jetbrains.plugins.clion.radler`, which this plugin does not use).
+    // Its front end takes messages of its back end on the event queue; one
+    // that arrives after the light project of a test is disposed is logged
+    // as an error (AlreadyDisposedException, VfsWatchRootHost), which the
+    // test framework turns into a failure of whichever test is in tearDown:
+    // FppFileTypeTest, 4 of 4, on two pushes of `main` (fifteenth review,
+    // finding 4). FppTestIdeTest holds this.
+    named<org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask>("prepareTestSandbox") {
+        disabledPlugins.add("org.jetbrains.plugins.clion.radler")
+    }
+
     wrapper {
         gradleVersion = providers.gradleProperty("gradleVersion").get()
     }

@@ -209,6 +209,10 @@ def changed_tests(git_ref):
         if parts[2:] == ["platforms"]:
             # where the expected output holds, not an input: `check_platforms`
             continue
+        if parts[2:] == ["java-options"]:
+            # the JVM that runs the reference, not an input of the tool: a
+            # reference run that it changes shows as a change of `expected/`
+            continue
         if len(parts) > 2 and test in base_tests and (ROOT / SUPPLEMENTAL_TESTS / test).is_dir():
             (expected if parts[2] == "expected" else inputs).add(SUPPLEMENTAL + test)
     return inputs, expected - inputs
