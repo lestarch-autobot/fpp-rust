@@ -130,22 +130,43 @@ mod tests {
             .filter(|line| !line.trim_start().starts_with("//"))
             .collect::<Vec<_>>()
             .join("\n");
-        let mut steps = 0;
-        for statement in code.split(';') {
-            let statement = statement.trim();
-            let checks = ["visit_trans_units(", ".check(", "::check_id_ranges("];
-            if !checks.iter().any(|check| statement.contains(check)) {
+        // Every statement of the list is a pass, whatever it calls
+        // (sixteenth review: only three patterns of a call were
+        // recognized, so a check called otherwise was not seen), but
+        // these, which are written here in full and call no check
+        let no_checks = [
+            "let _typed = crate::semantics::TypedValues::begin()",
+            "let tul = || tul.iter().copied()",
+            "use crate::analysis::Pass",
+            "let visited_symbol_set = std::mem::take(&mut a.visited_symbol_set)",
+            "let use_def_symbol_set = std::mem::take(&mut a.use_def_symbol_set)",
+            "let use_def_matching_list = std::mem::take(&mut a.use_def_matching_list)",
+            // (its bookkeeping is restored first: `result.pass(a)?`)
+            "let result = CheckUseDefCycles::new().visit_trans_units(a, tul())",
+            "a.visited_symbol_set = visited_symbol_set",
+            "a.use_def_symbol_set = use_def_symbol_set",
+            "a.use_def_matching_list = use_def_matching_list",
+            "let modules = || ModuleDefs::new(tul(), a.generated_expansions.iter().copied())",
+            "let (interface_modules, component_modules) = (modules(), modules())",
+        ];
+        let body = code.split_once('{').expect("the body of the list").1;
+        let (mut steps, mut others) = (0, 0);
+        for statement in body.split(';') {
+            let statement = statement.split_whitespace().collect::<Vec<_>>().join(" ");
+            if statement.is_empty() {
                 continue;
             }
-            steps += 1;
-            assert!(
-                statement.ends_with(".pass(a)?")
-                    // (its bookkeeping is restored first: `result.pass(a)?`)
-                    || statement.starts_with("let result = CheckUseDefCycles"),
-                "a step of the list is no pass: {statement}"
-            );
+            if statement.ends_with(".pass(a)?") {
+                steps += 1;
+            } else {
+                assert!(
+                    no_checks.contains(&statement.as_str()),
+                    "a statement of the list is no pass: {statement}"
+                );
+                others += 1;
+            }
         }
-        assert!(code.contains("result.pass(a)?"));
+        assert_eq!(others, no_checks.len(), "the statements that are no pass");
         assert_eq!(steps, 25, "the steps of the list");
         let passes = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/passes");
         let mut files = vec![passes];

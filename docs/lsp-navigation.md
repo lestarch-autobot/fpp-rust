@@ -459,8 +459,12 @@ every check under the rule:
   The planted sweeps (every class of the reference, on the reference
   models and on F Prime) and the tests of the edits require zero.
 - `every_step_of_the_list_is_a_pass` (`check_semantics.rs`) reads the list
-  of the passes: every step is `.pass(a)?`, and no pass writes a
-  diagnostic of its own.
+  of the passes as text: every statement of it ends in `.pass(a)?` or is
+  one of twelve that the test holds in full and that call no check (the
+  bookkeeping of the cycle check, two closures), and no file of the
+  passes writes a diagnostic of its own. What it does not see: a check
+  called from inside a pass or from outside this list; those are held by
+  the counter above.
 
 The list of the checks that are allowed to report outside the rule is
 empty.
