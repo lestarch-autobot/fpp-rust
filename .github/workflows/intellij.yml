@@ -105,6 +105,23 @@ jobs:
       - name: Run tests
         run: ./gradlew check
 
+      # The other tests run without CLion's own C/C++ engine; this one
+      # loads it, as the IDE of a user does (plugin loaded, server started,
+      # one diagnostic in the editor). The engine's late messages failed
+      # tests of round fifteen at random, so it may be run three times;
+      # every failed run is uploaded below.
+      - name: Smoke test with the C/C++ engine of CLion loaded
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew test -PclionEngine=true; then
+              exit 0
+            fi
+            echo "::warning::smoke test with the engine of CLion: attempt $attempt failed"
+            mkdir -p build/reports/tests/engine-attempt-$attempt
+            cp -r build/test-results/test build/reports/tests/engine-attempt-$attempt/ || true
+          done
+          exit 1
+
       - name: Collect test results
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

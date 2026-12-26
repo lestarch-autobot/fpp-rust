@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the reference says of the fixtures of the tests of the language server
 
-    scripts/server-fixtures.py [--reference DIR] [--update]
+    scripts/server-fixtures.py [--reference DIR] [--models DIR] [--update]
 
 The tests of the server compare its answers with files of the fixtures;
 that those files are what the reference `fpp-check` says is checked here,
@@ -15,6 +15,17 @@ fpp_lsp_server/tests/models/independent/<case>
     the error of the model with one and with the other, `expected` the one
     of the model with both: `file:line: message`, the line from 0.
     `--update` writes the two files; without it they are compared.
+fpp_lsp_server/tests/models/syntax-and-analysis/<case>
+    Models with more than one error, a syntax error among them (sixteenth
+    review of unit F, finding 4). `args` has the files in the order of the
+    command line. `expected` has a line `syntax file:line.column: message`
+    for each file that `fpp-syntax` refuses, and a line
+    `check file:line.column: message` for what `fpp-check` says of the
+    files in the order of `args` and, if that differs, in sorted order:
+    line and column as the reference prints them, `0.0` for its
+    `end of input`. `--update` writes it.
+
+DIR of `--models` has the fixtures (default: fpp_lsp_server/tests/models).
 
 DIR has the reference `fpp-check` (default: target/reference/native, of
 scripts/build-reference-native.sh).
@@ -26,22 +37,58 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODELS = ROOT / "fpp_lsp_server/tests/models"
 
 
-def check(reference, directory, files):
-    """None if the reference accepts the files of the directory, else
-    `file:line: message`"""
-    done = subprocess.run([str(reference / "fpp-check"), *files], cwd=directory,
+def said(reference, tool, directory, files):
+    """None if the tool of the reference accepts the files of the
+    directory, else the file, line and column (from 1) and the message of
+    its error"""
+    done = subprocess.run([str(reference / tool), *files], cwd=directory,
                           capture_output=True, text=True, errors="replace")
     if done.returncode == 0:
         return None
     error = re.search(r"(?m)^error: (.*)$", done.stderr)
     place = re.search(r"(?m)^(.*):(\d+)\.(\d+)$", done.stderr)
+    end = re.search(r"(?m)^(.*): end of input$", done.stderr)
+    if error and end:
+        # No line and column: both 0 here
+        return Path(end.group(1)).name, 0, 0, error.group(1)
     if not error or not place:
-        sys.exit(f"{directory}: the reference ends without an error and its place:\n{done.stderr}")
-    file = Path(place.group(1)).name
-    return f"{file}:{int(place.group(2)) - 1}: {error.group(1)}"
+        sys.exit(f"{directory}: {tool} ends without an error and its place:\n{done.stderr}")
+    return Path(place.group(1)).name, int(place.group(2)), int(place.group(3)), error.group(1)
+
+
+def check(reference, directory, files):
+    """None if the reference accepts the files of the directory, else
+    `file:line: message`"""
+    error = said(reference, "fpp-check", directory, files)
+    if error is None:
+        return None
+    file, line, _, message = error
+    return f"{file}:{line - 1}: {message}"
+
+
+def syntax_and_analysis(reference, case):
+    """The text of `expected` of a case of syntax-and-analysis"""
+    files = (case / "args").read_text().split()
+    if sorted(files) != models(case):
+        sys.exit(f"{case}: args does not name the models")
+    lines = []
+    for file in sorted(files):
+        error = said(reference, "fpp-syntax", case, [file])
+        if error is not None:
+            lines.append("syntax {}:{}.{}: {}".format(*error))
+    checks = []
+    for order in (files, sorted(files)):
+        error = said(reference, "fpp-check", case, order)
+        if error is None:
+            sys.exit(f"{case}: the reference accepts the model")
+        line = "check {}:{}.{}: {}".format(*error)
+        if line not in checks:
+            checks.append(line)
+    if not lines:
+        sys.exit(f"{case}: no file has a syntax error")
+    return "".join(line + "\n" for line in lines + checks)
 
 
 def models(directory):
@@ -51,8 +98,10 @@ def models(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--reference", default=str(ROOT / "target/reference/native"))
+    parser.add_argument("--models", default=str(ROOT / "fpp_lsp_server/tests/models"))
     parser.add_argument("--update", action="store_true")
     args = parser.parse_args()
+    MODELS = Path(args.models)
     reference = Path(args.reference)
     if not (reference / "fpp-check").exists():
         sys.exit(f"no fpp-check in {reference}: scripts/build-reference-native.sh")
@@ -78,9 +127,18 @@ def main():
                 (case / name).write_text(text)
             elif not (case / name).exists() or (case / name).read_text() != text:
                 failures.append(f"{case.name}/{name} is not what the reference says: {text!r}")
+    mixed = MODELS / "syntax-and-analysis"
+    mixed = sorted(p for p in mixed.iterdir() if p.is_dir()) if mixed.is_dir() else []
+    for case in mixed:
+        text = syntax_and_analysis(reference, case)
+        if args.update:
+            (case / "expected").write_text(text)
+        elif not (case / "expected").exists() or (case / "expected").read_text() != text:
+            failures.append(f"{case.name}/expected is not what the reference says: {text!r}")
     if failures:
         sys.exit("\n".join(failures))
-    print(f"{len(cases)} cases of edits and {len(independent)} of independent errors are as the reference says")
+    print(f"{len(cases)} cases of edits, {len(independent)} of independent errors and "
+          f"{len(mixed)} of syntax and analysis errors are as the reference says")
 
 
 if __name__ == "__main__":
