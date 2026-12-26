@@ -113,6 +113,11 @@ def verdict(runs, macos=True, expected=None):
             problems.append(f"{name}: skipped, and the condition of the job holds for this event ({job['workflow']})")
         elif conclusion == "success" or (conclusion == "skipped" and name in skipped):
             passed.append(name)
+        elif (conclusion == "skipped" and name.split(" / ", 1)[-1] in skipped
+              and any(not job["runs"] and job["name"].fullmatch(name) for job in expected or [])):
+            # A listed job of a called workflow, whose condition does not
+            # hold for the event of the caller
+            passed.append(name)
         else:
             problems.append(f"{name}: {conclusion}, which is not a run that passed")
     for platform in PLATFORMS if macos else LINUX:
@@ -201,15 +206,21 @@ def expected_jobs(workflows, event, files, repo, macos):
         if not starts(workflow_events(text), event, files):
             continue
         jobs, names = workflow_jobs(text)
-        calls = set(re.findall(r"^  ([\w.-]+):\s*(?:#.*)?\n(?:    .*\n|\s*\n)*?    uses:", text, re.M))
-        runs = {}
-        for _ in jobs:
-            for name, condition, needs in jobs:
-                own = condition is None or decide(condition, event, repo, macos)
-                needed = all(runs.get(names.get(key), True) for key in needs)
-                runs[name] = own and (needed or (condition is not None and "always()" in condition))
+        calls = dict(re.findall(r"^  ([\w.-]+):\s*(?:#.*)?\n(?:    .*\n|\s*\n)*?    uses:\s*(\S+)", text, re.M))
+        runs = job_runs(jobs, names, event, repo, macos)
         for key, name in names.items():
-            pattern = re.sub(r"\\\$\\\{\\\{.*?\\\}\\\}", ".+", re.escape(name))
+            pattern = pattern_of(name)
+            called = workflows.get(os.path.basename(calls[key])) if key in calls else None
+            if called is not None and calls[key].startswith("./"):
+                # The jobs of the called workflow have conditions of their
+                # own, decided for the event of the caller
+                inner, inner_names = workflow_jobs(called)
+                inner_runs = job_runs(inner, inner_names, event, repo, macos)
+                for inner_name in inner_names.values():
+                    expected.append({"workflow": file, "label": f"{name} / {inner_name}",
+                                     "name": re.compile(pattern + " / " + pattern_of(inner_name) + r"( \(.+\))?"),
+                                     "runs": runs[name] and inner_runs[inner_name]})
+                continue
             if key in calls:
                 pattern += " / .+"
             elif "${{" not in name:
@@ -217,6 +228,22 @@ def expected_jobs(workflows, event, files, repo, macos):
                 pattern += r"( \(.+\))?"
             expected.append({"workflow": file, "label": name, "name": re.compile(pattern), "runs": runs[name]})
     return expected
+
+
+def pattern_of(name):
+    """The name of a job as a pattern: a matrix value is any text"""
+    return re.sub(r"\\\$\\\{\\\{.*?\\\}\\\}", ".+", re.escape(name))
+
+
+def job_runs(jobs, names, event, repo, macos):
+    """Whether each job of a workflow runs: {name: bool}"""
+    runs = {}
+    for _ in jobs:
+        for name, condition, needs in jobs:
+            own = condition is None or decide(condition, event, repo, macos)
+            needed = all(runs.get(names.get(key), True) for key in needs)
+            runs[name] = own and (needed or (condition is not None and "always()" in condition))
+    return runs
 
 
 def read_workflows():
@@ -450,6 +477,20 @@ env:
         assert any("holds for this event" in problem or "no such check" in problem for problem in problems), \
             f"not refused: {what}"
     planted = {**planted, **planted_event}
+    # A job of a called workflow has a condition of its own: skipped where
+    # it does not hold and the job is listed, refused where it holds
+    caller = "on:\n  pull_request:\njobs:\n  wheels:\n    name: tools\n    uses: ./.github/workflows/called.yml\n"
+    called = ("on:\n  workflow_call:\njobs:\n  build:\n    name: Build\n"
+              "  publish:\n    name: Attach the distributions to the release\n    if: github.event_name == 'release'\n")
+    assert "Attach the distributions to the release" in SKIPPED
+    of_call = expected_jobs({"caller.yml": caller, "called.yml": called}, "pull_request", core,
+                            "lestarch-autobot/fpp-rust", False)
+    attach = run("tools / Attach the distributions to the release", "skipped")
+    assert verdict(green + [run("tools / Build", "success"), attach], expected=of_call)[0] == []
+    problems = verdict(green + [run("tools / Build", "skipped"), attach], expected=of_call)[0]
+    assert any("holds for this event" in problem for problem in problems), "not refused: a skipped job of a called workflow"
+    assert verdict(green + [run("tools / Build", "success"), attach])[0] != [], "not refused: without the workflows"
+    planted["a skipped job of a called workflow, whose condition holds"] = None
     # Every condition and trigger of the workflows of this checkout is read
     for event in ("pull_request", "push"):
         for macos in (True, False):
