@@ -295,12 +295,6 @@ fn receiver_at(
     (receiver, last_dot_start.is_some())
 }
 
-/// Whether a name is spelled like a keyword: it is written with a `$`
-fn is_keyword(name: &str) -> bool {
-    let lexed = fpp_lsp_parser::LexedStr::new(name);
-    lexed.len() == 1 && lexed.kind(0).is_keyword()
-}
-
 /// The place of the cursor that decides where the candidates come from:
 /// one for each case of [`candidates_at`] (`docs/lsp-navigation.md`)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -380,11 +374,12 @@ pub(crate) fn completion_at(
         ))
     });
     for item in &mut items {
-        if item.kind != Some(CompletionItemKind::KEYWORD)
-            && item.insert_text.is_none()
-            && is_keyword(&item.label)
-        {
-            item.insert_text = Some(format!("${}", item.label));
+        if item.kind != Some(CompletionItemKind::KEYWORD) && item.insert_text.is_none() {
+            // The one escaping of a name that is written into the text
+            let written = fpp_lexer::escaped_identifier(&item.label);
+            if written != item.label {
+                item.insert_text = Some(written);
+            }
         }
     }
     Ok((arm, Some(CompletionResponse::Array(items))))
