@@ -157,6 +157,7 @@ def check(results, deviations, stale, known_vacuous, args, skipped=frozenset()):
     report("tests listed as JVM stack-trace deviations pass or do not exist (run "
            "--update-known-failures and commit)", listed - deviations - failing - skipped)
     problems.extend(ratchet.check_platforms())
+    problems.extend(ratchet.check_java_options())
     base = args.base or ratchet.default_base()
     required = ratchet.must_pass_at(base) if base else None
     if required is None:
