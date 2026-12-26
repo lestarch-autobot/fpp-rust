@@ -1,0 +1,4 @@
+syntax a.fpp:2.1: } expected
+syntax b.fpp:2.12: expression expected
+check b.fpp:2.12: expression expected
+check a.fpp:2.1: } expected

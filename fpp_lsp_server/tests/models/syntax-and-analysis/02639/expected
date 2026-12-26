@@ -1,0 +1,4 @@
+syntax a.fpp:2.0: string literal expected
+syntax b.fpp:1.18: unexpected token
+check b.fpp:1.18: unexpected token
+check a.fpp:2.0: string literal expected

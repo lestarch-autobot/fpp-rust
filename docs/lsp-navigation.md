@@ -342,12 +342,34 @@ after a member of a component that failed). They are under it now:
   holds the server to what the reference reports for nine such models
   (`tests/models/independent`, checked by `scripts/server-fixtures.py`).
   Warnings are not errors and are all published.
-- **Syntax errors.** Of a file, the first one is published (as
-  `fpp-check`; the parser reads on for the answers only). If the text is
-  not read to its end with a supplied name (a lexer error, a missing
-  bracket), nothing of the analysis is published in any file: what it
-  finds may follow from what that text no longer defines. With a supplied
-  name the text defines all it says, and the analysis is published.
+- **Syntax errors.** Of each file, the first one is published, at the
+  place and with the message of `fpp-syntax` for that file (the parser
+  reads on for the answers only). `fpp-check` ends at the first of them
+  and reports nothing else. What the editor publishes of the analysis
+  beside them depends on how the parser read each text with a syntax
+  error (sixteenth review, finding 4; the earlier wording here said less
+  than the server does):
+  - If, with what is missing at the place of the error supplied
+    (`fpp_parser::parse_with_missing_name`: a name, an expression, a
+    literal, a closing bracket), every such text is read to its end, each
+    defines all that is written in it. The analysis is then published as
+    for a model without syntax errors: its first error, in the same file
+    or in another, and nothing at the place of what was supplied. A model
+    can so show the syntax error of each file and one error of the
+    analysis.
+  - If one text is not read to its end, nothing of the analysis is
+    published in any file: what it finds may follow from what that text
+    no longer defines.
+
+  `the_syntax_error_of_each_file_and_the_first_of_the_analysis` holds the
+  server to this on the 214 models of the review that published more than
+  one error and its five of a lexer error (`tests/models/syntax-and-analysis`,
+  `expected` from the reference by `scripts/server-fixtures.py`): each
+  syntax error is the one of `fpp-syntax`, one error of the analysis at
+  most, and the error of `fpp-check` is among those published. On 143 of
+  them an error of the analysis stands beside a syntax error; that it is a
+  true error has no oracle (`fpp-check` ends before it), the review found
+  none false.
 
 The places of the code that still ask whether an item failed, each with
 its reason (`git grep -n "left_out_in\|has_all_of\|takes_all_of\|what_is_left_out\|goes_on_past_errors()\|\.skip(\""`):

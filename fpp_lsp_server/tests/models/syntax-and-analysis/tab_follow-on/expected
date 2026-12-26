@@ -1,0 +1,2 @@
+syntax c.fpp:1.9: invalid token: unicode value 9, hex 0x9
+check c.fpp:1.9: invalid token: unicode value 9, hex 0x9

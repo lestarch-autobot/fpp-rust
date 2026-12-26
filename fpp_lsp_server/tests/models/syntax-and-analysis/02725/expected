@@ -1,0 +1,4 @@
+syntax a.fpp:9.1: expression expected
+syntax b.fpp:2.14: invalid token: missing string double quote closure
+check b.fpp:2.14: invalid token: missing string double quote closure
+check a.fpp:9.1: expression expected

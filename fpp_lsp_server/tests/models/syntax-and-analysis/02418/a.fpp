@@ -1,0 +1,1 @@
+constant q_0 = 0x

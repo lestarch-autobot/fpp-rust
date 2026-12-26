@@ -1,0 +1,4 @@
+syntax a.fpp:3.1: unexpected token
+syntax b.fpp:2.39: identifier expected
+check b.fpp:2.39: identifier expected
+check a.fpp:3.1: unexpected token

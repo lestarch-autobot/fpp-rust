@@ -1,0 +1,4 @@
+syntax a.fpp:3.1: expression expected
+syntax b.fpp:5.10: invalid token: unicode value 233, hex 0xe9
+check b.fpp:5.10: invalid token: unicode value 233, hex 0xe9
+check a.fpp:3.1: expression expected

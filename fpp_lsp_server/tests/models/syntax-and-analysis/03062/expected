@@ -1,0 +1,4 @@
+syntax a.fpp:1.1: unexpected token
+syntax b.fpp:2.14: invalid token: invalid literal number
+check b.fpp:2.14: invalid token: invalid literal number
+check a.fpp:1.1: unexpected token
