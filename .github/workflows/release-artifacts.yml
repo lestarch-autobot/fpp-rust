@@ -77,7 +77,10 @@ jobs:
           FPP_LSP_SERVER: target/release-binaries/release/fpp_lsp_server
         run: |
           scripts/package-vsix.sh "$PWD/release/fpp-$LABEL-${{ matrix.vsix }}.vsix"
-          unzip -l "release/fpp-$LABEL-${{ matrix.vsix }}.vsix" | grep -q 'extension/server/fpp_lsp_server$'
+          # The list is read to its end before it is searched: `grep -q` ends
+          # at the first match, and `unzip` then fails on a closed pipe
+          files=$(unzip -l "release/fpp-$LABEL-${{ matrix.vsix }}.vsix")
+          grep -q 'extension/server/fpp_lsp_server$' <<< "$files"
       - name: Gather the files of this platform
         run: cp fpp/dist/*.whl release/
       - uses: actions/upload-artifact@v4

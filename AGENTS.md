@@ -337,6 +337,10 @@ of a tool that is not installed, without a word, so
 reject the planted workflows of `tests/workflow-lint`. Check a new workflow
 with `SHELLCHECK_OPTS='-S warning' actionlint` before pushing.
 
+No step pipes into `grep -q`, `grep -m` or `head` (`scripts/check-pipes.py`, run by
+CI): they end before their input, and under `pipefail` the step then fails on
+SIGPIPE now and then. Capture the text and search it, or use `sed -n 1p`.
+
 Every job of every workflow has `timeout-minutes` (`scripts/check-job-timeouts.py`,
 run by CI); give a new job one, of about twice its slowest successful run on
 `main` (measure it; do not guess). The

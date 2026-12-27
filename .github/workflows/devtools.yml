@@ -75,7 +75,9 @@ jobs:
           FPP_SYNTAX_CORPUS: ${{ github.workspace }}/fprime-model
 
       - name: Definition, hover and references at every identifier of the F Prime models, against the maps of the analysis
-        run: cargo test --release -p fpp_lsp_server --bins the_ref_deployment_of_f_prime -- --ignored --nocapture
+        # The omit action has a step of its own, with the reference: its
+        # name ends alike and is left out here
+        run: cargo test --release -p fpp_lsp_server --bins the_ref_deployment_of_f_prime -- --ignored --nocapture --skip the_omit_action
         env:
           FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
 
@@ -146,7 +148,10 @@ jobs:
       - name: Package the VS Code extension with the language server
         run: |
           scripts/package-vsix.sh "$PWD/target/fpp-${{ matrix.name }}.vsix"
-          unzip -l "target/fpp-${{ matrix.name }}.vsix" | grep -q 'extension/server/fpp_lsp_server$'
+          # The list is read to its end before it is searched: `grep -q` ends
+          # at the first match, and `unzip` then fails on a closed pipe
+          files=$(unzip -l "target/fpp-${{ matrix.name }}.vsix")
+          grep -q 'extension/server/fpp_lsp_server$' <<< "$files"
       - name: The packaged VS Code extension, installed, against its own language server
         working-directory: editors/code
         env:
