@@ -1,1 +1,1 @@
--d out m.fpp fw.fpp
+-d out -i prelude.fpp m.fpp
