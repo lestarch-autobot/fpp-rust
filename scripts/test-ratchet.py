@@ -208,12 +208,18 @@ def add_input():
     (DIRECTORY / "locs.fpp").write_text("locate constant a at \"semantic1.fpp\"\n")
 
 
+def env_file(text):
+    """Give a passing test variables of the environment."""
+    return lambda: (DIRECTORY / "env").write_text(text)
+
+
 def java_options(text):
     """Give a passing test options of the JVM of the reference."""
     return lambda: (DIRECTORY / "java-options").write_text(text)
 
 
-JAVA_OPTIONS = "hold something else than one `-Xss<n>` and one `-Xmx<n>` at most"
+JAVA_OPTIONS = "hold something else than one `-Xss<n>` (1m at least) and one `-Xmx<n>` (256m at least) at most"
+ENV_FILE = "set a variable of the launcher of the reference or of the JVM"
 DEVIATION_WORSE = "now differ in more"
 
 
@@ -421,6 +427,18 @@ MUTATIONS = [
     ("a passing test gets the JVM stack twice", java_options("-Xss1g -Xss1k\n"), JAVA_OPTIONS),
     ("a passing test gets an empty file of JVM options", java_options("\n"), JAVA_OPTIONS),
     ("a passing test gets a JVM option with a suffix", java_options("-Xss1g,x\n"), JAVA_OPTIONS),
+    ("a passing test gets a JVM stack of one byte", java_options("-Xss1\n"), JAVA_OPTIONS),
+    ("a passing test gets a JVM stack under the default", java_options("-Xss512k\n"), JAVA_OPTIONS),
+    ("a passing test gets a JVM heap of one byte", java_options("-Xmx1\n"), JAVA_OPTIONS),
+    ("a passing test gets a JVM heap of 64 MiB", java_options("-Xss1g -Xmx64m\n"), JAVA_OPTIONS),
+    ("a passing test sets the JVM options of the launcher in its `env`",
+     env_file("FPP_REF_JAVA_OPTIONS=-Dfile.encoding=ISO-8859-1 -ea\n"), ENV_FILE),
+    ("a passing test sets another java for the launcher in its `env`", env_file("FPP_REF_JAVA=/bin/true\n"), ENV_FILE),
+    ("a passing test sets JAVA_TOOL_OPTIONS in its `env`",
+     env_file("LC_ALL=C\nJAVA_TOOL_OPTIONS=-Dreviewer=1\n"), ENV_FILE),
+    ("a passing test sets _JAVA_OPTIONS in its `env`", env_file("_JAVA_OPTIONS=-Dreviewer=1\n"), ENV_FILE),
+    ("a passing test sets JDK_JAVA_OPTIONS in its `env`", env_file("JDK_JAVA_OPTIONS=-Dreviewer=1\n"), ENV_FILE),
+    ("a passing test sets JAVA_HOME in its `env`", env_file("JAVA_HOME=/nowhere\n"), ENV_FILE),
     ("a passing test is listed as a JVM stack-trace deviation", list_passing_test_as_deviation,
      "tests listed as JVM stack-trace deviations pass or do not exist"),
 ]

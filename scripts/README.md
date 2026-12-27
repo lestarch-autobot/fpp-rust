@@ -121,7 +121,8 @@ describes the workflows that use them.
 | `depth_shapes.py` | the nestable constructs that `depth-bound.py` and the two scripts below generate (a module, not a command) |
 | `measure-reference-depth.py` | the greatest depth of each construct that the reference accepts (native image, jar with `-Xss1g`); needs the reference tools |
 | `depth-time-vs-reference.py` | time of the native image of the reference and of the Rust `fpp-check` at the same depth, per construct; needs the native image |
-| `check-pipes.py` | fails when a workflow or action pipes into `grep -q`, `grep -m` or `head`, which end before their input: SIGPIPE under `pipefail` (CI, with the workflow lint) |
+| `check-pipes.py` | fails when a workflow, an action or a shell script that sets `pipefail` pipes into a reader that ends before its input (`head`, the `grep` family with `-q`/`-m`/`-l` or their long forms, `sed` that quits, `awk` that exits, `read`): SIGPIPE under `pipefail`; its text lists the forms it finds and those it does not, and it tests each form on every run (CI, with the workflow lint) |
+| `test-reference-launcher.sh` | the launcher of the reference tools unsets `JDK_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` and `_JAVA_OPTIONS` and passes `FPP_REF_JAVA_OPTIONS`; with a `java` that prints what it gets, so it needs no JDK (CI, with the workflow lint) |
 | `check-job-timeouts.py` | fails unless every job of every workflow has `timeout-minutes` (CI, with the workflow lint) |
 | `check-doc-links.py` | fails when a relative link of a tracked Markdown file names no file (CI, with the workflow lint); `--self-test` checks it on planted links |
 | `test-each.py` | run every test of the workspace in a process of its own, as the `Test` step of CI does: a line when each starts and ends, its peak memory, and an end to a test that passes its time or memory bound (`--self-test`) |
