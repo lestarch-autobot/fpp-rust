@@ -306,10 +306,21 @@ async function commands(root, uses) {
             const before = api.client();
             const setting = () =>
                 vscode.workspace.getConfiguration().inspect("fpp.serverPath").workspaceValue;
-            await pick("fpp.selectServer", 1);
             if (process.env.FPP_E2E_MODE === "setting") {
-                await eventually("the setting to be cleared", () => setting() === undefined);
+                // Chosen again until the setting is cleared: an input of the
+                // editor that opens late (the dialog of the export before
+                // this) takes the place of the list, which then ends with
+                // nothing chosen. Each turn closes what is open first.
+                await eventually("the setting to be cleared", async () => {
+                    if (setting() === undefined) {
+                        return true;
+                    }
+                    await run("workbench.action.closeQuickOpen");
+                    await Promise.race([pick("fpp.selectServer", 1), pause(5000)]);
+                    return false;
+                });
             } else {
+                await pick("fpp.selectServer", 1);
                 await pause(1000);
                 assert.strictEqual(setting(), undefined);
                 assert.strictEqual(api.client(), before);
