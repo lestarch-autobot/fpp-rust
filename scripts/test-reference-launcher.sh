@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 . scripts/reference.sh
 
 scratch=target/test-reference-launcher
-rm -rf "$scratch"
+scripts/remove-tree.sh "$scratch"
 mkdir -p "$scratch/bin"
 cat > "$scratch/java" <<JAVA
 #!/bin/sh
