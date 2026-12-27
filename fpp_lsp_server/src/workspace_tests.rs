@@ -81,7 +81,12 @@ fn scan_mode_resolves_uses_through_symlinked_root() {
 
     let top_uri = crate::uri::from_file_path(link.join("Top.fpp")).unwrap();
     assert!(
-        state.source_file_for_uri(&top_uri).is_some(),
+        // (by its real path, as a message of the client is read:
+        // `crate::uri::real_message`; what the client is answered is in
+        // `tests/real_paths.rs`)
+        state
+            .source_file_for_uri(&crate::uri::real(&top_uri))
+            .is_some(),
         "Top.fpp not reachable under the URI the editor opened ({top_uri})"
     );
     assert_eq!(
@@ -745,7 +750,12 @@ fn locs_mode_resolves_uses_through_symlinked_root() {
 
     let top_uri = crate::uri::from_file_path(link.join("Top.fpp")).unwrap();
     assert!(
-        state.source_file_for_uri(&top_uri).is_some(),
+        // (by its real path, as a message of the client is read:
+        // `crate::uri::real_message`; what the client is answered is in
+        // `tests/real_paths.rs`)
+        state
+            .source_file_for_uri(&crate::uri::real(&top_uri))
+            .is_some(),
         "Top.fpp not reachable under the URI the editor opened ({top_uri})"
     );
     assert_eq!(

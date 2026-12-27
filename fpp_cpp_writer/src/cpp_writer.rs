@@ -7,7 +7,6 @@ use crate::cpp_writer_state::CppWriterState;
 use fpp_ast::{ComponentMember, ModuleMember, StateMachineMember, TopologyMember, TransUnit};
 use fpp_codegen::{Line, line, write_lines};
 use num_bigint::BigInt;
-use std::io::{BufWriter, Write};
 use std::path::Path;
 
 /// Why writing C++ failed.
@@ -250,10 +249,8 @@ fn write_lines_to_file(s: &CppWriterState, file_name: &str, lines: &[Line]) -> C
     // `Paths.get(dir, fileName)` of the reference
     fpp_core::require_native_path(&path.to_string_lossy());
     let cannot_open = |_| CppWriterError::CannotOpen(path.to_string_lossy().into_owned());
-    let mut writer =
-        BufWriter::new(std::fs::File::create(fpp_core::os_path(&path)).map_err(cannot_open)?);
-    write_lines(&mut writer, lines).map_err(cannot_open)?;
-    writer.flush().map_err(cannot_open)
+    fpp_core::write_reference_file(&path, |mut file| write_lines(&mut file, lines))
+        .map_err(cannot_open)
 }
 
 /// Write the autocode for a list of translation units

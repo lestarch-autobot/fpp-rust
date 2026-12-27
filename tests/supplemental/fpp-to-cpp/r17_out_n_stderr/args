@@ -1,0 +1,1 @@
+-n /dev/stderr -d out m.fpp fw.fpp

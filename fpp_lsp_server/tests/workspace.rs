@@ -95,7 +95,10 @@ fn open_file_outside_of_locs() {
 }
 
 /// `fpp-check locs.fpp a.fpp` accepts a location specifier for a file that
-/// does not exist, as long as the symbol is not used.
+/// does not exist, as long as the symbol is not used: nothing is wrong in
+/// the model. The server does not read what is not there, and says so at
+/// the specifier with a warning (seventeenth review, finding 2: a file
+/// that is left out is not left out silently).
 #[test]
 fn locs_names_a_missing_file() {
     let locs = "locate constant a at \"a.fpp\"\nlocate constant unused at \"missing.fpp\"\n";
@@ -110,7 +113,10 @@ fn locs_names_a_missing_file() {
     let mut client = Client::start(&workspace);
     client.open(&workspace.uri("a.fpp"), A);
     assert_eq!(client.diagnostics(&workspace.uri("a.fpp")), []);
-    assert_eq!(client.diagnostics(&workspace.uri("locs.fpp")), []);
+    let said = client.diagnostics(&workspace.uri("locs.fpp"));
+    let missing = workspace.path("missing.fpp");
+    let message = format!("cannot read the located file {}", missing.display());
+    assert_eq!(said, [(1, 26, 1, 39, message)]);
     client.stop();
 }
 

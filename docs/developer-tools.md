@@ -113,6 +113,15 @@ One thing the diagram does not show: `on s enter S` is drawn once, from `S`,
 for every state below it, so the exit actions of the state the machine is in
 below `S` (`a2` of `U` above) are not on that edge.
 
+## Names with `$`
+
+A name that is a keyword is written `$state` in a model. The tools show the
+name of the model, without the `$`: hover, document symbols, diagram labels,
+`fpp-query` and the Python bindings print `state`. What the tools write into
+a model has the `$`: completion (the edit replaces a typed `$` as well), the
+omit action, `fpp-to-fpp` and `fpp-locate-defs`. The other declared limits
+are listed in [STATUS.md](../STATUS.md#declared-limits-of-the-language-server-and-the-developer-tools).
+
 ## What is tested
 
 The `Developer tools` workflow runs on Linux x86_64, Linux aarch64 and macOS,

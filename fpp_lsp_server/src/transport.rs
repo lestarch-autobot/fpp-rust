@@ -76,8 +76,10 @@ pub trait Outgoing: Send + 'static {
     fn write_frame(self, output: &mut impl Write) -> io::Result<()>;
 }
 
+/// A message of the server proper names a file as the client knows it
 impl Outgoing for Message {
-    fn write_frame(self, output: &mut impl Write) -> io::Result<()> {
+    fn write_frame(mut self, output: &mut impl Write) -> io::Result<()> {
+        crate::uri::client_message(&mut self);
         self.write(output)
     }
 }
@@ -94,8 +96,10 @@ pub trait Incoming: Send + 'static {
         Self: Sized;
 }
 
+/// The server proper keeps a file under the URI of its real path
 impl Incoming for Message {
-    fn message(message: Message) -> Self {
+    fn message(mut message: Message) -> Self {
+        crate::uri::real_message(&mut message);
         message
     }
 

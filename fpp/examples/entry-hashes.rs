@@ -2,6 +2,10 @@
 //! dictionary of the model, as the `ENTRY` lines of
 //! `scripts/scala-oracle/HashTree.java` do.
 
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp::reference_emitter::ReferenceEmitter;
 use fpp::tool::{check, parse_files};
 use fpp_analysis::{Analysis, CheckSemantics};

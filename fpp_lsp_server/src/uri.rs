@@ -4,9 +4,10 @@
 //! [`Url::from_file_path`]/[`Url::to_file_path`] correctly handle the platform
 //! edge cases a hand-rolled string mangler misses — notably Windows drive
 //! letters, UNC paths (`\\server\share`, as seen under WSL/network mounts) and
-//! verbatim (`\\?\`) prefixes. Only the purely lexical [`join_relative`] (which
-//! resolves `include`/`locs` specifiers against a base URI without touching the
-//! filesystem) is implemented locally on top of `percent-encoding`.
+//! verbatim (`\\?\`) prefixes.
+//!
+//! A file is kept under the URI of its real path ([`real`]); the client is
+//! answered with the URI it knows the file by ([`of_client`]).
 
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_encode};
 use std::path::{Path, PathBuf};
@@ -146,53 +147,358 @@ pub fn canonical_message(message: &mut serde_json::Value) {
     }
 }
 
-/// Resolve a `relative` path (as written in an `include`/`locs` specifier)
-/// against a base `file://` URI, producing a new `file://` URI **purely
-/// lexically** — no filesystem access.
+/// The path of the file that `path` names to the system, without a
+/// symbolic link and without `.` or `..`: what `realpath` gives, also for a
+/// path whose end does not exist (what exists of it is resolved, the rest
+/// is kept as written; `..` after a name that does not exist removes it).
 ///
-/// This is deliberately not a path→`canonicalize`→URI round-trip. Canonicalizing
-/// resolves symlinks (and `/var`→`/private/var` style aliases), which moves the
-/// result into a *different* URI identity space than the one the editor uses to
-/// key documents. Since document URIs are the keys for the VFS, the analysis
-/// caches, and the use-def map, any such divergence silently breaks cross-file
-/// symbol resolution (e.g. semantic highlighting of symbol uses). Keeping the
-/// resolution lexical guarantees the include URI shares the base's space.
-///
-/// `.` and empty segments are dropped and `..` pops the preceding segment, the
-/// same normalization a URL library performs for a relative reference. Segments
-/// coming from `relative` are percent-encoded to match the URI space; segments
-/// already in the base URI are left as-is (already encoded). Returns `None` if
-/// `base_uri` is not a `file://` URI.
-pub fn join_relative(base_uri: &str, relative: &str) -> Option<String> {
-    let rest = base_uri.strip_prefix("file://")?;
-
-    // Split the base path into its (already percent-encoded) segments and drop
-    // the final one — the base file name — so `relative` resolves against the
-    // base's *directory*, matching filesystem relative-path semantics.
-    let mut segments: Vec<String> = rest.split('/').map(str::to_string).collect();
-    segments.pop();
-
-    // An absolute `relative` (rare, but valid) resets to the filesystem root.
-    if relative.starts_with('/') {
-        segments = vec![String::new()];
+/// A file has many paths (through a linked directory, `/tmp` and
+/// `/private/tmp`, on some systems in another letter case or another
+/// Unicode form) and one real path. The server keeps a file under the URI
+/// of its real path ([`real`]), so every path it is reached by is one file.
+pub fn real_path(path: &Path) -> PathBuf {
+    if let Ok(real) = fpp_fs_canonicalize(path) {
+        return real;
     }
-
-    for part in relative.split(['/', '\\']) {
-        match part {
-            "" | "." => {}
-            ".." => {
-                // Keep the leading empty segment (the root) so we never escape
-                // above `file:///`.
-                if segments.len() > 1 {
-                    segments.pop();
+    let mut real = PathBuf::new();
+    // Whether `real` exists so far: after the first name that does not,
+    // the system is no longer asked
+    let mut exists = true;
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                real.pop();
+            }
+            std::path::Component::Normal(name) => {
+                real.push(name);
+                if exists {
+                    match fpp_fs_canonicalize(&real) {
+                        Ok(resolved) => real = resolved,
+                        Err(_) => exists = false,
+                    }
                 }
             }
-            seg => segments.push(percent_encode(seg.as_bytes(), PATH_SET).to_string()),
+            root => real.push(root),
         }
     }
+    real
+}
 
-    let joined = format!("file://{}", segments.join("/"));
-    Some(canonical(&joined).into_owned())
+/// `std::fs::canonicalize`, without the verbatim prefix (`\\?\`) that it
+/// puts before a path on Windows and that no URI is made of
+fn fpp_fs_canonicalize(path: &Path) -> std::io::Result<PathBuf> {
+    let real = std::fs::canonicalize(path)?;
+    #[cfg(unix)]
+    let real = first_path_of_the_file(real);
+    #[cfg(windows)]
+    {
+        let text = real.to_string_lossy();
+        if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+            return Ok(PathBuf::from(format!(r"\\{rest}")));
+        }
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return Ok(PathBuf::from(rest.to_string()));
+        }
+    }
+    Ok(real)
+}
+
+/// The path that the file of the real path `real` was first reached by.
+///
+/// `realpath` leaves a name as it was written where the file system takes
+/// names that differ in letter case or in Unicode form for one (a
+/// directory of ext4 with case folding on Linux; measured: the name comes
+/// back as it went in), so two real paths can be one file. The file system
+/// says which file a path is by its device and its number there, and the
+/// server folds nothing itself. A file with more than one link is left
+/// alone: two links are two files to `fpp-check`, which reports what the
+/// second defines again.
+#[cfg(unix)]
+fn first_path_of_the_file(real: PathBuf) -> PathBuf {
+    use std::os::unix::fs::MetadataExt;
+    type Files = std::collections::HashMap<(u64, u64), PathBuf>;
+    static FIRST: std::sync::Mutex<Option<Files>> = std::sync::Mutex::new(None);
+    let Ok(file) = std::fs::metadata(&real) else {
+        return real;
+    };
+    if !file.is_dir() && file.nlink() != 1 {
+        return real;
+    }
+    let key = (file.dev(), file.ino());
+    let mut first = FIRST
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let first = first.get_or_insert_with(Files::new);
+    match first.get(&key) {
+        Some(known) if *known == real => real,
+        // The file of the first path may be another by now
+        Some(known)
+            if std::fs::metadata(known).is_ok_and(|known| (known.dev(), known.ino()) == key) =>
+        {
+            known.clone()
+        }
+        _ => {
+            first.insert(key, real.clone());
+            real
+        }
+    }
+}
+
+/// The URI under which the server keeps the file that `uri` names: the
+/// URI of its real path ([`real_path`], [`from_file_path`]). A URI that is
+/// not a `file://` URI is returned as it is.
+pub fn real(uri: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    let uri = canonical(uri);
+    // What is not a URI stays what it is, and is refused where it is used
+    let path = match uri.starts_with("file:") && uri.parse::<lsp_types::Uri>().is_ok() {
+        true => to_file_path(&uri),
+        false => None,
+    };
+    match path.map(|path| from_file_path(real_path(&path))) {
+        Some(Ok(real)) if real != *uri => Cow::Owned(real),
+        _ => uri,
+    }
+}
+
+/// The names of the client: for a file, the URI the client last opened it
+/// by (kept after it is closed: what is published for it later goes under
+/// the name that the earlier was published under), and for a folder of the
+/// workspace the URI the client named it by, where that is not the URI of
+/// the real path.
+#[derive(Default)]
+struct Names {
+    /// URI of the real path of an open document, to the URI of the client
+    documents: std::collections::HashMap<String, String>,
+    /// URI of the real path of a folder, to the URI of the client; neither
+    /// ends with `/`
+    folders: Vec<(String, String)>,
+    /// The names that a document had for the client before it was opened
+    /// by another: what was published under one is taken back
+    /// ([`take_renamed`])
+    renamed: Vec<String>,
+}
+
+static NAMES: std::sync::Mutex<Option<Names>> = std::sync::Mutex::new(None);
+
+fn names<T>(act: impl FnOnce(&mut Names) -> T) -> T {
+    let mut names = NAMES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    act(names.get_or_insert_with(Names::default))
+}
+
+/// The URI by which the client knows the file that the server keeps under
+/// `uri`: the one it opened the document by; else, for a file below a
+/// folder of the workspace, the URI below the name the client gave the
+/// folder; else `uri`.
+pub fn of_client(uri: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    names(|names| {
+        if let Some(document) = names.documents.get(uri) {
+            return Cow::Owned(document.clone());
+        }
+        let folder = (names.folders.iter())
+            .filter(|(real, _)| {
+                (uri.strip_prefix(real.as_str()))
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+            })
+            .max_by_key(|(real, _)| real.len());
+        match folder {
+            Some((real, client)) => Cow::Owned(format!("{client}{}", &uri[real.len()..])),
+            None => Cow::Borrowed(uri),
+        }
+    })
+}
+
+/// Rewrite every URI of a message of the client to the URI of the real
+/// path ([`real`]), and keep the names of the client for the answers
+/// ([`of_client`]): of `initialize` the folders, of
+/// `textDocument/didOpen` the document. This is where a URI of the client
+/// enters the server proper (`transport::Incoming for Message`); the
+/// supervisor before it keeps the spelling of the client.
+pub fn real_message(message: &mut lsp_server::Message) {
+    let (method, params) = match message {
+        lsp_server::Message::Request(request) => (request.method.as_str(), &mut request.params),
+        lsp_server::Message::Notification(notification) => {
+            (notification.method.as_str(), &mut notification.params)
+        }
+        lsp_server::Message::Response(response) => {
+            if let Some(result) = &mut response.result {
+                each_uri(result, &mut |uri| real(uri).into_owned());
+            }
+            return;
+        }
+    };
+    let (opens, initializes) = (method == "textDocument/didOpen", method == "initialize");
+    each_uri(params, &mut |uri| {
+        let real = real(uri).into_owned();
+        if opens {
+            let before = of_client(&real).into_owned();
+            // Also by its real path: that is then its name, not the one
+            // below a folder that the client named otherwise
+            names(|names| {
+                names.documents.insert(real.clone(), uri.to_string());
+                if before != uri {
+                    names.renamed.push(before);
+                }
+            });
+        } else if initializes && real != uri {
+            let folder = (
+                real.trim_end_matches('/').to_string(),
+                uri.trim_end_matches('/'),
+            );
+            names(|names| {
+                names.folders.retain(|(known, _)| *known != folder.0);
+                names.folders.push((folder.0, folder.1.to_string()));
+            });
+        }
+        real
+    });
+}
+
+/// The names by which the client knew documents that it has since opened
+/// by another name (a file of the scan below a linked folder, opened by
+/// its real path; a file opened by a second name). What the server
+/// published under such a name stays in the editor until it is taken
+/// back: the caller publishes nothing for each ([`nothing_published_under`]) and
+/// the diagnostics again, which then go under the new name.
+pub fn take_renamed() -> Vec<String> {
+    names(|names| std::mem::take(&mut names.renamed))
+}
+
+/// A notification that takes back what was published under `uri`, a name
+/// that the client knew a document by before ([`take_renamed`]). It is
+/// written with that URI and not with the name of the client for it, which
+/// `uri` can have (the URI of the real path): the member [`AS_IT_IS`]
+/// says so to [`client_message`], which removes it.
+pub fn nothing_published_under(uri: &str) -> lsp_server::Notification {
+    lsp_server::Notification::new(
+        "textDocument/publishDiagnostics".to_string(),
+        serde_json::json!({"uri": uri, "diagnostics": [], AS_IT_IS: true}),
+    )
+}
+
+/// The member of a notification whose URI is written as it is
+const AS_IT_IS: &str = "fppUriAsItIs";
+
+/// Rewrite every URI of a message of the server to the one the client
+/// knows the file by ([`of_client`]): the one place where a message of the
+/// server proper is written (`transport::Outgoing for Message`). The keys
+/// of the changes of a workspace edit are URIs too.
+pub fn client_message(message: &mut lsp_server::Message) {
+    let value = match message {
+        lsp_server::Message::Request(request) => &mut request.params,
+        lsp_server::Message::Notification(notification) => {
+            if let Some(members) = notification.params.as_object_mut()
+                && members.remove(AS_IT_IS).is_some()
+            {
+                return;
+            }
+            &mut notification.params
+        }
+        lsp_server::Message::Response(response) => match &mut response.result {
+            Some(result) => result,
+            None => return,
+        },
+    };
+    each_uri(value, &mut |uri| of_client(uri).into_owned());
+}
+
+/// Replace every URI of `value`: each string member that names a URI
+/// ([`names_a_uri`]) and each key of a member `changes` (of a
+/// `WorkspaceEdit`).
+fn each_uri(value: &mut serde_json::Value, replace: &mut impl FnMut(&str) -> String) {
+    match value {
+        serde_json::Value::Object(members) => {
+            for (name, value) in members.iter_mut() {
+                match value {
+                    serde_json::Value::String(uri) if names_a_uri(name) => {
+                        let replaced = replace(uri);
+                        if replaced != *uri {
+                            *uri = replaced;
+                        }
+                    }
+                    serde_json::Value::Object(changes) if name == "changes" => {
+                        let old = std::mem::take(changes);
+                        for (uri, mut edits) in old {
+                            each_uri(&mut edits, replace);
+                            changes.insert(replace(&uri), edits);
+                        }
+                    }
+                    _ => each_uri(value, replace),
+                }
+            }
+        }
+        serde_json::Value::Array(items) => {
+            items.iter_mut().for_each(|item| each_uri(item, replace));
+        }
+        _ => {}
+    }
+}
+
+/// The URI of the file that the specifier `relative` of an `include`, of a
+/// location or of `.fpp-lsp` names in the file `base_uri`.
+///
+/// It is resolved as `fpp-check` resolves it when it is run in the
+/// directory of the file: the specifier is joined to the real directory
+/// (`base_uri` is a URI of the server and so of a real path), `.` and `..`
+/// are then removed as text (the reference does that with
+/// `java.nio.file.Path.normalize`: for `lnk/../x.fpp` it reads `x.fpp`
+/// beside the specifier, also where `lnk` is a link to another
+/// directory), and the result is the file the system finds there
+/// ([`real_path`]).
+///
+/// The build cache of F Prime names the framework by `../../` from the
+/// cache. Up to the seventeenth review (finding 2) the path was joined to
+/// the URI the client gave, so for a project opened through a link the
+/// framework was looked for beside the link, its files were not found and
+/// their symbols were `not defined`. `None` if `base_uri` is not a
+/// `file://` URI.
+pub fn join_relative(base_uri: &str, relative: &str) -> Option<String> {
+    let base = to_file_path(base_uri)?;
+    let mut path = PathBuf::new();
+    for component in base.parent()?.join(relative).components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                path.pop();
+            }
+            other => path.push(other),
+        }
+    }
+    let real = from_file_path(real_path(&path)).ok()?;
+    if let Ok(written) = from_file_path(&path)
+        && written != real
+    {
+        let mut written_as = WRITTEN_AS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if written_as.len() < WRITTEN_AS_MOST {
+            written_as.entry(real.clone()).or_insert(written);
+        }
+    }
+    Some(real)
+}
+
+/// By the URI of a real path, the URI of the path that a specifier named
+/// it by first, where that is another: a message names the file as it is
+/// written (`cannot open file .../z.fpp` for a link `z.fpp` to a file that
+/// is not read, as the reference says it, and not the name of the target)
+static WRITTEN_AS: std::sync::Mutex<std::collections::BTreeMap<String, String>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// The most names that are kept in [`WRITTEN_AS`]: past that a message
+/// names the real path
+const WRITTEN_AS_MOST: usize = 4096;
+
+/// The path that a message names the file `uri` by
+pub fn path_in_a_message(uri: &str) -> Option<PathBuf> {
+    let written_as = WRITTEN_AS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    to_file_path(written_as.get(uri).map_or(uri, String::as_str))
 }
 
 #[cfg(all(test, not(windows)))]

@@ -80,6 +80,13 @@ const files = {
     ].join("\n"),
 };
 
+// For the completion case: a model with names that are keywords, which the
+// reference accepts (`scripts/server-fixtures.py` checks it)
+const names = path.join(extensionRoot, "../../fpp_lsp_server/tests/models/completion-insert");
+for (const name of fs.readdirSync(names)) {
+    files[`names/${name}`] = fs.readFileSync(path.join(names, name), "utf8");
+}
+
 /** Write an executable that is not the fpp-rust server and logs each start that is not `--version`. */
 function writeDecoy(file, log) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -129,7 +136,12 @@ async function run(mode) {
     const decoyLog = path.join(workspace, "decoy.log");
     // The dialogs of the commands are those of the editor, which the suite
     // can close, not those of the operating system
-    const settings = { "python.defaultInterpreterPath": "", "files.simpleDialog.enable": true };
+    const settings = {
+        "python.defaultInterpreterPath": "",
+        "files.simpleDialog.enable": true,
+        // The candidates of a completion are those of the server
+        "editor.wordBasedSuggestions": "off",
+    };
     let searchPath = process.env.PATH;
     if (mode === "setting") {
         settings["fpp.serverPath"] = server;

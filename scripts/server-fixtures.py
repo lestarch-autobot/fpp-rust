@@ -25,6 +25,19 @@ fpp_lsp_server/tests/models/syntax-and-analysis/<case>
     line and column as the reference prints them, `0.0` for its
     `end of input`. `--update` writes it.
 
+fpp_lsp_server/tests/models/lost-name/<case>
+    A valid model (`repaired/a.fpp`, `b.fpp`, `fw.fpp`) and one edit of it
+    that is one syntax error (`a.fpp`), many of them a name that is not
+    written (seventeenth review of unit F, finding 4). `expected` is
+    `line.column: message` of `fpp-syntax` on `a.fpp`, as in
+    syntax-and-analysis. The reference must accept the valid model.
+    `--update` writes `expected`.
+
+fpp_lsp_server/tests/models/completion-insert
+    One valid model (`a.fpp`, `b.fpp`, `fw.fpp`) with names that are
+    keywords (seventeenth review of unit F, finding 3): what a completion
+    that is accepted must give again. The reference must accept it.
+
 DIR of `--models` has the fixtures (default: fpp_lsp_server/tests/models).
 
 DIR has the reference `fpp-check` (default: target/reference/native, of
@@ -109,9 +122,9 @@ def main():
     cases = sorted(p for p in (MODELS / "edits").iterdir() if p.is_dir())
     for case in cases:
         for state, accepted in (("before", False), ("after", True), ("formatted", True)):
-            said = check(reference, case / state, models(case / state))
-            if (said is None) != accepted:
-                failures.append(f"{case.name}/{state}: the reference says {said or 'nothing'}")
+            answer = check(reference, case / state, models(case / state))
+            if (answer is None) != accepted:
+                failures.append(f"{case.name}/{state}: the reference says {answer or 'nothing'}")
     independent = sorted(p for p in (MODELS / "independent").iterdir() if p.is_dir())
     for case in independent:
         each = [check(reference, case, ["fw.fpp", one]) for one in ("a.fpp", "b.fpp")]
@@ -135,10 +148,37 @@ def main():
             (case / "expected").write_text(text)
         elif not (case / "expected").exists() or (case / "expected").read_text() != text:
             failures.append(f"{case.name}/expected is not what the reference says: {text!r}")
+    lost = MODELS / "lost-name"
+    lost = sorted(p for p in lost.iterdir() if p.is_dir()) if lost.is_dir() else []
+    for case in lost:
+        (case / "repaired/b.fpp").write_text((case / "b.fpp").read_text())
+        (case / "repaired/fw.fpp").write_text((case / "fw.fpp").read_text())
+        try:
+            valid = said(reference, "fpp-check", case / "repaired", ["a.fpp", "b.fpp", "fw.fpp"])
+        finally:
+            (case / "repaired/b.fpp").unlink()
+            (case / "repaired/fw.fpp").unlink()
+        if valid is not None:
+            failures.append(f"{case.name}: the reference refuses the valid model: {valid}")
+        error = said(reference, "fpp-syntax", case, ["a.fpp"])
+        if error is None:
+            failures.append(f"{case.name}: fpp-syntax accepts a.fpp")
+            continue
+        text = "{}.{}: {}\n".format(*error[1:])
+        if args.update:
+            (case / "expected").write_text(text)
+        elif not (case / "expected").exists() or (case / "expected").read_text() != text:
+            failures.append(f"{case.name}/expected is not what the reference says: {text!r}")
+    names = MODELS / "completion-insert"
+    if names.is_dir():
+        valid = said(reference, "fpp-check", names, ["a.fpp", "b.fpp", "fw.fpp"])
+        if valid is not None:
+            failures.append(f"{names.name}: the reference refuses the model: {valid}")
     if failures:
         sys.exit("\n".join(failures))
-    print(f"{len(cases)} cases of edits, {len(independent)} of independent errors and "
-          f"{len(mixed)} of syntax and analysis errors are as the reference says")
+    print(f"{len(cases)} cases of edits, {len(independent)} of independent errors, "
+          f"{len(mixed)} of syntax and analysis errors and {len(lost)} of a syntax error "
+          f"alone are as the reference says")
 
 
 if __name__ == "__main__":

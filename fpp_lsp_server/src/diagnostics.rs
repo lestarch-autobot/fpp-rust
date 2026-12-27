@@ -21,6 +21,9 @@ struct LspDiagnosticsEmitterInner {
     /// For each translation unit, the places where a name that is missing
     /// was read (`fpp_parser::parse_with_missing_name`): file and offset
     missing_names: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// Those of them where the name of a definition is read, and not a
+    /// use of a name
+    missing_definitions: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
     /// The translation unit that is being parsed, if one is
     parsing: Option<String>,
     /// By translation unit, the file of its syntax error (the unit or a
@@ -40,6 +43,7 @@ impl LspDiagnosticsEmitterInner {
     pub fn clear(&mut self) {
         self.diagnostics.clear();
         self.missing_names.clear();
+        self.missing_definitions.clear();
         self.syntax_errors.clear();
     }
 
@@ -67,6 +71,30 @@ impl LspDiagnosticsEmitter {
         let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         inner.syntax_errors.values().any(|file| file == uri)
             || (inner.missing_names.values().flatten()).any(|(file, _)| file == uri)
+    }
+
+    /// The places where a definition is read with a name that is not
+    /// written: file and offset. The definition is not one of the model
+    /// (`fpp_analysis::Analysis::names_not_written`). A use that is read
+    /// with such a name is not among them: what is around it is analyzed,
+    /// and completion there has its candidates.
+    pub fn missing_definitions(&self) -> Vec<(String, fpp_core::BytePos)> {
+        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        inner
+            .missing_definitions
+            .values()
+            .flatten()
+            .cloned()
+            .collect()
+    }
+
+    /// See [`LspDiagnosticsEmitter::missing_definitions`]
+    pub fn set_missing_definitions(&self, unit: &str, names: Vec<(String, fpp_core::BytePos)>) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match names.is_empty() {
+            true => state.missing_definitions.remove(unit),
+            false => state.missing_definitions.insert(unit.to_string(), names),
+        };
     }
 
     pub fn clear(&mut self) {
@@ -483,7 +511,7 @@ fn uris_to_paths(message: String) -> String {
     }
     message
         .split(' ')
-        .map(|word| match crate::uri::to_file_path(word) {
+        .map(|word| match crate::uri::path_in_a_message(word) {
             Some(path) if word.starts_with("file://") => path.display().to_string(),
             _ => word.to_string(),
         })

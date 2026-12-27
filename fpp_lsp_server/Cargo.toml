@@ -44,3 +44,6 @@ fpp_errors = { path = "../fpp_errors" }
 
 [target."cfg(unix)".dependencies]
 nix = { version = "0.29", features = ["process", "signal", "resource"] }
+
+[lints]
+workspace = true

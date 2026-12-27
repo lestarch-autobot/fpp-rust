@@ -47,3 +47,28 @@ The VS Code commands that write the file (`fpp.select`, `fpp.open`,
 `fpp.load`, `fpp.close`) read and write the one of the first folder.
 
 To work on two projects, open each in its own window.
+
+## Links and names of files
+
+A file is one file to the server by whatever path it is reached: a
+project opened through a symbolic link, a framework or a build cache
+behind one, `/tmp` and `/private/tmp`. Relative paths of `.fpp-lsp`, of
+`locs.fpp` and of `include` are resolved by the file system from the real
+directory of the file that holds them, as `fpp-check` run there finds
+them. The server answers with the name the editor used for a document.
+
+What remains:
+
+- A file that was never opened and is outside the folders of the
+  workspace (a framework beside a project opened alone) is named by its
+  real path, so "go to definition" may open it under another path than
+  the link you came through.
+- One file open under two names at once is one document, named by the
+  name opened last.
+- A file that `locs.fpp` locates and that does not exist is a warning at
+  its specifier (`cannot read the located file`); `fpp-check` says
+  nothing while the symbol is not used.
+- Names that differ by case or by Unicode normalization on a file system
+  that takes them for one (macOS; a folding directory of ext4 on Linux)
+  are one file by the same rule, tested on both. Not tested on Windows.
+  A file with a second hard link stays two files, as to `fpp-check`.

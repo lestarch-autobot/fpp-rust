@@ -37,3 +37,6 @@ syn = { version = "2", features = ["full", "extra-traits", "visit"] }
 serde_json = "1"
 rustdoc-types = "=0.57.0"
 rustdoc-json = "0.9"
+
+[lints]
+workspace = true

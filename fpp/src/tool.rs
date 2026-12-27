@@ -260,10 +260,12 @@ fn parse_source(source: SourceFile) -> Result<TransUnit, ToolError> {
     Ok(tu)
 }
 
-/// Open the output file `name` for writing, as `File.openWrite` does.
-pub fn create_file(name: &str) -> Result<std::fs::File, ToolError> {
+/// Write `text` to the output file `name`, as the reference writes the
+/// file of an option ([`fpp_core::write_reference_file`]): the tool fails
+/// only if the file cannot be opened.
+pub fn write_output_file(name: &str, text: &str) -> ToolResult {
     let path = File::get_path(name);
-    std::fs::File::create(fpp_core::os_path(&path))
+    fpp_core::write_reference_file(&path, |file| file.write_all(text.as_bytes()))
         .map_err(|_| cannot_open(&path.to_string_lossy()))
 }
 

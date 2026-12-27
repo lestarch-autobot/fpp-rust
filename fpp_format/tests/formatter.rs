@@ -1,3 +1,6 @@
+// A test reports what it measured; the lints are for what a tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 #[path = "../../fpp_core/tests/support/growth.rs"]
 mod growth;
 

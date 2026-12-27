@@ -256,16 +256,9 @@ impl Vfs {
         };
     }
 
-    /// Resolve an `include`/`locs` `relative` specifier against `base_file`'s
-    /// URI, returning the target's `file://` URI.
-    ///
-    /// This is a purely lexical URI operation — it never touches the filesystem.
-    /// Resolving through the filesystem (canonicalizing) would resolve symlinks
-    /// and path aliases, moving the resulting URI into a different identity space
-    /// than the one the editor uses to key documents. Because those URIs are the
-    /// keys for the VFS and the analysis caches, that divergence silently breaks
-    /// cross-file symbol resolution (e.g. semantic highlighting of symbol uses).
-    /// See [`crate::uri::join_relative`].
+    /// The URI of the file that the specifier `relative` of an `include`
+    /// or of a location names in `base_file`, resolved by the file system
+    /// ([`crate::uri::join_relative`]).
     pub fn resolve_uri_relative_path(
         &self,
         base_file: &str,

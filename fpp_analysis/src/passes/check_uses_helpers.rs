@@ -45,10 +45,19 @@ where
         id: fpp_core::Node,
         name: &str,
     ) -> SemanticResult<S> {
-        mapping(name).ok_or_else(|| SemanticError::UndefinedSymbol {
-            name: name.to_string(),
-            symbol_kind: ng.to_string(),
-            loc: id.span(),
+        mapping(name).ok_or_else(|| {
+            // Where a definition of this name group is read without its
+            // name (`Analysis::names_not_written`), the name may be the
+            // one that is not written yet: the error follows from the
+            // syntax error there, which is reported
+            if mapping(fpp_parser::MISSING_NAME).is_some() {
+                crate::errors::follows_from_here();
+            }
+            SemanticError::UndefinedSymbol {
+                name: name.to_string(),
+                symbol_kind: ng.to_string(),
+                loc: id.span(),
+            }
         })
     }
 

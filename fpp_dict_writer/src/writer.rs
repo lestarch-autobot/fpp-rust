@@ -11,7 +11,6 @@ use fpp_analysis::Analysis;
 use fpp_analysis::semantics::Symbol;
 use fpp_ast::{AstNode, ModuleMember, TransUnit};
 use fpp_core::{Span, Spanned};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Why the dictionaries could not be written.
@@ -173,8 +172,8 @@ fn write_dictionary(
 
 /// Write a JSON value and a line break to a file.
 fn write_json_file(path: &Path, json: &Json) -> std::io::Result<()> {
-    let mut out = std::io::BufWriter::new(std::fs::File::create(fpp_core::os_path(path))?);
-    json.write(&mut out)?;
-    out.write_all(b"\n")?;
-    out.flush()
+    fpp_core::write_reference_file(path, |mut out| {
+        json.write(&mut out)?;
+        out.write_all(b"\n")
+    })
 }

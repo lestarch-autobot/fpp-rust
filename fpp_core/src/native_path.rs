@@ -95,6 +95,28 @@ fn from_bytes(_: Vec<u8>) -> Option<PathBuf> {
     None
 }
 
+/// Write the file at `path` as the reference writes every file that an
+/// option or a code generator names (`File.openWrite`: a `PrintWriter` on
+/// a `FileWriter`).
+///
+/// The only failure is that the file cannot be opened for writing. A
+/// `PrintWriter` keeps an error of a write, of a flush or of the close to
+/// itself, and the reference never asks it: on a full device, or a pipe
+/// whose reader is gone, what is written is lost and the tool goes on. So
+/// the result of `write` is dropped here, in the one place where the
+/// compiler tools write a file.
+pub fn write_reference_file(
+    path: &Path,
+    write: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let file = std::fs::File::create(os_path(path))?;
+    let mut writer = std::io::BufWriter::new(file);
+    let _lost = write(&mut writer).and_then(|()| std::io::Write::flush(&mut writer));
+    // Without this the buffer is flushed a second time when it is dropped
+    let _lost = writer.into_parts();
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

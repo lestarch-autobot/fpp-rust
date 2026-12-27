@@ -89,6 +89,47 @@ not here but in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 - **The external review of the editor unit** (language server and plugins)
   is not closed.
 
+## Declared limits of the language server and the developer tools
+
+Kept on purpose; each is stated here because a user or a maintainer meets
+it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
+[docs/lsp-robustness.md](docs/lsp-robustness.md).
+
+- **Names are shown without `$`.** Hover, document symbols, diagram labels
+  and ids, the output of `fpp-query` and the names of the Python bindings
+  are the names of the model: a definition written `$state` is shown as
+  `state`. Text that is written into a model is escaped: completion, the
+  omit action, `fpp-to-fpp`, `fpp-locate-defs`; `fpp-format` and LSP
+  formatting keep the tokens as written.
+- **A definition that holds a member in error has no diagram** (and no
+  other answer made from the whole definition): the editor says nothing
+  rather than draw a part. The diagram returns when the member is repaired.
+- **One syntax error for each file and one analysis error are published**,
+  the first of each, as `fpp-syntax` and `fpp-check` report them.
+- **Files are identified by their real path.** The limits that remain (a
+  file never opened outside the workspace folders, one file open under two
+  names, case and NFC/NFD not tested on Windows) are in
+  [docs/fpp-lsp-config.md](docs/fpp-lsp-config.md) and the plugin READMEs.
+- **The sweep of the supplemental models asks completion at one identifier
+  in eight** (`SUPPLEMENTAL_COMPLETIONS` of
+  `fpp_lsp_server/src/unrelated_error_tests.rs`; the choice is by a hash,
+  the same on every run): 23 minutes instead of 154. Definition, hover and
+  references are asked at every identifier, and the reference and F Prime
+  sweeps ask completion at every identifier.
+- **Three lower bounds of the sweeps were lowered** when the server began
+  to publish only the first error and to draw no diagram of a definition
+  with a failed member:
+
+  | Bound | Was | Is | Where |
+  | --- | --- | --- | --- |
+  | diagnostics published over the models with a supplied name | 20 | 5 | `navigation_sweep_tests.rs`: one for each model |
+  | diagrams answered over the reference models | 1,000 | 650 | `unrelated_error_tests.rs`, `the_reference_models` |
+  | files of F Prime Ref with a diagram element | 101 | 97 | `unrelated_error_tests.rs`: the pin left out four components of Ref |
+
+- **Tests bound processor time or compare two sizes, not wall-clock
+  time**; the waits that remain end a hung test
+  ([docs/test-timing.md](docs/test-timing.md)).
+
 ## Known technical debt
 
 Not defects of output; found by the reviews and not changed.

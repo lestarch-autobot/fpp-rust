@@ -3,6 +3,8 @@
 //! as its launcher (`fprime_fpp/__main__.py`, which exits with -41).
 
 fn main() {
-    eprintln!("[ERROR] fpp-to-json is no longer supported. Please migrate to fprime-fpp-python");
+    fpp_core::error_line!(
+        "[ERROR] fpp-to-json is no longer supported. Please migrate to fprime-fpp-python"
+    );
     std::process::exit(215)
 }

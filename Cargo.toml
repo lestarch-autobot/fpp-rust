@@ -39,6 +39,17 @@ authors = ["Andrei Tumbar"]
 license = "Apache-2.0"
 repository = "https://github.com/lestarch-autobot/fpp-rust"
 
+# No crate that a developer tool links (fpp_lsp_server, fpp_lsp_parser,
+# fpp-format, fpp-diagram, fpp-query) prints with the macros that panic when
+# the stream cannot be written; they write through `fpp_core::output`. Each
+# such crate has `[lints] workspace = true`, which
+# `every_crate_of_the_tools_denies_the_print_macros` (fpp_core) reads from
+# `cargo metadata`. Tests print as they like (clippy.toml).
+[workspace.lints.clippy]
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+
 [profile.release]
 strip = "debuginfo"
 lto = true

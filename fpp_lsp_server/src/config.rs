@@ -196,7 +196,7 @@ pub fn is_configuration(uri: &Uri) -> bool {
 
 /// Build a file `Uri` for a locs path relative to `base_dir`.
 fn locs_uri(base_dir: &Path, relative: impl AsRef<Path>) -> Option<Uri> {
-    let path = base_dir.join(relative);
+    let path = crate::uri::real_path(&base_dir.join(relative));
     let uri = crate::uri::from_file_path(&path).ok()?;
     Uri::from_str(&uri).ok()
 }

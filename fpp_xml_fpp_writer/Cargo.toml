@@ -22,3 +22,6 @@ probe = []
 [[example]]
 name = "jdk_probe"
 required-features = ["probe"]
+
+[lints]
+workspace = true

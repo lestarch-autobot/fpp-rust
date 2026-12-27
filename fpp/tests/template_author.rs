@@ -1,5 +1,8 @@
 //! The author in the banner of a template is the account that runs the tool,
 //! as the Java property `user.name` gives it: the environment has no say.
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
 #![cfg(unix)]
 
 use nix::unistd::{Uid, User, getuid};

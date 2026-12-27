@@ -173,6 +173,54 @@ where the server finds no `.fpp-lsp'."
             (kill-buffer)))
       (delete-directory repository t))))
 
+(defun fpp-test--accept (label)
+  "Accept the candidate LABEL of the completion of Eglot at point.
+What `completion-at-point' does with a candidate that is chosen: the text
+between the bounds that Eglot names is replaced by the candidate, and the
+exit function of Eglot (which applies the edit of the server) is called."
+  (pcase-let* ((`(,start ,end ,table . ,properties) (eglot-completion-at-point))
+               (candidates (all-completions (buffer-substring-no-properties start end) table))
+               (candidate (seq-find
+                           (lambda (candidate)
+                             (equal label (plist-get (get-text-property 0 'eglot--lsp-item candidate)
+                                                     :label)))
+                           candidates)))
+    (unless candidate (error "`%s' is not offered: %S" label candidates))
+    (delete-region start end)
+    (insert candidate)
+    (funcall (plist-get properties :exit-function) candidate 'finished)))
+
+(ert-deftest fpp-mode-writes-the-name-of-an-accepted-completion ()
+  "Seventeenth review, finding 3: what a client puts for a candidate
+depends on what a word is to it, unless the server says what is replaced
+\(`textEdit'). Each case types part of a use in a model that the reference
+accepts (`fpp_lsp_server/tests/models/completion-insert'), accepts a
+candidate of Eglot, and the text is the model."
+  (let* ((model (expand-file-name "fpp_lsp_server/tests/models/completion-insert/"
+                                  fpp-test--repository))
+         (text (lambda (name)
+                 (with-temp-buffer
+                   (insert-file-contents (expand-file-name name model))
+                   (buffer-string))))
+         (whole (funcall text "b.fpp")))
+    (fpp-test--with-project `(("b.fpp" . ,whole)
+                              ("a.fpp" . ,(funcall text "a.fpp"))
+                              ("fw.fpp" . ,(funcall text "fw.fpp"))
+                              (".fpp-lsp" . "scanWorkspace: true\n"))
+      ;; The use, what of it is typed, the candidate
+      (pcase-dolist (`(,use ,typed ,label)
+                     '(("constant x = $module.$constant" "constant x = $module.$c" "constant")
+                       ("constant x = $module.$constant" "constant x = $module.c" "constant")
+                       ("constant x = $module" "constant x = $m" "module")
+                       ("constant z = $module.plain" "constant z = $module.p" "plain")))
+        (erase-buffer)
+        (insert whole)
+        (goto-char (point-min))
+        (search-forward use)
+        (replace-match typed t t)
+        (fpp-test--accept label)
+        (should (equal (list typed label (buffer-string)) (list typed label whole)))))))
+
 (ert-deftest fpp-mode-defines-one-command ()
   "The commands of the plugin, listed: a new one needs a test here."
   (let (commands)

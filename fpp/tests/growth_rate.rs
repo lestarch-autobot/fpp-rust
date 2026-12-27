@@ -11,6 +11,10 @@
 //! analysis. The other three are quadratic in the reference as well: an
 //! interface or a topology holds its own copy of everything it imports.
 
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use std::fmt::Write;
 use std::process::Command;
 use std::time::Duration;

@@ -45,9 +45,9 @@ pub fn help_and_exit(tool: &str, plain: &str, styled: &str) -> ! {
 /// is nowhere to report it, and the run goes on to the status it had
 /// (sixteenth review, finding 3: `eprintln!` panics there, status 101).
 /// Every message of the developer tools outside a rendered diagnostic is
-/// written here, through [`error_line!`](crate::error_line); the crates of
-/// the tools deny `clippy::print_stdout` and `clippy::print_stderr`
-/// (`the_tools_deny_the_print_macros`).
+/// written here, through [`error_line!`](crate::error_line); every crate
+/// that a tool links denies the print macros
+/// (`every_crate_of_the_tools_denies_the_print_macros`).
 pub fn to_stderr(text: &str) {
     let mut out = io::stderr().lock();
     let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
@@ -91,32 +91,129 @@ mod tests {
         }
     }
 
-    /// The crate roots of the developer tools, and of this crate: each
-    /// denies the macros that panic when the stream cannot be written, in
-    /// what is shipped (the tests print as they like). Clippy, which CI
-    /// runs with `-D warnings` on every target, then refuses a use.
+    /// Every crate of the workspace that a developer tool links (asked of
+    /// `cargo metadata`, not listed here) takes the lints of the workspace,
+    /// which deny the macros that panic when the stream cannot be written
+    /// (`println!`, `eprintln!`, `print!`, `eprint!`, `dbg!`), and no file
+    /// of it allows them again or uses one by another path
+    /// (the ones of `anstream`, which Clippy does not see). Clippy, which CI
+    /// runs with `-D warnings` on every target, then refuses a use; tests
+    /// print as they like (`clippy.toml`).
     #[test]
-    fn the_tools_deny_the_print_macros() {
+    fn every_crate_of_the_tools_denies_the_print_macros() {
         let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        for root in [
-            "fpp_core/src/lib.rs",
-            "fpp_lsp_server/src/main.rs",
-            "fpp_format/src/lib.rs",
-            "fpp_format/src/main.rs",
-            "fpp_diagram/src/lib.rs",
-            "fpp_diagram/src/bin/fpp-diagram.rs",
-            "fpp_query/src/lib.rs",
-            "fpp_query/src/main.rs",
-            "fpp_lsp_parser/src/lib.rs",
-            "fpp_lsp_parser/src/main.rs",
-        ] {
-            let text = std::fs::read_to_string(workspace.join(root)).unwrap();
+        let cargo = std::env::var_os("CARGO").unwrap_or("cargo".into());
+        let metadata = std::process::Command::new(cargo)
+            .args(["metadata", "--format-version", "1", "--offline", "--locked"])
+            .current_dir(&workspace)
+            .output()
+            .unwrap();
+        assert!(
+            metadata.status.success(),
+            "{}",
+            String::from_utf8_lossy(&metadata.stderr)
+        );
+        let metadata: serde_json::Value = serde_json::from_slice(&metadata.stdout).unwrap();
+        let text = |value: &serde_json::Value| value.as_str().unwrap().to_string();
+        let members: Vec<String> = (metadata["workspace_members"].as_array().unwrap().iter())
+            .map(text)
+            .collect();
+        let package = |id: &str| {
+            (metadata["packages"].as_array().unwrap().iter())
+                .find(|package| package["id"] == id)
+                .unwrap()
+        };
+        let tools = [
+            "fpp_lsp_server",
+            "fpp_lsp_parser",
+            "fpp_format",
+            "fpp_diagram",
+            "fpp_query",
+        ];
+        let mut linked: Vec<String> = (members.iter())
+            .filter(|id| tools.contains(&package(id)["name"].as_str().unwrap()))
+            .cloned()
+            .collect();
+        assert_eq!(linked.len(), tools.len());
+        let mut next = 0;
+        while next < linked.len() {
+            let node = (metadata["resolve"]["nodes"].as_array().unwrap().iter())
+                .find(|node| node["id"] == linked[next].as_str())
+                .unwrap();
+            for dependency in node["deps"].as_array().unwrap() {
+                // What is built into the tool or runs to build it, not what
+                // its tests use
+                let built = (dependency["dep_kinds"].as_array().unwrap().iter())
+                    .any(|kind| kind["kind"] != "dev");
+                let id = text(&dependency["pkg"]);
+                if built && members.contains(&id) && !linked.contains(&id) {
+                    linked.push(id);
+                }
+            }
+            next += 1;
+        }
+        let lints = std::fs::read_to_string(workspace.join("Cargo.toml")).unwrap();
+        let lints = lints
+            .split("[workspace.lints.clippy]")
+            .nth(1)
+            .expect("lints");
+        let lints = lints.split("\n[").next().unwrap();
+        for lint in ["print_stdout", "print_stderr", "dbg_macro"] {
+            assert!(lints.contains(&format!("\n{lint} = \"deny\"\n")), "{lint}");
+        }
+        let mut names = Vec::new();
+        for id in &linked {
+            let package = package(id);
+            let name = text(&package["name"]);
+            let manifest = std::path::PathBuf::from(text(&package["manifest_path"]));
+            let said = std::fs::read_to_string(&manifest).unwrap();
             assert!(
-                text.contains(
-                    "#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]"
-                ),
-                "{root} does not deny the print macros"
+                said.contains("\n[lints]\nworkspace = true\n"),
+                "{name} does not take the lints of the workspace"
             );
+            let mut files = vec![manifest.with_file_name("build.rs")];
+            let mut directories = vec![manifest.with_file_name("src")];
+            while let Some(directory) = directories.pop() {
+                for entry in std::fs::read_dir(directory).unwrap() {
+                    let path = entry.unwrap().path();
+                    if path.is_dir() {
+                        directories.push(path);
+                    } else {
+                        files.push(path);
+                    }
+                }
+            }
+            for file in files {
+                let Ok(source) = std::fs::read_to_string(&file) else {
+                    continue;
+                };
+                // (written so that this file does not name them itself)
+                for macro_name in ["println", "eprintln", "print", "eprint", "dbg"] {
+                    let by_a_path = format!("::{macro_name}!");
+                    assert!(
+                        !source.contains(&by_a_path),
+                        "{}: {by_a_path}",
+                        file.display()
+                    );
+                }
+                for lint in ["print_stdout", "print_stderr", "dbg_macro"] {
+                    let named = format!("clippy::{lint}");
+                    assert!(!source.contains(&named), "{}: {named}", file.display());
+                }
+            }
+            names.push(name);
+        }
+        names.sort();
+        // (not what is checked: that the walk found the crates below the
+        // tools at all)
+        for below in [
+            "fpp_analysis",
+            "fpp_errors",
+            "fpp_lexer",
+            "fpp_parser",
+            "fpp_core",
+        ] {
+            assert!(names.iter().any(|name| name == below), "{below}: {names:?}");
         }
     }
 

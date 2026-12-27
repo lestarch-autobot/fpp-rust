@@ -9,7 +9,6 @@
 //! reach are the kind name ([`fpp_ast::Node::KIND_NAMES`]) and the spans and
 //! annotations, which live in the compiler context keyed by node handle rather than
 //! in a node's fields; those are read off the live AST as the `$@...` roots.
-#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 
 pub mod cli;
 pub mod diag;

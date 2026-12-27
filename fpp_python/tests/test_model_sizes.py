@@ -17,7 +17,7 @@ import pytest
 
 from .test_binding_sweep import Panics, bounded_sweep, corpus
 
-#: The address space (MiB) and the time (seconds) of a process, which takes
+#: The address space (MiB) and the processor time (seconds) of a process, which takes
 #: `MODELS` models: the sweep of the base model takes 75 MiB and 4 s, and
 #: 16 s with an array of 2^31-1 arrays (a hash of it is 2^31-1 steps)
 MEMORY, SECONDS, MODELS = 1024, 300, 6

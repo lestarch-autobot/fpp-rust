@@ -14,3 +14,6 @@ fpp_codegen = { path = "../fpp_codegen", version = "=0.0.0" }
 fpp_lexer = { path = "../fpp_lexer", version = "=0.0.0" }
 fpp_parser = { path = "../fpp_parser", version = "=0.0.0" }
 fpp_core = { path = "../fpp_core", version = "=0.0.0" }
+
+[lints]
+workspace = true

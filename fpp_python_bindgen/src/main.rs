@@ -34,6 +34,9 @@
 //! `rustup toolchain install $(cat fpp_python_bindgen/nightly-toolchain)`; set
 //! `FPP_BINDGEN_TOOLCHAIN` to override.
 
+// A generator that a maintainer runs, linked by no tool that is shipped: it
+// says what it did on the standard error (the workspace denies the macros)
+#![allow(clippy::print_stderr)]
 // `name` fields on the partition def structs are retained for debugging.
 #![allow(dead_code)]
 

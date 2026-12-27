@@ -25,7 +25,7 @@ pub const MEASURABLE: Duration = Duration::from_millis(5);
 /// of three runs. Work that is linear, or linear times a logarithm, gives a
 /// factor near 10, and work that is quadratic one of 100: the margin is a
 /// factor of 2.5 or more on either side.
-#[allow(dead_code)]
+#[allow(dead_code, clippy::print_stdout)]
 pub fn grows_linearly(what: &str, size: usize, run: impl Fn(usize)) {
     let small = least_time(|| run(size)).max(MEASURABLE);
     let large = least_time(|| run(10 * size));

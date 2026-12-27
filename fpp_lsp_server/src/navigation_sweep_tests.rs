@@ -3010,7 +3010,10 @@ fn no_answer_names_what_is_not_written() {
     assert!(diagnostics >= 5, "{diagnostics}");
     // The requests whose handlers name it: without them the test says
     // nothing about the place that takes it out
-    for request in ["hover", "diagram", "diagram elements"] {
+    // (not the elements of a diagram any more: a definition that is read
+    // without its name is left out of the analysis, seventeenth review,
+    // finding 4)
+    for request in ["hover", "diagram"] {
         assert!(asked[request].1 > 0, "{request}: {asked:?}");
     }
 }

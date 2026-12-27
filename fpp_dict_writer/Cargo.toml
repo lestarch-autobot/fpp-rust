@@ -19,3 +19,6 @@ fpp_core = { path = "../fpp_core", version = "=0.0.0" }
 fpp_errors = { path = "../fpp_errors" }
 fpp_fs = { path = "../fpp_fs" }
 fpp_parser = { path = "../fpp_parser" }
+
+[lints]
+workspace = true

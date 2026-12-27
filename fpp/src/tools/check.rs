@@ -2,10 +2,9 @@
 
 use super::HELP;
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult, check_semantics, create_file, parse_files};
+use crate::tool::{Tool, ToolResult, check_semantics, parse_files, write_output_file};
 use fpp_analysis::Analysis;
 use fpp_scala::collections::collection_order;
-use std::io::Write;
 
 /// The `fpp-check` tool.
 pub const TOOL: Tool = Tool {
@@ -63,7 +62,5 @@ fn write_unconnected_ports(analysis: &Analysis, file_name: &str) -> ToolResult {
         }
         report.push('\n');
     }
-    create_file(file_name)?
-        .write_all(report.as_bytes())
-        .map_err(|_| ToolError::Message(format!("cannot open file {file_name}")))
+    write_output_file(file_name, &report)
 }

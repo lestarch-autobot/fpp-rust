@@ -1,6 +1,10 @@
 //! Prints the qualified name and the reference identifier of every symbol of
 //! the checked model, in the format of `scripts/scala-oracle/SymbolIds.java`.
 
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp::reference_emitter::ReferenceEmitter;
 use fpp::tool::{check, parse_files};
 use fpp_analysis::semantics::SymbolInterface;

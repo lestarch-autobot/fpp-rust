@@ -4,6 +4,9 @@
 //! Usage:
 //!   cargo run --release -p fpp_lsp_server --example bench_analysis -- <path/to/locs.fpp>
 
+// A test reports what it measured; the lints are for what a tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp_analysis::Analysis;
 use fpp_ast::MutVisitor;
 use fpp_core::{CompilerContext, FileReader, SourceFile};

@@ -21,6 +21,8 @@
 //! included here): the server says its state under `--fault-injection`, each
 //! run checks that it is in the state it is meant to be in, and
 //! `every_state_is_reached` requires every value of every part of the state.
+// A test reports what it measured; the lints are for what a tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
 #![cfg(unix)]
 
 #[allow(dead_code)]
@@ -72,6 +74,12 @@ fn bound() -> Duration {
         None => Duration::from_secs(300),
     }
 }
+
+/// How long the test waits for what the system does "at once" (a worker is
+/// started, a process is gone after its signal). It ends a test that would
+/// hang and is no claim of speed: these waits were 3 and 5 s, which a
+/// machine under load can take (seventeenth review, finding 9).
+const SOON: Duration = Duration::from_secs(60);
 
 /// The state of the session when the message arrives
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -247,6 +255,7 @@ impl Session {
         let (sender, messages) = channel();
         let paused = Arc::new(AtomicBool::new(false));
         let reader_paused = Arc::clone(&paused);
+        let process = child.id();
         std::thread::spawn(move || {
             loop {
                 while reader_paused.load(Ordering::SeqCst) {
@@ -255,6 +264,7 @@ impl Session {
                 let Some(message) = read_message(&mut stdout) else {
                     break;
                 };
+                support::heard(process);
                 if sender.send(message).is_err() {
                     break;
                 }
@@ -1081,7 +1091,7 @@ fn workers_of(session: &mut Session, name: &str, end: End) -> Vec<u32> {
         if !workers.is_empty() {
             break workers;
         }
-        let late = since.elapsed() > Duration::from_secs(5);
+        let late = since.elapsed() > SOON;
         assert!(!late, "{name} {end:?}: there is no worker");
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -1091,7 +1101,7 @@ fn workers_of(session: &mut Session, name: &str, end: End) -> Vec<u32> {
 fn none_is_left(workers: &[u32], name: &str, end: End) {
     let start = Instant::now();
     while workers.iter().any(|worker| is_running(*worker)) {
-        let late = start.elapsed() > Duration::from_secs(3);
+        let late = start.elapsed() > SOON;
         assert!(
             !late,
             "{name} {end:?}: workers {workers:?} outlive the supervisor"
@@ -1110,7 +1120,14 @@ fn ended_though_ignored(session: &mut Session, code: i32, what: &str, end: End) 
         if let Some(status) = session.child.try_wait().unwrap() {
             break Some(status);
         }
-        if since.elapsed() > Duration::from_secs(3) {
+        // Where the system drops the signal nothing comes, and the wait is
+        // the whole of the case
+        let wait = if cfg!(target_os = "linux") {
+            SOON
+        } else {
+            Duration::from_secs(3)
+        };
+        if since.elapsed() > wait {
             break None;
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -1213,7 +1230,7 @@ fn a_worker_that_is_stopped_before_it_runs() {
                 let command = std::fs::read(format!("/proc/{child}/cmdline")).unwrap_or_default();
                 break !String::from_utf8_lossy(&command).contains("--worker");
             }
-            if since.elapsed() > Duration::from_secs(5) {
+            if since.elapsed() > SOON {
                 session.fail("no worker is started");
             }
         };
