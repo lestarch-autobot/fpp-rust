@@ -161,6 +161,8 @@ tests/supplemental/<tool>/<test>/
               the reference tests of fpp-to-cpp
   stdin       standard input (optional)
   env         environment variables to set, `NAME=value` per line (optional);
+              not `FPP_REF_*`, `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`,
+              `JDK_JAVA_OPTIONS` or `JAVA_HOME`, which the ratchet refuses;
               the tools run in a locale of UTF-8 unless it sets another
               (`LC_ALL=C`: the Java runtime then writes `?` for non-ASCII)
               `LOCPATH=$LOCALES` with `LC_ALL=tr_TR.UTF-8` makes that
@@ -172,7 +174,9 @@ tests/supplemental/<tool>/<test>/
               run and is counted apart, never as passed. For a test on which
               the Java runtime differs between platforms only; see
               `conformance/platform-differentials.txt`
-  java-options  JVM options for the reference tool (optional); `-Xss1g` gives
+  java-options  JVM options for the reference tool (optional): `-Xss<n>` of
+              1m at least and `-Xmx<n>` of 256m at least, nothing else
+              (the ratchet refuses it); `-Xss1g` gives
               it the stack of the reference's native image, for deep nesting.
               A test whose reference run needs more than half the JVM's
               default stack (1 MB) has it: near the default, whether the
@@ -337,8 +341,9 @@ of a tool that is not installed, without a word, so
 reject the planted workflows of `tests/workflow-lint`. Check a new workflow
 with `SHELLCHECK_OPTS='-S warning' actionlint` before pushing.
 
-No step pipes into `grep -q`, `grep -m` or `head` (`scripts/check-pipes.py`, run by
-CI): they end before their input, and under `pipefail` the step then fails on
+No step and no script that sets `pipefail` pipes into `head`, a `grep` that stops
+at a match (`-q`, `-m`, `-l`), a `sed` that quits, an `awk` that exits or `read`
+(`scripts/check-pipes.py`, run by CI): they end before their input, and under `pipefail` the step then fails on
 SIGPIPE now and then. Capture the text and search it, or use `sed -n 1p`.
 
 Every job of every workflow has `timeout-minutes` (`scripts/check-job-timeouts.py`,

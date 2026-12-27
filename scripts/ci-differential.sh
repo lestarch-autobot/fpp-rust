@@ -50,6 +50,9 @@ cli)
     # A pipe into `grep -q` or `head` fails the step when the writer is the
     # slower: status 141 under pipefail
     python3 scripts/check-pipes.py
+    # The launcher of the reference gives the JVM no option from the
+    # environment but FPP_REF_JAVA_OPTIONS
+    scripts/test-reference-launcher.sh
     # The jobs that the merge check takes as skipped by design are the jobs
     # with a condition, no more and no fewer
     python3 scripts/check-merge-head.py --self-test

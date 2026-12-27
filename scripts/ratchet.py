@@ -222,13 +222,31 @@ def changed_tests(git_ref):
 # the stack and of the heap of the JVM of the reference. Any other option
 # (an agent, a class path, a property, `-XX:`) could make the reference say
 # something else than the released tool does.
-JAVA_OPTION = re.compile(r"-X(ss|mx)[1-9][0-9]*[kKmMgG]?")
+JAVA_OPTION = re.compile(r"-X(ss|mx)([1-9][0-9]*)([kKmMgG]?)")
+# The least sizes: a test may give the reference more than it has without
+# the file, not less. The JVM does not start with `-Xss1` or `-Xmx1`, and
+# `expected/` would then hold its error (seventeenth review, finding 8).
+# 1 MiB is the stack of a thread of the JVM on Linux x86_64 with no
+# option; no heap that the JVM chooses on a machine of CI is under 256 MiB.
+JAVA_LEAST = {"ss": 1 << 20, "mx": 256 << 20}
+
+
+def java_option_refused(option):
+    """Whether `option` is something else than `-Xss<n>` or `-Xmx<n>` of
+    at least the least size"""
+    match = JAVA_OPTION.fullmatch(option)
+    if not match:
+        return True
+    size = int(match[2]) << {"": 0, "k": 10, "m": 20, "g": 30}[match[3].lower()]
+    return size < JAVA_LEAST[match[1]]
 
 
 def check_java_options(tests_dir=None):
-    """The problems with the files `java-options` of the supplemental tests
-    below `tests_dir`: an option that is not `-Xss<n>` or `-Xmx<n>`, the
-    same one twice, or no option at all."""
+    """The problems with the files `java-options` and `env` of the
+    supplemental tests below `tests_dir`: an option that is not `-Xss<n>`
+    or `-Xmx<n>`, a size under the least one, the same option twice, no
+    option at all; an `env` that sets a variable of the launcher of the
+    reference or of the JVM."""
     tests_dir = tests_dir or ROOT / SUPPLEMENTAL_TESTS
     problems = []
     for path in sorted(tests_dir.glob("*/*/java-options")):
@@ -238,15 +256,29 @@ def check_java_options(tests_dir=None):
         except (OSError, UnicodeDecodeError) as error:
             problems.append(f"{test}: {error}")
             continue
-        refused = [option for option in options if not JAVA_OPTION.fullmatch(option)]
+        refused = [option for option in options if java_option_refused(option)]
         if refused:
             problems.append(f"{test}: " + " ".join(refused))
         elif not options or len({option[:4] for option in options}) != len(options):
             problems.append(f"{test}: {' '.join(options) or 'no option'}")
+    out = []
     if problems:
-        return [f"{len(problems)} files `java-options` of supplemental tests hold something else "
-                "than one `-Xss<n>` and one `-Xmx<n>` at most:\n  " + "\n  ".join(problems)]
-    return []
+        out.append(f"{len(problems)} files `java-options` of supplemental tests hold something else "
+                   "than one `-Xss<n>` (1m at least) and one `-Xmx<n>` (256m at least) at most:\n  "
+                   + "\n  ".join(problems))
+    problems = []
+    for path in sorted(tests_dir.glob("*/*/env")):
+        test = SUPPLEMENTAL + "/".join(path.relative_to(tests_dir).parts[:2])
+        try:
+            refused = supplemental.env_refused(path.read_text())
+        except (OSError, UnicodeDecodeError) as error:
+            refused = [str(error)]
+        if refused:
+            problems.append(f"{test}: " + " ".join(refused))
+    if problems:
+        out.append(f"{len(problems)} files `env` of supplemental tests set a variable of the "
+                   "launcher of the reference or of the JVM:\n  " + "\n  ".join(problems))
+    return out
 
 
 def platform_differentials(path=None):

@@ -60,7 +60,7 @@ do
     status=1
   elif test -s "$a"
   then
-    echo "identical $build: fails to compile the same way with both tool sets, a defect of the F Prime sources with $(c++ --version | head -n 1) on $(uname -m):"
+    echo "identical $build: fails to compile the same way with both tool sets, a defect of the F Prime sources with $(c++ --version | sed -n 1p) on $(uname -m):"
     sed 's/^/  /' "$a"
     test -z "${GITHUB_ACTIONS:-}" || echo "::warning::F Prime build $build: $(grep -c '^FAILED ' "$a") build steps fail, with the reference tools as with fpp-rust (see the log and docs/FPRIME.md)"
   else

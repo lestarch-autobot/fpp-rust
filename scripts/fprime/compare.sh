@@ -76,12 +76,12 @@ do
   elif ! report=$(diff -rq "$expected/$build" "$actual/$build")
   then
     echo "$build: DIFFERENT ($(echo "$report" | wc -l) of $files files)"
-    echo "$report" | sed 's/^/  /' | head -n "${FPRIME_COMPARE_LINES:-50}"
+    echo "$report" | sed 's/^/  /' | sed -n "1,${FPRIME_COMPARE_LINES:-50}p"
     status=1
   elif ! report=$(diff <(modes "$expected/$build") <(modes "$actual/$build"))
   then
     echo "$build: DIFFERENT permissions"
-    echo "$report" | sed 's/^/  /' | head -n "${FPRIME_COMPARE_LINES:-50}"
+    echo "$report" | sed 's/^/  /' | sed -n "1,${FPRIME_COMPARE_LINES:-50}p"
     status=1
   else
     # The generated sources and the tool runs are the evidence; most of the

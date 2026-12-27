@@ -43,7 +43,9 @@ if test -n "\$FPP_REF_JAVA"; then java=\$FPP_REF_JAVA
 elif test -n "\$JAVA_HOME"; then java=\$JAVA_HOME/bin/java
 else java=java
 fi
-unset JDK_JAVA_OPTIONS
+# What a JVM reads from the environment by itself: no option reaches the
+# reference but through FPP_REF_JAVA_OPTIONS
+unset JDK_JAVA_OPTIONS JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 # The reference is this jar on the pinned release of the JDK only
 # (scripts/check-reference-jdk.sh): any other fails here, loudly, whatever
 # script runs the launcher. Asking starts a JVM, so the answer is kept: the
