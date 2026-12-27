@@ -7,7 +7,6 @@
 use fpp_ast::*;
 use fpp_codegen::{IndentMode, Line, indent_in, line, lines};
 use fpp_core::Annotated;
-use fpp_lexer::KeywordKind;
 use fpp_parser::is_state_enum;
 
 /// The lines of the FPP source of a translation unit.
@@ -132,11 +131,7 @@ fn annotate(node: &impl AstNode, body: Vec<Line>) -> Vec<Line> {
 
 /// An identifier, escaped with `$` if it is spelled as a keyword.
 fn ident(id: &str) -> String {
-    if KeywordKind::get(id).is_some() {
-        format!("${id}")
-    } else {
-        id.to_string()
-    }
+    fpp_lexer::escaped_identifier(id)
 }
 
 fn ident_as_lines(id: &str) -> Vec<Line> {

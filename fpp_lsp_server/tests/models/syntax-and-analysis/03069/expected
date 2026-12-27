@@ -1,0 +1,4 @@
+syntax b.fpp:3.1: expression expected
+syntax c.fpp:2.37: identifier expected
+check c.fpp:2.37: identifier expected
+check b.fpp:3.1: expression expected

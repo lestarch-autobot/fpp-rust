@@ -28,3 +28,11 @@ fn the_output_cannot_be_written() {
     }
     std::fs::remove_dir_all(&directory).unwrap();
 }
+
+/// What `fpp-query` says on its standard error, where that cannot be written
+#[test]
+fn the_error_cannot_be_written() {
+    use output::error_cannot_be_written;
+    let exe = env!("CARGO_BIN_EXE_fpp-query");
+    error_cannot_be_written(exe, "fpp-query", &["--no-such-option"], b"");
+}

@@ -1,0 +1,5 @@
+syntax a.fpp:2.1: } expected
+syntax b.fpp:2.14: invalid token: invalid literal number
+syntax c.fpp:2.19: } expected
+check c.fpp:2.19: } expected
+check a.fpp:2.1: } expected

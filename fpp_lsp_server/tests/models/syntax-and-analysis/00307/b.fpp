@@ -1,0 +1,5 @@
+expand Tm()
+expand Tm(1, 2)
+expand Tm(1)
+expand Tm(2)
+expand Tm("s")

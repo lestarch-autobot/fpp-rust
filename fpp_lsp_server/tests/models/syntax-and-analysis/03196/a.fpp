@@ -1,0 +1,3 @@
+module R0 {
+topology T { import T }
+}

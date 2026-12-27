@@ -194,7 +194,7 @@ impl Documents {
                     // Not opened: the worker is not told of it, and what the
                     // client says of it later is about a document that is
                     // not open
-                    eprintln!(
+                    fpp_core::error_line!(
                         "fpp_lsp_server: a document is not opened: its URI is longer than \
                          {MAX_URI_BYTES} bytes, or too many documents are open"
                     );
@@ -345,7 +345,9 @@ fn follow_messages(messages: Receiver<FromClient>, events: Sender<ClientEvent>) 
         let event = match (followed, kept) {
             (Ok(event), _) => event,
             (Err(_), Some(notification)) => {
-                eprintln!("fpp_lsp_server: a defect in following the documents of the client");
+                fpp_core::error_line!(
+                    "fpp_lsp_server: a defect in following the documents of the client"
+                );
                 documents = Documents::default();
                 let message = Message::Notification(notification);
                 ClientEvent {

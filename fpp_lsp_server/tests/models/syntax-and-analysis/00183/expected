@@ -1,0 +1,3 @@
+syntax a.fpp:1.1: unexpected token
+syntax b.fpp:2.24: ) expected
+check a.fpp:1.1: unexpected token

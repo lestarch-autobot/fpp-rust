@@ -156,7 +156,7 @@ impl Worker {
                 Ok(Some(pipes)) => pipes,
                 Ok(None) => return,
                 Err(error) => {
-                    eprintln!("fpp_lsp_server: cannot start the worker: {error}");
+                    fpp_core::error_line!("fpp_lsp_server: cannot start the worker: {error}");
                     *locked(&started) = Process::GivenUp;
                     return;
                 }
@@ -168,7 +168,7 @@ impl Worker {
             let reader = std::thread::Builder::new().spawn(move || read(stdout, &events));
             if let Err(error) = reader {
                 // The output of the worker ends here; the supervisor stops it
-                eprintln!("fpp_lsp_server: cannot read from the worker: {error}");
+                fpp_core::error_line!("fpp_lsp_server: cannot read from the worker: {error}");
                 return;
             }
             for message in messages {

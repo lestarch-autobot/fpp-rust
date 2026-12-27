@@ -1,0 +1,3 @@
+syntax a.fpp:2.16: } expected
+syntax b.fpp:2.14: invalid token: missing string double quote closure
+check a.fpp:2.16: } expected

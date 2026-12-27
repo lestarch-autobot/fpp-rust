@@ -1,0 +1,5 @@
+syntax a.fpp:2.16: } expected
+syntax b.fpp:3.1: string literal expected
+syntax c.fpp:2.39: identifier expected
+check c.fpp:2.39: identifier expected
+check a.fpp:2.16: } expected

@@ -349,6 +349,20 @@ impl Client {
         self.diagnostics.get(uri).cloned().unwrap_or_default()
     }
 
+    /// Every URI that has diagnostics after everything sent so far, with them.
+    #[allow(dead_code)]
+    pub fn all_diagnostics(&mut self) -> Vec<(String, Vec<Diagnostic>)> {
+        self.sync();
+        let mut all: Vec<_> = self
+            .diagnostics
+            .iter()
+            .filter(|(_, diagnostics)| !diagnostics.is_empty())
+            .map(|(uri, diagnostics)| (uri.clone(), diagnostics.clone()))
+            .collect();
+        all.sort();
+        all
+    }
+
     /// The diagnostics of the file `uri` once they satisfy `accept`. Reloading
     /// a workspace takes several tasks of the server, so its outcome is
     /// awaited; this gives up after a minute and returns what there is.

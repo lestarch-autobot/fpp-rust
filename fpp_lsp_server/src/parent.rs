@@ -101,7 +101,7 @@ mod unix {
         };
         if std::thread::Builder::new().spawn(watch).is_err() {
             // Without the watch the worker could outlive the supervisor
-            eprintln!("fpp_lsp_server: the worker cannot watch its parent");
+            fpp_core::error_line!("fpp_lsp_server: the worker cannot watch its parent");
             std::process::exit(1);
         }
     }

@@ -1,0 +1,2 @@
+syntax c.fpp:2.10: invalid token: unicode value 233, hex 0xe9
+check c.fpp:2.10: invalid token: unicode value 233, hex 0xe9

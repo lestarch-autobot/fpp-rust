@@ -2,18 +2,18 @@
 //!
 //! Reads an FPP source file (or stdin), runs semantic analysis, and lowers the
 //! named element to a diagram, emitting either Mermaid `stateDiagram-v2` source
-//! (state machines) or sprotty `SModel` JSON to stdout. The errors of the
-//! analysis go to stderr. With errors the exit code is 1; the diagram is still
-//! written if the element has one, and may then be incomplete.
+//! (state machines) or sprotty `SModel` JSON to stdout. The warnings of the
+//! analysis and its first error (the one `fpp-check` reports) go to stderr.
+//! With an error the exit code is 1 and no diagram is written.
 //!
 //! The input is analyzed together with every file a locs file locates, so it may
 //! use definitions from the rest of its project. The locs file is the one given
 //! with `--locs` or, for an input file inside an F´ project, the `locs.fpp` in the
 //! build cache of the project's default toolchain (found through the nearest
 //! `settings.ini`).
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 
 // The standard output is written by `fpp_core::output` alone
-#![deny(clippy::print_stdout)]
 
 use std::cell::Cell;
 use std::io::Read;
@@ -139,7 +139,7 @@ fn main() {
         Ok(Ok(())) => (),
         // Refused before the recursion that would be too deep
         Ok(Err(too_deep)) => {
-            eprintln!("fpp-diagram: {too_deep}");
+            fpp_core::error_line!("fpp-diagram: {too_deep}");
             std::process::exit(1);
         }
         Err(panic) => std::panic::resume_unwind(panic),
@@ -150,7 +150,7 @@ fn run() {
     let args = arguments();
     let kind: DiagramKind = args.kind.into();
     if args.format == Some(FormatArg::Mermaid) && kind != DiagramKind::StateMachine {
-        eprintln!("fpp-diagram: the format mermaid is for state machines only");
+        fpp_core::error_line!("fpp-diagram: the format mermaid is for state machines only");
         exit(2);
     }
 
@@ -158,14 +158,14 @@ fn run() {
         Some(path) => match fpp_fs::read_text(std::path::Path::new(path)) {
             Ok(s) => s,
             Err(e) => {
-                eprintln!("failed to read {path}: {e}");
+                fpp_core::error_line!("failed to read {path}: {e}");
                 exit(2);
             }
         },
         None => {
             let mut s = String::new();
             if let Err(e) = std::io::stdin().read_to_string(&mut s) {
-                eprintln!("failed to read stdin: {e}");
+                fpp_core::error_line!("failed to read stdin: {e}");
                 exit(2);
             }
             s
@@ -176,7 +176,7 @@ fn run() {
     let locs = locs_file(&args).map(|path| match fpp_fs::read_text(&path) {
         Ok(content) => (path, content),
         Err(e) => {
-            eprintln!("failed to read {}: {e}", path.display());
+            fpp_core::error_line!("failed to read {}: {e}", path.display());
             exit(2);
         }
     });
@@ -204,23 +204,24 @@ fn run() {
     match output {
         // One rule for every kind: a model with an error has no diagram
         _ if has_errors.get() => {
-            eprintln!("fpp-diagram: the model has errors: no diagram is written");
+            fpp_core::error_line!("fpp-diagram: the model has errors: no diagram is written");
             exit(1);
         }
         Ok(text) => {
             if let Err(error) = fpp_core::output::text_to_stdout(&format!("{text}\n")) {
-                eprintln!("fpp-diagram: cannot write the diagram: {error}");
+                fpp_core::error_line!("fpp-diagram: cannot write the diagram: {error}");
                 exit(1);
             }
         }
         Err(e) => {
-            eprintln!("fpp-diagram: {e}");
+            fpp_core::error_line!("fpp-diagram: {e}");
             exit(1);
         }
     }
 }
 
-/// Writes the diagnostics to stderr and records whether one is an error.
+/// Writes the warnings and the first error to stderr and records whether
+/// there is an error.
 struct StderrEmitter {
     write: fpp_errors::WriteEmitter<std::io::Stderr>,
     has_errors: Rc<Cell<bool>>,
@@ -228,8 +229,10 @@ struct StderrEmitter {
 
 impl fpp_core::DiagnosticEmitter for StderrEmitter {
     fn emit(&mut self, diagnostic: fpp_core::DiagnosticData) {
-        if diagnostic.level == fpp_core::Level::Error {
-            self.has_errors.set(true);
+        // Of the errors the first is written, the one `fpp-check` reports
+        // and ends at: a later one may follow from it
+        if diagnostic.level == fpp_core::Level::Error && self.has_errors.replace(true) {
+            return;
         }
         self.write.emit(diagnostic);
     }
@@ -250,7 +253,7 @@ fn locs_file(args: &Args) -> Option<PathBuf> {
     if locs.is_file() {
         Some(locs)
     } else {
-        eprintln!(
+        fpp_core::error_line!(
             "warning: no locs file at {}; analyzing {} alone (run `fprime-util generate` to create it)",
             locs.display(),
             file.display(),

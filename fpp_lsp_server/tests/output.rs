@@ -68,3 +68,12 @@ fn the_written_configuration_cannot_be_told() {
     let (status, stderr, _) = run("closed", writer.into());
     assert!(status == 0 && stderr.is_empty(), "{status}: {stderr}");
 }
+
+/// What `fpp_lsp_server` says on its standard error, where that cannot be
+/// written: a client that ends the connection without `shutdown`
+#[test]
+fn the_error_cannot_be_written() {
+    use output::error_cannot_be_written;
+    let exe = env!("CARGO_BIN_EXE_fpp_lsp_server");
+    error_cannot_be_written(exe, "fpp_lsp_server", &[], b"");
+}

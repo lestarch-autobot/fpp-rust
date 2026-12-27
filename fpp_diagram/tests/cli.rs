@@ -2,6 +2,9 @@
 //! the process rather than of a function, so it is tested by running the binary.
 //! Cargo exposes its path as `CARGO_BIN_EXE_<name>`.
 
+#[path = "../../fpp_core/tests/support/growth.rs"]
+mod growth;
+
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
@@ -269,8 +272,9 @@ fn a_long_source_line_is_cut_in_a_diagnostic() {
 /// developer tools is refused before any topology is resolved: the
 /// resolution of the 6,000 links below the bound takes 10 s (the square of
 /// the length), the refusal a tenth of a second (ninth review of unit F,
-/// findings 2 and 3). The limit is 20 times the time measured, half the
-/// time of the resolution.
+/// findings 2 and 3). No bound in seconds (sixteenth review, finding 6):
+/// the refusal takes less than 40 times the time of as many topologies
+/// that import nothing, and the resolution 100 times or more.
 #[test]
 fn an_import_chain_beyond_its_bound_is_refused_before_it_is_resolved() {
     let links = fpp_core::stack::IMPORT_CHAIN_BOUND + 1;
@@ -278,6 +282,19 @@ fn an_import_chain_beyond_its_bound_is_refused_before_it_is_resolved() {
         .map(|i| format!("topology T{i} {{ import T{} }}\n", i + 1))
         .collect();
     lines.push(format!("topology T{links} {{}}\n"));
+    let unlinked: String = (0..=links)
+        .map(|i| format!("topology T{i} {{}}\n"))
+        .collect();
+    let unlinked = growth::least_time(|| {
+        let out = run(&["--name", "T0", "--no-locs"], &unlinked);
+        // Analyzed to its end: what is asked for is not a state machine
+        assert!(
+            output_text(&out).contains("named `T0`"),
+            "{}",
+            output_text(&out)
+        );
+    })
+    .max(growth::MEASURABLE);
     for backward in [false, true] {
         if backward {
             lines.reverse();
@@ -292,8 +309,8 @@ fn an_import_chain_beyond_its_bound_is_refused_before_it_is_resolved() {
             "{text}"
         );
         assert!(
-            took < std::time::Duration::from_secs(5),
-            "refused after {took:?}"
+            took < unlinked * 40,
+            "refused after {took:?}; {unlinked:?} for topologies that import nothing"
         );
     }
 }
@@ -338,4 +355,17 @@ fn a_diagram_draws_the_cap_of_ports_and_not_one_more() {
             );
         }
     }
+}
+
+/// Of the errors of a model one is written, as by `fpp-check` (sixteenth
+/// review, list (b)): here a syntax error and, after it, an undefined symbol
+#[test]
+fn of_the_errors_of_a_model_the_first_is_written() {
+    let out = run(
+        &["--no-locs", "--name", "S"],
+        "constant = 1\nconstant a = b\nconstant c = d\n",
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert_eq!(stderr.matches(" --> ").count(), 1, "{stderr}");
 }

@@ -403,26 +403,34 @@ mod tests {
         }
     }
 
+    mod growth {
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../fpp_core/tests/support/growth.rs"
+        ));
+    }
+
     /// Sixth review of unit F, finding 2: 100,000 changes in one message
+    /// take linear time (one by one, the text moved for every change, it
+    /// is quadratic). Sixteenth review, finding 6: no bound in seconds.
     #[test]
     fn many_changes_take_linear_time() {
         use lsp_types::{Position, Range, TextDocumentContentChangeEvent};
-        let text = "constant a = 1\n".repeat(200_000);
-        let changes = (0..100_000u32)
-            .map(|at| TextDocumentContentChangeEvent {
-                range: Some(Range::new(
-                    Position::new(at * 2, 0),
-                    Position::new(at * 2, 0),
-                )),
-                range_length: None,
-                text: "#".to_string(),
-            })
-            .collect::<Vec<_>>();
-        let started = std::time::Instant::now();
-        let changed = apply_document_changes(PositionEncoding::Utf8, text.clone(), changes);
-        assert_eq!(changed.len(), text.len() + 100_000);
-        assert!(changed.starts_with("#constant a = 1\nconstant a = 1\n#constant"));
-        // One by one this takes minutes
-        assert!(started.elapsed() < std::time::Duration::from_secs(20));
+        growth::grows_linearly("changes in one message", 10_000, |count| {
+            let text = "constant a = 1\n".repeat(2 * count);
+            let changes = (0..count as u32)
+                .map(|at| TextDocumentContentChangeEvent {
+                    range: Some(Range::new(
+                        Position::new(at * 2, 0),
+                        Position::new(at * 2, 0),
+                    )),
+                    range_length: None,
+                    text: "#".to_string(),
+                })
+                .collect::<Vec<_>>();
+            let changed = apply_document_changes(PositionEncoding::Utf8, text.clone(), changes);
+            assert_eq!(changed.len(), text.len() + count);
+            assert!(changed.starts_with("#constant a = 1\nconstant a = 1\n#constant"));
+        });
     }
 }

@@ -11,6 +11,7 @@
 //! The IR seam keeps the analysis walk independent of any single rendering
 //! framework — a new renderer only needs a new IR consumer, not a new analysis
 //! pass.
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 
 pub mod ir;
 pub mod layout;

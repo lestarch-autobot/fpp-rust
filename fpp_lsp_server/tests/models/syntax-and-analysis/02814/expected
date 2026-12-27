@@ -1,0 +1,2 @@
+syntax a.fpp:3.14: invalid token: missing string double quote closure
+check a.fpp:3.14: invalid token: missing string double quote closure

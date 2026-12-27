@@ -1,0 +1,4 @@
+syntax b.fpp:3.1: expression expected
+syntax c.fpp:3.1: module member expected
+check c.fpp:3.1: module member expected
+check b.fpp:3.1: expression expected

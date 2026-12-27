@@ -44,8 +44,20 @@ const PATH_SET: &AsciiSet = &NON_ALPHANUMERIC
 ///
 /// Returns `Err(())` if the path is not absolute, mirroring
 /// [`Url::from_file_path`]'s contract (which this delegates to).
+///
+/// The path of the URI holds as they are the characters that RFC 3986 allows
+/// in a path ([`PATH_SET`]) and every other byte percent-encoded with
+/// upper-case digits. That is one writing for each path, and one that
+/// `lsp_types::Uri` reads: the `url` crate alone leaves `[`, `]`, `^` and
+/// `|` as they are, which is no URI to the protocol types.
 pub fn from_file_path(path: impl AsRef<Path>) -> Result<String, ()> {
-    Url::from_file_path(path).map(|url| url.as_str().to_string())
+    let url = Url::from_file_path(path)?;
+    let path: Vec<u8> = percent_encoding::percent_decode_str(url.path()).collect();
+    Ok(format!(
+        "file://{}{}",
+        url.host_str().unwrap_or(""),
+        percent_encode(&path, PATH_SET)
+    ))
 }
 
 /// Parse a `file://` URI string into a filesystem path.
@@ -61,6 +73,77 @@ pub fn to_file_path(uri: &str) -> Option<PathBuf> {
 /// and the path of any other URI as it is written.
 pub fn disk_path(uri: &lsp_types::Uri) -> PathBuf {
     to_file_path(uri.as_str()).unwrap_or_else(|| PathBuf::from(uri.path().as_str()))
+}
+
+/// The one way a `file://` URI is written in the server: the URI that
+/// [`from_file_path`] makes of the path the URI names (see there).
+///
+/// A client may write one path in several ways: `c%2B%2B` or `c++`,
+/// `%c3%a9` or `%C3%A9` or `é`, `a/../b`. Documents, analysis results and
+/// diagnostics are kept by URI, so two writings of one path would be two
+/// files (and every definition of the file a redefinition). The server
+/// therefore rewrites every URI of every message of the client as this
+/// function does, in the one place where a message is read
+/// ([`canonical_message`], called by `transport::parse`), and makes every URI
+/// of its own from a path with [`from_file_path`] or [`join_relative`], which
+/// give the same form.
+///
+/// The rewriting is lexical: the file system is not asked. A path through a
+/// symbolic link and the path it links to stay two URIs, as they are two
+/// files to `fpp-check`, and a file system that takes two names for one file
+/// (letter case, Unicode normalization) is not followed either
+/// (`docs/lsp-robustness.md`, "One file, one URI").
+///
+/// A URI that is not a `file://` URI, or names no local path, is returned as
+/// it is written, and so is a name that is no URI at all (a raw space,
+/// `%zz`): the request that carries it is refused, as before.
+pub fn canonical(uri: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    if !uri
+        .get(..5)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file:"))
+    {
+        return Cow::Borrowed(uri);
+    }
+    // A name that is no URI is refused where it is used, not repaired here
+    if uri.parse::<lsp_types::Uri>().is_err() {
+        return Cow::Borrowed(uri);
+    }
+    match to_file_path(uri).map(from_file_path) {
+        Some(Ok(canonical)) if canonical != uri => Cow::Owned(canonical),
+        _ => Cow::Borrowed(uri),
+    }
+}
+
+/// Whether the member `name` of an object of a message holds a URI: `uri`,
+/// and every name that ends in `Uri` (`rootUri`, `scopeUri`, `targetUri`,
+/// `oldUri`, `newUri`). The protocol and the requests of this server
+/// (`lsp_ext.rs`) name a URI in no other way; a test reads the parameter
+/// types for that (`every_uri_member_is_named_so`).
+fn names_a_uri(name: &str) -> bool {
+    name == "uri" || name.ends_with("Uri")
+}
+
+/// Rewrite every URI of a message of the client to its canonical form
+/// ([`canonical`]). The text of a document is no member that names a URI and
+/// is not looked at.
+pub fn canonical_message(message: &mut serde_json::Value) {
+    match message {
+        serde_json::Value::Object(members) => {
+            for (name, value) in members.iter_mut() {
+                match value {
+                    serde_json::Value::String(uri) if names_a_uri(name) => {
+                        if let std::borrow::Cow::Owned(canonical) = canonical(uri) {
+                            *uri = canonical;
+                        }
+                    }
+                    _ => canonical_message(value),
+                }
+            }
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(canonical_message),
+        _ => {}
+    }
 }
 
 /// Resolve a `relative` path (as written in an `include`/`locs` specifier)
@@ -108,12 +191,71 @@ pub fn join_relative(base_uri: &str, relative: &str) -> Option<String> {
         }
     }
 
-    Some(format!("file://{}", segments.join("/")))
+    let joined = format!("file://{}", segments.join("/"));
+    Some(canonical(&joined).into_owned())
 }
 
 #[cfg(all(test, not(windows)))]
 mod tests {
     use super::*;
+
+    /// The requests of this server name a URI as [`names_a_uri`] expects
+    /// (the protocol's own members are `uri` and `...Uri` by its
+    /// specification)
+    #[test]
+    fn every_uri_member_is_named_so() {
+        let mut members = 0;
+        for line in include_str!("lsp_ext.rs").lines() {
+            let Some((name, kind)) = line
+                .trim()
+                .strip_prefix("pub ")
+                .and_then(|l| l.split_once(": "))
+            else {
+                continue;
+            };
+            if kind.contains("Uri") {
+                members += 1;
+                assert!(names_a_uri(name) || name.ends_with("_uri"), "{line}");
+            }
+        }
+        assert!(members > 0);
+    }
+
+    #[test]
+    fn canonical_is_one_form() {
+        for written in [
+            "file:///p/c%2B%2B/a.fpp",
+            "file:///p/c%2b%2b/a.fpp",
+            "file:///p/c++/a.fpp",
+            "FILE:///p/x/../c++/a.fpp",
+            "file://localhost/p/c++/./a.fpp",
+        ] {
+            assert_eq!(canonical(written), "file:///p/c++/a.fpp", "{written}");
+        }
+        assert_eq!(
+            canonical("file:///p/a%5bb%5D/%c3%a9"),
+            "file:///p/a%5Bb%5D/%C3%A9"
+        );
+        assert_eq!(canonical("untitled:Untitled-1"), "untitled:Untitled-1");
+        let mut message = serde_json::json!({
+            "params": {
+                "textDocument": {"uri": "file:///c%2B%2B/a.fpp", "text": "file:///c%2B%2B"},
+                "rootUri": "file:///c%2B%2B",
+                "items": [{"scopeUri": "file:///c%2B%2B"}],
+            }
+        });
+        canonical_message(&mut message);
+        assert_eq!(
+            message,
+            serde_json::json!({
+                "params": {
+                    "textDocument": {"uri": "file:///c++/a.fpp", "text": "file:///c%2B%2B"},
+                    "rootUri": "file:///c++",
+                    "items": [{"scopeUri": "file:///c++"}],
+                }
+            })
+        );
+    }
 
     #[test]
     fn join_relative_same_dir() {

@@ -34,10 +34,32 @@ pub fn help_and_exit(tool: &str, plain: &str, styled: &str) -> ! {
     match text_to_stdout(if colors { styled } else { plain }) {
         Ok(()) => std::process::exit(0),
         Err(error) => {
-            eprintln!("{tool}: cannot write the help: {error}");
+            crate::error_line!("{tool}: cannot write the help: {error}");
             std::process::exit(1)
         }
     }
+}
+
+/// Writes `text` to the standard error. A standard error that cannot be
+/// written (a full device, a reader that is gone) is no second error: there
+/// is nowhere to report it, and the run goes on to the status it had
+/// (sixteenth review, finding 3: `eprintln!` panics there, status 101).
+/// Every message of the developer tools outside a rendered diagnostic is
+/// written here, through [`error_line!`](crate::error_line); the crates of
+/// the tools deny `clippy::print_stdout` and `clippy::print_stderr`
+/// (`the_tools_deny_the_print_macros`).
+pub fn to_stderr(text: &str) {
+    let mut out = io::stderr().lock();
+    let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
+}
+
+/// A line on the standard error, with the arguments of `format!`:
+/// [`to_stderr`](crate::output::to_stderr)
+#[macro_export]
+macro_rules! error_line {
+    ($($argument:tt)*) => {
+        $crate::output::to_stderr(&format!("{}\n", format_args!($($argument)*)))
+    };
 }
 
 fn to(out: impl Write, write: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> io::Result<()> {
@@ -66,6 +88,35 @@ mod tests {
         }
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
+        }
+    }
+
+    /// The crate roots of the developer tools, and of this crate: each
+    /// denies the macros that panic when the stream cannot be written, in
+    /// what is shipped (the tests print as they like). Clippy, which CI
+    /// runs with `-D warnings` on every target, then refuses a use.
+    #[test]
+    fn the_tools_deny_the_print_macros() {
+        let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        for root in [
+            "fpp_core/src/lib.rs",
+            "fpp_lsp_server/src/main.rs",
+            "fpp_format/src/lib.rs",
+            "fpp_format/src/main.rs",
+            "fpp_diagram/src/lib.rs",
+            "fpp_diagram/src/bin/fpp-diagram.rs",
+            "fpp_query/src/lib.rs",
+            "fpp_query/src/main.rs",
+            "fpp_lsp_parser/src/lib.rs",
+            "fpp_lsp_parser/src/main.rs",
+        ] {
+            let text = std::fs::read_to_string(workspace.join(root)).unwrap();
+            assert!(
+                text.contains(
+                    "#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]"
+                ),
+                "{root} does not deny the print macros"
+            );
         }
     }
 

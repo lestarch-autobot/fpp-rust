@@ -193,7 +193,7 @@ fn every_edit_applied_is_a_valid_model() {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert!(names.len() >= 6, "the cases are not there: {names:?}");
+    assert!(names.len() >= 9, "the cases are not there: {names:?}");
     for case in &names {
         let model = cases().join(case);
         let request = std::fs::read_to_string(model.join("request")).unwrap();
@@ -261,46 +261,109 @@ fn an_edit_keeps_the_line_ends() {
 }
 
 /// The Ref deployment of F Prime, whose module and topology have one name
-/// (`Ref.Ref`): with an entry of its `omit` list removed, the code action
-/// at the diagnostic of the channel is applied, and the file has the lines
-/// that it had in F Prime (the entry as F Prime writes it, which the
-/// reference accepts; at the end of the list, so the lines are compared
-/// in order of text), and the server reports nothing. The entries: of an
-/// instance of the module of the topology, of another module, and the
-/// last one.
+/// (`Ref.Ref`) and which has an instance named with a keyword
+/// (`CdhCore.$health`): every channel that its packet set names, in a
+/// packet or in the `omit` list, is removed in turn (sixteenth review,
+/// finding 1: three entries were, none of them escaped). Where the server
+/// then reports the channel (one that another packet still holds is not
+/// reported), the code action at the diagnostic is applied, and
+///
+/// - the file has the lines that it had in F Prime, but for their order and
+///   indentation: the name is written as F Prime writes it;
+/// - the server reports nothing;
+/// - the reference `fpp-check` accepts the model (`FPP_REFERENCE_NATIVE`:
+///   the directory of `scripts/build-reference-native.sh`), as it accepts
+///   F Prime itself, and refuses it without the edit.
+///
+/// Run time: 5 minutes for the 192 channels at the pin, of which a third
+/// is the reference.
 #[test]
-#[ignore = "needs a checkout of nasa/fprime: FPP_NAVIGATION_FPRIME"]
+#[ignore = "needs a checkout of nasa/fprime: FPP_NAVIGATION_FPRIME, and the reference: FPP_REFERENCE_NATIVE"]
 fn the_omit_action_on_the_ref_deployment_of_f_prime() {
     const PACKETS: &str = "TestDeploymentsProject/Ref/Top/RefPackets.fppi";
     let fprime = PathBuf::from(
         std::env::var_os("FPP_NAVIGATION_FPRIME").expect("FPP_NAVIGATION_FPRIME is not set"),
     );
+    let reference = PathBuf::from(
+        std::env::var_os("FPP_REFERENCE_NATIVE").expect("FPP_REFERENCE_NATIVE is not set"),
+    )
+    .join("fpp-check");
     let directory = scratch("edits/fprime");
     for model in FPRIME_MODEL {
         copy(&fprime.join(model), &directory.join(model), &|path| {
             path.file_name().is_some_and(|name| name == "test")
         });
     }
+    // The model as the build of F Prime gives it to `fpp-check`
+    let mut files = vec![];
+    let mut pending = vec![directory.clone()];
+    while let Some(next) = pending.pop() {
+        for entry in std::fs::read_dir(&next).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.extension().is_some_and(|e| e == "fpp") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    let accepted = || {
+        let done = std::process::Command::new(&reference)
+            .args(&files)
+            .output()
+            .expect("the reference fpp-check does not run");
+        (
+            done.status.code() == Some(0),
+            String::from_utf8_lossy(&done.stderr).into_owned(),
+        )
+    };
+    assert!(accepted().0, "the reference refuses F Prime");
+
     let packets = directory.join(PACKETS);
     let valid = std::fs::read_to_string(&packets).unwrap();
     let sorted = |text: &str| -> Vec<String> {
-        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+        let mut lines: Vec<String> = text.lines().map(|line| line.trim().to_string()).collect();
         lines.sort();
         lines
     };
-    for entry in [
-        "  cmdSeq.CS_CurrentSequence\n",
-        "  CdhCore.cmdDisp.CommandErrors\n",
-        "  wasmSeq.SeqName\n",
-    ] {
-        assert_eq!(valid.matches(entry).count(), 1, "{entry:?} in {PACKETS}");
-        std::fs::write(&packets, valid.replacen(entry, "", 1)).unwrap();
+    // A line that is a channel: a qualified name and nothing else
+    let is_channel = |line: &str| {
+        let name = line.trim();
+        name.contains('.')
+            && name
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '$'))
+    };
+    let lines: Vec<&str> = valid.split_inclusive('\n').collect();
+    let (mut edited, mut held, mut escaped, mut omitted) = (0, 0, 0, 0);
+    let in_omit_from = lines
+        .iter()
+        .position(|line| line.contains("omit"))
+        .expect("the packet set has no omit list");
+    for (at, entry) in lines.iter().enumerate() {
+        if !is_channel(entry) {
+            continue;
+        }
+        let without: String = (lines.iter().enumerate())
+            .filter(|(line, _)| *line != at)
+            .map(|(_, line)| *line)
+            .collect();
+        std::fs::write(&packets, &without).unwrap();
         let state = workspace(&directory);
         let reported = published(&state);
+        if reported.is_empty() {
+            // Another packet holds the channel
+            assert!(at < in_omit_from, "without {entry:?}: no diagnostic");
+            assert!(accepted().0, "without {entry:?}: the reference refuses");
+            held += 1;
+            continue;
+        }
         let [(file, line, message)] = &reported[..] else {
             panic!("without {entry:?}: not one diagnostic: {reported:?}");
         };
         assert!(message.contains("RefPackets"), "{message}");
+        assert!(!accepted().0, "without {entry:?}: the reference accepts");
         let file = crate::uri::to_file_path(file).unwrap();
         let character = (state.diagnostics.all().values().flatten().next())
             .unwrap()
@@ -319,5 +382,17 @@ fn the_omit_action_on_the_ref_deployment_of_f_prime() {
         let state = workspace(&directory);
         assert_eq!(published(&state), vec![], "without {entry:?}");
         assert_eq!(state.analysis.errors_outside_the_rule(), 0);
+        let (accepts, says) = accepted();
+        assert!(accepts, "without {entry:?}, the edit applied: {says}");
+        edited += 1;
+        escaped += usize::from(entry.contains('$'));
+        omitted += usize::from(at > in_omit_from);
     }
+    println!(
+        "{edited} channels removed and written again by the code action ({omitted} of the \
+         omit list, {escaped} with an escaped keyword), {held} held by another packet"
+    );
+    assert!(edited >= 100, "{edited} channels");
+    assert!(omitted >= 20, "{omitted} channels of the omit list");
+    assert!(escaped >= 1, "{escaped} channels with an escaped keyword");
 }

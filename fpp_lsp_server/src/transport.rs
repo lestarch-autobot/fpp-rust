@@ -465,7 +465,11 @@ fn read_header_line(input: &mut impl BufRead, line: &mut Vec<u8>) -> io::Result<
 /// The message that the content of a frame is, or why it is none.
 fn parse(text: &[u8]) -> Frame {
     let value = match serde_json::from_slice::<serde_json::Value>(text) {
-        Ok(value) => value,
+        // The one place where a URI of the client enters the server
+        Ok(mut value) => {
+            crate::uri::canonical_message(&mut value);
+            value
+        }
         Err(error) => {
             return Frame::Rejected {
                 code: PARSE_ERROR,

@@ -1,0 +1,3 @@
+syntax b.fpp:2.14: invalid token: missing string double quote closure
+syntax c.fpp:1.1: unexpected token
+check b.fpp:2.14: invalid token: missing string double quote closure

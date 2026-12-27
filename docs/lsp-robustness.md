@@ -423,6 +423,39 @@ Python exception, and Ctrl-C interrupts the call.
   runs for more than 10 minutes, is ended and fails by name. This is the
   memory bound of the tests on macOS, where `RLIMIT_AS` is not enforced.
 
+### Time in the tests
+
+No test of this unit says that a computation is fast enough by a bound in
+seconds; a loaded runner failed one (`many_changes_take_linear_time`, 20 s).
+What a test may do with a clock:
+
+- **Compare two sizes.** The tests of how a time grows
+  (`fpp_core/tests/support/growth.rs`) take the least of three runs at one
+  size and at ten times it and fail above 40 times the time: the changes of
+  a document, the long sum of the formatter, the long chains of the lossless
+  parser and of the server, the nested modules of the Python binding. The
+  refused import chain of `fpp-diagram`, the hash of a filled array in the
+  sweep of the server and in `test_model_sizes.py` are compared with the
+  same input at its small size. `fpp_lsp_parser/tests/speed.rs` compares
+  the parser with the lexer and the lexer with a scan of the bytes.
+- **Bound processor time where the work without the guard is thousands of
+  times the work with it** (`test_robustness.py`, `test_semantics_types.py`:
+  2^30 members, 2^100 steps, five million digits). Processor time is not
+  lengthened by a loaded machine.
+- **Test a limit of time of the product**, which is a time on the wall by
+  its nature: the limits of the supervisor (`robustness.rs`,
+  `supervisor_states.rs`, `worker_start.rs`, `error_budget.rs`, which
+  asserts that the slowed server took at least a time), the `timeout` of
+  the Python calls (`test_timeout_gives_the_call_up`,
+  `test_isolated_call_ends_at_the_time_limit`). Their bounds are many times
+  the limit under test.
+- **End a test that hangs**: the waits of the test clients
+  (`tests/support/mod.rs`), the 30 minutes of `unread_flood.rs`, the stated
+  45 minutes of the sweeps.
+
+Not of this unit and not changed: five tests of
+`fpp_analysis/tests/semantics.rs` bound an analysis at 30 s.
+
 ### Attacks of the seventh review's "Not done" list
 
 Measured on the development machine (Linux x86_64, 8 processors) at the
@@ -514,6 +547,50 @@ neither now. The folders are those of `initialize`.
 `textDocument/diagnostic` is answered for a client that pulls, and is not
 advertised: the server pushes diagnostics, so that a client never reads them
 in the middle of an analysis.
+
+## One file, one URI
+
+A file is one document to the server however the client writes its URI
+(sixteenth review, finding 2: under `c%2B%2B/a.fpp` a file that the scan
+had found as `c++/a.fpp` was a second file, and each of its definitions a
+`redefinition of symbol`).
+
+- **One place.** Every URI of a message of the client is rewritten to
+  one form where the message is read (`transport::parse` calls
+  `uri::canonical_message`): each string member named `uri` or ending in
+  `Uri`, at any depth. The URIs the server makes itself
+  (`uri::from_file_path`, `uri::join_relative`) have that form. Nothing
+  after that place compares two spellings.
+- **The form.** For a `file:` URI: the path is decoded and written again,
+  the characters of a path of RFC 3986 (`A-Z a-z 0-9 - . _ ~ ! $ & ' ( ) *
+  + , ; = : @ /`) as they are and every other byte as `%XX` with
+  upper-case hex. The scheme is written `file`, the authority `localhost`
+  is left out, and the segments `.` and `..` are removed as text. A URI of
+  another scheme is kept as received.
+- **Not done: the file system is not asked.** Two paths that are
+  different texts are two files, as they are two files to `fpp-check`
+  when both are given:
+  - A symbolic link is not followed. A workspace whose root is reached
+    through a link is one name space and works; a file opened through a
+    link while the scan found it under its target is a second file
+    (`fpp-check d/a.fpp link/a.fpp` reports the same redefinition).
+  - On a file system that ignores case (macOS, Windows) `A.fpp` and
+    `a.fpp` are two documents if the client and the scan spell them
+    differently.
+  - On a file system that normalizes names (macOS: a name typed composed,
+    NFC, may be listed decomposed, NFD), the two spellings are two
+    documents.
+
+  The last two need the macOS machine and were not run: on Linux the two
+  spellings are two files on disk, which is what
+  `tests/uri_forms.rs` shows.
+- **Tests.** `tests/uri_forms.rs`: 19 directory names (`c++`, `a&b`,
+  `a,b`, `a=b`, `a@b`, `a(b)`, `a'b`, `a!b`, `a$b`, `a;b`, a space,
+  non-ASCII, brackets, `#`, `%`, `~`, `:`, `*`, plain), each opened with
+  every byte encoded in upper-case hex, in lower-case hex, and with
+  nothing encoded; `.` and `..` segments; `FILE:` and `localhost`; a
+  linked directory; a workspace below a link. Each asks for no diagnostic
+  and for a definition in the file the scan found.
 
 ## The states of a project
 

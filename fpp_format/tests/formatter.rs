@@ -1,3 +1,6 @@
+#[path = "../../fpp_core/tests/support/growth.rs"]
+mod growth;
+
 use fpp_format::FormatOptions;
 use fpp_lsp_parser::{TopEntryPoint, parse};
 use pretty_assertions::assert_eq;
@@ -172,21 +175,25 @@ fn component_inner() {
 /// its re-review: 300,000 terms took more than 2 minutes; finding 5 of the
 /// fourth review: more than 1024 terms were an error of the formatter only).
 /// The formatter recurses over the tree, so the tools run it on a large stack.
+/// Sixteenth review, finding 6: no bound in seconds; ten times the terms
+/// take less than 40 times the time.
 #[test]
 fn long_sum() {
-    let options = FormatOptions::default;
-    let started = std::time::Instant::now();
-    fpp_core::stack::with_large_stack(move || {
-        for terms in [1024, 1100, 300_000] {
+    let format = |terms: usize| {
+        let options = FormatOptions::default;
+        fpp_core::stack::with_large_stack(move || {
             let text = format!("constant a = {}1\n", "1 + ".repeat(terms));
             let formatted = format_src(&text, TopEntryPoint::Module, options()).unwrap();
             assert_eq!(formatted.matches('+').count(), terms);
             let reformatted = format_src(&formatted, TopEntryPoint::Module, options()).unwrap();
             assert!(formatted == reformatted, "formatting is not idempotent");
-        }
-    })
-    .unwrap();
-    assert!(started.elapsed() < std::time::Duration::from_secs(60));
+        })
+        .unwrap();
+    };
+    for terms in [1024, 1100] {
+        format(terms);
+    }
+    growth::grows_linearly("the terms of a sum", 30_000, format);
 }
 
 /// Nesting has no limit: 20,000 nested parentheses are formatted as they are.

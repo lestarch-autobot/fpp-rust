@@ -149,11 +149,11 @@ pub fn handle_dump_syntax_tree(state: &mut GlobalState, param: UriRequest) -> Re
         fpp_parser::IncludeParentKind::State => fpp_lsp_parser::TopEntryPoint::State,
     };
 
-    eprintln!(
+    fpp_core::error_line!(
         "CST {}: entry {entry_kind:?}, source_file: {source_file:?}",
         param.uri.as_str()
     );
-    eprintln!("{}", parse.debug_dump());
+    fpp_core::error_line!("{}", parse.debug_dump());
 
     Ok(())
 }

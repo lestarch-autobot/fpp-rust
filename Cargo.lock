@@ -631,6 +631,7 @@ dependencies = [
  "fpp_errors",
  "fpp_format",
  "fpp_fs",
+ "fpp_lexer",
  "fpp_lsp_parser",
  "fpp_parser",
  "ignore",

@@ -191,7 +191,11 @@ def test_a_short_text_is_whole_and_a_long_one_is_cut_at_the_bound():
 def test_repr_and_str_of_a_shared_value_are_bounded():
     model = fpp.analyze(source=diamond(30))
     assert model.diagnostics == []
-    start = time.monotonic()
+    # Processor time, here and in the two tests of a huge value below: a
+    # loaded machine does not lengthen it, and the work without the bound
+    # (2^30 members, five million digits) is thousands of times the work
+    # with it
+    start = time.process_time()
     seen = 0
     for ty in model.analysis.type_map.values():
         for value in (ty, getattr(ty, "default", None), getattr(ty, "anon_struct", None)):
@@ -199,7 +203,7 @@ def test_repr_and_str_of_a_shared_value_are_bounded():
                 assert len(text.encode()) <= 4096 + 64, len(text)
                 seen += text.endswith("...>") or text.endswith("...")
     assert seen > 0, "no text was cut: the model is not the one meant"
-    assert time.monotonic() - start < 10
+    assert time.process_time() - start < 10
 
 
 def test_short_repr_is_whole():
@@ -314,9 +318,9 @@ def test_repr_of_a_huge_integer_does_not_format_it():
     squares = "".join(f"constant p{i + 1} = p{i} * p{i}\n" for i in range(24))
     model = fpp.analyze(source="constant p0 = 2\n" + squares + "constant s = { a = p24 }\n")
     assert model.diagnostics == []
-    start = time.monotonic()
+    start = time.process_time()
     texts = [repr(value) for value in model.analysis.value_map.values()]
-    assert time.monotonic() - start < 2
+    assert time.process_time() - start < 2
     assert "<Value.Integer ...>" in texts and "<Value.AnonStruct ...>" in texts
     assert "<Value.Integer 65536>" in texts
 
@@ -328,7 +332,7 @@ def test_a_method_on_a_shared_value_too_large_to_visit_is_refused():
     lines += [f"constant c{i} = {{ x = c{i - 1}, y = c{i - 1} }}" for i in range(1, 31)]
     lines += ["constant small = { x = 1 }"]
     model = fpp.analyze(source="\n".join(lines) + "\n")
-    start = time.monotonic()
+    start = time.process_time()
     values = list(model.analysis.value_map.values())
     refused = 0
     for value in values:
@@ -340,7 +344,7 @@ def test_a_method_on_a_shared_value_too_large_to_visit_is_refused():
             refused += 1
     # c0 to c14 have fewer than 2^16 members, c15 to c30 more
     assert 16 <= refused <= len(values) - 15
-    assert time.monotonic() - start < 10
+    assert time.process_time() - start < 10
 
 
 def test_the_elements_of_a_huge_array_default_are_not_listed():
