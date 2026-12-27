@@ -67,14 +67,15 @@ runs:
         case "$summary" in *'Rust implementation'*) ;; *) echo "error: $summary"; exit 1 ;; esac
         for tool in fpp-check fpp-depend fpp-locate-defs fpp-to-cpp fpp-to-dict
         do
-          test "$(venv-wheel/bin/$tool --help | head -n 1)" = "$tool $FPP_VERSION"
+          test "$(venv-wheel/bin/$tool --help | sed -n 1p)" = "$tool $FPP_VERSION"
         done
         echo 'module M { constant a = 1 }' | venv-wheel/bin/fpp-check
         echo 'module M { constant a = 1 }' | venv-wheel/bin/python -m fprime_fpp check
         # What tells this package from the nasa/fpp one of the same version.
         test "$(venv-wheel/bin/python -c 'import fprime_fpp; print(fprime_fpp.IMPLEMENTATION)')" = fpp-rust
         # The check of the wheel: its tools must be first on PATH.
-        PATH="$PWD/venv-wheel/bin:$PATH" venv-wheel/bin/fprime-fpp-implementation fpp-rust | grep -q '^fpp-rust [0-9a-f]\{40\}$'
+        implementation=$(PATH="$PWD/venv-wheel/bin:$PATH" venv-wheel/bin/fprime-fpp-implementation fpp-rust)
+        grep -q '^fpp-rust [0-9a-f]\{40\}$' <<< "$implementation"
         if PATH="/usr/bin:/bin" venv-wheel/bin/fprime-fpp-implementation; then
           echo "error: fprime-fpp-implementation passes without its tools on PATH"; exit 1
         fi
@@ -106,10 +107,10 @@ runs:
       run: |
         ls fpp/dist/*manylinux_2_28*.whl
         docker run --rm -v "$PWD/fpp/dist:/dist:ro" "quay.io/pypa/manylinux_2_28_$(uname -m)" sh -ec '
-          ldd --version | head -n 1
+          ldd --version | sed -n 1p
           python3.12 -m venv /venv
           /venv/bin/pip install -q /dist/*.whl
-          /venv/bin/fpp-to-cpp --help | head -n 1
+          /venv/bin/fpp-to-cpp --help | sed -n 1p
           echo "module M { constant a = 1 }" | /venv/bin/fpp-check'
     # The source distribution, for platforms without a wheel (musl, glibc
     # before 2.28): pip builds it with cargo. Built and installed once.
@@ -121,7 +122,7 @@ runs:
         (cd fpp && ../venv-wheel/bin/maturin sdist --out "$PWD/../sdist")
         python3 -m venv venv-sdist
         venv-sdist/bin/pip install sdist/fprime_fpp-*.tar.gz
-        test "$(venv-sdist/bin/fpp-to-cpp --help | head -n 1)" = "fpp-to-cpp $FPP_VERSION"
+        test "$(venv-sdist/bin/fpp-to-cpp --help | sed -n 1p)" = "fpp-to-cpp $FPP_VERSION"
         echo 'module M { constant a = 1 }' | venv-sdist/bin/fpp-check
         size=$(du -sk venv-sdist/bin/fpp-check | cut -f 1)
         test "$size" -lt 2000 || { echo "error: fpp-check is ${size} kB, not a launcher"; exit 1; }

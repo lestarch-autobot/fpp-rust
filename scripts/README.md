@@ -121,6 +121,7 @@ describes the workflows that use them.
 | `depth_shapes.py` | the nestable constructs that `depth-bound.py` and the two scripts below generate (a module, not a command) |
 | `measure-reference-depth.py` | the greatest depth of each construct that the reference accepts (native image, jar with `-Xss1g`); needs the reference tools |
 | `depth-time-vs-reference.py` | time of the native image of the reference and of the Rust `fpp-check` at the same depth, per construct; needs the native image |
+| `check-pipes.py` | fails when a workflow or action pipes into `grep -q`, `grep -m` or `head`, which end before their input: SIGPIPE under `pipefail` (CI, with the workflow lint) |
 | `check-job-timeouts.py` | fails unless every job of every workflow has `timeout-minutes` (CI, with the workflow lint) |
 | `check-doc-links.py` | fails when a relative link of a tracked Markdown file names no file (CI, with the workflow lint); `--self-test` checks it on planted links |
 | `test-each.py` | run every test of the workspace in a process of its own, as the `Test` step of CI does: a line when each starts and ends, its peak memory, and an end to a test that passes its time or memory bound (`--self-test`) |
