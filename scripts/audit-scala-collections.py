@@ -190,7 +190,9 @@ def run_reference(trace, every, workers):
     if missing:
         sys.exit(f"no {', '.join(missing)} in {REFERENCE_BIN}: run scripts/fetch-reference.sh")
     jar = build_agent()
-    env = dict(os.environ, ITERTRACE_DIR=str(trace), JAVA_TOOL_OPTIONS=f"-javaagent:{jar}")
+    # Through the launcher's own variable: it unsets JAVA_TOOL_OPTIONS
+    options = f"{os.environ.get('FPP_REF_JAVA_OPTIONS', '')} -javaagent:{jar}".strip()
+    env = dict(os.environ, ITERTRACE_DIR=str(trace), FPP_REF_JAVA_OPTIONS=options)
     env.pop("JDK_JAVA_OPTIONS", None)
     selected = [job for index, job in enumerate(jobs()) if index % every == 0]
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:

@@ -277,14 +277,70 @@ jobs:
       - name: The fixtures of the server tests are what the reference reports
         timeout-minutes: 10
         run: python3 scripts/server-fixtures.py
+
+  # The edit of the omit action, applied and given to the reference, on
+  # both architectures of Linux (seventeenth review, finding 6: as a step
+  # of `requests` it ran on x86_64 only). A job of its own: the test needs
+  # the native image of the reference, which no job of the matrix above has.
+  omit:
+    name: Omit action on F Prime Ref against the reference (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x86_64, runner: ubuntu-latest}
+          - {name: linux-aarch64, runner: ubuntu-24.04-arm}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: The pinned JDK
+        run: |
+          home=$(scripts/fetch-reference-jdk.sh)
+          echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+          echo "$home/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: devtools-${{ matrix.name }}
+          save-if: false
+          cache-bin: false
+      - name: Check out F Prime
+        run: |
+          . scripts/fprime/pins.sh
+          git init -q fprime-model
+          for attempt in 1 2 3 4; do
+            git -C fprime-model fetch -q --depth 1 "$FPRIME_REPOSITORY" "$FPRIME_COMMIT" && break
+            [ "$attempt" -lt 4 ] || exit 1
+            sleep $((attempt * 20))
+          done
+          git -C fprime-model checkout -q FETCH_HEAD
+          test "$(git -C fprime-model rev-parse HEAD)" = "$FPRIME_COMMIT"
+      - name: Fetch the reference tools
+        run: scripts/fetch-reference.sh
+      - name: The native image of the reference
+        timeout-minutes: 45
+        run: |
+          FPP_GRAALVM_JAVA_HOME=$(scripts/fetch-reference-graalvm.sh)
+          export FPP_GRAALVM_JAVA_HOME
+          scripts/build-reference-native.sh
+          scripts/check-reference-native.sh
       - name: The omit action on the Ref deployment of F Prime, the edit applied and analyzed
         timeout-minutes: 20
-        run: cargo test --release -p fpp_lsp_server --bins edit_tests::the_omit_action_on_the_ref_deployment_of_f_prime -- --ignored --exact --nocapture
+        run: cargo test --release -p fpp_lsp_server --bins edit_tests::the_omit_action_on_the_ref_deployment_of_f_prime -- --ignored --exact --nocapture 2>&1 | tee omit.log
         env:
           FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
           # Every entry of every omit list is removed in turn and the
           # reference `fpp-check` asked about each edit applied
           FPP_REFERENCE_NATIVE: ${{ github.workspace }}/target/reference/native
+      # The test is ignored without its variables: a run that ran nothing
+      # would pass. It must say that it ran
+      - name: The test ran
+        run: |
+          grep -F "test edit_tests::the_omit_action_on_the_ref_deployment_of_f_prime ... ok" omit.log
+          grep -F "test result: ok. 1 passed; 0 failed; 0 ignored" omit.log
 
   depth:
     name: Depth bound of the developer tools (${{ matrix.name }})

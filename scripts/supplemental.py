@@ -71,6 +71,12 @@ SCRATCH = ROOT / "target" / "supplemental"
 REFERENCE_BIN = ROOT / "target" / "reference" / "bin"
 LOCALES = ROOT / "target" / "locales"
 PINNED_COMMIT_FILE = TESTS / "REFERENCE_COMMIT"
+# What the file `env` of a test may not set: the variables that the
+# launcher of the reference reads (`FPP_REF_JAVA_OPTIONS`, which would take
+# the place of `java-options`, `FPP_REF_JAVA`, ...) and those that a JVM
+# reads itself, with `JAVA_HOME`, by which the launcher finds it
+# (seventeenth review, finding 8; `ratchet.check_java_options`)
+ENV_REFUSED = re.compile(r"FPP_REF_\w*|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|JAVA_HOME")
 PATH_PREFIX = "[ local path prefix ]"
 REPOSITORY = "[ repository ]"
 # The author line of an implementation template (generated code names the
@@ -96,6 +102,12 @@ UNKNOWN_OPTION = b"Error: Unknown option"
 WRITTEN = "written"
 # Modification time given to the inputs of a test before the tool runs
 INPUT_TIME = 946684800
+
+
+def env_refused(text):
+    """The names that the text of a file `env` sets and may not"""
+    names = [line.split("=", 1)[0].strip() for line in text.splitlines()]
+    return [name for name in names if ENV_REFUSED.fullmatch(name)]
 
 
 def find_tests(selected=(), tests_dir=TESTS):
@@ -183,8 +195,18 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
     environment = dict(os.environ)
     if java_options.exists():
         environment["FPP_REF_JAVA_OPTIONS"] = java_options.read_text().strip()
+    # What no test decides: the JVM of the reference reads these itself
+    # (the launcher unsets them too)
+    for name in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"):
+        environment.pop(name, None)
     if (source / "env").exists():
-        environment.update(line.split("=", 1) for line in (source / "env").read_text().splitlines())
+        text = (source / "env").read_text()
+        refused = env_refused(text)
+        if refused:
+            print(f"error: {test}: its `env` file sets {' '.join(refused)}, a variable of the "
+                  "launcher of the reference or of the JVM", file=sys.stderr)
+            return None
+        environment.update(line.split("=", 1) for line in text.splitlines())
     if environment.get("LOCPATH") == "$LOCALES":
         environment["LOCPATH"] = str(LOCALES)
         if not make_locale(environment.get("LC_ALL", "")):
