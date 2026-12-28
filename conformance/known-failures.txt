@@ -2,4 +2,3 @@
 # passes (remove its line: scripts/conformance.py --update-known-failures),
 # and if a test that passes on the base branch is added, deleted or made
 # vacuous (passed by a tool that does nothing).
-fpp-check/array/default_error
