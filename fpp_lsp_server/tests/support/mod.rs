@@ -381,6 +381,16 @@ impl Client {
         self.diagnostics.get(uri).cloned().unwrap_or_default()
     }
 
+    /// Every URI that the server published a list of diagnostics for, empty
+    /// or not, after everything sent so far.
+    #[allow(dead_code)]
+    pub fn published_uris(&mut self) -> Vec<String> {
+        self.sync();
+        let mut all: Vec<_> = self.diagnostics.keys().cloned().collect();
+        all.sort();
+        all
+    }
+
     /// Every URI that has diagnostics after everything sent so far, with them.
     #[allow(dead_code)]
     pub fn all_diagnostics(&mut self) -> Vec<(String, Vec<Diagnostic>)> {

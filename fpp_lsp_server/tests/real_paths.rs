@@ -215,7 +215,8 @@ fn a_document_by_another_name_than_the_scan() {
 /// the second as `b`, names of its own choice for the two files: nothing
 /// is reported (a second file of the same text would be a redefinition),
 /// the use in `b` is defined in `a`, and an error of `a` is published
-/// under `a` and under no other name
+/// under `a` and under no other name; no list, empty or not, is published
+/// for a name that the client did not open
 fn one_file_by_two_names(root: &str, a: &str, b: &str) {
     let mut client = Client::start_at(root);
     client.open(a, "constant a = 1\n");
@@ -227,6 +228,13 @@ fn one_file_by_two_names(root: &str, a: &str, b: &str) {
     let open = client.all_diagnostics();
     assert!(open.is_empty(), "{a} and {b} open in {root}: {open:?}");
     assert_eq!(definition(&mut client, b, 0, 13), a, "{root}");
+    // Not even an empty list goes to a name that the client did not open
+    // (the name that the scan found the file by)
+    let told = client.published_uris();
+    assert!(
+        told.iter().all(|uri| uri == a || uri == b),
+        "{root}: lists were published for {told:?}, the client opened {a} and {b}"
+    );
     client.notify("textDocument/didClose", json!({"textDocument": {"uri": b}}));
     client.change(a, 2, "constant a = nothing\n");
     let wrong = client.diagnostics_when(a, |d| !d.is_empty());
@@ -236,6 +244,11 @@ fn one_file_by_two_names(root: &str, a: &str, b: &str) {
         names,
         [a],
         "{root}: the names of the files with a diagnostic"
+    );
+    let told = client.published_uris();
+    assert!(
+        told.iter().all(|uri| uri == a || uri == b),
+        "{root}: lists were published for {told:?}, the client opened {a} and {b}"
     );
     client.stop();
 }

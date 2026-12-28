@@ -136,7 +136,11 @@ mod hover_tests {
     /// Build a workspace-indexed `GlobalState` for `src` written to `<dir>/m.fpp`,
     /// returning the state and the file URI. The full workspace-scan pipeline runs
     /// so the state machine analysis is populated exactly as at runtime.
+    ///
+    /// A handler is called with real paths (the server translates the names of
+    /// the client where a message enters), so the directory is resolved first.
     fn state_for(dir: &Path, src: &str) -> (GlobalState, Uri) {
+        let dir = &dir.canonicalize().unwrap();
         std::fs::write(dir.join(".fpp-lsp"), "scanWorkspace: true\n").unwrap();
         std::fs::write(dir.join("m.fpp"), src).unwrap();
 

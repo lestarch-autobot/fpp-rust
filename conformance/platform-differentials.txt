@@ -1,8 +1,10 @@
 # `test-id platform script` per line. The expected output of the test is not
 # for that platform (the file `platforms` of the test leaves it out): the Java
-# runtime differs there. The script compares our tool with the reference on
-# that platform, live, on the inputs of the test, in a job of CI. A test that
-# leaves out a platform without a line here fails the Conformance check.
+# runtime differs there, or the test names a device that the platform does
+# not have (`/dev/full` on macOS, where both tools cannot open it). The
+# script compares our tool with the reference on that platform, live, on the
+# inputs of the test, in a job of CI. A test that leaves out a platform
+# without a line here fails the Conformance check.
 supplemental/fpp-from-xml/c_locale_names_not_ascii macos scripts/differential-locales.py
 supplemental/fpp-from-xml/c_locale_option_not_ascii macos scripts/differential-locales.py
 supplemental/fpp-from-xml/rv4_cli_non_ascii_name_c_locale macos scripts/differential-locales.py
@@ -19,3 +21,16 @@ supplemental/fpp-to-cpp/locale_case_tr_test macos scripts/differential-locales.p
 supplemental/fpp-to-dict/locale_case_az macos scripts/differential-locales.py
 supplemental/fpp-to-dict/locale_case_lt macos scripts/differential-locales.py
 supplemental/fpp-to-dict/locale_case_tr macos scripts/differential-locales.py
+supplemental/fpp-check/r17_out_u_full macos scripts/differential-locales.py
+supplemental/fpp-check/r17_out_u_tofull macos scripts/differential-locales.py
+supplemental/fpp-depend/r17_out_d_full macos scripts/differential-locales.py
+supplemental/fpp-depend/r17_out_d_tofull macos scripts/differential-locales.py
+supplemental/fpp-depend/r17_out_i_full macos scripts/differential-locales.py
+supplemental/fpp-depend/r17_out_i_tofull macos scripts/differential-locales.py
+supplemental/fpp-depend/r17_out_m_full macos scripts/differential-locales.py
+supplemental/fpp-depend/r17_out_m_tofull macos scripts/differential-locales.py
+supplemental/fpp-to-cpp/r17_out_gen_cpp_full macos scripts/differential-locales.py
+supplemental/fpp-to-cpp/r17_out_gen_hpp_full macos scripts/differential-locales.py
+supplemental/fpp-to-cpp/r17_out_n_full macos scripts/differential-locales.py
+supplemental/fpp-to-cpp/r17_out_n_tofull macos scripts/differential-locales.py
+supplemental/fpp-to-dict/r17_out_gen_json_full macos scripts/differential-locales.py

@@ -597,7 +597,11 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   client opens it by its real path) takes its diagnostics along: nothing
   is published under the earlier name and they are published under the
   new one, also when the text opened is the text of the file and nothing
-  is analyzed again (`uri::take_renamed`). Remaining:
+  is analyzed again (`uri::take_renamed`). An empty list is sent only
+  for a URI that has a list in the editor (`GlobalState::send` keeps
+  the URIs it sent a list that is not empty for): a file that the scan
+  found by one name and the client opens by another gets no message
+  under the name the client did not open. Remaining:
   - A file that was never opened and is not below a folder of the
     workspace (the framework, for a project opened alone) is named by its
     real path.

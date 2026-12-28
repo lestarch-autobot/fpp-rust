@@ -9,7 +9,7 @@ use lsp_server::RequestId;
 use lsp_types::request::Request as _;
 use lsp_types::{ProgressToken, SemanticTokens, Uri, WorkspaceFolder};
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 pub(crate) type ReqHandler = fn(&mut GlobalState, lsp_server::Response);
@@ -97,6 +97,9 @@ pub struct GlobalState {
     /// push can send an empty set to any URI that has since become clean, clearing
     /// stale diagnostics in the editor.
     pub(crate) published_uris: FxHashSet<String>,
+    /// The URIs, as the client has them, with a list of diagnostics in the
+    /// editor that is not empty ([`GlobalState::send`])
+    shown: std::sync::Mutex<FxHashSet<String>>,
 
     /// True once the client was told that the workspace has no `.fpp-lsp`.
     pub(crate) no_project_notice_sent: bool,
@@ -150,6 +153,7 @@ impl GlobalState {
             fault_injection: false,
             analysis_enabled: true,
             published_uris: Default::default(),
+            shown: Default::default(),
             capabilities: Arc::new(capabilities),
             semantic_tokens: Default::default(),
         }
@@ -157,8 +161,28 @@ impl GlobalState {
 
     /// Sends `message` to the client, with every URI as the client knows
     /// the file
+    ///
+    /// An empty list of diagnostics goes out only for a URI that has a
+    /// list in the editor: a file is found by the scan under one name and
+    /// opened by the client under another, and the client is told nothing
+    /// about a name under which it was shown nothing.
     pub(crate) fn send(&self, mut message: lsp_server::Message) {
         self.names.client_message(&mut message);
+        if let lsp_server::Message::Notification(notification) = &message
+            && notification.method
+                == <lsp_types::notification::PublishDiagnostics as lsp_types::notification::Notification>::METHOD
+            && let Some(uri) = notification.params.get("uri").and_then(|uri| uri.as_str())
+        {
+            let empty = (notification.params.get("diagnostics"))
+                .and_then(|list| list.as_array())
+                .is_some_and(|list| list.is_empty());
+            let mut shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+            if !empty {
+                shown.insert(uri.to_string());
+            } else if !shown.remove(uri) {
+                return;
+            }
+        }
         // The client may be gone already; the main loop notices that itself.
         if self.sender.send(message).is_err() {
             tracing::warn!("the client closed the connection");
