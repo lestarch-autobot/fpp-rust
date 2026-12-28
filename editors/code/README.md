@@ -74,7 +74,10 @@ the server resolves paths by the file system and answers with the name
 the editor used. A file outside the workspace folders that was never
 opened is named by its real path; one file open under two names is named
 by the later one; names that differ only by case or Unicode normalization
-are one file on macOS and Linux (tested), and not tested on Windows. See
+are one file on macOS and Linux (tested), and not tested on Windows. A scan of the
+workspace follows linked directories; a link that changes while the
+server runs is seen at the next message for a workspace folder or an open
+document, and at the next reload or change notification otherwise. See
 `docs/fpp-lsp-config.md`, "Links and names of files".
 
 ## Features

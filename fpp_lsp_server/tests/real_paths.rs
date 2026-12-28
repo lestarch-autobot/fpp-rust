@@ -159,8 +159,8 @@ fn a_linked_framework() {
     }
 }
 
-/// The build cache is a link to a directory elsewhere: its locations are
-/// relative to where the cache is, as for `fpp-check` run in it
+/// The build cache is a link to a directory elsewhere, at another depth
+/// than the link: its locations are relative to where the cache is
 #[test]
 fn a_linked_build_cache() {
     let tree = Workspace::new(
@@ -169,15 +169,15 @@ fn a_linked_build_cache() {
             ("fprime/Svc/Sched/Sched.fpp", SCHED),
             ("fprime/Project/Top/top.fpp", TOP),
             (
-                "caches/of/project/locs.fpp",
-                "locate port Svc.Sched at \"../../../fprime/Svc/Sched/Sched.fpp\"\n\
-                 locate component Ref.C at \"../../../fprime/Project/Top/top.fpp\"\n",
+                "caches/project/locs.fpp",
+                "locate port Svc.Sched at \"../../fprime/Svc/Sched/Sched.fpp\"\n\
+                 locate component Ref.C at \"../../fprime/Project/Top/top.fpp\"\n",
             ),
             ("fprime/Project/.fpp-lsp", "buildCache: build\n"),
         ],
     );
     symlink(
-        tree.path("caches/of/project"),
+        tree.path("caches/project"),
         tree.path("fprime/Project/build"),
     )
     .unwrap();

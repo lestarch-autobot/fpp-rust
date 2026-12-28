@@ -110,6 +110,19 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   file never opened outside the workspace folders, one file open under two
   names, case and NFC/NFD not tested on Windows) are in
   [docs/fpp-lsp-config.md](docs/fpp-lsp-config.md) and the plugin READMEs.
+- **A link that changes while the server runs is seen at the next message
+  of the editor** for a workspace folder and an open document, and at the
+  next reload or notification of changed files for a link below a folder.
+  An open document whose name is another file then takes the text of that
+  file from disk.
+- **The CLion smoke test of CI is run again, up to three times, only when
+  Gradle reports its transform cache as modified** (`immutable workspace`
+  in the log; the cache is removed first). Any other failure fails the
+  job at once, and the log and results of every attempt are kept with the
+  run.
+- **`scripts/check-pipes.py` does not find every reader that ends early**:
+  its `NOT_FOUND` list names the forms it does not see (a reader inside
+  `python -c`, `xargs`, a function, a variable, a command substitution).
 - **The sweep of the supplemental models asks completion at one identifier
   in eight** (`SUPPLEMENTAL_COMPLETIONS` of
   `fpp_lsp_server/src/unrelated_error_tests.rs`; the choice is by a hash,

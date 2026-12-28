@@ -7,7 +7,7 @@
 //! verbatim (`\\?\`) prefixes.
 //!
 //! A file is kept under the URI of its real path ([`real`]); the client is
-//! answered with the URI it knows the file by ([`of_client`]).
+//! answered with the URI it knows the file by ([`Names::of_client`]).
 
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_encode};
 use std::path::{Path, PathBuf};
@@ -89,10 +89,9 @@ pub fn disk_path(uri: &lsp_types::Uri) -> PathBuf {
 /// of its own from a path with [`from_file_path`] or [`join_relative`], which
 /// give the same form.
 ///
-/// The rewriting is lexical: the file system is not asked. A path through a
-/// symbolic link and the path it links to stay two URIs, as they are two
-/// files to `fpp-check`, and a file system that takes two names for one file
-/// (letter case, Unicode normalization) is not followed either
+/// The rewriting is lexical: the file system is not asked here. Which file
+/// a URI names (through a symbolic link, in another letter case or Unicode
+/// form) is the next step, [`real`], which asks the file system
 /// (`docs/lsp-robustness.md`, "One file, one URI").
 ///
 /// A URI that is not a `file://` URI, or names no local path, is returned as
@@ -262,117 +261,229 @@ pub fn real(uri: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// The names of the client: for a file, the URI the client last opened it
-/// by (kept after it is closed: what is published for it later goes under
-/// the name that the earlier was published under), and for a folder of the
-/// workspace the URI the client named it by, where that is not the URI of
-/// the real path.
+/// The names of the client, of one workspace (the server proper owns one,
+/// `GlobalState::names`; up to the eighteenth review, finding 1, they were
+/// tables of the process, never emptied and never resolved again): for an
+/// open document the URI the client opened it by, and for a folder of the
+/// workspace the URI the client named it by.
+///
+/// A name of the client can come to name another file while the server
+/// runs (a link that is given another target): [`Names::real_message`]
+/// says when a message shows that, and [`Names::resolve_again`] then
+/// resolves every name again.
 #[derive(Default)]
-struct Names {
+pub struct Names {
     /// URI of the real path of an open document, to the URI of the client
     documents: std::collections::HashMap<String, String>,
-    /// URI of the real path of a folder, to the URI of the client; neither
-    /// ends with `/`
+    /// The same, from the URI of the client
+    opened_as: std::collections::HashMap<String, String>,
+    /// The URI the client named a folder by and the URI of its real path;
+    /// neither ends with `/`
     folders: Vec<(String, String)>,
     /// The names that a document had for the client before it was opened
-    /// by another: what was published under one is taken back
-    /// ([`take_renamed`])
+    /// by another, or closed: what was published under one is taken back
+    /// ([`Names::take_renamed`])
     renamed: Vec<String>,
 }
 
-static NAMES: std::sync::Mutex<Option<Names>> = std::sync::Mutex::new(None);
+impl Names {
+    /// The names of a workspace with the folders that the client named
+    /// `folders`
+    pub fn new<'a>(folders: impl IntoIterator<Item = &'a str>) -> Names {
+        let folders = folders
+            .into_iter()
+            .map(|client| {
+                let client = canonical(client);
+                let client = client.trim_end_matches('/');
+                (client.to_string(), real_folder(client))
+            })
+            .collect();
+        Names {
+            folders,
+            ..Names::default()
+        }
+    }
 
-fn names<T>(act: impl FnOnce(&mut Names) -> T) -> T {
-    let mut names = NAMES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    act(names.get_or_insert_with(Names::default))
-}
+    /// The URIs of the real paths of the folders, in the order of the
+    /// client
+    pub fn real_folders(&self) -> impl Iterator<Item = &str> {
+        self.folders.iter().map(|(_, real)| real.as_str())
+    }
 
-/// The URI by which the client knows the file that the server keeps under
-/// `uri`: the one it opened the document by; else, for a file below a
-/// folder of the workspace, the URI below the name the client gave the
-/// folder; else `uri`.
-pub fn of_client(uri: &str) -> std::borrow::Cow<'_, str> {
-    use std::borrow::Cow;
-    names(|names| {
-        if let Some(document) = names.documents.get(uri) {
+    /// The URI by which the client knows the file that the server keeps
+    /// under `uri`: the one it opened the document by; else, for a file
+    /// below a folder of the workspace, the URI below the name the client
+    /// gave the folder; else `uri`.
+    pub fn of_client<'a>(&self, uri: &'a str) -> std::borrow::Cow<'a, str> {
+        use std::borrow::Cow;
+        if let Some(document) = self.documents.get(uri) {
             return Cow::Owned(document.clone());
         }
-        let folder = (names.folders.iter())
-            .filter(|(real, _)| {
-                (uri.strip_prefix(real.as_str()))
-                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        let folder = (self.folders.iter())
+            .filter(|(client, real)| {
+                client != real
+                    && (uri.strip_prefix(real.as_str()))
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
             })
-            .max_by_key(|(real, _)| real.len());
+            .max_by_key(|(_, real)| real.len());
         match folder {
-            Some((real, client)) => Cow::Owned(format!("{client}{}", &uri[real.len()..])),
+            Some((client, real)) => Cow::Owned(format!("{client}{}", &uri[real.len()..])),
             None => Cow::Borrowed(uri),
         }
-    })
-}
+    }
 
-/// Rewrite every URI of a message of the client to the URI of the real
-/// path ([`real`]), and keep the names of the client for the answers
-/// ([`of_client`]): of `initialize` the folders, of
-/// `textDocument/didOpen` the document. This is where a URI of the client
-/// enters the server proper (`transport::Incoming for Message`); the
-/// supervisor before it keeps the spelling of the client.
-pub fn real_message(message: &mut lsp_server::Message) {
-    let (method, params) = match message {
-        lsp_server::Message::Request(request) => (request.method.as_str(), &mut request.params),
-        lsp_server::Message::Notification(notification) => {
-            (notification.method.as_str(), &mut notification.params)
-        }
-        lsp_server::Message::Response(response) => {
-            if let Some(result) = &mut response.result {
-                each_uri(result, &mut |uri| real(uri).into_owned());
+    /// Rewrite every URI of a message of the client to the URI of the real
+    /// path ([`real`]), and keep the name of the client of a document that
+    /// `textDocument/didOpen` opens, for the answers
+    /// ([`Names::of_client`]). This is where a URI of the client enters
+    /// the server proper (`GlobalState::main_loop`); the supervisor before
+    /// it keeps the spelling of the client.
+    ///
+    /// True if the message shows that a name of the client is another
+    /// file than it was: the URI of an open document, or a folder, has
+    /// another real path now. The caller then resolves every name again
+    /// ([`Names::resolve_again`]).
+    pub fn real_message(&mut self, message: &mut lsp_server::Message) -> bool {
+        let (method, params) = match message {
+            lsp_server::Message::Request(request) => (request.method.as_str(), &mut request.params),
+            lsp_server::Message::Notification(notification) => {
+                (notification.method.as_str(), &mut notification.params)
             }
-            return;
-        }
-    };
-    let (opens, initializes) = (method == "textDocument/didOpen", method == "initialize");
-    each_uri(params, &mut |uri| {
-        let real = real(uri).into_owned();
-        if opens {
-            let before = of_client(&real).into_owned();
-            // Also by its real path: that is then its name, not the one
-            // below a folder that the client named otherwise
-            names(|names| {
-                names.documents.insert(real.clone(), uri.to_string());
-                if before != uri {
-                    names.renamed.push(before);
+            lsp_server::Message::Response(response) => {
+                if let Some(result) = &mut response.result {
+                    each_uri(result, &mut |uri| real(uri).into_owned());
                 }
-            });
-        } else if initializes && real != uri {
-            let folder = (
-                real.trim_end_matches('/').to_string(),
-                uri.trim_end_matches('/'),
-            );
-            names(|names| {
-                names.folders.retain(|(known, _)| *known != folder.0);
-                names.folders.push((folder.0, folder.1.to_string()));
-            });
+                return false;
+            }
+        };
+        let opens = method == "textDocument/didOpen";
+        let mut moved = (self.folders.iter()).any(|(client, real)| real_folder(client) != *real);
+        each_uri(params, &mut |uri| {
+            let real = real(uri).into_owned();
+            moved |= (self.opened_as.get(uri)).is_some_and(|before| *before != real);
+            if opens {
+                let before = self.of_client(&real).into_owned();
+                if before != uri {
+                    self.opened_as.remove(&before);
+                    self.renamed.push(before);
+                }
+                // Also by its real path: that is then its name, not the one
+                // below a folder that the client named otherwise
+                self.documents.insert(real.clone(), uri.to_string());
+                // The file that the name was before stays in `documents`
+                // until the names are resolved again, which `moved` asks for
+                self.opened_as.insert(uri.to_string(), real.clone());
+            }
+            real
+        });
+        moved
+    }
+
+    /// The client closed the document that the server keeps under `real`:
+    /// its name is forgotten. What was published under it is taken back
+    /// ([`Names::take_renamed`]) where the file has another name without
+    /// it (a file below a folder that the client named otherwise).
+    pub fn closed(&mut self, real: &str) {
+        let Some(client) = self.documents.remove(real) else {
+            return;
+        };
+        if self.opened_as.get(&client).is_some_and(|of| of == real) {
+            self.opened_as.remove(&client);
         }
-        real
-    });
+        if self.of_client(real) != client {
+            self.renamed.push(client);
+        }
+    }
+
+    /// Resolve every name of the client again. The result is, for each
+    /// open document whose name is another file now, the URI it was kept
+    /// under and the URI of the real path now; with `Some`, also when it
+    /// is empty, a name (of a document or of a folder) is another file
+    /// than it was.
+    pub fn resolve_again(&mut self) -> Option<Vec<(String, String)>> {
+        let mut any = false;
+        for (client, known) in &mut self.folders {
+            let now = real_folder(client);
+            if now != *known {
+                *known = now;
+                any = true;
+            }
+        }
+        let mut moved = vec![];
+        for (known, client) in &self.documents {
+            // A document that was opened again since is kept under the
+            // real path of that time, with its text
+            if self.opened_as.get(client).is_some_and(|of| of != known) {
+                moved.push((known.clone(), None));
+                continue;
+            }
+            let now = real(client).into_owned();
+            if now != *known {
+                moved.push((known.clone(), Some(now)));
+            }
+        }
+        let mut documents = vec![];
+        for (known, now) in moved {
+            let client = self.documents.remove(&known);
+            let now = match (now, client) {
+                (Some(now), Some(client)) => {
+                    self.opened_as.insert(client.clone(), now.clone());
+                    self.documents.insert(now.clone(), client);
+                    now
+                }
+                (now, _) => now.unwrap_or_default(),
+            };
+            documents.push((known, now));
+        }
+        (any || !documents.is_empty()).then_some(documents)
+    }
+
+    /// The names by which the client knew documents that it has since
+    /// opened by another name (a file of the scan below a linked folder,
+    /// opened by its real path; a file opened by a second name) or closed.
+    /// What the server published under such a name stays in the editor
+    /// until it is taken back: the caller publishes nothing for each
+    /// ([`nothing_published_under`]) and the diagnostics again, which then
+    /// go under the name of now.
+    pub fn take_renamed(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.renamed)
+    }
+
+    /// Rewrite every URI of a message of the server to the one the client
+    /// knows the file by ([`Names::of_client`]): the one place where a
+    /// message of the server proper is sent (`GlobalState::send`). The
+    /// keys of the changes of a workspace edit are URIs too.
+    pub fn client_message(&self, message: &mut lsp_server::Message) {
+        let value = match message {
+            lsp_server::Message::Request(request) => &mut request.params,
+            lsp_server::Message::Notification(notification) => {
+                if let Some(members) = notification.params.as_object_mut()
+                    && members.remove(AS_IT_IS).is_some()
+                {
+                    return;
+                }
+                &mut notification.params
+            }
+            lsp_server::Message::Response(response) => match &mut response.result {
+                Some(result) => result,
+                None => return,
+            },
+        };
+        each_uri(value, &mut |uri| self.of_client(uri).into_owned());
+    }
 }
 
-/// The names by which the client knew documents that it has since opened
-/// by another name (a file of the scan below a linked folder, opened by
-/// its real path; a file opened by a second name). What the server
-/// published under such a name stays in the editor until it is taken
-/// back: the caller publishes nothing for each ([`nothing_published_under`]) and
-/// the diagnostics again, which then go under the new name.
-pub fn take_renamed() -> Vec<String> {
-    names(|names| std::mem::take(&mut names.renamed))
+/// The URI of the real path of the folder that the client names `client`,
+/// without `/` at the end
+fn real_folder(client: &str) -> String {
+    real(client).trim_end_matches('/').to_string()
 }
 
 /// A notification that takes back what was published under `uri`, a name
-/// that the client knew a document by before ([`take_renamed`]). It is
+/// that the client knew a document by before ([`Names::take_renamed`]). It is
 /// written with that URI and not with the name of the client for it, which
 /// `uri` can have (the URI of the real path): the member [`AS_IT_IS`]
-/// says so to [`client_message`], which removes it.
+/// says so to [`Names::client_message`], which removes it.
 pub fn nothing_published_under(uri: &str) -> lsp_server::Notification {
     lsp_server::Notification::new(
         "textDocument/publishDiagnostics".to_string(),
@@ -382,29 +493,6 @@ pub fn nothing_published_under(uri: &str) -> lsp_server::Notification {
 
 /// The member of a notification whose URI is written as it is
 const AS_IT_IS: &str = "fppUriAsItIs";
-
-/// Rewrite every URI of a message of the server to the one the client
-/// knows the file by ([`of_client`]): the one place where a message of the
-/// server proper is written (`transport::Outgoing for Message`). The keys
-/// of the changes of a workspace edit are URIs too.
-pub fn client_message(message: &mut lsp_server::Message) {
-    let value = match message {
-        lsp_server::Message::Request(request) => &mut request.params,
-        lsp_server::Message::Notification(notification) => {
-            if let Some(members) = notification.params.as_object_mut()
-                && members.remove(AS_IT_IS).is_some()
-            {
-                return;
-            }
-            &mut notification.params
-        }
-        lsp_server::Message::Response(response) => match &mut response.result {
-            Some(result) => result,
-            None => return,
-        },
-    };
-    each_uri(value, &mut |uri| of_client(uri).into_owned());
-}
 
 /// Replace every URI of `value`: each string member that names a URI
 /// ([`names_a_uri`]) and each key of a member `changes` (of a

@@ -524,6 +524,7 @@ dependencies = [
  "fpp_errors",
  "fpp_fs",
  "fpp_parser",
+ "libc",
  "pretty_assertions",
  "rustc-hash 2.1.3",
  "serde",
@@ -563,6 +564,7 @@ dependencies = [
  "fpp_fs",
  "fpp_lsp_parser",
  "fpp_parser",
+ "libc",
  "pretty_assertions",
  "serde_json",
 ]
@@ -613,6 +615,7 @@ dependencies = [
  "fpp_core",
  "fpp_lexer",
  "fpp_parser",
+ "libc",
  "pretty_assertions",
  "rowan",
 ]
@@ -637,6 +640,7 @@ dependencies = [
  "fpp_parser",
  "ignore",
  "indexmap",
+ "libc",
  "lsp-server",
  "lsp-types",
  "nix",

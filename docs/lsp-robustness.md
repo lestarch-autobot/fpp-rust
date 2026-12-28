@@ -643,6 +643,28 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   the project alone. Each asks for no diagnostic, for a definition in the
   file the scan found, and for the diagnostics of a document under the
   name the client opened it by.
+- **A name that becomes another file** (eighteenth review, findings 1 to
+  3). The names of the client (folders, open documents) belong to the
+  workspace of the server, not to the process. Every message of the client
+  asks the file system for the folders and for the URIs it names; every
+  name is resolved again at `fpp/reloadWorkspace`, at
+  `workspace/didChangeWatchedFiles` and when a message shows a name that
+  is another file by now; `didClose` forgets the name of the document. When a name is another file, what was
+  published is taken back, the files of the old path are forgotten, an
+  open document of such a name takes the text of the file of now, and
+  the workspace is read again from disk. The scan follows linked
+  directories, reads each real file once and ends at a directory linked
+  into itself. A `Changed` event for a file that cannot be read is its
+  deletion. `tests/moved_paths.rs`: a linked workspace folder whose
+  target changes, then each of nine things a client may do (events,
+  changes, both, reopening, a request only, a reload, and their pairs),
+  each compared with a server started afterwards; a document closed and
+  its name given to another file; a linked directory below the folder
+  and one linked into itself; a changed file that is gone.
+  Not claimed: a link that changes is seen at the next message of the
+  client, not before; a link below a folder that changes (not the folder
+  and not the path of an open document) is seen at the next reload or
+  notification of changed files; `didSave` reads nothing from disk.
 
 ## The states of a project
 

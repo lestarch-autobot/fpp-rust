@@ -57,8 +57,24 @@ behind one, `/tmp` and `/private/tmp`. Relative paths of `.fpp-lsp`, of
 directory of the file that holds them, as `fpp-check` run there finds
 them. The server answers with the name the editor used for a document.
 
+A link may change while the server runs (a link to the build of now, a
+checkout moved): the names of the workspace folders and of the open
+documents are resolved again at `fpp/reloadWorkspace`, at every
+notification of changed files, and when a message of the editor shows a
+folder or a document whose name is another file by now. The files of the old target are then
+forgotten and the workspace is read again; an open document whose name
+is another file takes the text of that file from disk, as a server
+started then would read it. A link below a folder that changes is seen at
+the next reload or notification of changed files.
+
+A scan of the workspace (`scanWorkspace`) follows the linked directories
+below a folder (`lib/fprime -> ...`). Each file is read once, under its
+real path, and a directory linked into itself ends the walk there.
+
 What remains:
 
+- A file of the scan that is reached through a linked directory and was
+  never opened is named by its real path, as a file outside the folders.
 - A file that was never opened and is outside the folders of the
   workspace (a framework beside a project opened alone) is named by its
   real path, so "go to definition" may open it under another path than

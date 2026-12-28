@@ -24,6 +24,8 @@ fpp_errors = { path = "../fpp_errors", version = "=0.0.0" }
 clap = { version = "4.5.60", features = ["derive"] }
 
 [dev-dependencies]
+# The processor time of a test (fpp_core/tests/support/growth.rs)
+libc = "0.2"
 pretty_assertions = "1.4.1"
 
 [[bin]]

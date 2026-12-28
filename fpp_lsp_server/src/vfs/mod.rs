@@ -141,6 +141,40 @@ impl Vfs {
         files.retain(|_, file| !matches!(file.content, FileContent::Fs(_)));
     }
 
+    /// The name of the client for the document that is kept under `known`
+    /// is another file now, the one of `now` (empty: the document is open
+    /// under that already). The text of `known` is forgotten; a document
+    /// that was open stays open, with the text of the file of `now`, and
+    /// is no longer open when that cannot be read.
+    pub(crate) fn moved(&self, known: &str, now: &str) {
+        let mut files = self.files.write().unwrap_or_else(PoisonError::into_inner);
+        let Some(File {
+            content: FileContent::Lsp(open),
+            ..
+        }) = files.remove(known)
+        else {
+            return;
+        };
+        if now.is_empty()
+            || matches!(files.get(now), Some(file) if matches!(file.content, FileContent::Lsp(_)))
+        {
+            return;
+        }
+        let Ok(text) = Uri::from_str(now)
+            .map_err(drop)
+            .and_then(|uri| read_text(&crate::uri::disk_path(&uri)).map_err(drop))
+        else {
+            return;
+        };
+        files.insert(
+            now.to_string(),
+            File::new(FileContent::Lsp(LspFile {
+                version: open.version,
+                text,
+            })),
+        );
+    }
+
     /// True if `path` is open in the editor.
     pub(crate) fn is_open(&self, path: &str) -> bool {
         matches!(self.files.read().unwrap_or_else(PoisonError::into_inner).get(path), Some(file) if matches!(file.content, FileContent::Lsp(_)))
