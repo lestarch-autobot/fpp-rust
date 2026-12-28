@@ -108,33 +108,49 @@ jobs:
       # The other tests run without CLion's own C/C++ engine; this one
       # loads it, as the IDE of a user does (plugin loaded, server started,
       # one diagnostic in the editor). The engine's late messages failed
-      # tests of round fifteen at random, so it may be run three times;
-      # every failed run is uploaded below. A run that Gradle refuses
+      # tests of round fifteen at random. A run that Gradle refuses
       # because the unpacked CLion in its transform cache was modified
       # ("immutable workspace") fails again every time while the cache is
       # there (macOS run of the seventeenth review: 15 of 15), so that
       # cache is removed before the next attempt, and unpacked again.
+      # Only such a run is tried again (eighteenth review, finding 5): any
+      # other failure, of the test or of the engine, fails the job at once.
+      # The log and the results of every attempt, also of a job that
+      # passed in the end, are uploaded below.
       - name: Smoke test with the C/C++ engine of CLion loaded
         run: |
+          mkdir -p build/engine-attempts
           for attempt in 1 2 3; do
-            if ./gradlew test -PclionEngine=true > engine-attempt.log 2>&1; then
-              cat engine-attempt.log
+            status=0
+            ./gradlew test -PclionEngine=true > engine-attempt.log 2>&1 || status=$?
+            cat engine-attempt.log
+            cp engine-attempt.log build/engine-attempts/attempt-$attempt.log
+            if test -d build/test-results/test; then
+              cp -r build/test-results/test build/engine-attempts/results-$attempt
+            fi
+            if test "$status" -eq 0; then
               exit 0
             fi
-            cat engine-attempt.log
-            echo "::warning::smoke test with the engine of CLion: attempt $attempt failed"
-            if grep -c "immutable workspace" engine-attempt.log; then
-              echo "::warning::the transform cache of Gradle was modified: removed"
-              ./gradlew --stop || true
-              for transforms in ~/.gradle/caches/*/transforms
-              do
-                "$GITHUB_WORKSPACE/scripts/remove-tree.sh" --below ~/.gradle/caches "$transforms"
-              done
+            if ! grep -F "immutable workspace" engine-attempt.log > /dev/null; then
+              echo "::error::smoke test with the engine of CLion: attempt $attempt failed, not by the transform cache: not tried again"
+              exit 1
             fi
-            mkdir -p build/reports/tests/engine-attempt-$attempt
-            cp -r build/test-results/test build/reports/tests/engine-attempt-$attempt/ || true
+            echo "::warning::smoke test with the engine of CLion: attempt $attempt failed: the transform cache of Gradle was modified; removed"
+            ./gradlew --stop || true
+            for transforms in ~/.gradle/caches/*/transforms
+            do
+              "$GITHUB_WORKSPACE/scripts/remove-tree.sh" --below ~/.gradle/caches "$transforms"
+            done
           done
           exit 1
+
+      - name: Collect the attempts of the smoke test
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: intellij-engine-attempts
+          path: editors/intellij/build/engine-attempts
+          if-no-files-found: ignore
 
       - name: Collect test results
         if: ${{ failure() }}

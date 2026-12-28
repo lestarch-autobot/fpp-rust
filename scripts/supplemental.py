@@ -75,8 +75,14 @@ PINNED_COMMIT_FILE = TESTS / "REFERENCE_COMMIT"
 # launcher of the reference reads (`FPP_REF_JAVA_OPTIONS`, which would take
 # the place of `java-options`, `FPP_REF_JAVA`, ...) and those that a JVM
 # reads itself, with `JAVA_HOME`, by which the launcher finds it
-# (seventeenth review, finding 8; `ratchet.check_java_options`)
-ENV_REFUSED = re.compile(r"FPP_REF_\w*|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|JAVA_HOME")
+# (seventeenth review, finding 8; `ratchet.check_java_options`), and those
+# by which another program can take the place of the JVM or be loaded into
+# it: `PATH` (the launcher falls back to the `java` found there) and the
+# variables of the dynamic loader (eighteenth review, finding 7)
+ENV_REFUSED = re.compile(
+    r"FPP_REF_\w*|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|JAVA_HOME"
+    r"|PATH|LD_\w+|DYLD_\w+"
+)
 PATH_PREFIX = "[ local path prefix ]"
 REPOSITORY = "[ repository ]"
 # The author line of an implementation template (generated code names the
