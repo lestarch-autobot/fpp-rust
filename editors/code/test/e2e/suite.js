@@ -8,6 +8,11 @@ const vscode = require("vscode");
 
 const TIMEOUT_MS = 60000;
 
+/** Whether an editor of the window shows the document. */
+function visible(document) {
+    return vscode.window.visibleTextEditors.some((e) => e.document === document);
+}
+
 /** Poll `probe` until it returns a truthy value. */
 async function eventually(what, probe) {
     const deadline = Date.now() + TIMEOUT_MS;
@@ -330,10 +335,18 @@ async function commands(root, uses) {
                 }
                 await vscode.window.showTextDocument(source, { viewColumn: shown.viewColumn });
                 const active = vscode.window.activeTextEditor;
-                if (active && active.document === source) {
+                const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+                if (active && active.document === source && tab && tab.input instanceof vscode.TabInputText) {
                     await run("workbench.action.revertAndCloseActiveEditor");
+                    // What this side knows of the window arrives after the
+                    // command returns: until then the source still looks
+                    // open and active, and a second close would take the
+                    // panel, which has the focus once the source is gone
+                    for (let wait = 0; wait < 50 && visible(source); wait++) {
+                        await new Promise((resolve) => setTimeout(resolve, 100));
+                    }
                 }
-                return false;
+                return !visible(source);
             });
             assert.strictEqual(webviews().length, 2);
         },

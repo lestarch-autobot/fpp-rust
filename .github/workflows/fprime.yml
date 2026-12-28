@@ -180,6 +180,22 @@ jobs:
       # The pinned nasa/fpp commit is the release that F Prime pins
       - name: Compare with the generated files of the fprime-fpp release, byte for byte
         run: scripts/fprime/compare.sh out/release out/rust $RELEASE_BUILDS
+      # The layout that `fprime-util generate` makes: `locs.fpp` of the
+      # build cache names the framework by `../../`, which must be resolved
+      # on the file system when the project is opened through a link
+      # (seventeenth review, finding 2). The build caches of the builds
+      # above are removed, so one is generated here; `locs.fpp` does not
+      # depend on the tools that are installed.
+      - uses: dtolnay/rust-toolchain@stable
+      - name: The language server on the generated layout, the project opened through links
+        timeout-minutes: 40
+        run: |
+          . venv/bin/activate
+          (cd "$FPRIME/TestDeploymentsProject" && fprime-util generate) > out/layout-generate.log 2>&1 ||
+            { sed -n '$p' out/layout-generate.log >&2; exit 1; }
+          test -s "$FPRIME/TestDeploymentsProject/build-fprime-automatic-native/locs.fpp"
+          FPP_REAL_PATHS_FPRIME=$FPRIME cargo test -p fpp_lsp_server --test real_paths the_layout_of_f_prime -- --ignored --exact --nocapture 2>&1 | tee out/layout.log
+          grep -F "test the_layout_of_f_prime ... ok" out/layout.log
       - name: Upload the build logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
