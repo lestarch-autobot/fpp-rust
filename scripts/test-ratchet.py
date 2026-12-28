@@ -439,6 +439,10 @@ MUTATIONS = [
     ("a passing test sets _JAVA_OPTIONS in its `env`", env_file("_JAVA_OPTIONS=-Dreviewer=1\n"), ENV_FILE),
     ("a passing test sets JDK_JAVA_OPTIONS in its `env`", env_file("JDK_JAVA_OPTIONS=-Dreviewer=1\n"), ENV_FILE),
     ("a passing test sets JAVA_HOME in its `env`", env_file("JAVA_HOME=/nowhere\n"), ENV_FILE),
+    ("a passing test sets PATH in its `env`", env_file("PATH=/nowhere:/usr/bin:/bin\n"), ENV_FILE),
+    ("a passing test sets LD_PRELOAD in its `env`", env_file("LD_PRELOAD=/nowhere/lib.so\n"), ENV_FILE),
+    ("a passing test sets LD_LIBRARY_PATH in its `env`", env_file("LD_LIBRARY_PATH=/nowhere\n"), ENV_FILE),
+    ("a passing test sets DYLD_INSERT_LIBRARIES in its `env`", env_file("DYLD_INSERT_LIBRARIES=/nowhere/lib.dylib\n"), ENV_FILE),
     ("a passing test is listed as a JVM stack-trace deviation", list_passing_test_as_deviation,
      "tests listed as JVM stack-trace deviations pass or do not exist"),
 ]
