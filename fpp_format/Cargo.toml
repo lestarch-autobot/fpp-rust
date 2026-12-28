@@ -22,3 +22,6 @@ fpp_errors = { path = "../fpp_errors" }
 fpp_parser = { path = "../fpp_parser" }
 pretty_assertions = "1.4"
 serde_json = "1.0.145"
+
+[lints]
+workspace = true

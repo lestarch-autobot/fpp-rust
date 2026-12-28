@@ -3,6 +3,10 @@
 //! argument (`file=`), and as the utility `defaults` prints them
 //! (`defaults=`), on a line each; `-` where there is no answer.
 
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp::locale::{Preferred, ask_settings, read_setting};
 
 fn main() {

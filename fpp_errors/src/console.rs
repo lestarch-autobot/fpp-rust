@@ -33,9 +33,16 @@ impl fpp_core::DiagnosticEmitter for &mut ConsoleEmitter {
             self.seen_errors = true;
         }
 
-        anstream::println!(
-            "{}\n",
-            OwnedDiagnostic::from(&diagnostic).render(&self.renderer)
+        // A standard output that cannot be written is no panic (as
+        // `println!` makes it): there is nowhere to say so
+        let mut out = anstream::stdout().lock();
+        let _ = std::io::Write::write_all(
+            &mut out,
+            format!(
+                "{}\n\n",
+                OwnedDiagnostic::from(&diagnostic).render(&self.renderer)
+            )
+            .as_bytes(),
         );
     }
 }

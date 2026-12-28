@@ -11,7 +11,6 @@
 //! with `--locs` or, for an input file inside an F´ project, the `locs.fpp` in the
 //! build cache of the project's default toolchain (found through the nearest
 //! `settings.ini`).
-#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 
 // The standard output is written by `fpp_core::output` alone
 

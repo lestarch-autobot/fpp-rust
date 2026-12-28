@@ -17,6 +17,9 @@
 //! Ignored by default because the submodule may be absent:
 //! `cargo test -p fpp_lsp_parser --test corpus -- --ignored`.
 
+// A test reports what it measured; the lints are for what a tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp_lsp_parser::{TopEntryPoint, parse};
 use std::path::{Path, PathBuf};
 use std::{env, fs};

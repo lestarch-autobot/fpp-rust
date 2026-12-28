@@ -178,6 +178,94 @@ describe("fpp.nvim", function()
       assert.are.equal("symbol nosuch is not defined", vim.diagnostic.get(0)[1].message)
     end)
 
+    -- Seventeenth review, finding 3: `$` is no character of a word to
+    -- Neovim (`iskeyword`), so for the candidate `module` after a typed
+    -- `$m` the text `$module` was put after the `$`: `$$module`. The
+    -- server says what is replaced (`textEdit`). Each case types part of a
+    -- use in a model that the reference accepts
+    -- (`fpp_lsp_server/tests/models/completion-insert`), accepts a
+    -- candidate of the completion of Neovim, and the text is the model.
+    -- The keys are typed in a second Neovim (Insert mode waits for keys,
+    -- so the one that runs the test cannot be in it).
+    it("writes the name of an accepted completion", function()
+      local model = plugin_root .. "../../fpp_lsp_server/tests/models/completion-insert/"
+      vim.fn.writefile({ "scanWorkspace: true" }, dir .. "/.fpp-lsp")
+      for _, name in ipairs({ "a.fpp", "b.fpp", "fw.fpp" }) do
+        vim.fn.writefile(vim.fn.readfile(model .. name), dir .. "/" .. name)
+      end
+      local whole = vim.fn.readfile(model .. "b.fpp")
+      local editor = vim.fn.jobstart({ vim.v.progpath, "--embed", "--headless", "-u", "NONE", "-n" }, { rpc = true })
+      local function there(code, ...)
+        return vim.rpcrequest(editor, "nvim_exec_lua", code, { ... })
+      end
+      local function keys(text)
+        vim.rpcrequest(editor, "nvim_input", text)
+      end
+      there([[
+        local root, server, file = ...
+        vim.opt.rtp:prepend(root)
+        dofile(root .. "ftdetect/fpp.lua")
+        vim.cmd("filetype on")
+        require("fpp").setup({ server_path = server })
+        vim.cmd.edit(file)
+      ]], plugin_root, server(), dir .. "/b.fpp")
+      assert.is_true(vim.wait(30000, function()
+        return there([[
+          local client = vim.lsp.get_clients({ name = "fpp", bufnr = 0 })[1]
+          return client ~= nil and client.initialized == true
+        ]])
+      end, 20))
+      -- line, what is typed in it up to the cursor, what is after the
+      -- cursor, the candidate
+      local cases = {
+        { 1, "constant x = $module.$c", "", "constant" },
+        { 1, "constant x = $module.c", "", "constant" },
+        { 1, "constant x = $m", ".$constant", "module" },
+        { #whole, "constant z = $module.p", "", "plain" },
+      }
+      for _, case in ipairs(cases) do
+        local line, typed, rest, label = unpack(case)
+        local said = typed .. "|" .. rest .. ", " .. label
+        there([[
+          local whole, line, text, column = ...
+          vim.api.nvim_buf_set_lines(0, 0, -1, false, whole)
+          vim.api.nvim_buf_set_lines(0, line - 1, line, false, { text })
+          vim.api.nvim_win_set_cursor(0, { line, column })
+        ]], whole, line, typed .. rest, #typed - 1)
+        -- Insert mode after the last character typed, and the completion
+        -- of the client
+        keys("a<C-x><C-o>")
+        local offered = {}
+        vim.wait(30000, function()
+          offered = there("return vim.fn.complete_info({ 'items' }).items")
+          return #offered > 0
+        end, 20)
+        local at
+        for index, item in ipairs(offered) do
+          if vim.tbl_get(item, "user_data", "nvim", "lsp", "completion_item", "label") == label then
+            at = index - 1
+          end
+        end
+        if at == nil then
+          keys("<C-e><Esc>")
+        end
+        assert.is_truthy(at, said .. ": not offered: " .. vim.inspect(offered))
+        for _ = 0, #offered do
+          if there("return vim.fn.complete_info({ 'selected' }).selected") == at then
+            break
+          end
+          keys("<C-n>")
+        end
+        assert.are.equal(at, there("return vim.fn.complete_info({ 'selected' }).selected"), said)
+        keys("<C-y><Esc>")
+        assert.is_true(vim.wait(30000, function()
+          return there("return vim.api.nvim_get_mode().mode") == "n"
+        end, 20), said)
+        assert.are.same(whole, there("return vim.api.nvim_buf_get_lines(0, 0, -1, false)"), said)
+      end
+      vim.fn.jobstop(editor)
+    end)
+
     it("FppReloadWorkspace without a server says so and does not raise", function()
       vim.cmd("enew")
       vim.cmd("FppReloadWorkspace")

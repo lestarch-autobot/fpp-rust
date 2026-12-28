@@ -56,3 +56,6 @@ rustc-hash = "2"
 # NOT a target here — it lives in the standalone `fpp_python_bindgen` crate, so a
 # stale declaration cannot block the build of the tool that regenerates it. See
 # that crate's manifest.
+
+[lints]
+workspace = true

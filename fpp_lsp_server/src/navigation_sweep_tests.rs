@@ -2041,10 +2041,13 @@ fn the_supplemental_models() {
         models.retain(|model| model.to_string_lossy().contains(only.as_str()));
     }
     let (total, failures) = sweep_each("supplemental", &models);
-    // One place, in each of the three ways it is asked
-    // (and five places after a syntax error of the text as written)
+    // Five places after a syntax error of the text as written. None after
+    // a lexer error: the one model with such a place (`constant é = "é" +
+    // c`) has the error in the name of the definition, which is left out
+    // with its uses since the seventeenth review (finding 4), so the place
+    // is no use of the analysis and is not asked
     let left = match &only {
-        None => (3, 5),
+        None => (0, 5),
         Some(_) => (total.after_a_lexer_error, total.after_a_syntax_error),
     };
     report(&failures, &total, left);
@@ -3010,7 +3013,10 @@ fn no_answer_names_what_is_not_written() {
     assert!(diagnostics >= 5, "{diagnostics}");
     // The requests whose handlers name it: without them the test says
     // nothing about the place that takes it out
-    for request in ["hover", "diagram", "diagram elements"] {
+    // (not the elements of a diagram any more: a definition that is read
+    // without its name is left out of the analysis, seventeenth review,
+    // finding 4)
+    for request in ["hover", "diagram"] {
         assert!(asked[request].1 > 0, "{request}: {asked:?}");
     }
 }

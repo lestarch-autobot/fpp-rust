@@ -69,6 +69,62 @@ exports.run = async function run() {
 };
 
 /**
+ * An accepted completion writes the name (seventeenth review, finding 3):
+ * what an editor puts for a candidate depends on what a word is to it,
+ * unless the server says what is replaced (`textEdit`). Each case types
+ * part of a use in a model that the reference accepts, accepts the one
+ * candidate in the suggest widget of the editor, and the text is the model.
+ */
+async function completion(root) {
+    // Whatever project the commands before it leave: the whole workspace
+    fs.writeFileSync(path.join(root, ".fpp-lsp"), "scanWorkspace: true\n");
+    await vscode.commands.executeCommand("fpp.reload");
+    const file = vscode.Uri.file(path.join(root, "names", "b.fpp"));
+    const document = await vscode.workspace.openTextDocument(file);
+    const editor = await vscode.window.showTextDocument(document);
+    const whole = document.getText();
+    // The server has read the project when it knows the names of `a.fpp`
+    await eventually("the names of the project", async () => {
+        const found = await vscode.commands.executeCommand(
+            "vscode.executeCompletionItemProvider", file, new vscode.Position(0, 21)
+        );
+        return found.items.some((item) => (item.label.label || item.label) === "constant");
+    });
+    const all = () => new vscode.Range(new vscode.Position(0, 0), document.positionAt(document.getText().length));
+    // The use, what of it is typed (one candidate begins so)
+    const cases = [
+        ["constant x = $module.$constant", "constant x = $module.$cons"],
+        ["constant x = $module.$constant", "constant x = $module.cons"],
+        ["constant x = $module", "constant x = $m"],
+        ["constant z = $module.plain", "constant z = $module.pl"],
+    ];
+    for (const [use, typed] of cases) {
+        const at = whole.indexOf(use);
+        assert.ok(at >= 0, use);
+        const text = whole.slice(0, at) + typed + whole.slice(at + use.length);
+        const cursor = document.positionAt(at + typed.length);
+        await eventually(`the completion of \`${typed}\``, async () => {
+            await vscode.commands.executeCommand("hideSuggestWidget");
+            await editor.edit((edit) => edit.replace(all(), text));
+            editor.selection = new vscode.Selection(cursor, cursor);
+            await vscode.commands.executeCommand("editor.action.triggerSuggest");
+            // The widget is filled when the server has answered
+            for (let waited = 0; waited < 3000 && document.getText() === text; waited += 250) {
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                await vscode.commands.executeCommand("acceptSelectedSuggestion");
+            }
+            assert.ok(
+                document.getText() === text || document.getText() === whole,
+                `\`${typed}\` completed: ${JSON.stringify(document.getText())}`
+            );
+            return document.getText() === whole;
+        });
+    }
+    await vscode.commands.executeCommand("workbench.action.files.revert");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+}
+
+/**
  * Every command of the extension, run against the server (twelfth review,
  * order C). The cases are compared with the commands that the extension
  * declares and registers, so a command without a case fails.
@@ -353,6 +409,12 @@ async function commands(root, uses) {
         declared.filter((c) => !registered.includes(c)), [], "every declared command is registered"
     );
     for (const [name, check] of Object.entries(cases)) {
+        if (name === "fpp.selectServer") {
+            // Before the command that may leave no server (and after those
+            // that look at what is reported: the model stays open)
+            console.log("completion");
+            await completion(root);
+        }
         console.log(`command ${name}`);
         try {
             await check();

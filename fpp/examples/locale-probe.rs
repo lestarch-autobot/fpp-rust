@@ -5,6 +5,10 @@
 //! the C library sets no locale or that of `C`. With the argument
 //! `--files` the utility `locale` is not asked, as where it cannot be run.
 
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp::locale::Locale;
 use std::io::BufRead;
 

@@ -1,0 +1,1 @@
+constant c = M.b

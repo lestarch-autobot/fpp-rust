@@ -26,3 +26,6 @@ required-features = ["production-coverage"]
 fpp_errors = { path = "../fpp_errors" }
 fpp_fs = { path = "../fpp_fs" }
 pretty_assertions = "1.4.1"
+
+[lints]
+workspace = true

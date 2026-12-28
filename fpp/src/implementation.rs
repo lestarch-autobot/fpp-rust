@@ -24,7 +24,7 @@ const TOOL: &str = "fpp-check";
 pub fn main() -> i32 {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     if !accepts(&arguments) {
-        eprintln!("usage: fprime-fpp-implementation [{IMPLEMENTATION}]");
+        fpp_core::error_line!("usage: fprime-fpp-implementation [{IMPLEMENTATION}]");
         return 2;
     }
     let found = std::env::current_exe()
@@ -35,11 +35,12 @@ pub fn main() -> i32 {
         });
     match found {
         Ok(()) => {
-            println!("{IMPLEMENTATION} {REFERENCE_COMMIT}");
+            let _lost =
+                fpp_core::output::text_to_stdout(&format!("{IMPLEMENTATION} {REFERENCE_COMMIT}\n"));
             0
         }
         Err(message) => {
-            eprintln!("error: {message}");
+            fpp_core::error_line!("error: {message}");
             1
         }
     }

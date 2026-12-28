@@ -17,3 +17,6 @@ rowan = "0.16.1"
 [dev-dependencies]
 pretty_assertions = "1.4.1"
 fpp_ast = { path = "../fpp_ast" }
+
+[lints]
+workspace = true

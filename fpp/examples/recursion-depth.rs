@@ -3,6 +3,10 @@
 //! what `scripts/measure-reference-depth.py` compares with
 //! `fpp_core::stack::DEPTH_BOUND`.
 
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp::reference_emitter::ReferenceEmitter;
 use fpp::tool::{check, parse_files};
 use fpp_analysis::{Analysis, CheckSemantics};

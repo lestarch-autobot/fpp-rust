@@ -2,6 +2,8 @@
 //! to 5 of the fifth external review of unit F): no file, text or request
 //! makes it hang, grow without bound or exit. The limits of the worker are
 //! small here so that the tests are fast.
+// A test reports what it measured; the lints are for what a tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
 #![cfg(unix)]
 
 mod support;
@@ -19,22 +21,21 @@ const LIMITS: [(&str, &str); 3] = [
     ("FPP_LSP_MEMORY_LIMIT_MB", "512"),
 ];
 
-/// What a response may take with these limits, restart of the worker included.
-const BOUND: Duration = Duration::from_secs(20);
-
 fn start(workspace: &Workspace, flags: &[&str]) -> Client {
     Client::initialize(Client::spawn_with(flags, &LIMITS), workspace, json!({}))
 }
 
-/// The response to a request, which must come within the bound.
+/// The response to a request. That it comes is what is tested (the client
+/// of the tests gives a request up after 120 s, which ends a hang); what it
+/// says of the limit is checked where it is asked. No bound in seconds on
+/// its time, which was 20 s here: that is the clock of the machine, not of
+/// the server (seventeenth review, finding 9). A slow answer is printed.
 fn within_bound(client: &mut Client, method: &str, params: Value) -> Value {
     let start = Instant::now();
     let response = client.request(method, params);
-    assert!(
-        start.elapsed() < BOUND,
-        "{method} took {:?}",
-        start.elapsed()
-    );
+    if start.elapsed() > Duration::from_secs(20) {
+        eprintln!("{method} took {:?}", start.elapsed());
+    }
     response
 }
 

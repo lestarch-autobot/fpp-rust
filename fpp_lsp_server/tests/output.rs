@@ -51,16 +51,11 @@ fn the_written_configuration_cannot_be_told() {
     };
     let (status, _, stdout) = run("plain", Stdio::piped());
     assert!(status == 0 && stdout.starts_with(b"Wrote "), "{stdout:?}");
-    #[cfg(target_os = "linux")]
-    {
-        let full = std::fs::OpenOptions::new()
-            .write(true)
-            .open("/dev/full")
-            .unwrap();
-        let (status, stderr, _) = run("full", full.into());
+    if let Some((name, full)) = output::no_byte_is_taken() {
+        let (status, stderr, _) = run(name, full.into());
         assert!(
             status != 0 && stderr.lines().count() == 1,
-            "{status}: {stderr}"
+            "{name}, {status}: {stderr}"
         );
     }
     let (reader, writer) = std::io::pipe().unwrap();

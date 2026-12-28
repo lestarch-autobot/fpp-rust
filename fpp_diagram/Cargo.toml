@@ -29,3 +29,6 @@ pretty_assertions = "1.4.1"
 [[bin]]
 name = "fpp-diagram"
 path = "src/bin/fpp-diagram.rs"
+
+[lints]
+workspace = true

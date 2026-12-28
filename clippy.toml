@@ -5,3 +5,8 @@ ignore-interior-mutability = [
     "fpp_analysis::semantics::value::text::Text",
     "fpp_analysis::semantics::import_node_ids::ImportNodeIds",
 ]
+
+# The print macros are denied in what the developer tools link
+# ([workspace.lints] of Cargo.toml), not in tests.
+allow-print-in-tests = true
+allow-dbg-in-tests = true

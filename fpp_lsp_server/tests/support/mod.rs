@@ -13,11 +13,15 @@ use serde_json::{Value, json};
 
 const TIMEOUT: Duration = Duration::from_secs(120);
 
-/// How long a test may use one server. No test comes near it: a server that
-/// is still there then hangs, or the test that waits for it does.
+/// How long a server under test may send nothing. It is no bound on the
+/// time of a test: the sweep of every model uses one server for more than
+/// 300 s on a machine with a load of 25 (seventeenth review, finding 9,
+/// where the limit was on the life of the server). A server that is there
+/// and has sent nothing for this long hangs, or the test that uses it does.
 const SERVER_LIMIT: Duration = Duration::from_secs(300);
 
-/// The servers of the running tests: name of the test, process, start
+/// The servers of the running tests: name of the test, process, time of
+/// its start or of the last message read from it
 static SERVERS: Mutex<Vec<(String, u32, Instant)>> = Mutex::new(Vec::new());
 
 /// A server under watch, from its start until this is dropped. One that is
@@ -26,6 +30,16 @@ static SERVERS: Mutex<Vec<(String, u32, Instant)>> = Mutex::new(Vec::new());
 /// hang is a failure with a name, not a job that runs into the limit of the
 /// machine.
 pub struct Watched(u32);
+
+/// A message was read from the server `process`: it does not hang.
+pub fn heard(process: u32) {
+    let mut servers = SERVERS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(entry) = servers.iter_mut().find(|(_, server, _)| *server == process) {
+        entry.2 = Instant::now();
+    }
+}
 
 /// Puts the server `process` of the test `name` under watch.
 pub fn watch(name: &str, process: u32) -> Watched {
@@ -54,8 +68,8 @@ pub fn watch(name: &str, process: u32) -> Watched {
                 let limit = SERVER_LIMIT.as_secs();
                 let _ = writeln!(
                     std::io::stderr(),
-                    "\nfpp_lsp_server tests: `{name}` has used its server (process {process}) \
-                     for more than {limit} s; all servers and their workers are killed. \
+                    "\nfpp_lsp_server tests: the server of `{name}` (process {process}) has sent \
+                     nothing for more than {limit} s; all servers and their workers are killed. \
                      Tests that were running: {:?}",
                     servers.iter().map(|(name, _, _)| name).collect::<Vec<_>>()
                 );
@@ -108,7 +122,13 @@ impl Workspace {
     /// A new directory with `files` (path relative to the root, content).
     /// A `.fpp-lsp` that scans the whole workspace is added unless given.
     pub fn new(name: &str, files: &[(&str, &str)]) -> Workspace {
-        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        // `FPP_TEST_TREES`: another directory for the trees, one of a
+        // file system with a property to test (names that fold)
+        let trees = std::env::var_os("FPP_TEST_TREES");
+        let trees = trees.as_deref().map(Path::new);
+        let root = trees
+            .unwrap_or(Path::new(env!("CARGO_TARGET_TMPDIR")))
+            .join(name);
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         // The server reports the paths it resolved
@@ -196,8 +216,10 @@ impl Client {
         let stdin = child.stdin.take();
         let mut stdout = BufReader::new(child.stdout.take().unwrap());
         let (sender, messages) = channel();
+        let process = child.id();
         std::thread::spawn(move || {
             while let Some(message) = read_message(&mut stdout) {
+                heard(process);
                 if sender.send(message).is_err() {
                     break;
                 }
@@ -229,8 +251,18 @@ impl Client {
 
     /// Initialize the spawned `client` on `workspace` and wait until the
     /// server has indexed it.
-    pub fn initialize(mut client: Client, workspace: &Workspace, capabilities: Value) -> Client {
-        let root = workspace.root_uri();
+    pub fn initialize(client: Client, workspace: &Workspace, capabilities: Value) -> Client {
+        Client::initialize_at(client, &workspace.root_uri(), capabilities)
+    }
+
+    /// Start the server on the folder that the client names `root`, which
+    /// may be another name of the folder than its real path
+    #[allow(dead_code)]
+    pub fn start_at(root: &str) -> Client {
+        Client::initialize_at(Client::spawn(), root, json!({}))
+    }
+
+    pub fn initialize_at(mut client: Client, root: &str, capabilities: Value) -> Client {
         let result = client.request(
             "initialize",
             json!({

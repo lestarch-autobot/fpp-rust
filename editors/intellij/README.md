@@ -29,3 +29,13 @@ shows the current LSP binary and several actions. Click **Open Settings** to pro
 For venv installs, the extension will prompt to update the `fprime-fpp-lsp` package when a new version is available on PyPI.
 
 <!-- Plugin description end -->
+
+### Links and names of files
+
+A project opened through a symbolic link is the project of its real path:
+the server resolves paths by the file system and answers with the name
+the editor used. A file outside the workspace folders that was never
+opened is named by its real path; one file open under two names is named
+by the later one; names that differ only by case or Unicode normalization
+are one file on macOS and Linux (tested), and not tested on Windows. See
+`docs/fpp-lsp-config.md`, "Links and names of files".

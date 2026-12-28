@@ -166,25 +166,24 @@ fn scheme_and_authority() {
     }
 }
 
-/// What is NOT one file (`docs/lsp-robustness.md`, "One file, one URI"):
-/// the server does not ask the file system whether two paths are one file.
-/// A file opened through a symbolic link to its directory is another file
-/// than the one the server found by scanning, as the two paths are two
-/// files to `fpp-check` (`fpp-check d/a.fpp link/a.fpp`: `redefinition of
-/// symbol a`). The workspace opened through the link, and everything in it
-/// named through the link, is one file each.
+/// A file opened through a symbolic link to its directory is the file
+/// that the server found by scanning: a document is the file of its real
+/// path (`docs/lsp-robustness.md`, "One file, one URI"; up to the
+/// seventeenth review it was a second file, with `redefinition of symbol
+/// a`). What is said of it is said under the URI the client opened it by.
 #[cfg(unix)]
 #[test]
-fn a_symbolic_link_is_not_followed() {
+fn a_symbolic_link_is_followed() {
     let workspace = Workspace::new("uri_symlink", &[("d/a.fpp", A)]);
     std::os::unix::fs::symlink(workspace.path("d"), workspace.path("link")).unwrap();
-    // The scan does not follow the link: `d/a.fpp` is the one file it finds
     let mut client = Client::start(&workspace);
     let through_link = workspace.uri("link/a.fpp");
     client.open(&through_link, A);
+    assert_eq!(client.diagnostics(&through_link), []);
+    client.change(&through_link, 2, "constant a = nothing\n");
     let diagnostics = client.diagnostics_when(&through_link, |d| !d.is_empty());
     let messages: Vec<&str> = diagnostics.iter().map(|d| d.4.as_str()).collect();
-    assert_eq!(messages, ["redefinition of symbol a"]);
+    assert_eq!(messages, ["symbol nothing is not defined"]);
     client.stop();
 }
 

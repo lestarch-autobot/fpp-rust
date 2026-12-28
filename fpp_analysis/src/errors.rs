@@ -728,6 +728,14 @@ pub(crate) fn enter_member(follows: bool) -> InMember {
     around
 }
 
+/// What the member being visited reports from here on follows from a
+/// definition that is left out: it is counted and not reported
+pub(crate) fn follows_from_here() {
+    if let InMember::Valid = IN_MEMBER.get() {
+        IN_MEMBER.set(InMember::Follows);
+    }
+}
+
 /// The visit of a member ends: `around` is what [`enter_member`] returned
 pub(crate) fn leave_member(around: InMember) {
     IN_MEMBER.set(around)

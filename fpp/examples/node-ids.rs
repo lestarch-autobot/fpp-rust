@@ -7,6 +7,10 @@
 //! The identifiers must be those of the reference parser, because the order
 //! of its hash collections depends on them: `scripts/differential-node-ids.py`.
 
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp::reference_emitter::ReferenceEmitter;
 use fpp::tool::{check, parse_files};
 use fpp_analysis::Analysis;

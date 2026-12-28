@@ -66,6 +66,15 @@ struct Members {
     left_out_in_the_pass: Vec<fpp_core::Node>,
     /// The members whose users and members were left out
     followed: HashSet<fpp_core::Node>,
+    /// The places where the text was read with a name that is not
+    /// written ([`Analysis::names_not_written`]): file and offset
+    names_not_written: Vec<(String, fpp_core::BytePos)>,
+    /// How many of those places are in a member that is left out for it
+    names_not_written_found: HashSet<usize>,
+    /// The members that are left out for a name that is not written: the
+    /// innermost member around each place, the members around it, and
+    /// every member with a use of a definition that one of them is
+    without_a_name: HashSet<fpp_core::Node>,
 }
 
 /// What a pass keeps of where it is in the model, for
@@ -308,6 +317,53 @@ impl Analysis {
         self.members.outside_before = crate::errors::emitted_outside_the_rule();
     }
 
+    /// The places where the text of the model was read with a name that
+    /// its author has not written yet (`fpp_parser::parse_with_missing_name`:
+    /// the syntax error there is reported), for an analysis that goes on
+    /// past its errors. The definition around such a place is not the one
+    /// of the finished text: its name, or the name of a member of it, is
+    /// unknown. So it is left out as a member that failed, without a
+    /// diagnostic, and what uses it is left out by the same rule
+    /// ([`Analysis::leave_out_what_depends`]); a use of a name that is not
+    /// defined where such a definition is in scope may be a use of it and
+    /// is left out too (`CheckUsesHelpers::get_symbol_for_name`).
+    pub fn names_not_written(&mut self, places: Vec<(String, fpp_core::BytePos)>) {
+        self.members.names_not_written = places;
+    }
+
+    /// Leave out `member`, whose first visit ends, if it is the innermost
+    /// member around a name that is not written
+    fn leave_out_without_a_name(&mut self, member: fpp_core::Node) {
+        if self.members.names_not_written.len() == self.members.names_not_written_found.len() {
+            return;
+        }
+        let span = fpp_core::Spanned::span(&member);
+        let (start, end) = (span.start(), span.end());
+        let mut file = None;
+        let mut holds = false;
+        for (place, (uri, at)) in self.members.names_not_written.iter().enumerate() {
+            if self.members.names_not_written_found.contains(&place)
+                || !(start.pos()..=end.pos()).contains(at)
+                || file.get_or_insert_with(|| span.file().uri()) != uri
+            {
+                continue;
+            }
+            self.members.names_not_written_found.insert(place);
+            holds = true;
+        }
+        if !holds {
+            return;
+        }
+        self.leave_out(member);
+        let mut around = Some(member);
+        while let Some(holds) = around {
+            if !self.members.without_a_name.insert(holds) {
+                break;
+            }
+            around = self.members.around.get(&holds).copied().flatten();
+        }
+    }
+
     /// An analysis that goes on past its errors keeps here what the
     /// reference drops with the error just reported (a component without
     /// the member that failed): what is reported from here on may be a
@@ -419,7 +475,8 @@ impl Analysis {
             // (what was emitted outside a member is not of this one)
             self.members.errors_left_out = crate::errors::emitted();
         }
-        if !self.members.around.contains_key(&member) {
+        let first_visit = !self.members.around.contains_key(&member);
+        if first_visit {
             // The first pass that visits a member visits it where it is
             // written: a later one may come to it from a use
             let around = self.members.visited.last().copied();
@@ -437,6 +494,9 @@ impl Analysis {
         self.members.visited.truncate(depth);
         if self.stopped() {
             return ended;
+        }
+        if first_visit {
+            self.leave_out_without_a_name(member);
         }
         // An error that was emitted in the member and did not end its
         // walk leaves it out as well: no later check runs on a member
@@ -542,8 +602,26 @@ impl Analysis {
         {
             self.members.users.entry(defined).or_default().push(user);
             self.members.uses.entry(user).or_default().push(defined);
+            // A module with a definition that has no name yet is the
+            // module that it will be: the use of that definition finds
+            // no name in it (`CheckUsesHelpers::get_symbol_for_name`)
+            if self.members.without_a_name.contains(&defined)
+                && !matches!(symbol, Symbol::Module(_))
+            {
+                self.leave_out_the_user_of_no_name(user);
+            }
         }
         self.use_def_map.insert(used, symbol);
+    }
+
+    /// Leave out `user`, the member being visited, which uses a
+    /// definition without its name or without the name of a member: what
+    /// is reported in it from here on follows from the syntax error there
+    fn leave_out_the_user_of_no_name(&mut self, user: fpp_core::Node) {
+        crate::errors::follows_from_here();
+        if self.members.without_a_name.insert(user) {
+            self.leave_out(user);
+        }
     }
 
     /// Whether `member`, or a member inside it, uses a definition that
@@ -685,8 +763,12 @@ impl Analysis {
             }
             let mut within = vec![member];
             while let Some(member) = within.pop() {
+                let without_a_name = self.members.without_a_name.contains(&member);
                 for user in self.members.users.remove(&member).unwrap_or_default() {
                     self.leave_out(user);
+                    if without_a_name {
+                        self.members.without_a_name.insert(user);
+                    }
                 }
                 if let Some(inside) = self.members.inside.get(&member) {
                     within.extend(

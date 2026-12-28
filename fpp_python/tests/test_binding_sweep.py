@@ -581,19 +581,23 @@ def worker(groups):
         print(json.dumps(result), flush=True)
 
 
-#: The address space (MiB) and the time (seconds) of one process of the
-#: sweep, and the number of models it takes
+#: The address space (MiB) and the processor time (seconds) of one process
+#: of the sweep, and the number of models it takes. Processor time, not the
+#: clock: a loaded machine does not fail the sweep (seventeenth review,
+#: finding 9). A process that sleeps for `WAIT` times as long is hung.
+WAIT = 20
 MEMORY, SECONDS, MODELS = 2048, 600, 40
 
 
 def bounded_sweep(groups, memory=MEMORY, seconds=SECONDS, per_process=MODELS):
     """The sweep of the groups in processes with a limit of address space
-    and of time. The results by name of the group, and the failures: a
+    and of processor time. The results by name of the group, and the failures: a
     process that was ended by a signal or ran out of memory or of time,
     with the group it was in."""
     import concurrent.futures
     import json
     import resource
+    import signal
     import subprocess
     import sys
 
@@ -601,6 +605,8 @@ def bounded_sweep(groups, memory=MEMORY, seconds=SECONDS, per_process=MODELS):
         if sys.platform.startswith("linux"):
             resource.setrlimit(resource.RLIMIT_AS, (memory << 20, memory << 20))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        # SIGXCPU at the limit; SIGKILL a little later if it is held
+        resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds + 5))
 
     def one(chunk):
         results, failures = {}, []
@@ -608,15 +614,17 @@ def bounded_sweep(groups, memory=MEMORY, seconds=SECONDS, per_process=MODELS):
             command = [sys.executable, os.path.abspath(__file__), "--worker", json.dumps(chunk)]
             how = None
             try:
-                done = subprocess.run(command, capture_output=True, timeout=seconds, preexec_fn=limits)
+                done = subprocess.run(command, capture_output=True, timeout=WAIT * seconds, preexec_fn=limits)
                 out, err = done.stdout, done.stderr
-                if done.returncode < 0:
+                if done.returncode in (-signal.SIGXCPU, -signal.SIGKILL):
+                    how = f"more than {seconds} s of processor time (signal {-done.returncode})"
+                elif done.returncode < 0:
                     how = f"ended by signal {-done.returncode}"
                 elif done.returncode:
                     how = f"status {done.returncode}"
             except subprocess.TimeoutExpired as expired:
                 out, err = expired.stdout or b"", expired.stderr or b""
-                how = f"no end within {seconds} s"
+                how = f"hung: no end within {WAIT * seconds} s"
             begun = None
             for line in out.decode().splitlines():
                 try:
@@ -741,7 +749,7 @@ def test_a_process_of_the_sweep_that_does_not_end_fails_by_name():
     if len(groups) == 1:
         pytest.skip("the tests run without the corpus of the repository")
     results, failures = bounded_sweep(groups, seconds=3, per_process=2)
-    assert failures and failures[0].startswith("the models of the test: no end within 3 s"), failures
+    assert failures and failures[0].startswith("the models of the test: more than 3 s of processor time"), failures
     assert len(failures) == 1 and list(results) == [groups[1][0]], (failures, list(results))
     if sys.platform.startswith("linux"):
         results, failures = bounded_sweep(groups[:1], memory=64)

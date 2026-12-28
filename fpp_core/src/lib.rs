@@ -1,4 +1,3 @@
-#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 mod context;
 mod diagnostic;
 mod error;

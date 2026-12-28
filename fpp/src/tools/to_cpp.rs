@@ -7,13 +7,12 @@
 
 use super::{FILE_LIST, HELP};
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult, check_semantics, create_file, parse_files};
+use crate::tool::{Tool, ToolError, ToolResult, check_semantics, parse_files, write_output_file};
 use fpp_analysis::Analysis;
 use fpp_cpp_writer::component::{impl_writer, test};
 use fpp_cpp_writer::compute_cpp_files;
 use fpp_cpp_writer::cpp_writer::{self, CppWriterError, Mode, TestHelperMode};
 use fpp_cpp_writer::cpp_writer_state::CppWriterState;
-use std::io::Write;
 
 /// The `fpp-to-cpp` tool.
 pub const TOOL: Tool = Tool {
@@ -108,9 +107,7 @@ fn write_cpp_file_names(state: &CppWriterState, file_name: &str) -> ToolResult {
         .keys()
         .map(|name| format!("{name}\n"))
         .collect();
-    create_file(file_name)?
-        .write_all(names.as_bytes())
-        .map_err(|_| ToolError::Message(format!("cannot open file {file_name}")))
+    write_output_file(file_name, &names)
 }
 
 fn tool_error(error: CppWriterError) -> ToolError {

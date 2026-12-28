@@ -4,13 +4,14 @@
 
 use super::HELP;
 use crate::scopt::{Matches, Parser};
-use crate::tool::{Tool, ToolError, ToolResult, check, create_file, parse_files, sorted_lines};
+use crate::tool::{
+    Tool, ToolError, ToolResult, check, parse_files, sorted_lines, write_output_file,
+};
 use fpp_analysis::passes::{ComputeDependencies, compute_framework_dependencies};
 use fpp_analysis::{Analysis, ExpandSyntaxAndEnterSymbols};
 use fpp_ast::TransUnit;
 use fpp_core::File;
 use fpp_cpp_writer::computed_names::{Expansions, Mode, TestHelperMode, generated_files};
-use std::io::Write;
 
 /// The `fpp-depend` tool.
 pub const TOOL: Tool = Tool {
@@ -134,7 +135,5 @@ fn write_sorted(lines: impl IntoIterator<Item = String>, file_name: &str) -> Too
 }
 
 fn write_file(text: &str, file_name: &str) -> ToolResult {
-    create_file(file_name)?
-        .write_all(text.as_bytes())
-        .map_err(|_| ToolError::Message(format!("cannot write file {file_name}")))
+    write_output_file(file_name, text)
 }

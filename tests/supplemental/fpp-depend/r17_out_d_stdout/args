@@ -1,0 +1,1 @@
+-d /dev/stdout locs.fpp dep.fpp

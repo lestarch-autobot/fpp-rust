@@ -39,8 +39,30 @@ fn ended_in_order(output: &Output, what: &str) -> (i32, String) {
     (status.unwrap_or_default(), stderr)
 }
 
+/// Outputs that take no byte, with the name of each: the full device
+/// `/dev/full`, which only Linux has. Elsewhere there is none, and
+/// `the_full_device_of_this_system` shows in the list of tests, as ignored,
+/// that this half did not run. A descriptor that is not open for writing
+/// is no substitute: the standard library of Rust takes `EBADF` on a
+/// standard stream for success (a tool so started ends with status 0).
+pub fn no_byte_is_taken() -> Option<(&'static str, std::fs::File)> {
+    cfg!(target_os = "linux").then(|| {
+        let full = std::fs::OpenOptions::new().write(true).open("/dev/full");
+        ("/dev/full", full.expect("/dev/full opens"))
+    })
+}
+
+#[test]
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "this system has no /dev/full: the tests of this file run with a closed pipe only"
+)]
+fn the_full_device_of_this_system() {
+    assert!(no_byte_is_taken().is_some());
+}
+
 /// Runs `exe` with `args` and `input`, which writes to its standard output
-/// when it can, with an output that is full (`/dev/full`, Linux) and with
+/// when it can, with an output that takes no byte ([`no_byte_is_taken`]) and with
 /// one whose reader is gone (a pipe closed at the other end)
 pub fn cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8]) {
     let command = || {
@@ -58,16 +80,11 @@ pub fn cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8]) {
     );
 
     // A full device: an error like any other
-    #[cfg(target_os = "linux")]
-    {
-        let full = std::fs::OpenOptions::new()
-            .write(true)
-            .open("/dev/full")
-            .expect("/dev/full opens");
+    if let Some((name, full)) = no_byte_is_taken() {
         let mut command = command();
         command.stdout(full);
         let output = run(command, input);
-        let what = format!("{tool} {args:?} > /dev/full");
+        let what = format!("{tool} {args:?} > {name}");
         let (status, stderr) = ended_in_order(&output, &what);
         assert_ne!(status, 0, "{what}: {stderr}");
         assert!(!stderr.trim().is_empty(), "{what}: {stderr}");
@@ -88,7 +105,7 @@ pub fn cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8]) {
 }
 
 /// Runs `exe` with `args` and `input`, which writes to its standard error,
-/// with a standard error that is full (`/dev/full`, Linux) and with one
+/// with a standard error that takes no byte ([`no_byte_is_taken`]) and with one
 /// whose reader is gone: the run ends with the status it has when the
 /// message can be written, and not by a panic (status 101) nor by a signal
 /// (sixteenth review, finding 3).
@@ -119,16 +136,11 @@ pub fn error_cannot_be_written(exe: &str, tool: &str, args: &[&str], input: &[u8
         !stderr.is_empty(),
         "{tool} {args:?} writes nothing to its standard error"
     );
-    #[cfg(target_os = "linux")]
-    {
-        let full = std::fs::OpenOptions::new()
-            .write(true)
-            .open("/dev/full")
-            .expect("/dev/full opens");
+    if let Some((name, full)) = no_byte_is_taken() {
         assert_eq!(
-            end(full.into(), "2> /dev/full").0,
+            end(full.into(), name).0,
             status,
-            "{tool} {args:?} 2> /dev/full"
+            "{tool} {args:?} 2> {name}"
         );
     }
     let (reader, writer) = std::io::pipe().expect("a pipe");

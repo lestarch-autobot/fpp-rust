@@ -211,7 +211,7 @@ three causes, which it counts apart (`after_other_errors`,
 | Cause | Places | Reason |
 | --- | --- | --- |
 | The text has sixteen or more other syntax errors before the place | 0 | a name is tried at sixteen errors only, to bound the parses of a text in error |
-| The line of the place has a lexer error before it (`constant é = "é" + c` in a template with the parameter `c`) | 1 | completion finds its case in the lossless syntax tree, which is made without the name and skips the element in error. Reading that tree with the name is a change of the tree that the formatter and the highlighter read: not done. The place fails the same way with the name written and with the analysis of before, so it is counted three times |
+| The line of the place has a lexer error before it | 0 | completion finds its case in the lossless syntax tree, which is made without the name and skips the element in error. Reading that tree with the name is a change of the tree that the formatter and the highlighter read: not done. The one model of the corpus with such a place (`constant é = "é" + c` in a template with the parameter `c`) no longer counts: its error is in the name of the definition, and a definition whose name is lost is left out with its uses (see "Every stage, and every place that asks about a failed item"), so `c` there is no use that the sweep asks. Completion at that place offers nothing, as before |
 | The text as written has a syntax error before the place, in the same definition of the file (`connections Pat { health connections instance x` then `event connections instance x`; a template parameter with a default) | 5 (2 models) | the analysis reads the definition with its own recovery and the lossless tree with another, so completion finds another case there than definition. These places were not asked before the analysis went on past errors: definition answered nothing in such a model. Making the two recoveries one is the parser-recovery redesign that is not done |
 
 The second cause has a sibling that no corpus holds, since the sweep takes
@@ -357,6 +357,14 @@ after a member of a component that failed). They are under it now:
     or in another, and nothing at the place of what was supplied. A model
     can so show the syntax error of each file and one error of the
     analysis.
+  - A definition whose name is not written at the error (`constant = 1`,
+    `enum E { = 1 }`, `state { }`) defines nothing a use can find. It is
+    left out as a failed item is (`Analysis::names_not_written`, then the
+    one rule `leave_out_what_depends`), and so is what uses it: the model
+    publishes the syntax error and no error at the uses of that name
+    (seventeenth review, finding 4: 68 of 172 runs published
+    `symbol ... is not defined` and 16 other kinds there). An answer at
+    such a use is absent until the name is written.
   - If one text is not read to its end, nothing of the analysis is
     published in any file: what it finds may follow from what that text
     no longer defines.
@@ -370,6 +378,16 @@ after a member of a component that failed). They are under it now:
   them an error of the analysis stands beside a syntax error; that it is a
   true error has no oracle (`fpp-check` ends before it), the review found
   none false.
+
+  `a_syntax_error_is_published_alone` holds the server to the last rule
+  on 55 models of the seventeenth review (`tests/models/lost-name`: a
+  valid model the reference accepts, and one edit of it that is one
+  syntax error), with the file of the error read before and after the
+  file of the uses, scanned and open: the one error published is the one
+  of `fpp-syntax`, with the edit undone nothing is published, and where
+  each identifier of the other file is defined is as in the valid model
+  or absent. Ten more models of the review are not among them: the
+  reference refuses what the review took for their valid form.
 
 The places of the code that still ask whether an item failed, each with
 its reason (`git grep -n "left_out_in\|has_all_of\|takes_all_of\|what_is_left_out\|goes_on_past_errors()\|\.skip(\""`):
@@ -480,8 +498,23 @@ and the text with the edit analyzed (`fpp_lsp_server/src/edit_tests.rs`):
 | `textDocument/formatting` | the whole document | every file of the six workspaces, after the action |
 
 The server has no rename, no range formatting, no on-type formatting and
-no command that edits; a completion item carries the name to insert and
-no edit.
+no command that edits.
+
+A completion item carries an edit (`textEdit`): the word before the cursor
+with the `$` before it, if one is written, is replaced by the name, with
+`$` before it when the name is a keyword. So no editor has to know what a
+word of FPP is: to Neovim `$` is no part of a word, and with a name alone
+(`insertText`) it wrote `$$module` for `$m`. When a `$` is typed the item
+is filtered by `$name` (`filterText`) and no keyword is offered. The
+server sends no snippet and no `sortText`; the edits of the action and of
+formatting name their ranges. After a `$` with no letter behind it the
+server offers what it offers at an incomplete name there, which in the
+place of a type or of an expression is nothing.
+
+| Where the accepted text is tested | Cases |
+| --- | --- |
+| `fpp_lsp_server/tests/completion_insert.rs` | every name of `tests/models/completion-insert` at each of its uses, typed with and without `$`: the edit applied gives the model, which the reference accepts (`scripts/server-fixtures.py`) |
+| Neovim (`editors/nvim/spec`), Emacs (`editors/emacs/test`), VS Code (`editors/code/test/e2e`), IntelliJ (`FppCompletionTest`) | `$module.$c`, `$module.c`, `$m` and the unescaped `$module.p`, accepted in the completion of the editor itself; the text is the same model |
 
 The action writes each channel as `instance.channel` with the shortest
 name of the instance that resolves where the packet set is written (in

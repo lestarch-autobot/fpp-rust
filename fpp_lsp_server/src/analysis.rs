@@ -61,6 +61,36 @@ impl Display for Task {
     }
 }
 
+/// The places of the names of definitions that are read as
+/// [`fpp_parser::MISSING_NAME`]: file and offset. The name of a
+/// definition is a [`fpp_ast::Name`] in the syntax, a use is not.
+struct NamesOfDefinitions;
+
+impl<'ast> fpp_ast::Visitor<'ast> for NamesOfDefinitions {
+    type Break = ();
+    type State = Vec<(String, fpp_core::BytePos)>;
+
+    fn super_visit(
+        &self,
+        names: &mut Self::State,
+        node: fpp_ast::Node<'ast>,
+    ) -> std::ops::ControlFlow<()> {
+        fpp_ast::MoveWalkable::walk(node, names, self)
+    }
+
+    fn visit_name(
+        &self,
+        names: &mut Self::State,
+        name: &'ast fpp_ast::Name,
+    ) -> std::ops::ControlFlow<()> {
+        if name.data == fpp_parser::MISSING_NAME {
+            let span = fpp_core::Spanned::span(&name.node_id);
+            names.push((span.file().uri(), span.start().pos()));
+        }
+        std::ops::ControlFlow::Continue(())
+    }
+}
+
 impl GlobalState {
     fn new_translation_unit_cache(&self, uri: &str) -> anyhow::Result<TranslationUnitCache> {
         // Read the file from VFS before starting garbage collection so a read
@@ -118,9 +148,19 @@ impl GlobalState {
         self.diagnostics.set_parsing(None);
         tracing::debug!(file = %file, file_dbg = ?file, "computed translation unit cache");
         // What the analysis says of a name that is read there is not
-        let missing = (missing.iter())
+        let missing: Vec<(String, fpp_core::BytePos)> = (missing.iter())
             .map(|name| (name.file().uri(), name.start().pos()))
             .collect();
+        let definitions = match missing.is_empty() {
+            true => Vec::new(),
+            false => {
+                let mut names = Vec::new();
+                let _ = fpp_ast::Visitor::visit_trans_unit(&NamesOfDefinitions, &mut names, &ast);
+                names.retain(|name| missing.contains(name));
+                names
+            }
+        };
+        self.diagnostics.set_missing_definitions(uri, definitions);
         self.diagnostics.set_missing_names(uri, missing);
 
         Ok(TranslationUnitCache {
@@ -144,7 +184,7 @@ impl GlobalState {
     /// authoritative set ourselves once analysis finishes. Any URI that had
     /// diagnostics on the previous push but is now clean receives an empty set so
     /// the editor clears it.
-    fn publish_diagnostics(&mut self) {
+    pub(crate) fn publish_diagnostics(&mut self) {
         let current = self.diagnostics.all();
 
         // Clear any URI that had diagnostics last time but no longer does.
@@ -309,15 +349,18 @@ impl GlobalState {
                     );
                     let locs_gc = GarbageCollectionSet::finish();
 
-                    let files: FxHashSet<String> = locs_tu
+                    // Each file once, with the first specifier that names it
+                    let mut seen = FxHashSet::default();
+                    let files: Vec<(String, fpp_core::Span)> = locs_tu
                         .into_iter()
                         .filter_map(|loc| match loc {
                             fpp_ast::ModuleMember::SpecLoc(loc) => Some(loc),
                             _ => None,
                         })
                         .filter_map(|loc| {
+                            let at = fpp_core::Spanned::span(&loc.file);
                             match vfs.resolve_uri_relative_path(locs_uri.as_str(), &loc.file.data) {
-                                Ok(file_uri) => Some(file_uri),
+                                Ok(file_uri) => Some((file_uri, at)),
                                 Err(err) => {
                                     Diagnostic::new(
                                         loc,
@@ -330,13 +373,14 @@ impl GlobalState {
                                 }
                             }
                         })
+                        .filter(|(file_uri, _)| seen.insert(file_uri.clone()))
                         .collect();
 
                     progress.set_total(files.len());
 
                     let out = files
                         .into_iter()
-                        .filter_map(|file_uri| {
+                        .filter_map(|(file_uri, at)| {
                             let filename = &file_uri
                                 [(file_uri.rfind("/").unwrap_or(0) + 1).min(file_uri.len())..];
                             progress.report(filename);
@@ -347,9 +391,20 @@ impl GlobalState {
                                 // A location specifier may name a file that
                                 // does not exist: fpp-check accepts that as
                                 // long as nothing uses the symbol, and reports
-                                // the use as undefined otherwise.
+                                // the use as undefined otherwise. The user is
+                                // told at the specifier: the symbols of the
+                                // file are missing from every answer.
                                 Err(err) => {
                                     tracing::warn!(uri = %file_uri, err = ?err, "cannot read a located file");
+                                    let path = crate::uri::to_file_path(&file_uri)
+                                        .map_or(file_uri.clone(), |path| path.display().to_string());
+                                    Diagnostic::new(
+                                        at,
+                                        Level::Warning,
+                                        format!("cannot read the located file {path}"),
+                                    )
+                                    .annotation(err.to_string())
+                                    .emit();
                                     None
                                 }
                             }
@@ -418,7 +473,9 @@ impl GlobalState {
                                 if path.is_file()
                                     && path.extension().is_some_and(|ext| OsStr::new("fpp") == ext)
                                 {
-                                    match crate::uri::from_file_path(path) {
+                                    // Under its real path: a file found
+                                    // through a link is the file itself
+                                    match crate::uri::from_file_path(crate::uri::real_path(path)) {
                                         Ok(uri_str) => match Uri::from_str(&uri_str) {
                                             Ok(uri) => {
                                                 files.push(uri);
@@ -440,6 +497,9 @@ impl GlobalState {
                     }
                 }
 
+                // Two folders, or two links, can hold one file
+                let mut seen = FxHashSet::default();
+                files.retain(|uri| seen.insert(uri.as_str().to_string()));
                 tracing::info!("found {} FPP files", files.len());
                 progress.set_total(files.len());
 
@@ -658,6 +718,7 @@ impl GlobalState {
                     // name that does not resolve in one file does not
                     // take the ports and channels of every other file
                     analysis.go_on_past_errors(crate::diagnostics::analysis_goes_on);
+                    analysis.names_not_written(self.diagnostics.missing_definitions());
 
                     for (file, cache) in &self.cache {
                         for (included, include_context) in &cache.include_context_map {

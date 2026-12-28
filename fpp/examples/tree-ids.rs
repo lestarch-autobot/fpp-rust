@@ -2,6 +2,10 @@
 //! checking the given files allocates. The nodes of the checked model that
 //! `scripts/scala-oracle/TreeIds.java` prints must be among them.
 
+// A test or an example reports what it measured; the lints are for what a
+// tool links.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
 use fpp::reference_emitter::ReferenceEmitter;
 use fpp::tool::{check, parse_files};
 use fpp_analysis::{Analysis, CheckSemantics};

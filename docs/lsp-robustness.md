@@ -567,30 +567,82 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   upper-case hex. The scheme is written `file`, the authority `localhost`
   is left out, and the segments `.` and `..` are removed as text. A URI of
   another scheme is kept as received.
-- **Not done: the file system is not asked.** Two paths that are
-  different texts are two files, as they are two files to `fpp-check`
-  when both are given:
-  - A symbolic link is not followed. A workspace whose root is reached
-    through a link is one name space and works; a file opened through a
-    link while the scan found it under its target is a second file
-    (`fpp-check d/a.fpp link/a.fpp` reports the same redefinition).
-  - On a file system that ignores case (macOS, Windows) `A.fpp` and
-    `a.fpp` are two documents if the client and the scan spell them
-    differently.
-  - On a file system that normalizes names (macOS: a name typed composed,
-    NFC, may be listed decomposed, NFD), the two spellings are two
-    documents.
-
-  The last two need the macOS machine and were not run: on Linux the two
-  spellings are two files on disk, which is what
-  `tests/uri_forms.rs` shows.
+- **The file system is asked: a document is the file of its real path**
+  (seventeenth review, finding 2: a project opened through a link to it
+  lost the framework, because the `../../` paths of the `locs.fpp` of its
+  build cache were joined as text to the name of the link, and reported
+  `symbol Sched is not defined`; a file opened through a link while the
+  scan had found it under its target was a second file with
+  `redefinition of symbol`). The rule, in the two places where a name of
+  a file enters:
+  - *A URI of the client* (`uri::real_message`, where the message is
+    read): after the form above, the path is replaced by the path the
+    system resolves it to (`realpath`: links followed, and on a file
+    system that ignores case or normalizes names the name as the
+    directory holds it). Of a path that does not exist the longest part
+    that exists is resolved and the rest kept.
+  - *A path read from disk* (the scan of the workspace, `.fpp-lsp`,
+    `locs.fpp` and its location specifiers, `include`): the same
+    function. A relative specifier is joined to the real directory of the
+    file that holds it, its `.` and `..` are removed as text (as the
+    reference does with `Path.normalize`: `lnk/../x.fpp` is `x.fpp`
+    beside the specifier), and the result is resolved.
+- **The client is answered in its own spelling** (`uri::client_message`,
+  where a message is written): a document that is or was open is named
+  by the URI the client opened it by; a file below a folder of the
+  workspace by the name of the folder as the client gave it and the path
+  below it. The keys of `changes` of a workspace edit are URIs and are
+  written the same way. A document that is opened by another name than
+  the client knew it by (the scan found it below the linked folder, the
+  client opens it by its real path) takes its diagnostics along: nothing
+  is published under the earlier name and they are published under the
+  new one, also when the text opened is the text of the file and nothing
+  is analyzed again (`uri::take_renamed`). Remaining:
+  - A file that was never opened and is not below a folder of the
+    workspace (the framework, for a project opened alone) is named by its
+    real path.
+  - A file that the client has open under two names at once is one
+    document: the text of the later `didOpen` is its text, and it is
+    named by the later name.
+  - A message text names a file by the path its specifier wrote
+    (`cannot open file`), otherwise by its real path.
+- **A located file that does not exist is said.** `fpp-check` accepts a
+  location specifier for a file that is not there while the symbol is not
+  used; the server reads the files of `locs.fpp` and puts the warning
+  `cannot read the located file <path>` at the specifier.
+- **Case and normalization.** On a file system that takes `A.fpp` and
+  `a.fpp`, or the composed and decomposed spelling of one name, for one
+  file, they are one document. The server folds nothing itself. On macOS
+  `realpath` gives the stored name for every spelling. On Linux, in a
+  directory of ext4 that folds (`chattr +F`), `realpath` gives a name
+  back as it was written (measured), so the server also asks which file
+  a real path is (device and file number, on Unix) and takes the path it
+  first reached that file by. A file with more than one hard link is
+  left out of that: two links are two files, as to `fpp-check`.
+  `the_other_names_of_a_file` (`tests/real_paths.rs`) opens a file and a
+  directory in the other case, a file and a directory in the other
+  normalization, `/tmp` and `/var/tmp` beside `/private/...`, and a
+  `locs.fpp` in the other case: it runs on macOS, and on Linux in CI in
+  a folding directory (`FPP_TEST_TREES`; eight of the ten cases, the two
+  of `/private` are of macOS). **Not run**: Windows; a macOS volume
+  made case-sensitive fails the test rather than pass it empty.
 - **Tests.** `tests/uri_forms.rs`: 19 directory names (`c++`, `a&b`,
   `a,b`, `a=b`, `a@b`, `a(b)`, `a'b`, `a!b`, `a$b`, `a;b`, a space,
   non-ASCII, brackets, `#`, `%`, `~`, `:`, `*`, plain), each opened with
   every byte encoded in upper-case hex, in lower-case hex, and with
   nothing encoded; `.` and `..` segments; `FILE:` and `localhost`; a
-  linked directory; a workspace below a link. Each asks for no diagnostic
-  and for a definition in the file the scan found.
+  linked directory; a workspace below a link. `tests/real_paths.rs`: the
+  layout of F Prime with a linked project, a linked framework, a linked
+  build cache, two names of one tree (`/tmp` and `/private/tmp`), a
+  document opened by another name than the scan found it by, `..` after a
+  link in a specifier, a located file that does not exist, the error of
+  the scan and the edit of a code action under the name the document is
+  opened by; and, in the
+  `F Prime` workflow, the tree of nasa/fprime after `fprime-util
+  generate`, opened by its real path, below a link, and through a link to
+  the project alone. Each asks for no diagnostic, for a definition in the
+  file the scan found, and for the diagnostics of a document under the
+  name the client opened it by.
 
 ## The states of a project
 

@@ -13,6 +13,16 @@ pub fn handle_did_open_text_document(
 ) -> Result<()> {
     let uri = not.text_document.uri.clone();
     state.vfs.did_open(not);
+    // A document that the client knew by another name (the scan found it
+    // below a linked folder, or it was open by another name): what was
+    // published under that name is taken back and published under this one
+    let renamed = crate::uri::take_renamed();
+    for before in &renamed {
+        state.send(crate::uri::nothing_published_under(before).into());
+    }
+    if !renamed.is_empty() {
+        state.publish_diagnostics();
+    }
     state.task(Task::Update(uri));
     Ok(())
 }
