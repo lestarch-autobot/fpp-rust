@@ -8,11 +8,6 @@ const vscode = require("vscode");
 
 const TIMEOUT_MS = 60000;
 
-/** Whether an editor of the window shows the document. */
-function visible(document) {
-    return vscode.window.visibleTextEditors.some((e) => e.document === document);
-}
-
 /** Poll `probe` until it returns a truthy value. */
 async function eventually(what, probe) {
     const deadline = Date.now() + TIMEOUT_MS;
@@ -258,8 +253,17 @@ async function commands(root, uses) {
             await run("fpp.close");
             await eventually("no diagnostics", () => same(shown(), []));
             sent = [];
-            await pick("fpp.select", 1);
-            await eventually("the configuration", () => /scanWorkspace: true/.test(config()));
+            // Chosen again until the configuration is written: on a loaded
+            // machine the list opens after `pick` has accepted, and then
+            // stays open with nothing chosen (eighteenth review, finding 4)
+            await eventually("the configuration", async () => {
+                if (/scanWorkspace: true/.test(config())) {
+                    return true;
+                }
+                await run("workbench.action.closeQuickOpen");
+                await Promise.race([pick("fpp.select", 1), pause(5000)]);
+                return false;
+            });
             await answered("fpp/reloadWorkspace");
             await eventually("diagnostics of the workspace", () => same(shown(), missing));
         },
@@ -324,30 +328,48 @@ async function commands(root, uses) {
             });
             assert.strictEqual(source.getText(), String(drawn.result));
             // The source is beside the panel, and the command closes the
-            // editor that has the focus. The focus is given to the source and
-            // read back before the command runs, each time until the source
-            // is closed: a focus that arrives late closes nothing, and the
-            // panel is still there afterwards
-            await eventually("the source to close", async () => {
+            // editor that has the focus: the focus is given to the source
+            // and read back, until this side sees the tab of the source as
+            // the active one (a focus that arrives late would close
+            // nothing, or the panel). Then the command runs once, and the
+            // test waits for the event of that tab being closed: what this
+            // side knows of the window arrives after the command returns,
+            // however late on a loaded machine, and a second close would
+            // take the panel (eighteenth review, finding 4)
+            const isSource = (tab) =>
+                tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === source.uri.toString();
+            const open = () => vscode.window.tabGroups.all.some((group) => group.tabs.some(isSource));
+            await eventually("the focus on the source", async () => {
                 const shown = vscode.window.visibleTextEditors.find((e) => e.document === source);
                 if (!shown) {
-                    return true;
+                    return false;
                 }
                 await vscode.window.showTextDocument(source, { viewColumn: shown.viewColumn });
                 const active = vscode.window.activeTextEditor;
                 const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
-                if (active && active.document === source && tab && tab.input instanceof vscode.TabInputText) {
-                    await run("workbench.action.revertAndCloseActiveEditor");
-                    // What this side knows of the window arrives after the
-                    // command returns: until then the source still looks
-                    // open and active, and a second close would take the
-                    // panel, which has the focus once the source is gone
-                    for (let wait = 0; wait < 50 && visible(source); wait++) {
-                        await new Promise((resolve) => setTimeout(resolve, 100));
-                    }
-                }
-                return !visible(source);
+                return active && active.document === source && tab && isSource(tab);
             });
+            const closed = new Promise((resolve, reject) => {
+                const guard = setTimeout(
+                    () => reject(new Error("timed out waiting for the source to close")),
+                    TIMEOUT_MS
+                );
+                const done = () => {
+                    clearTimeout(guard);
+                    listener.dispose();
+                    resolve();
+                };
+                const listener = vscode.window.tabGroups.onDidChangeTabs((change) => {
+                    if (change.closed.some(isSource)) {
+                        done();
+                    }
+                });
+                if (!open()) {
+                    done();
+                }
+            });
+            await Promise.all([run("workbench.action.revertAndCloseActiveEditor"), closed]);
+            assert.ok(!open(), "the tab of the source is closed");
             assert.strictEqual(webviews().length, 2);
         },
         // The diagram is asked again in the other mode, and back

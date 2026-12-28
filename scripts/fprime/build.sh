@@ -83,7 +83,8 @@ key=\$FPP_RECORD/$tool/\$(printf '%s\n' "\$PWD" "\$@" | cksum | cut -d ' ' -f 1)
 # same run again (a rebuild) replaces its record.
 run=\$key
 n=1
-while test -e "\$run/arguments" && ! printf '%s\n' "\$PWD" "\$@" | cmp -s - "\$run/arguments"
+# (no pipe into cmp, which ends at the first difference: check-pipes.py)
+while test -e "\$run/arguments" && test "\$(printf '%s\n' "\$PWD" "\$@")" != "\$(cat "\$run/arguments")"
 do
   n=\$((n + 1))
   run=\$key.\$n
