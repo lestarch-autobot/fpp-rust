@@ -64,7 +64,9 @@ notification of changed files, and when a message of the editor shows a
 folder or a document whose name is another file by now. The files of the old target are then
 forgotten and the workspace is read again; an open document whose name
 is another file takes the text of that file from disk, as a server
-started then would read it. A link below a folder that changes is seen at
+started then would read it, when nothing in it was unsaved (its text was
+the text of the file it was). A document with an unsaved change keeps
+the text of the editor. A link below a folder that changes is seen at
 the next reload or notification of changed files.
 
 A scan of the workspace (`scanWorkspace`) follows the linked directories

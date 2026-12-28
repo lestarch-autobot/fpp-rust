@@ -161,6 +161,53 @@ retargeted! {
     retargeted_then_reload_and_changes: ["reload", "change"];
 }
 
+/// The text of an open document belongs to the client. A document with a
+/// change that is not saved keeps its text when its name becomes another
+/// file (the documents of the tests above have the text of their file,
+/// and have the text of the other file then)
+#[test]
+fn a_change_that_is_not_saved_is_kept() {
+    for sends in [&["reload"][..], &["events"], &[]] {
+        let tree = two_copies("moved_paths_not_saved");
+        let link = tree.path("c_link");
+        let top = uri(&link.join("proj/Top/top.fpp"));
+        let mut client = Client::start_at(&uri(&link));
+        client.sync();
+        client.open(&top, TOP);
+        client.change(
+            &top,
+            2,
+            &TOP.replace("c1.out -> c2.run", "c1.out -> c2.unsaved"),
+        );
+        let before = client.diagnostics_when(&top, |d| !d.is_empty());
+        assert!(before[0].4.contains("unsaved"), "{before:?}");
+
+        std::fs::remove_file(&link).unwrap();
+        symlink(tree.path("c2"), &link).unwrap();
+        for send in sends {
+            match *send {
+                "events" => client.watched(&[(top.as_str(), 2)]),
+                _ => drop(client.request("fpp/reloadWorkspace", json!({}))),
+            }
+        }
+        // a request makes the server see the other file under the name
+        client.request(
+            "textDocument/hover",
+            json!({"textDocument": {"uri": top}, "position": {"line": 0, "character": 0}}),
+        );
+        let after = client.all_diagnostics();
+        client.stop();
+        let messages: Vec<&str> = (after.iter())
+            .flat_map(|(_, diagnostics)| diagnostics.iter().map(|d| d.4.as_str()))
+            .collect();
+        assert!(
+            messages.iter().any(|message| message.contains("unsaved"))
+                && !messages.iter().any(|message| message.contains("nope")),
+            "the client sent {sends:?}: {after:?}"
+        );
+    }
+}
+
 /// A document that is closed is forgotten: opened again, when its name
 /// is another file, nothing is defined twice (the entry of the first
 /// file stayed, and the two were two files with one name)

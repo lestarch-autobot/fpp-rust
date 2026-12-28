@@ -144,8 +144,11 @@ impl Vfs {
     /// The name of the client for the document that is kept under `known`
     /// is another file now, the one of `now` (empty: the document is open
     /// under that already). The text of `known` is forgotten; a document
-    /// that was open stays open, with the text of the file of `now`, and
-    /// is no longer open when that cannot be read.
+    /// that was open stays open. One whose text is the text of the file
+    /// of `known` (nothing in it is unsaved) has the text of the file of
+    /// `now`, and is no longer open when that cannot be read; one with
+    /// another text (a change that is not saved, or the file of `known`
+    /// cannot be read) keeps the text of the client.
     pub(crate) fn moved(&self, known: &str, now: &str) {
         let mut files = self.files.write().unwrap_or_else(PoisonError::into_inner);
         let Some(File {
@@ -160,11 +163,21 @@ impl Vfs {
         {
             return;
         }
-        let Ok(text) = Uri::from_str(now)
-            .map_err(drop)
-            .and_then(|uri| read_text(&crate::uri::disk_path(&uri)).map_err(drop))
-        else {
-            return;
+        let on_disk = |uri: &str| {
+            Uri::from_str(uri)
+                .map_err(drop)
+                .and_then(|uri| read_text(&crate::uri::disk_path(&uri)).map_err(drop))
+        };
+        // The text of an open document belongs to the client: only a
+        // document without a change that is not saved (its text is that
+        // of the file it was) takes the text of the file it is now
+        let text = if on_disk(known).is_ok_and(|saved| saved == open.text) {
+            let Ok(text) = on_disk(now) else {
+                return;
+            };
+            text
+        } else {
+            open.text
         };
         files.insert(
             now.to_string(),

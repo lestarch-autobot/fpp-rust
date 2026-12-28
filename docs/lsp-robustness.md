@@ -654,9 +654,14 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   name is resolved again at `fpp/reloadWorkspace`, at
   `workspace/didChangeWatchedFiles` and when a message shows a name that
   is another file by now; `didClose` forgets the name of the document. When a name is another file, what was
-  published is taken back, the files of the old path are forgotten, an
-  open document of such a name takes the text of the file of now, and
-  the workspace is read again from disk. The scan follows linked
+  published is taken back, the files of the old path are forgotten, and
+  the workspace is read again from disk. The text of an open document
+  belongs to the client: an open document of such a name takes the text
+  of the file of now only when its text was the text of the file it was
+  (nothing unsaved; read from disk at that moment); one with a change
+  that is not saved, or whose old file cannot be read, keeps the text of
+  the client (`a_change_that_is_not_saved_is_kept`, after a reload,
+  after events and after a request only). The scan follows linked
   directories, reads each real file once and ends at a directory linked
   into itself. A `Changed` event for a file that cannot be read is its
   deletion. `tests/moved_paths.rs`: a linked workspace folder whose
