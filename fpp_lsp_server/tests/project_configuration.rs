@@ -194,9 +194,9 @@ fn a_scan_reads_the_files_that_an_ignore_file_names() {
     }
 }
 
-/// A directory whose name starts with a dot is read as well.
+/// A file or directory whose name starts with a dot is not of the project.
 #[test]
-fn a_scan_reads_a_hidden_directory() {
+fn a_scan_leaves_out_a_hidden_directory() {
     let workspace = Workspace::new("scan_hidden_directory", &[(".fw/a.fpp", A)]);
     let b = workspace.uri("b.fpp");
     let mut client = Client::start(&workspace);
@@ -204,5 +204,5 @@ fn a_scan_reads_a_hidden_directory() {
     let found = client.diagnostics(&b);
     client.stop();
     assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].4, "symbol nosuch is not defined");
+    assert_eq!(found[0].4, "symbol a is not defined");
 }

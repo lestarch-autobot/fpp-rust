@@ -19,7 +19,7 @@ scanWorkspace: false                           # true: every .fpp below the fold
 | --- | --- |
 | `locs` | Path of a locs file: the one of an F Prime build, or the output of `fpp-locate-defs`. The project is the files that its location specifiers name. |
 | `buildCache` | Path of a build cache of F Prime. Stands for `locs: <buildCache>/locs.fpp`. |
-| `scanWorkspace` | `true`: the project is every `.fpp` file below the workspace folders, also below a directory that `.gitignore`, `.ignore` or `.git/info/exclude` names and below one whose name starts with a dot. |
+| `scanWorkspace` | `true`: the project is every `.fpp` file below the workspace folders, also below a directory that `.gitignore`, `.ignore` or `.git/info/exclude` names; not a file or directory whose name starts with a dot. |
 
 Paths are relative to the directory of the `.fpp-lsp` file. The first of
 `locs`, `buildCache`, `scanWorkspace: true` that is set decides. A file with

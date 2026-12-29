@@ -490,7 +490,8 @@ impl GlobalState {
                 tracing::info!("scanning workspace for FPP files");
 
                 // Every .fpp file below the folders, also one that an ignore
-                // file names (a fetched framework is often git-ignored)
+                // file names (a fetched framework is often git-ignored);
+                // not below a directory whose name starts with a dot
                 let mut files = vec![];
                 for workspace_file in workspace_folders {
                     for result in WalkBuilder::new(crate::uri::disk_path(&workspace_file.uri))
@@ -499,6 +500,7 @@ impl GlobalState {
                         // itself ends on a directory that is below itself
                         .follow_links(true)
                         .standard_filters(false)
+                        .hidden(true)
                         .build()
                     {
                         match result {
