@@ -289,6 +289,35 @@ describe("fpp.nvim", function()
       vim.fn.jobstop(editor)
     end)
 
+    -- 5.F8: `pip install fprime-fpp-lsp` gives the server of fpp-tools
+    it("warns once about a server that is not the fpp-rust build", function()
+      local function start(name, version)
+        local path = dir .. "/" .. name
+        vim.fn.writefile({ "#!/bin/sh", "echo '" .. version .. "'" }, path)
+        vim.fn.setfperm(path, "rwxr-xr-x")
+        fpp.setup({ server_path = path })
+        vim.cmd.edit(dir .. "/a.fpp")
+        vim.cmd("set filetype=fpp")
+        return path
+      end
+      local function warnings()
+        return vim.tbl_filter(function(notice)
+          return notice[1]:find("not the fpp-rust build", 1, true) ~= nil
+        end, notices)
+      end
+      start("ours", "fpp_lsp_server 0.0.0 (fpp-rust)")
+      local other = start("other", "fpp_lsp_server 4.0.2")
+      assert.is_true(vim.wait(30000, function() return #warnings() > 0 end, 20))
+      start("other", "fpp_lsp_server 4.0.2")
+      local last = start("last", "fpp_lsp_server 4.0.3")
+      assert.is_true(vim.wait(30000, function() return #warnings() > 1 end, 20))
+      local message = "FPP: %s is not the fpp-rust build (its version: fpp_lsp_server %s)"
+      assert.are.same({
+        { message:format(other, "4.0.2"), vim.log.levels.WARN },
+        { message:format(last, "4.0.3"), vim.log.levels.WARN },
+      }, warnings())
+    end)
+
     it("FppReloadWorkspace without a server says so and does not raise", function()
       vim.cmd("enew")
       vim.cmd("FppReloadWorkspace")

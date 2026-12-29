@@ -11,9 +11,8 @@
 ;; them to the FPP language server (`fpp_lsp_server') via the built-in `eglot'
 ;; client.
 ;;
-;; The language server ships as the `fpp_lsp_server' executable inside the
-;; `fprime-fpp-lsp' pip package.  Point `fpp-lsp-server-path' at the executable
-;; in your virtual environment, e.g. "/path/to/venv/bin/fpp_lsp_server".
+;; Point `fpp-lsp-server-path' at the `fpp_lsp_server' executable
+;; of fpp-rust (README.md, "Requirements"), e.g. "/home/me/.cargo/bin/fpp_lsp_server".
 
 ;;; Code:
 
@@ -27,8 +26,8 @@
 (defcustom fpp-lsp-server-path "fpp_lsp_server"
   "Path to the `fpp_lsp_server' executable.
 The default assumes it is resolvable on `exec-path'/$PATH; set this to the
-absolute path inside your virtual environment, e.g.
-\"/path/to/venv/bin/fpp_lsp_server\"."
+absolute path, e.g.
+\"/home/me/.cargo/bin/fpp_lsp_server\"."
   :type 'string
   :group 'fpp)
 
@@ -146,10 +145,35 @@ The outer quotes delimit it, so that a quote inside does not end it."
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.fppi?\\'" . fpp-mode))
 
+(defvar fpp--checked-servers nil
+  "The servers whose version was asked for.")
+
+(defun fpp--warn-if-other-server (server)
+  "Warn, once for each SERVER, if it is not the fpp-rust build.
+The server of fpp-tools (`pip install fprime-fpp-lsp') has the same name."
+  (when (and (executable-find server) (not (member server fpp--checked-servers)))
+    (push server fpp--checked-servers)
+    (let ((output ""))
+      (make-process
+       :name "fpp-lsp-version"
+       :command (list server "--version")
+       :connection-type 'pipe
+       :noquery t
+       :filter (lambda (_process text) (setq output (concat output text)))
+       :sentinel
+       (lambda (process _event)
+         (when (and (eq (process-status process) 'exit)
+                    (zerop (process-exit-status process))
+                    (not (string-search "(fpp-rust)" output)))
+           (display-warning
+            'fpp (format "%s is not the fpp-rust build (its version: %s)"
+                         server (string-trim output)))))))))
+
 ;; Build the eglot invocation from the configured path, so that changes to
 ;; `fpp-lsp-server-path' are respected without re-registering the mode.
 (defun fpp--eglot-contact (_interactive &rest _)
   "Return the command used to launch the FPP language server for eglot."
+  (fpp--warn-if-other-server fpp-lsp-server-path)
   (list fpp-lsp-server-path "--stdio" "--log-level" fpp-lsp-log-level))
 
 (with-eval-after-load 'eglot
