@@ -59,6 +59,10 @@ cli)
     # The jobs that the merge check takes as skipped by design are the jobs
     # with a condition, no more and no fewer
     python3 scripts/check-merge-head.py --self-test
+    # Every file of the tests that reads a clock is named by
+    # docs/test-timing.md, with what the clock decides there
+    python3 scripts/check-timing.py --self-test
+    python3 scripts/check-timing.py
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;

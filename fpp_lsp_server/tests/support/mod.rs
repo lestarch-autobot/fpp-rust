@@ -11,21 +11,25 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-const TIMEOUT: Duration = Duration::from_secs(120);
+pub mod limits;
+
+/// How long a client waits for the next message of the server it expects
+/// (a hang guard, `limits::guard`)
+const TIMEOUT_SECONDS: u64 = 120;
 
 /// How long a server under test may send nothing. It is no bound on the
 /// time of a test: the sweep of every model uses one server for more than
 /// 300 s on a machine with a load of 25 (seventeenth review, finding 9,
 /// where the limit was on the life of the server). A server that is there
 /// and has sent nothing for this long hangs, or the test that uses it does.
-const SERVER_LIMIT: Duration = Duration::from_secs(300);
+const SERVER_LIMIT_SECONDS: u64 = 300;
 
 /// The servers of the running tests: name of the test, process, time of
 /// its start or of the last message read from it
 static SERVERS: Mutex<Vec<(String, u32, Instant)>> = Mutex::new(Vec::new());
 
 /// A server under watch, from its start until this is dropped. One that is
-/// there for longer than [`SERVER_LIMIT`] ends the test program, which says
+/// there for longer than [`SERVER_LIMIT_SECONDS`] ends the test program, which says
 /// which test it was and kills the servers and workers of all its tests: a
 /// hang is a failure with a name, not a job that runs into the limit of the
 /// machine.
@@ -51,9 +55,8 @@ pub fn watch(name: &str, process: u32) -> Watched {
             loop {
                 std::thread::sleep(Duration::from_secs(1));
                 let servers = SERVERS.lock().unwrap();
-                let late = servers
-                    .iter()
-                    .find(|(_, _, start)| start.elapsed() > SERVER_LIMIT);
+                let limit = limits::guard(SERVER_LIMIT_SECONDS);
+                let late = servers.iter().find(|(_, _, start)| start.elapsed() > limit);
                 let Some((name, process, _)) = late else {
                     continue;
                 };
@@ -65,7 +68,7 @@ pub fn watch(name: &str, process: u32) -> Watched {
                 }
                 // Written to the stream itself: the output of a test is
                 // held back, and lost when the program ends
-                let limit = SERVER_LIMIT.as_secs();
+                let limit = limit.as_secs();
                 let _ = writeln!(
                     std::io::stderr(),
                     "\nfpp_lsp_server tests: the server of `{name}` (process {process}) has sent \
@@ -207,6 +210,10 @@ impl Client {
             // A test does not get the memory a user gets: the machine that
             // runs the tests is small. `variables` may set less.
             .env("FPP_LSP_MEMORY_LIMIT_MB", "1024")
+            // Nor does it meet the clock of the product, unless it is about
+            // it and sets the limits in `variables`
+            .env("FPP_LSP_TIME_LIMIT_MS", limits::none_of_the_product())
+            .env("FPP_LSP_EDIT_LIMIT_MS", limits::none_of_the_product())
             .envs(variables.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -308,7 +315,7 @@ impl Client {
 
     /// The response to request `id`. Panics if the server exits or is silent.
     pub fn wait(&mut self, id: u64) -> Value {
-        let deadline = Instant::now() + TIMEOUT;
+        let deadline = Instant::now() + limits::guard(TIMEOUT_SECONDS);
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
             let message = match self.messages.recv_timeout(left) {
@@ -388,12 +395,14 @@ impl Client {
         self.wait(id)
     }
 
-    /// Wait until the server has done everything it was sent before: let the
-    /// queued workspace tasks run, then make a round trip, which brings the
-    /// analysis up to date before it is answered.
+    /// Wait until the server has done everything it was sent before, by a
+    /// request and not by a time: the supervisor passes what the client
+    /// sends on in its order, and the worker takes a message only when no
+    /// task is left that an earlier one queued, and brings the analysis up
+    /// to date before it answers a request (`GlobalState::main_loop`,
+    /// `on_message`). So the answer comes after every event before it.
     pub fn sync(&mut self) {
-        std::thread::sleep(Duration::from_millis(400));
-        // A request that the server does not have: its answer, an error,
+        // A request for a file that the server does not have: its answer
         // comes after everything before it
         self.answer(
             "textDocument/documentSymbol",
@@ -510,7 +519,7 @@ impl Client {
 
     /// The exit status, or `None` if the server is still running after 20 s.
     pub fn wait_exit(&mut self) -> Option<ExitStatus> {
-        let deadline = Instant::now() + Duration::from_secs(20);
+        let deadline = Instant::now() + limits::guard(20);
         while Instant::now() < deadline {
             if let Some(status) = self.child.try_wait().unwrap() {
                 return Some(status);

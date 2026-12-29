@@ -9,7 +9,7 @@
 
 mod support;
 
-use support::{Client, Diagnostic, Workspace};
+use support::{Client, Diagnostic, Workspace, limits};
 
 /// A model with one error, in the topology `Before`, which is where
 /// `fpp-check` stops, and a valid topology `After`, which the pass that
@@ -58,8 +58,8 @@ fn analysis(name: &str, text: &str, slow: u32) -> (Vec<Diagnostic>, bool) {
         &[
             ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", &slow),
             // The slowed analysis is not what is tested for its time
-            ("FPP_LSP_TIME_LIMIT_MS", "600000"),
-            ("FPP_LSP_EDIT_LIMIT_MS", "600000"),
+            ("FPP_LSP_TIME_LIMIT_MS", &limits::none_of_the_product()),
+            ("FPP_LSP_EDIT_LIMIT_MS", &limits::none_of_the_product()),
         ],
     );
     let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
@@ -181,9 +181,11 @@ fn a_late_request_fails_and_the_diagnostics_are_those_of_the_text() {
         &["--fault-injection"],
         &[
             // The waits alone take over 5 s, in a build of any speed
-            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "5"),
-            ("FPP_LSP_TIME_LIMIT_MS", "1000"),
-            ("FPP_LSP_EDIT_LIMIT_MS", "600000"),
+            // Each time of the product by the one factor: the limit stays
+            // a fifth of the waits
+            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", &limits::milliseconds(5)),
+            ("FPP_LSP_TIME_LIMIT_MS", &limits::milliseconds(1000)),
+            ("FPP_LSP_EDIT_LIMIT_MS", &limits::none_of_the_product()),
         ],
     );
     let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
@@ -237,9 +239,9 @@ fn an_edit_ends_the_analysis_of_the_text_before_it() {
     let client = Client::spawn_with(
         &["--fault-injection"],
         &[
-            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "20"),
-            ("FPP_LSP_TIME_LIMIT_MS", "1000"),
-            ("FPP_LSP_EDIT_LIMIT_MS", "300"),
+            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", &limits::milliseconds(20)),
+            ("FPP_LSP_TIME_LIMIT_MS", &limits::milliseconds(1000)),
+            ("FPP_LSP_EDIT_LIMIT_MS", &limits::milliseconds(300)),
         ],
     );
     let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
