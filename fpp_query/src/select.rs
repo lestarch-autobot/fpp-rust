@@ -6,6 +6,7 @@ use crate::query::{Meta, Query};
 use fpp_ast::{AstNode, MoveWalkable, Node, TransUnit, Visitor};
 use fpp_core::{Annotated, Span, Spanned};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::ops::ControlFlow;
 
 /// The kinds that name a scope, and therefore contribute to `$@scope`
@@ -23,6 +24,8 @@ pub struct Group {
     pub where_: Option<Query>,
     pub name: Option<Query>,
     pub suffixes: Vec<String>,
+    /// Whether all matches generate one file, which is then no duplicate
+    pub shared: bool,
 }
 
 impl Group {
@@ -46,9 +49,10 @@ pub struct Matches {
 /// Run every group over every translation unit.
 ///
 /// Returns `Err(Diagnosed)` after emitting a diagnostic if a query fails to
-/// evaluate.
+/// evaluate, or, with `unique`, if two definitions generate the same file.
 pub fn run<'ast>(
     groups: &[Group],
+    unique: bool,
     units: impl Iterator<Item = &'ast TransUnit>,
 ) -> Result<Matches, Diagnosed> {
     let needs: Vec<_> = groups.iter().map(Group::needs).collect();
@@ -56,6 +60,7 @@ pub fn run<'ast>(
     let mut walk = Walk {
         stack: Vec::new(),
         stems: vec![Vec::new(); groups.len()],
+        files: unique.then(HashMap::new),
         failed: false,
     };
     let _ = selector.visit_trans_units(&mut walk, units);
@@ -74,7 +79,38 @@ struct Walk<'ast> {
     /// Enclosing nodes, outermost first, excluding the node being visited.
     stack: Vec<Node<'ast>>,
     stems: Vec<Vec<String>>,
+    /// With `unique`, the definition that generates each file
+    files: Option<HashMap<String, Span>>,
     failed: bool,
+}
+
+impl Walk<'_> {
+    /// Reports the first file of `group` that an earlier definition generates
+    fn check_unique(&mut self, group: &Group, stem: &str, span: Span) {
+        let Some(files) = self.files.as_mut().filter(|_| !group.shared) else {
+            return;
+        };
+        for suffix in &group.suffixes {
+            let file = format!("{stem}{suffix}");
+            if let Some(previous) = files.get(&file) {
+                span.error(format!("duplicate {} {file}", file_type(suffix)))
+                    .span_note(*previous, "previous file would be generated here")
+                    .emit();
+                self.failed = true;
+                return;
+            }
+            files.insert(file, span);
+        }
+    }
+}
+
+/// A generated file as `fpp-filenames` calls it in an error
+fn file_type(suffix: &str) -> &'static str {
+    match suffix.rsplit('.').next() {
+        Some("hpp" | "cpp") => "C++ file",
+        Some("json") => "JSON file",
+        _ => "file",
+    }
 }
 
 impl<'ast> Visitor<'ast> for Selector<'_> {
@@ -89,7 +125,10 @@ impl<'ast> Visitor<'ast> for Selector<'_> {
                 continue;
             }
             match self.select(group, &self.needs[index], node, &a.stack) {
-                Ok(Some(stem)) => a.stems[index].push(stem),
+                Ok(Some(stem)) => {
+                    a.check_unique(group, &stem, node.span());
+                    a.stems[index].push(stem);
+                }
                 Ok(None) => {}
                 Err(Diagnosed) => {
                     a.failed = true;

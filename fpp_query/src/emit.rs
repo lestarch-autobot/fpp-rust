@@ -7,6 +7,7 @@
 //! matched, because `file(STRINGS)` on a missing file is a hard `FATAL_ERROR`.
 
 use crate::select::{Group, Matches};
+use fpp_core::output::cannot_write;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -39,8 +40,7 @@ fn join(base: &Path, stem: &str, suffix: &str) -> String {
 /// Write `text` to `path`, creating parent directories.
 pub fn write(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        std::fs::create_dir_all(parent).map_err(|e| cannot_write(parent.display(), &e))?;
     }
-    std::fs::write(path, text).map_err(|e| format!("cannot write {}: {e}", path.display()))
+    std::fs::write(path, text).map_err(|e| cannot_write(path.display(), &e))
 }

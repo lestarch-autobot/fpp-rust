@@ -31,8 +31,8 @@ pub struct Diagnosed;
 pub enum Failed {
     /// Diagnostics were emitted.
     Diagnosed,
-    /// I/O or usage failure, with a message not yet printed.
-    Io(String),
+    /// The arguments are wrong, with a message not yet printed.
+    Usage(String),
 }
 
 impl From<Diagnosed> for Failed {
@@ -78,6 +78,9 @@ impl Expansions {
 pub struct RuleSet {
     pub groups: Vec<Group>,
     pub expand: Expansions,
+    /// Whether two definitions that generate the same file are an error, as in
+    /// `fpp-filenames`
+    pub unique: bool,
 }
 
 /// Everything that happens inside the one `fpp_core::run` scope.
@@ -94,6 +97,7 @@ pub fn run(
         None => RuleSet {
             groups: Vec::new(),
             expand: Expansions::NONE,
+            unique: false,
         },
     };
 
@@ -109,10 +113,12 @@ pub fn run(
         return Ok(Output::Json(fields::json(&units)));
     }
     if let Some(kind) = &args.fields {
-        return Ok(Output::Report(fields::describe(kind, &units)));
+        return fields::describe(kind, &units)
+            .map(Output::Report)
+            .map_err(Failed::Usage);
     }
 
-    let matches = select::run(&rule_set.groups, units.iter())?;
+    let matches = select::run(&rule_set.groups, rule_set.unique, units.iter())?;
     Ok(Output::Paths(emit::render(
         &rule_set.groups,
         &matches,

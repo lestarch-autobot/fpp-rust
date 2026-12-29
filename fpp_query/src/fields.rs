@@ -141,8 +141,8 @@ impl serde_json::ser::Formatter for Indented {
 }
 
 /// With no kind, every selectable kind name. With a kind, the fields of the first
-/// node of that kind found in the inputs.
-pub fn describe(kind: &str, units: &[TransUnit]) -> String {
+/// node of that kind found in the inputs. The error is a kind that is none.
+pub fn describe(kind: &str, units: &[TransUnit]) -> Result<String, String> {
     if kind.is_empty() {
         let mut out = String::from("Selectable node kinds (use as a group's `node`):\n\n");
         for name in Node::KIND_NAMES {
@@ -155,11 +155,19 @@ pub fn describe(kind: &str, units: &[TransUnit]) -> String {
         out.push_str(
             "\n`--fields <KIND> <FILES>` lists one node's fields; `--json <FILES>` dumps the model.\n",
         );
-        return out;
+        return Ok(out);
     }
 
     if !crate::naming::kind_is_selectable(kind) {
-        return format!("`{kind}` is not a selectable node kind; run `--fields` for the list.\n");
+        let (problem, notes) = crate::naming::kind_problem(kind);
+        let kinds: Vec<&str> = (Node::KIND_NAMES.iter().copied())
+            .filter(|name| crate::naming::kind_is_selectable(name))
+            .collect();
+        let notes = notes.join("; ");
+        return Err(format!(
+            "{problem}: {notes}\nthe kinds are {}",
+            kinds.join(", ")
+        ));
     }
 
     let Some(found) = first_of_kind(kind, units) else {
@@ -168,11 +176,11 @@ pub fn describe(kind: &str, units: &[TransUnit]) -> String {
         } else {
             "the given files contain none; name one that does"
         };
-        return format!(
+        return Ok(format!(
             "`{kind}` fields are read from a real node, so {where_to_look}:\n\
              \x20   fpp-query --fields {kind} <FILES>\n\
              `--json <FILES>` dumps the whole model.\n"
-        );
+        ));
     };
 
     let mut out = format!("{kind}\n\n  fields (`$.<name>`):\n");
@@ -198,7 +206,7 @@ pub fn describe(kind: &str, units: &[TransUnit]) -> String {
          \x20   $@qualified scope and name              $@stem      default filename stem\n\
          \x20   $^          immediate parent            $^Kind      nearest enclosing Kind\n",
     );
-    out
+    Ok(out)
 }
 
 /// A one-word description of a serialized field's shape.

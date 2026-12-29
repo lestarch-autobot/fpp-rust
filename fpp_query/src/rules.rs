@@ -18,6 +18,9 @@ struct RulesFile {
     /// group in the file means.
     #[serde(default)]
     expand: Option<Spanned<ExpandValue>>,
+    /// Two definitions that generate the same file are an error.
+    #[serde(default)]
+    unique: bool,
     #[serde(default)]
     group: Vec<Spanned<GroupTable>>,
 }
@@ -31,6 +34,9 @@ struct GroupTable {
     #[serde(default)]
     name: Option<Spanned<String>>,
     generate: Vec<Spanned<String>>,
+    /// Every match of the group adds to the same file: no error with `unique`.
+    #[serde(default)]
+    shared: bool,
 }
 
 /// What one name in an `expand` list does to the set being read.
@@ -194,6 +200,7 @@ pub fn load(input: &Input) -> Result<RuleSet, Diagnosed> {
     Ok(RuleSet {
         groups,
         expand: expand?,
+        unique: parsed.unique,
     })
 }
 
@@ -324,6 +331,7 @@ fn group(file: SourceFile, source: &str, table: &Spanned<GroupTable>) -> Result<
         where_: where_.unwrap_or(None),
         name: name.unwrap_or(None),
         suffixes,
+        shared: raw.shared,
     })
 }
 

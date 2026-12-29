@@ -103,7 +103,9 @@ context of its `include`** — a fragment included in a `component { ... }` body
 formatted as component members, one in a `topology { ... }` body as topology
 members, and so on, so you do not need `--entry` for fragments reached this way.
 
-State-machine includes have no standalone entrypoint and are left untouched.
+A fragment included in a `state machine { ... }` or a `state { ... }` body is
+formatted as members of a state machine (`--entry state-machine`) or of a state
+(`--entry state`).
 
 Note: the language-server integration never follows includes; it only ever
 formats the current document buffer.
@@ -124,6 +126,14 @@ fpp-format --entry component ports.fppi
 
 # An .fppi included inside a `topology { ... }` body
 fpp-format --entry topology connections.fppi
+
+# An .fppi included inside a `telemetry packets { ... }` or a `packet { ... }` body
+fpp-format --entry tlm-packet-set packets.fppi
+fpp-format --entry tlm-packet channels.fppi
+
+# An .fppi included inside a `state machine { ... }` or a `state { ... }` body
+fpp-format --entry state-machine machine.fppi
+fpp-format --entry state state.fppi
 ```
 
 If you omit `--entry`, the `module` rule is used, which is correct for normal

@@ -125,7 +125,7 @@ print(fpp.Diagnostic(
     span=node.span,
     children=[fpp.DiagnosticMessage("delete it")],
 ))
-#  --> mem.fpp:4:3
+#  --> <string>:4:3
 #   |
 # 4 |   constant answer = 6 * 7
 #   |   ^^^^^^^^^^^^^^^^^^^^^^^ answer is unused

@@ -98,7 +98,7 @@ fn the_annotations_of_a_connection_are_queryable() {
         names(&out, dir.path())
     };
     // By the line of the connection, which is not that of its first annotation
-    let line = r#""c" + $@line"#;
+    let line = r#""c" + str($@line)"#;
     assert_eq!(
         select("true", line, &with),
         ["c11.x", "c12.x", "c14.x", "c6.x", "c9.x"]
@@ -377,4 +377,90 @@ fn a_bare_question_mark_is_not_an_operator() {
         MODEL,
     );
     assert_eq!(names(&glob, dir.path()), ["T1Ac.cpp", "T2Ac.cpp"]);
+}
+
+/// Every kind of error of the rule language: located in the rules file, with
+/// the status 1 and no list. (nasa/fpp has no such language to compare with.)
+#[test]
+fn every_error_of_the_language_is_reported() {
+    let dir = TempDir::new("language_errors");
+    let mut wrong = Vec::new();
+    for (where_, message) in [
+        // Names
+        ("size($.name) == 1", "unknown function `size`"),
+        ("$@size == 1", "unknown metadata"),
+        ("$.nmae == \"C\"", "has no field `nmae`"),
+        ("name == \"C\"", "unknown name `name` in query"),
+        // Syntax
+        ("$.name ==", "expected a value, found"),
+        ("len($.name", "expected"),
+        ("len($.name, 1) == 1", "takes 1 argument"),
+        ("$.name == \"C", "unterminated string"),
+        ("$.name \u{2260} \"C\"", "unexpected character"),
+        // Types
+        (
+            "$.name",
+            "a query must be true or false, found the string `C`",
+        ),
+        ("$.name == 1", "cannot compare"),
+        ("$.name < 1", "`<` needs a string, found the number 1"),
+        ("len(1) == 1", "`len` needs a string, found the number 1"),
+        (
+            "lower(true) == \"\"",
+            "`lower` needs a string, found `true`",
+        ),
+        (
+            "$.name contains 1",
+            "`contains` needs a string, found the number 1",
+        ),
+        (
+            "$.name + 1 == \"C1\"",
+            "`+` needs a string, found the number 1",
+        ),
+        (
+            "1 + $.name == \"1C\"",
+            "`+` needs a string, found the number 1",
+        ),
+        ("$.name + true == \"\"", "`+` needs a string, found `true`"),
+        (
+            "replace($.name, \"\", \"x\") == \"\"",
+            "`replace` needs something to look for",
+        ),
+        (
+            "$.name.data.more == 1",
+            "cannot read field `more` of the string `C`",
+        ),
+    ] {
+        let out = group(
+            &dir,
+            &format!("node = \"DefComponent\"\nwhere = '{where_}'\ngenerate = [\".x\"]"),
+            MODEL,
+        );
+        let error = stderr(&out);
+        assert_eq!(out.status.code(), Some(1), "{where_}: {error}");
+        assert!(out.stdout.is_empty(), "{where_}");
+        if !error.contains(message) || !error.contains("rules.toml:3:") {
+            wrong.push(format!("{where_}: not {message}: {error}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// `+` is between two strings or two numbers; `str()` makes a string of a number.
+#[test]
+fn plus_takes_two_strings_or_two_numbers() {
+    let dir = TempDir::new("plus");
+    let stem = |name: &str| {
+        let out = group(
+            &dir,
+            &format!(
+                "node = \"DefComponent\"\nwhere = '$.name == \"C\"'\nname = '{name}'\ngenerate = [\".x\"]"
+            ),
+            MODEL,
+        );
+        names(&out, dir.path())
+    };
+    assert_eq!(stem(r#"$.name + "1""#), ["C1.x"]);
+    assert_eq!(stem("$.name + str(1 + 2)"), ["C3.x"]);
+    assert_eq!(stem("$.name + str(true) + str($.name)"), ["CtrueC.x"]);
 }
