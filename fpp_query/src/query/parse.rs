@@ -37,6 +37,11 @@ pub const FUNCTIONS: &[Function] = &[
         arity: 3,
         help: "replace every occurrence: replace($@qualified, \".\", \"_\")",
     },
+    Function {
+        name: "str",
+        arity: 1,
+        help: "a number or a bool as a string: \"line\" + str($@line)",
+    },
 ];
 
 /// Words that are operators rather than identifiers.

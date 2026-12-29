@@ -45,7 +45,7 @@ impl Default for FormatOptions {
 pub enum FormatError {
     /// The input has a syntax error; nothing was formatted
     ParseError(SyntaxFailure),
-    /// I/O error occurred while reading or writing files
+    /// A file was not read; the message of the error names it
     IoError(io::Error),
     /// An `include` cycle was detected while formatting recursively. The vector
     /// is the include chain, ending with the file that closes the cycle.
@@ -53,6 +53,12 @@ pub enum FormatError {
 }
 
 impl FormatError {
+    /// That the file `path` was not read
+    fn unread(path: &Path, error: &io::Error) -> Self {
+        let message = fpp_core::output::cannot_read(path.display(), error);
+        FormatError::IoError(io::Error::new(error.kind(), message))
+    }
+
     /// Name the file of a syntax error that was found in text read from `path`
     pub fn in_file(self, path: &Path) -> Self {
         match self {
@@ -109,17 +115,16 @@ impl std::fmt::Display for SyntaxFailure {
     }
 }
 
-impl From<io::Error> for FormatError {
-    fn from(err: io::Error) -> Self {
-        FormatError::IoError(err)
-    }
+/// The text of the file `path`
+fn read(path: &Path) -> Result<String, FormatError> {
+    fpp_fs::read_text(path).map_err(|error| FormatError::unread(path, &error))
 }
 
 impl std::fmt::Display for FormatError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FormatError::ParseError(failure) => write!(f, "{failure}"),
-            FormatError::IoError(err) => write!(f, "I/O error: {}", err),
+            FormatError::IoError(err) => write!(f, "{err}"),
             FormatError::IncludeCycle(chain) => {
                 write!(f, "include cycle detected: ")?;
                 for (i, p) in chain.iter().enumerate() {
@@ -182,7 +187,7 @@ pub(crate) fn restore_line_endings(original: &str, formatted: String) -> String 
 /// This reads the file, formats it, and returns the result without
 /// modifying the original file.
 pub fn format_file(path: &Path, entry: TopEntryPoint) -> Result<String, FormatError> {
-    let text = fpp_fs::read_text(path)?;
+    let text = read(path)?;
     format_text(&text, entry, FormatOptions::default()).map_err(|error| error.in_file(path))
 }
 

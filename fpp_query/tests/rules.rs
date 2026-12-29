@@ -319,12 +319,12 @@ fn malformed_toml_is_reported_with_a_caret() {
 }
 
 #[test]
-fn an_unreadable_rules_file_exits_two() {
+fn an_unreadable_rules_file_exits_one() {
     let out = Command::new(bin())
         .args(["--rules", "/nonexistent/rules.toml", "--", "x.fpp"])
         .output()
         .unwrap();
-    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(out.status.code(), Some(1));
     assert!(
         String::from_utf8_lossy(&out.stderr).contains("cannot read"),
         "{}",
@@ -929,5 +929,31 @@ fn expand_below_a_group_says_where_it_belongs() {
             "for `{value}`: {text}"
         );
         assert!(text.contains("rules.toml:4:"), "for `{value}`: {text}");
+    }
+}
+
+/// With `unique`, two matches that generate one file are an error with both
+/// places, but for a group whose matches share the file; without, one line.
+#[test]
+fn unique_refuses_a_file_that_two_definitions_generate() {
+    let model = "module M {\n  array A = [3] U32\n}\narray A = [3] U32\n";
+    let run = |tag: &str, head: &str, shared: &str| {
+        let dir = TempDir::new(tag);
+        let text = format!("{head}[[group]]\nnode = \"DefArray\"\n{shared}generate = [\".x\"]\n");
+        common::query(&dir, &text, model)
+    };
+    for (tag, head, shared) in [
+        ("unique_absent", "", ""),
+        ("unique_false", "unique = false\n", ""),
+        ("unique_shared", "unique = true\n", "shared = true\n"),
+    ] {
+        assert_eq!(common::lines(&run(tag, head, shared)).len(), 1, "{tag}");
+    }
+    let out = run("unique_true", "unique = true\n", "");
+    let error = stderr(&out);
+    assert_eq!(out.status.code(), Some(1), "{error}");
+    assert!(out.stdout.is_empty());
+    for part in ["duplicate file A.x", "m.fpp:4:1", "m.fpp:2:3"] {
+        assert!(error.contains(part), "{part}: {error}");
     }
 }

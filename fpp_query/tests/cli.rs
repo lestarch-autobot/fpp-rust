@@ -105,7 +105,7 @@ fn unreadable_input_exits_two() {
         "--",
         "/nonexistent/nope.fpp",
     ]);
-    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(out.status.code(), Some(1));
     assert!(stderr(&out).contains("cannot read"), "{}", stderr(&out));
 }
 
@@ -274,4 +274,21 @@ fn shared_rules_select_one_definition() {
         MODEL,
     );
     assert_eq!(names(&out, dir.path()), ["T1TopologyAc.hpp"]);
+}
+
+/// A kind that does not exist is a wrong argument, and the answer lists those
+/// that do; so is a run that names no file.
+#[test]
+fn wrong_arguments_exit_two() {
+    for args in [&["--fields", "Nope"][..], &["--fields", "SpecPortInstance"]] {
+        let out = run(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(out.stdout.is_empty(), "{args:?}");
+        let error = stderr(&out);
+        assert!(error.starts_with("fpp-query: "), "{error}");
+        assert!(error.contains("DefTopology"), "{error}");
+    }
+    let out = run(&["--json"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("no input files given"));
 }

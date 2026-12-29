@@ -1,4 +1,5 @@
 use fpp_ast::{DefModuleTemplate, ModuleMember, MutVisitor, QualIdent, Replicator, TransUnit};
+use fpp_core::output::cannot_read;
 use fpp_core::{SourceFile, Spanned};
 use std::path::{Path, PathBuf};
 
@@ -9,8 +10,7 @@ pub struct Input {
 
 /// Must be called outside the `fpp_core::run` scope.
 pub fn read_one(path: &Path) -> Result<Input, String> {
-    let content =
-        fpp_fs::read_text(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let content = fpp_fs::read_text(path).map_err(|e| cannot_read(path.display(), &e))?;
     Ok(Input {
         uri: path.to_string_lossy().into_owned(),
         content,
@@ -28,8 +28,7 @@ pub fn read(paths: &[PathBuf]) -> Result<Vec<Input>, String> {
             continue;
         }
         seen.push(path);
-        let content =
-            fpp_fs::read_text(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let content = fpp_fs::read_text(path).map_err(|e| cannot_read(path.display(), &e))?;
         inputs.push(Input {
             uri: path.to_string_lossy().into_owned(),
             content,

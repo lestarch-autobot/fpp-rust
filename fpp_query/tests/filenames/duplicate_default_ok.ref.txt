@@ -1,0 +1,9 @@
+fpp-filenames
+duplicate_default_ok.fpp:14.3
+  enum E { X, Y }
+  ^
+error: duplicate C++ file EEnumAc.hpp
+previous file would be generated here:
+duplicate_default_ok.fpp:1.1
+enum E { X, Y }
+^

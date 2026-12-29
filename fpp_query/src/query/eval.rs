@@ -148,8 +148,8 @@ impl<'b, B: Bindings + ?Sized> Ev<'b, B> {
                 if let (Some(x), Some(y)) = (l.as_i64(), r.as_i64()) {
                     return Ok(Cow::Owned(Value::from(x.saturating_add(y))));
                 }
-                let mut s = self.stringify(&l, *span)?;
-                s.push_str(&self.stringify(&r, *span)?);
+                let mut s = self.operand(&l, *span)?.to_string();
+                s.push_str(self.operand(&r, *span)?);
                 Ok(Cow::Owned(Value::String(s)))
             }
             Expr::Call { name, args, span } => self.call(name, args, *span),
@@ -275,6 +275,15 @@ impl<'b, B: Bindings + ?Sized> Ev<'b, B> {
                 Ok(Cow::Owned(Value::from(
                     u64::try_from(n).unwrap_or(u64::MAX),
                 )))
+            }
+            "str" => {
+                let v = self.expr(&args[0])?;
+                let out = match v.as_ref() {
+                    Value::Number(n) => n.to_string(),
+                    Value::Bool(x) => x.to_string(),
+                    other => self.as_str(other, args[0].span(), "str")?.to_string(),
+                };
+                Ok(Cow::Owned(Value::String(out)))
             }
             "lower" | "upper" => {
                 let v = self.expr(&args[0])?;
@@ -447,12 +456,15 @@ impl<'b, B: Bindings + ?Sized> Ev<'b, B> {
         }
     }
 
-    fn stringify(&self, v: &Value, span: Span) -> Result<String, Diagnosed> {
-        match v {
-            Value::Number(n) => Ok(n.to_string()),
-            Value::Bool(x) => Ok(x.to_string()),
-            other => Ok(self.as_str(other, span, "+")?.to_string()),
+    /// An operand of `+` that is not between two numbers
+    fn operand<'v>(&self, v: &'v Value, span: Span) -> Result<&'v str, Diagnosed> {
+        if matches!(v, Value::Number(_) | Value::Bool(_)) {
+            self.err(span, format!("`+` needs a string, found {}", describe(v)))
+                .note("`str()` makes a string of a number or a bool")
+                .emit();
+            return Err(Diagnosed);
         }
+        self.as_str(v, span, "+")
     }
 }
 

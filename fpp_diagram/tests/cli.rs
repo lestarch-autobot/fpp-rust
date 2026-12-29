@@ -369,3 +369,50 @@ fn of_the_errors_of_a_model_the_first_is_written() {
     assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert_eq!(stderr.matches(" --> ").count(), 1, "{stderr}");
 }
+
+/// An option that does not apply to the kind of diagram is refused, not ignored.
+#[test]
+fn an_option_that_does_not_apply_is_refused() {
+    let model =
+        "passive component C { }\nstate machine S { initial enter A\n state A }\ntopology T { }\n";
+    let option = |kind: &str, name: &str, option: &[&str]| {
+        let mut args = vec!["--kind", kind, "--name", name];
+        args.extend(option);
+        run(&args, model)
+    };
+    let mode = &["--mode", "uml"][..];
+    let hide = &["--hide-unused-ports"][..];
+    for (kind, name, given, accepted) in [
+        ("state-machine", "S", mode, true),
+        ("component", "C", mode, false),
+        ("topology", "T", mode, false),
+        ("topology", "T", hide, true),
+        ("component", "C", hide, false),
+        ("state-machine", "S", hide, false),
+    ] {
+        let out = option(kind, name, given);
+        let text = output_text(&out);
+        let status = if accepted { 0 } else { 2 };
+        assert_eq!(out.status.code(), Some(status), "{kind} {given:?}: {text}");
+        assert_eq!(out.stdout.is_empty(), !accepted, "{kind} {given:?}");
+        assert!(accepted || text.contains(given[0]), "{kind}: {text}");
+    }
+}
+
+/// An input that cannot be read is no usage error: status 1, and the tool, the
+/// file and the reason in one line.
+#[test]
+fn an_input_that_cannot_be_read_exits_one() {
+    let dir = temp_dir("unreadable");
+    let invalid = dir.join("invalid.fpp");
+    std::fs::write(&invalid, b"constant a = \"\xff\"\n").unwrap();
+    for file in [dir.join("absent.fpp"), invalid, dir.clone()] {
+        let file = file.to_str().unwrap();
+        let out = run(&["--name", "S", file], "");
+        let text = output_text(&out);
+        assert_eq!(out.status.code(), Some(1), "{text}");
+        let start = format!("fpp-diagram: cannot read {file}: ");
+        assert!(text.starts_with(&start), "{text}");
+        assert_eq!(text.lines().count(), 1, "{text}");
+    }
+}

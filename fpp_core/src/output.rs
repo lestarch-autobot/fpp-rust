@@ -53,6 +53,29 @@ pub fn to_stderr(text: &str) {
     let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
 }
 
+/// The status of a developer tool whose input is refused or whose input or
+/// output fails, as of the compiler tools
+pub const FAILED: i32 = 1;
+
+/// The status of a developer tool whose arguments are wrong, as of `clap`
+pub const USAGE: i32 = 2;
+
+/// Ends the tool: `tool: message` and [`FAILED`] or [`USAGE`]
+pub fn fail(tool: &str, status: i32, message: impl std::fmt::Display) -> ! {
+    to_stderr(&format!("{tool}: {message}\n"));
+    std::process::exit(status)
+}
+
+/// That `what`, a path or `the standard input`, was not read
+pub fn cannot_read(what: impl std::fmt::Display, error: &io::Error) -> String {
+    format!("cannot read {what}: {error}")
+}
+
+/// That `what`, a path or `the standard output`, was not written
+pub fn cannot_write(what: impl std::fmt::Display, error: &io::Error) -> String {
+    format!("cannot write {what}: {error}")
+}
+
 /// A line on the standard error, with the arguments of `format!`:
 /// [`to_stderr`](crate::output::to_stderr)
 #[macro_export]

@@ -13,7 +13,7 @@ pub fn kind_is_selectable(kind: &str) -> bool {
 }
 
 /// Why `kind` cannot be selected: the headline, then any notes.
-fn kind_problem(kind: &str) -> (String, Vec<String>) {
+pub fn kind_problem(kind: &str) -> (String, Vec<String>) {
     if let Some((transparent, concrete)) = TRANSPARENT_KINDS.iter().find(|(k, _)| *k == kind) {
         return (
             format!("`{transparent}` is a transparent wrapper"),

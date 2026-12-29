@@ -1,0 +1,9 @@
+fpp-filenames
+duplicate_shadowed_ok.fpp:9.3
+  active component C {
+  ^
+error: duplicate C++ file CTester.hpp
+previous file would be generated here:
+duplicate_shadowed_ok.fpp:1.1
+passive component C {
+^

@@ -3,6 +3,9 @@
 # these files too.
 expand = ["templates"]
 
+# As in `fpp-filenames`, two definitions that generate the same file are an error.
+unique = true
+
 [[group]]
 node = "DefComponent"
 generate = ["GTestBase.hpp", "GTestBase.cpp", "TesterBase.hpp", "TesterBase.cpp"]

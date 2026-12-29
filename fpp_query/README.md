@@ -39,12 +39,14 @@ groups.
 | `where`    | Predicate the definition must satisfy.                 |
 | `name`     | Expression overriding the file stem.                   |
 | `generate` | Suffixes appended to the stem. Required, non-empty.    |
+| `shared`   | `true`: all matches add to one file, no error with `unique`. |
 
 One file-wide key sits above the first `[[group]]`:
 
 | Key      | Meaning                                                                   |
 | -------- | ------------------------------------------------------------------------- |
 | `expand` | Which expansions to match against. Default none; the spellings are below. |
+| `unique` | `true`: two matches that generate the same file are an error. Default `false`: the file is listed once. |
 
 **Write a query as a TOML literal string** — `where = '$.is_deployment'`, in single
 quotes. A query needs `"` for its own string literals, and a literal string carries
@@ -178,14 +180,17 @@ fpp-query --rules presets/autocode.toml -d "$OUT" -- "$@"
 ```
 
 Copy the file into your project and delete the groups you do not want — but keep its
-`expand`, or the definitions a template expansion contributes drop out of the list.
+`expand`, or the definitions a template expansion contributes drop out of the list,
+and its `unique`, or a duplicate file is listed once and not reported.
 Its comments explain each rule, and it is the tested spelling of them:
 `tests/filenames.rs` runs these presets against upstream's own suite — the models in
 `tests/filenames/` and the `include*` and `ok*` reference outputs are copied verbatim
 from the Scala compiler's `compiler/tools/fpp-filenames/test` — so the file you copy
-is the one held to upstream's output, not a transcription of it. The output is
+is the one held to upstream's output, not a transcription of it. The list is
 upstream's byte for byte on a model without a template expansion, and not on a
-model with one:
+model with one. A model in which two definitions generate the same file is refused
+with the status 1, as by `fpp-filenames` (`unique`, above); the error names the same
+file and places in the format of this tool.
 
 **Not byte for byte with `fpp-filenames` on template expansions.** For a model that uses a template expansion, upstream
 `fpp-filenames` leaves out the files of the definitions the expansion contributes,
@@ -193,7 +198,9 @@ while `fpp-to-cpp` writes them. The presets list the files `fpp-to-cpp` writes
 (for `tests/filenames/template.fpp`, also `TemplateArrArrayAc.*` and
 `TemplateCompComponentAc.*`; for `tools/fpp-to-cpp/test/template/primitive.fpp`
 of the reference, also `AArrayAc.cpp`), so on such a model they name more files than
-`fpp-filenames`; the expected names of those cases are in
+`fpp-filenames`. Inside an `expand` block `fpp-filenames` also leaves out the name of
+the component or state machine around a definition (`StateEnumAc.*` for
+`U1_StateEnumAc.*`), and so may refuse a model that `fpp-to-cpp` accepts; the expected names of those cases are in
 `tests/filenames/expansion*.ref.txt`. On models without template expansions the
 output is the same. For the exact upstream answer use this repository's
 `fpp-filenames`.
@@ -231,8 +238,8 @@ while `$.members[0].DefComponent.annotations.pre` reaches a *nested* one's.
 ### Operators
 
 `==` `!=` `<` `<=` `>` `>=` · `contains` `starts_with` `ends_with` `matches` (glob:
-`*`, `?`, `\`) · `in` · `+` (concatenation) · `&&` `||` `!` · `len()` `lower()`
-`upper()` `join()` `replace()` · `"str"` `'str'` `42` `true` `false` `null` `[a, b]`
+`*`, `?`, `\`) · `in` · `+` (two strings or two numbers) · `&&` `||` `!` · `len()` `lower()`
+`upper()` `join()` `replace()` `str()` · `"str"` `'str'` `42` `true` `false` `null` `[a, b]`
 
 A **list on the left** of `contains` / `starts_with` / `ends_with` / `matches` holds
 when any element does. `==` deliberately does not lift, so use `in` for exact

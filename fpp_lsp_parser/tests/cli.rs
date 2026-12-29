@@ -89,9 +89,18 @@ fn usage_and_argument_errors() {
     assert!(stdout.starts_with("Usage: fpp_lsp_parser"), "{stdout}");
 
     for (args, message) in [
-        (&["--entry"][..], "error: --entry requires an argument"),
-        (&["--entry", "port"][..], "error: unknown entrypoint: port"),
-        (&["--verbose"][..], "error: unexpected argument: --verbose"),
+        (
+            &["--entry"][..],
+            "fpp_lsp_parser: --entry requires an argument",
+        ),
+        (
+            &["--entry", "port"][..],
+            "fpp_lsp_parser: unknown entrypoint: port",
+        ),
+        (
+            &["--verbose"][..],
+            "fpp_lsp_parser: unexpected argument: --verbose",
+        ),
     ] {
         let (success, _, stderr) = run(args, b"");
         assert!(!success, "{args:?}");
