@@ -60,7 +60,8 @@ jobs:
   build-test:
     name: Build & Test (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    # 45: Linux runs the tests twice (about 20 minutes with one run)
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -95,6 +96,18 @@ jobs:
         # test whose processes hold more than 3 GiB together is ended.
         timeout-minutes: 22
         run: python3 scripts/ci-watchdog.py --minutes 20 --log "$RUNNER_TEMP/ci-watchdog.log" -- python3 scripts/test-each.py --log "$RUNNER_TEMP/test-each.log"
+      # macOS has its temporary directory behind a link (`/var` is
+      # `/private/var`), Linux has not: a test that takes a path of that
+      # directory for the real one fails on macOS only (five hover tests
+      # of the eighteenth review). Linux runs every test once more with
+      # such a directory.
+      - name: Test with the temporary directory through a link (Linux)
+        if: ${{ runner.os == 'Linux' }}
+        timeout-minutes: 22
+        run: |
+          mkdir "$RUNNER_TEMP/real-tmp"
+          ln -s real-tmp "$RUNNER_TEMP/linked-tmp"
+          TMPDIR="$RUNNER_TEMP/linked-tmp" python3 scripts/ci-watchdog.py --minutes 20 --log "$RUNNER_TEMP/ci-watchdog-linked.log" -- python3 scripts/test-each.py --log "$RUNNER_TEMP/test-each-linked.log"
       - name: Keep the looks of the watchdog
         if: always()
         uses: actions/upload-artifact@v4
@@ -103,6 +116,8 @@ jobs:
           path: |
             ${{ runner.temp }}/ci-watchdog.log
             ${{ runner.temp }}/test-each.log
+            ${{ runner.temp }}/ci-watchdog-linked.log
+            ${{ runner.temp }}/test-each-linked.log
           if-no-files-found: ignore
       # The lookup of locales reads files of the C library whose layout
       # follows the machine: compared with the library on this one too
