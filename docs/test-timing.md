@@ -64,10 +64,10 @@ on time is not listed.
 | --- | --- | --- | --- |
 | `editors/nvim/spec/fpp_spec.lua` `vim.wait(30000, ...)` | attach, diagnostics, completion arrive | hang guard | kept |
 | `editors/emacs/test/fpp-mode-test.el` 60 s loop, `eglot-connect-timeout 30` | the same | hang guard | kept |
-| `editors/code/test/e2e/suite.js` `TIMEOUT_MS` 60 s | a condition holds | hang guard | kept |
+| `editors/code/test/e2e/suite.js` `TIMEOUT_MS` 60 s | a condition holds | hang guard | **changed** (A3): times `FPP_TEST_TIME_FACTOR`, as every limit of the tests |
 | `editors/code/test/e2e/suite.js` `fpp.stateMachine.view-source` | was a loop of 50 waits of 100 ms after the close command (5 s), after which the test closed again and took the panel (eighteenth review, finding 4: 1 of 5 runs at a load of 21 to 39) | was a hang guard that was too short | **changed** in round eighteen: the test waits for an event of the tabs after which the source has no tab, under the 60 s guard; the close command is given again only after 15 s without such an event and with the focus read back on the source (a command that closed nothing was seen once in CI on aarch64, cause not found) |
 | `editors/code/test/e2e/suite.js` `pick` (`fpp.select`, `fpp.selectServer`) | was a pause of 1.5 s before keys were sent to a list of the editor, and 5 s for one choice | none | **changed** (review of area 6, A3): the extension asks through `ui` (`editors/code/src/ui.ts`) and the test answers there, by the label of the item; no list is shown. The failure on `main` (`timed out waiting for the setting to be cleared`, twice in 30 pushes) was not reproduced; what the code allows is the dialog of `fpp.stateMachine.export`, which the view opens when its picture arrives, over the list of the next command, and keys sent to a list that is not there. Neither can happen to a question that the editor never shows |
-| `editors/code/test/e2e/suite.js` `fpp.open`, `fpp.stateMachine.export` | were pauses of 0.5 to 1.5 s around closing a dialog | none | **changed** (A3): the case waits for the question (`asked`), which is closed unanswered |
+| `editors/code/test/e2e/suite.js` `fpp.open`, `fpp.stateMachine.export` | were pauses of 0.5 to 1.5 s around closing a dialog | none | **changed** (A3): the case waits for the question (`asked`), which is closed unanswered. `fpp.stateMachine.export` gives the export again until the view asks: a view that has not drawn yet has no picture and asks nothing (5 of 5 runs under `scripts/under-load.py` failed on the first export) |
 | `editors/code/test/e2e/suite.js` `fpp.diagram.open` | a pause of 1 s before a check that no second panel opened | wait; the case asserts that nothing happened, so a wait that is too short passes | kept |
 | `editors/intellij/src/test/kotlin/.../Fpp*Test.kt` 60 s, 120 s | diagnostics, completion arrive | hang guard | kept |
 
@@ -118,6 +118,7 @@ fails on a file with a timing site that this document does not name.
 | `scripts/limits.py`, `scripts/under-load.py`, `scripts/check-timing.py` | the factor; the words of the audit | no clock | new |
 | `.github/workflows/fprime.yml` `timeout: "600"` | the limit of the integration tests of F Prime | hang guard | listed |
 | `.github/workflows/reference.yml`, `.github/workflows/release.yml` `sleep` | a pause before a download is tried again; a wait for an index | no assertion on time | listed |
+| `.github/workflows/mutants.yml` `--timeout-multiplier 5` | the limit of `cargo mutants` for the tests of one mutant, five times their time without one | hang guard; a mutant over it is neither caught nor a survivor (`scripts/mutation-survivors.py`) | listed |
 | `FppClionEngineSmokeTest.kt`, `FppCompletionTest.kt`, `FppServerCommandsTest.kt` | 60 and 120 s for diagnostics and completion | hang guard | listed (the row of the editors above) |
 | `fpp_format/tests/array-struct.fpp`, `array-struct.ref.fpp`, `component.fpp`, `component.ref.fpp`, `state-machine.fpp`, `state-machine.ref.fpp`, `fpp_lsp_parser/tests/topology.ref.txt` | none: models with a member or a signal named `timeout` | no clock | listed |
 
