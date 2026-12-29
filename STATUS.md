@@ -83,6 +83,13 @@ not here but in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 - **The workflow files are not protected from the pull request that edits
   them**: `main` requires no review, so a pull request can change the step
   that applies the ratchet.
+- **`Merge head` is reported, not required.** Every head gets the commit
+  status `Merge head`: the verdict of `scripts/check-merge-head.py` on all
+  its checks (`.github/workflows/merge-head.yml`). `main` requires the
+  Conformance and Differential checks only, so a red job of the developer
+  tools, the editors or the bindings does not block a merge.
+  `scripts/check-merge-head.py` run by hand on the head is the gate before
+  a release.
 - **Oversized dictionaries are not compared in CI** (they need 26 GB;
   `differential-oversized.yml` is declared and has never run in CI; last
   run by hand in docs/DEVIATIONS.md).

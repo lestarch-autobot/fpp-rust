@@ -70,6 +70,14 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   no `CODEOWNERS` file: the branch requires no review, and every pull
   request is opened and merged by the same account, so it would have no
   effect.
+- **The status `Merge head` is not a required status.** After every run of
+  a workflow on a head, `.github/workflows/merge-head.yml` posts the verdict
+  of `scripts/check-merge-head.py` on all its checks as the commit status
+  `Merge head`. The branch protection of `main` does not name it, so a red
+  job of the developer tools, the editors or the bindings does not block a
+  merge. Read the status before you merge, and run
+  `python3 scripts/check-merge-head.py` on the head by hand before a
+  release: it is the gate.
 - **A PR that adds passing tests edits no file in `conformance/`**, so such
   PRs do not conflict with each other. (The earlier list of passing tests
   conflicted on every merge: GitHub does not apply `merge=union`.)
