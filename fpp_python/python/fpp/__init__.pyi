@@ -590,6 +590,11 @@ class Diagnostic:
         `"path/to/file.fpp:12:5: error: symbol Nope is not defined"`, or
         `"error: <message>"` when there is no location.
 
+        The line and column are the ones `fpp-check` prints. They are those
+        of `location`, 1-indexed, but for an error at the end of a line,
+        which `fpp-check` counts as column 0 of the next line, and at the
+        end of the file (`"path/to/file.fpp: end of input: error: ..."`).
+
         The children are not part of it — see `render` for the full rendering.
         """
     def __new__(cls, message: builtins.str, *, level: DiagnosticLevel = DiagnosticLevel.Error, span: typing.Optional[Span] = None, children: typing.Sequence[DiagnosticMessage] = []) -> Diagnostic: ...
