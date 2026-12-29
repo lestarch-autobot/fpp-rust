@@ -28,11 +28,7 @@ pub enum Task {
     LoadLocsFile(Uri),
     LoadFullWorkspace,
     /// The VFS indicated a file changed, we need to reprocess it in the analysis
-    /// This may trigger 0+ 'Reprocess' tasks
     Update(Uri),
-    /// This source file has changed and must be re-analyzed
-    /// Read the contents from the VFS, parse it, resolve includes, and schedule an analysis
-    Reprocess(SourceFile),
     /// One or more translation units have changed and semantic analysis is now out of date
     /// Rerun semantic analysis incorporating all the currently cached translation units
     Analysis,
@@ -55,9 +51,97 @@ impl Display for Task {
             }
             Task::LoadFullWorkspace => f.write_str("LoadFullWorkspace"),
             Task::Update(uri) => f.write_fmt(format_args!("Update {{ uri = {} }}", uri.as_str())),
-            Task::Reprocess(_) => f.write_str("Reprocess"),
             Task::Analysis => f.write_str("Analysis"),
         }
+    }
+}
+
+/// The reader of the files that a unit includes: it keeps which files
+/// were asked for, read or not. A unit whose include could not be read
+/// is parsed again when the file comes to be.
+struct Reads<'a> {
+    vfs: &'a crate::vfs::Vfs,
+    read: std::cell::RefCell<Vec<String>>,
+}
+
+impl fpp_core::FileReader for &Reads<'_> {
+    fn resolve(&self, current: SourceFile, include: &str) -> Result<String, fpp_core::Error> {
+        fpp_core::FileReader::resolve(&self.vfs, current, include)
+    }
+
+    fn read(&self, path: &str) -> Result<String, fpp_core::Error> {
+        self.read.borrow_mut().push(path.to_string());
+        fpp_core::FileReader::read(&self.vfs, path)
+    }
+}
+
+/// What follows from an event for a file (`GlobalState::file_event`)
+pub(crate) enum FileEvent {
+    Nothing,
+    /// The text of the file is another one
+    Update,
+    /// The files of the project may be other ones
+    Reload,
+}
+
+/// Which files have a translation unit, as it follows from the state:
+/// the files that the project names (the locations file or the scan) and
+/// the documents that are open. Kept beside the units so that a change
+/// looks at the files it concerns and not at every unit.
+#[derive(Default)]
+pub(crate) struct UnitIndex {
+    /// The files that the project named when it was last read
+    project: FxHashSet<String>,
+    /// The files that each unit includes
+    includes: FxHashMap<String, Vec<String>>,
+    /// The units that include each file
+    included_by: FxHashMap<String, FxHashSet<String>>,
+    /// The files that the project does not name and for which it was
+    /// read again since, with whether the file was there: the project is
+    /// not read again for each change of a file that is not of it
+    asked: FxHashMap<String, bool>,
+    /// The files that the parse of each unit asked for
+    read: std::sync::Mutex<FxHashMap<String, Vec<String>>>,
+}
+
+impl UnitIndex {
+    fn add(&mut self, unit: &str, includes: Vec<String>) {
+        self.remove(unit);
+        for included in &includes {
+            (self.included_by.entry(included.clone()).or_default()).insert(unit.to_string());
+        }
+        self.includes.insert(unit.to_string(), includes);
+    }
+
+    fn remove(&mut self, unit: &str) {
+        for included in self.includes.remove(unit).unwrap_or_default() {
+            if let Some(by) = self.included_by.get_mut(&included) {
+                by.remove(unit);
+                if by.is_empty() {
+                    self.included_by.remove(&included);
+                }
+            }
+        }
+    }
+
+    fn includes_of(&self, unit: &str) -> Vec<String> {
+        self.includes.get(unit).cloned().unwrap_or_default()
+    }
+
+    /// The units that hold the text of `uri`: itself and those that
+    /// include it
+    fn units_of(&self, uri: &str) -> Vec<String> {
+        let mut units: Vec<String> = (self.included_by.get(uri))
+            .map(|by| by.iter().cloned().collect())
+            .unwrap_or_default();
+        units.push(uri.to_string());
+        units.sort();
+        units.dedup();
+        units
+    }
+
+    fn included_by_another(&self, uri: &str) -> bool {
+        (self.included_by.get(uri)).is_some_and(|by| by.iter().any(|unit| unit != uri))
     }
 }
 
@@ -151,8 +235,15 @@ impl GlobalState {
 
             parsed = fpp_core::reference_id_count();
             let mut include_context_map = Default::default();
-            let includes = ResolveIncludes::new(&self.vfs).with_missing_names();
+            let reader = Reads {
+                vfs: &self.vfs,
+                read: Default::default(),
+            };
+            let includes = ResolveIncludes::new(&reader).with_missing_names();
             let _ = includes.visit_trans_unit(&mut include_context_map, &mut ast);
+            (self.state.read.lock())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(uri.to_string(), reader.read.take());
             missing.extend(includes.missing_names());
             let not_read = includes.unread();
             unread.extend(not_read.from);
@@ -292,6 +383,251 @@ impl GlobalState {
         });
     }
 
+    /// The index of the units is made anew for a project that was read:
+    /// `project` are the files that it names.
+    fn index_units(&mut self, project: FxHashSet<String>) {
+        let units: Vec<String> = self.units.keys().cloned().collect();
+        let mut read = mem::take(&mut self.state.read);
+        let read = read
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let includes: Vec<(String, Vec<String>)> = (units.into_iter())
+            .map(|unit| {
+                let includes = read.remove(&unit).unwrap_or_default();
+                (unit, includes)
+            })
+            .collect();
+        let mut asked = mem::take(&mut self.state.asked);
+        asked.retain(|uri, _| !project.contains(uri));
+        self.state = UnitIndex {
+            project,
+            asked,
+            ..UnitIndex::default()
+        };
+        for (unit, includes) in includes {
+            self.state.add(&unit, includes);
+        }
+    }
+
+    /// True if the unit of `uri` was parsed from the text that the file
+    /// has now: a unit without includes whose text is the text that was
+    /// parsed (a document that is opened as it is on disk) parses to the
+    /// same tree, so it is kept, and the analysis with it.
+    fn unit_is_current(&mut self, uri: &str) -> bool {
+        let Some(file) = self.units.get(uri).copied() else {
+            return false;
+        };
+        let alone = self.state.includes_of(uri).is_empty();
+        self.cache.get(&file).is_some_and(|_| {
+            alone
+                && fpp_core::run(&mut self.context, || {
+                    let parsed = file.read();
+                    (self.vfs.read(uri)).is_ok_and(|text| text == parsed.as_ref())
+                })
+        })
+    }
+
+    /// The unit of `uri` leaves the analysis, and with it what its parse
+    /// reported: the diagnostics of a unit do not outlive the unit.
+    fn remove_unit(&mut self, uri: &str) -> bool {
+        self.state.remove(uri);
+        let Some(file) = self.units.remove(uri) else {
+            return false;
+        };
+        let Some(unit) = self.cache.remove(&file) else {
+            return false;
+        };
+        self.diagnostics
+            .cleanup_garbage_collection(&unit.diagnostics);
+        self.diagnostics.set_missing_names(uri, Vec::new());
+        self.diagnostics.set_missing_definitions(uri, Vec::new());
+        self.diagnostics.set_parsing(Some(uri));
+        self.diagnostics.set_parsing(None);
+        fpp_core::run(&mut self.context, || unit.gc.cleanup());
+        self.forget_collected_files();
+        true
+    }
+
+    /// The text of `uri` is parsed as a unit. False if it cannot be read:
+    /// the file was deleted, or it was only ever a document of the editor
+    /// and is closed now.
+    fn add_unit(&mut self, uri: &str) -> bool {
+        let mut ctx = mem::replace(
+            &mut self.context,
+            CompilerContext::new(self.diagnostics.clone()),
+        );
+        let unit = fpp_core::run(&mut ctx, || self.new_translation_unit_cache(uri));
+        self.context = ctx;
+        let includes = (self.state.read.get_mut())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(uri)
+            .unwrap_or_default();
+        match unit {
+            Ok(unit) => {
+                self.units.insert(uri.to_string(), unit.file);
+                self.cache.insert(unit.file, Arc::new(unit));
+                self.state.add(uri, includes);
+                true
+            }
+            Err(err) => {
+                tracing::warn!(uri = %uri, err = ?err, "a file that cannot be read has no unit");
+                false
+            }
+        }
+    }
+
+    /// True if the state asks for a unit of `uri`: the project names the
+    /// file, or it is an open document that no other unit includes (it
+    /// is analyzed with the project while it is open, as
+    /// `fpp-check <project files> <file>`).
+    fn wants_unit(&self, uri: &str) -> bool {
+        if self.state.project.contains(uri) {
+            return true;
+        }
+        if self.workspace == Workspace::None || !self.vfs.is_open(uri) {
+            return false;
+        }
+        // The locations file, which no location names, and the files
+        // that configure the project are not models
+        if matches!(&self.workspace, Workspace::LocsFile(locs) if locs.as_str() == uri) {
+            return false;
+        }
+        if Uri::from_str(uri).is_ok_and(|uri| crate::config::is_configuration(&uri)) {
+            return false;
+        }
+        !self.state.included_by_another(uri)
+    }
+
+    /// The units are made to follow from the state, whatever messages led
+    /// to it: every unit has the text of its file as it is now, every file
+    /// that the project names and every open document that no unit
+    /// includes has a unit, and no other file has one. `changed` is the
+    /// file whose text or whose being open changed; `None` after the
+    /// project was read, when every unit and open document is looked at.
+    pub(crate) fn reconcile(&mut self, changed: Option<&str>) {
+        let mut work: Vec<String> = Vec::new();
+        let mut different = false;
+        // A file that the locations name can be read now and could not
+        // before, or the reverse
+        let mut located = false;
+        match changed {
+            Some(uri) => {
+                for unit in self.state.units_of(uri) {
+                    if !self.units.contains_key(&unit) || self.unit_is_current(&unit) {
+                        continue;
+                    }
+                    work.extend(self.state.includes_of(&unit));
+                    self.remove_unit(&unit);
+                    match self.add_unit(&unit) {
+                        true => work.extend(self.state.includes_of(&unit)),
+                        false => located |= self.state.project.contains(&unit),
+                    }
+                    different = true;
+                }
+                work.push(uri.to_string());
+            }
+            None => {
+                work.extend(self.vfs.open_uris());
+                work.extend(self.units.keys().cloned());
+            }
+        }
+        // A unit that comes or goes changes which files are included:
+        // those are looked at in turn. Two documents that include each
+        // other end here: a file is looked at twice at most.
+        let mut looked: FxHashMap<String, u8> = FxHashMap::default();
+        while let Some(uri) = work.pop() {
+            let times = looked.entry(uri.clone()).or_default();
+            if *times == 2 {
+                continue;
+            }
+            *times += 1;
+            match (self.wants_unit(&uri), self.units.contains_key(&uri)) {
+                (true, false) => {
+                    if self.add_unit(&uri) {
+                        work.extend(self.state.includes_of(&uri));
+                        located |= self.state.project.contains(&uri);
+                        different = true;
+                    }
+                }
+                (false, true) => {
+                    work.extend(self.state.includes_of(&uri));
+                    self.remove_unit(&uri);
+                    different = true;
+                }
+                _ => {}
+            }
+        }
+        if located && matches!(self.workspace, Workspace::LocsFile(_)) {
+            // What the locations file is told of the file is another thing
+            self.task(Task::ReloadWorkspace);
+        }
+        if different {
+            // Don't run the expensive full-workspace analysis eagerly. Mark it
+            // dirty and let the main loop coalesce a burst of edits into a single
+            // debounced `Task::Analysis` once typing settles.
+            self.analysis_dirty = true;
+        }
+    }
+
+    /// True if the text of `uri` is in a unit: its own or one that
+    /// includes it.
+    pub(crate) fn is_in_the_analysis(&self, uri: &str) -> bool {
+        self.units.contains_key(uri) || self.state.included_by.contains_key(uri)
+    }
+
+    /// What an event for the file `uri` asks for. The type of the event
+    /// is not looked at (a client says `Changed` of a file that is new,
+    /// or sends a number that is no type): it follows from the file as
+    /// it is on disk now and from what the analysis holds of it.
+    pub(crate) fn file_event(&mut self, uri: &Uri) -> FileEvent {
+        let name = uri.as_str();
+        let named = self.state.project.contains(name) || self.state.included_by.contains_key(name);
+        let there = match self.vfs.is_open(name) {
+            // A document of the editor keeps the text of the editor
+            true => crate::uri::disk_path(uri).is_file(),
+            false => match self.vfs.update_fs(name) {
+                // The text of a file of the analysis is another one
+                Ok(true) if self.is_in_the_analysis(name) => return FileEvent::Update,
+                Ok(_) => true,
+                Err(_) => {
+                    self.vfs.forget_fs(name);
+                    false
+                }
+            },
+        };
+        match (named, there) {
+            // A file that the project names and that has no unit: it could
+            // not be read when the project was
+            (true, true) if !self.is_in_the_analysis(name) => FileEvent::Reload,
+            (true, true) => FileEvent::Nothing,
+            // A file of the project that is not there (any more)
+            (true, false) => FileEvent::Reload,
+            // A file that the project does not name: it may name it now,
+            // or include it. It is asked once for a file as it is.
+            (false, there) => match self.state.asked.insert(name.to_string(), there) {
+                Some(before) if before == there => FileEvent::Nothing,
+                _ => FileEvent::Reload,
+            },
+        }
+    }
+
+    /// The diagnostics of `uri` as they are now are sent: a client that
+    /// dropped them when it closed the document has them again when it
+    /// opens it, whether or not an analysis follows.
+    pub(crate) fn publish_diagnostics_of(&mut self, uri: &Uri) {
+        let diagnostics = (self.diagnostics.all().remove(uri.as_str())).unwrap_or_default();
+        if !diagnostics.is_empty() {
+            self.published_uris.insert(uri.as_str().to_string());
+        }
+        self.send_notification::<lsp_types::notification::PublishDiagnostics>(
+            lsp_types::PublishDiagnosticsParams {
+                uri: uri.clone(),
+                diagnostics,
+                version: None,
+            },
+        );
+    }
+
     pub(crate) fn on_task(&mut self, task: Task) {
         let span = tracing::info_span!("", task = %task);
         let _enter = span.enter();
@@ -342,6 +678,7 @@ impl GlobalState {
                         self.files = Default::default();
                         self.analysis = Arc::new(Analysis::new());
                         self.analysis_gc = Default::default();
+                        self.state = UnitIndex::default();
                         self.publish_diagnostics();
                         // Without a project there is nothing to analyze, and an
                         // editor without diagnostics looks like a clean model.
@@ -389,6 +726,8 @@ impl GlobalState {
 
                 let mut progress = self.new_progress("Indexing locs file", 1);
 
+                // The files that the locations name: the project
+                let mut named = FxHashSet::default();
                 let mut ctx = CompilerContext::new(self.diagnostics.clone());
                 self.cache = fpp_core::run(&mut ctx, || {
                     GarbageCollectionSet::start();
@@ -400,7 +739,6 @@ impl GlobalState {
                     let locs_gc = GarbageCollectionSet::finish();
 
                     // Each file once, with the first specifier that names it
-                    let mut seen = FxHashSet::default();
                     let files: Vec<(String, fpp_core::Span)> = locs_tu
                         .into_iter()
                         .filter_map(|loc| match loc {
@@ -423,7 +761,7 @@ impl GlobalState {
                                 }
                             }
                         })
-                        .filter(|(file_uri, _)| seen.insert(file_uri.clone()))
+                        .filter(|(file_uri, _)| named.insert(file_uri.clone()))
                         .collect();
 
                     progress.set_total(files.len());
@@ -476,20 +814,11 @@ impl GlobalState {
                     now.elapsed().as_secs_f64()
                 );
                 // A document that is open and that the locations do not
-                // name is analyzed with the project, as when it is opened
-                // (`Task::Update`): a reload must not lose it until its next
-                // edit (found by the VS Code command `fpp.load`)
-                // Not the locations file itself, which no location names:
-                // its update is this reload, and each would ask for the
-                // other without end.
-                for uri in self.vfs.open_uris() {
-                    if !self.units.contains_key(&uri)
-                        && uri != locs_uri.as_str()
-                        && let Ok(uri) = Uri::from_str(&uri)
-                    {
-                        self.task(Task::Update(uri));
-                    }
-                }
+                // name is analyzed with the project, as when it is opened:
+                // a reload must not lose it until its next edit (found by
+                // the VS Code command `fpp.load`)
+                self.index_units(named);
+                self.reconcile(None);
                 self.task(Task::Analysis);
                 progress.finish(None);
             }
@@ -600,6 +929,10 @@ impl GlobalState {
                 progress.finish(None);
 
                 self.cache = cache;
+                // An open document that is not on disk is analyzed with the
+                // project, as with a locations file
+                self.index_units(seen);
+                self.reconcile(None);
                 self.task(Task::Analysis);
             }
             Task::Response(response) => self.respond(response),
@@ -622,126 +955,7 @@ impl GlobalState {
                     return;
                 }
 
-                // Check if this file is currently part of the compiler context
-                // The files of the analysis are known after the next analysis
-                // only. A unit that was added since then (an open document
-                // that changed again before the analysis ran) is processed
-                // again, not added a second time with its old text.
-                let pending: Vec<SourceFile> = match self.files.contains_key(uri.as_str()) {
-                    true => Vec::new(),
-                    // By the URI, not by a look at every unit: that took
-                    // a time with the square of the open documents that
-                    // the project does not name
-                    false => (self.units.get(uri.as_str()).copied().into_iter())
-                        .filter(|file| self.cache.contains_key(file))
-                        .collect(),
-                };
-                if !pending.is_empty() {
-                    for file in pending {
-                        self.task(Task::Reprocess(file));
-                    }
-                    return;
-                }
-                match self.files.get(uri.as_str()) {
-                    // A document that the project does not name (it is not in
-                    // the locs file, or it is new) is analyzed with the project
-                    // while it is open, as `fpp-check <project files> <file>`.
-                    None if self.workspace != Workspace::None && self.vfs.is_open(uri.as_str()) => {
-                        let mut ctx = mem::replace(
-                            &mut self.context,
-                            CompilerContext::new(self.diagnostics.clone()),
-                        );
-                        let cache = fpp_core::run(&mut ctx, || {
-                            self.new_translation_unit_cache(uri.as_str())
-                        });
-                        self.context = ctx;
-                        match cache {
-                            Ok(cache) => {
-                                self.units.insert(uri.as_str().to_string(), cache.file);
-                                self.cache.insert(cache.file, Arc::new(cache));
-                                self.analysis_dirty = true;
-                            }
-                            Err(err) => {
-                                tracing::error!(uri = %uri.as_str(), err = ?err, "failed to process an opened file");
-                            }
-                        }
-                    }
-                    None => {
-                        tracing::warn!("not part of the compiler context, ignoring analysis");
-                    }
-                    Some(files) => {
-                        // This file is added in one or more ways to the compiler analysis
-                        // Select the top level parent that needs to be updated
-                        let update_set: FxHashSet<SourceFile> = files
-                            .iter()
-                            .filter_map(|file| self.parent_file(*file))
-                            .collect();
-
-                        for file in update_set {
-                            self.task(Task::Reprocess(file))
-                        }
-                    }
-                }
-            }
-            Task::Reprocess(source_file) => {
-                // A file that was deleted since the task was queued has no
-                // cache entry: there is nothing to process again.
-                // A unit without includes whose text is the text that was
-                // parsed (a document that is opened as it is on disk) parses
-                // to the same tree: it is kept, and the analysis with it.
-                let unchanged = self.cache.get(&source_file).is_some_and(|unit| {
-                    unit.include_context_map.is_empty()
-                        && fpp_core::run(&mut self.context, || {
-                            let parsed = source_file.read();
-                            self.vfs
-                                .read(source_file.uri().as_str())
-                                .is_ok_and(|text| text == parsed.as_ref())
-                        })
-                });
-                if unchanged {
-                    return;
-                }
-                let Some(old_cache) = self.cache.remove(&source_file) else {
-                    tracing::warn!(source_file = ?source_file, "file to reprocess is not cached");
-                    return;
-                };
-                self.diagnostics
-                    .cleanup_garbage_collection(&old_cache.diagnostics);
-
-                let mut ctx = mem::replace(
-                    &mut self.context,
-                    CompilerContext::new(self.diagnostics.clone()),
-                );
-                let (new_cache, uri) = fpp_core::run(&mut ctx, || {
-                    let uri = source_file.uri();
-
-                    tracing::info!(source_file = ?source_file, "reprocessing source file");
-
-                    // Clean up the old file cache in the compiler context
-                    old_cache.gc.cleanup();
-
-                    (self.new_translation_unit_cache(uri.as_str()), uri)
-                });
-                self.context = ctx;
-
-                match new_cache {
-                    Ok(tu_cache) => {
-                        self.units.insert(uri, tu_cache.file);
-                        self.cache.insert(tu_cache.file, Arc::new(tu_cache));
-                    }
-                    // The file can no longer be read: it was deleted, or it
-                    // was only ever a document of the editor and is closed
-                    // now. It leaves the analysis.
-                    Err(err) => {
-                        tracing::warn!(context = "reprocess file", uri = %uri.as_str(), err = ?err, "dropping a file that cannot be read");
-                        self.forget_collected_files();
-                    }
-                }
-
-                // Don't run the expensive full-workspace analysis eagerly. Mark it
-                // dirty and let the main loop coalesce a burst of edits into a single
-                // debounced `Task::Analysis` once typing settles.
-                self.analysis_dirty = true;
+                self.reconcile(Some(uri.as_str()));
             }
             Task::Analysis => {
                 // Clear all analysis diagnostics

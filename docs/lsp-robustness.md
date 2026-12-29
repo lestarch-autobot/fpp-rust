@@ -89,7 +89,7 @@ as the bound of the list.
 
 A document that is opened with the text that was read from disk, and that
 includes no file, is not parsed and analyzed again
-(`Task::Reprocess`, `fpp_lsp_server/src/analysis.rs`): the server no longer
+(`unit_is_current`, `fpp_lsp_server/src/analysis.rs`): the server no longer
 holds two analyses of it while it opens. While an analysis runs, the one it
 replaces is released first.
 
@@ -700,6 +700,54 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   and not the path of an open document) is seen at the next reload or
   notification of changed files; `didSave` reads nothing from disk.
 
+## State, not history
+
+Which files have a translation unit in the analysis, with which text, and
+which diagnostics are published follow from the state: the files that the
+project names (the locations file, or the scan) as they are on disk, and
+the documents that are open with the text of the client. They do not
+follow from the messages that led there. One pass, `reconcile`
+(`fpp_lsp_server/src/analysis.rs`), runs after every update of a file and
+after every read of the project, and makes it so:
+
+- the diagnostics of a parse are held by the unit of that parse, and go
+  when the unit is replaced or removed: a text that was replaced before it
+  was analyzed leaves nothing;
+- every open document has a unit with the text of the client, unless a
+  unit includes it (then that unit is read with the text of the client);
+  this holds for a document whose file is not on disk, was deleted, or is
+  no longer named by the project, and after a reload;
+- every unit is of a file that the project names or of an open document;
+  any other is removed and what was published for it is taken back (a
+  document beside the project that is closed);
+- a unit is read again when the text of its file or of a file that it
+  asked for (an `include`, found or not) is another one.
+
+`didOpen` always publishes the diagnostics of the document as they are, so
+a client that drops them when it closes a document (Neovim, Eglot) has
+them again.
+
+An event of `workspace/didChangeWatchedFiles` is a hint that a file is to
+be looked at. Its type is not read: what happens follows from whether the
+file is there now, whether the project or a unit names it, and whether its
+text is another one. `Changed` for a new file, `Created` for a deleted
+one and a number that is no type do what the right type does.
+
+The test is `fpp_lsp_server/tests/state_matrix.rs`. Its oracle is a server
+started on the files as they are at the end with the same documents open:
+the diagnostics and the hover and definition at six places are equal. It
+has one named case for each finding, with the workspace scanned and with a
+locations file, and 60 sequences of up to 14 events drawn from a seed
+(open, change, close, write and delete with a right, a wrong or no event,
+reload, another configuration). With the server of before this pass, each
+of the eight named tests fails, and three of the four sequence tests; the
+fourth (`sequences_2`) passes on that server too.
+
+Not claimed: a file that is replaced with no event, no reload and no
+message for it is read at the next of those; the oracle is the server
+itself, started fresh, so an error that a fresh server makes is not seen
+by this test (the differential tests against `fpp-check` are for that).
+
 ## The states of a project
 
 Each review found a state that no sweep had put the server in. These are
@@ -731,27 +779,24 @@ several files.
 
 ### The tasks of the worker cannot go round
 
-The queue of the worker (`fpp_lsp_server/src/analysis.rs`) has seven tasks.
+The queue of the worker (`fpp_lsp_server/src/analysis.rs`) has six tasks.
 What each may queue:
 
 | Task | Queues | Why it ends |
 | --- | --- | --- |
 | `ReloadWorkspace` | `LoadLocsFile` or `LoadFullWorkspace` | one of the two, once |
-| `LoadLocsFile` | `Update` of each open document that the locations do not name, then `Analysis` | never for the locations file itself, nor for a configuration file (below) |
+| `LoadLocsFile` | `Analysis` | the units are reconciled in the task itself |
 | `LoadFullWorkspace` | `Analysis` | |
-| `Update` | `ReloadWorkspace` for the locations file of the project; `Reprocess` for a model; nothing for a configuration file | see below |
-| `Reprocess` | `Analysis` (debounced) | |
+| `Update` | `ReloadWorkspace` for the locations file of the project, and where a file that the locations name can be read now and could not before, or the reverse; nothing for a configuration file; else `Analysis` (debounced) | see below |
 | `Analysis` | nothing | |
 | `Response` | nothing | |
 
-The only path back to a task already seen is `Update` → `ReloadWorkspace` →
-`LoadLocsFile` → `Update`. It was a cycle when the locations file was an
-open document: its own update asked for the reload that asked for its
-update (thirteenth review, finding 3). Now `LoadLocsFile` does not update
-the locations file, and `Update` of a configuration file (`.fpp-lsp`,
-`settings.ini`) returns at once, so an `Update` that `LoadLocsFile` queues
-is of a model and queues `Reprocess` only. Both tests above count the
-`$/progress` notifications and fail when the project is read again at rest.
+The only path back to a task already seen is `Update` → `ReloadWorkspace`.
+A reload queues no `Update`, and reconciling after it finds every unit as
+the reload left it, so it asks for no further reload. `Update` of a
+configuration file (`.fpp-lsp`, `settings.ini`) returns at once. Both tests
+above count the `$/progress` notifications and fail when the project is
+read again at rest.
 
 ## Open
 

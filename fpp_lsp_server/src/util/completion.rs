@@ -74,7 +74,7 @@ fn completion_item_of(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
     let symbol_kind = symbol_kind_name(symbol);
     let description = {
         // The symbol may come from a stale analysis snapshot whose backing node
-        // was garbage collected by an intervening `Task::Reprocess` (analysis is
+        // was garbage collected by an intervening `Task::Update` (analysis is
         // debounced, so a completion request can race ahead of a fresh
         // snapshot). Degrade to no documentation rather than panicking on a
         // freed node handle.

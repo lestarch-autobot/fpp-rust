@@ -1,10 +1,11 @@
 //! Document lifecycle: open, change, close, watched files and exit.
 
+use crate::analysis::FileEvent;
 use crate::global_state::{GlobalState, Task};
 use anyhow::Result;
 use lsp_types::{
     DidChangeTextDocumentParams, DidChangeWatchedFilesParams, DidCloseTextDocumentParams,
-    DidOpenTextDocumentParams, FileChangeType,
+    DidOpenTextDocumentParams,
 };
 
 pub fn handle_did_open_text_document(
@@ -23,6 +24,9 @@ pub fn handle_did_open_text_document(
     if !renamed.is_empty() {
         state.publish_diagnostics();
     }
+    // A client that dropped the diagnostics of the document when it
+    // closed it is told them again, whether or not the text changed
+    state.publish_diagnostics_of(&uri);
     state.task(Task::Update(uri));
     Ok(())
 }
@@ -102,29 +106,10 @@ pub fn handle_did_change_watched_file(
             continue;
         }
 
-        match file.typ {
-            FileChangeType::CHANGED => {
-                // This just requires a VFS update. A file that cannot be
-                // read is not there (any more): the client said `Changed`
-                // where the file was deleted (eighteenth review, finding 3)
-                match state.vfs.update_fs(file.uri.as_str()) {
-                    Ok(true) => state.task(Task::Update(file.uri)),
-                    Ok(false) => {}
-                    Err(_) => {
-                        state.vfs.forget_fs(file.uri.as_str());
-                        reload = true;
-                    }
-                }
-            }
-            FileChangeType::CREATED | FileChangeType::DELETED => {
-                // Forget the text read from disk; a document that is open in
-                // the editor keeps the text of the editor.
-                state.vfs.forget_fs(file.uri.as_str());
-                reload = true;
-            }
-            t => {
-                tracing::warn!(file_change_type = ?t, "dropping invalid file event type");
-            }
+        match state.file_event(&file.uri) {
+            FileEvent::Nothing => {}
+            FileEvent::Update => state.task(Task::Update(file.uri)),
+            FileEvent::Reload => reload = true,
         }
     }
     if reload {
