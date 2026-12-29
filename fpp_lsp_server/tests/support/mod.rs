@@ -402,7 +402,7 @@ impl Client {
     /// to date before it answers a request (`GlobalState::main_loop`,
     /// `on_message`). So the answer comes after every event before it.
     pub fn sync(&mut self) {
-        // A request for a file that the server does not have: its answer
+        // A request that the server does not have: its answer, an error,
         // comes after everything before it
         self.answer(
             "textDocument/documentSymbol",

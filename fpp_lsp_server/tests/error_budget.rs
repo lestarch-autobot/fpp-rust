@@ -272,6 +272,44 @@ fn an_edit_ends_the_analysis_of_the_text_before_it() {
     client.stop();
 }
 
+/// A server that a test starts without naming a limit does not meet the
+/// clock of the product (review of area 6, A1): an analysis that is slowed
+/// past the edit limit of a user (5 s) goes on after an edit, and the
+/// worker that began it answers. With the limits of a user the worker is
+/// stopped there, as it is for every test on a machine that is busy enough.
+/// The slowness is a planted one and only a lower bound: a slower machine
+/// makes the analysis longer, never shorter.
+#[test]
+fn a_test_that_names_no_limit_does_not_meet_the_clock_of_the_product() {
+    let text = model(LEVELS_WITHIN_BUDGET);
+    let workspace = Workspace::new("error_budget_no_limit", &[("a.fpp", "")]);
+    let client = Client::spawn_with(
+        &["--fault-injection"],
+        &[("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "3")],
+    );
+    let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
+    let workers = client.workers();
+    let uri = workspace.uri("a.fpp");
+    let hover =
+        serde_json::json!({"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}});
+    client.open(&uri, &text);
+    let start = std::time::Instant::now();
+    // A request, so that the analysis of the text is under way at the edit
+    client.request_async("textDocument/hover", hover.clone());
+    client.change(&uri, 2, "constant probe = 1\n");
+    let answer = client.request("textDocument/hover", hover);
+    assert!(answer.to_string().contains("probe"), "{answer}");
+    // The test is about a server that was slow enough to meet the limit
+    assert!(
+        start.elapsed() > std::time::Duration::from_secs(6),
+        "the analysis was not slowed past the edit limit: {:?}",
+        start.elapsed()
+    );
+    assert_eq!(client.workers(), workers, "the worker was stopped");
+    assert_eq!(client.messages_shown(), Vec::<String>::new());
+    client.stop();
+}
+
 /// Six instances at a matched port of `c0`, four of them without the
 /// matching connection, and a parameter whose default value is an array of
 /// `size` equal elements: the first of the four is the first in the order
