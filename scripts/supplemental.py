@@ -71,18 +71,14 @@ SCRATCH = ROOT / "target" / "supplemental"
 REFERENCE_BIN = ROOT / "target" / "reference" / "bin"
 LOCALES = ROOT / "target" / "locales"
 PINNED_COMMIT_FILE = TESTS / "REFERENCE_COMMIT"
-# What the file `env` of a test may not set: the variables that the
-# launcher of the reference reads (`FPP_REF_JAVA_OPTIONS`, which would take
-# the place of `java-options`, `FPP_REF_JAVA`, ...) and those that a JVM
-# reads itself, with `JAVA_HOME`, by which the launcher finds it
-# (seventeenth review, finding 8; `ratchet.check_java_options`), and those
-# by which another program can take the place of the JVM or be loaded into
-# it: `PATH` (the launcher falls back to the `java` found there) and the
-# variables of the dynamic loader (eighteenth review, finding 7)
-ENV_REFUSED = re.compile(
-    r"FPP_REF_\w*|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|JAVA_HOME"
-    r"|PATH|LD_\w+|DYLD_\w+"
-)
+# What the file `env` of a test may set, and nothing else: the two
+# variables of the locale that the tests are about. A list of what is
+# refused was added to in two reviews (seventeenth, finding 8: the variables
+# of the launcher and of the JVM; eighteenth, finding 7: `PATH` and the
+# dynamic loader) and still let `_JAVA_LAUNCHER_DEBUG` through, which
+# writes the dump of the launcher into `expected/stdout` (review of area 6,
+# finding D1): what changes a JVM is not a list that can be closed
+ENV_ALLOWED = ("LC_ALL", "LOCPATH")
 PATH_PREFIX = "[ local path prefix ]"
 REPOSITORY = "[ repository ]"
 # The author line of an implementation template (generated code names the
@@ -111,9 +107,10 @@ INPUT_TIME = 946684800
 
 
 def env_refused(text):
-    """The names that the text of a file `env` sets and may not"""
-    names = [line.split("=", 1)[0].strip() for line in text.splitlines()]
-    return [name for name in names if ENV_REFUSED.fullmatch(name)]
+    """What the text of a file `env` sets and may not: every name but
+    those of ENV_ALLOWED, and a line that is not `NAME=value`"""
+    lines = [line.split("=", 1) for line in text.splitlines()]
+    return [line[0] or "(no name)" for line in lines if len(line) != 2 or line[0] not in ENV_ALLOWED]
 
 
 def find_tests(selected=(), tests_dir=TESTS):
@@ -209,8 +206,8 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
         text = (source / "env").read_text()
         refused = env_refused(text)
         if refused:
-            print(f"error: {test}: its `env` file sets {' '.join(refused)}, a variable of the "
-                  "launcher of the reference or of the JVM", file=sys.stderr)
+            print(f"error: {test}: its `env` file sets {' '.join(refused)}: only "
+                  f"{' and '.join(ENV_ALLOWED)} may be set", file=sys.stderr)
             return None
         environment.update(line.split("=", 1) for line in text.splitlines())
     if environment.get("LOCPATH") == "$LOCALES":

@@ -160,9 +160,8 @@ tests/supplemental/<tool>/<test>/
               is the directory the tool runs in, `$F` the F Prime models of
               the reference tests of fpp-to-cpp
   stdin       standard input (optional)
-  env         environment variables to set, `NAME=value` per line (optional);
-              not `FPP_REF_*`, `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`,
-              `JDK_JAVA_OPTIONS` or `JAVA_HOME`, which the ratchet refuses;
+  env         environment variables to set, `NAME=value` per line (optional):
+              `LC_ALL` and `LOCPATH` only, the ratchet refuses any other name;
               the tools run in a locale of UTF-8 unless it sets another
               (`LC_ALL=C`: the Java runtime then writes `?` for non-ASCII)
               `LOCPATH=$LOCALES` with `LC_ALL=tr_TR.UTF-8` makes that

@@ -245,8 +245,8 @@ def check_java_options(tests_dir=None):
     """The problems with the files `java-options` and `env` of the
     supplemental tests below `tests_dir`: an option that is not `-Xss<n>`
     or `-Xmx<n>`, a size under the least one, the same option twice, no
-    option at all; an `env` that sets a variable of the launcher of the
-    reference or of the JVM."""
+    option at all; an `env` that sets another variable than those of
+    `supplemental.ENV_ALLOWED`."""
     tests_dir = tests_dir or ROOT / SUPPLEMENTAL_TESTS
     problems = []
     for path in sorted(tests_dir.glob("*/*/java-options")):
@@ -276,8 +276,8 @@ def check_java_options(tests_dir=None):
         if refused:
             problems.append(f"{test}: " + " ".join(refused))
     if problems:
-        out.append(f"{len(problems)} files `env` of supplemental tests set a variable of the "
-                   "launcher of the reference or of the JVM:\n  " + "\n  ".join(problems))
+        out.append(f"{len(problems)} files `env` of supplemental tests set a variable other than "
+                   f"{' and '.join(supplemental.ENV_ALLOWED)}:\n  " + "\n  ".join(problems))
     return out
 
 
