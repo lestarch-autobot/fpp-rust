@@ -40,6 +40,9 @@ OWN = {
     "lsp-smoke.py": '"error" in response',
     "lsp-requests-vs-scala.py": 'if "error" in answer',
     "robustness-soak.py": 'if "error" in response',
+    # The proxy between a script and its server: it asks nothing, and passes
+    # every answer on, changed or not
+    "lsp-wrong-answers.py": "def change(plant, message, method):",
 }
 
 
