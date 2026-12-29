@@ -185,15 +185,36 @@ async function commands(root, uses) {
         vscode.window.tabGroups.all
             .flatMap((group) => group.tabs)
             .filter((tab) => tab.input instanceof vscode.TabInputWebview);
-    /** Choose the item `index` of the quick pick that `command` shows. */
-    const pick = async (command, index) => {
-        const done = run(command);
-        await pause(1500);
-        for (let i = 0; i < index; i++) {
-            await run("workbench.action.quickOpenSelectNext");
+    // What the extension asks the user (a list, a file to open, a file to
+    // save to) it asks through `api.ui`, and is answered here: nothing is
+    // shown by the editor, so no case waits for a list to be on the screen
+    // or closes a dialog that may open later (review of area 6, finding A3:
+    // the dialog of an export opened over the list of the next command).
+    // `asked` holds the questions; without `pick` each is closed unanswered.
+    const asked = [];
+    for (const question of ["showQuickPick", "showOpenDialog", "showSaveDialog"]) {
+        assert.strictEqual(typeof api.ui[question], "function", question);
+        api.ui[question] = async () => {
+            asked.push(question);
+            return undefined;
+        };
+    }
+    /** Choose the item labelled `label` of the list that `command` shows. */
+    const pick = async (command, label) => {
+        const closed = api.ui.showQuickPick;
+        let offered;
+        api.ui.showQuickPick = async (items) => {
+            asked.push("showQuickPick");
+            offered = (await items).map((item) => item.label);
+            return (await items).find((item) => label.test(item.label));
+        };
+        try {
+            await run(command);
+        } finally {
+            api.ui.showQuickPick = closed;
         }
-        await run("workbench.action.acceptSelectedQuickOpenItem");
-        return done;
+        assert.ok(offered, `${command} shows no list`);
+        assert.strictEqual(offered.filter((item) => label.test(item)).length, 1, `${offered}`);
     };
     record();
 
@@ -240,10 +261,9 @@ async function commands(root, uses) {
         "fpp.open": async () => {
             const before = config();
             for (const command of [["fpp.open"], ["fpp.load"]]) {
+                asked.length = 0;
                 await run(...command);
-                await pause(1500);
-                await run("workbench.action.closeQuickOpen");
-                await pause(500);
+                assert.deepStrictEqual(asked, ["showOpenDialog"], command[0]);
             }
             assert.strictEqual(config(), before);
             assert.deepStrictEqual(shown(), missing);
@@ -253,17 +273,8 @@ async function commands(root, uses) {
             await run("fpp.close");
             await eventually("no diagnostics", () => same(shown(), []));
             sent = [];
-            // Chosen again until the configuration is written: on a loaded
-            // machine the list opens after `pick` has accepted, and then
-            // stays open with nothing chosen (eighteenth review, finding 4)
-            await eventually("the configuration", async () => {
-                if (/scanWorkspace: true/.test(config())) {
-                    return true;
-                }
-                await run("workbench.action.closeQuickOpen");
-                await Promise.race([pick("fpp.select", 1), pause(5000)]);
-                return false;
-            });
+            await pick("fpp.select", /^Scan entire workspace/);
+            await eventually("the configuration", () => /scanWorkspace: true/.test(config()));
             await answered("fpp/reloadWorkspace");
             await eventually("diagnostics of the workspace", () => same(shown(), missing));
         },
@@ -401,9 +412,12 @@ async function commands(root, uses) {
         // The view answers with its picture and the editor asks where to
         // save it: closing that dialog writes nothing
         "fpp.stateMachine.export": async () => {
+            asked.length = 0;
             await inPanel("fpp.stateMachine.export");
-            await pause(1500);
-            await run("workbench.action.closeQuickOpen");
+            await eventually("the question where to save", () => asked.includes("showSaveDialog"));
+            assert.deepStrictEqual(
+                fs.readdirSync(root).filter((name) => name.endsWith(".svg")), [], "nothing is written"
+            );
         },
         // Last: in the mode that names the server by a setting, "Auto-discover"
         // (the second choice) clears the setting; elsewhere there is nothing
@@ -412,23 +426,9 @@ async function commands(root, uses) {
             const before = api.client();
             const setting = () =>
                 vscode.workspace.getConfiguration().inspect("fpp.serverPath").workspaceValue;
-            if (process.env.FPP_E2E_MODE === "setting") {
-                // Chosen again until the setting is cleared: an input of the
-                // editor that opens late (the dialog of the export before
-                // this) takes the place of the list, which then ends with
-                // nothing chosen. Each turn closes what is open first.
-                await eventually("the setting to be cleared", async () => {
-                    if (setting() === undefined) {
-                        return true;
-                    }
-                    await run("workbench.action.closeQuickOpen");
-                    await Promise.race([pick("fpp.selectServer", 1), pause(5000)]);
-                    return false;
-                });
-            } else {
-                await pick("fpp.selectServer", 1);
-                await pause(1000);
-                assert.strictEqual(setting(), undefined);
+            await pick("fpp.selectServer", /Auto-discover$/);
+            assert.strictEqual(setting(), undefined);
+            if (process.env.FPP_E2E_MODE !== "setting") {
                 assert.strictEqual(api.client(), before);
             }
         },
