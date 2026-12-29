@@ -3,11 +3,13 @@
 
 usage: reported-errors.py [--update] [--scala] [--python] [--jobs N] [NAME ...]
 
-The models are those of one error each: the `used` rows of
-`fpp_lsp_server/tests/models/planted/cases.tsv` (a planted file and a file
-of users) and `tests/reported-errors/extra/*.case`. What the reference says
+The models: the `used` rows of
+`fpp_lsp_server/tests/models/planted/cases.tsv` (a planted file with one
+error and a file of users) and `tests/reported-errors/extra/*.case`, of
+which `more-*` are texts where a tool that reads on finds more errors than
+the reference reports. What the reference says
 of each is in `tests/reported-errors/expected.tsv`, written by `--update`
-from `fpp-check` and `fpp-syntax -i` of the reference tools
+from `fpp-check` and `fpp-syntax -e` of the reference tools
 (`scripts/fetch-reference.sh`) and from nothing else: the file, line and
 column of the error, its message and the number of errors printed (one,
 but for the invalid tokens of a file, which the lexer of the reference
@@ -15,14 +17,14 @@ reports all), or nothing when the tool accepts the model.
 
 Checked for every model (`fpp_core::ReportedErrors` decides the set):
 
-  query   `fpp-query --json` fails when `fpp-syntax -i` does (both read
+  query   `fpp-query --json` fails when `fpp-syntax -e` does (both read
           the included files), and its standard error has then the error
-          of `fpp-syntax -i`, at its place
+          of `fpp-syntax -e`, at its place
   py      (`--python`: needs the package `fpp`) `fpp.analyze` has the error
           of `fpp-check` and no other; `display` is at its line and
           column
   pyp     (`--python`) `fpp.parse` raises or reports the error of
-          `fpp-syntax -i` (it reads the included files, as `-i` does)
+          `fpp-syntax -e` (it reads the included files, as `-i` does)
   scala   (`--scala`: needs the reference tools) `expected.tsv` is what the
           reference prints now
 
@@ -116,8 +118,13 @@ def scala(tool, directory, *options):
             break
     message = next((line[7:] for line in lines if line.startswith("error: ")), None)
     if message is None:
-        # No error of the tool: the first line of what the runtime printed
-        message = "!" + (lines[0] if lines else "")
+        # No error of the tool: the JVM died, and the first line says how.
+        # Anything else is a run that told nothing (an option the tool does
+        # not have), which must not be written down as what it reports
+        if not lines[0].startswith("Exception in thread "):
+            raise SystemExit("%s %s: status %d and no error: %r"
+                             % (tool, " ".join(options), done.returncode, lines[:3]))
+        message = "!" + lines[0]
     count = sum(1 for line in lines if line.startswith("error: invalid token: ")) or 1
     message = message.replace(os.path.realpath(directory), "$PWD").replace("\t", "\\t")
     return "\t".join((*place, message, str(count)))
@@ -128,7 +135,8 @@ def reference(case):
         write_model(directory, case)
         directory = os.path.realpath(directory)
         return (case[0], scala("fpp-check", directory),
-                scala("fpp-syntax", directory, "-i"))
+                scala("fpp-syntax", directory),
+                scala("fpp-syntax", directory, "-e"))
 
 
 def read_expected():
@@ -160,6 +168,24 @@ def at_place(text, want):
     return re.search(re.escape(file) + r":%d:%d\b" % (line, column), text) is not None
 
 
+def of_the_parse(name, expected):
+    """What a tool that parses the files and reads their included files
+    reports, as a list of the answers allowed. No tool of the reference does
+    exactly that: `fpp-syntax` does not open an included file, and
+    `fpp-syntax -e` also expands templates and enters the symbols. So: the
+    error of `fpp-syntax` where it has one; else nothing, or the error of
+    `fpp-syntax -e`; and in the models `x-include-*`, whose error is that of
+    an included file, the error of `fpp-syntax -e` only."""
+    _, syntax, expand = expected
+    if syntax is not None:
+        return [syntax]
+    if name.startswith("x-include-"):
+        if expand is None:
+            raise SystemExit("%s: fpp-syntax -e reports no error" % name)
+        return [expand]
+    return [None, expand] if expand is not None else [None]
+
+
 def is_crash(want):
     """The reference died with no error of its own: nothing to compare."""
     return want is not None and want[3].startswith("!")
@@ -170,29 +196,31 @@ def check_query(case, expected, query):
         write_model(directory, case)
         done = subprocess.run([query, "--json", *FILES], cwd=directory, capture_output=True,
                               timeout=600)
-    want = expected[1]
-    if is_crash(want):
+    allowed = of_the_parse(case[0], expected)
+    if any(is_crash(want) for want in allowed):
         return None
     text = ANSI.sub("", done.stderr.decode("utf-8", "replace"))
     if "panicked" in text:
         return "panic: " + text[-300:]
-    if want is None:
-        return None if done.returncode == 0 else "status %d, the reference accepts: %r" % (
-            done.returncode, text[:300])
-    if done.returncode == 0:
-        return "status 0, the reference reports %r" % (want,)
     errors = len(re.findall(r"^\s*--> ", text, re.M))
     first = text.split("\n\n")[0]
-    message = want[3].replace("$PWD", os.path.realpath(directory))
-    if errors != want[4] or message not in first or not at_place(first, want):
-        return "%d errors %r, the reference reports %r" % (errors, text[:400], want)
-    return None
+    for want in allowed:
+        if want is None:
+            if done.returncode == 0:
+                return None
+        elif done.returncode != 0:
+            message = want[3].replace("$PWD", os.path.realpath(directory))
+            if errors == want[4] and message in first and at_place(first, want):
+                return None
+    return "status %d, %d errors %r, the reference reports %r" % (
+        done.returncode, errors, text[:400], allowed)
 
 
 def check_python(case, expected, fpp):
     """The failures of `py` and `pyp`, as (cell, text)."""
     failures = []
-    check, syntax = expected
+    check = expected[0]
+    allowed = of_the_parse(case[0], expected)
     with tempfile.TemporaryDirectory() as directory:
         directory = os.path.realpath(directory)
         write_model(directory, case)
@@ -205,18 +233,19 @@ def check_python(case, expected, fpp):
             if not (model.has_errors and len(errors) == check[4]
                     and errors[0].message == message and at_place(shown[0], check)):
                 failures.append(("py", "%r, the reference reports %r" % (shown[:4], check)))
-        if not is_crash(syntax):
+        if not any(is_crash(want) for want in allowed):
             try:
                 tree = fpp.parse(paths)
                 shown = [d.display for d in getattr(tree, "diagnostics", [])
                          if d.level is fpp.DiagnosticLevel.Error]
             except Exception as error:  # pylint: disable=broad-except
                 shown = [str(error)]
-            fine = (not shown) if syntax is None else (
-                len(shown) == syntax[4]
-                and syntax[3].replace("$PWD", directory) in shown[0])
+            fine = any((not shown) if want is None else (
+                len(shown) == want[4]
+                and want[3].replace("$PWD", directory) in shown[0]
+                and at_place(shown[0], want)) for want in allowed)
             if not fine:
-                failures.append(("pyp", "%r, the reference reports %r" % (shown[:4], syntax)))
+                failures.append(("pyp", "%r, the reference reports %r" % (shown[:4], allowed)))
     return failures
 
 
@@ -235,7 +264,7 @@ def main():
             subprocess.run([str(ROOT / "scripts/check-reference-jdk.sh")], check=True)
             lines = ["\t|\t".join((name, *(cell or "-" for cell in cells)))
                      for name, *cells in pool.map(reference, every)]
-            text = ("# name | fpp-check | fpp-syntax -i of the reference: file,"
+            text = ("# name | fpp-check | fpp-syntax | fpp-syntax -e of the reference: file,"
                     " line, column, message, errors printed (- when accepted)\n"
                     + "\n".join(lines) + "\n")
             if args.update:

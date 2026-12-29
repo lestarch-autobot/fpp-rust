@@ -12,7 +12,8 @@ thread_local! {
 }
 
 /// Runs `read`, which reads the model. Of the errors it reports, those are
-/// printed that `fpp-syntax -i` prints of the same files
+/// printed that `fpp-syntax` prints of the same files, or `fpp-syntax -e`
+/// of an included file
 /// (`fpp_core::ReportedErrors`); the errors of a rules file are no errors
 /// of the reference and are all printed.
 pub fn of_the_model<T>(read: impl FnOnce() -> T) -> T {
@@ -25,7 +26,7 @@ pub fn of_the_model<T>(read: impl FnOnce() -> T) -> T {
 pub struct StderrEmitter {
     renderer: Renderer,
     seen_errors: bool,
-    /// Which errors of the model `fpp-syntax -i` reports: those are printed
+    /// Which errors of the model the reference reports: those are printed
     errors: fpp_core::ReportedErrors,
     emitted: usize,
 }

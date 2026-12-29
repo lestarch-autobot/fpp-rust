@@ -26,8 +26,11 @@ CASES = reported.cases()
 
 def test_the_models_are_those_of_the_reference():
     assert [name for name, _, _ in CASES] == list(EXPECTED)
-    assert len(CASES) >= 413
-    assert all(check is not None for check, _ in EXPECTED.values())
+    assert len(CASES) >= 418
+    assert all(cells[0] is not None for cells in EXPECTED.values())
+    # No cell is a run of the reference that told nothing
+    assert not any(cell and "Unknown option" in cell[3] for cells in EXPECTED.values() for cell in cells)
+    assert sum(1 for cells in EXPECTED.values() if cells[1] is not None) >= 36
 
 
 @pytest.mark.parametrize("shard", range(8))
