@@ -18,7 +18,9 @@ on:
       - Editor Plugins (Neovim & Emacs)
       - F Prime
       - IntelliJ Plugin
+      - Load
       - Pip Packages
+      - Plants
       - Python bindings
       - Release artifacts
       - Release
