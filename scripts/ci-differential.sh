@@ -54,6 +54,10 @@ cli)
     # that requires the named tests refuses planted outputs
     python3 scripts/cargo-test-named.py --self-test
     python3 scripts/cargo-test-named.py --lint
+    # A path filter that matches nothing, or leaves out a file the workflow
+    # uses, never starts the workflow for it
+    python3 scripts/check-path-filters.py --self-test
+    python3 scripts/check-path-filters.py
     # The launcher of the reference gives the JVM no option from the
     # environment but FPP_REF_JAVA_OPTIONS
     scripts/test-reference-launcher.sh
