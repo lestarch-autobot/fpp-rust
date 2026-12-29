@@ -16,7 +16,7 @@ pub fn handle_did_open_text_document(
     // A document that the client knew by another name (the scan found it
     // below a linked folder, or it was open by another name): what was
     // published under that name is taken back and published under this one
-    let renamed = crate::uri::take_renamed();
+    let renamed = state.names.take_renamed();
     for before in &renamed {
         state.send(crate::uri::nothing_published_under(before).into());
     }
@@ -48,6 +48,17 @@ pub fn handle_did_close_text_document(
     state.semantic_tokens.remove(&not.text_document.uri);
 
     state.vfs.did_close(not);
+    // The name of the client for the document is forgotten. Where the
+    // file has another without it (it is below a folder that the client
+    // named otherwise), what was published under the name is taken back
+    state.names.closed(uri.as_str());
+    let renamed = state.names.take_renamed();
+    for before in &renamed {
+        state.send(crate::uri::nothing_published_under(before).into());
+    }
+    if !renamed.is_empty() {
+        state.publish_diagnostics();
+    }
     state.task(Task::Update(uri));
 
     Ok(())
@@ -81,11 +92,28 @@ pub fn handle_did_change_watched_file(
             continue;
         }
 
+        // An event for a directory (one put in the place of another, a
+        // checkout) is an event for every file below it: the texts read
+        // from there are forgotten and the workspace is read again. The
+        // directory may be gone, with files that were read below it.
+        let below = state.vfs.forget_fs_below(file.uri.as_str());
+        if below || crate::uri::disk_path(&file.uri).is_dir() {
+            reload = true;
+            continue;
+        }
+
         match file.typ {
             FileChangeType::CHANGED => {
-                // This just requires a VFS update
-                if state.vfs.update_fs(file.uri.as_str())? {
-                    state.task(Task::Update(file.uri));
+                // This just requires a VFS update. A file that cannot be
+                // read is not there (any more): the client said `Changed`
+                // where the file was deleted (eighteenth review, finding 3)
+                match state.vfs.update_fs(file.uri.as_str()) {
+                    Ok(true) => state.task(Task::Update(file.uri)),
+                    Ok(false) => {}
+                    Err(_) => {
+                        state.vfs.forget_fs(file.uri.as_str());
+                        reload = true;
+                    }
                 }
             }
             FileChangeType::CREATED | FileChangeType::DELETED => {

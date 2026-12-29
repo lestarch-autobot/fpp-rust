@@ -66,7 +66,7 @@ fn analysis(name: &str, text: &str, slow: u32) -> (Vec<Diagnostic>, bool) {
     let uri = workspace.uri("a.fpp");
     client.open(&uri, text);
     let diagnostics = client.diagnostics_when(&uri, |found| !found.is_empty());
-    let after = client.request(
+    let after = client.answer(
         "fpp/diagram",
         serde_json::json!({"kind": "topology", "name": "After"}),
     );
@@ -191,7 +191,7 @@ fn a_late_request_fails_and_the_diagnostics_are_those_of_the_text() {
     let uri = workspace.uri("a.fpp");
     let start = std::time::Instant::now();
     client.open(&uri, &text);
-    let hover = client.request(
+    let hover = client.answer(
         "textDocument/hover",
         serde_json::json!({"textDocument": {"uri": uri}, "position": {"line": 2, "character": 6}}),
     );
@@ -249,7 +249,7 @@ fn an_edit_ends_the_analysis_of_the_text_before_it() {
         serde_json::json!({"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}});
     client.open(&uri, &text);
     // No request is open at the edit
-    let late = client.request("textDocument/hover", hover.clone());
+    let late = client.answer("textDocument/hover", hover.clone());
     assert!(late.get("error").is_some(), "{late}");
     assert_eq!(client.workers(), workers, "the server was stopped");
     client.change(&uri, 2, "constant probe = 1\n");

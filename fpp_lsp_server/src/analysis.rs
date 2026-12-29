@@ -462,8 +462,12 @@ impl GlobalState {
                 // Scan for all the .fpp files in the workspace
                 let mut files = vec![];
                 for workspace_file in workspace_folders {
-                    for result in
-                        WalkBuilder::new(crate::uri::disk_path(&workspace_file.uri)).build()
+                    for result in WalkBuilder::new(crate::uri::disk_path(&workspace_file.uri))
+                        // A linked directory is a directory of the project
+                        // (`lib/fprime` of a project of F Prime); the walk
+                        // itself ends on a directory that is below itself
+                        .follow_links(true)
+                        .build()
                     {
                         match result {
                             Ok(entry) => {

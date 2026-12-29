@@ -57,8 +57,36 @@ behind one, `/tmp` and `/private/tmp`. Relative paths of `.fpp-lsp`, of
 directory of the file that holds them, as `fpp-check` run there finds
 them. The server answers with the name the editor used for a document.
 
+A link may change while the server runs (a link to the build of now, a
+checkout moved): the names of the workspace folders and of the open
+documents are resolved again at `fpp/reloadWorkspace`, at every
+notification of changed files, and when a message of the editor shows a
+folder or a document whose name is another file by now. The files of the old target are then
+forgotten and the workspace is read again; an open document whose name
+is another file takes the text of that file from disk, as a server
+started then would read it, when nothing in it was unsaved: its text was
+the text of its file when the editor last sent it, or the editor saved
+it since. A document with an unsaved change keeps the text of the
+editor. The same holds when a directory is put in the place of a
+workspace folder, or of the directory of an open document, under the
+same path (a rename, no link): on Linux and macOS the server sees it at
+the next message, on Windows at the next reload or notification of
+changed files. A link below a folder that changes is seen at
+the next reload or notification of changed files.
+
+A notification of changed files that names a directory stands for every
+file below it: the texts read from there are forgotten and the workspace
+is read again. `fpp/reloadWorkspace` takes no parameters; the server
+accepts it with `null`, with `{}` and with none.
+
+A scan of the workspace (`scanWorkspace`) follows the linked directories
+below a folder (`lib/fprime -> ...`). Each file is read once, under its
+real path, and a directory linked into itself ends the walk there.
+
 What remains:
 
+- A file of the scan that is reached through a linked directory and was
+  never opened is named by its real path, as a file outside the folders.
 - A file that was never opened and is outside the folders of the
   workspace (a framework beside a project opened alone) is named by its
   real path, so "go to definition" may open it under another path than

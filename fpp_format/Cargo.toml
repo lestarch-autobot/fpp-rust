@@ -18,6 +18,8 @@ fpp_lsp_parser = { path = "../fpp_lsp_parser", version = "=0.0.0" }
 clap = { version = "4.5.60", features = ["derive"] }
 
 [dev-dependencies]
+# The processor time of a test (fpp_core/tests/support/growth.rs)
+libc = "0.2"
 fpp_errors = { path = "../fpp_errors" }
 fpp_parser = { path = "../fpp_parser" }
 pretty_assertions = "1.4"

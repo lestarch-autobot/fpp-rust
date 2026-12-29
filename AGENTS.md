@@ -172,7 +172,8 @@ tests/supplemental/<tool>/<test>/
   platforms     the platforms on which `expected/` holds, one per line (`linux`,
               `macos`; optional: every platform). Elsewhere the test is not
               run and is counted apart, never as passed. For a test on which
-              the Java runtime differs between platforms only; see
+              the Java runtime differs between platforms, or that names a
+              device that only Linux has (`/dev/full`), only; see
               `conformance/platform-differentials.txt`
   java-options  JVM options for the reference tool (optional): `-Xss<n>` of
               1m at least and `-Xmx<n>` of 256m at least, nothing else

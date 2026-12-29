@@ -17,7 +17,7 @@ fn position(uri: &str, line: u32, character: u32) -> Value {
 /// A request that the server may answer with a result or with an error, as
 /// long as it answers.
 fn answered(client: &mut Client, method: &str, params: Value) -> Value {
-    let response = client.request(method, params);
+    let response = client.answer(method, params);
     assert!(
         response.get("result").is_some() || response.get("error").is_some(),
         "{method}: {response}"
@@ -131,9 +131,9 @@ fn invalid_parameters() {
     client.notify("workspace/didChangeWatchedFiles", json!({"changes": "all"}));
     client.notify("$/cancelRequest", json!({"id": 1}));
     client.notify("no/suchNotification", json!({}));
-    let response = client.request("textDocument/hover", json!({"textDocument": 7}));
+    let response = client.answer("textDocument/hover", json!({"textDocument": 7}));
     assert_eq!(response["error"]["code"], -32602, "{response}");
-    let response = client.request("no/suchRequest", json!({}));
+    let response = client.answer("no/suchRequest", json!({}));
     assert_eq!(response["error"]["code"], -32601, "{response}");
     client.stop();
 }
@@ -226,7 +226,7 @@ fn request_after_shutdown_is_invalid() {
     let workspace = Workspace::new("after_shutdown", &[("a.fpp", A)]);
     let mut client = Client::start(&workspace);
     client.request("shutdown", Value::Null);
-    let response = client.request(
+    let response = client.answer(
         "textDocument/hover",
         position(&workspace.uri("a.fpp"), 0, 9),
     );
@@ -323,7 +323,7 @@ fn diagram_of_an_unknown_element_is_invalid_parameters() {
         ("stateMachine", "Nope"),
         ("stateMachine", "Bad"),
     ] {
-        let response = client.request("fpp/diagram", json!({"kind": kind, "name": name}));
+        let response = client.answer("fpp/diagram", json!({"kind": kind, "name": name}));
         assert_eq!(
             response["error"]["code"], -32602,
             "{kind} {name}: {response}"
@@ -464,7 +464,7 @@ fn locations_in_files_with_odd_names() {
             ("textDocument/hover", position(name, 3, 15)),
             ("fpp/diagramElements", json!({"uri": name})),
         ] {
-            let response = client.request(method, params);
+            let response = client.answer(method, params);
             assert_eq!(
                 response["error"]["code"], -32602,
                 "{name} {method}: {response}"

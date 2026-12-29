@@ -11,7 +11,10 @@ pub struct UriRequest {
 }
 
 impl Request for ReloadWorkspace {
-    type Params = ();
+    /// Nothing is read from the parameters: a client may leave them out or
+    /// send `null` or `{}` (what a client library makes of "no parameters"
+    /// differs), and the request is the same
+    type Params = Option<serde_json::Value>;
     type Result = ();
     const METHOD: &'static str = "fpp/reloadWorkspace";
 }
