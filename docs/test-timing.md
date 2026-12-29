@@ -43,7 +43,7 @@ on time is not listed.
 | `fpp_lsp_parser/tests/speed.rs` | lexing against scanning, parsing against lexing, same texts | claim of speed, ratio of two computations | kept |
 | `fpp_diagram/tests/cli.rs` import chain | `took < unlinked * 40` | claim of speed, two sizes | kept |
 | `fpp_query/tests/import_chain.rs` | time printed | none | kept |
-| `fpp_core/tests/support/growth.rs` | `run(10 n) < 40 run(n)`, least of three | claim of speed, two sizes | kept |
+| `fpp_core/tests/support/growth.rs` (`many_changes_take_linear_time` of `fpp_lsp_server/src/lsp/utils.rs`, `fpp_lsp_parser/tests/nesting.rs`, `fpp_format/tests/formatter.rs`, `fpp_lsp_server/tests/deep.rs`, `fpp_diagram/tests/cli.rs`) | `run(10 n) < 40 run(n)`, least of three | claim of speed, two sizes | kept in round seventeen as a ratio of two wall-clock times, which failed once at a load of 25 (eighteenth review, finding 6). **Changed** in round eighteen: both times are processor time, of the thread and of the child processes that ended in the run (`clock_gettime`, `getrusage`); wall clock only where there is no such clock (Windows) |
 
 ## Python (`fpp_python/tests`)
 
@@ -65,7 +65,23 @@ on time is not listed.
 | `editors/nvim/spec/fpp_spec.lua` `vim.wait(30000, ...)` | attach, diagnostics, completion arrive | hang guard | kept |
 | `editors/emacs/test/fpp-mode-test.el` 60 s loop, `eglot-connect-timeout 30` | the same | hang guard | kept |
 | `editors/code/test/e2e/suite.js` `TIMEOUT_MS` 60 s | a condition holds | hang guard | kept |
+| `editors/code/test/e2e/suite.js` `fpp.stateMachine.view-source` | was a loop of 50 waits of 100 ms after the close command (5 s), after which the test closed again and took the panel (eighteenth review, finding 4: 1 of 5 runs at a load of 21 to 39) | was a hang guard that was too short | **changed** in round eighteen: the test waits for the event of the tab of the source being closed, under the 60 s guard, and closes once |
+| `editors/code/test/e2e/suite.js` `pick` (`fpp.select`, `fpp.selectServer`) | a pause of 1.5 s before a list of the editor is answered, and 5 s for one choice | a wait that can be too short: the editor does not say when its list is open | **changed** in round eighteen for `fpp.select`, as in round sixteen for `fpp.selectServer`: the choice is made again until its effect shows, under the 60 s guard. With 40 and 60 busy loops the old case hung 2 times and timed out once in 6 runs (the list opened after the pause and stayed open) |
+| `editors/code/test/e2e/suite.js` `fpp.open`, `fpp.diagram.open`, `fpp.stateMachine.export` | pauses of 0.5 to 1.5 s before a check that nothing changed, or around closing a dialog | wait; the case asserts that nothing changed, so a late dialog cannot fail it (and cannot be seen by it) | listed; kept |
 | `editors/intellij/src/test/kotlin/.../Fpp*Test.kt` 60 s, 120 s | diagnostics, completion arrive | hang guard | kept |
+
+## Scripts that CI runs
+
+Added with the eighteenth review (finding 6): these are not tests of a
+crate, but a job fails on them.
+
+| Place | What | Kind | Eighteenth review |
+| --- | --- | --- | --- |
+| `scripts/depth-bound.py --deadline 60 --strict-time` (`devtools.yml`, sizes `at,over`) | a run of a tool or a server at the depth bound that is still going after 60 s of the clock fails | claim of speed in seconds of the clock, on purpose: the bound exists so that a model at it is answered. | listed; kept. On a machine loaded enough it can fail without a defect |
+| `scripts/depth-bound.py --deadline 60` (sizes `limit`, no `--strict-time`) | the same run is reported as slow | none (printed) | listed |
+| `scripts/depth-bound.py` `--timeout 20` | the `timeout=` given to the Python calls | clock of the product | listed |
+| `scripts/robustness-soak.py` `ANSWER` (the server's own limit plus `SLACK`), also `ANSWER + rounds / 2000` | the server answers, or refuses, within its own time limit and a slack | clock of the product: the script is about that limit | listed; kept |
+| `scripts/robustness-soak.py` 1 s, 120 s | a process is gone; a tool ends | hang guard | listed |
 
 A hang guard can still fail on a machine slow enough; when one does, the
 failure names the wait, and the fix is a longer wait, not a faster product.

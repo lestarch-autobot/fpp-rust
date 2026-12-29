@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/model.fpp:2.27
+constant second = first + é
+                          ^
+error: invalid token: unicode value 233, hex 0xe9

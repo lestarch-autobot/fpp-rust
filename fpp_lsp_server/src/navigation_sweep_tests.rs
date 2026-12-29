@@ -184,6 +184,9 @@ struct Counts {
     after_other_errors: usize,
     /// ... the line of the place has a lexer error
     after_a_lexer_error: usize,
+    /// The places where completion was asked in a line with a lexer
+    /// error, whatever was offered
+    asked_in_a_line_with_a_lexer_error: usize,
     /// The definitions whose name is next to a character of a lexer error
     beside_a_lexer_error: usize,
     /// ... the text as it is written has a syntax error before the place,
@@ -1094,6 +1097,12 @@ impl<'a> Sweep<'a> {
                     for byte in boundaries {
                         self.counts.completions += 1;
                         let offered = self.completion(&uri, byte);
+                        if self
+                            .other_errors
+                            .in_line(&uri, &self.files[&uri].text, start)
+                        {
+                            self.counts.asked_in_a_line_with_a_lexer_error += 1;
+                        }
                         if !offered.iter().any(|name| name == plain(&text)) {
                             if left_without(self.state, plain(&text)) {
                                 self.counts.left_without += 1;
@@ -1240,6 +1249,9 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
             text_document: TextDocumentIdentifier { uri: document },
         });
         *counts.erased.entry(format!("{arm:?}")).or_default() += 1;
+        if other_errors.in_line(uri, &text, start) {
+            counts.asked_in_a_line_with_a_lexer_error += 1;
+        }
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
             if left_without(&state, plain(&text[start..end])) {
                 counts.left_without += 1;
@@ -1375,6 +1387,9 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
             continue;
         }
         *counts.reanalyzed.entry(format!("{arm:?}")).or_default() += 1;
+        if other_errors.in_line(&uri, &text, start) {
+            counts.asked_in_a_line_with_a_lexer_error += 1;
+        }
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
             if is_left_without {
                 counts.left_without += 1;
@@ -1765,6 +1780,7 @@ fn add(total: &mut Counts, counts: Counts) {
     total.answers_without_the_name += counts.answers_without_the_name;
     total.names_removed += counts.names_removed;
     total.after_a_lexer_error += counts.after_a_lexer_error;
+    total.asked_in_a_line_with_a_lexer_error += counts.asked_in_a_line_with_a_lexer_error;
     total.beside_a_lexer_error += counts.beside_a_lexer_error;
     total.after_a_syntax_error += counts.after_a_syntax_error;
     total.left_without += counts.left_without;
@@ -2041,11 +2057,22 @@ fn the_supplemental_models() {
         models.retain(|model| model.to_string_lossy().contains(only.as_str()));
     }
     let (total, failures) = sweep_each("supplemental", &models);
-    // Five places after a syntax error of the text as written. None after
-    // a lexer error: the one model with such a place (`constant é = "é" +
-    // c`) has the error in the name of the definition, which is left out
+    // Five places after a syntax error of the text as written. None is
+    // left after a lexer error: of the two models with one, `constant é =
+    // "é" + c` has it in the name of the definition, which is left out
     // with its uses since the seventeenth review (finding 4), so the place
-    // is no use of the analysis and is not asked
+    // is no use of the analysis and is not asked; and
+    // `review18_lexer_error_in_expression` and
+    // `review18_lexer_error_before_a_use` have it in an expression, after
+    // and before a use (`constant second = first + é`, `é + first`), where
+    // the name is asked, 14 times, and offered each time (eighteenth
+    // review, finding 9)
+    if only.is_none() {
+        assert!(
+            total.asked_in_a_line_with_a_lexer_error >= 14,
+            "nothing is asked in a line with a lexer error: {total:?}"
+        );
+    }
     let left = match &only {
         None => (0, 5),
         Some(_) => (total.after_a_lexer_error, total.after_a_syntax_error),
@@ -2960,12 +2987,13 @@ fn no_answer_names_what_is_not_written() {
         .filter(|path| path.is_dir())
         .collect();
     directories.sort();
-    assert!(directories.len() >= 5, "{directories:?}");
+    assert!(directories.len() >= 6, "{directories:?}");
     let mut failures = vec![];
     // By request: the answers, and those of them that held the name before
     // it was taken out
     let mut asked: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     let mut diagnostics = 0;
+    let mut elements_after_an_error = BTreeSet::new();
     for model in directories {
         let name = model.file_name().unwrap().to_string_lossy().to_string();
         let directory = scratch(&format!("missing-names-{name}"));
@@ -2995,6 +3023,14 @@ fn no_answer_names_what_is_not_written() {
             if crate::missing::names_it(answer) {
                 failures.push(format!("{name}: {request} answers {answer}"));
             }
+            // The elements of a diagram after a syntax error: those whose
+            // names are written are still listed (eighteenth review,
+            // finding 9)
+            if *request == "diagram elements" {
+                let listed: Vec<serde_json::Value> = serde_json::from_str(answer).unwrap();
+                elements_after_an_error
+                    .extend((listed.iter()).map(|element| format!("{name}: {}", element["name"])));
+            }
         }
         for (uri, published) in state.diagnostics.all() {
             for diagnostic in published {
@@ -3013,10 +3049,18 @@ fn no_answer_names_what_is_not_written() {
     assert!(diagnostics >= 5, "{diagnostics}");
     // The requests whose handlers name it: without them the test says
     // nothing about the place that takes it out
-    // (not the elements of a diagram any more: a definition that is read
-    // without its name is left out of the analysis, seventeenth review,
-    // finding 4)
+    // (not the elements of a diagram: a definition that is read without
+    // its name is left out of the analysis, seventeenth review, finding
+    // 4, so no element has that name; what is required of them is below)
     for request in ["hover", "diagram"] {
         assert!(asked[request].1 > 0, "{request}: {asked:?}");
+    }
+    // `m6` has its syntax errors in a port without a name and in a
+    // connection: its component and its topology are still listed
+    for element in ["m6: \"C\"", "m6: \"T\""] {
+        assert!(
+            elements_after_an_error.contains(element),
+            "{element}: {elements_after_an_error:?}"
+        );
     }
 }

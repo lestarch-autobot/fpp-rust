@@ -76,10 +76,10 @@ pub trait Outgoing: Send + 'static {
     fn write_frame(self, output: &mut impl Write) -> io::Result<()>;
 }
 
-/// A message of the server proper names a file as the client knows it
+/// A message of the server proper, which names a file as the client knows
+/// it (`GlobalState::send`)
 impl Outgoing for Message {
-    fn write_frame(mut self, output: &mut impl Write) -> io::Result<()> {
-        crate::uri::client_message(&mut self);
+    fn write_frame(self, output: &mut impl Write) -> io::Result<()> {
         self.write(output)
     }
 }
@@ -96,10 +96,11 @@ pub trait Incoming: Send + 'static {
         Self: Sized;
 }
 
-/// The server proper keeps a file under the URI of its real path
+/// The server proper, which keeps a file under the URI of its real path
+/// (`GlobalState::main_loop` rewrites the URIs, with the names of its
+/// workspace)
 impl Incoming for Message {
-    fn message(mut message: Message) -> Self {
-        crate::uri::real_message(&mut message);
+    fn message(message: Message) -> Self {
         message
     }
 

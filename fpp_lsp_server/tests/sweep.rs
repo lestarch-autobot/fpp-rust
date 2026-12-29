@@ -159,7 +159,7 @@ impl Sweep {
     fn request(&mut self, model: &str, kind: &'static str, method: &str, params: Value) -> Value {
         self.sent.insert(kind);
         self.requests += 1;
-        let response = self.client.request(method, params.clone());
+        let response = self.client.answer(method, params.clone());
         // A panic of a handler is the internal error of the protocol
         // (`dispatcher.rs`); an element that has no diagram is refused with
         // a message that may hold the words of the reference
@@ -339,9 +339,7 @@ fn no_request_on_any_model_panics() {
     sweep.request("", "ReloadWorkspace", "fpp/reloadWorkspace", Value::Null);
     sweep.request("", "SupervisorSync", "$/fpp/sync", Value::Null);
     // Refused: the server was started without --fault-injection
-    let refused = sweep
-        .client
-        .request("$/fpp/fault", json!({"kind": "panic"}));
+    let refused = sweep.client.answer("$/fpp/fault", json!({"kind": "panic"}));
     assert!(refused["error"]["code"].is_i64(), "{refused}");
     sweep.sent.insert("Fault");
     sweep.notify("SetAnalysis", "$/fpp/analysis", json!({"enabled": false}));
@@ -469,7 +467,7 @@ fn a_diagram_request_draws_the_cap_of_ports_and_not_one_more() {
             "textDocument/didOpen",
             json!({"textDocument": {"uri": uri, "languageId": "fpp", "version": 1, "text": text}}),
         );
-        let response = client.request(
+        let response = client.answer(
             "fpp/diagram",
             json!({"kind": "component", "name": format!("C{size}"), "hideUnusedPorts": false, "transitionActionMode": "uml"}),
         );

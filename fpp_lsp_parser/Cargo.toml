@@ -15,6 +15,8 @@ fpp_parser = { path = "../fpp_parser", version = "=0.0.0" }
 rowan = "0.16.1"
 
 [dev-dependencies]
+# The processor time of a test (fpp_core/tests/support/growth.rs)
+libc = "0.2"
 pretty_assertions = "1.4.1"
 fpp_ast = { path = "../fpp_ast" }
 

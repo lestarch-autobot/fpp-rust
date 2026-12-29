@@ -18,6 +18,14 @@ pub struct LspFile {
     pub version: i32,
     /// LSP managed file contents, may not have been committed to disk yet
     pub text: String,
+    /// True if `text` was the text of the file on disk when the client
+    /// last sent it (`didOpen`, `didChange`): nothing in it is unsaved
+    pub saved: bool,
+    /// The text of the file on disk, where the file came to have another
+    /// text since and nothing in the document is unsaved: it is what the
+    /// server answers from ([`FileContent::text`]). `text` stays the text
+    /// of the client, which its next change is applied to.
+    pub disk: Option<String>,
 }
 
 #[derive(Debug)]
@@ -35,7 +43,7 @@ impl FileContent {
     pub(crate) fn text(&self) -> &str {
         match self {
             FileContent::Fs(fs_file) => &fs_file.text,
-            FileContent::Lsp(lsp_file) => &lsp_file.text,
+            FileContent::Lsp(lsp_file) => lsp_file.disk.as_ref().unwrap_or(&lsp_file.text),
         }
     }
 
@@ -50,6 +58,8 @@ impl FileContent {
         FileContent::Lsp(LspFile {
             version: open.text_document.version,
             text: open.text_document.text,
+            saved: false,
+            disk: None,
         })
     }
 
@@ -65,6 +75,8 @@ impl FileContent {
                 FileContent::Lsp(LspFile {
                     version: open.text_document.version,
                     text: open.text_document.text,
+                    saved: false,
+                    disk: None,
                 })
             }
             FileContent::Lsp(_) => {
@@ -77,6 +89,8 @@ impl FileContent {
                 FileContent::Lsp(LspFile {
                     version: open.text_document.version,
                     text: open.text_document.text,
+                    saved: false,
+                    disk: None,
                 })
             }
         }
@@ -120,6 +134,8 @@ impl File {
                 File::new(FileContent::Lsp(LspFile {
                     version: change.text_document.version,
                     text: new_contents,
+                    saved: false,
+                    disk: None,
                 }))
             }
         }

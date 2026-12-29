@@ -9,7 +9,7 @@ use lsp_server::RequestId;
 use lsp_types::request::Request as _;
 use lsp_types::{ProgressToken, SemanticTokens, Uri, WorkspaceFolder};
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 pub(crate) type ReqHandler = fn(&mut GlobalState, lsp_server::Response);
@@ -60,7 +60,12 @@ pub struct GlobalState {
 
     pub(crate) shutdown_requested: bool,
 
+    /// The folders of the workspace, by the URIs of their real paths
     pub(crate) workspace_folders: Option<Vec<WorkspaceFolder>>,
+    /// The folders as the client named them
+    client_folders: Option<Vec<WorkspaceFolder>>,
+    /// The names of the client for the documents and the folders
+    pub(crate) names: crate::uri::Names,
     pub(crate) workspace: Workspace,
 
     pub(crate) diagnostics: LspDiagnosticsEmitter,
@@ -92,6 +97,9 @@ pub struct GlobalState {
     /// push can send an empty set to any URI that has since become clean, clearing
     /// stale diagnostics in the editor.
     pub(crate) published_uris: FxHashSet<String>,
+    /// The URIs, as the client has them, with a list of diagnostics in the
+    /// editor that is not empty ([`GlobalState::send`])
+    shown: std::sync::Mutex<FxHashSet<String>>,
 
     /// True once the client was told that the workspace has no `.fpp-lsp`.
     pub(crate) no_project_notice_sent: bool,
@@ -113,8 +121,15 @@ impl GlobalState {
     ) -> GlobalState {
         let (task_tx, task_rx) = crossbeam_channel::unbounded();
         let diagnostics = LspDiagnosticsEmitter::new(capabilities.negotiated_encoding());
+        let names = crate::uri::Names::new(
+            (workspace_folders.iter().flatten()).map(|folder| folder.uri.as_str()),
+        );
+        let client_folders = workspace_folders;
+        let workspace_folders = real_folders(client_folders.as_deref(), &names);
 
         GlobalState {
+            names,
+            client_folders,
             sender,
             req_queue: Default::default(),
             task_rx,
@@ -138,12 +153,36 @@ impl GlobalState {
             fault_injection: false,
             analysis_enabled: true,
             published_uris: Default::default(),
+            shown: Default::default(),
             capabilities: Arc::new(capabilities),
             semantic_tokens: Default::default(),
         }
     }
 
-    pub(crate) fn send(&self, message: lsp_server::Message) {
+    /// Sends `message` to the client, with every URI as the client knows
+    /// the file
+    ///
+    /// An empty list of diagnostics goes out only for a URI that has a
+    /// list in the editor: a file is found by the scan under one name and
+    /// opened by the client under another, and the client is told nothing
+    /// about a name under which it was shown nothing.
+    pub(crate) fn send(&self, mut message: lsp_server::Message) {
+        self.names.client_message(&mut message);
+        if let lsp_server::Message::Notification(notification) = &message
+            && notification.method
+                == <lsp_types::notification::PublishDiagnostics as lsp_types::notification::Notification>::METHOD
+            && let Some(uri) = notification.params.get("uri").and_then(|uri| uri.as_str())
+        {
+            let empty = (notification.params.get("diagnostics"))
+                .and_then(|list| list.as_array())
+                .is_some_and(|list| list.is_empty());
+            let mut shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+            if !empty {
+                shown.insert(uri.to_string());
+            } else if !shown.remove(uri) {
+                return;
+            }
+        }
         // The client may be gone already; the main loop notices that itself.
         if self.sender.send(message).is_err() {
             tracing::warn!("the client closed the connection");
@@ -303,26 +342,15 @@ impl GlobalState {
             crossbeam_channel::select_biased! {
                 recv(self.task_rx) -> msg => {
                     if let Ok(msg) = msg {
-                        let done = self.run_task(msg.task);
-                        if let Some(reply_id) = msg.reply_to {
-                            // The previous task might have put some more tasks on the queue
-                            // We don't want to synchronously respond here since it'll finish early
-                            // Instead we just place another 'response' task on the queue
-                            let response = match done {
-                                Ok(()) => lsp_server::Response::new_ok(reply_id, ()),
-                                Err(error) => lsp_server::Response::new_err(
-                                    reply_id,
-                                    lsp_server::ErrorCode::InternalError as i32,
-                                    error.to_string(),
-                                ),
-                            };
-                            self.task(Task::Response(response))
-                        }
+                        self.run_queued(msg);
                     }
                 }
                 recv(receiver) -> msg => {
                     match msg {
-                        Ok(msg) => self.on_message(Instant::now(), msg),
+                        Ok(mut msg) => {
+                            self.real_message(&mut msg);
+                            self.on_message(Instant::now(), msg)
+                        }
                         // The transport closed the channel: end of input, an
                         // `exit` without `shutdown`, or a frame it cannot read.
                         Err(_) => return false,
@@ -355,6 +383,92 @@ impl GlobalState {
         true
     }
 
+    /// Runs a task of the queue and queues the answer to the request that
+    /// asked for it
+    fn run_queued(&mut self, queued: TaskWithReply) {
+        let done = self.run_task(queued.task);
+        if let Some(reply_id) = queued.reply_to {
+            // The previous task might have put some more tasks on the queue
+            // We don't want to synchronously respond here since it'll finish early
+            // Instead we just place another 'response' task on the queue
+            let response = match done {
+                Ok(()) => lsp_server::Response::new_ok(reply_id, ()),
+                Err(error) => lsp_server::Response::new_err(
+                    reply_id,
+                    lsp_server::ErrorCode::InternalError as i32,
+                    error.to_string(),
+                ),
+            };
+            self.task(Task::Response(response))
+        }
+    }
+
+    /// Rewrites every URI of a message of the client to the URI of the
+    /// real path, under which the server keeps the file. This is where a
+    /// URI of the client enters the server proper.
+    ///
+    /// A name of the client can be another file than it was (a link below
+    /// or above the workspace was given another target). The server sees
+    /// it here: by a URI of the message that names an open document, by a
+    /// folder of the workspace, and, on a request to load the workspace
+    /// again and on an event of a watched file, by every name it has. It
+    /// then forgets the files of the paths of before and loads the
+    /// workspace again, before the message is handled
+    /// ([`GlobalState::paths_moved`]).
+    pub(crate) fn real_message(&mut self, message: &mut lsp_server::Message) {
+        let every_name = match message {
+            lsp_server::Message::Request(request) => {
+                request.method == <lsp_ext::ReloadWorkspace as lsp_types::request::Request>::METHOD
+            }
+            lsp_server::Message::Notification(notification) => {
+                notification.method
+                    == <lsp_types::notification::DidChangeWatchedFiles as lsp_types::notification::Notification>::METHOD
+            }
+            lsp_server::Message::Response(_) => false,
+        };
+        if self.names.real_message(message) || every_name {
+            self.paths_moved();
+        }
+    }
+
+    /// Resolves every name of the client again. Where one is another file
+    /// than it was: what was published is taken back (it went under names
+    /// that are other files now), an open document of such a name with
+    /// nothing unsaved has the text of the file that the name is now (a
+    /// document whose file is not there is no longer open; one with a
+    /// change that is not saved keeps the text of the client), every text read from disk is forgotten and the workspace is
+    /// loaded again, at once.
+    pub(crate) fn paths_moved(&mut self) {
+        let before: Vec<String> = (self.published_uris.iter())
+            .map(|uri| self.names.of_client(uri).into_owned())
+            .collect();
+        let Some(documents) = self.names.resolve_again() else {
+            // The files may be others under the names they had (a
+            // directory put in the place of another): an open document
+            // with nothing unsaved has the text of its file
+            if self.vfs.take_disk_text() {
+                let _ = self.run_task(Task::ReloadFromDisk);
+            }
+            return;
+        };
+        tracing::info!("a name of the client is another file: loading the workspace again");
+        for uri in &before {
+            self.send(crate::uri::nothing_published_under(uri).into());
+        }
+        self.published_uris.clear();
+        self.workspace_folders = real_folders(self.client_folders.as_deref(), &self.names);
+        for (known, now) in &documents {
+            self.vfs.moved(known, now);
+            self.semantic_tokens.retain(|uri, _| uri.as_str() != known);
+        }
+        self.vfs.take_disk_text();
+        // The message that showed it is answered from the files of now
+        let _ = self.run_task(Task::ReloadFromDisk);
+        while let Ok(queued) = self.task_rx.try_recv() {
+            self.run_queued(queued);
+        }
+    }
+
     /// Runs the server on `connection`; see [`GlobalState::main_loop`] for the
     /// result.
     pub fn run(
@@ -380,6 +494,22 @@ impl GlobalState {
         state.main_loop(connection.receiver)
     }
 }
+/// The folders of the client with the URIs of their real paths
+fn real_folders(
+    client: Option<&[WorkspaceFolder]>,
+    names: &crate::uri::Names,
+) -> Option<Vec<WorkspaceFolder>> {
+    let folders = client?;
+    Some(
+        (folders.iter().zip(names.real_folders()))
+            .map(|(folder, real)| WorkspaceFolder {
+                uri: std::str::FromStr::from_str(real).unwrap_or_else(|_| folder.uri.clone()),
+                name: folder.name.clone(),
+            })
+            .collect(),
+    )
+}
+
 #[cfg(test)]
 impl GlobalState {
     /// Drop every queued task without running it (test harness only)

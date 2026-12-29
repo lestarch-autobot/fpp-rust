@@ -32,7 +32,7 @@ fn start(workspace: &Workspace, flags: &[&str]) -> Client {
 /// the server (seventeenth review, finding 9). A slow answer is printed.
 fn within_bound(client: &mut Client, method: &str, params: Value) -> Value {
     let start = Instant::now();
-    let response = client.request(method, params);
+    let response = client.answer(method, params);
     if start.elapsed() > Duration::from_secs(20) {
         eprintln!("{method} took {:?}", start.elapsed());
     }
@@ -266,7 +266,7 @@ fn a_worker_at_its_memory_limit_ends_cleanly() {
 fn faults_are_refused_by_default() {
     let workspace = Workspace::new("robust_no_fault", &[("a.fpp", A)]);
     let mut client = start(&workspace, &[]);
-    let response = client.request("$/fpp/fault", json!({"kind": "exit"}));
+    let response = client.answer("$/fpp/fault", json!({"kind": "exit"}));
     assert_eq!(response["error"]["code"], -32602, "{response}");
     client.stop();
 }
