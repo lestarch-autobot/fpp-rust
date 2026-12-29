@@ -302,7 +302,7 @@ jobs:
       - name: Check that lexing and parsing are faster than the reference native build
         run: |
           python3 scripts/bench-syntax.py --runs 7 --accepted-only --floors conformance/speed-floors.txt reference/fpp/compiler/tools/fpp-to-cpp/test
-          cargo test --release -p fpp_lsp_parser --test speed -- --ignored --nocapture
+          scripts/cargo-test-named.py --min-passed 1 -- cargo test --release -p fpp_lsp_parser --test speed -- --ignored --nocapture
       - name: "Self-test: the harness must reject tools that do nothing"
         run: |
           if python3 scripts/conformance.py --bin-dir target/conformance/stubs/silent \

@@ -53,6 +53,7 @@ cli)
     # A `cargo test` with a filter that matches no test passes: the wrapper
     # that requires the named tests refuses planted outputs
     python3 scripts/cargo-test-named.py --self-test
+    python3 scripts/cargo-test-named.py --lint
     # The launcher of the reference gives the JVM no option from the
     # environment but FPP_REF_JAVA_OPTIONS
     scripts/test-reference-launcher.sh
