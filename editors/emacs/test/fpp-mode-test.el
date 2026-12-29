@@ -44,11 +44,73 @@
     (should (equal (fpp--eglot-contact nil)
                    '("/venv/bin/fpp_lsp_server" "--stdio" "--log-level" "debug")))))
 
-;;; Against the server
+;;; Without the server
 
 (defconst fpp-test--repository
   (expand-file-name "../../../" (file-name-directory (or load-file-name buffer-file-name)))
   "The root of the repository.")
+
+(defun fpp-test--face (text word)
+  "The face of WORD, the last of that spelling, in TEXT in `fpp-mode'."
+  (with-temp-buffer
+    (insert text)
+    (fpp-mode)
+    (font-lock-ensure)
+    (search-backward word)
+    (get-text-property (point) 'face)))
+
+(ert-deftest fpp-mode-highlights-without-a-server ()
+  "Every kind of word has a face: Eglot of Emacs 29 has no semantic tokens."
+  (dolist (case '(("module M {}" "module" font-lock-keyword-face)
+                  ("  sync input port p: P" "port" font-lock-keyword-face)
+                  ("passive component C {}" "passive" font-lock-builtin-face)
+                  ("event E severity warning high" "warning" font-lock-builtin-face)
+                  ("constant a: U32 = 1" "U32" font-lock-type-face)
+                  ("constant a = true" "true" font-lock-constant-face)
+                  ("constant a = \"it is\"" "it is" font-lock-string-face)
+                  ("# a module" "module" font-lock-comment-face)
+                  ("@ a module" "module" font-lock-doc-face)
+                  ("a = 1 @< a module" "module" font-lock-doc-face)
+                  ("constant $module = 1" "module" nil)
+                  ("constant module_a = 1" "module" nil)
+                  ("constant a = \"#\"\nmodule M {}" "module" font-lock-keyword-face)
+                  ("a = \"\"\"\na \"b\" # module\n\"\"\"" "module" font-lock-string-face)
+                  ("a = \"\"\"\nit's \" one\n\"\"\"\nmodule M {}" "module" font-lock-keyword-face)
+                  ("a = \"\"\"\"\"\"\nmodule M {}" "module" font-lock-keyword-face)))
+    (should (equal (cons case (nth 2 case))
+                   (cons case (fpp-test--face (nth 0 case) (nth 1 case)))))))
+
+(ert-deftest fpp-mode-knows-comments ()
+  "The comment commands know what a comment is."
+  (with-temp-buffer
+    (insert "constant a = 1 # one\n@ doc\nconstant b = \"# no\"\n")
+    (fpp-mode)
+    (dolist (case '((" one" . t) ("doc" . t) ("constant b" . nil) (" no" . nil)))
+      (goto-char (point-min))
+      (search-forward (car case))
+      (should (eq (and (nth 4 (syntax-ppss)) t) (cdr case))))
+    (goto-char (point-min))
+    (comment-region (point-min) (line-end-position))
+    (should (looking-at-p "# constant a = 1 # one$"))
+    (uncomment-region (point-min) (line-end-position))
+    (should (looking-at-p "constant a = 1 # one$"))))
+
+(ert-deftest fpp-mode-words-are-those-of-the-grammar ()
+  "The words highlighted are those of the TextMate grammar."
+  (let ((grammar (with-temp-buffer
+                   (insert-file-contents
+                    (expand-file-name "editors/code/syntaxes/fpp.tmLanguage.json"
+                                      fpp-test--repository))
+                   (alist-get 'repository (json-parse-buffer :object-type 'alist :array-type 'list)))))
+    (dolist (case `((keywords . ,fpp--keywords) (modifiers . ,fpp--modifiers)
+                    (severity . ,fpp--severities) (types . ,fpp--types)
+                    (type-builtin-literals . ,fpp--constants)))
+      (let* ((rule (alist-get (car case) grammar))
+             (match (alist-get 'match (or (car (alist-get 'patterns rule)) rule))))
+        (should (string-match "(\\([[:alnum:]|]+\\))\\\\b\\'" match))
+        (should (equal (split-string (match-string 1 match) "|") (cdr case)))))))
+
+;;; Against the server
 
 (defun fpp-test--server ()
   "The server to test with; an error when there is none."

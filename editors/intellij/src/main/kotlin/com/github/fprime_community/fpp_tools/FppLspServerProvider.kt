@@ -78,6 +78,8 @@ private class FppLspServerDescriptor(project: Project) : ProjectWideLspServerDes
 
     override val lsp4jServerClass = FppLsp4jServer::class.java
 
+    override val lspServerListener: LspServerListener = FppLspCrashes.getInstance(project)
+
     override val lspCustomization: LspCustomization
         get() = object : LspCustomization() {
             override val semanticTokensCustomizer = object : LspSemanticTokensSupport() {

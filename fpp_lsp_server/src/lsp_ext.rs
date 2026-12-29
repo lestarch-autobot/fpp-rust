@@ -123,6 +123,8 @@ pub struct DiagramElement {
     pub display_name: String,
     /// The range of the element's definition name in the document.
     pub range: lsp_types::Range,
+    /// The range of the whole definition, which says whether a cursor is in it.
+    pub definition_range: lsp_types::Range,
 }
 
 /// A request listing the diagrammable elements (topologies, components, and

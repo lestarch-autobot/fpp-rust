@@ -71,6 +71,8 @@ const files = {
         "}",
         "",
     ].join("\n"),
+    // A file with one element to draw
+    "whole.fpp": "module Only {\n  passive component Alone {\n  }\n}\n",
     "uses.fpp": [
         "module Demo {",
         "  passive component Counter {",

@@ -47,24 +47,28 @@ pub fn handle_diagram_elements(
     // A definition is diagrammable from this document if its defining name node
     // lives in this file. The name of that file is compared as text, so a
     // file whose name is not a URI is passed over like any other file.
-    let mut push_if_in_doc = |kind: DiagramKind, name: String, display_name: String, name_id| {
-        if let Some((file, range)) = node_to_file_range(state, name_id)
-            && file.uri == uri_str
-        {
-            elements.push(DiagramElement {
-                kind,
-                name,
-                display_name,
-                range,
-            });
-        }
-    };
+    let mut push_if_in_doc =
+        |kind: DiagramKind, name: String, display_name: String, node, name_id| {
+            if let Some((file, range)) = node_to_file_range(state, name_id)
+                && file.uri == uri_str
+                && let Some((_, definition_range)) = node_to_file_range(state, node)
+            {
+                elements.push(DiagramElement {
+                    kind,
+                    name,
+                    display_name,
+                    range,
+                    definition_range,
+                });
+            }
+        };
 
     for topology in state.analysis.topology_map.values() {
         push_if_in_doc(
             DiagramKind::Topology,
             topology.qualified_name.clone(),
             topology.symbol.name().data.clone(),
+            topology.symbol.node(),
             topology.symbol.name().id(),
         );
 
@@ -76,6 +80,7 @@ pub fn handle_diagram_elements(
                 DiagramKind::ConnectionGroup,
                 format!("{}.{}", topology.qualified_name, graph.name.data),
                 graph.name.data.clone(),
+                graph.id(),
                 graph.name.id(),
             );
         }
@@ -87,6 +92,7 @@ pub fn handle_diagram_elements(
             DiagramKind::Component,
             qualified_name,
             component.symbol.name().data.clone(),
+            component.symbol.node(),
             component.symbol.name().id(),
         );
     }
@@ -111,6 +117,7 @@ pub fn handle_diagram_elements(
             DiagramKind::StateMachine,
             qualified_name,
             sm.node.name.data.clone(),
+            sm.node.id(),
             sm.node.name.id(),
         );
     }

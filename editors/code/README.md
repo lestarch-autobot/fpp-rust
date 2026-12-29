@@ -99,14 +99,10 @@ document, and at the next reload or change notification otherwise. See
 
 ## Technical Description
 
-This VSCode extension is essentially a FPP compiler frontend
-written in TypeScript using ANTLR4. It injests a 'locs' file
-generated during the FPrime build process which will tell the
-compiler which files to include during its variable/type declaration
-stage.
-
-Files are parsed and reduced in a separate worker thread and then
-sent through the compilers declaration collection in the main thread.
+The extension is a client of the FPP language server of this repository
+(`fpp_lsp_server`), which parses and analyzes the project; the extension itself
+holds no parser. It adds the commands, the choice of the project and the
+diagram views.
 
 ## Development instructions
 
@@ -114,13 +110,6 @@ To set up dependencies you will need NodeJS and a package manager like `npm` or 
 
 ```
 $ yarn install
-```
-
-When making a change to the ANTLR definition (`src/grammar/Fpp.g4`), you will need to regenerate
-the generated files.
-
-```
-$ yarn antlr
 ```
 
 To build the extension into bundled JavaScript:

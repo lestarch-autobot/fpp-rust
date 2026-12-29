@@ -5,6 +5,9 @@ language server. Provides a `fpp-mode` major mode and connects it to
 `fpp_lsp_server` over stdio using the built-in [`eglot`](https://www.gnu.org/software/emacs/manual/html_mono/eglot.html)
 client — no external packages required.
 
+The mode highlights keywords, types, strings, comments and annotations without
+the server.
+
 ## Requirements
 
 - Emacs >= 29.1 (ships with `eglot`)
