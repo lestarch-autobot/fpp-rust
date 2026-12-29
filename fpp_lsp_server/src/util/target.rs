@@ -8,7 +8,8 @@
 //! | --- | --- |
 //! | name of a definition that the analysis holds as a symbol | that symbol |
 //! | name of an action, guard, signal, state or choice of an analyzed state machine | that member of the state machine |
-//! | name of another definition (port instance, command, parameter...) | the definition itself, which has no uses |
+//! | name of a port in the component, interface or topology that has it | the port instance |
+//! | name of another definition (command, parameter...) | the definition itself, which has no uses |
 //! | port name of `instance.port` in a connection or a topology port | the port instance |
 //! | port name in `match a with b` | the port instance of the component |
 //! | channel name of `instance.channel` in a telemetry packet | the definition of the channel |
@@ -34,7 +35,7 @@ pub(crate) enum Named<'a> {
     Symbol(Symbol),
     /// A member of a state machine
     Member(&'a StateMachine, StateMachineSymbol),
-    /// A port instance, at a use of it
+    /// A port instance, at its own name or at a use of it
     Port(PortInstance),
     /// A definition that is no symbol, at its own name or at a use of it
     Definition(&'a Name, Node<'a>),
@@ -239,6 +240,8 @@ fn named_by<'a>(state: &'a GlobalState, path: &[Node<'a>]) -> Option<Named<'a>> 
                 Named::Symbol(symbol.clone())
             } else if let (Some(member), Some(machine)) = (member_defined(def), machine()) {
                 Named::Member(machine, member)
+            } else if let Some(port) = port_defined(state, def, around) {
+                Named::Port(port.clone())
             } else {
                 // Also a member of a state machine that was not analyzed
                 // (it is in the body of a template, or the model is wrong)

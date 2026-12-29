@@ -352,7 +352,9 @@ fn tagged(
 ///   offered: a client need not filter (Neovim 0.11 does not filter an item
 ///   with an edit, and accepted the first of all the names);
 /// - a name that is spelled like a keyword is inserted with the `$` that
-///   makes it a name (`$time`), so what is inserted names the candidate.
+///   makes it a name (`$time`), so what is inserted names the candidate;
+/// - a definition is not offered inside itself where it may not be used
+///   there ([`definitions_around`]).
 pub fn handle_completion(
     state: &GlobalState,
     request: CompletionParams,
@@ -367,7 +369,9 @@ pub(crate) fn completion_at(
 ) -> Result<(Arm, Option<CompletionResponse>)> {
     let position = request.text_document_position.position;
     let word = word_before(state, &request.text_document_position);
-    let (arm, answer) = candidates_at(state, request)?;
+    let uri = request.text_document_position.text_document.uri.clone();
+    let mut around = vec![];
+    let (arm, answer) = candidates_at(state, request, &mut around)?;
     let Some(CompletionResponse::Array(mut items)) = answer else {
         return Ok((arm, None));
     };
@@ -390,6 +394,16 @@ pub(crate) fn completion_at(
             item.kind == Some(CompletionItemKind::KEYWORD),
             item.label.clone(),
         ))
+    });
+    // After the names that they hide are gone: the name of a definition
+    // names the definition inside it, not another one outside
+    let around: Vec<_> = (around.iter())
+        .map(|start| serde_json::json!([uri.as_str(), u32::from(*start)]))
+        .collect();
+    items.retain_mut(|item| {
+        item.data
+            .take()
+            .is_none_or(|place| !around.contains(&place))
     });
     for item in &mut items {
         if item.kind != Some(CompletionItemKind::KEYWORD) && item.insert_text.is_none() {
@@ -442,10 +456,44 @@ fn word_before(state: &GlobalState, place: &lsp_types::TextDocumentPositionParam
     Some(Word { typed, escaped })
 }
 
-/// The candidates at a position, by the place of the cursor in the syntax
+/// Where the names start of the definitions around the place that may not be
+/// used in it: the use would be a cycle, which the reference refuses. The
+/// others may: a module, a component or a state machine qualifies the names
+/// in it, a state is entered from itself, and an enumeration qualifies its
+/// constants (its representation type apart).
+pub(crate) fn definitions_around(place: &SyntaxToken) -> Vec<fpp_lsp_parser::TextSize> {
+    let in_type_name = |definition: &SyntaxNode| {
+        (place.parent_ancestors())
+            .take_while(|rule| rule != definition)
+            .any(|rule| rule.kind() == SyntaxKind::TYPE_NAME)
+    };
+    (place.parent_ancestors())
+        .filter(|rule| match rule.kind() {
+            SyntaxKind::DEF_ALIAS_TYPE
+            | SyntaxKind::DEF_ARRAY
+            | SyntaxKind::DEF_CHOICE
+            | SyntaxKind::DEF_CONSTANT
+            | SyntaxKind::DEF_ENUM_CONSTANT
+            | SyntaxKind::DEF_INTERFACE
+            | SyntaxKind::DEF_MODULE_TEMPLATE
+            | SyntaxKind::DEF_STRUCT
+            | SyntaxKind::DEF_TOPOLOGY => true,
+            SyntaxKind::DEF_ENUM => in_type_name(rule),
+            _ => false,
+        })
+        .filter_map(|rule| {
+            let name = (rule.children()).find(|child| child.kind() == SyntaxKind::NAME)?;
+            Some(name.text_range().start())
+        })
+        .collect()
+}
+
+/// The candidates at a position, by the place of the cursor in the syntax,
+/// and the names of the definitions `around` it ([`definitions_around`])
 fn candidates_at(
     state: &GlobalState,
     request: CompletionParams,
+    around: &mut Vec<fpp_lsp_parser::TextSize>,
 ) -> Result<(Arm, Option<CompletionResponse>)> {
     let uri = request.text_document_position.text_document.uri;
 
@@ -583,6 +631,7 @@ fn candidates_at(
         }
         _ => None,
     };
+    around.extend(placeholder.iter().flat_map(definitions_around));
     // State/choice transition targets (`enter A.B.C`) descend one nesting level
     // at a time. This is handled before the generic qualified-identifier branch
     // and independently of whether the cursor follows a dot, so it covers the

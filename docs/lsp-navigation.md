@@ -14,7 +14,8 @@ from the order in which lookups are tried.
 | --- | --- |
 | name of a definition that the analysis holds as a symbol | that symbol |
 | name of an action, guard, signal, state or choice of an analyzed state machine | that member of the state machine |
-| name of another definition (port instance, command, event, parameter, channel...) | the definition itself |
+| name of a port in the component, interface or topology that has it | the port instance, described as at its uses |
+| name of another definition (command, event, parameter, channel...) | the definition itself |
 | port name of `instance.port` in a connection or a topology port | the port instance |
 | port name in `match a with b` | the port instance of the component |
 | channel name of `instance.channel` in a telemetry packet | the definition of the channel |
@@ -104,7 +105,7 @@ and the uses in its body name nothing, like in a model that is wrong.
 is put at the cursor, and the rule of the grammar that reads it says what
 the place is) and takes the candidates from the lookup that go to definition
 uses. The place decides *which* lookup; no case filters or adds a model name
-by a rule of its own.
+by a rule of its own, but for the two below the table.
 
 | Case | Place | Candidates |
 | --- | --- | --- |
@@ -119,6 +120,18 @@ by a rule of its own.
 | `Channel` | a channel of a packet | the instances in scope; after an instance, the channels that definition looks up |
 | `ExpectedName`, `ExpectedType`, `ExpectedExpression` | a line after the keyword that the name belongs to | as `QualifiedName`, `TypeName`, `NameInExpression`, for what the parser expects |
 | `Keyword` | where the parser expects one keyword | that keyword |
+
+What is offered less than the lookup has:
+
+- **A definition inside itself** (`array Q = [2] Q`, `constant z = z`,
+  `topology T { import T }`, the enumeration as its own representation type,
+  a choice that enters itself): the reference refuses the cycle. Neither is a
+  definition of the same name outside, which the name does not mean there.
+  What qualifies the names in it stays (a module, a component, a state
+  machine, an enumeration for its constants), and so does a state.
+- **A state machine without a body** where a type or a value is expected: one
+  with a body has the enumeration `State` in it (`SM.State`), so its name
+  starts the name of a type; without a body nothing follows it.
 
 What is not a lookup of the analysis, and why it stays:
 
@@ -494,8 +507,8 @@ and the text with the edit analyzed (`fpp_lsp_server/src/edit_tests.rs`):
 
 | Request | Edit | Test |
 | --- | --- | --- |
-| `textDocument/codeAction` | "Omit N telemetry channels", the only action: adds the channels that no packet holds to the `omit` list of the packet set | six workspaces of `tests/models/edits`, and the Ref deployment of F Prime |
-| `textDocument/formatting` | the whole document | every file of the six workspaces, after the action |
+| `textDocument/codeAction` | "Omit N telemetry channels", the only action: adds the channels that no packet holds to the `omit` list of the packet set | every workspace of `tests/models/edits`, and the Ref deployment of F Prime |
+| `textDocument/formatting` | the whole document | every file of those workspaces, after the action; a file that is formatted gets no edit |
 
 The server has no rename, no range formatting, no on-type formatting and
 no command that edits.
@@ -518,6 +531,15 @@ place of a type or of an expression is nothing.
 | --- | --- |
 | `fpp_lsp_server/tests/completion_insert.rs` | every name of `tests/models/completion-insert` at each of its uses, typed with and without `$`: the edit applied gives the model, which the reference accepts (`scripts/server-fixtures.py`) |
 | Neovim (`editors/nvim/spec`), Emacs (`editors/emacs/test`), VS Code (`editors/code/test/e2e`), IntelliJ (`FppCompletionTest`) | `$module.$c`, `$module.c`, `$m` and the unescaped `$module.p`, accepted in the completion of the editor itself; the text is the same model |
+
+Formatting takes the style from the `.fpp-format` nearest to the file, as
+`fpp-format` does. The `tabSize` and `insertSpaces` of the request are not
+used: an editor always sends them, so they would override the style of the
+project, and the same file would be formatted otherwise on the command line.
+
+The action adds the channels on lines of their own, indented like the
+members of the packet set that start a line; to an `omit` list written on
+one line it adds them on that line, after commas.
 
 The action writes each channel as `instance.channel` with the shortest
 name of the instance that resolves where the packet set is written (in

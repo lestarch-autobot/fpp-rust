@@ -185,7 +185,7 @@ fn completion_suppressed_inside_comment() {
     // `type T = M.` leaves a dangling member access; the trailing `# comment`
     // is where the cursor sits. Line/column are zero-based: the `#` is at
     // column 14 of line 1, so column 16 is inside the comment text.
-    let text = "module M {\n  type T = M. # comment\n}\n";
+    let text = "module M {\n  type T = M. # comment\n  type U\n}\n";
     std::fs::write(dir.join("Top.fpp"), text).unwrap();
     std::fs::write(dir.join(".fpp-lsp"), "scanWorkspace: true\n").unwrap();
 
@@ -209,8 +209,8 @@ fn completion_suppressed_inside_comment() {
             .expect("completion at dot should not error"),
     );
     assert!(
-        at_dot.iter().any(|i| i.label == "T"),
-        "fixture precondition: dangling `M.` should offer member `T`, got {at_dot:?}"
+        at_dot.iter().any(|i| i.label == "U"),
+        "fixture precondition: dangling `M.` should offer member `U`, got {at_dot:?}"
     );
 
     // Cursor inside the trailing comment must yield no completions.
