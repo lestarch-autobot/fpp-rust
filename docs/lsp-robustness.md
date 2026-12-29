@@ -681,7 +681,7 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   written in place and a directory put in the place of another below
   the folder, each event kind, for the directory and for the folder; 12
   of 12 cases fail without it). `fpp/reloadWorkspace` is accepted with
-  `null`, `{}` and no parameters (`a_reload_is_asked_with_any_parameters`);
+  `null`, `{}` and no parameters (`a_reload_is_asked_without_parameters`);
   it was refused with `{}` (-32602), which the reload tests here sent
   and did not look at. `Client::request` of the test support now fails
   on an error answer (`Client::answer` is for a test about the error),

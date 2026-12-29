@@ -5,6 +5,12 @@ present state and lists the open items; history goes here and, with the
 measurements, to [HISTORY.md](../HISTORY.md), so that an open item is not
 buried in it.
 
+## Language server, formatter, editors (unit F)
+
+| Pull request | What it did |
+| --- | --- |
+| close-out WP-8 (project configuration) | A locs file that `.fpp-lsp` names and that cannot be read is one stated state: no project, nothing reported, one message, read when it is there (it was a project without files: `symbol Fw is not defined` in every open file). `scanWorkspace` reads the files that an ignore file names and hidden directories. `--generate-config` finds `settings.ini` in a directory above. `fpp/reloadWorkspace` refuses parameters other than none, `null` and `{}`. |
+
 ## Reference pin (unit P)
 
 | Pull request | What it did |
