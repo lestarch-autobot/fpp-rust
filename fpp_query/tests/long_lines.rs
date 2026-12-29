@@ -51,7 +51,9 @@ fn the_diagnostics_are_printed_up_to_a_count() {
     .expect("the rules are written");
     for errors in [limit - 1, limit, limit + 1, 3 * limit] {
         let model = dir.join(format!("many_{errors}.fpp"));
-        std::fs::write(&model, "<\n".repeat(errors)).expect("the model is written");
+        // Invalid tokens that the reference reports every one of: of other
+        // errors, only the first is printed
+        std::fs::write(&model, "$\n".repeat(errors)).expect("the model is written");
         let out = Command::new(env!("CARGO_BIN_EXE_fpp-query"))
             .arg("--rules")
             .arg(&rules)

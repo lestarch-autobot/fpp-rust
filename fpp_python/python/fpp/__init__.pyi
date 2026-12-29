@@ -150,8 +150,6 @@ class Analysis:
     @property
     def system_map(self) -> builtins.dict[Symbol.Variant, FppSystem]: ...
     @property
-    def errors_outside_the_rule(self) -> builtins.int: ...
-    @property
     def included_file_set(self) -> builtins.list[builtins.str]: ...
     @property
     def skipped(self) -> typing.Optional[builtins.str]: ...
@@ -591,6 +589,11 @@ class Diagnostic:
         This diagnostic as a one-line compiler message:
         `"path/to/file.fpp:12:5: error: symbol Nope is not defined"`, or
         `"error: <message>"` when there is no location.
+
+        The line and column are the ones `fpp-check` prints. They are those
+        of `location`, 1-indexed, but for an error at the end of a line,
+        which `fpp-check` counts as column 0 of the next line, and at the
+        end of the file (`"path/to/file.fpp: end of input: error: ..."`).
 
         The children are not part of it — see `render` for the full rendering.
         """

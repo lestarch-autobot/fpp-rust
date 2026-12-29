@@ -6,9 +6,28 @@ use std::io::Write;
 /// the rest is left out
 pub use fpp_core::stack::DIAGNOSTICS_LIMIT;
 
+thread_local! {
+    /// Whether the model is being read on this thread: see [`of_the_model`]
+    static READING_THE_MODEL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `read`, which reads the model. Of the errors it reports, those are
+/// printed that `fpp-syntax` prints of the same files, or `fpp-syntax -e`
+/// of an included file
+/// (`fpp_core::ReportedErrors`); the errors of a rules file are no errors
+/// of the reference and are all printed.
+pub fn of_the_model<T>(read: impl FnOnce() -> T) -> T {
+    let before = READING_THE_MODEL.replace(true);
+    let result = read();
+    READING_THE_MODEL.set(before);
+    result
+}
+
 pub struct StderrEmitter {
     renderer: Renderer,
     seen_errors: bool,
+    /// Which errors of the model the reference reports: those are printed
+    errors: fpp_core::ReportedErrors,
     emitted: usize,
 }
 
@@ -17,6 +36,7 @@ impl StderrEmitter {
         StderrEmitter {
             renderer: renderer(true),
             seen_errors: false,
+            errors: fpp_core::ReportedErrors::default(),
             emitted: 0,
         }
     }
@@ -37,6 +57,9 @@ impl DiagnosticEmitter for &mut StderrEmitter {
         if diagnostic.level == Level::Error {
             self.seen_errors = true;
         }
+        if READING_THE_MODEL.get() && !self.errors.writes(&diagnostic) {
+            return;
+        }
         self.emitted += 1;
         if self.emitted > DIAGNOSTICS_LIMIT {
             if self.emitted == DIAGNOSTICS_LIMIT + 1 {
@@ -46,7 +69,21 @@ impl DiagnosticEmitter for &mut StderrEmitter {
             }
             return;
         }
-        let rendered = OwnedDiagnostic::from(&diagnostic).render(&self.renderer);
+        let mut owned = OwnedDiagnostic::from(&diagnostic);
+        let mut rendered = owned.render(&self.renderer);
+        // The text is drawn where the token is. `fpp-check` counts an error
+        // after the end of a line as of the next line: its place is said
+        // where it is another
+        if let Some(place) = owned.reference_place.clone()
+            && !rendered.contains(&format!("--> {place}\n"))
+        {
+            owned.children.push(fpp_errors::OwnedDiagnosticMessage {
+                kind: fpp_core::DiagnosticMessageKind::Note,
+                message: format!("`fpp-check` reports this at {place}"),
+                snippet: None,
+            });
+            rendered = owned.render(&self.renderer);
+        }
         // One write for a diagnostic: the stream otherwise writes every
         // piece between two color sequences by itself
         let stderr = std::io::stderr();

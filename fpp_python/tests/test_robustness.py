@@ -52,10 +52,11 @@ def test_oversized_input_is_refused(tmp_path):
 
 
 def test_many_diagnostics_share_the_source():
-    # 100,000 diagnostics on one line of 200 KB: a copy of the line in each
-    # would be 20 GB
+    # 200,000 diagnostics on one line of 200 KB: a copy of the line in each
+    # would be 40 GB. Invalid tokens: the reference reports every one of a
+    # file, and of the other errors the first only
     resource = pytest.importorskip("resource")
-    tree = fpp.parse(source=";;" * 100_000)
+    tree = fpp.parse(source="$$" * 100_000)
     assert len(tree.diagnostics) > 100_000
     peak_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     if os.uname().sysname == "Darwin":

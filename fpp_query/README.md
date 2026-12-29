@@ -343,6 +343,15 @@ second copy of the same suffixes in sync by hand.
 | 1    | Diagnostics were emitted: a syntax error, an unresolvable `include`, or a bad rules file. |
 | 2    | Usage or I/O failure, including an unreadable `--rules` file.                             |
 
+**The errors of the model are those of `fpp-syntax`.** Of the errors found
+while the model is read, `fpp-query` prints the one that `fpp-syntax` of the
+reference prints, or, as it also reads the included files, the one that
+`fpp-syntax -e` prints of an included file (every invalid token of the first file that has one; otherwise
+the first error) and nothing that follows from it. The text is drawn at the
+token; where `fpp-check` gives another place (an error after the end of a line
+is column 0 of the next line for it), a note says that place. The errors of a
+rules file are all printed.
+
 **No matches is not a failure.** A nonzero exit becomes a CMake `FATAL_ERROR` that
 aborts configure, and a module with nothing to generate must not do that.
 

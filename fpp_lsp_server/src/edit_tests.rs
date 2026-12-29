@@ -235,7 +235,7 @@ fn every_edit_applied_is_a_valid_model() {
         for diagnostic in published(&state) {
             failures.push(format!("{case}: after the formatting: {diagnostic:?}"));
         }
-        assert_eq!(state.analysis.errors_outside_the_rule(), 0);
+        assert_eq!(fpp_analysis::errors_outside_the_rule(&state.analysis), 0);
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
@@ -381,7 +381,7 @@ fn the_omit_action_on_the_ref_deployment_of_f_prime() {
         assert_eq!(sorted(&after), sorted(&valid), "without {entry:?}");
         let state = workspace(&directory);
         assert_eq!(published(&state), vec![], "without {entry:?}");
-        assert_eq!(state.analysis.errors_outside_the_rule(), 0);
+        assert_eq!(fpp_analysis::errors_outside_the_rule(&state.analysis), 0);
         let (accepts, says) = accepted();
         assert!(accepts, "without {entry:?}, the edit applied: {says}");
         edited += 1;

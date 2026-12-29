@@ -1,0 +1,1 @@
+{"model": "struct S { x: U32 \nconstant e = 1\nconstant f = e\n", "twin": "", "users": "constant zu = 1\n", "first": 1, "last": 1}

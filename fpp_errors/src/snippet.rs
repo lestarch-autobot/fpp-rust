@@ -378,6 +378,7 @@ mod tests {
                 level: Level::Error,
                 message: "first".to_string(),
                 snippet: Some(snippet(&line, at, 1)),
+                reference_place: None,
                 children: vec![OwnedDiagnosticMessage {
                     kind: DiagnosticMessageKind::Note,
                     message: "second".to_string(),

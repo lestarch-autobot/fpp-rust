@@ -184,6 +184,7 @@ fn run() {
     let mut ctx = fpp_core::CompilerContext::new(StderrEmitter {
         write: fpp_errors::WriteEmitter::new(std::io::stderr()),
         has_errors: has_errors.clone(),
+        errors: fpp_core::ReportedErrors::default(),
     });
 
     let output = fpp_core::run(&mut ctx, || {
@@ -219,18 +220,22 @@ fn run() {
     }
 }
 
-/// Writes the warnings and the first error to stderr and records whether
-/// there is an error.
+/// Writes the warnings and the errors that `fpp-check` reports to stderr and
+/// records whether there is an error.
 struct StderrEmitter {
     write: fpp_errors::WriteEmitter<std::io::Stderr>,
     has_errors: Rc<Cell<bool>>,
+    errors: fpp_core::ReportedErrors,
 }
 
 impl fpp_core::DiagnosticEmitter for StderrEmitter {
     fn emit(&mut self, diagnostic: fpp_core::DiagnosticData) {
-        // Of the errors the first is written, the one `fpp-check` reports
-        // and ends at: a later one may follow from it
-        if diagnostic.level == fpp_core::Level::Error && self.has_errors.replace(true) {
+        if diagnostic.level == fpp_core::Level::Error {
+            self.has_errors.set(true);
+        }
+        // Of the errors those are written that `fpp-check` reports and
+        // ends at: a later one may follow from them
+        if !self.errors.writes(&diagnostic) {
             return;
         }
         self.write.emit(diagnostic);

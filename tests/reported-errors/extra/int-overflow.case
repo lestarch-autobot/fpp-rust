@@ -1,0 +1,1 @@
+{"model": "constant zok = 3\nconstant zbig = 18446744073709551616\narray ZA = [zbig] U32\n", "twin": "constant zok = 3\n\n\n", "users": "constant zu = zok + 1\n", "first": 1, "last": 2}

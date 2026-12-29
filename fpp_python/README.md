@@ -31,6 +31,11 @@ for d in model.diagnostics:
     d.level                                  # fpp.DiagnosticLevel.Error
     print(d.display)                         # 'path:line:col: error: message'
     print(d)                                 # the compiler's console rendering
+# The diagnostics are those that `fpp-check` prints (`fpp.parse`: those of
+# `fpp-syntax`, and of an included file): its first error, or every invalid token of the first file
+# that has one, and `display` has its line and column. Nothing that follows
+# from that error is reported (`fpp_core::ReportedErrors`, the one rule of
+# every tool; `tests/test_reported_errors.py`).
 
 (unit,) = model.ast                          # one translation unit per input
 (module,) = unit.members                     # fpp.ast.DefModule

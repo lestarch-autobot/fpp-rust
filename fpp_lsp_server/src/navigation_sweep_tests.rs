@@ -2985,9 +2985,12 @@ fn a_definition_with_a_missing_name_is_read() {
             .map(|diagnostic| diagnostic.message)
             .collect();
         // As `fpp-check`, the first syntax error of the file and nothing
-        // after it; what the analysis reports before it is shown
-        let first_is_before = model.contains('\u{c9}') || model.contains("constant q =");
-        let expected = 1 + usize::from(!first_is_before && model.contains("constant e2 ="));
+        // after it (every invalid token, when those are its errors); what
+        // the analysis reports before it is shown
+        let tokens = model.matches(['\u{c9}', '\u{e9}']).count();
+        let first_is_before = tokens > 0 || model.contains("constant q =");
+        let expected =
+            tokens.max(1) + usize::from(!first_is_before && model.contains("constant e2 ="));
         let is_of_syntax =
             |error: &String| error.contains("expected") || error.contains("invalid token");
         if errors.len() != expected || !errors.iter().any(is_of_syntax) {

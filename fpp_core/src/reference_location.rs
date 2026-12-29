@@ -59,6 +59,22 @@ impl SpanData {
         format!("{}:{line}.{column}", self.uri())
     }
 
+    /// The file and position that the reference implementation reports, as
+    /// the tools that are not the compiler show a place: `<file>:<line>:<column>`
+    /// with the line and column of [`SpanData::reference_position`], or
+    /// `<file>: end of input`
+    pub fn reference_place(&self) -> String {
+        let file = self.file.upgrade();
+        let content = file.as_ref().map_or("", |file| file.content.as_str());
+        let start = (self.start as usize).min(content.len());
+        if self.length == 0 && start == content.len() {
+            return format!("{}: end of input", self.uri());
+        }
+        let index = file.as_ref().map(|file| Index::of(file));
+        let (line, column, _) = line_column(content, index.as_ref(), start, false);
+        format!("{}:{line}:{column}", self.uri())
+    }
+
     /// Append the chain of include and template expansion locations: each
     /// including location followed by the locations that include and expand
     /// it, then the same for each expanding location. Each position is the
