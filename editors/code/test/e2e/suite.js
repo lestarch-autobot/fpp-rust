@@ -331,15 +331,18 @@ async function commands(root, uses) {
             // editor that has the focus: the focus is given to the source
             // and read back, until this side sees the tab of the source as
             // the active one (a focus that arrives late would close
-            // nothing, or the panel). Then the command runs once, and the
-            // test waits for the event of that tab being closed: what this
-            // side knows of the window arrives after the command returns,
-            // however late on a loaded machine, and a second close would
-            // take the panel (eighteenth review, finding 4)
+            // nothing, or the panel). Then the command runs, and the test
+            // waits for an event of the tabs after which the source has no
+            // tab: what this side knows of the window arrives after the
+            // command returns, however late on a loaded machine, and a
+            // close that follows blindly would take the panel (eighteenth
+            // review, finding 4). A command that closed nothing (seen once
+            // in CI: no event in 60 s) is given again only after RETRY_MS
+            // without an event, and only with the focus read back again
             const isSource = (tab) =>
                 tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === source.uri.toString();
             const open = () => vscode.window.tabGroups.all.some((group) => group.tabs.some(isSource));
-            await eventually("the focus on the source", async () => {
+            const focused = async () => {
                 const shown = vscode.window.visibleTextEditors.find((e) => e.document === source);
                 if (!shown) {
                     return false;
@@ -348,27 +351,39 @@ async function commands(root, uses) {
                 const active = vscode.window.activeTextEditor;
                 const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
                 return active && active.document === source && tab && isSource(tab);
-            });
-            const closed = new Promise((resolve, reject) => {
-                const guard = setTimeout(
-                    () => reject(new Error("timed out waiting for the source to close")),
-                    TIMEOUT_MS
-                );
-                const done = () => {
-                    clearTimeout(guard);
-                    listener.dispose();
-                    resolve();
-                };
-                const listener = vscode.window.tabGroups.onDidChangeTabs((change) => {
-                    if (change.closed.some(isSource)) {
-                        done();
-                    }
-                });
-                if (!open()) {
-                    done();
+            };
+            const tabs = () =>
+                vscode.window.tabGroups.all
+                    .map((group) => group.tabs.map((tab) => `${tab.label}${tab.isActive ? "*" : ""}`).join(","))
+                    .join(" | ");
+            const RETRY_MS = 15000;
+            const deadline = Date.now() + TIMEOUT_MS;
+            let commands = 0;
+            while (open()) {
+                if (Date.now() > deadline) {
+                    throw new Error(
+                        `timed out waiting for the source to close after ${commands} commands; tabs: ${tabs()}`,
+                    );
                 }
-            });
-            await Promise.all([run("workbench.action.revertAndCloseActiveEditor"), closed]);
+                await eventually("the focus on the source", async () => !open() || (await focused()));
+                if (!open()) {
+                    break;
+                }
+                let listener;
+                let timer;
+                const event = new Promise((resolve) => {
+                    listener = vscode.window.tabGroups.onDidChangeTabs(() => {
+                        if (!open()) {
+                            resolve();
+                        }
+                    });
+                    timer = setTimeout(resolve, RETRY_MS);
+                });
+                commands += 1;
+                await Promise.all([run("workbench.action.revertAndCloseActiveEditor"), event]);
+                clearTimeout(timer);
+                listener.dispose();
+            }
             assert.ok(!open(), "the tab of the source is closed");
             assert.strictEqual(webviews().length, 2);
         },
