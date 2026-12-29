@@ -20,8 +20,13 @@ When you open a `.fpp` file, the extension locates `fpp_lsp_server` automaticall
 1. the FPP LSP override in the plugin settings, if you set it explicitly;
 2. the workspace Python venv, discovered via the [Python core plugin](https://plugins.jetbrains.com/plugin/7322-python-community-edition)
 
+The server of fpp-rust comes from `cargo install --locked --path fpp_lsp_server` in a checkout of
+[fpp-rust](https://github.com/lestarch-autobot/fpp-rust) (name it in the plugin settings), or from the wheel
+`fprime_fpp_lsp-*.whl` of a release of that repository, installed into the venv by its file name.
+
 If a venv is found but `fprime-fpp-lsp` is not installed, the extension offers to run
-`pip install fprime-fpp-lsp` for you and then starts the server.
+`pip install fprime-fpp-lsp` for you and then starts the server. **That is another server:** PyPI has the one of
+fpp-tools. The extension works with it and says that it is not the fpp-rust build.
 
 The **FPP Language Service** widget item (in the status bar on the bottom right)
 shows the current LSP binary and several actions. Click **Open Settings** to provide a custom executable.

@@ -1,15 +1,14 @@
 -- FPP language server integration for Neovim, built on the native `vim.lsp`
 -- client (no external plugins required, Neovim >= 0.11).
 --
--- The FPP language server ships as the `fpp_lsp_server` executable inside the
--- `fprime-fpp-lsp` pip package. Point `opts.server_path` at the executable in
--- your virtual environment, e.g. `/path/to/venv/bin/fpp_lsp_server`.
+-- Point `opts.server_path` at the `fpp_lsp_server` executable of fpp-rust
+-- (README.md, "Requirements").
 
 local M = {}
 
 local defaults = {
   -- Absolute path to the `fpp_lsp_server` executable. The default assumes it is
-  -- resolvable on $PATH; override with the full venv path.
+  -- resolvable on $PATH; override with the full path.
   server_path = "fpp_lsp_server",
   -- Server logging level: debug | info | warn | error | off.
   log_level = "error",
@@ -30,8 +29,33 @@ function M.server_cmd()
   }
 end
 
+local checked = {}
+
+--- Warn, once for each server, if it is not the fpp-rust build: the server of
+--- fpp-tools (`pip install fprime-fpp-lsp`) has the same name.
+---@param server_path string
+local function warn_if_other_server(server_path)
+  if checked[server_path] then
+    return
+  end
+  checked[server_path] = true
+  -- An executable that cannot be run raises; starting it says so
+  pcall(vim.system, { server_path, "--version" }, { text = true, timeout = 5000 }, function(result)
+    local version = vim.trim(result.stdout or "")
+    if result.code == 0 and not version:find("(fpp-rust)", 1, true) then
+      vim.schedule(function()
+        vim.notify(
+          ("FPP: %s is not the fpp-rust build (its version: %s)"):format(server_path, version),
+          vim.log.levels.WARN
+        )
+      end)
+    end
+  end)
+end
+
 --- Start (or reuse) the FPP language server for the current buffer.
 local function start_client()
+  warn_if_other_server(M.config.server_path)
   local bufnr = vim.api.nvim_get_current_buf()
   local root_dir = vim.fs.root(bufnr, M.config.root_markers) or vim.fn.getcwd()
 

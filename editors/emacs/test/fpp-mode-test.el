@@ -17,6 +17,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'ert)
 (require 'fpp-mode)
 
@@ -43,6 +44,33 @@
         (fpp-lsp-log-level "debug"))
     (should (equal (fpp--eglot-contact nil)
                    '("/venv/bin/fpp_lsp_server" "--stdio" "--log-level" "debug")))))
+
+;; 5.F8: `pip install fprime-fpp-lsp' gives the server of fpp-tools
+(ert-deftest fpp-mode-warns-once-about-another-server ()
+  "A server that is not the fpp-rust build is reported, once."
+  (let ((dir (make-temp-file "fpp-emacs-version-" t))
+        (fpp--checked-servers nil)
+        (warnings nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'display-warning)
+                   (lambda (_type message &rest _) (push message warnings))))
+          (cl-flet ((ask (name version)
+                      (let ((fpp-lsp-server-path (expand-file-name name dir)))
+                        (write-region (format "#!/bin/sh\necho '%s'\n" version)
+                                      nil fpp-lsp-server-path nil 'silent)
+                        (set-file-modes fpp-lsp-server-path #o755)
+                        (fpp--eglot-contact nil)
+                        (while (get-process "fpp-lsp-version")
+                          (accept-process-output nil 0.05))
+                        fpp-lsp-server-path)))
+            (ask "ours" "fpp_lsp_server 0.0.0 (fpp-rust)")
+            (should-not warnings)
+            (let ((other (ask "other" "fpp_lsp_server 4.0.2")))
+              (ask "other" "fpp_lsp_server 4.0.2")
+              (should (equal warnings
+                             (list (format "%s is not the fpp-rust build (its version: fpp_lsp_server 4.0.2)"
+                                           other)))))))
+      (delete-directory dir t))))
 
 ;;; Against the server
 

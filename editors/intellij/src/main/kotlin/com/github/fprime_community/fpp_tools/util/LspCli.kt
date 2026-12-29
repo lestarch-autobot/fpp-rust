@@ -24,7 +24,13 @@ class LspCli(private val project: Project, private val lspConfiguration: LspConf
         }
     }
 
-    fun queryVersion(): Result<Version> {
+    val executable: String get() = lspConfiguration.executablePath.toString()
+
+    fun queryVersion(): Result<Version> =
+        queryVersionLine().mapCatching { Version.parse(it.split(" ")[1]) }
+
+    /** The first line that `--version` prints. */
+    fun queryVersionLine(): Result<String> {
         val processOutput = CapturingProcessHandler(GeneralCommandLine().apply {
             withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
             withCharset(Charsets.UTF_8)
@@ -43,6 +49,6 @@ class LspCli(private val project: Project, private val lspConfiguration: LspConf
             return Result.failure(IllegalStateException("No output from version query"))
         }
 
-        return Result.runCatching { Version.parse(processOutput.stdoutLines.first().split(" ")[1]) }
+        return Result.success(processOutput.stdoutLines.first())
     }
 }
