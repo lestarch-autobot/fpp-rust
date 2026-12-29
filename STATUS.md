@@ -108,6 +108,9 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   it without what the error makes unknown (a value), and an instance has
   the ports of its component; a name that is half typed silences nothing
   else (`docs/lsp-navigation.md`, "An error somewhere else in the project").
+  Not so through a topology: a topology with an instance that is left
+  out is left out, and its ports (`port p = instance.port`) are unknown
+  where another topology names them, until the error is repaired.
 - **A file included at n places answers for each inclusion**: references
   at a definition in it are those of every inclusion, hover names each.
 - **One syntax error for each file and one analysis error are published**,
