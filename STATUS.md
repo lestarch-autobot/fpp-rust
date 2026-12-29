@@ -115,8 +115,11 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   next reload or notification of changed files for a link below a folder.
   An open document whose name is another file then takes the text of that
   file from disk when nothing in it was unsaved (its text was the text of
-  the file it was); one with an unsaved change keeps the text of the
-  editor.
+  its file when the editor last sent it, or was saved since); one with an
+  unsaved change keeps the text of the editor. A directory put in the
+  place of another under the same path follows the same rule; it is seen
+  at the next message on Linux and macOS, at the next reload or
+  notification of changed files on Windows.
 - **The CLion smoke test of CI is run again, up to three times, only when
   Gradle reports its transform cache as modified** (`immutable workspace`
   in the log; the cache is removed first). Any other failure fails the

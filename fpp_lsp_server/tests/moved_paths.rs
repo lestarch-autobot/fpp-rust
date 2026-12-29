@@ -70,11 +70,16 @@ fn answers(
 }
 
 /// The link of the workspace is given the other copy as its target while
-/// the server runs, and the client then sends `sends`: the server is as
-/// one that is started then
+/// the server runs (`linked`), or the workspace is the first copy and the
+/// other is put in its place, under its path; the client then sends
+/// `sends`: the server is as one that is started then
 fn the_link_is_retargeted(name: &str, sends: &[&str]) {
+    the_project_is_another(name, sends, true);
+}
+
+fn the_project_is_another(name: &str, sends: &[&str], linked: bool) {
     let tree = two_copies(name);
-    let link = tree.path("c_link");
+    let link = tree.path(if linked { "c_link" } else { "c1" });
     let root = uri(&link);
     let component = uri(&link.join("proj/Comp/C.fpp"));
     let top = uri(&link.join("proj/Top/top.fpp"));
@@ -94,8 +99,13 @@ fn the_link_is_retargeted(name: &str, sends: &[&str]) {
         "the first copy has no error: {before:?}"
     );
 
-    std::fs::remove_file(&link).unwrap();
-    symlink(tree.path("c2"), &link).unwrap();
+    if linked {
+        std::fs::remove_file(&link).unwrap();
+        symlink(tree.path("c2"), &link).unwrap();
+    } else {
+        std::fs::rename(&link, tree.path("c0")).unwrap();
+        std::fs::rename(tree.path("c2"), &link).unwrap();
+    }
     for send in sends {
         match *send {
             "events" => {
@@ -108,6 +118,14 @@ fn the_link_is_retargeted(name: &str, sends: &[&str]) {
                 client.change(&top, 2, &text(&top));
             }
             "reload" => {
+                // Any message shows the server that the project is
+                // another. What only the reload reads is a file that no
+                // document is open for, written after that, with no
+                // event: the definition of the port is two lines below
+                client.sync();
+                let types = link.join("fw/Fw/types.fpp");
+                let moved = format!("\n\n{}", std::fs::read_to_string(&types).unwrap());
+                std::fs::write(&types, moved).unwrap();
                 client.request("fpp/reloadWorkspace", json!({}));
             }
             "reopen" => {
@@ -161,15 +179,43 @@ retargeted! {
     retargeted_then_reload_and_changes: ["reload", "change"];
 }
 
+macro_rules! replaced {
+    ($($name:ident: $sends:expr;)*) => {$(
+        #[test]
+        fn $name() {
+            the_project_is_another(concat!("moved_paths_", stringify!($name)), &$sends, false);
+        }
+    )*};
+}
+
+// The same with a directory put in the place of the workspace, under its
+// path: no name is another real path. The server sees it by the
+// directories of the folder and of the open documents, which are others.
+replaced! {
+    replaced_then_events_and_changes: ["events", "change"];
+    replaced_then_events: ["events"];
+    replaced_then_changes: ["change"];
+    replaced_then_reopened: ["reopen"];
+    replaced_then_reopened_and_events: ["reopen", "events"];
+    replaced_then_a_request_only: [];
+    replaced_then_reload: ["reload"];
+    replaced_then_reload_and_reopened: ["reload", "reopen"];
+    replaced_then_reload_and_changes: ["reload", "change"];
+}
+
 /// The text of an open document belongs to the client. A document with a
 /// change that is not saved keeps its text when its name becomes another
 /// file (the documents of the tests above have the text of their file,
 /// and have the text of the other file then)
 #[test]
 fn a_change_that_is_not_saved_is_kept() {
-    for sends in [&["reload"][..], &["events"], &[]] {
+    let cases = [&["reload"][..], &["events"], &["link"], &[]];
+    for (sends, linked) in cases
+        .iter()
+        .flat_map(|sends| [(sends, true), (sends, false)])
+    {
         let tree = two_copies("moved_paths_not_saved");
-        let link = tree.path("c_link");
+        let link = tree.path(if linked { "c_link" } else { "c1" });
         let top = uri(&link.join("proj/Top/top.fpp"));
         let mut client = Client::start_at(&uri(&link));
         client.sync();
@@ -182,11 +228,17 @@ fn a_change_that_is_not_saved_is_kept() {
         let before = client.diagnostics_when(&top, |d| !d.is_empty());
         assert!(before[0].4.contains("unsaved"), "{before:?}");
 
-        std::fs::remove_file(&link).unwrap();
-        symlink(tree.path("c2"), &link).unwrap();
-        for send in sends {
+        if linked {
+            std::fs::remove_file(&link).unwrap();
+            symlink(tree.path("c2"), &link).unwrap();
+        } else {
+            std::fs::rename(&link, tree.path("c0")).unwrap();
+            std::fs::rename(tree.path("c2"), &link).unwrap();
+        }
+        for send in sends.iter() {
             match *send {
                 "events" => client.watched(&[(top.as_str(), 2)]),
+                "link" => client.watched(&[(uri(&link).as_str(), 2)]),
                 _ => drop(client.request("fpp/reloadWorkspace", json!({}))),
             }
         }
@@ -203,7 +255,57 @@ fn a_change_that_is_not_saved_is_kept() {
         assert!(
             messages.iter().any(|message| message.contains("unsaved"))
                 && !messages.iter().any(|message| message.contains("nope")),
-            "the client sent {sends:?}: {after:?}"
+            "the client sent {sends:?}, link {linked}: {after:?}"
+        );
+    }
+}
+
+/// A document with nothing unsaved has the text of the file that its name
+/// is now, and the text of the client is still the one that the next
+/// change of the client is applied to: the client changes three
+/// characters of the text that it has, not of the text of the file
+#[test]
+fn a_change_is_of_the_text_of_the_client() {
+    for linked in [true, false] {
+        let tree = two_copies("moved_paths_change_of_the_client");
+        let link = tree.path(if linked { "c_link" } else { "c1" });
+        let top = uri(&link.join("proj/Top/top.fpp"));
+        let mut client = Client::start_at(&uri(&link));
+        client.sync();
+        client.open(&top, TOP);
+        client.sync();
+        if linked {
+            std::fs::remove_file(&link).unwrap();
+            symlink(tree.path("c2"), &link).unwrap();
+        } else {
+            std::fs::rename(&link, tree.path("c0")).unwrap();
+            std::fs::rename(tree.path("c2"), &link).unwrap();
+        }
+        // a request makes the server see the other file under the name
+        client.request(
+            "textDocument/hover",
+            json!({"textDocument": {"uri": top}, "position": {"line": 0, "character": 0}}),
+        );
+        let of_the_file = client.all_diagnostics();
+        assert!(
+            matches!(&of_the_file[..], [(_, list)] if list[0].4.contains("nope")),
+            "{of_the_file:?}"
+        );
+        // `run` of `c1.out -> c2.run`, where the file has `nope`
+        client.notify(
+            "textDocument/didChange",
+            json!({
+                "textDocument": {"uri": top, "version": 2},
+                "contentChanges": [{
+                    "range": {"start": {"line": 7, "character": 19}, "end": {"line": 7, "character": 22}},
+                    "text": "zzz",
+                }],
+            }),
+        );
+        let after = client.diagnostics_when(&top, |d| d.iter().any(|d| d.4.contains("zzz")));
+        assert!(
+            after[0].4.starts_with("zzz is not"),
+            "link {linked}: {after:?}"
         );
     }
 }
@@ -319,4 +421,72 @@ fn a_changed_file_that_cannot_be_read_is_deleted() {
     assert_eq!(wrong.len(), 1, "{wrong:?}");
     assert_eq!(wrong[0].4.lines().next(), Some("symbol Fw is not defined"));
     client.stop();
+}
+
+/// An event of a watched file that names a directory is an event for the
+/// files below it: a file that no document is open for is read again,
+/// where it was written in place and where a directory was put in the
+/// place of the one it is in (below the folder: neither the folder nor a
+/// document of the client is another file)
+#[test]
+fn an_event_for_a_directory_is_for_the_files_below() {
+    let mut failed = vec![];
+    let cases = [(false, "proj/Top"), (false, ""), (true, "proj"), (true, "")];
+    for ((replaced, named), kind) in cases
+        .iter()
+        .flat_map(|case| [1, 2, 3].map(|kind| (*case, kind)))
+    {
+        let tree = two_copies("moved_paths_directory_event");
+        let folder = tree.path("c1");
+        let mut client = Client::start_at(&uri(&folder));
+        assert_eq!(client.all_diagnostics(), vec![], "{replaced} {named}");
+        eprintln!("replaced {replaced}, event {kind} for {named:?}");
+        if replaced {
+            std::fs::rename(folder.join("proj"), tree.path("c0")).unwrap();
+            std::fs::rename(tree.path("c2/proj"), folder.join("proj")).unwrap();
+        } else {
+            let other = TOP.replace("c1.out -> c2.run", "c1.out -> c2.nope");
+            tree.write("c1/proj/Top/top.fpp", &other);
+        }
+        client.watched(&[(uri(&folder.join(named)).trim_end_matches('/'), kind)]);
+        let after = client.all_diagnostics();
+        client.stop();
+
+        let mut fresh = Client::start_at(&uri(&folder));
+        let expected = fresh.all_diagnostics();
+        fresh.stop();
+        assert!(
+            matches!(&expected[..], [(_, list)] if list[0].4.contains("nope")),
+            "{expected:?}"
+        );
+        if after != expected {
+            failed.push(format!("replaced {replaced}, event {kind} for {named:?}"));
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// `fpp/reloadWorkspace` has no parameters, which a client may write as
+/// `null`, as `{}` or not at all: each reads the workspace again
+#[test]
+fn a_reload_is_asked_with_any_parameters() {
+    for params in [Some(json!(null)), Some(json!({})), None] {
+        let tree = two_copies("moved_paths_reload_parameters");
+        let folder = tree.path("c1");
+        let mut client = Client::start_at(&uri(&folder));
+        assert_eq!(client.all_diagnostics(), vec![]);
+        let other = TOP.replace("c1.out -> c2.run", "c1.out -> c2.nope");
+        tree.write("c1/proj/Top/top.fpp", &other);
+        let response = match &params {
+            Some(params) => client.request("fpp/reloadWorkspace", params.clone()),
+            None => client.request_without_parameters("fpp/reloadWorkspace"),
+        };
+        assert!(response.get("error").is_none(), "{params:?}: {response}");
+        let after = client.all_diagnostics();
+        client.stop();
+        assert!(
+            matches!(&after[..], [(_, list)] if list[0].4.contains("nope")),
+            "{params:?}: {after:?}"
+        );
+    }
 }

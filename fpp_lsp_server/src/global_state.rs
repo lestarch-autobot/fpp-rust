@@ -433,16 +433,22 @@ impl GlobalState {
 
     /// Resolves every name of the client again. Where one is another file
     /// than it was: what was published is taken back (it went under names
-    /// that are other files now), an open document of such a name has the
-    /// text of the file that the name is now (the text of the client was
-    /// of the other file; a document whose file is not there is no longer
-    /// open), every text read from disk is forgotten and the workspace is
+    /// that are other files now), an open document of such a name with
+    /// nothing unsaved has the text of the file that the name is now (a
+    /// document whose file is not there is no longer open; one with a
+    /// change that is not saved keeps the text of the client), every text read from disk is forgotten and the workspace is
     /// loaded again, at once.
     pub(crate) fn paths_moved(&mut self) {
         let before: Vec<String> = (self.published_uris.iter())
             .map(|uri| self.names.of_client(uri).into_owned())
             .collect();
         let Some(documents) = self.names.resolve_again() else {
+            // The files may be others under the names they had (a
+            // directory put in the place of another): an open document
+            // with nothing unsaved has the text of its file
+            if self.vfs.take_disk_text() {
+                let _ = self.run_task(Task::ReloadFromDisk);
+            }
             return;
         };
         tracing::info!("a name of the client is another file: loading the workspace again");
@@ -455,6 +461,7 @@ impl GlobalState {
             self.vfs.moved(known, now);
             self.semantic_tokens.retain(|uri, _| uri.as_str() != known);
         }
+        self.vfs.take_disk_text();
         // The message that showed it is answered from the files of now
         let _ = self.run_task(Task::ReloadFromDisk);
         while let Ok(queued) = self.task_rx.try_recv() {

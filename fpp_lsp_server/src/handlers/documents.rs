@@ -92,6 +92,16 @@ pub fn handle_did_change_watched_file(
             continue;
         }
 
+        // An event for a directory (one put in the place of another, a
+        // checkout) is an event for every file below it: the texts read
+        // from there are forgotten and the workspace is read again. The
+        // directory may be gone, with files that were read below it.
+        let below = state.vfs.forget_fs_below(file.uri.as_str());
+        if below || crate::uri::disk_path(&file.uri).is_dir() {
+            reload = true;
+            continue;
+        }
+
         match file.typ {
             FileChangeType::CHANGED => {
                 // This just requires a VFS update. A file that cannot be

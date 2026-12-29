@@ -358,8 +358,32 @@ impl Client {
         }
     }
 
-    /// Send a request and return the whole response (`result` or `error`).
+    /// Send a request and return the whole response, which is not an
+    /// error: a test that goes on after a request that the server refused
+    /// has not done what it says. [`Client::answer`] is for a test that
+    /// is about the error.
+    #[track_caller]
     pub fn request(&mut self, method: &str, params: Value) -> Value {
+        let response = self.answer(method, params.clone());
+        assert!(
+            response.get("error").is_none(),
+            "{method} {params} is refused: {response}"
+        );
+        response
+    }
+
+    /// Send a request that has no member `params`, and return the whole
+    /// response
+    #[allow(dead_code)]
+    pub fn request_without_parameters(&mut self, method: &str) -> Value {
+        self.next_id += 1;
+        self.send(json!({"jsonrpc": "2.0", "id": self.next_id, "method": method}));
+        self.wait(self.next_id)
+    }
+
+    /// Send a request and return the whole response (`result` or `error`).
+    #[allow(dead_code)]
+    pub fn answer(&mut self, method: &str, params: Value) -> Value {
         let id = self.request_async(method, params);
         self.wait(id)
     }
@@ -369,7 +393,9 @@ impl Client {
     /// analysis up to date before it is answered.
     pub fn sync(&mut self) {
         std::thread::sleep(Duration::from_millis(400));
-        self.request(
+        // A request that the server does not have: its answer, an error,
+        // comes after everything before it
+        self.answer(
             "textDocument/documentSymbol",
             json!({"textDocument": {"uri": "file:///nonexistent.fpp"}}),
         );

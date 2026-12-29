@@ -284,6 +284,36 @@ pub struct Names {
     /// by another, or closed: what was published under one is taken back
     /// ([`Names::take_renamed`])
     renamed: Vec<String>,
+    /// The directories of the folders and of the open documents, by the
+    /// URIs of their real paths, each with what the file system had there
+    /// ([`directory`]): another one under the same path (a directory put
+    /// in the place of this one) is other files under the names of these
+    directories: std::collections::HashMap<String, Option<(u64, u64)>>,
+}
+
+/// What tells the directory of the real path of `uri` from another that is
+/// put in its place: its device and file number. `None` where there is no
+/// directory, and on a system without these numbers, where a directory in
+/// the place of another is seen at the next reload or event of a watched
+/// file only.
+fn directory(uri: &str) -> Option<(u64, u64)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let uri = std::str::FromStr::from_str(uri).ok()?;
+        let is = std::fs::metadata(disk_path(&uri)).ok()?;
+        Some((is.dev(), is.ino()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = uri;
+        None
+    }
+}
+
+/// The URI of the directory of the file of `uri`
+fn directory_of(uri: &str) -> &str {
+    uri.rfind('/').map_or(uri, |end| &uri[..end])
 }
 
 impl Names {
@@ -298,10 +328,28 @@ impl Names {
                 (client.to_string(), real_folder(client))
             })
             .collect();
-        Names {
+        let mut names = Names {
             folders,
             ..Names::default()
-        }
+        };
+        names.directories_again();
+        names
+    }
+
+    /// What the file system has now at the directories of the folders and
+    /// of the open documents
+    fn directories_again(&mut self) {
+        let folders = self.folders.iter().map(|(_, real)| real.as_str());
+        let documents = self.documents.keys().map(|real| directory_of(real));
+        self.directories = (folders.chain(documents))
+            .map(|uri| (uri.to_string(), directory(uri)))
+            .collect();
+    }
+
+    /// True if a directory of a folder or of an open document is not the
+    /// one that was there
+    fn replaced(&self) -> bool {
+        (self.directories.iter()).any(|(uri, was)| directory(uri) != *was)
     }
 
     /// The URIs of the real paths of the folders, in the order of the
@@ -341,7 +389,8 @@ impl Names {
     ///
     /// True if the message shows that a name of the client is another
     /// file than it was: the URI of an open document, or a folder, has
-    /// another real path now. The caller then resolves every name again
+    /// another real path now, or the directory of one is another under
+    /// the same path. The caller then resolves every name again
     /// ([`Names::resolve_again`]).
     pub fn real_message(&mut self, message: &mut lsp_server::Message) -> bool {
         let (method, params) = match message {
@@ -357,7 +406,8 @@ impl Names {
             }
         };
         let opens = method == "textDocument/didOpen";
-        let mut moved = (self.folders.iter()).any(|(client, real)| real_folder(client) != *real);
+        let mut moved = (self.folders.iter()).any(|(client, real)| real_folder(client) != *real)
+            || self.replaced();
         each_uri(params, &mut |uri| {
             let real = real(uri).into_owned();
             moved |= (self.opened_as.get(uri)).is_some_and(|before| *before != real);
@@ -373,6 +423,10 @@ impl Names {
                 // The file that the name was before stays in `documents`
                 // until the names are resolved again, which `moved` asks for
                 self.opened_as.insert(uri.to_string(), real.clone());
+                let of = directory_of(&real);
+                if !self.directories.contains_key(of) {
+                    self.directories.insert(of.to_string(), directory(of));
+                }
             }
             real
         });
@@ -401,7 +455,7 @@ impl Names {
     /// is empty, a name (of a document or of a folder) is another file
     /// than it was.
     pub fn resolve_again(&mut self) -> Option<Vec<(String, String)>> {
-        let mut any = false;
+        let mut any = self.replaced();
         for (client, known) in &mut self.folders {
             let now = real_folder(client);
             if now != *known {
@@ -435,6 +489,7 @@ impl Names {
             };
             documents.push((known, now));
         }
+        self.directories_again();
         (any || !documents.is_empty()).then_some(documents)
     }
 

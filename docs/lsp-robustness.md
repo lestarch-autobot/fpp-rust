@@ -656,12 +656,37 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   is another file by now; `didClose` forgets the name of the document. When a name is another file, what was
   published is taken back, the files of the old path are forgotten, and
   the workspace is read again from disk. The text of an open document
-  belongs to the client: an open document of such a name takes the text
-  of the file of now only when its text was the text of the file it was
-  (nothing unsaved; read from disk at that moment); one with a change
-  that is not saved, or whose old file cannot be read, keeps the text of
-  the client (`a_change_that_is_not_saved_is_kept`, after a reload,
-  after events and after a request only). The scan follows linked
+  belongs to the client. The server keeps with it whether it was the text
+  of its file on disk when the client last sent it (`didOpen`,
+  `didChange`) or when the file was last looked at with the same text
+  (the client saved it). A document with nothing unsaved takes the text
+  of the file that its name is now, read from disk, and the text of the
+  client stays the one its next change applies to; one with a change that
+  is not saved keeps the text of the client
+  (`a_change_that_is_not_saved_is_kept`: after a reload, after events,
+  after an event for the link and after a request only;
+  `a_change_is_of_the_text_of_the_client`). The same rule holds where
+  **a directory is put in the place of another under the same path** (a
+  rename; no link, no name with another real path): the server keeps the
+  device and file number of the directories of the folders and of the
+  open documents and sees another one at any message; a file replaced
+  alone is seen at the next reload or event of a watched file. Where
+  there are no such numbers (Windows) a replaced directory is seen at
+  the next reload or event only. Nine `replaced_then_*` tests against a
+  fresh server; without the numbers `replaced_then_a_request_only`
+  fails, and without the rule at a reload and an event those two fail
+  as well; the other six pass either way (the client sends the text).
+  An event of a watched file for a directory is one for every file
+  below it (`an_event_for_a_directory_is_for_the_files_below`: a file
+  written in place and a directory put in the place of another below
+  the folder, each event kind, for the directory and for the folder; 12
+  of 12 cases fail without it). `fpp/reloadWorkspace` is accepted with
+  `null`, `{}` and no parameters (`a_reload_is_asked_with_any_parameters`);
+  it was refused with `{}` (-32602), which the reload tests here sent
+  and did not look at. `Client::request` of the test support now fails
+  on an error answer (`Client::answer` is for a test about the error),
+  and each reload case writes a file that only the reload reads: with
+  the reload doing nothing, the six `*_then_reload*` tests fail. The scan follows linked
   directories, reads each real file once and ends at a directory linked
   into itself. A `Changed` event for a file that cannot be read is its
   deletion. `tests/moved_paths.rs`: a linked workspace folder whose

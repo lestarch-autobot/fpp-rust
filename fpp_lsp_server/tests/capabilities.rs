@@ -146,7 +146,7 @@ fn the_server_answers_what_it_advertises_and_nothing_else() {
             path.is_empty() || announced(&capabilities, path),
             "{method} is answered but {path} is not advertised"
         );
-        let answer = client.request(method, params.clone());
+        let answer = client.answer(method, params.clone());
         assert_ne!(answer["error"]["code"], -32601, "{method}: {answer}");
     }
     for (method, path) in UNSUPPORTED {
@@ -155,7 +155,7 @@ fn the_server_answers_what_it_advertises_and_nothing_else() {
             "{method} is not supported but {path} is advertised: {}",
             capability(&capabilities, path)
         );
-        let answer = client.request(method, params.clone());
+        let answer = client.answer(method, params.clone());
         assert_eq!(answer["error"]["code"], -32601, "{method}: {answer}");
     }
 
