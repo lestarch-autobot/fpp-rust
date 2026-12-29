@@ -1,6 +1,6 @@
 what = "no clear augroup"
 source = "review of area 5, test strength"
-status = "pending"
+status = "required"
 owner = "WP-15/16 (editors)"
 file = "editors/nvim/lua/fpp/init.lua"
 old = '''  local group = vim.api.nvim_create_augroup("FppLsp", { clear = true })'''
