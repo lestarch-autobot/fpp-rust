@@ -289,7 +289,8 @@ asset of this repository, checksum-verified). To rebuild it from source instead
 (JDK >= 23 and sbt), run `scripts/build-reference.sh`; if Maven Central
 rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 `FPP_SBT_FLAGS=-Dsbt.override.build.repos=true`. The wrappers pick the JVM from
-`FPP_REF_JAVA`, then `JAVA_HOME`, then `PATH`.
+`FPP_REF_JAVA`, then `JAVA_HOME`; the launcher of the reference tools
+never takes the `java` of `PATH`.
 
 The reference toolchain is pinned exactly, the JDK included: messages of the
 Java runtime are part of the output of the reference tools and change
