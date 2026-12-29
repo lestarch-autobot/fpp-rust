@@ -54,7 +54,7 @@ jobs:
           fi
 
       - name: Run tests
-        run: cargo test --workspace --verbose
+        run: scripts/cargo-test-named.py --min-passed 1000 -- cargo test --workspace --verbose
 
       - name: Publish crates to crates.io
         # Publish in dependency (topological) order so each crate's internal

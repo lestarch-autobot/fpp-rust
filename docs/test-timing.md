@@ -66,8 +66,9 @@ on time is not listed.
 | `editors/emacs/test/fpp-mode-test.el` 60 s loop, `eglot-connect-timeout 30` | the same | hang guard | kept |
 | `editors/code/test/e2e/suite.js` `TIMEOUT_MS` 60 s | a condition holds | hang guard | kept |
 | `editors/code/test/e2e/suite.js` `fpp.stateMachine.view-source` | was a loop of 50 waits of 100 ms after the close command (5 s), after which the test closed again and took the panel (eighteenth review, finding 4: 1 of 5 runs at a load of 21 to 39) | was a hang guard that was too short | **changed** in round eighteen: the test waits for an event of the tabs after which the source has no tab, under the 60 s guard; the close command is given again only after 15 s without such an event and with the focus read back on the source (a command that closed nothing was seen once in CI on aarch64, cause not found) |
-| `editors/code/test/e2e/suite.js` `pick` (`fpp.select`, `fpp.selectServer`) | a pause of 1.5 s before a list of the editor is answered, and 5 s for one choice | a wait that can be too short: the editor does not say when its list is open | **changed** in round eighteen for `fpp.select`, as in round sixteen for `fpp.selectServer`: the choice is made again until its effect shows, under the 60 s guard. With 40 and 60 busy loops the old case hung 2 times and timed out once in 6 runs (the list opened after the pause and stayed open) |
-| `editors/code/test/e2e/suite.js` `fpp.open`, `fpp.diagram.open`, `fpp.stateMachine.export` | pauses of 0.5 to 1.5 s before a check that nothing changed, or around closing a dialog | wait; the case asserts that nothing changed, so a late dialog cannot fail it (and cannot be seen by it) | listed; kept |
+| `editors/code/test/e2e/suite.js` `pick` (`fpp.select`, `fpp.selectServer`) | was a pause of 1.5 s before keys were sent to a list of the editor, and 5 s for one choice | none | **changed** (review of area 6, A3): the extension asks through `ui` (`editors/code/src/ui.ts`) and the test answers there, by the label of the item; no list is shown. The failure on `main` (`timed out waiting for the setting to be cleared`, twice in 30 pushes) was not reproduced; what the code allows is the dialog of `fpp.stateMachine.export`, which the view opens when its picture arrives, over the list of the next command, and keys sent to a list that is not there. Neither can happen to a question that the editor never shows |
+| `editors/code/test/e2e/suite.js` `fpp.open`, `fpp.stateMachine.export` | were pauses of 0.5 to 1.5 s around closing a dialog | none | **changed** (A3): the case waits for the question (`asked`), which is closed unanswered |
+| `editors/code/test/e2e/suite.js` `fpp.diagram.open` | a pause of 1 s before a check that no second panel opened | wait; the case asserts that nothing happened, so a wait that is too short passes | kept |
 | `editors/intellij/src/test/kotlin/.../Fpp*Test.kt` 60 s, 120 s | diagnostics, completion arrive | hang guard | kept |
 
 ## Scripts that CI runs
@@ -82,6 +83,43 @@ crate, but a job fails on them.
 | `scripts/depth-bound.py` `--timeout 20` | the `timeout=` given to the Python calls | clock of the product | listed |
 | `scripts/robustness-soak.py` `ANSWER` (the server's own limit plus `SLACK`), also `ANSWER + rounds / 2000` | the server answers, or refuses, within its own time limit and a slack | clock of the product: the script is about that limit | listed; kept |
 | `scripts/robustness-soak.py` 1 s, 120 s | a process is gone; a tool ends | hang guard | listed |
+
+## One factor, one place (review of area 6, class A)
+
+Every limit of the tests in Rust is read in
+`fpp_lsp_server/tests/support/limits.rs`, every limit of a script in
+`scripts/limits.py`, and both multiply it by `FPP_TEST_TIME_FACTOR` of the
+environment (1 without it). The `Load` workflow runs the tests of the
+developer tools and the self-test of `scripts/lsp-lifecycle-fuzz.py` once
+per pull request under `scripts/under-load.py` (four busy processes per
+processor, factor 8). `scripts/check-timing.py` (CI, with the workflow lint)
+fails on a file with a timing site that this document does not name.
+
+| Place | What | Kind | Review of area 6 |
+| --- | --- | --- | --- |
+| `fpp_lsp_server/tests/support/mod.rs` `spawn_with` | the time and edit limits of the server, ten times the hang guard of the client unless the test sets them | none: a test that is not about the clock of the product does not meet it | **changed** (A1, A1c): `deep_modules` met the 30 s of the server on a busy machine; `every_state_of_a_file_of_the_project` and `no_number_of_a_model_ends_the_worker` met its edit limit of 5 s, after which the supervisor starts a new worker (no hover, one message) |
+| `fpp_lsp_server/tests/support/mod.rs` `sync` | was a sleep of 400 ms and a request | none | **changed** (A1c): the request alone; the worker answers it after every event before it |
+| `fpp_lsp_server/tests/error_budget.rs` | limits of 1 s and 0.3 s, a planted slowness of 5, 10 and 20 ms | clock of the product | **changed** (A1b): each by the factor, so their proportion holds on a busy machine |
+| `fpp_lsp_server/tests/supervisor_states.rs` `bound`, `soon` | 30, 300 and 60 s | hang guard | by the factor |
+| `scripts/lsp-smoke.py` `TIMEOUT`, `next_of` | 120 s for a message; a server whose output has ended is reported as gone at once | hang guard | **changed** (A2): which fault it is, is told by the state of the process |
+| `scripts/lsp-lifecycle-fuzz.py` `left`, `TIMEOUT` | 10 s for the processes of a stopped server to be gone (was 1 s); 20 s, and 8 s with a planted fault, for an answer | hang guard | **changed** (A2), by the factor |
+| `scripts/lsp-fuzz.py` | 20 s for an answer | hang guard | by the factor |
+| `scripts/lsp-attacks.py` | `within` seconds for an answer, 30 and 10 s for a process to end, a pause of 2 s before a look at the processes, times that are printed | hang guard; the pause is a wait that can be too short | listed |
+| `scripts/lsp-diagnostics-vs-check.py` `published(quiet=0.5)` | the server has said nothing for 0.5 s after it asked for the tokens again; 60 and 120 s for an answer | a wait that can be too short (a list of diagnostics read early differs from `fpp-check`, which fails); hang guard | listed |
+| `scripts/lsp-requests-vs-scala.py` | 300 s for an answer, 60 s for the end, 600 s for a reference tool | hang guard | listed |
+| `scripts/lsp-restart.py` | `WAIT` for a tool; 1 s before the look at a tool that waits for its input | hang guard; the 1 s is a wait that cannot be too short (the tool still waits later) | listed |
+| `scripts/model-sizes.py` | `seconds` for a tool on a model of a size, after which the run is ended and reported as `no end` | hang guard | listed |
+| `scripts/python-fuzz.py` `TIMEOUT` | 600 s for a call | hang guard | listed |
+| `scripts/test-each.py` | the time limit of a test it runs, its own self-test with a test that hangs | hang guard (it is one) | listed |
+| `scripts/ci-watchdog.py` | `--minutes` of a job step, 10 s for `ps` | hang guard (it is one) | listed |
+| `scripts/wheel-smoke.py` | 60 and 600 s for a tool of the wheel | hang guard | listed |
+| `scripts/depth-time-vs-reference.py`, `scripts/measure-reference-depth.py` | `--timeout` for a reference tool; times that are printed | hang guard; not run by CI | listed |
+| `scripts/check-pipes.py` | none: `timeout` and `sleep` are commands it knows | no clock | listed |
+| `scripts/limits.py`, `scripts/under-load.py`, `scripts/check-timing.py` | the factor; the words of the audit | no clock | new |
+| `.github/workflows/fprime.yml` `timeout: "600"` | the limit of the integration tests of F Prime | hang guard | listed |
+| `.github/workflows/reference.yml`, `.github/workflows/release.yml` `sleep` | a pause before a download is tried again; a wait for an index | no assertion on time | listed |
+| `FppClionEngineSmokeTest.kt`, `FppCompletionTest.kt`, `FppServerCommandsTest.kt` | 60 and 120 s for diagnostics and completion | hang guard | listed (the row of the editors above) |
+| `fpp_format/tests/array-struct.fpp`, `array-struct.ref.fpp`, `component.fpp`, `component.ref.fpp`, `state-machine.fpp`, `state-machine.ref.fpp`, `fpp_lsp_parser/tests/topology.ref.txt` | none: models with a member or a signal named `timeout` | no clock | listed |
 
 A hang guard can still fail on a machine slow enough; when one does, the
 failure names the wait, and the fix is a longer wait, not a faster product.

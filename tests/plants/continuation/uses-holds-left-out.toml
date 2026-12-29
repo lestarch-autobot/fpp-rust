@@ -1,0 +1,12 @@
+what = "uses of a definition left out are not held"
+source = "review of area 1, finding 4, plant i-uses-holds-left-out"
+status = "pending"
+owner = "WP-20"
+file = "fpp_analysis/src/analysis.rs"
+old = '''        if self.members.hold_one_left_out.is_empty() {
+            return false;
+        }'''
+new = '''        if true {
+            return false;
+        }'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "-p", "fpp_analysis", "-p", "fpp_parser", "--lib", "--bins"]

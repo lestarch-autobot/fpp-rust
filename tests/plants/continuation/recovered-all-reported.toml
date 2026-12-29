@@ -1,0 +1,8 @@
+what = "every recovered syntax error is reported"
+source = "review of area 1, finding 4, plant h-recovered-all-reported"
+status = "pending"
+owner = "WP-20"
+file = "fpp_parser/src/parser.rs"
+old = '''        if recovery.reported.is_none_or(|at| no_success.at > at) {'''
+new = '''        if true {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "-p", "fpp_analysis", "-p", "fpp_parser", "--lib", "--bins"]

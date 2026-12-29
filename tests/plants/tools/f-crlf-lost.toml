@@ -1,0 +1,11 @@
+what = "crlf lost (fpp_format)"
+source = "review of area 4, finding 5, plant f-crlf-lost"
+status = "required"
+owner = "WP-20"
+file = "fpp_format/src/lib.rs"
+old = '''    if crlf {
+        formatted.replace'''
+new = '''    if false && crlf {
+        formatted.replace'''
+test = ["cargo", "test", "-p", "fpp_format", "--lib", "test_restore_line_endings"]
+expect = ["test_restore_line_endings"]

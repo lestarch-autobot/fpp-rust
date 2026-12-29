@@ -1,0 +1,8 @@
+what = "errors outside a member are not counted"
+source = "review of area 1, finding 4, plant g-outside-not-counted"
+status = "pending"
+owner = "WP-20"
+file = "fpp_analysis/src/errors.rs"
+old = '''                OUTSIDE.set(OUTSIDE.get() + 1);'''
+new = '''                {}'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "-p", "fpp_analysis", "-p", "fpp_parser", "--lib", "--bins"]

@@ -1,0 +1,9 @@
+what = "backtrace env gone"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/intellij/src/main/kotlin/com/github/fprime_community/fpp_tools/util/LspCli.kt"
+old = '''withEnvironment("RUST_BACKTRACE", "1")'''
+new = '''withEnvironment("X", "1")'''
+test = ["./gradlew", "check"]
+cwd = "editors/intellij"

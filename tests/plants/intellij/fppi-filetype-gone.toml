@@ -1,0 +1,9 @@
+what = "fppi filetype gone"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/intellij/src/main/resources/META-INF/plugin.xml"
+old = '''extensions="fppi"/>'''
+new = '''extensions="fppiX"/>'''
+test = ["./gradlew", "check"]
+cwd = "editors/intellij"

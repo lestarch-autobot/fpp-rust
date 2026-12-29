@@ -1,0 +1,9 @@
+what = "reload error silent"
+source = "review of area 6, E2"
+status = "pending"
+owner = "WP-20"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''        vim.notify("FPP: reload failed: " .. tostring(err.message), vim.log.levels.ERROR)'''
+new = '''        local _ = err'''
+test = ["busted"]
+cwd = "editors/nvim"

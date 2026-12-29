@@ -1,0 +1,9 @@
+what = "matches as contains (fpp_query)"
+source = "review of area 4, finding 5, plant q-matches-as-contains"
+status = "required"
+owner = "WP-20"
+file = "fpp_query/src/query/eval.rs"
+old = '''_ => glob_match(b, a),'''
+new = '''_ => { let _ = glob_match(b, a); a.contains(b) }'''
+test = ["cargo", "test", "-p", "fpp_query", "--test", "query", "a_bare_question_mark_is_not_an_operator"]
+expect = ["a_bare_question_mark_is_not_an_operator"]

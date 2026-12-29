@@ -1,0 +1,9 @@
+what = "omit action writes a keyword channel without $"
+source = "review of area 3, test strength, plant omit_no_escape"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/formatting.rs"
+old = '''let channel = fpp_lexer::escaped_identifier(entry.tlm_channel.get_name());'''
+new = '''let channel = entry.tlm_channel.get_name().to_string();'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "every_edit_applied_is_a_valid_model"]
+expect = ["every_edit_applied_is_a_valid_model"]

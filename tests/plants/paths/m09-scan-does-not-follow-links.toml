@@ -1,0 +1,9 @@
+what = "scan does not follow links"
+source = "review of area 2, section 5, M09"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/analysis.rs"
+old = '''.follow_links(true)'''
+new = '''.follow_links(false)'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "moved_paths", "the_scan_follows_a_linked_directory"]
+expect = ["the_scan_follows_a_linked_directory"]

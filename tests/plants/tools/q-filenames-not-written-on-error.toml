@@ -1,0 +1,12 @@
+what = "filenames not written on error (fpp_query)"
+source = "review of area 4, finding 5, plant q-filenames-not-written-on-error"
+status = "required"
+owner = "WP-20"
+file = "fpp_query/src/main.rs"
+old = '''if let Some(path) = &args.filenames
+'''
+new = '''if emitter.has_errors() { exit(1); }
+    if let Some(path) = &args.filenames
+'''
+test = ["cargo", "test", "-p", "fpp_query", "--test", "cli", "syntax_error_exits_one_writes_the_list"]
+expect = ["syntax_error_exits_one_writes_the_list"]

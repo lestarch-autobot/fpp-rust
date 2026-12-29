@@ -1,0 +1,9 @@
+what = "flattened no target entry (fpp_diagram)"
+source = "review of area 4, finding 5, plant d-flattened-no-target-entry"
+status = "required"
+owner = "WP-20"
+file = "fpp_diagram/src/lower_sm.rs"
+old = '''names.extend(entry_actions(def).iter().map(|i| i.data.clone()));'''
+new = ''''''
+test = ["cargo", "test", "-p", "fpp_diagram", "--test", "lower_sm", "flattened_mode_shows_full_action_sequence"]
+expect = ["flattened_mode_shows_full_action_sequence"]

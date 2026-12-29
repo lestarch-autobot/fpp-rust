@@ -9,6 +9,7 @@ installed or started fails here.
 """
 
 import json
+import lsp_answers
 import pathlib
 import platform
 import subprocess
@@ -65,7 +66,7 @@ def answers(output):
         if "method" in message:
             by_method.setdefault(message["method"], []).append(message.get("params"))
         else:
-            by_id[message["id"]] = message
+            by_id[message["id"]] = lsp_answers.checked(message, "request %r" % message["id"])
     return by_id, by_method
 
 

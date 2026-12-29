@@ -1,0 +1,92 @@
+name: Load
+
+# The tests of the developer tools that a review saw fail on a busy machine,
+# and the self-test of the lifecycle fuzzer, on a machine kept busy
+# (`scripts/under-load.py`: four busy processes per processor, every limit of
+# the tests eight times as long). A test that fails here and not in the other
+# workflows reads the clock of the machine: `docs/test-timing.md`.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'fpp_lsp_server/**'
+      - 'fpp_lsp_parser/**'
+      - 'fpp_analysis/**'
+      - 'fpp_parser/**'
+      - 'fpp_core/**'
+      - 'fpp_errors/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'scripts/under-load.py'
+      - 'scripts/limits.py'
+      - 'scripts/cargo-test-named.py'
+      - 'scripts/lsp-lifecycle-fuzz.py'
+      - 'scripts/lsp-smoke.py'
+      - 'scripts/lsp-fuzz.py'
+      - 'docs/test-timing.md'
+      - '.github/workflows/load.yml'
+  pull_request:
+    paths:
+      - 'fpp_lsp_server/**'
+      - 'fpp_lsp_parser/**'
+      - 'fpp_analysis/**'
+      - 'fpp_parser/**'
+      - 'fpp_core/**'
+      - 'fpp_errors/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'scripts/under-load.py'
+      - 'scripts/limits.py'
+      - 'scripts/cargo-test-named.py'
+      - 'scripts/lsp-lifecycle-fuzz.py'
+      - 'scripts/lsp-smoke.py'
+      - 'scripts/lsp-fuzz.py'
+      - 'docs/test-timing.md'
+      - '.github/workflows/load.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: load-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  load:
+    name: Under load (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, runner: ubuntu-latest }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: load-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-bin: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Built before the load: the load is for the tests, not the compiler
+      - name: Build
+        run: cargo test -p fpp_lsp_server --no-run && cargo build --release -p fpp_lsp_server
+      - name: The load is there (self-test)
+        run: python3 scripts/under-load.py --self-test
+      - name: Tests under load
+        run: python3 scripts/under-load.py -- python3 scripts/cargo-test-named.py --expect deep_modules --expect an_edit_ends_the_analysis_of_the_text_before_it --expect the_budget_is_counted_work --expect every_state_of_a_file_of_the_project --expect no_number_of_a_model_ends_the_worker -- cargo test -p fpp_lsp_server --test deep --test error_budget --test workspace --test sweep
+      - name: Lifecycle fuzzer under load, five times
+        run: |
+          for round in 1 2 3 4 5; do
+            echo "round $round"
+            python3 scripts/under-load.py -- python3 scripts/lsp-lifecycle-fuzz.py --self-test
+          done

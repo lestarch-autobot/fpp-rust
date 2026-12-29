@@ -57,7 +57,7 @@ The numbers are printed by the command named; they are not kept here.
 | Platform | State |
 | --- | --- |
 | Linux x86-64 | every check of CI |
-| Linux aarch64 | build and tests, conformance, F Prime framework and Ref on every pull request; the unit-test builds of F Prime weekly. nasa/fprime itself does not compile one unit there (below) |
+| Linux aarch64 | on every pull request: build and tests, conformance, F Prime framework and Ref, the end-to-end checks of the developer tools, the diagnostics against `fpp-check`, the omit action against the reference, the depth shapes below the file limit, the wheels. Weekly (`devtools.yml`, `schedule`): the editor requests against the reference with the planted errors, the three editor sweeps of the supplemental models, the unit-test builds of F Prime. **Not run there**: Neovim, Emacs, IntelliJ, the static checks of VS Code, codegen drift, Mypy, coverage, the depth shapes at the file limit, the differential checks against the reference other than conformance. nasa/fprime itself does not compile one unit there (below) |
 | macOS arm64 | **not run in CI**: the macOS jobs are kept and turned off behind the repository variable `MACOS_CI` ([docs/macos-ci.md](docs/macos-ci.md)). macOS is qualified by running these jobs on a macOS machine by hand, on the head of a pull request or the merged commit; such a run is a local run, never CI |
 | macOS x86-64 | the wheel is built, installed and run under Rosetta when `MACOS_CI` is on; no F Prime build |
 | Windows | the fpp-tools wheels (language server, formatter, query tool, Python bindings) are built, installed and run; the compiler tools are not built or tested there |
@@ -83,6 +83,13 @@ not here but in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 - **The workflow files are not protected from the pull request that edits
   them**: `main` requires no review, so a pull request can change the step
   that applies the ratchet.
+- **`Merge head` is reported, not required.** Every head gets the commit
+  status `Merge head`: the verdict of `scripts/check-merge-head.py` on all
+  its checks (`.github/workflows/merge-head.yml`). `main` requires the
+  Conformance and Differential checks only, so a red job of the developer
+  tools, the editors or the bindings does not block a merge.
+  `scripts/check-merge-head.py` run by hand on the head is the gate before
+  a release.
 - **Oversized dictionaries are not compared in CI** (they need 26 GB;
   `differential-oversized.yml` is declared and has never run in CI; last
   run by hand in docs/DEVIATIONS.md).
@@ -101,9 +108,12 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   `state`. Text that is written into a model is escaped: completion, the
   omit action, `fpp-to-fpp`, `fpp-locate-defs`; `fpp-format` and LSP
   formatting keep the tokens as written.
-- **A definition that holds a member in error has no diagram** (and no
-  other answer made from the whole definition): the editor says nothing
-  rather than draw a part. The diagram returns when the member is repaired.
+- **A definition that holds a member left out for its error has no
+  diagram** (and no other answer made from the whole definition): the
+  editor says nothing rather than draw a part. The diagram returns when the
+  member is repaired. An error that leaves no member out (a parameter
+  defined twice, a choice that no transition reaches) leaves the diagram:
+  it is of the whole text.
 - **One syntax error for each file and one analysis error are published**,
   the first of each, as `fpp-syntax` and `fpp-check` report them.
 - **Files are identified by their real path.** The limits that remain (a
@@ -125,6 +135,11 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   in the log; the cache is removed first). Any other failure fails the
   job at once, and the log and results of every attempt are kept with the
   run.
+- **The generators of the Python bindings have no measured coverage**:
+  `fpp_python_bindgen` and `fpp_python_macros` run when `fpp_python` is
+  built and are tested by pytest on the wheel, outside the instrumented
+  run of `scripts/coverage.sh`; their floor in
+  `conformance/coverage-floor.txt` is 0 (0 of 4,565 lines measured).
 - **`scripts/check-pipes.py` does not find every reader that ends early**:
   its `NOT_FOUND` list names the forms it does not see (a reader inside
   `python -c`, `xargs`, a function, a variable, a command substitution).
@@ -160,6 +175,13 @@ Not defects of output; found by the reviews and not changed.
   `fpp_python_macros/src/sem_bindings.rs` (about 3,350 lines) and
   `fpp_python_bindgen/src/sem.rs` (about 2,750 lines); they should be split
   by area of the AST.
+- **Three more modules are over 1,500 lines** (`scripts/check-large-modules.py`
+  fails on one that is not named here):
+  `fpp_lsp_server/src/navigation_sweep_tests.rs` (about 3,050 lines: three
+  sweeps, their models and their helpers in one file),
+  `fpp_python_macros/src/ast_bindings.rs` (about 1,650 lines) and
+  `fpp_xml_fpp_writer/src/xml/charsets.rs` (about 2,500 lines, tables of
+  character sets).
 - **The oracle of `fpp_analysis/tests/integration.rs` is the
   implementation**: its `.ref.txt` files are written by `FPP_UPDATE_REF`,
   so these tests guard against change, not against error. The reference

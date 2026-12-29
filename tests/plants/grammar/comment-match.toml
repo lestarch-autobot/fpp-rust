@@ -1,0 +1,9 @@
+what = "the TextMate grammar after `sed s/\\[#\\]\\[^\\\\n\\]\\*/[#]x[^\\\\n]*/`"
+source = "review of area 6, E1"
+status = "pending"
+owner = "WP-20"
+file = "editors/code/syntaxes/fpp.tmLanguage.json"
+old = '''                    "match": "[#][^\n]*"'''
+new = '''                    "match": "[#]x[^\n]*"'''
+test = ["node", "test/grammar.js"]
+cwd = "editors/code"

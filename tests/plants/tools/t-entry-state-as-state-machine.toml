@@ -1,0 +1,9 @@
+what = "entry state as state machine (fpp_lsp_parser)"
+source = "review of area 4, finding 5, plant t-entry-state-as-state-machine"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_parser/src/lib.rs"
+old = '''"state" => Some(TopEntryPoint::State),'''
+new = '''"state" => Some(TopEntryPoint::StateMachine),'''
+test = ["cargo", "test", "-p", "fpp_lsp_parser", "--test", "cli", "entry_points"]
+expect = ["entry_points"]

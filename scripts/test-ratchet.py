@@ -219,7 +219,7 @@ def java_options(text):
 
 
 JAVA_OPTIONS = "hold something else than one `-Xss<n>` (1m at least) and one `-Xmx<n>` (256m at least) at most"
-ENV_FILE = "set a variable of the launcher of the reference or of the JVM"
+ENV_FILE = "set a variable other than LC_ALL and LOCPATH"
 DEVIATION_WORSE = "now differ in more"
 
 
@@ -443,6 +443,11 @@ MUTATIONS = [
     ("a passing test sets LD_PRELOAD in its `env`", env_file("LD_PRELOAD=/nowhere/lib.so\n"), ENV_FILE),
     ("a passing test sets LD_LIBRARY_PATH in its `env`", env_file("LD_LIBRARY_PATH=/nowhere\n"), ENV_FILE),
     ("a passing test sets DYLD_INSERT_LIBRARIES in its `env`", env_file("DYLD_INSERT_LIBRARIES=/nowhere/lib.dylib\n"), ENV_FILE),
+    # Review of area 6, finding D1: a name that no list of refused names had
+    ("a passing test makes the launcher of the JVM print its dump in its `env`",
+     env_file("_JAVA_LAUNCHER_DEBUG=1\n"), ENV_FILE),
+    ("a passing test sets a variable that nothing reads in its `env`", env_file("LC_ALL=C\nREVIEWER=1\n"), ENV_FILE),
+    ("a passing test has a line without a name in its `env`", env_file("LC_ALL=C\n\n"), ENV_FILE),
     ("a passing test is listed as a JVM stack-trace deviation", list_passing_test_as_deviation,
      "tests listed as JVM stack-trace deviations pass or do not exist"),
 ]

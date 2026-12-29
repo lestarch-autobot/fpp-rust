@@ -1,0 +1,8 @@
+what = "hard links folded to one file"
+source = "review of area 2, section 5, M16"
+status = "pending"
+owner = "WP-20"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''if !file.is_dir() && file.nlink() != 1 {'''
+new = '''if false {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "--test", "moved_paths", "--test", "real_paths", "--test", "uri_forms", "--test", "workspace", "--test", "robustness", "--test", "protocol"]

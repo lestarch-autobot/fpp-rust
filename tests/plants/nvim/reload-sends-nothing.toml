@@ -1,0 +1,9 @@
+what = "reload sends nothing"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''    client:request("fpp/reloadWorkspace", nil, function(err)'''
+new = '''    (function(_, _, f) f(nil) end)(nil, nil, function(err)'''
+test = ["busted"]
+cwd = "editors/nvim"

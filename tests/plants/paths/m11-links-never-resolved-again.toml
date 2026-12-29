@@ -1,0 +1,12 @@
+what = "links never resolved again"
+source = "review of area 2, section 5, M11"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''    pub fn resolve_again(&mut self) -> Option<Vec<(String, String)>> {
+'''
+new = '''    pub fn resolve_again(&mut self) -> Option<Vec<(String, String)>> {
+        if true { return None; }
+'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "moved_paths", "a_change_is_of_the_text_of_the_client"]
+expect = ["a_change_is_of_the_text_of_the_client"]

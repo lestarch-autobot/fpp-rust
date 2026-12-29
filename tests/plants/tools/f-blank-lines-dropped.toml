@@ -1,0 +1,10 @@
+what = "blank lines dropped (fpp_format)"
+source = "review of area 4, finding 5, plant f-blank-lines-dropped"
+status = "pending"
+owner = "WP-20"
+file = "fpp_format/src/formatter.rs"
+old = '''if started && newlines >= 2 {
+                            blank = true;'''
+new = '''if started && newlines >= 2 {
+                            blank = false;'''
+test = ["cargo", "test", "-p", "fpp_format"]

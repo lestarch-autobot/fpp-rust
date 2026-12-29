@@ -1,0 +1,9 @@
+what = "specifier joined without real path (round 17 finding 2)"
+source = "review of area 2, section 5, M14"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''    let real = from_file_path(real_path(&path)).ok()?;'''
+new = '''    let real = from_file_path(&path).ok()?;'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "real_paths", "a_linked_framework"]
+expect = ["a_linked_framework"]
