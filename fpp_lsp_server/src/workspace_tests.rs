@@ -1329,11 +1329,11 @@ const COMPLETION_PLACES: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// Eleventh review, finding 5: the candidates at a place do not depend on
-/// how much of a name is written there. For every place and every length
+/// Eleventh review, finding 5: the part of a name that is written only
+/// filters the candidates of its place. For every place and every length
 /// of the written part of the name, from none to all of it, the candidates
-/// are those of the place with nothing written, and the name is one of
-/// them. (With one letter written, a type, a constant, a part of a
+/// are those of the place with nothing written that start with that part,
+/// in any case (5.F11), and the name is one of them. (With one letter written, a type, a constant, a part of a
 /// qualified name and the component of an instance had no candidates.)
 #[test]
 fn completion_at_a_prefix_is_completion_at_its_start() {
@@ -1376,10 +1376,15 @@ fn completion_at_a_prefix_is_completion_at_its_start() {
         for length in 1..=name.len() {
             let written = &name[..length];
             let found = labels(&text(written), offset + length);
+            let expected: Vec<String> = (empty.iter())
+                .filter(|label| label.to_lowercase().starts_with(&written.to_lowercase()))
+                .cloned()
+                .collect();
             assert_eq!(
-                found, empty,
+                found, expected,
                 "{with_cursor:?} with {written:?} written, against nothing written"
             );
+            assert!(found.iter().any(|label| label == name), "{found:?}");
             positions += 1;
         }
     }
