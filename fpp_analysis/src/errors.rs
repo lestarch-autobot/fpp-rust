@@ -765,3 +765,29 @@ pub(crate) fn leave_member(around: InMember) {
 pub(crate) fn emitted() -> u64 {
     EMITTED.get()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The tests of the editor require that no error is counted outside a
+    /// member: the count must be one that such an error raises.
+    #[test]
+    fn an_error_outside_a_member_is_counted() {
+        let mut diagnostics = vec![];
+        let mut ctx =
+            fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
+        fpp_core::run(&mut ctx, || {
+            let file = fpp_core::SourceFile::new("a.fpp", "enum E { A = 1, B }\n".to_string());
+            let loc = Span::new(file, 0, 4, None);
+            let outside = emitted_outside_the_rule();
+            SemanticError::InvalidEnumConstants { loc }.emit();
+            assert_eq!(emitted_outside_the_rule(), outside + 1);
+            // In a member the error is of the member
+            let around = enter_member(false);
+            SemanticError::InvalidEnumConstants { loc }.emit();
+            leave_member(around);
+            assert_eq!(emitted_outside_the_rule(), outside + 1);
+        });
+    }
+}

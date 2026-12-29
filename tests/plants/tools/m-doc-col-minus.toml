@@ -1,10 +1,11 @@
 what = "the column of a flat line is subtracted, not added (fpp_format/src/doc.rs)"
 source = "review of area 6, E3, mutant 2"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_format/src/doc.rs"
 old = '''                    out.push_str(flat);
                     col += flat.chars().count();'''
 new = '''                    out.push_str(flat);
                     col = col.wrapping_sub(flat.chars().count());'''
-test = ["cargo", "test", "-p", "fpp_format"]
+test = ["cargo", "test", "-p", "fpp_format", "--lib"]
+expect = ["a_flat_line_moves_the_column_by_its_text"]

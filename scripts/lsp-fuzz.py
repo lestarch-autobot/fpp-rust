@@ -24,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 import limits
+import lsp_answers
 from fprime_model import REPO, Failure
 
 _spec = importlib.util.spec_from_file_location("lsp_smoke", Path(__file__).with_name("lsp-smoke.py"))
@@ -113,6 +114,9 @@ def main():
                         help="directory of fpp_lsp_server, fpp-diagram and fpp-format")
     args = parser.parse_args()
     bin_dir = args.bin.resolve()
+    # Before anything else: a server that answers a known model wrongly
+    # is not one whose survival means anything
+    lsp_answers.known_model([str(bin_dir / "fpp_lsp_server"), "--stdio"])
 
     corpus = sorted((REPO / "fpp_analysis/tests").rglob("*.fpp"))
     corpus += sorted((REPO / "reference/fpp/compiler/tools").glob("fpp-*/test/**/*.fpp"))

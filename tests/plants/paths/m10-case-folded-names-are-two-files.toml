@@ -1,9 +1,10 @@
 what = "case folded names are two files"
 source = "review of area 2, section 5, M10"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_lsp_server/src/uri.rs"
 old = '''    let real = first_path_of_the_file(real);
 '''
 new = ''''''
-test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "--test", "moved_paths", "--test", "real_paths", "--test", "uri_forms", "--test", "workspace", "--test", "robustness", "--test", "protocol"]
+test = ["scripts/in-folding-directory.sh", "cargo", "test", "-p", "fpp_lsp_server", "--test", "real_paths", "--", "--include-ignored", "the_other_names_of_a_file"]
+expect = ["the_other_names_of_a_file"]

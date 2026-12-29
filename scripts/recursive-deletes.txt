@@ -21,6 +21,7 @@
 4 fpp_diagram/tests/cli.rs
 5 fpp_dict_writer/src/tests.rs
 2 fpp_format/tests/config.rs
+2 fpp_format/tests/files.rs
 1 fpp_format/tests/in_place.rs
 1 fpp_format/tests/includes.rs
 1 fpp_format/tests/out_of_memory.rs

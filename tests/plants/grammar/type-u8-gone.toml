@@ -1,6 +1,6 @@
 what = "the TextMate grammar after `sed s/U8|I8|U16|/U9|/`"
 source = "review of area 6, E1"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "editors/code/syntaxes/fpp.tmLanguage.json"
 old = '''                    "match": "\\b(U8|I8|U16|I16|U32|I32|U64|I64|F32|F64|string|bool)\\b"'''

@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 import fpp_text_model
+import lsp_answers
 import limits
 from fprime_model import REPO, Failure, check, copy_model
 
@@ -301,6 +302,9 @@ def run(args, workspace):
 
 def checks(args, workspace, clients):
     bin_dir = args.bin.resolve()
+    # Before anything else: a server that answers a known model wrongly
+    # is not one whose survival means anything
+    lsp_answers.known_model([str(bin_dir / "fpp_lsp_server"), "--stdio"])
     files = copy_model(args.fprime.resolve(), workspace, bin_dir)
     (workspace / ".fpp-lsp").write_text("locs: locs.fpp\n")
     check(fpp_check(bin_dir, workspace, files) is None, f"fpp-check accepts the {len(files)} model files")

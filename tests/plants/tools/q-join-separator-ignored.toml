@@ -1,8 +1,9 @@
 what = "join separator ignored (fpp_query)"
 source = "review of area 4, finding 5, plant q-join-separator-ignored"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_query/src/query/eval.rs"
 old = '''parts.join(&sep)'''
 new = '''parts.join("")'''
-test = ["cargo", "test", "-p", "fpp_query"]
+test = ["cargo", "test", "-p", "fpp_query", "--test", "query"]
+expect = ["each_operator_differs_from_its_neighbour"]

@@ -60,6 +60,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fprime_model import copy_model  # noqa: E402
+from scratch import remove_tree  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT / "target/release"
@@ -260,7 +261,7 @@ def shapes(args):
             if len(errors) != 1 or not is_that(errors[0], wanted):
                 failures.append(f"{name}: the server publishes {errors}, the reference reports {wanted}")
         finally:
-            shutil.rmtree(root, ignore_errors=True)
+            remove_tree(root, ignore_errors=True)
     if args.update:
         SHAPES.write_text(json.dumps(cases, indent=1, ensure_ascii=False) + "\n")
     return len(cases), failures
@@ -451,7 +452,7 @@ def fprime(args):
             failures += ["%s: %s" % (name, one) for one in failed]
     finally:
         for directory in (base, typed, other):
-            shutil.rmtree(directory, ignore_errors=True)
+            remove_tree(directory, ignore_errors=True)
     print(f"{done} units, {states} states")
     return states, failures
 
@@ -512,7 +513,7 @@ def truncated(args):
             failed.append(str(error))
         finally:
             client.stop()
-            shutil.rmtree(root, ignore_errors=True)
+            remove_tree(root, ignore_errors=True)
         print("%s %s (%d prefixes)" % ("FAIL" if failed else "ok  ", path, len(cuts)), flush=True)
         failures += ["%s: %s" % (path, one) for one in failed]
     print(f"{states} states")
