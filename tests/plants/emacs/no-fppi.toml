@@ -1,0 +1,9 @@
+what = "no fppi"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/emacs/fpp-mode.el"
+old = '''(add-to-list 'auto-mode-alist '("\\.fppi?\\'" . fpp-mode))'''
+new = '''(add-to-list 'auto-mode-alist '("\\.fpp\\'" . fpp-mode))'''
+test = ["emacs", "--batch", "-L", ".", "-l", "test/fpp-mode-test.el", "-f", "ert-run-tests-batch-and-exit"]
+cwd = "editors/emacs"

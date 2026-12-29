@@ -1,0 +1,9 @@
+what = "len off by one (fpp_query)"
+source = "review of area 4, finding 5, plant q-len-off-by-one"
+status = "required"
+owner = "WP-20"
+file = "fpp_query/src/query/eval.rs"
+old = '''Value::Array(items) => items.len(),'''
+new = '''Value::Array(items) => items.len() + 1,'''
+test = ["cargo", "test", "-p", "fpp_query", "--test", "import_chain", "a_chain_of_imports_beyond_the_bound_of_the_analysis_is_queried"]
+expect = ["a_chain_of_imports_beyond_the_bound_of_the_analysis_is_queried"]

@@ -1,0 +1,9 @@
+what = "error lines dropped (fpp_lsp_parser)"
+source = "review of area 4, finding 5, plant t-error-lines-dropped"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_parser/src/lib.rs"
+old = '''writeln!(out, "error {:?}: {}", err.range(), err)?;'''
+new = '''let _ = &err;'''
+test = ["cargo", "test", "-p", "fpp_lsp_parser", "--test", "integration", "embedded_tab"]
+expect = ["embedded_tab"]

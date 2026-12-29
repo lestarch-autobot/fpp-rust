@@ -1,0 +1,9 @@
+what = "the TextMate grammar after `sed s/command|component|connections|//`"
+source = "review of area 6, E1"
+status = "required"
+owner = "WP-20"
+file = "editors/code/syntaxes/fpp.tmLanguage.json"
+old = '''                    "match": "\\b(?<![$])(action|always|array|assert|at|base|block|bool|change|choice|command|component|connections|constant|container|cpu|default|do|drop|else|enter|entry|enum|event|exit|expand|format|get|group|guard|health|hook|id|if|import|include|initial|input|instance|interface|internal|locate|machine|match|module|omit|on|opcode|orange|output|packet|packets|param|phase|port|priority|private|product|queue|record|recv|red|ref|reg|request|resp|save|send|serial|set|severity|signal|size|sizeof|stack|state|string|struct|telemetry|template|text|throttle|time|topology|type|unmatched|update|with|yellow)\\b"'''
+new = '''                    "match": "\\b(?<![$])(action|always|array|assert|at|base|block|bool|change|choice|constant|container|cpu|default|do|drop|else|enter|entry|enum|event|exit|expand|format|get|group|guard|health|hook|id|if|import|include|initial|input|instance|interface|internal|locate|machine|match|module|omit|on|opcode|orange|output|packet|packets|param|phase|port|priority|private|product|queue|record|recv|red|ref|reg|request|resp|save|send|serial|set|severity|signal|size|sizeof|stack|state|string|struct|telemetry|template|text|throttle|time|topology|type|unmatched|update|with|yellow)\\b"'''
+test = ["node", "test/grammar.js"]
+cwd = "editors/code"

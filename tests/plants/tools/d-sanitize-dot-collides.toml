@@ -1,0 +1,9 @@
+what = "sanitize dot collides (fpp_diagram)"
+source = "review of area 4, finding 5, plant d-sanitize-dot-collides"
+status = "required"
+owner = "WP-20"
+file = "fpp_diagram/src/mermaid.rs"
+old = ''''.' => out.push_str("_d"),'''
+new = ''''.' => out.push_str("__"),'''
+test = ["cargo", "test", "-p", "fpp_diagram", "--test", "lower_sm", "generates_mermaid_state_diagram"]
+expect = ["generates_mermaid_state_diagram"]

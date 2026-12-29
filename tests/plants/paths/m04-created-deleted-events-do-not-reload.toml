@@ -1,0 +1,14 @@
+what = "created deleted events do not reload"
+source = "review of area 2, section 5, M04"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/documents.rs"
+old = '''state.vfs.forget_fs(file.uri.as_str());
+                reload = true;
+            }
+            t =>'''
+new = '''state.vfs.forget_fs(file.uri.as_str());
+            }
+            t =>'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "workspace", "created_and_deleted_files"]
+expect = ["created_and_deleted_files"]

@@ -1,0 +1,9 @@
+what = "references never include the declaration"
+source = "review of area 3, test strength, plant refs_no_declaration"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/navigation.rs"
+old = '''if request.context.include_declaration {'''
+new = '''if false {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "the_reference_models"]
+expect = ["the_reference_models"]

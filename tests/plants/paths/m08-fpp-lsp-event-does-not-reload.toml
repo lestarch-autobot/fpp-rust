@@ -1,0 +1,9 @@
+what = "fpp lsp event does not reload"
+source = "review of area 2, section 5, M08"
+status = "pending"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/documents.rs"
+old = '''".fpp-lsp changed; reloading workspace");
+            reload = true;'''
+new = '''".fpp-lsp changed; reloading workspace");'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "--test", "moved_paths", "--test", "real_paths", "--test", "uri_forms", "--test", "workspace", "--test", "robustness", "--test", "protocol"]

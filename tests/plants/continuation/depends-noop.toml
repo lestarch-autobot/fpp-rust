@@ -1,0 +1,12 @@
+what = "what depends on a definition left out is not left out"
+source = "review of area 1, finding 4, plant a-depends-noop"
+status = "required"
+owner = "WP-20"
+file = "fpp_analysis/src/analysis.rs"
+old = '''    fn leave_out_what_depends(&mut self) {
+'''
+new = '''    fn leave_out_what_depends(&mut self) {
+        if true { return; }
+'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "the_analysis_goes_on_without_a_panic"]
+expect = ["the_analysis_goes_on_without_a_panic"]

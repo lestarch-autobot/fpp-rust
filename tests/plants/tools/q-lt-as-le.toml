@@ -1,0 +1,8 @@
+what = "lt as le (fpp_query)"
+source = "review of area 4, finding 5, plant q-lt-as-le"
+status = "pending"
+owner = "WP-20"
+file = "fpp_query/src/query/eval.rs"
+old = '''RelOp::Lt => ordering.is_lt()'''
+new = '''RelOp::Lt => ordering.is_le()'''
+test = ["cargo", "test", "-p", "fpp_query"]

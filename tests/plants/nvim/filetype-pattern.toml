@@ -1,0 +1,9 @@
+what = "filetype pattern"
+source = "review of area 6, E2"
+status = "required"
+owner = "WP-20"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''    pattern = "fpp",'''
+new = '''    pattern = "fppx",'''
+test = ["busted"]
+cwd = "editors/nvim"

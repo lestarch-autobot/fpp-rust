@@ -58,6 +58,9 @@ cli)
     # uses, never starts the workflow for it
     python3 scripts/check-path-filters.py --self-test
     python3 scripts/check-path-filters.py
+    # The runner of the plants refuses a plant that is not caught, does not
+    # apply or does not build
+    python3 scripts/plants.py --self-test
     # The launcher of the reference gives the JVM no option from the
     # environment but FPP_REF_JAVA_OPTIONS
     scripts/test-reference-launcher.sh

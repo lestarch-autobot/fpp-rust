@@ -1,0 +1,9 @@
+what = "later fpp lsp not reported unused"
+source = "review of area 2, section 5, M17"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/config.rs"
+old = '''Ok(_) if used.is_some() => unused.push(config_path),'''
+new = '''Ok(_) if used.is_some() => {}'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "workspace", "second_folder_configuration_is_reported_unused"]
+expect = ["second_folder_configuration_is_reported_unused"]

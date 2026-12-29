@@ -1,0 +1,9 @@
+what = "no fppi"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/nvim/ftdetect/fpp.lua"
+old = '''    fppi = "fpp",'''
+new = ''''''
+test = ["busted"]
+cwd = "editors/nvim"

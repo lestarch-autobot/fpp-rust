@@ -1,0 +1,200 @@
+name: Plants
+
+# Every known defect of the reviews is put back, one at a time, and the test
+# named for it must fail (scripts/plants.py, tests/plants). A test that
+# passes with its defect is not a test of it.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  schedule:
+    - cron: "43 4 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A push to `main` is never cancelled: every commit of `main` has a result
+  group: plants-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust:
+    name: Plants (${{ matrix.group }} ${{ matrix.shard }}, ${{ matrix.platform.name }})
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [ continuation, paths, requests, tools ]
+        shard: [ "1/2", "2/2" ]
+        platform:
+          - {name: linux-x86_64, runner: ubuntu-latest}
+          - {name: linux-aarch64, runner: ubuntu-24.04-arm}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: plants-${{ matrix.platform.name }}
+          save-if: false
+          cache-bin: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Each defect put back, its test fails
+        run: python3 scripts/plants.py --group ${{ matrix.group }} --shard ${{ matrix.shard }}
+
+  grammar:
+    name: Plants (grammar)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+          cache-dependency-path: editors/code/yarn.lock
+      - name: Install the dependencies of the extension
+        working-directory: editors/code
+        run: yarn install --frozen-lockfile
+      - name: Each defect put back, its test fails
+        run: python3 scripts/plants.py --group grammar
+
+  neovim:
+    name: Plants (nvim)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+      - name: Install Lua tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luarocks
+          sudo luarocks install nlua
+          sudo luarocks install busted
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: editors
+          save-if: false
+          cache-bin: false
+      - name: Build the language server
+        run: cargo build -p fpp_lsp_server
+      - name: Each defect put back, its test fails
+        run: python3 scripts/plants.py --group nvim
+
+  emacs:
+    name: Plants (emacs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Setup Emacs
+        uses: purcell/setup-emacs@master
+        with:
+          version: release-snapshot
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: editors
+          save-if: false
+          cache-bin: false
+      - name: Build the language server
+        run: cargo build -p fpp_lsp_server
+      - name: Each defect put back, its test fails
+        run: python3 scripts/plants.py --group emacs
+
+  vscode:
+    name: Plants (vscode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+          cache-dependency-path: editors/code/yarn.lock
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: editors
+          save-if: false
+          cache-bin: false
+      - name: Build the language server
+        run: cargo build -p fpp_lsp_server
+      - name: Install the dependencies of the extension
+        working-directory: editors/code
+        run: yarn install --frozen-lockfile
+      - name: Each defect put back, its test fails
+        run: python3 scripts/plants.py --group vscode
+
+  intellij:
+    name: Plants (intellij)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Maximize Build Space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          large-packages: false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-disabled: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: intellij
+          save-if: false
+          cache-bin: false
+      - name: Build the language server
+        run: cargo build -p fpp_lsp_server
+      - name: Each defect put back, its test fails
+        run: python3 scripts/plants.py --group intellij
+
+  # One required check for the whole workflow: every job above has passed
+  plants:
+    name: Plants
+    if: always()
+    needs: [ rust, grammar, neovim, emacs, vscode, intellij ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every plants job has passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            test "$result" = success || exit 1
+          done
