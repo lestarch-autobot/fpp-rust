@@ -66,13 +66,6 @@ impl LspDiagnosticsEmitter {
         LspDiagnosticsEmitter(Default::default(), encoding)
     }
 
-    /// Whether the text of `uri` has a syntax error
-    pub fn has_a_syntax_error_in(&self, uri: &str) -> bool {
-        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        inner.syntax_errors.values().any(|file| file == uri)
-            || (inner.missing_names.values().flatten()).any(|(file, _)| file == uri)
-    }
-
     /// The places where a definition is read with a name that is not
     /// written: file and offset. The definition is not one of the model
     /// (`fpp_analysis::Analysis::names_not_written`). A use that is read

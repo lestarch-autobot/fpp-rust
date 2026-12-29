@@ -56,6 +56,25 @@ from the order in which lookups are tried.
   offers in a `match` has a definition once written, also when the checker
   then refuses the matching.
 
+## A file that is included more than once
+
+A file that is included at n places is n source files of one text: what
+is written at a position of it is defined, or used, once in each
+inclusion (`constant k` of `k.fppi`, included in the modules `A` and `B`,
+is `A.k` and `B.k`). At an identifier of such a file the answers are for
+every inclusion (`util/target.rs`, `identifier_paths`):
+
+- find references at the name of a definition lists the uses of the
+  definition of each inclusion, each location once; so the references at
+  a definition are the union of those at its uses;
+- hover describes each of the definitions, with its qualified name;
+- go to definition at a use leads to what the use names in each
+  inclusion, each place once.
+
+`typing_tests.rs` asserts it on the model of the review and, with a
+checkout of F Prime, on the state machines of `FppTestProject` that are
+included in a module and in a component.
+
 ## The body of a module template
 
 The analysis resolves the body of a `module template` only in its
@@ -73,7 +92,8 @@ answered from its copies:
 - a use of a template parameter names the parameter in the parameter list
   of the template (the analysis binds it to the argument of each
   expansion); the references of the parameter are its uses in the body;
-- hover shows a value where the first expansion gives one (`Size = 3`).
+- hover describes the definition of each expansion, each with its
+  qualified name and its value (`Size = 3`), once when they say the same.
 
 Uses that exist only in an expansion: a definition of the body is used
 from outside the template through the expansion (`M.Arr` after
@@ -405,7 +425,7 @@ its reason (`git grep -n "left_out_in\|has_all_of\|takes_all_of\|what_is_left_ou
 | `a.skip("...")`, 60 places in the passes and the semantics | nothing: a map has no entry for a key | not a test of a failed item. Each is where a pass reads what an earlier pass enters; `skip` records the first such return (`Analysis::skipped`); a compiler tool that ends with one and no error reported does not answer as if the model were valid (`fpp/src/tool.rs`). They return instead of indexing so that a breach of the rule is a missing answer and not a dead server |
 | `fpp_diagram/src/lower.rs` (three) | `has_all_of`, `has_all_of_topology` | a diagram of a definition with a member left out would show less than the model, or other indexes: absent instead |
 | `ConstructDictionaryMap::visit_def_topology` | `has_all_of_topology` | a dictionary is of the topology as a whole: without an instance left out, the packets that name its channels would be reported (`a_topology_without_an_instance_has_no_dictionary`) |
-| `fpp_lsp_server/src/util/completion.rs` | `is_inside_what_is_left_out`, `is_without_what_is_said` | a name defined inside a definition left out is not offered (no pass went through it); a constant, type or port left out before its value or type was known has no item and no hover at a use, rather than ones that say less than the valid model's. Not applied when the file of the definition has a syntax error: the user is typing it |
+| `fpp_lsp_server/src/util/completion.rs` (`is_named`), asked by completion, hover and `util/ports.rs` | whether the name of the definition is written, not whether the definition has an error | a definition that is left out is still named: it is offered, described at its uses and, for an instance, has the ports of its component. What the error makes unknown is all that is withheld (the value of a constant, the default of an enumeration, the identifiers of an instance). A name that is being typed in a definition (`default B`, `stack size Stac`) is an analysis error, not a syntax error, so the rule may not depend on the kind of the error (`typing_tests.rs`) |
 | `fpp_lsp_server/src/util/ports.rs` (`refused_component_map`) | the component that the compiler tools refuse | navigation to a port of a component in error |
 
 ### The planted errors

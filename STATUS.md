@@ -104,6 +104,12 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
 - **A definition that holds a member in error has no diagram** (and no
   other answer made from the whole definition): the editor says nothing
   rather than draw a part. The diagram returns when the member is repaired.
+  The definition is still named: completion offers it, hover describes
+  it without what the error makes unknown (a value), and an instance has
+  the ports of its component; a name that is half typed silences nothing
+  else (`docs/lsp-navigation.md`, "An error somewhere else in the project").
+- **A file included at n places answers for each inclusion**: references
+  at a definition in it are those of every inclusion, hover names each.
 - **One syntax error for each file and one analysis error are published**,
   the first of each, as `fpp-syntax` and `fpp-check` report them.
 - **Files are identified by their real path.** The limits that remain (a

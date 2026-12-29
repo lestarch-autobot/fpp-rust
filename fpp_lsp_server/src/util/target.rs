@@ -46,8 +46,8 @@ pub(crate) struct Target<'a> {
     pub at: Node<'a>,
     /// What the identifier names: the hover shows this
     pub named: Named<'a>,
-    /// What the identifier names in the other expansions of the template
-    /// whose body it is written in
+    /// What the identifier names in the other inclusions of the file and
+    /// the other expansions of the template that it is written in
     pub others: Vec<Named<'a>>,
 }
 
@@ -118,30 +118,37 @@ impl<'ast> Visitor<'ast> for IdentifierPath<'ast> {
     }
 }
 
-/// The identifier at `offset` first, then each node around it up to the
-/// translation unit, and the file that the identifier is in; `None` when the
-/// position is on no identifier
-fn identifier_path<'a>(
+/// For each inclusion of `document` in the model: the identifier at `offset`
+/// first, then each node around it up to the translation unit, and the file
+/// that the identifier is in. Empty when the position is on no identifier.
+///
+/// A file that is included n times is n source files of one text, each with
+/// its own syntax tree: what is written at a position is defined (or used)
+/// once in each of them.
+fn identifier_paths<'a>(
     state: &'a GlobalState,
     document: &Uri,
     offset: BytePos,
-) -> Option<(SourceFile, Vec<Node<'a>>)> {
-    state.files.get(document.as_str())?.iter().find_map(|file| {
-        let cache = state.cache.get(&state.parent_file(*file)?)?;
-        let visitor = IdentifierPath {
-            file: *file,
-            offset,
-            state,
-        };
-        let mut path = vec![];
-        visitor
-            .visit_trans_unit(&mut path, &cache.ast)
-            .is_break()
-            .then(|| {
-                path.reverse();
-                (*file, path)
-            })
-    })
+) -> Vec<(SourceFile, Vec<Node<'a>>)> {
+    let files = state.files.get(document.as_str());
+    (files.into_iter().flatten())
+        .filter_map(|file| {
+            let cache = state.cache.get(&state.parent_file(*file)?)?;
+            let visitor = IdentifierPath {
+                file: *file,
+                offset,
+                state,
+            };
+            let mut path = vec![];
+            visitor
+                .visit_trans_unit(&mut path, &cache.ast)
+                .is_break()
+                .then(|| {
+                    path.reverse();
+                    (*file, path)
+                })
+        })
+        .collect()
 }
 
 /// The paths of the copies of the identifier at `offset` of `file`, one for
@@ -193,30 +200,40 @@ pub(crate) fn target_at<'a>(
     document: &Uri,
     offset: BytePos,
 ) -> Option<Target<'a>> {
-    let (file, path) = identifier_path(state, document, offset)?;
-    let at = path[0];
-    // The body of a template is analyzed in its expansions only: an
-    // identifier there names what its copy names in each of them
-    let template = path.iter().find_map(|node| match node {
-        Node::DefModuleTemplate(template) => Some(*template),
-        _ => None,
-    });
+    let paths = identifier_paths(state, document, offset);
+    let at = paths.first()?.1[0];
     let mut named: Vec<Named<'a>> = vec![];
-    for copy in template
-        .map(|template| paths_in_expansions(state, template, file, offset))
-        .unwrap_or_default()
-    {
-        if let Some(found) = named_by(state, &copy) {
-            let place = |named: &Named| named.place(state);
-            if !named.iter().any(|other| place(other) == place(&found)) {
-                named.push(found);
+    // One thing is named once: the copies of a use name one definition
+    // more often than not
+    let add = |named: &mut Vec<Named<'a>>, found: Named<'a>| {
+        let (place, key) = (found.place(state), found.key());
+        if !(named.iter()).any(|other| other.place(state) == place && other.key() == key) {
+            named.push(found);
+        }
+    };
+    for (file, path) in &paths {
+        // The body of a template is analyzed in its expansions only: an
+        // identifier there names what its copy names in each of them
+        let template = path.iter().find_map(|node| match node {
+            Node::DefModuleTemplate(template) => Some(*template),
+            _ => None,
+        });
+        let before = named.len();
+        for copy in template
+            .map(|template| paths_in_expansions(state, template, *file, offset))
+            .unwrap_or_default()
+        {
+            if let Some(found) = named_by(state, &copy) {
+                add(&mut named, found);
             }
         }
-    }
-    // Not in an expansion: outside a template, in its parameters, or in a
-    // template that is expanded nowhere
-    if named.is_empty() {
-        named.extend(named_by(state, &path));
+        // Not in an expansion: outside a template, in its parameters, or in
+        // a template that is expanded nowhere
+        if named.len() == before
+            && let Some(found) = named_by(state, path)
+        {
+            add(&mut named, found);
+        }
     }
     let mut named = named.into_iter();
     Some(Target {
@@ -352,6 +369,16 @@ impl Named<'_> {
         }
     }
 
+    /// Tells apart what is defined at one place: the symbol of each
+    /// expansion of a template (the place tells apart the inclusions of a
+    /// file, which are source files of their own)
+    fn key(&self) -> Option<&Symbol> {
+        match self {
+            Named::Symbol(symbol) => Some(symbol),
+            _ => None,
+        }
+    }
+
     /// Where the definition of what is named is written
     fn place(&self, state: &GlobalState) -> Written {
         written(state, self.definition(state))
@@ -370,7 +397,8 @@ impl Target<'_> {
         ))
     }
 
-    fn all(&self) -> impl Iterator<Item = &Named<'_>> {
+    /// Each thing that the identifier names, [`Target::named`] first
+    pub(crate) fn all(&self) -> impl Iterator<Item = &Named<'_>> {
         std::iter::once(&self.named).chain(&self.others)
     }
 
