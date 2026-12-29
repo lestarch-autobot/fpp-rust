@@ -50,6 +50,7 @@ in members of topologies resolved, not in seconds), and publishes it. With
 those listed there (one path per line, relative to the repository).
 """
 import argparse
+import lsp_answers
 import concurrent.futures
 import json
 import os
@@ -105,13 +106,13 @@ class Client:
         self.process.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
         self.process.stdin.flush()
 
-    def answer(self, ident, timeout=60):
+    def answer(self, ident, timeout=60, error=False):
         end = time.monotonic() + timeout
         with self.changed:
             while True:
                 for _, message in self.messages:
                     if message.get("id") == ident and "method" not in message:
-                        return message
+                        return lsp_answers.checked(message, "request %r" % ident, error)
                 if self.ended or time.monotonic() >= end:
                     raise RuntimeError("no answer to request %r" % ident)
                 self.changed.wait(0.1)
@@ -215,7 +216,9 @@ def check(path):
                 "uri": uri, "languageId": "fpp", "version": 1, "text": text}}})
             client.send({"id": 2, "method": "textDocument/documentSymbol", "params": {
                 "textDocument": {"uri": uri}}})
-            client.answer(2)
+            # A request that the server does not have: its answer, an
+            # error, comes after everything before it
+            client.answer(2, error=True)
             published = client.published()
             client.send({"id": 3, "method": "shutdown"})
             client.answer(3)

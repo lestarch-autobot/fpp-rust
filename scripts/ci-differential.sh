@@ -56,6 +56,7 @@ cli)
     # The jobs that the merge check takes as skipped by design are the jobs
     # with a condition, no more and no fewer
     python3 scripts/check-merge-head.py --self-test
+    python3 scripts/lsp_answers.py --self-test
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;

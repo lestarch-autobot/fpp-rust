@@ -56,6 +56,7 @@ above it fails (CI: 2048 at the bound; the greatest measured is 1,695,
 `fpp.analyze` on components in nested modules).
 """
 import argparse
+import lsp_answers
 import threading
 import concurrent.futures
 import importlib.util
@@ -202,7 +203,7 @@ def lsp(path, deadline, refused):
 
     published = []
 
-    def answer(ident):
+    def answer(ident, refusable=False):
         while ident is not None or not any(refusal in text for text in published for refusal in REFUSAL):
             length = None
             while True:
@@ -218,6 +219,9 @@ def lsp(path, deadline, refused):
             if message.get("method") == "textDocument/publishDiagnostics":
                 published.extend(d["message"] for d in message["params"]["diagnostics"])
             if message.get("id") == ident and "method" not in message:
+                if not refusable:
+                    # A request that no depth makes the server refuse
+                    lsp_answers.checked(message, "request %r" % ident)
                 return "error %s" % message["error"]["code"] if "error" in message else "result"
 
     def stop():
@@ -239,10 +243,10 @@ def lsp(path, deadline, refused):
             "uri": uri, "languageId": "fpp", "version": 1, "text": text}}})
         send({"id": 2, "method": "textDocument/documentSymbol", "params": {
             "textDocument": {"uri": uri}}})
-        symbols = answer(2)
+        symbols = answer(2, refusable=True)
         send({"id": 3, "method": "textDocument/hover", "params": {
             "textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}}})
-        hover = answer(3)
+        hover = answer(3, refusable=True)
         if refused:
             answer(None)
         send({"id": 4, "method": "shutdown"})

@@ -31,6 +31,7 @@ does (`robustness-soak.py`, the resident memory of the supervisor).
 """
 
 import argparse
+import lsp_answers
 import ctypes
 import json
 import os
@@ -100,14 +101,15 @@ def read(stream):
     return json.loads(stream.read(length))
 
 
-def answer(process, request):
-    """Sends `request` and returns the response with its id"""
+def answer(process, request, error=False):
+    """Sends `request` and returns the response with its id; `error`:
+    whether it must be an error (True), may be one (None), or may not"""
     process.stdin.write(frame(request))
     process.stdin.flush()
     while True:
         message = read(process.stdout)
         if message.get("id") == request["id"] and "method" not in message:
-            return message
+            return message if error is None else lsp_answers.checked(message, request["method"], error)
 
 
 WITHOUT = "fpp_lsp_server: running without MallocLargeCache=0: "
@@ -258,7 +260,7 @@ def unlinked(server):
             process.go()
             uri = pathlib.Path(directory).resolve().as_uri()
             response = answer(process, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
-                                        "params": {"processId": os.getpid(), "rootUri": uri, "capabilities": {}}})
+                                        "params": {"processId": os.getpid(), "rootUri": uri, "capabilities": {}}}, None)
             # Without its program it starts no worker either: an error
             # answer, from the process that was started
             if "error" not in response and "result" not in response:
