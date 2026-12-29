@@ -51,13 +51,19 @@ pub(crate) struct Target<'a> {
     pub others: Vec<Named<'a>>,
 }
 
-/// Where a name is written: the same for a name in the body of a template
-/// and for its copy in each expansion
-type Written = (usize, BytePos, BytePos);
+/// Where a name is written, in the text: the same for a name in the body
+/// of a template and for its copy in each expansion, and for a name in a
+/// file that is included at several places and each inclusion of it (the
+/// inclusions are source files of their own: the first of the document
+/// stands for all)
+type Written = (Result<SourceFile, usize>, BytePos, BytePos);
 
 fn written(state: &GlobalState, node: fpp_core::Node) -> Written {
     let span = state.context.span_get(&state.context.node_get_span(&node));
-    (span.file.as_ptr() as usize, span.start, span.length)
+    let document = (span.file.upgrade())
+        .and_then(|file| state.files.get(file.uri.as_str())?.first().copied())
+        .ok_or(span.file.as_ptr() as usize);
+    (document, span.start, span.length)
 }
 
 /// The file, start and end of the identifier that a node is, or `None` for

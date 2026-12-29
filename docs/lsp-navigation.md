@@ -64,9 +64,12 @@ inclusion (`constant k` of `k.fppi`, included in the modules `A` and `B`,
 is `A.k` and `B.k`). At an identifier of such a file the answers are for
 every inclusion (`util/target.rs`, `identifier_paths`):
 
-- find references at the name of a definition lists the uses of the
-  definition of each inclusion, each location once; so the references at
-  a definition are the union of those at its uses;
+- find references lists the uses of the definition of each inclusion,
+  each location once, at the name of the definition and at each use: a
+  name in the text has one list of references (as the name of a
+  definition in the body of a template has), which is what the reference
+  resolves (`fpp-locate-uses`: every use is of the definition at that
+  place);
 - hover describes each of the definitions, with its qualified name;
 - go to definition at a use leads to what the use names in each
   inclusion, each place once.

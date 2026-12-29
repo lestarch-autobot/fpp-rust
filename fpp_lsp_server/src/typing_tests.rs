@@ -25,9 +25,10 @@
 //!
 //! **Included n times.** For every identifier of a workspace, in every
 //! file (the included ones too): where go to definition leads to one name,
-//! find references at that name lists the identifier and every reference
-//! listed at the identifier. So the references at a definition are the
-//! union of those at its uses, whichever inclusion each use is in.
+//! find references at that name answers what it answers at the
+//! identifier. A name in the text has one list of references, whichever
+//! inclusion defines what a use of it names: so the references at a
+//! definition are the union of those of its inclusions.
 #![cfg(test)]
 
 use crate::global_state::GlobalState;
@@ -649,12 +650,10 @@ fn round_trip(directory: &Path, failures: &mut Vec<String>) -> (usize, usize) {
                     let offset = offset_of(text, definition.1, definition.2);
                     answer(&state, &document, text, offset.unwrap()).references
                 });
-                let missing: Vec<&Place> = (found.references.iter())
-                    .filter(|place| !listed.contains(place))
-                    .collect();
-                if !missing.is_empty() {
+                if found.references != *listed {
+                    let missing = &found.references;
                     failures.push(format!(
-                        "{name}:{}: `{}`: the references at its definition {:?} lack {missing:?}",
+                        "{name}:{}: `{}`: the references at its definition {:?} are not {missing:?}",
                         identifier.line + 1,
                         identifier.text,
                         (definition.1 + 1, definition.2 + 1)
@@ -697,6 +696,16 @@ fn a_definition_in_a_file_included_twice_answers_for_each_inclusion() {
             [at(&model, 2, 16), at(&model, 6, 16), at(&included, 0, 9)]
         );
         assert_eq!(found.definition, [at(&included, 0, 9)]);
+        // A use names the definition of its inclusion, which is written
+        // where that of the other is: one name in the text, one list
+        let model_text = std::fs::read_to_string(&model).unwrap();
+        for (nth, name) in [(0, "A.k"), (1, "B.k")] {
+            let offset = model_text.match_indices("= k").nth(nth).unwrap().0 + 2;
+            let at_use = answer(&state, &uri_of(&model), &model_text, offset);
+            assert_eq!(at_use.references, found.references);
+            assert_eq!(at_use.definition, found.definition);
+            assert_eq!(at_use.hover, Some(format!("(Constant) {name} = 1")));
+        }
         let hover = found.hover.unwrap();
         let mut described: Vec<&str> = hover.split("\n\n---\n\n").collect();
         described.sort();
