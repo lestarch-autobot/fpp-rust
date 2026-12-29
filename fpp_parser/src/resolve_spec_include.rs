@@ -31,6 +31,9 @@ pub struct ResolveIncludes<Reader: FileReader> {
     /// If an included file is read with a name where one is missing
     /// ([`crate::parse_with_missing_name`]): the places of those names
     missing_names: Option<RefCell<Vec<fpp_core::Span>>>,
+    /// The text that is not read as written ([`crate::parse_with_missing_name`]),
+    /// and from each `include` whose file is not read to the end of its file
+    unread: RefCell<crate::TextNotRead>,
 }
 
 /// A file and the files that include it, outermost first, with the path of
@@ -91,6 +94,7 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
             reader,
             including: RefCell::default(),
             missing_names: None,
+            unread: RefCell::default(),
         }
     }
 
@@ -99,6 +103,23 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
     pub fn with_missing_names(mut self) -> ResolveIncludes<Reader> {
         self.missing_names = Some(RefCell::default());
         self
+    }
+
+    /// The text of the included files that is not read as written
+    /// ([`crate::parse_with_missing_name`]), and the text from each `include`
+    /// whose file is not read (it cannot be opened, or includes itself) to
+    /// the end of the file with the `include`: what the file defines is
+    /// missing there
+    pub fn unread(&self) -> crate::TextNotRead {
+        self.unread.borrow().clone()
+    }
+
+    /// The file of the `include` at `loc` is not read
+    fn not_read(&self, loc: Span) {
+        let file = loc.file();
+        let (from, end) = (loc.start().pos(), file.len() as fpp_core::BytePos);
+        let rest = Span::new(file, from, end.saturating_sub(from), loc.including_span());
+        self.unread.borrow_mut().from.push(rest);
     }
 
     /// The places of the names that were missing in the included files
@@ -339,12 +360,14 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
                     name: spec.file.data.clone(),
                 })
                 .emit();
+                self.not_read(including_loc);
                 return;
             }
         };
 
         if let Err(err) = self.check_for_cycle(including_loc, &path) {
             fpp_core::Diagnostic::from(err).emit();
+            self.not_read(including_loc);
             return;
         }
 
@@ -357,6 +380,7 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
                     name: path,
                 })
                 .emit();
+                self.not_read(including_loc);
                 return;
             }
         };
@@ -367,9 +391,14 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
         // Parse the file
         let members = match &self.missing_names {
             Some(self_names) => {
-                let (members, names) =
+                let (members, names, unread) =
                     crate::parse_with_missing_name(included_file, parser, Some(including_loc));
                 self_names.borrow_mut().extend(names);
+                let mut all = self.unread.borrow_mut();
+                all.from.extend(unread.from);
+                all.error_left |= unread.error_left;
+                all.goes_on |= unread.goes_on;
+                all.errors.extend(unread.errors);
                 members
             }
             None => parse(included_file, parser, Some(including_loc)),

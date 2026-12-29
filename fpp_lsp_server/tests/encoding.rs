@@ -33,8 +33,11 @@ fn columns_in_the_encoding_of_the_client() {
             "none" => json!({}),
             _ => json!({"general": {"positionEncodings": [encoding]}}),
         };
+        // (Without line 3: a name that is not defined may be defined in a
+        // text that goes on after its end, and is not reported there)
+        let ends = MODEL.rfind("constant v").unwrap();
         let mut client = Client::start_with(&workspace, capabilities);
-        client.open(&uri, MODEL);
+        client.open(&uri, &MODEL[..ends]);
 
         // `nope` and `M.ae` start 3 columns after the string
         let column = after_string + 3;
@@ -47,6 +50,7 @@ fn columns_in_the_encoding_of_the_client() {
             ranges.contains(&(1, column, column + 4)),
             "{encoding}: {diagnostics:?}"
         );
+        client.change(&uri, 2, MODEL);
 
         let at_use = position(&uri, 2, column + 3);
         let definition = client.request("textDocument/definition", at_use.clone());

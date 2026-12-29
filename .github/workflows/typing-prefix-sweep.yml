@@ -1,0 +1,98 @@
+# The diagnostics of the language server while a text is being typed
+# (scripts/typing-prefix-sweep.py): a text with an enclosure that is not
+# closed yet, an F Prime definition typed token by token in the middle of
+# its file, and a reference model that ends at each of its tokens. In every
+# state the server publishes the syntax error that the reference reports,
+# and no error of the analysis that follows from what the parser read past
+# it (finding 1.F2 of the close-out review of unit F).
+#
+# A pull request and a push to `main` run the shapes and a sample chosen by
+# a fixed seed, on both Linux architectures. The schedule runs every unit
+# of F Prime and every prefix of every model of the reference tests, in
+# shards: the reference is asked about every state, which takes hours.
+name: Typing prefix sweep
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 6'
+  workflow_dispatch:
+
+concurrency:
+  group: typing-prefix-sweep-${{ github.event.pull_request.number || github.sha }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  typing-prefix-sweep:
+    name: Typing prefix sweep (${{ matrix.name }}${{ matrix.shards > 1 && format(', {0} of {1}', matrix.shard, matrix.shards) || '' }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.shards > 1 && 350 || 90 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && '[{"name":"linux-x86_64","runner":"ubuntu-latest","shard":0,"shards":8},{"name":"linux-x86_64","runner":"ubuntu-latest","shard":1,"shards":8},{"name":"linux-x86_64","runner":"ubuntu-latest","shard":2,"shards":8},{"name":"linux-x86_64","runner":"ubuntu-latest","shard":3,"shards":8},{"name":"linux-x86_64","runner":"ubuntu-latest","shard":4,"shards":8},{"name":"linux-x86_64","runner":"ubuntu-latest","shard":5,"shards":8},{"name":"linux-x86_64","runner":"ubuntu-latest","shard":6,"shards":8},{"name":"linux-x86_64","runner":"ubuntu-latest","shard":7,"shards":8}]'
+          || '[{"name":"linux-x86_64","runner":"ubuntu-latest","shard":0,"shards":1},{"name":"linux-aarch64","runner":"ubuntu-24.04-arm","shard":0,"shards":1}]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      # Temurin of the pinned release of the JDK (FPP_REFERENCE_JDK of
+      # scripts/reference.sh)
+      - name: The pinned JDK
+        run: |
+          home=$(scripts/fetch-reference-jdk.sh)
+          echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+          echo "$home/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: devtools-${{ matrix.name }}
+          save-if: false
+          cache-bin: false
+      - name: Check out F Prime
+        run: |
+          . scripts/fprime/pins.sh
+          git init -q fprime-model
+          for attempt in 1 2 3 4; do
+            git -C fprime-model fetch -q --depth 1 "$FPRIME_REPOSITORY" "$FPRIME_COMMIT" && break
+            [ "$attempt" -lt 4 ] || exit 1
+            sleep $((attempt * 20))
+          done
+          git -C fprime-model checkout -q FETCH_HEAD
+          test "$(git -C fprime-model rev-parse HEAD)" = "$FPRIME_COMMIT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the tools
+        run: cargo build --release -p fpp -p fpp_lsp_server
+      - name: Fetch the reference tools
+        run: scripts/fetch-reference.sh
+      - name: The expected errors of the shapes are those of the reference
+        if: matrix.shard == 0
+        run: python3 scripts/typing-prefix-sweep.py --shapes --scala
+      # (a sixth of the kinds: the server reads all of F Prime in each state)
+      - name: A unit of each kind of F Prime, typed token by token
+        if: matrix.shards == 1
+        run: python3 scripts/typing-prefix-sweep.py --fprime fprime-model --units 1 --shard 0/6
+      - name: A sample of the models of the reference tests, ending at each token
+        if: matrix.shards == 1
+        run: python3 scripts/typing-prefix-sweep.py --files reference/fpp/compiler/tools/fpp-check/test --sample 20
+      - name: Every unit of F Prime, typed token by token
+        if: matrix.shards > 1
+        run: python3 scripts/typing-prefix-sweep.py --fprime fprime-model --full --shard ${{ matrix.shard }}/${{ matrix.shards }}
+      - name: Every model of the reference tests and of F Prime, ending at each token
+        if: matrix.shards > 1 && !cancelled()
+        run: python3 scripts/typing-prefix-sweep.py --files reference/fpp/compiler/tools fprime-model --full --shard ${{ matrix.shard }}/${{ matrix.shards }}

@@ -24,6 +24,18 @@ struct LspDiagnosticsEmitterInner {
     /// Those of them where the name of a definition is read, and not a
     /// use of a name
     missing_definitions: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// For each translation unit, where its text and that of the files it
+    /// includes is not read as written, to the end of the file
+    /// (`fpp_parser::parse_with_missing_name`): file and offset
+    unread: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// The translation units with an error that is left
+    /// (`fpp_parser::TextNotRead::error_left`) and no name that the parser
+    /// read where one is missing
+    error_left: FxHashSet<String>,
+    /// The translation units with an error that is left (the parser
+    /// skipped the element of it) or whose text goes on after its end
+    /// (`fpp_parser::TextNotRead::goes_on`)
+    skipped: FxHashSet<String>,
     /// The translation unit that is being parsed, if one is
     parsing: Option<String>,
     /// By translation unit, the file of its syntax error (the unit or a
@@ -44,6 +56,9 @@ impl LspDiagnosticsEmitterInner {
         self.diagnostics.clear();
         self.missing_names.clear();
         self.missing_definitions.clear();
+        self.unread.clear();
+        self.error_left.clear();
+        self.skipped.clear();
         self.syntax_errors.clear();
     }
 
@@ -86,6 +101,48 @@ impl LspDiagnosticsEmitter {
             .flatten()
             .cloned()
             .collect()
+    }
+
+    /// Where the text of the model is not read as written: file and the
+    /// offset from which, to the end of the file. What is read there is
+    /// not of the model (`fpp_analysis::Analysis::text_not_read`), and a
+    /// diagnostic of the analysis there is left out.
+    pub fn unread(&self) -> Vec<(String, fpp_core::BytePos)> {
+        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        inner.unread.values().flatten().cloned().collect()
+    }
+
+    /// Whether the parser skipped an element of the model: a definition
+    /// may be missing (`fpp_analysis::Analysis::text_not_read`)
+    pub fn element_skipped(&self) -> bool {
+        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        !inner.skipped.is_empty()
+    }
+
+    /// See [`LspDiagnosticsEmitter::unread`]. `skipped`: an error is left
+    /// in the unit, or its text goes on. With `error_left`, the
+    /// unit has an error and no name is read where one is missing: no
+    /// diagnostic of the analysis is published while it is so.
+    pub fn set_unread(
+        &self,
+        unit: &str,
+        places: Vec<(String, fpp_core::BytePos)>,
+        skipped: bool,
+        error_left: bool,
+    ) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match skipped {
+            true => state.skipped.insert(unit.to_string()),
+            false => state.skipped.remove(unit),
+        };
+        match error_left {
+            true => state.error_left.insert(unit.to_string()),
+            false => state.error_left.remove(unit),
+        };
+        match places.is_empty() {
+            true => state.unread.remove(unit),
+            false => state.unread.insert(unit.to_string(), places),
+        };
     }
 
     /// See [`LspDiagnosticsEmitter::missing_definitions`]
@@ -360,13 +417,18 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                 // `fpp-check` ends at a syntax error and reports nothing
                 // of the analysis, in any file: what the analysis finds
                 // may follow from what the text with the syntax error no
-                // longer defines. A text that is read to its end with a
-                // name that is not written defines all it says: what the
-                // analysis reports is of the text as written
+                // longer defines. So nothing is said while a unit has an
+                // error and no missing name is read. Where the parser
+                // repaired the text, the analysis leaves out what is not
+                // read as written (`Analysis::text_not_read`, and the
+                // member around an error that is left), and nothing is
+                // said there: what it reports is of the text as written
                 None => {
                     let state = &*state;
-                    if (state.syntax_errors.keys())
-                        .any(|unit| !state.missing_names.contains_key(unit))
+                    let start = diagnostic.span.start;
+                    if !state.error_left.is_empty()
+                        || (state.unread.values().flatten())
+                            .any(|(uri, at)| *uri == file.uri && start >= *at)
                     {
                         return;
                     }

@@ -365,9 +365,26 @@ after a member of a component that failed). They are under it now:
     (seventeenth review, finding 4: 68 of 172 runs published
     `symbol ... is not defined` and 16 other kinds there). An answer at
     such a use is absent until the name is written.
-  - If one text is not read to its end, nothing of the analysis is
-    published in any file: what it finds may follow from what that text
-    no longer defines.
+  - Where the parser closed an enclosure itself (`struct S { z:`, a
+    `choice C {` that the text leaves open), what it reads from that
+    bracket to the end of the file is not what the finished text defines:
+    a definition may be in another one, missing, or there twice. The
+    parser returns the place (`fpp_parser::TextNotRead::from`), and the
+    analysis leaves out the innermost definition around it and every
+    definition that starts after it in the file, as it does a definition
+    without its name (`Analysis::text_not_read`, the same rule
+    `leave_out_what_depends`). No error of the analysis is published in
+    that part of the file, none that depends on it elsewhere, and no
+    `symbol ... is not defined` while a definition may be missing: there,
+    in an element that the parser skipped, or after the end of a text
+    that ends where something is missing (close-out review of unit F,
+    finding 1.F2).
+  - A definition around an element that the parser skipped at an error
+    that is left lacks that element and is left out the same way; a
+    module is the members that are read of it and stays.
+  - If a text has an error left and no name was read where one is
+    missing, nothing of the analysis is published in any file: the text
+    is read as `fpp-check` reads it.
 
   `the_syntax_error_of_each_file_and_the_first_of_the_analysis` holds the
   server to this on the 214 models of the review that published more than

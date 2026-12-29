@@ -91,6 +91,24 @@ impl<'ast> fpp_ast::Visitor<'ast> for NamesOfDefinitions {
     }
 }
 
+/// Whether the place (file and offset) is in a member of `members` that
+/// is not a module. A module is the members that are read of it; another
+/// definition lacks an element that the parser skipped there.
+fn in_a_definition(members: &[fpp_ast::ModuleMember], place: &(String, fpp_core::BytePos)) -> bool {
+    members.iter().any(|member| {
+        let span = fpp_core::Spanned::span(&fpp_ast::AstNode::id(member));
+        if !(span.start().pos()..=span.end().pos()).contains(&place.1)
+            || span.file().uri() != place.0
+        {
+            return false;
+        }
+        match member {
+            fpp_ast::ModuleMember::DefModule(module) => in_a_definition(&module.members, place),
+            _ => true,
+        }
+    })
+}
+
 impl GlobalState {
     fn new_translation_unit_cache(&self, uri: &str) -> anyhow::Result<TranslationUnitCache> {
         // Read the file from VFS before starting garbage collection so a read
@@ -101,6 +119,7 @@ impl GlobalState {
         self.diagnostics.start_garbage_collection();
         // The syntax error at a name that is missing is reported
         self.diagnostics.set_missing_names(uri, Vec::new());
+        self.diagnostics.set_unread(uri, Vec::new(), false, false);
         self.diagnostics.set_parsing(Some(uri));
 
         // Produce the initial AST
@@ -109,15 +128,25 @@ impl GlobalState {
         let first = fpp_core::reference_id_count();
         let (mut parsed, mut included) = (first, first);
         let mut missing = Vec::new();
+        let mut unread = Vec::new();
+        let mut error_left = false;
+        // The text ends where the parser read what is missing
+        let mut goes_on = false;
+        // Where an error is left: the element there is not read
+        let mut skipped = Vec::new();
         let syntax = fpp_core::stack::with_depth_bound(|| {
             // A text that is being written: the definition around a name
             // that is missing is read (`docs/lsp-navigation.md`)
-            let (members, name) = fpp_parser::parse_with_missing_name(
+            let (members, name, not_read) = fpp_parser::parse_with_missing_name(
                 file,
                 |p: &mut fpp_parser::Parser| p.module_members(),
                 None,
             );
             missing.extend(name);
+            unread.extend(not_read.from);
+            error_left |= not_read.error_left;
+            goes_on |= not_read.goes_on;
+            skipped.extend(not_read.errors);
             let mut ast = fpp_ast::TransUnit(members);
 
             parsed = fpp_core::reference_id_count();
@@ -125,6 +154,11 @@ impl GlobalState {
             let includes = ResolveIncludes::new(&self.vfs).with_missing_names();
             let _ = includes.visit_trans_unit(&mut include_context_map, &mut ast);
             missing.extend(includes.missing_names());
+            let not_read = includes.unread();
+            unread.extend(not_read.from);
+            error_left |= not_read.error_left;
+            goes_on |= not_read.goes_on;
+            skipped.extend(not_read.errors);
             included = fpp_core::reference_id_count();
 
             // Synthesize the `State` enum for each state machine. This must run once,
@@ -142,6 +176,7 @@ impl GlobalState {
                     .emit()
             });
             included = included.max(parsed);
+            unread.push(start);
             (fpp_ast::TransUnit(Vec::new()), Default::default())
         });
 
@@ -160,8 +195,23 @@ impl GlobalState {
                 names
             }
         };
+        // The element of an error that is left is not read: the member
+        // around it lacks what the text says there, as the member around
+        // a definition without its name does
+        let around = (skipped.iter())
+            .map(|at| (at.file().uri(), at.start().pos()))
+            .filter(|place| in_a_definition(&ast.0, place));
+        let definitions: Vec<_> = definitions.into_iter().chain(around).collect();
+        // No name of the unit is read and an error is left: it is read as
+        // `fpp-check` reads it, which says nothing of the analysis
+        let nothing_repaired = error_left && missing.is_empty();
         self.diagnostics.set_missing_definitions(uri, definitions);
         self.diagnostics.set_missing_names(uri, missing);
+        let unread = (unread.iter())
+            .map(|from| (from.file().uri(), from.start().pos()))
+            .collect();
+        self.diagnostics
+            .set_unread(uri, unread, error_left || goes_on, nothing_repaired);
 
         Ok(TranslationUnitCache {
             file,
@@ -723,6 +773,10 @@ impl GlobalState {
                     // take the ports and channels of every other file
                     analysis.go_on_past_errors(crate::diagnostics::analysis_goes_on);
                     analysis.names_not_written(self.diagnostics.missing_definitions());
+                    analysis.text_not_read(
+                        self.diagnostics.unread(),
+                        self.diagnostics.element_skipped(),
+                    );
 
                     for (file, cache) in &self.cache {
                         for (included, include_context) in &cache.include_context_map {

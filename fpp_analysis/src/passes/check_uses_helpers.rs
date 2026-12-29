@@ -50,7 +50,11 @@ where
             // name (`Analysis::names_not_written`), the name may be the
             // one that is not written yet: the error follows from the
             // syntax error there, which is reported
-            if mapping(fpp_parser::MISSING_NAME).is_some() {
+            // (or the name of a definition in text that is not read as
+            // written, `Analysis::text_not_read`)
+            if mapping(fpp_parser::MISSING_NAME).is_some()
+                || crate::errors::a_definition_may_be_missing()
+            {
                 crate::errors::follows_from_here();
             }
             SemanticError::UndefinedSymbol {
