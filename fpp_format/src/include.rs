@@ -73,7 +73,7 @@ fn format_recursive_inner(
     visited: &mut HashSet<PathBuf>,
 ) -> Result<(), FormatError> {
     // Canonicalize for identity; this also surfaces missing files early.
-    let canon = path.canonicalize()?;
+    let canon = (path.canonicalize()).map_err(|error| FormatError::unread(path, &error))?;
 
     if chain.contains(&canon) {
         let mut cycle = chain.clone();
@@ -85,7 +85,7 @@ fn format_recursive_inner(
         return Ok(());
     }
 
-    let original = fpp_fs::read_text(path)?;
+    let original = crate::read(path)?;
     let parse = parse(&original, entry);
     if let Some(failure) = SyntaxFailure::first(&original, &parse.errors()) {
         return Err(FormatError::ParseError(failure).in_file(path));

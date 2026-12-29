@@ -1,4 +1,5 @@
-//! Document links: the files that `include` and `locate` name.
+//! Document links: the files that `include` names. A `locate` has no link:
+//! it names where a definition is, and go to definition on a use goes there.
 
 use super::{parse_text_document, text_range_to_range};
 use crate::global_state::GlobalState;
@@ -20,7 +21,6 @@ struct DocumentLinksVisitor<'a> {
     uri: Uri,
     lines: &'a LineIndex,
     encoding: PositionEncoding,
-    text: &'a str,
 }
 impl<'a> fpp_lsp_parser::Visitor for DocumentLinksVisitor<'a> {
     type State = Vec<DocumentLink>;
@@ -50,23 +50,6 @@ impl<'a> fpp_lsp_parser::Visitor for DocumentLinksVisitor<'a> {
                 match node.first_child_or_token_by_kind(&|t| t == SyntaxKind::LITERAL_STRING) {
                     None => {}
                     Some(file) => {
-                        // This token is either "file.fppi" or """file.fppi"""
-                        // We need to strip off the quotes
-                        let file_include = {
-                            let file_include_text = &self.text[file.text_range()];
-                            if let Some(inner) = file_include_text.strip_prefix("\"\"\"") {
-                                // Triple-quoted string; strip the matching suffix if present,
-                                // otherwise fall back to the off-nominal remainder.
-                                inner.strip_suffix("\"\"\"").unwrap_or(inner)
-                            } else {
-                                // A string that is being typed has no closing quote
-                                let inner = file_include_text
-                                    .strip_prefix('"')
-                                    .unwrap_or(file_include_text);
-                                inner.strip_suffix('"').unwrap_or(inner)
-                            }
-                        };
-
                         let link = DocumentLink {
                             range: text_range_to_range(
                                 self.lines,
@@ -78,7 +61,9 @@ impl<'a> fpp_lsp_parser::Visitor for DocumentLinksVisitor<'a> {
                             data: Some(
                                 serde_json::to_value(DocumentLinkData {
                                     origin_uri: self.uri.clone(),
-                                    relative_path: file_include.to_string(),
+                                    relative_path: fpp_parser::string_literal_value(
+                                        &file.to_string(),
+                                    ),
                                 })
                                 .unwrap(),
                             ),
@@ -102,7 +87,7 @@ pub fn handle_document_link_request(
     state: &GlobalState,
     request: lsp_types::DocumentLinkParams,
 ) -> Result<Option<Vec<DocumentLink>>> {
-    let (text, _, parse) = parse_text_document(state, &request.text_document.uri)?;
+    let (_, _, parse) = parse_text_document(state, &request.text_document.uri)?;
     let lines = state.vfs.get_lines(request.text_document.uri.as_str())?;
 
     let mut links = vec![];
@@ -112,7 +97,6 @@ pub fn handle_document_link_request(
             uri: request.text_document.uri.clone(),
             lines: &lines,
             encoding: state.capabilities.negotiated_encoding(),
-            text: &text,
         },
     );
     if links.is_empty() {

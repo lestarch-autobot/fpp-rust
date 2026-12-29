@@ -303,11 +303,28 @@ async function commands(root, uses) {
             assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
             assert.strictEqual(webviews().length, 1);
         },
-        // The same panel for the file of the editor
+        // In the same panel, the model of the component that holds the cursor
+        // (5.F6: a panel with nothing in it, which counting panels passed)
         "fpp.diagram.open": async () => {
-            await run("fpp.diagram.open", uses);
-            await pause(1000);
-            assert.strictEqual(webviews().length, 1);
+            const opened = async (line, name, ...target) => {
+                const editor = await vscode.window.showTextDocument(uses, { viewColumn: vscode.ViewColumn.One });
+                editor.selection = new vscode.Selection(line, 4, line, 4);
+                sent = [];
+                await run("fpp.diagram.open", ...target);
+                const drawn = await answered("fpp/diagram", (p) => p.name === name);
+                assert.strictEqual(drawn.params.kind, "component");
+                assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
+                assert.strictEqual(webviews().length, 1);
+            };
+            await opened(6, "Demo.Whole");
+            await opened(6, "Demo.Whole", uses);
+            // The only element of a file that is not in the editor
+            sent = [];
+            await run("fpp.diagram.open", vscode.Uri.file(path.join(root, "whole.fpp")));
+            await answered("fpp/diagram", (p) => p.name === "Only.Alone");
+            // No element: a message, and nothing is drawn
+            await inPanel("fpp.diagram.open", vscode.Uri.file(path.join(root, "defs.fpp")));
+            await opened(6, "Demo.Whole");
         },
         // The model is asked again, with the ports that nothing connects, and back
         "fpp.diagram.toggle-unused-ports": async () => {
@@ -433,10 +450,10 @@ async function commands(root, uses) {
             }
         },
     };
-    async function inPanel(command) {
+    async function inPanel(command, ...args) {
         const panels = webviews().length;
         sent = [];
-        await run(command);
+        await run(command, ...args);
         // A sequence point, not a wait: the server answers in the order
         // asked, so what the command asked is in `sent` by this answer
         await record().sendRequest("fpp/diagramElements", { uri: uses.toString() });
@@ -447,6 +464,18 @@ async function commands(root, uses) {
             .filter((m) => m.startsWith("fpp/") && m !== "fpp/diagramElements");
         assert.deepStrictEqual(asked, []);
     }
+
+    // 5.F4: the setting was declared and read by nothing. Every declared one is
+    // read (test/smoke.js); this one takes effect in a running window.
+    const lenses = async () =>
+        (await run("vscode.executeCodeLensProvider", uses)).map((lens) => lens.command.title);
+    const lensSetting = (value) => vscode.workspace.getConfiguration()
+        .update("fpp.enableCodeLens", value, vscode.ConfigurationTarget.Workspace);
+    assert.ok((await lenses()).includes("Open in Diagram: Whole"));
+    await lensSetting(false);
+    assert.deepStrictEqual(await lenses(), []);
+    await lensSetting(undefined);
+    assert.ok((await lenses()).includes("Open in Diagram: Whole"));
 
     const declared = manifest.packageJSON.contributes.commands.map((c) => c.command);
     const registered = (await vscode.commands.getCommands(true)).filter((c) => c.startsWith("fpp."));

@@ -509,6 +509,11 @@ def raised_diagnostic(node: AstNode) -> str:
         return carried.display
 
 
+def paths(one: Path, many: list[Path], names: list[str]) -> None:
+    analyze(one, imports=many)
+    analyze(names)
+
+
 def main() -> int:
     model: Model = analyze(source=SRC, uri="mem.fpp")
     if model.has_errors:

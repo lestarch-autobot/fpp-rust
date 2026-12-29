@@ -98,7 +98,7 @@ fn the_annotations_of_a_connection_are_queryable() {
         names(&out, dir.path())
     };
     // By the line of the connection, which is not that of its first annotation
-    let line = r#""c" + $@line"#;
+    let line = r#""c" + str($@line)"#;
     assert_eq!(
         select("true", line, &with),
         ["c11.x", "c12.x", "c14.x", "c6.x", "c9.x"]
@@ -377,4 +377,56 @@ fn a_bare_question_mark_is_not_an_operator() {
         MODEL,
     );
     assert_eq!(names(&glob, dir.path()), ["T1Ac.cpp", "T2Ac.cpp"]);
+}
+
+/// Every error of the rule language, as the whole standard error: the cases of
+/// `query_errors.txt`, each the key and its query after `>>> `, then what is
+/// written. (nasa/fpp has no such language to compare with.)
+///
+/// `FPP_UPDATE_REF=1` rewrites the file; read the difference.
+#[test]
+fn every_error_of_the_language_is_reported() {
+    let dir = TempDir::new("language_errors");
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/query_errors.txt");
+    let expected = std::fs::read_to_string(&file).unwrap();
+    let mut actual = String::new();
+    for case in expected.lines().filter_map(|l| l.strip_prefix(">>> ")) {
+        let (key, query) = case.split_once(' ').unwrap();
+        let query = query.replace("{deep}", &"(".repeat(300));
+        let body = format!("node = \"DefComponent\"\n{key} = '''{query}'''\ngenerate = [\".x\"]");
+        let out = group(&dir, &body, MODEL);
+        let error = stderr(&out).replace(&format!("{}/", dir.path().display()), "");
+        let error = error.replace(&"(".repeat(300), "{deep}");
+        assert_eq!(out.status.code(), Some(1), "{case}: {error}");
+        assert!(out.stdout.is_empty(), "{case}");
+        let error: String = error
+            .lines()
+            .map(|l| format!("{}\n", l.trim_end()))
+            .collect();
+        actual.push_str(&format!(">>> {case}\n{error}"));
+    }
+    if std::env::var_os("FPP_UPDATE_REF").is_some() {
+        std::fs::write(&file, actual).unwrap();
+    } else {
+        assert_eq!(actual, expected);
+    }
+}
+
+/// `+` is between two strings or two numbers; `str()` makes a string of a number.
+#[test]
+fn plus_takes_two_strings_or_two_numbers() {
+    let dir = TempDir::new("plus");
+    let stem = |name: &str| {
+        let out = group(
+            &dir,
+            &format!(
+                "node = \"DefComponent\"\nwhere = '$.name == \"C\"'\nname = '{name}'\ngenerate = [\".x\"]"
+            ),
+            MODEL,
+        );
+        names(&out, dir.path())
+    };
+    assert_eq!(stem(r#"$.name + "1""#), ["C1.x"]);
+    assert_eq!(stem("$.name + str(1 + 2)"), ["C3.x"]);
+    assert_eq!(stem("$.name + str(true) + str($.name)"), ["CtrueC.x"]);
 }

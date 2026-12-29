@@ -1,0 +1,484 @@
+>>> where size($.name) == 1
+ --> rules.toml:3:12
+  |
+3 | where = '''size($.name) == 1'''
+  |            ^^^^ unknown function `size`
+  |
+  = note: available functions: len, lower, upper, join, replace, str
+
+>>> where $@size == 1
+ --> rules.toml:3:14
+  |
+3 | where = '''$@size == 1'''
+  |              ^^^^ unknown metadata `$@size`
+  |
+  = note: available: $@ (all annotation lines), $@pre, $@post, $@kind, $@file, $@line, $@included, $@scope, $@qualified, $@stem
+
+>>> where name == "C"
+ --> rules.toml:3:12
+  |
+3 | where = '''name == "C"'''
+  |            ^^^^ unknown name `name` in query
+  |
+  = note: a field of the matched node is written `$.name`
+  = note: available functions: len, lower, upper, join, replace, str
+
+>>> where contains == "C"
+ --> rules.toml:3:12
+  |
+3 | where = '''contains == "C"'''
+  |            ^^^^^^^^ unknown name `contains` in query
+  |
+  = note: `contains` is an operator; it needs a value on each side
+
+>>> where $.nmae == "C"
+  --> rules.toml:3:14
+   |
+ 3 |   where = '''$.nmae == "C"'''
+   |                ^^^^ `DefComponent` has no field `nmae`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: fields of `DefComponent`: annotations, kind, members, name
+
+>>> where $.name ==
+ --> rules.toml:3:21
+  |
+3 | where = '''$.name =='''
+  |                     ^ expected a value, found end of query
+
+>>> where len($.name
+ --> rules.toml:3:22
+  |
+3 | where = '''len($.name'''
+  |                      ^ expected `)`, found end of query
+
+>>> where len($.name, 1) == 1
+ --> rules.toml:3:12
+  |
+3 | where = '''len($.name, 1) == 1'''
+  |            ^^^^^^^^^^^^^^ `len` takes 1 argument, found 2
+
+>>> where $.name == "C" "D"
+ --> rules.toml:3:26
+  |
+3 | where = '''$.name == "C" "D"'''
+  |                          ^^^ unexpected string `D` after the query
+
+>>> where $.name == "C" == true
+ --> rules.toml:3:26
+  |
+3 | where = '''$.name == "C" == true'''
+  |                          ^^ `==` cannot be chained; parenthesize one side
+
+>>> where {deep}
+ --> rules.toml:3:76
+  |
+3 | ...((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((...
+  |                                                                ^ query nests deeper than 64 levels
+
+>>> where $.name == "C
+ --> rules.toml:3:22
+  |
+3 | where = '''$.name == "C'''
+  |                      ^^ unterminated string literal
+
+>>> where $.name == "\q"
+ --> rules.toml:3:23
+  |
+3 | where = '''$.name == "\q"'''
+  |                       ^^ unknown escape `\q` in string literal
+  |
+  = note: supported escapes are \\ \" \' \n \t \0
+
+>>> where $.name = "C"
+ --> rules.toml:3:19
+  |
+3 | where = '''$.name = "C"'''
+  |                   ^ unexpected character `=` in query
+
+>>> where $.name ≠ "C"
+ --> rules.toml:3:19
+  |
+3 | where = '''$.name ≠ "C"'''
+  |                   ^ unexpected character `≠` in query
+
+>>> where $.name == 99999999999999999999
+ --> rules.toml:3:22
+  |
+3 | where = '''$.name == 99999999999999999999'''
+  |                      ^^^^^^^^^^^^^^^^^^^^ integer literal does not fit in a 64-bit signed integer
+
+>>> where $.name
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''$.name'''
+   |              ^^^^^^ a query must be true or false, found the string `C`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: compare it against something, e.g. `$.name == "Foo"`
+
+>>> where !$.name
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''!$.name'''
+   |              ^^^^^^^ expected true or false, found the string `C`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where $.name == 1
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''$.name == 1'''
+   |              ^^^^^^^^^^^ cannot compare the string `C` with the number 1
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where $.name < 1
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''$.name < 1'''
+   |              ^^^^^^^^^^ `<` needs a string, found the number 1
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where $.name in "C"
+  --> rules.toml:3:22
+   |
+ 3 |   where = '''$.name in "C"'''
+   |                        ^^^ `in` needs a list on the right, found the string `C`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: write a set (`["Active", "Queued"]`) or a list-valued path (`$@`)
+
+>>> where $.name.data.more == 1
+  --> rules.toml:3:24
+   |
+ 3 |   where = '''$.name.data.more == 1'''
+   |                          ^^^^ cannot read field `more` of the string `C`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: `data` is not a record
+
+>>> where $^DefTopology.name == "C"
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''$^DefTopology.name == "C"'''
+   |              ^^^^^^^^^^^^^^^^^^ no enclosing `DefTopology`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: guard it: `$^DefTopology != null && ...`
+
+>>> where $.name[0] == "C"
+  --> rules.toml:3:18
+   |
+ 3 |   where = '''$.name[0] == "C"'''
+   |                    ^^^ cannot index the string `C`, which is not a list
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where $@[7] == "C"
+  --> rules.toml:3:14
+   |
+ 3 |   where = '''$@[7] == "C"'''
+   |                ^^^ index 7 is out of range: `metadata` has 1 element
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where $ + "x" == "C"
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''$ + "x" == "C"'''
+   |              ^^^^^^^ `+` needs a string, found a record
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: fields available: annotations, kind, members, name
+
+>>> where len(1) == 1
+  --> rules.toml:3:16
+   |
+ 3 |   where = '''len(1) == 1'''
+   |                  ^ `len` needs a string, found the number 1
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where lower(true) == ""
+  --> rules.toml:3:18
+   |
+ 3 |   where = '''lower(true) == ""'''
+   |                    ^^^^ `lower` needs a string, found `true`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where $.name contains 1
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''$.name contains 1'''
+   |              ^^^^^^^^^^^^^^^^^ `contains` needs a string, found the number 1
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where $.name + 1 == "C1"
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''$.name + 1 == "C1"'''
+   |              ^^^^^^^^^^ `+` needs a string, found the number 1
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: `str()` makes a string of a number or a bool
+
+>>> where 1 + $.name == "1C"
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''1 + $.name == "1C"'''
+   |              ^^^^^^^^^^ `+` needs a string, found the number 1
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: `str()` makes a string of a number or a bool
+
+>>> where $.name + true == ""
+  --> rules.toml:3:12
+   |
+ 3 |   where = '''$.name + true == ""'''
+   |              ^^^^^^^^^^^^^ `+` needs a string, found `true`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: `str()` makes a string of a number or a bool
+
+>>> where str($) == ""
+  --> rules.toml:3:16
+   |
+ 3 |   where = '''str($) == ""'''
+   |                  ^ `str` needs a string, found a record
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: fields available: annotations, kind, members, name
+
+>>> where replace($.name, "", "x") == ""
+  --> rules.toml:3:28
+   |
+ 3 |   where = '''replace($.name, "", "x") == ""'''
+   |                              ^^ `replace` needs something to look for
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> where matches($.name, "(") == true
+ --> rules.toml:3:12
+  |
+3 | where = '''matches($.name, "(") == true'''
+  |            ^^^^^^^ unknown function `matches`
+  |
+  = note: available functions: len, lower, upper, join, replace, str
+
+>>> name ""
+  --> rules.toml:3:11
+   |
+ 3 |   name = '''""'''
+   |             ^^ a filename stem cannot be empty
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> name true
+  --> rules.toml:3:11
+   |
+ 3 |   name = '''true'''
+   |             ^^^^ `a filename stem` needs a string, found `true`
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+
+>>> name "a/b"
+  --> rules.toml:3:11
+   |
+ 3 |   name = '''"a/b"'''
+   |             ^^^^^ this filename stem contains '/', which cannot appear in a filename
+   |
+  ::: m.fpp:3:3
+   |
+ 3 | /   passive component C {
+ 4 | |     array A = [3] U32
+ 5 | |     enum E { X, Y }
+ 6 | |     struct S { x: U32 }
+...  |
+12 | |   }
+   | |___- while matching this definition
+   |
+   = note: the stem evaluated to `a/b`
+   = note: generated files are written flat into the `-d` directory
+

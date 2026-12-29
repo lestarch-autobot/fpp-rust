@@ -22,7 +22,10 @@ use std::rc::Rc;
 
 use clap::{Parser, ValueEnum};
 use fpp_core::Spanned;
+use fpp_core::output::{FAILED, USAGE, cannot_read, cannot_write, fail};
 use fpp_diagram::{DiagramKind, TransitionActionMode};
+
+const TOOL: &str = "fpp-diagram";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum ModeArg {
@@ -91,8 +94,9 @@ struct Args {
     kind: KindArg,
 
     /// How state machine transition actions are presented (state machines only).
-    #[arg(long, value_enum, default_value_t = ModeArg::Uml)]
-    mode: ModeArg,
+    /// `uml` unless given.
+    #[arg(long, value_enum)]
+    mode: Option<ModeArg>,
 
     /// Output format: Mermaid for a state machine and sprotty for the other
     /// kinds, unless given. Mermaid is valid for state machines only.
@@ -149,23 +153,24 @@ fn run() {
     let args = arguments();
     let kind: DiagramKind = args.kind.into();
     if args.format == Some(FormatArg::Mermaid) && kind != DiagramKind::StateMachine {
-        fpp_core::error_line!("fpp-diagram: the format mermaid is for state machines only");
-        exit(2);
+        fail(TOOL, USAGE, "the format mermaid is for state machines only");
+    }
+    if args.mode.is_some() && kind != DiagramKind::StateMachine {
+        fail(TOOL, USAGE, "--mode is for state machines only");
+    }
+    if args.hide_unused_ports && kind != DiagramKind::Topology {
+        fail(TOOL, USAGE, "--hide-unused-ports is for topologies only");
     }
 
     let src_text = match &args.file {
         Some(path) => match fpp_fs::read_text(std::path::Path::new(path)) {
             Ok(s) => s,
-            Err(e) => {
-                fpp_core::error_line!("failed to read {path}: {e}");
-                exit(2);
-            }
+            Err(e) => fail(TOOL, FAILED, cannot_read(path, &e)),
         },
         None => {
             let mut s = String::new();
             if let Err(e) = std::io::stdin().read_to_string(&mut s) {
-                fpp_core::error_line!("failed to read stdin: {e}");
-                exit(2);
+                fail(TOOL, FAILED, cannot_read("the standard input", &e));
             }
             s
         }
@@ -174,10 +179,7 @@ fn run() {
 
     let locs = locs_file(&args).map(|path| match fpp_fs::read_text(&path) {
         Ok(content) => (path, content),
-        Err(e) => {
-            fpp_core::error_line!("failed to read {}: {e}", path.display());
-            exit(2);
-        }
+        Err(e) => fail(TOOL, FAILED, cannot_read(path.display(), &e)),
     });
 
     let has_errors = Rc::new(Cell::new(false));
@@ -209,8 +211,7 @@ fn run() {
         }
         Ok(text) => {
             if let Err(error) = fpp_core::output::text_to_stdout(&format!("{text}\n")) {
-                fpp_core::error_line!("fpp-diagram: cannot write the diagram: {error}");
-                exit(1);
+                fail(TOOL, FAILED, cannot_write("the standard output", &error));
             }
         }
         Err(e) => {
@@ -309,7 +310,7 @@ fn located_units(path: &Path, content: String, input: Option<&Path>) -> Vec<fpp_
 /// Lower the requested element to its output string.
 fn lower(a: &fpp_analysis::Analysis, args: &Args) -> Result<String, fpp_diagram::LowerError> {
     let kind: DiagramKind = args.kind.into();
-    let mode: TransitionActionMode = args.mode.into();
+    let mode: TransitionActionMode = args.mode.unwrap_or(ModeArg::Uml).into();
 
     let format = args.format.unwrap_or(match kind {
         DiagramKind::StateMachine => FormatArg::Mermaid,

@@ -170,6 +170,17 @@ jobs:
             yarn test:e2e
           fi
 
+      - name: VS Code extension on the oldest VS Code that it declares
+        working-directory: editors/code
+        env:
+          FPP_VSCODE: minimum
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a yarn test:e2e
+          else
+            yarn test:e2e
+          fi
+
       # The extension as users install it: the server of this repository inside
       - name: Package the VS Code extension with the language server
         run: |

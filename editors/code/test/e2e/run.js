@@ -22,7 +22,9 @@
 //   cargo build --release -p fpp_lsp_server
 //   yarn build && yarn test:e2e          (under xvfb-run on headless Linux)
 //
-// FPP_LSP_SERVER overrides the server executable.
+// FPP_LSP_SERVER overrides the server executable. FPP_VSCODE=minimum runs the
+// oldest VS Code that `engines.vscode` of package.json declares, in the first
+// way only; without it the current stable one is run.
 
 const fs = require("fs");
 const os = require("os");
@@ -40,6 +42,10 @@ const server = path.resolve(
     process.env.FPP_LSP_SERVER || path.join(extensionRoot, "../../target/release", exe)
 );
 const bundleDir = path.join(extensionRoot, "server");
+const minimum = process.env.FPP_VSCODE === "minimum";
+const version = minimum
+    ? require(path.join(extensionRoot, "package.json")).engines.vscode.replace(/^\^/, "")
+    : "stable";
 const vsix = process.env.FPP_VSIX && path.resolve(process.env.FPP_VSIX);
 
 const files = {
@@ -65,6 +71,8 @@ const files = {
         "}",
         "",
     ].join("\n"),
+    // A file with one element to draw
+    "whole.fpp": "module Only {\n  passive component Alone {\n  }\n}\n",
     "uses.fpp": [
         "module Demo {",
         "  passive component Counter {",
@@ -105,7 +113,7 @@ function writeDecoy(file, log) {
  */
 async function installVsix(workspace) {
     const extensionsDir = path.join(workspace, "extensions");
-    const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(await downloadAndUnzipVSCode());
+    const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(await downloadAndUnzipVSCode(version));
     const installed = spawnSync(
         cli,
         [...cliArgs, "--extensions-dir", extensionsDir, "--install-extension", vsix],
@@ -131,7 +139,7 @@ async function installVsix(workspace) {
 }
 
 async function run(mode) {
-    console.log(`--- server from: ${mode}`);
+    console.log(`--- VS Code ${version}, server from: ${mode}`);
     const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "fpp-e2e-"));
     const decoyLog = path.join(workspace, "decoy.log");
     // The dialogs of the commands are those of the editor, which the suite
@@ -169,6 +177,7 @@ async function run(mode) {
                 ? await installVsix(workspace)
                 : { extensionDevelopmentPath: extensionRoot, launchArgs: ["--disable-extensions"] };
         await runTests({
+            version,
             extensionDevelopmentPath: extension.extensionDevelopmentPath,
             extensionTestsPath: path.join(__dirname, "suite.js"),
             extensionTestsEnv: { PATH: searchPath, FPP_E2E_MODE: mode },
@@ -197,7 +206,7 @@ async function main() {
         throw new Error(`remove ${bundleDir}: it would be used in every mode`);
     }
     // The decoy is a shell script
-    const modes = process.platform === "win32" ? ["setting"] : ["setting", "bundled", "path"];
+    const modes = minimum || process.platform === "win32" ? ["setting"] : ["setting", "bundled", "path"];
     for (const mode of modes) {
         await run(mode);
     }

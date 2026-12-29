@@ -1,6 +1,7 @@
 // The standard output is written by `fpp_core::output` alone
 
 use clap::Parser;
+use fpp_core::output::{cannot_read, cannot_write};
 use fpp_format::{
     FormatError, FormatOptions, PartialConfig, format_file_recursive, format_text, load_config,
 };
@@ -31,7 +32,7 @@ struct Args {
     check: bool,
 
     /// Read from stdin and write to stdout (default when no files are given).
-    #[arg(long)]
+    #[arg(long, conflicts_with = "files")]
     stdin: bool,
 
     /// Also follow `include` specifiers and format reachable `.fppi` fragments.
@@ -72,7 +73,10 @@ impl Args {
     /// failures.
     fn resolve_options(&self, dir: &Path) -> FormatOptions {
         let file_config = load_config(dir).unwrap_or_else(|err| {
-            fpp_core::error_line!("Error reading {}: {}", fpp_format::CONFIG_FILE_NAME, err);
+            fpp_core::error_line!(
+                "fpp-format: cannot read {}: {err}",
+                fpp_format::CONFIG_FILE_NAME
+            );
             process::exit(1);
         });
         file_config.merge(self.cli_overrides()).into_options()
@@ -90,7 +94,9 @@ fn format_stdin(
     options: FormatOptions,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut input = String::new();
-    io::stdin().read_to_string(&mut input)?;
+    io::stdin()
+        .read_to_string(&mut input)
+        .map_err(|e| cannot_read("the standard input", &e))?;
 
     let formatted = format_text(&input, entry, options)?;
 
@@ -104,7 +110,8 @@ fn format_stdin(
     } else {
         // A reader that closes early (`fpp-format --stdin | head -1`) ends
         // the output, not the tool with a panic
-        fpp_core::output::text_to_stdout(&formatted)?;
+        fpp_core::output::text_to_stdout(&formatted)
+            .map_err(|e| cannot_write("the standard output", &e))?;
     }
 
     Ok(())
@@ -130,7 +137,7 @@ fn format_file_cmd(
     }
 
     // Default: format only the named file, ignoring `include` specifiers.
-    let original = fpp_fs::read_text(path)?;
+    let original = fpp_fs::read_text(path).map_err(|e| cannot_read(path.display(), &e))?;
     let formatted = format_text(&original, entry, options).map_err(|error| error.in_file(path))?;
     apply_unit(path, &original, &formatted, check_only)
 }
@@ -153,7 +160,7 @@ fn apply_unit(
             Ok(true)
         }
     } else if changed {
-        fpp_fs::replace_text(path, formatted)?;
+        fpp_fs::replace_text(path, formatted).map_err(|e| cannot_write(path.display(), &e))?;
         fpp_core::error_line!("{}: formatted", path.display());
         Ok(true)
     } else {
@@ -196,7 +203,11 @@ fn main() {
 fn report(input: &str, error: &(dyn std::error::Error + 'static)) {
     match error.downcast_ref::<FormatError>() {
         Some(FormatError::ParseError(failure)) => fpp_core::error_line!("fpp-format\n{failure}"),
-        _ => fpp_core::error_line!("Error formatting {input}: {error}"),
+        Some(FormatError::IncludeCycle(_)) => {
+            fpp_core::error_line!("fpp-format: cannot format {input}: {error}")
+        }
+        // The message says what was not read or written
+        _ => fpp_core::error_line!("fpp-format: {error}"),
     }
 }
 
@@ -214,7 +225,7 @@ fn run() {
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let options = args.resolve_options(&cwd);
         if let Err(err) = format_stdin(args.check, entry, options) {
-            report("stdin", err.as_ref());
+            report("the standard input", err.as_ref());
             process::exit(1);
         }
         return;

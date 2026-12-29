@@ -111,6 +111,9 @@ jobs:
       - name: Run tests
         run: ./gradlew check
 
+      - name: Verify the plugin against the oldest IDE that it declares
+        run: ./gradlew verifyPlugin
+
       # The other tests run without CLion's own C/C++ engine; this one
       # loads it, as the IDE of a user does (plugin loaded, server started,
       # one diagnostic in the editor). The engine's late messages failed

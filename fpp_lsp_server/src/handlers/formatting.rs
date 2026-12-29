@@ -81,16 +81,34 @@ fn omit_channels_edit(
         .as_ref()
         .and_then(|list| last_child(list, SyntaxKind::TLM_CHANNEL_IDENTIFIER));
 
-    // Lay the channels out the way the set already lays out a member: a channel
-    // already marked omitted, else one of its packets. A set with neither falls
-    // back to the configured indent width.
+    // A list written on one line stays on it
+    if let (Some(list), Some(last)) = (&omit_list, &last_omitted)
+        && !text[list.text_range()].contains('\n')
+    {
+        return Some(TextEdit {
+            range: text_range_to_range(lines, encoding, TextRange::empty(last.text_range().end())),
+            new_text: (channels.iter())
+                .map(|channel| format!(", {channel}"))
+                .collect(),
+        });
+    }
+
+    // Lay the channels out the way the set already lays out a member on a line
+    // of its own: a channel already marked omitted, else one of its packets. A
+    // set with neither falls back to the configured indent width.
     let sibling = last_omitted.clone().or_else(|| {
         first_child(set, SyntaxKind::TLM_PACKET_SET_MEMBER_LIST)
             .as_ref()
             .and_then(|list| first_child(list, SyntaxKind::SPEC_TLM_PACKET))
     });
-    let member_indent = match &sibling {
-        Some(sibling) => line_indent(text, sibling.text_range().start().into()).to_string(),
+    let own_indent = sibling.and_then(|sibling| {
+        let start = usize::from(sibling.text_range().start());
+        let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);
+        let before = &text[line_start..start];
+        (before.trim_start_matches([' ', '\t']).is_empty()).then(|| before.to_string())
+    });
+    let member_indent = match own_indent {
+        Some(own_indent) => own_indent,
         None => format!("{indent}{}", " ".repeat(indent_width)),
     };
     // The canonical style separates omitted channels by newlines rather than by
@@ -367,6 +385,12 @@ pub fn handle_formatting(
         "\n" => text,
         eol => text.replace("\r\n", "\n").replace('\n', eol),
     };
+
+    // No edit for a file that is formatted: a client that applies one marks
+    // the file as changed, and drops its folds and marks
+    if text == original {
+        return Ok(Some(vec![]));
+    }
 
     // Replace the range spanning the entire *original* document. The range must
     // be derived from the original length, not the formatted length, otherwise

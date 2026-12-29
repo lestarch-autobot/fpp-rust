@@ -212,46 +212,6 @@ class FppExtension implements vscode.Disposable {
         }
     }
 
-    /**
-     * Searches through the locs search paths in order to find an `fpp.locs` file
-     * @returns Promise to locs file or `undefined` if not found
-     */
-    async searchForLocs() {
-        try {
-            return await vscode.window.withProgress({
-                location: vscode.ProgressLocation.Window,
-                title: "Searching for fpp.locs",
-                cancellable: true
-            }, async (progress, token) => {
-                const searchPaths = Settings.locsSearch();
-                const excludeGlob = Settings.excludeLocs();
-
-                for (const searchPath of searchPaths) {
-                    progress.report({
-                        message: `Searching ${searchPath}`,
-                        increment: (100 / searchPath.length)
-                    });
-
-                    const found = await vscode.workspace.findFiles(
-                        searchPath,
-                        excludeGlob,
-                        1,
-                        token
-                    );
-
-                    if (found.length > 0) {
-                        return found[0];
-                    }
-                }
-
-                return undefined;
-            });
-        }
-        catch (e) {
-            vscode.window.showWarningMessage(`Failed to find locs.fpp: ${e}`);
-        }
-    }
-
     async deactivate() {
         await this.client?.stop();
         await this.client?.dispose();

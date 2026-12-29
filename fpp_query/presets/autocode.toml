@@ -16,9 +16,13 @@
 # the whole difference between this file and `autocode-expanded.toml`.
 expand = ["templates"]
 
+# As in `fpp-filenames`, two definitions that generate the same file are an error.
+unique = true
+
 [[group]]
 node = "DefConstant"
 name = '"FppConstants"'
+shared = true
 generate = ["Ac.hpp", "Ac.cpp"]
 
 # `type X = T` is header-only. Abstract `type T` generates nothing at all, so it

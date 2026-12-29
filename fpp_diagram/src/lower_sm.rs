@@ -82,7 +82,7 @@ pub fn lower_state_machine(
     }
 
     let ids = Ids::of_machine(sma);
-    let mut nodes = state_and_choice_nodes(sma, &ids);
+    let mut nodes = state_and_choice_nodes(sma, &ids, mode);
     let mut edges = Vec::new();
 
     // The synthetic initial pseudo-state and the state-machine-level initial
@@ -152,14 +152,18 @@ pub fn lower_state_machine(
 /// reorders the diagram. `arc_map` holds the nodes in the order the transition
 /// graph added them, which is the order of the definitions once the includes
 /// are resolved; the sort keeps the layout independent of that order.
-fn state_and_choice_nodes(sma: &StateMachineAnalysis, ids: &Ids) -> Vec<SmNode> {
+fn state_and_choice_nodes(
+    sma: &StateMachineAnalysis,
+    ids: &Ids,
+    mode: TransitionActionMode,
+) -> Vec<SmNode> {
     let mut nodes: Vec<(SpanKey, SmNode)> = sma
         .transition_graph
         .arc_map
         .keys()
         .map(|node| {
             let key = span_key(node.soc.get_symbol().get_span());
-            (key, soc_node(sma, ids, &node.soc))
+            (key, soc_node(sma, ids, &node.soc, mode))
         })
         .collect();
     nodes.sort_by(|(ka, _), (kb, _)| ka.cmp(kb));
@@ -167,7 +171,12 @@ fn state_and_choice_nodes(sma: &StateMachineAnalysis, ids: &Ids) -> Vec<SmNode> 
 }
 
 /// Build an [`SmNode`] for a state-or-choice.
-fn soc_node(sma: &StateMachineAnalysis, ids: &Ids, soc: &StateOrChoice) -> SmNode {
+fn soc_node(
+    sma: &StateMachineAnalysis,
+    ids: &Ids,
+    soc: &StateOrChoice,
+    mode: TransitionActionMode,
+) -> SmNode {
     let symbol = soc.get_symbol();
     let (id, depth) = ids.of(symbol);
     let label = symbol.get_unqualified_name().to_string();
@@ -180,7 +189,12 @@ fn soc_node(sma: &StateMachineAnalysis, ids: &Ids, soc: &StateOrChoice) -> SmNod
             let exit_actions: Vec<String> =
                 exit_actions(def).iter().map(|i| i.data.clone()).collect();
             let internal_transitions = internal_transitions_of(def);
-            let detail = state_detail(&label, &entry_actions, &exit_actions, &internal_transitions);
+            // In flattened mode the edges show the entry and exit actions
+            let (entry, exit): (&[String], &[String]) = match mode {
+                TransitionActionMode::Uml => (&entry_actions, &exit_actions),
+                TransitionActionMode::Flattened => (&[], &[]),
+            };
+            let detail = state_detail(&label, entry, exit, &internal_transitions);
             SmNode {
                 id,
                 label,

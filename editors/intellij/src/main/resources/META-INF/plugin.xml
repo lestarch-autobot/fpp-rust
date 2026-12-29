@@ -36,7 +36,7 @@
 
         <additionalTextAttributes scheme="Default" file="colors/FppDefault.xml"/>
         <additionalTextAttributes scheme="Darcula" file="colors/FppDarcula.xml"/>
-        <additionalTextAttributes scheme="Dark" file="colorSchemes/FppDarcula.xml"/>
+        <additionalTextAttributes scheme="Dark" file="colors/FppDarcula.xml"/>
 
         <textmate.bundleProvider implementation="com.github.fprime_community.fpp_tools.FppTextMateBundleProvider" />
         <!-- The following two ("editorHighlighterProvider" and "lang.syntaxHighlighterFactory") are required

@@ -12,8 +12,12 @@
 //! so the expected names of those cases are this crate's own, in
 //! `expansion*.ref.txt`: names that the reference suite does not use.
 //!
+//! `duplicate_*.ref.txt` is what the Scala `fpp-filenames` writes to the standard
+//! error for `duplicate_*.fpp`, without the directory of the model; most of the
+//! models are reference tests of other tools.
+//!
 //! `FPP_UPDATE_REF=1 cargo test -p fpp_query --test filenames` rewrites the
-//! references.
+//! references, but for those of the duplicates.
 
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
@@ -81,15 +85,7 @@ impl Mode {
 /// tool writes the absolute paths CMake needs.
 fn generate(mode: Mode, input: &str) -> String {
     let dir = dir();
-    let out = Command::new(bin())
-        .arg("-d")
-        .arg(&dir)
-        .arg("--rules")
-        .arg(mode.preset())
-        .arg("--")
-        .arg(dir.join(format!("{input}.fpp")))
-        .output()
-        .expect("failed to run fpp-query");
+    let out = query(mode, input);
     assert!(
         out.status.success(),
         "{input}.fpp failed: {:?}\n{}",
@@ -108,6 +104,19 @@ fn generate(mode: Mode, input: &str) -> String {
             acc.push('\n');
             acc
         })
+}
+
+/// The run of `<input>.fpp` in `mode`
+fn query(mode: Mode, input: &str) -> std::process::Output {
+    Command::new(bin())
+        .arg("-d")
+        .arg(dir())
+        .arg("--rules")
+        .arg(mode.preset())
+        .arg("--")
+        .arg(dir().join(format!("{input}.fpp")))
+        .output()
+        .expect("failed to run fpp-query")
 }
 
 /// Compare `<input>.fpp` in `mode` against the reference the case owns.
@@ -253,6 +262,75 @@ fn template_hand_test() {
     run_test(Mode::Test, "template_hand", "expansion_test");
 }
 
+/// What an error about a duplicate says: the file, and the line and column of
+/// the definition refused and of the one that generates the file already
+#[derive(Debug, PartialEq)]
+struct Duplicate {
+    file: String,
+    at: Vec<(usize, usize)>,
+}
+
+/// The [`Duplicate`] of the text `error`, where a location is `<model><mark>`,
+/// the line, `separator` and the column
+fn duplicate(error: &str, model: &str, mark: char, separator: char) -> Duplicate {
+    let file = (error.lines())
+        .find_map(|line| line.split_once("duplicate C++ file "))
+        .unwrap_or_else(|| panic!("no duplicate in {error}"));
+    let at = error
+        .lines()
+        .filter_map(|line| line.split_once(&format!("{model}{mark}")))
+        .map(|(_, place)| {
+            let (line, column) = place.split_once(separator).expect("a line and a column");
+            (
+                line.parse().expect("a line"),
+                column.parse().expect("a column"),
+            )
+        })
+        .take(2)
+        .collect();
+    Duplicate {
+        file: file.1.to_string(),
+        at,
+    }
+}
+
+/// A model that `fpp-filenames` refuses because two definitions generate one
+/// file is refused, for the same file at the same places, and nothing is listed.
+#[test]
+fn a_duplicate_file_is_refused_as_by_fpp_filenames() {
+    let shadowed = "duplicate_shadowed_ok";
+    for (mode, input, reference) in [
+        (Mode::Autocode, "duplicate_array", ""),
+        (Mode::AutocodeExpanded, "duplicate_array", ""),
+        (Mode::Autocode, "duplicate_port", ""),
+        (Mode::Autocode, "duplicate_default_ok", ""),
+        (Mode::AutocodeExpanded, "duplicate_default_ok", ""),
+        (Mode::Autocode, "duplicate_dictionary", ""),
+        (Mode::Autocode, shadowed, ""),
+        (Mode::Template, shadowed, "_template"),
+        (Mode::Test, shadowed, "_test"),
+        (Mode::TestAutoHelpers, shadowed, "_test_auto_helpers"),
+        (Mode::TestTemplate, shadowed, "_test_template"),
+        (
+            Mode::TestTemplateAutoHelpers,
+            shadowed,
+            "_test_template_auto_helpers",
+        ),
+    ] {
+        let model = format!("{input}.fpp");
+        let expected = fs::read_to_string(dir().join(format!("{input}{reference}.ref.txt")))
+            .expect("the reference is readable");
+        let expected = duplicate(&expected, &model, ':', '.');
+        assert_eq!(expected.at.len(), 2, "{input}{reference}");
+
+        let out = query(mode, input);
+        assert_eq!(out.status.code(), Some(1), "{input}{reference}");
+        assert!(out.stdout.is_empty(), "{input}{reference}");
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(duplicate(&error, &model, ':', ':'), expected, "{error}");
+    }
+}
+
 /// Every expected output that has the name of a reference file is that file,
 /// unchanged. Skipped when the reference submodule is not checked out.
 #[test]
@@ -267,7 +345,11 @@ fn references_are_upstream() {
         let path = entry.expect("the test directory is readable").path();
         let name = path.file_name().expect("an entry has a name");
         if path.extension().is_some_and(|e| e == "txt") {
-            let expansion = name.to_string_lossy().starts_with("expansion");
+            let name_text = name.to_string_lossy();
+            if name_text.starts_with("duplicate") {
+                continue;
+            }
+            let expansion = name_text.starts_with("expansion");
             let reference = fs::read(upstream.join(name));
             assert_eq!(expansion, reference.is_err(), "{}", path.display());
             if let Ok(reference) = reference {

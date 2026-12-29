@@ -15,9 +15,13 @@
 # model.
 expand = true
 
+# As in `fpp-filenames`, two definitions that generate the same file are an error.
+unique = true
+
 [[group]]
 node = "DefConstant"
 name = '"FppConstants"'
+shared = true
 generate = ["Ac.hpp", "Ac.cpp"]
 
 [[group]]

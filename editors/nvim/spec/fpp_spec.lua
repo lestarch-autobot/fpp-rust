@@ -163,6 +163,24 @@ describe("fpp.nvim", function()
       end, 20))
     end)
 
+    -- 5.F2: Neovim 0.11 took the nearest directory with any of the markers, so
+    -- a submodule was a root of its own, with a server of its own
+    it("takes .fpp-lsp above a nested git repository as the root of every file", function()
+      vim.fn.delete(dir .. "/locs.fpp")
+      vim.fn.writefile({ "scanWorkspace: true" }, dir .. "/.fpp-lsp")
+      vim.fn.mkdir(dir .. "/lib/fprime/.git", "p")
+      vim.fn.mkdir(dir .. "/lib/fprime/Svc", "p")
+      vim.fn.mkdir(dir .. "/Top", "p")
+      for _, file in ipairs({ "/lib/fprime/Svc/a.fpp", "/Top/b.fpp" }) do
+        vim.fn.writefile({ "" }, dir .. file)
+        vim.cmd.edit(dir .. file)
+        assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+        assert.equals(vim.uv.fs_realpath(dir), vim.uv.fs_realpath(attached().config.root_dir))
+      end
+      assert.equals(1, #vim.lsp.get_clients({ name = "fpp" }))
+      vim.cmd("silent! %bwipeout!")
+    end)
+
     -- Fourteenth review, finding 8: the root was the repository, where the
     -- server finds no `.fpp-lsp`, and nothing was analyzed
     it("takes the directory of .fpp-lsp below a git repository as the root", function()
@@ -265,10 +283,15 @@ describe("fpp.nvim", function()
           return #offered > 0
         end, 20)
         local at
+        local word = typed:match("[%w_]*$")
         for index, item in ipairs(offered) do
-          if vim.tbl_get(item, "user_data", "nvim", "lsp", "completion_item", "label") == label then
+          local name = vim.tbl_get(item, "user_data", "nvim", "lsp", "completion_item", "label")
+          if name == label then
             at = index - 1
           end
+          -- 5.F11: Neovim 0.11 does not filter what the server answers, so the
+          -- first of all the names was selected and accepted
+          assert.is_true(vim.startswith(name:lower(), word:lower()), said .. ": offered: " .. name)
         end
         if at == nil then
           keys("<C-e><Esc>")
@@ -288,6 +311,35 @@ describe("fpp.nvim", function()
         assert.are.same(whole, there("return vim.api.nvim_buf_get_lines(0, 0, -1, false)"), said)
       end
       vim.fn.jobstop(editor)
+    end)
+
+    -- 5.F8: `pip install fprime-fpp-lsp` gives the server of fpp-tools
+    it("warns once about a server that is not the fpp-rust build", function()
+      local function start(name, version)
+        local path = dir .. "/" .. name
+        vim.fn.writefile({ "#!/bin/sh", "echo '" .. version .. "'" }, path)
+        vim.fn.setfperm(path, "rwxr-xr-x")
+        fpp.setup({ server_path = path })
+        vim.cmd.edit(dir .. "/a.fpp")
+        vim.cmd("set filetype=fpp")
+        return path
+      end
+      local function warnings()
+        return vim.tbl_filter(function(notice)
+          return notice[1]:find("not the fpp-rust build", 1, true) ~= nil
+        end, notices)
+      end
+      start("ours", "fpp_lsp_server 0.0.0 (fpp-rust)")
+      local other = start("other", "fpp_lsp_server 4.0.2")
+      assert.is_true(vim.wait(30000, function() return #warnings() > 0 end, 20))
+      start("other", "fpp_lsp_server 4.0.2")
+      local last = start("last", "fpp_lsp_server 4.0.3")
+      assert.is_true(vim.wait(30000, function() return #warnings() > 1 end, 20))
+      local message = "FPP: %s is not the fpp-rust build (its version: fpp_lsp_server %s)"
+      assert.are.same({
+        { message:format(other, "4.0.2"), vim.log.levels.WARN },
+        { message:format(last, "4.0.3"), vim.log.levels.WARN },
+      }, warnings())
     end)
 
     it("FppReloadWorkspace without a server says so and does not raise", function()
