@@ -432,48 +432,59 @@ impl<'ast> FinalizeTypeDefs<'ast> {
         a: &mut Analysis,
         node: &'ast TypeName,
     ) -> ControlFlow<(), Arc<Type>> {
-        let finalized =
-            match &node.kind {
-                TypeNameKind::QualIdent(q) => match a.use_def_map.get(&q.id()).cloned() {
-                    Some(Symbol::AliasType(def)) => self.finalized_def(a, def.deref(), |a| {
-                        self.visit_def_alias_type(a, def.deref())
-                    })?,
-                    Some(Symbol::ArrayType(def)) => self
-                        .finalized_def(a, def.deref(), |a| self.visit_def_array(a, def.deref()))?,
-                    Some(Symbol::EnumType(def)) => {
+        let finalized = match &node.kind {
+            TypeNameKind::QualIdent(q) => match a.use_def_map.get(&q.id()).cloned() {
+                Some(Symbol::AliasType(def)) => self.finalized_def(a, def.deref(), |a| {
+                    self.visit_def_alias_type(a, def.deref())
+                })?,
+                Some(Symbol::ArrayType(def)) => {
+                    self.finalized_def(a, def.deref(), |a| self.visit_def_array(a, def.deref()))?
+                }
+                Some(Symbol::EnumType(def)) => {
+                    self.finalized_def(a, def.deref(), |a| self.visit_def_enum(a, def.deref()))?
+                }
+                Some(Symbol::StructType(def)) => {
+                    self.finalized_def(a, def.deref(), |a| self.visit_def_struct(a, def.deref()))?
+                }
+                // A type parameter names the type its argument names
+                Some(Symbol::TemplateTypeArg { value, .. }) => {
+                    Some(self.finalized_type(a, value.deref())?)
+                }
+                // A state machine names its state enum (see
+                // `CheckTypeUses`): the reference finalizes the type of
+                // the name, whatever symbol the name refers to
+                Some(_) => match a.type_map.get(&node.node_id).cloned().as_deref() {
+                    Some(Type::Enum(ty)) => {
+                        let def = ty.node.clone();
                         self.finalized_def(a, def.deref(), |a| self.visit_def_enum(a, def.deref()))?
-                    }
-                    Some(Symbol::StructType(def)) => self
-                        .finalized_def(a, def.deref(), |a| self.visit_def_struct(a, def.deref()))?,
-                    // A type parameter names the type its argument names
-                    Some(Symbol::TemplateTypeArg { value, .. }) => {
-                        Some(self.finalized_type(a, value.deref())?)
                     }
                     _ => None,
                 },
-                TypeNameKind::String(Some(size)) => match a.get_big_int_value(size.node_id) {
-                    Some(size_v) => match size_v.to_i128() {
-                        Some(size_v) if Type::is_valid_string_size(size_v) => {
-                            let value = Arc::new(a.value_map[&size.node_id].clone());
-                            let size = StringSize {
-                                size: size_v,
-                                value,
-                            };
-                            Some(Arc::new(Type::String(Some(size))))
+                None => None,
+            },
+            TypeNameKind::String(Some(size)) => match a.get_big_int_value(size.node_id) {
+                Some(size_v) => match size_v.to_i128() {
+                    Some(size_v) if Type::is_valid_string_size(size_v) => {
+                        let value = Arc::new(a.value_map[&size.node_id].clone());
+                        let size = StringSize {
+                            size: size_v,
+                            value,
+                        };
+                        Some(Arc::new(Type::String(Some(size))))
+                    }
+                    _ => {
+                        SemanticError::InvalidStringSize {
+                            loc: size.span(),
+                            size: size_v,
                         }
-                        _ => {
-                            SemanticError::InvalidStringSize {
-                                loc: size.span(),
-                                size: size_v,
-                            }
-                            .emit();
-                            return ControlFlow::Break(());
-                        }
-                    },
-                    None => None,
+                        .emit();
+                        return ControlFlow::Break(());
+                    }
                 },
-                _ => None,
-            };
+                None => None,
+            },
+            _ => None,
+        };
 
         // `CheckTypeUses` normally gives every type name it reaches an entry.
         // Fall back to the shared unknown type rather than assuming that: a
