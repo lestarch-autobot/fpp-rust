@@ -101,9 +101,12 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   `state`. Text that is written into a model is escaped: completion, the
   omit action, `fpp-to-fpp`, `fpp-locate-defs`; `fpp-format` and LSP
   formatting keep the tokens as written.
-- **A definition that holds a member in error has no diagram** (and no
-  other answer made from the whole definition): the editor says nothing
-  rather than draw a part. The diagram returns when the member is repaired.
+- **A definition that holds a member left out for its error has no
+  diagram** (and no other answer made from the whole definition): the
+  editor says nothing rather than draw a part. The diagram returns when the
+  member is repaired. An error that leaves no member out (a parameter
+  defined twice, a choice that no transition reaches) leaves the diagram:
+  it is of the whole text.
 - **One syntax error for each file and one analysis error are published**,
   the first of each, as `fpp-syntax` and `fpp-check` report them.
 - **Files are identified by their real path.** The limits that remain (a
@@ -160,6 +163,13 @@ Not defects of output; found by the reviews and not changed.
   `fpp_python_macros/src/sem_bindings.rs` (about 3,350 lines) and
   `fpp_python_bindgen/src/sem.rs` (about 2,750 lines); they should be split
   by area of the AST.
+- **Three more modules are over 1,500 lines** (`scripts/check-large-modules.py`
+  fails on one that is not named here):
+  `fpp_lsp_server/src/navigation_sweep_tests.rs` (about 3,050 lines: three
+  sweeps, their models and their helpers in one file),
+  `fpp_python_macros/src/ast_bindings.rs` (about 1,650 lines) and
+  `fpp_xml_fpp_writer/src/xml/charsets.rs` (about 2,500 lines, tables of
+  character sets).
 - **The oracle of `fpp_analysis/tests/integration.rs` is the
   implementation**: its `.ref.txt` files are written by `FPP_UPDATE_REF`,
   so these tests guard against change, not against error. The reference

@@ -15,7 +15,8 @@ The rule:
 2. `fpp-check` reports an error (status 1, an `error:` line): the server
    publishes that error, and it is the first error that the server
    publishes for the file that `fpp-check` locates it in (the model, or a
-   file that the model includes): same message, same line. (`fpp-check`
+   file that the model includes): same message, same line, same column.
+   (`fpp-check`
    stops at its first error; the server goes on, so it may publish more
    after it. The server publishes file by file, so the order of the errors
    of two files cannot be compared.) An error without a location is looked
@@ -37,7 +38,7 @@ What the rule cannot check, counted apart and never as agreement:
 - models of several files, and what depends on the command line (options,
   the order of the arguments): each file is checked alone, with the files
   of its directory that are not models (what it includes);
-- the columns, the notes below an error, and warnings.
+- the notes below an error, and warnings.
 
 No file may break the rule. One case is not a breach and is counted apart:
 an analysis that takes longer than the time limit of the server (30 s). The
@@ -151,15 +152,63 @@ class Client:
                 self.changed.wait(0.1)
 
 
-def editor_line(text, line, column):
-    """The line of an editor (from 0; a line ends at a newline) for line
-    `line` (from 1) of the reference, whose lines end at a newline and at
-    a form feed"""
+def editor_position(text, line, column):
+    """The position of an editor (line and character from 0; a line ends
+    at a newline, a character is a UTF-16 code unit) for line `line` and
+    column `column` (from 1) of the reference, whose lines end at a newline
+    and at a form feed. Column 0 is the end of the line before."""
     starts = [0] + [at + 1 for at, c in enumerate(text) if c in "\n\f"]
     if column == 0:
         line -= 1
     start = starts[min(max(line, 1), len(starts)) - 1]
-    return text.count("\n", 0, start)
+    units = lambda part: len(part.encode("utf-16-le")) // 2
+    line_start = text.rfind("\n", 0, start) + 1
+    if column == 0:
+        end = text.find("\n", start)
+        character = units(text[line_start:len(text) if end < 0 else end])
+    else:
+        # The columns of the reference are UTF-16 code units too
+        character = units(text[line_start:start]) + column - 1
+    return text.count("\n", 0, start), character
+
+
+def is_the_error(found, position, message):
+    """Whether the error `found` of the server ((line, character), message)
+    is the one of `fpp-check`, which has no position when it names none"""
+    return found[1] == message and position in (None, found[0])
+
+
+def self_test():
+    """The positions of the reference as those of an editor, and an error
+    that differs in its column only"""
+    cases = [
+        ("constant a = b\n", 1, 14, (0, 13)),
+        # Column 0: the end of the line before
+        ("a\nbc\n\nd", 3, 0, (1, 2)),
+        # A form feed ends a line of the reference and no line of an editor
+        ("a\n b\fcd\n", 3, 2, (1, 4)),
+        # A column is a UTF-16 code unit: two for what is outside the BMP
+        ('constant q = "\U0001F600" + nope\n', 1, 21, (0, 20)),
+        ("\U0001F600\f\u00e9 x\n", 2, 3, (0, 5)),
+    ]
+    failed = 0
+    for text, line, column, expected in cases:
+        found = editor_position(text, line, column)
+        if found != expected:
+            failed += 1
+            print("FAIL %r %d.%d: %r, expected %r" % (text, line, column, found, expected))
+    for found, position, same in [
+        (((0, 13), "m"), (0, 13), True),
+        (((0, 12), "m"), (0, 13), False),
+        (((1, 13), "m"), (0, 13), False),
+        (((0, 13), "n"), (0, 13), False),
+        (((4, 2), "m"), None, True),
+    ]:
+        if is_the_error(found, position, "m") != same:
+            failed += 1
+            print("FAIL %r is %sthe error at %r" % (found, "" if same else "not ", position))
+    print("%d cases, %d failed" % (len(cases) + 5, failed))
+    return 1 if failed else 0
 
 
 def check(path):
@@ -201,7 +250,7 @@ def check(path):
                     there = open(os.path.join(workspace, located), encoding="utf-8", newline="").read()
                 except (UnicodeDecodeError, OSError):
                     return "unreadable", ""
-                line = editor_line(there, int(where.group(2)), int(where.group(3)))
+                line = editor_position(there, int(where.group(2)), int(where.group(3)))
             expected = (located, line, error.group(1).strip())
         uri = "file://" + urllib.parse.quote(os.path.join(workspace, name))
         client = Client()
@@ -239,7 +288,8 @@ def check(path):
         for file_uri, diagnostics in published.items():
             real = "file://" + urllib.parse.quote(os.path.realpath(urllib.parse.unquote(file_uri[7:])))
             key = urllib.parse.unquote(real[len(root):]) if real.startswith(root) else file_uri
-            found = [(d["range"]["start"]["line"], d["message"].strip().split("\n")[0])
+            found = [((d["range"]["start"]["line"], d["range"]["start"]["character"]),
+                      d["message"].strip().split("\n")[0])
                      for d in diagnostics if d.get("severity", 1) == 1]
             if found:
                 errors[key] = found
@@ -252,9 +302,9 @@ def check(path):
         if not there:
             return "differ", "fpp-check: %r; server: no error in that file (%r)" % (
                 expected, sorted(errors.items())[:1])
-        if there[0][1] == message and line in (None, there[0][0]):
+        if is_the_error(there[0], line, message):
             return "same", ""
-        among = any(m == message and line in (None, at) for at, m in there)
+        among = any(is_the_error(found, line, message) for found in there)
         return "differ", "fpp-check: %r; server first: %r (%s)" % (
             expected, there[0], "among the others" if among else "not published")
     finally:
@@ -265,8 +315,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--known")
+    parser.add_argument("--self-test", action="store_true")
     parser.add_argument("directories", nargs="*")
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
     directories = args.directories or [
         os.path.join(ROOT, "tests", "supplemental", "fpp-check"),
         os.path.join(ROOT, "reference", "fpp", "compiler", "tools", "fpp-check", "test"),
