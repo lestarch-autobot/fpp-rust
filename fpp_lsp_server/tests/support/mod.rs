@@ -401,6 +401,18 @@ impl Client {
         );
     }
 
+    /// The editor closes the document `uri` and drops what it was told of
+    /// it, as an editor does that keeps diagnostics by buffer (Neovim)
+    #[allow(dead_code)]
+    pub fn close_and_forget(&mut self, uri: &str) {
+        self.notify(
+            "textDocument/didClose",
+            json!({"textDocument": {"uri": uri}}),
+        );
+        self.sync();
+        self.diagnostics.remove(uri);
+    }
+
     /// The diagnostics of the file `uri` after everything sent so far.
     pub fn diagnostics(&mut self, uri: &str) -> Vec<Diagnostic> {
         self.sync();

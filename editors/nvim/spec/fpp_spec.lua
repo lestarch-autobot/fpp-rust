@@ -178,6 +178,30 @@ describe("fpp.nvim", function()
       assert.are.equal("symbol nosuch is not defined", vim.diagnostic.get(0)[1].message)
     end)
 
+    -- Flush-out review, area 5, finding 1: the server published the
+    -- diagnostics of a file only when they changed, so a file that was
+    -- closed and opened again showed none (Neovim forgets them at the close)
+    it("shows the diagnostics of a file that is closed and opened again", function()
+      vim.fn.writefile({ "scanWorkspace: true" }, dir .. "/.fpp-lsp")
+      vim.fn.writefile({ "constant b = 1" }, dir .. "/b.fpp")
+      local function shown()
+        local diagnostics = vim.diagnostic.get(0)
+        return #diagnostics == 1 and diagnostics[1].message == "symbol nosuch is not defined"
+      end
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      assert.is_true(vim.wait(30000, shown, 20))
+      local client = attached()
+      -- Another file keeps the server; the first is closed and forgotten
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/b.fpp"))
+      vim.cmd("bwipeout " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      assert.are.equal(client.id, attached().id)
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, shown, 20))
+      vim.cmd("silent! bwipeout! " .. vim.fn.fnameescape(dir .. "/b.fpp"))
+    end)
+
     -- Seventeenth review, finding 3: `$` is no character of a word to
     -- Neovim (`iskeyword`), so for the candidate `module` after a typed
     -- `$m` the text `$module` was put after the `$`: `$$module`. The

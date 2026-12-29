@@ -77,6 +77,9 @@ pub struct GlobalState {
     /// again may still be named here: it is no longer in `cache`)
     pub(crate) units: FxHashMap<String, SourceFile>,
     pub(crate) files: FxHashMap<String, Vec<SourceFile>>,
+    /// Which files have a unit, as it follows from the project and the
+    /// open documents (`GlobalState::reconcile`)
+    pub(crate) state: crate::analysis::UnitIndex,
     /// Computed compiler analysis
     pub(crate) analysis: Arc<Analysis>,
     pub(crate) analysis_diagnostics: FxHashSet<usize>,
@@ -149,6 +152,7 @@ impl GlobalState {
             analysis_diagnostics: Default::default(),
             analysis_gc: Default::default(),
             parses: Default::default(),
+            state: Default::default(),
             analysis_dirty: false,
             fault_injection: false,
             analysis_enabled: true,

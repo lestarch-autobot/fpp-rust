@@ -154,6 +154,32 @@ Without a project nothing is reported; with one, the error is."
                                    (and (consp got) got))))
                      '("symbol nosuch is not defined"))))))
 
+(ert-deftest fpp-mode-shows-the-diagnostics-of-a-file-opened-again ()
+  "Flush-out review, area 5, finding 1: the server published the
+diagnostics of a file only when they changed, so a file that was closed
+and opened again had none.  The publication is counted from the close on."
+  (fpp-test--with-project `(("b.fpp" . "module N {\n}\n") ("a.fpp" . ,fpp-test--model)
+                            (".fpp-lsp" . "scanWorkspace: true\n"))
+    (let* ((name (expand-file-name "a.fpp" root))
+           (file (file-truename name))
+           (process (jsonrpc--process server))
+           (error-of (lambda ()
+                       (let ((got (fpp-test--published server file)))
+                         (and (consp got) got)))))
+      (with-current-buffer (find-file-noselect name)
+        (should (eq (eglot-current-server) server))
+        (should (equal (fpp-test--eventually "the error of the model" error-of)
+                       '("symbol nosuch is not defined")))
+        (kill-buffer))
+      ;; What is published from here on is for the file opened again
+      (process-put process 'fpp-test-published
+                   (assoc-delete-all file (process-get process 'fpp-test-published)))
+      (with-current-buffer (find-file-noselect name)
+        (should (eq (eglot-current-server) server))
+        (should (equal (fpp-test--eventually "the error after opening again" error-of)
+                       '("symbol nosuch is not defined")))
+        (kill-buffer)))))
+
 (ert-deftest fpp-mode-takes-the-directory-of-fpp-lsp-as-the-project ()
   "A project below the root of a repository is the root that eglot names.
 Fourteenth review, finding 8, in this editor: the root was the repository,
