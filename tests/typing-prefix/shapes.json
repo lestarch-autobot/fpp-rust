@@ -1,0 +1,574 @@
+{
+ "sm-unclosed-choice-eof": {
+  "files": {
+   "sm.fppi": "state machine S {\n  choice C {\n",
+   "use.fppi": "state machine instance s: S\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   1,
+   "} expected"
+  ]
+ },
+ "sm-unclosed-state-eof": {
+  "files": {
+   "sm.fppi": "state machine S {\n  state A {\n",
+   "use.fppi": "state machine instance s: S\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   1,
+   "} expected"
+  ]
+ },
+ "sm-two-unclosed-choices": {
+  "files": {
+   "sm.fppi": "state machine S {\n  choice C {\n    if g enter A else enter A\n  choice D {\n",
+   "use.fppi": "state machine instance s: S\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   2,
+   "} expected"
+  ]
+ },
+ "sm-unclosed-state-then-state": {
+  "files": {
+   "sm.fppi": "state machine S {\n  initial enter A\n  state A {\n  state B\n}\n",
+   "use.fppi": "state machine instance s: S\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   null,
+   null,
+   "end of input"
+  ]
+ },
+ "enum-unclosed-then-sm": {
+  "files": {
+   "sm.fppi": "enum E {\nstate machine S {\n",
+   "use.fppi": "state machine instance s: S\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   1,
+   "} expected"
+  ]
+ },
+ "enum-unclosed-then-type": {
+  "files": {
+   "sm.fppi": "enum E { A\ntype T = U32\n",
+   "use.fppi": "array X = [2] T\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   1,
+   "} expected"
+  ]
+ },
+ "struct-unclosed-then-type": {
+  "files": {
+   "sm.fppi": "struct Q { a: U32\ntype T = U32\n",
+   "use.fppi": "array X = [2] T\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   1,
+   "} expected"
+  ]
+ },
+ "struct-unclosed-eof-use-self": {
+  "files": {
+   "sm.fppi": "struct Q { a: U32\n",
+   "use.fppi": "array X = [2] Q\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   null,
+   null,
+   "end of input"
+  ]
+ },
+ "enum-unclosed-eof-use-self": {
+  "files": {
+   "sm.fppi": "enum E { A\n",
+   "use.fppi": "array X = [2] E\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   null,
+   null,
+   "end of input"
+  ]
+ },
+ "array-unclosed-default": {
+  "files": {
+   "sm.fppi": "array A = [2] U32 default [1,\ntype T = U32\n",
+   "use.fppi": "array X = [2] T\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   1,
+   "] expected"
+  ]
+ },
+ "event-unclosed-params": {
+  "files": {
+   "sm.fppi": "event Ev(a: U32\ntype T = U32\n",
+   "use.fppi": "array X = [2] T\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   1,
+   ") expected"
+  ]
+ },
+ "command-unclosed": {
+  "files": {
+   "sm.fppi": "async command Cm(a: U32\ntype T = U32\n",
+   "use.fppi": "array X = [2] T\n",
+   "C.fpp": "module M {\n  active component C {\n    include \"sm.fppi\"\n    include \"use.fppi\"\n  }\n}\n"
+  },
+  "open": "sm.fppi",
+  "check": [
+   "C.fpp"
+  ],
+  "expected": [
+   "sm.fppi",
+   1,
+   ") expected"
+  ]
+ },
+ "module-interface-unclosed-eof": {
+  "files": {
+   "sm.fpp": "module Drv {\n  interface I {\n",
+   "use.fpp": "module N { passive component C { import Drv.I } }\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "} expected"
+  ]
+ },
+ "module-interface-unclosed-port": {
+  "files": {
+   "sm.fpp": "module Drv {\n  interface I {\n    sync input port p: P\n",
+   "use.fpp": "port P\nmodule N { passive component C { import Drv.I } }\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "} expected"
+  ]
+ },
+ "module-enum-unclosed": {
+  "files": {
+   "sm.fpp": "module Drv {\n  enum E { A,\n",
+   "use.fpp": "array X = [2] Drv.E\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "} expected"
+  ]
+ },
+ "module-struct-unclosed": {
+  "files": {
+   "sm.fpp": "module Drv {\n  struct Q { a: U32,\n",
+   "use.fpp": "array X = [2] Drv.Q\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "} expected"
+  ]
+ },
+ "module-component-unclosed": {
+  "files": {
+   "sm.fpp": "module Drv {\n  passive component K {\n",
+   "use.fpp": "instance k: Drv.K base id 0x100\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "} expected"
+  ]
+ },
+ "module-unclosed-after-def": {
+  "files": {
+   "sm.fpp": "module Drv {\n  type T = U32\n",
+   "use.fpp": "array X = [2] Drv.T\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   null,
+   null,
+   "end of input"
+  ]
+ },
+ "module-instance-unfinished": {
+  "files": {
+   "sm.fpp": "module Drv {\n  passive component K {}\n  instance k: K base id\n}\n",
+   "use.fpp": "topology T { instance Drv.k }\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   3,
+   "expression expected"
+  ]
+ },
+ "enum-unclosed-const-use": {
+  "files": {
+   "sm.fpp": "enum E { A,\n",
+   "use.fpp": "constant c = E.A\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   null,
+   null,
+   "end of input"
+  ]
+ },
+ "instance-trailing-dot": {
+  "files": {
+   "sm.fpp": "module Svc { passive component K {} }\ninstance k: Svc.\n",
+   "use.fpp": "topology T { instance k }\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "base expected"
+  ]
+ },
+ "instance-no-base": {
+  "files": {
+   "sm.fpp": "module Svc { passive component K {} }\ninstance k: Svc.K\n",
+   "use.fpp": "topology T { instance k }\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "base expected"
+  ]
+ },
+ "instance-colon": {
+  "files": {
+   "sm.fpp": "module Svc { passive component K {} }\ninstance k:\n",
+   "use.fpp": "topology T { instance k }\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   null,
+   null,
+   "end of input"
+  ]
+ },
+ "constant-eq": {
+  "files": {
+   "sm.fpp": "constant c =\n",
+   "use.fpp": "constant d = c\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   null,
+   null,
+   "expression expected"
+  ]
+ },
+ "constant-trailing-dot": {
+  "files": {
+   "sm.fpp": "module M { constant x = 1 }\nconstant c = M.\n",
+   "use.fpp": "constant d = c\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "unexpected token"
+  ]
+ },
+ "array-trailing-dot": {
+  "files": {
+   "sm.fpp": "module M { type X = U32 }\narray A = [2] M.\n",
+   "use.fpp": "array B = [2] A\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   "sm.fpp",
+   1,
+   "unexpected token"
+  ]
+ },
+ "module-unclosed-then-module": {
+  "files": {
+   "sm.fpp": "module Drv {\n  port P\nmodule Drv {\n  port Q\n}\n",
+   "use.fpp": "passive component C { sync input port q: Drv.Q }\n"
+  },
+  "open": "sm.fpp",
+  "check": [
+   "sm.fpp",
+   "use.fpp"
+  ],
+  "expected": [
+   null,
+   null,
+   "end of input"
+  ]
+ },
+ "array-default-a": {
+  "files": {
+   "a.fpp": "module M {\n  constant N = 2\n  struct E { a: U32, b: U32 }\n  array SaMap = [nosuch] E default [\n    { a = 1, b = 2 },\n    { a = 0, b = 3 }\n  ]\n  array Other = [N] U32\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   3,
+   "symbol nosuch is not defined"
+  ]
+ },
+ "array-default-b": {
+  "files": {
+   "a.fpp": "module M {\n  constant N = 2\n  struct E { a: U32, b: U32 }\n  array SaMap = [nosuch] E default [\n  array SaMap = [N] E default [\n    { a = 1, b = 2 },\n    { a = 0, b = 3 }\n  ]\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   4,
+   "] expected"
+  ]
+ },
+ "array-default-c": {
+  "files": {
+   "a.fpp": "module M {\n  constant N = 2\n  array A = [N] U32 default [\n  array B = [N] U32\n  constant k = B\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   3,
+   "] expected"
+  ]
+ },
+ "array-default-d": {
+  "files": {
+   "a.fpp": "module M {\n  constant N = 2\n  array A = [N] U32 default [\n  array B = [N] U32\n  array C = [N] B\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   3,
+   "] expected"
+  ]
+ },
+ "array-default-e": {
+  "files": {
+   "a.fpp": "module M {\n  struct S { x: U32\n  struct T { y: U32 }\n  array C = [2] T\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   2,
+   "} expected"
+  ]
+ },
+ "array-default-f": {
+  "files": {
+   "a.fpp": "module M {\n  enum E { A\n  enum F { B }\n  array C = [2] F\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   2,
+   "} expected"
+  ]
+ },
+ "array-default-g": {
+  "files": {
+   "a.fpp": "module M {\n  constant A = [ 1,\n  constant B = 2\n  constant k = B\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   2,
+   "] expected"
+  ]
+ },
+ "array-default-h": {
+  "files": {
+   "a.fpp": "module M {\n  struct S { x: U32\n  constant B = 2\n  constant k = B\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   2,
+   "} expected"
+  ]
+ },
+ "array-default-i": {
+  "files": {
+   "a.fpp": "module M {\n  struct S { x: U32\n  enum F { B }\n  constant k = F.B\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   2,
+   "} expected"
+  ]
+ },
+ "array-default-u8": {
+  "files": {
+   "a.fpp": "module M {\n  instance c\n  constant a = 1\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   1,
+   ": expected"
+  ]
+ }
+}

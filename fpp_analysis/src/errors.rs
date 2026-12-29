@@ -728,6 +728,24 @@ pub(crate) fn enter_member(follows: bool) -> InMember {
     around
 }
 
+thread_local! {
+    static DEFINITIONS_MAY_BE_MISSING: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// The analysis that starts on this thread has text that is not read as
+/// written (`Analysis::text_not_read`), or has none
+pub(crate) fn definitions_may_be_missing(may: bool) {
+    DEFINITIONS_MAY_BE_MISSING.set(may)
+}
+
+/// Whether a name that is not defined may be the name of a definition in
+/// text that is not read as written: the error then follows from the
+/// syntax error there
+pub(crate) fn a_definition_may_be_missing() -> bool {
+    DEFINITIONS_MAY_BE_MISSING.get()
+}
+
 /// What the member being visited reports from here on follows from a
 /// definition that is left out: it is counted and not reported
 pub(crate) fn follows_from_here() {

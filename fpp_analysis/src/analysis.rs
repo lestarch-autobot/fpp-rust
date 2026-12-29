@@ -69,6 +69,11 @@ struct Members {
     /// The places where the text was read with a name that is not
     /// written ([`Analysis::names_not_written`]): file and offset
     names_not_written: Vec<(String, fpp_core::BytePos)>,
+    /// Where the text of the model is not read as written
+    /// ([`Analysis::text_not_read`]): file and the offset it starts at
+    text_not_read: Vec<(String, fpp_core::BytePos)>,
+    /// Those of them whose innermost member is found
+    text_not_read_found: HashSet<usize>,
     /// How many of those places are in a member that is left out for it
     names_not_written_found: HashSet<usize>,
     /// The members that are left out for a name that is not written: the
@@ -331,16 +336,68 @@ impl Analysis {
         self.members.names_not_written = places;
     }
 
+    /// The places from which the text of a file of the model is not read
+    /// as it is written, to the end of that file
+    /// (`fpp_parser::parse_with_missing_name`: an enclosure that the parser
+    /// closed itself, an element that it skipped, a file that is not
+    /// included), for an analysis that goes on past its errors. What is
+    /// read there is not what the finished text defines: a definition may
+    /// be in another definition, missing, or there twice. So the
+    /// innermost member around each place and every member that starts
+    /// after it in the file are left out as a definition without its name
+    /// is ([`Analysis::names_not_written`]), and a name that is not
+    /// defined may be one that is missing there
+    /// (`CheckUsesHelpers::get_symbol_for_name`).
+    ///
+    /// `element_skipped`: the parser skipped an element of an error that
+    /// is left, or the text goes on after its end: a definition may be
+    /// there too.
+    pub fn text_not_read(
+        &mut self,
+        places: Vec<(String, fpp_core::BytePos)>,
+        element_skipped: bool,
+    ) {
+        crate::errors::definitions_may_be_missing(element_skipped || !places.is_empty());
+        self.members.text_not_read = places;
+    }
+
+    /// Whether `member`, whose first visit ends, starts in text that is
+    /// not read as written or is the innermost member around its start
+    fn is_in_text_not_read(&mut self, member: fpp_core::Node) -> bool {
+        if self.members.text_not_read.is_empty() {
+            return false;
+        }
+        let span = fpp_core::Spanned::span(&member);
+        let (start, end) = (span.start().pos(), span.end().pos());
+        let file = span.file().uri();
+        let mut holds = false;
+        for (place, (uri, at)) in self.members.text_not_read.iter().enumerate() {
+            if *uri != file || end < *at {
+                continue;
+            }
+            if start >= *at {
+                holds = true;
+            } else if self.members.text_not_read_found.insert(place) {
+                // (a member around this one comes later and is kept)
+                holds = true;
+            }
+        }
+        holds
+    }
+
     /// Leave out `member`, whose first visit ends, if it is the innermost
-    /// member around a name that is not written
+    /// member around a name that is not written, or is in text that is
+    /// not read as written
     fn leave_out_without_a_name(&mut self, member: fpp_core::Node) {
-        if self.members.names_not_written.len() == self.members.names_not_written_found.len() {
+        let mut holds = self.is_in_text_not_read(member);
+        if !holds
+            && self.members.names_not_written.len() == self.members.names_not_written_found.len()
+        {
             return;
         }
         let span = fpp_core::Spanned::span(&member);
         let (start, end) = (span.start(), span.end());
         let mut file = None;
-        let mut holds = false;
         for (place, (uri, at)) in self.members.names_not_written.iter().enumerate() {
             if self.members.names_not_written_found.contains(&place)
                 || !(start.pos()..=end.pos()).contains(at)
