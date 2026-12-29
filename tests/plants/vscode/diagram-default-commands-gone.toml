@@ -1,0 +1,9 @@
+what = "diagram default commands gone"
+source = "review of area 5, test strength"
+status = "pending"
+owner = "WP-15/16 (editors)"
+file = "editors/code/src/diagram/index.ts"
+old = '''registerDefaultCommands(webviewPanelManager, context, { extensionPrefix: "fpp" });'''
+new = '''["open","fit","center","export"].forEach(c => context.subscriptions.push(vscode.commands.registerCommand("fpp.diagram." + c, () => undefined)));'''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

@@ -1,0 +1,9 @@
+what = "no backtrace env"
+source = "review of area 6, E2"
+status = "pending"
+owner = "WP-20"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''    cmd_env = { RUST_BACKTRACE = "1" },'''
+new = '''    '''
+test = ["busted"]
+cwd = "editors/nvim"

@@ -1,0 +1,9 @@
+what = "default log level"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''  log_level = "error",'''
+new = '''  log_level = "info",'''
+test = ["busted"]
+cwd = "editors/nvim"

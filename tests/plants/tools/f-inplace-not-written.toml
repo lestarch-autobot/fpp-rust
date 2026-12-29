@@ -1,0 +1,9 @@
+what = "inplace not written (fpp_format)"
+source = "review of area 4, finding 5, plant f-inplace-not-written"
+status = "required"
+owner = "WP-20"
+file = "fpp_format/src/main.rs"
+old = '''fs::write(path, formatted)?;'''
+new = '''let _ = formatted;'''
+test = ["cargo", "test", "-p", "fpp_format", "--test", "config", "cli_flag_overrides_config_file"]
+expect = ["cli_flag_overrides_config_file"]

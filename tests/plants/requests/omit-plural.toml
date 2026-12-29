@@ -1,0 +1,9 @@
+what = "title says channels for one"
+source = "review of area 3, test strength, plant omit_plural"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/formatting.rs"
+old = '''if channels.len() == 1 { "" } else { "s" }'''
+new = '''"s"'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "quick_fix_opens_an_omit_block_for_uncovered_channels"]
+expect = ["quick_fix_opens_an_omit_block_for_uncovered_channels"]

@@ -1,0 +1,12 @@
+what = "answers not mapped to client name"
+source = "review of area 2, section 5, M03"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''        each_uri(value, &mut |uri| self.of_client(uri).into_owned());
+    }
+}'''
+new = '''    }
+}'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "moved_paths", "a_change_is_of_the_text_of_the_client"]
+expect = ["a_change_is_of_the_text_of_the_client"]

@@ -1,0 +1,10 @@
+what = "the column of a flat line is multiplied, not added (fpp_format/src/doc.rs)"
+source = "review of area 6, E3, mutant 1"
+status = "pending"
+owner = "WP-20"
+file = "fpp_format/src/doc.rs"
+old = '''                    out.push_str(flat);
+                    col += flat.chars().count();'''
+new = '''                    out.push_str(flat);
+                    col *= flat.chars().count();'''
+test = ["cargo", "test", "-p", "fpp_format"]

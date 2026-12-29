@@ -1,0 +1,9 @@
+what = "wrong client name"
+source = "review of area 6, E2"
+status = "pending"
+owner = "WP-20"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''    local client = vim.lsp.get_clients({ name = "fpp", bufnr = 0 })[1]'''
+new = '''    local client = vim.lsp.get_clients({ name = "fpp" })[1]'''
+test = ["busted"]
+cwd = "editors/nvim"

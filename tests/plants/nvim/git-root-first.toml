@@ -1,0 +1,9 @@
+what = "git root first"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''  root_markers = { ".fpp-lsp", "locs.fpp", ".git" },'''
+new = '''  root_markers = { ".git", "locs.fpp", ".fpp-lsp" },'''
+test = ["busted"]
+cwd = "editors/nvim"

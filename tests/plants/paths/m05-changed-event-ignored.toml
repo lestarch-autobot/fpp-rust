@@ -1,0 +1,9 @@
+what = "changed event ignored"
+source = "review of area 2, section 5, M05"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/documents.rs"
+old = '''Ok(true) => state.task(Task::Update(file.uri)),'''
+new = '''Ok(true) => {}'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "workspace", "created_and_deleted_files"]
+expect = ["created_and_deleted_files"]

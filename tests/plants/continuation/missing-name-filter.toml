@@ -1,0 +1,9 @@
+what = "the error of a missing name is shown"
+source = "review of area 1, finding 4, plant d-missing-name-filter"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/missing.rs"
+old = '''    text.contains(fpp_parser::MISSING_NAME)'''
+new = '''    let _ = text; false'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "an_answer_that_is_one_thing_is_no_answer"]
+expect = ["an_answer_that_is_one_thing_is_no_answer"]

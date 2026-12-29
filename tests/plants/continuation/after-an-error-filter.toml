@@ -1,0 +1,11 @@
+what = "errors after an error are not filtered from the diagnostics"
+source = "review of area 1, finding 4, plant c-after-an-error-filter"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/diagnostics.rs"
+old = '''        if AFTER_AN_ERROR.get() && counted {
+            return;
+        }'''
+new = '''        let _ = counted;'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "a_definition_with_a_missing_name_is_read"]
+expect = ["a_definition_with_a_missing_name_is_read"]

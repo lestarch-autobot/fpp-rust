@@ -1,0 +1,9 @@
+what = "wrong request"
+source = "review of area 6, E2"
+status = "required"
+owner = "WP-20"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''    client:request("fpp/reloadWorkspace", nil, function(err)'''
+new = '''    client:request("fpp/reloadWorkspaceX", nil, function(err)'''
+test = ["busted"]
+cwd = "editors/nvim"

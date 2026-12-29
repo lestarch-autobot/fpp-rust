@@ -1,0 +1,9 @@
+what = "unknown event type treated as nothing AND deleted ignored"
+source = "review of area 2, section 5, M18"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/documents.rs"
+old = '''FileChangeType::CREATED | FileChangeType::DELETED => {'''
+new = '''FileChangeType::CREATED => {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "workspace", "created_and_deleted_files"]
+expect = ["created_and_deleted_files"]

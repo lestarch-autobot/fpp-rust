@@ -1,0 +1,8 @@
+what = "a state machine in error is listed"
+source = "review of area 3, test strength, plant diagram_sm_error_listed"
+status = "pending"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/diagrams.rs"
+old = '''if sm.sma.blocking_error {'''
+new = '''if false {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "--test", "capabilities", "--test", "completion_insert", "--test", "connection_annotations", "--test", "encoding", "--test", "line_ends", "--test", "lost_name", "--test", "protocol", "--test", "robustness", "--test", "sweep", "--test", "syntax_and_analysis"]

@@ -1,0 +1,8 @@
+what = "utf-8 negotiated, utf-16 columns answered"
+source = "review of area 3, test strength, plant encoding_always_utf16"
+status = "pending"
+owner = "WP-20"
+file = "fpp_lsp_server/src/lsp/capabilities.rs"
+old = '''return PositionEncoding::Utf8;'''
+new = '''return PositionEncoding::Wide(WideEncoding::Utf16);'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "--test", "capabilities", "--test", "completion_insert", "--test", "connection_annotations", "--test", "encoding", "--test", "line_ends", "--test", "lost_name", "--test", "protocol", "--test", "robustness", "--test", "sweep", "--test", "syntax_and_analysis"]

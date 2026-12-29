@@ -1,0 +1,9 @@
+what = "buildCache wins over locs"
+source = "review of area 2, section 5, M07"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/config.rs"
+old = '''if let Some(locs) = &self.locs {'''
+new = '''if let (Some(locs), None) = (&self.locs, &self.build_cache) {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "resolve_locs_wins_over_build_cache"]
+expect = ["resolve_locs_wins_over_build_cache"]

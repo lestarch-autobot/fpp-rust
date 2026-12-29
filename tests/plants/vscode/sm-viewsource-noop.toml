@@ -1,0 +1,9 @@
+what = "sm viewsource noop"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/code/src/diagram/index.ts"
+old = '''() => mermaidPanel.viewSource()'''
+new = '''() => undefined'''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

@@ -1,0 +1,9 @@
+what = "contains as equal (fpp_query)"
+source = "review of area 4, finding 5, plant q-contains-as-equal"
+status = "required"
+owner = "WP-20"
+file = "fpp_query/src/query/eval.rs"
+old = '''RelOp::Contains => a.contains(b),'''
+new = '''RelOp::Contains => a == b,'''
+test = ["cargo", "test", "-p", "fpp_query", "--test", "query", "annotations_are_queryable_three_ways"]
+expect = ["annotations_are_queryable_three_ways"]

@@ -1,0 +1,9 @@
+what = "default colors path wrong"
+source = "review of area 5, test strength"
+status = "pending"
+owner = "WP-15/16 (editors)"
+file = "editors/intellij/src/main/resources/META-INF/plugin.xml"
+old = '''file="colors/FppDefault.xml"'''
+new = '''file="colorSchemes/FppDefault.xml"'''
+test = ["./gradlew", "check"]
+cwd = "editors/intellij"

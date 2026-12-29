@@ -1,0 +1,9 @@
+what = "no cwd fallback"
+source = "review of area 5, test strength"
+status = "pending"
+owner = "WP-15/16 (editors)"
+file = "editors/nvim/lua/fpp/init.lua"
+old = '''  local root_dir = vim.fs.root(bufnr, M.config.root_markers) or vim.fn.getcwd()'''
+new = '''  local root_dir = vim.fs.root(bufnr, M.config.root_markers)'''
+test = ["busted"]
+cwd = "editors/nvim"

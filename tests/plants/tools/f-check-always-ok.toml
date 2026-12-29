@@ -1,0 +1,10 @@
+what = "check always ok (fpp_format)"
+source = "review of area 4, finding 5, plant f-check-always-ok"
+status = "pending"
+owner = "WP-20"
+file = "fpp_format/src/main.rs"
+old = '''fpp_core::error_line!("{}: not formatted", path.display());
+            Ok(false)'''
+new = '''fpp_core::error_line!("{}: not formatted", path.display());
+            Ok(true)'''
+test = ["cargo", "test", "-p", "fpp_format"]

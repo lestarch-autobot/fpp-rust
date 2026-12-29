@@ -1,0 +1,11 @@
+what = "didClose keeps buffer text"
+source = "review of area 2, section 5, M13"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/documents.rs"
+old = '''    state.vfs.did_close(not);
+'''
+new = '''    let _ = not;
+'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "robustness", "a_fifo_does_not_block_the_server"]
+expect = ["a_fifo_does_not_block_the_server"]

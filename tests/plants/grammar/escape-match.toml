@@ -1,0 +1,31 @@
+what = "the TextMate grammar after `sed s/\"match\": \"\\\\\\\\\\\\\\\\\\.\"/\"match\": \"ZZZ\"/`"
+source = "review of area 6, E1"
+status = "pending"
+owner = "WP-20"
+file = "editors/code/syntaxes/fpp.tmLanguage.json"
+old = '''                    "match": "\\\\."
+                }
+            ]
+        },
+        "strings": {
+            "name": "string.quoted.double.fpp",
+            "begin": "\"",
+            "end": "\"",
+            "patterns": [
+                {
+                    "name": "constant.character.escape.fpp",
+                    "match": "\\\\."'''
+new = '''                    "match": "ZZZ"
+                }
+            ]
+        },
+        "strings": {
+            "name": "string.quoted.double.fpp",
+            "begin": "\"",
+            "end": "\"",
+            "patterns": [
+                {
+                    "name": "constant.character.escape.fpp",
+                    "match": "ZZZ"'''
+test = ["node", "test/grammar.js"]
+cwd = "editors/code"

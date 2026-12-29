@@ -1,0 +1,10 @@
+what = "changed on deleted file does not reload (round 18 finding 3)"
+source = "review of area 2, section 5, M19"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/documents.rs"
+old = '''state.vfs.forget_fs(file.uri.as_str());
+                        reload = true;'''
+new = '''state.vfs.forget_fs(file.uri.as_str());'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "moved_paths", "a_changed_file_that_cannot_be_read_is_deleted"]
+expect = ["a_changed_file_that_cannot_be_read_is_deleted"]

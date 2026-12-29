@@ -1,0 +1,9 @@
+what = "not ignored (fpp_query)"
+source = "review of area 4, finding 5, plant q-not-ignored"
+status = "required"
+owner = "WP-20"
+file = "fpp_query/src/query/eval.rs"
+old = '''Value::Bool(!self.as_bool(&v, *span)?)'''
+new = '''Value::Bool(self.as_bool(&v, *span)?)'''
+test = ["cargo", "test", "-p", "fpp_query", "--test", "query", "annotations_are_queryable_three_ways"]
+expect = ["annotations_are_queryable_three_ways"]
