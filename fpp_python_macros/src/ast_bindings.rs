@@ -1256,7 +1256,8 @@ fn emit_py(reg: &Registry) -> TokenStream {
         /// node, and the getters common to all nodes. Node wrappers are
         /// `#[pyclass(extends = AstNode)]` unit subclasses.
         #[gen_stub_pyclass]
-        #[pyclass(subclass, frozen, #pymod)]
+        // `weakref`: the model refers to its wrappers only so (`Model::memo`)
+        #[pyclass(subclass, frozen, weakref, #pymod)]
         // `data` is the backing model data, captured once at construction (the same
         // `Arc` as `model.borrow(py).data`) and read directly by every getter —
         // mirroring the semantic-layer wrappers. `model` is kept only to build child

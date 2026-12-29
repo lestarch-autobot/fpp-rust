@@ -3,7 +3,9 @@
 //! [`Model`] is the root: it owns the [`ModelData`] backing, the node memo (for
 //! `is`-identity), and the `build` entry point that hands out lazy node wrappers.
 //! Every AST and semantic wrapper holds a `Py<Model>`, which is what keeps the
-//! backing alive.
+//! backing alive. The model refers to its wrappers by weak references only:
+//! with strong ones, each model and its wrappers would keep each other alive,
+//! and no reference count or collector would free them.
 //!
 //! `Model` is also what `analyze` returns. `parse` returns a [`SyntaxTree`], which
 //! wraps a *private* root — the same machinery over a backing that carries no
@@ -15,9 +17,11 @@ use crate::ast::{self as py_ast, AstNode};
 use crate::diagnostics::{Diagnostic, OwnedDiagnostic};
 use crate::ir_core::ModelData;
 use fpp_core::Node;
+use pyo3::PyClass;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use pyo3::types::PyType;
+use pyo3::types::PyWeakrefMethods;
+use pyo3::types::{PyType, PyWeakrefReference};
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 use rustc_hash::FxHashMap;
 use std::sync::{Arc, Mutex};
@@ -65,14 +69,15 @@ impl pyo3_stub_gen::PyStubType for SymbolKind {
 ///
 /// Returned by `analyze`.
 #[gen_stub_pyclass]
-#[pyclass]
+#[pyclass(weakref)]
 pub struct Model {
     pub data: Arc<ModelData>,
-    // Node memo giving `is`-identity across navigation and making cycles safe.
-    // `Mutex` (not `RefCell`) because pyclasses must be `Sync`.
-    memo: Mutex<FxHashMap<Node, Py<AstNode>>>,
-    // Memoized for the same reason as `memo`: `model.ast[0] is model.ast[0]`.
-    units: Mutex<Option<Vec<Py<TransUnit>>>>,
+    // Gives `is`-identity across navigation: while the wrapper of a node is
+    // alive, it is the only one. `Mutex` (not `RefCell`) because pyclasses must
+    // be `Sync`.
+    memo: Mutex<FxHashMap<Node, Py<PyWeakrefReference>>>,
+    // The same for the units, by index: `model.ast[0] is model.ast[0]`
+    units: Mutex<FxHashMap<usize, Py<PyWeakrefReference>>>,
     diagnostics: Vec<OwnedDiagnostic>,
     #[pyo3(get)]
     pub has_errors: bool,
@@ -89,29 +94,18 @@ impl Model {
         Model {
             data: Arc::new(data),
             memo: Mutex::new(FxHashMap::default()),
-            units: Mutex::new(None),
+            units: Mutex::new(FxHashMap::default()),
             diagnostics,
             has_errors: error_count > 0,
             error_count,
         }
     }
 
-    /// Build (or return the memoized) Python wrapper for a node.
+    /// The Python wrapper of a node: the one that is alive, or a new one.
     pub fn build(model: &Py<Model>, py: Python<'_>, node: Node) -> PyResult<Py<AstNode>> {
-        {
-            let m = model.borrow(py);
-            if let Some(obj) = m.memo.lock().unwrap().get(&node) {
-                return Ok(obj.clone_ref(py));
-            }
-        }
-        let obj = py_ast::construct(model, py, node)?;
-        model
-            .borrow(py)
-            .memo
-            .lock()
-            .unwrap()
-            .insert(node, obj.clone_ref(py));
-        Ok(obj)
+        memoized(py, &model.borrow(py).memo, node, || {
+            py_ast::construct(model, py, node)
+        })
     }
 
     /// The symbols named `qualified_name` that are instances of `kind`, in
@@ -150,37 +144,50 @@ impl Model {
         Ok(out)
     }
 
-    /// Build (or return the memoized) wrapper for each translation unit, in input
-    /// order.
+    /// The wrapper of each translation unit, in input order: the one that is
+    /// alive, or a new one.
     pub fn units(model: &Py<Model>, py: Python<'_>) -> PyResult<Vec<Py<TransUnit>>> {
-        let clone_all = |us: &[Py<TransUnit>]| -> Vec<Py<TransUnit>> {
-            us.iter().map(|u| u.clone_ref(py)).collect()
-        };
-        {
-            let m = model.borrow(py);
-            if let Some(units) = m.units.lock().unwrap().as_deref() {
-                return Ok(clone_all(units));
-            }
-        }
-        let data = model.borrow(py).data.clone();
-        let built: Vec<Py<TransUnit>> = (0..data.units.len())
+        let this = model.borrow(py);
+        (0..this.data.units.len())
             .map(|index| {
-                Py::new(
-                    py,
-                    TransUnit {
-                        data: data.clone(),
-                        model: model.clone_ref(py),
-                        index,
-                    },
-                )
+                memoized(py, &this.units, index, || {
+                    let data = this.data.clone();
+                    let model = model.clone_ref(py);
+                    Py::new(py, TransUnit { data, model, index })
+                })
             })
-            .collect::<PyResult<_>>()?;
-        let m = model.borrow(py);
-        let mut slot = m.units.lock().unwrap();
-        // A concurrent builder may have won the race; its wrappers are the ones
-        // already handed out, so keep those and drop ours.
-        Ok(clone_all(slot.get_or_insert(built)))
+            .collect()
     }
+}
+
+/// The object that `memo` refers to under `key` if it is alive, else the one
+/// that `construct` makes. No lock is held while Python objects are made or
+/// dropped, which can run any code.
+fn memoized<K: Copy + Eq + std::hash::Hash, T: PyClass>(
+    py: Python<'_>,
+    memo: &Mutex<FxHashMap<K, Py<PyWeakrefReference>>>,
+    key: K,
+    construct: impl FnOnce() -> PyResult<Py<T>>,
+) -> PyResult<Py<T>> {
+    let alive = || -> PyResult<Option<Py<T>>> {
+        let reference = memo.lock().unwrap().get(&key).map(|r| r.clone_ref(py));
+        match reference {
+            Some(reference) => Ok(reference.bind(py).upgrade_as::<T>()?.map(Bound::unbind)),
+            None => Ok(None),
+        }
+    };
+    if let Some(object) = alive()? {
+        return Ok(object);
+    }
+    let object = construct()?;
+    let reference = PyWeakrefReference::new(object.bind(py).as_any())?.unbind();
+    // Another thread may have made one meanwhile, which is then the only one
+    if let Some(object) = alive()? {
+        return Ok(object);
+    }
+    let dead = memo.lock().unwrap().insert(key, reference);
+    drop(dead);
+    Ok(object)
 }
 
 #[gen_stub_pymethods]
@@ -298,7 +305,7 @@ impl Model {
 /// yields have no resolved symbols, types, or values (those getters return
 /// `None`). Use `analyze` for semantics.
 #[gen_stub_pyclass]
-#[pyclass(frozen)]
+#[pyclass(frozen, weakref)]
 pub struct SyntaxTree {
     // Private: `SyntaxTree` forwards only the accessors a syntax-only backing can
     // honestly answer, so a semantics-free `Model` never reaches Python.
@@ -360,7 +367,7 @@ impl SyntaxTree {
 ///
 /// Yielded by `SyntaxTree.units` and `Model.ast`.
 #[gen_stub_pyclass]
-#[pyclass(frozen)]
+#[pyclass(frozen, weakref)]
 pub struct TransUnit {
     data: Arc<ModelData>,
     model: Py<Model>,

@@ -41,7 +41,7 @@ arr.definition.resolved_type.array_size                         # 4
 model.lookup("M.answer").definition.value.resolved_value.value  # 42
 ```
 
-All inputs to one call are analyzed together. A bare string is a path, `source=`
+All inputs to one call are analyzed together. A string or `os.PathLike` is a path, `source=`
 is text, and `imports=` — the counterpart of `fpp-to-cpp -i` — is analyzed the
 same way but is not part of what you asked about:
 
