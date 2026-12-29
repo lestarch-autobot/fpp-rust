@@ -198,6 +198,9 @@ struct Counts {
     /// use of it and no item then, rather than those of less
     /// (`planted_error_tests` asserts that, against the valid model)
     left_without: usize,
+    /// The uses of a definition inside itself in a model that is refused
+    /// for them: completion does not offer the name there
+    inside_itself: usize,
 }
 
 /// Whether `name` is the name of a symbol that is left without what is
@@ -223,11 +226,37 @@ struct OtherErrors {
     lexer: HashSet<(String, u32)>,
     /// The lines where a syntax error starts
     syntax_lines: HashMap<String, Vec<u32>>,
+    /// Whether there is an error of any kind
+    refused: bool,
 }
 
 impl OtherErrors {
+    /// Whether the name at `start` is that of a definition around it whose
+    /// use inside itself is an error, in a model that has an error
+    fn inside_itself(&self, text: &str, start: usize) -> bool {
+        let parse = fpp_lsp_parser::parse(text, fpp_lsp_parser::TopEntryPoint::Module);
+        let token = parse
+            .syntax_node()
+            .token_at_offset((start as u32).into())
+            .right_biased();
+        self.refused
+            && token.is_some_and(|token| {
+                let name = plain(token.text());
+                (crate::handlers::completion::definitions_around(&token).into_iter()).any(|at| {
+                    let written = &text[usize::from(at)..];
+                    let end = written[1..]
+                        .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                        .map_or(written.len(), |end| end + 1);
+                    plain(&written[..end]) == name
+                })
+            })
+    }
+
     fn of(state: &GlobalState) -> OtherErrors {
-        let mut errors = OtherErrors::default();
+        let mut errors = OtherErrors {
+            refused: !state.diagnostics.all().is_empty(),
+            ..Default::default()
+        };
         for (uri, diagnostics) in state.diagnostics.all() {
             for diagnostic in diagnostics {
                 let message = &diagnostic.message;
@@ -1104,6 +1133,10 @@ impl<'a> Sweep<'a> {
                             self.counts.asked_in_a_line_with_a_lexer_error += 1;
                         }
                         if !offered.iter().any(|name| name == plain(&text)) {
+                            if (self.other_errors).inside_itself(&self.files[&uri].text, start) {
+                                self.counts.inside_itself += 1;
+                                break;
+                            }
                             if left_without(self.state, plain(&text)) {
                                 self.counts.left_without += 1;
                                 break;
@@ -1253,6 +1286,10 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
             counts.asked_in_a_line_with_a_lexer_error += 1;
         }
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
+            if other_errors.inside_itself(&text, start) {
+                counts.inside_itself += 1;
+                continue;
+            }
             if left_without(&state, plain(&text[start..end])) {
                 counts.left_without += 1;
                 continue;
@@ -1391,6 +1428,10 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
             counts.asked_in_a_line_with_a_lexer_error += 1;
         }
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
+            if other_errors.inside_itself(&text, start) {
+                counts.inside_itself += 1;
+                continue;
+            }
             if is_left_without {
                 counts.left_without += 1;
                 continue;
@@ -1784,6 +1825,7 @@ fn add(total: &mut Counts, counts: Counts) {
     total.beside_a_lexer_error += counts.beside_a_lexer_error;
     total.after_a_syntax_error += counts.after_a_syntax_error;
     total.left_without += counts.left_without;
+    total.inside_itself += counts.inside_itself;
     for (kind, count) in counts.completed {
         *total.completed.entry(kind).or_default() += count;
     }
@@ -1986,6 +2028,9 @@ fn the_reference_models() {
     }
     let erased: usize = total.erased.values().sum();
     assert!(erased > 3_000, "{total:?}");
+    // The cycles and the hidden names of the reference tests, which `fpp-check`
+    // refuses: each use is asked where it is written and without it
+    assert_eq!(total.inside_itself, 19, "{total:?}");
 }
 
 /// The models of the twelfth external review (`tests/models/reviewed`),
@@ -2820,6 +2865,8 @@ fn every_case_of_completion_has_a_model() {
 /// before: `|` is the cursor, in `m.fpp` or in the file it includes.
 #[test]
 fn a_definition_with_a_missing_name_is_read() {
+    // `!`: the name is that of the definition around the place, so it is read
+    // and not offered
     let models = [
         (
             "module M { enum E { X, Y } default |\n constant z = 1 }",
@@ -2903,19 +2950,19 @@ fn a_definition_with_a_missing_name_is_read() {
             "A2",
         ),
         // The only definition of the text, without a line end
-        ("constant a = |", "", "a"),
+        ("constant a = |", "", "!a"),
         // The next line starts with a keyword
         ("type A = |\ndictionary type B = U32", "", "B"),
-        ("module M { constant a = |\n constant z = 1 }", "", "a"),
+        ("module M { constant a = |\n constant z = 1 }", "", "!a"),
         ("module M { constant a = |\n constant z = 1 }", "", "z"),
-        ("constant b = 1\nconstant a = b + |", "", "a"),
+        ("constant b = 1\nconstant a = b + |", "", "!a"),
         ("constant b = 1\nconstant a = b + |", "", "b"),
         ("constant a = |\nconstant b = 1", "", "b"),
-        ("constant a = |\n", "", "a"),
+        ("constant a = |\n", "", "!a"),
         (
             "constant e3 = 1 / 0\nconstant e2 = 1 + \"a\"\nconstant e1 = |\n",
             "",
-            "e1",
+            "!e1",
         ),
         // A lexer error elsewhere
         (
@@ -2946,9 +2993,20 @@ fn a_definition_with_a_missing_name_is_read() {
         let document = Uri::from_str(&uri).unwrap();
         let (arm, offered) =
             fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
-        if !offered.iter().any(|label| label == name) {
+        let (name, own) = match name.strip_prefix('!') {
+            Some(name) => (name, true),
+            None => (name, false),
+        };
+        let read = |name: &str| {
+            use fpp_analysis::semantics::SymbolInterface;
+            (state.analysis.symbol_map.values()).any(|symbol| symbol.name().data == name)
+        };
+        if own && !read(name) {
+            failures.push(format!("{written:?}: `{name}` is not read"));
+        }
+        if offered.iter().any(|label| label == name) == own {
             failures.push(format!(
-                "{written:?}: `{name}` is not in {offered:?} ({arm:?})"
+                "{written:?}: `{name}` is wrong in {offered:?} ({arm:?})"
             ));
         }
         if offered

@@ -343,23 +343,15 @@ impl fpp_lsp_parser::Visitor for SemanticTokenVisitor {
                         SyntaxKind::DEF_STATE_MACHINE => SemanticTokenKind::StateMachine,
                         SyntaxKind::DEF_MODULE_TEMPLATE => SemanticTokenKind::Template,
                         SyntaxKind::TEMPLATE_PARAM => {
-                            match node.first_child_or_token_by_kind(&|k| {
-                                matches!(
-                                    k,
-                                    SyntaxKind::CONSTANT_KW
-                                        | SyntaxKind::TYPE_KW
-                                        | SyntaxKind::INSTANCE_KW
-                                )
-                            }) {
-                                Some(v) => match v.kind() {
-                                    SyntaxKind::CONSTANT_KW => SemanticTokenKind::Constant,
-                                    SyntaxKind::TYPE_KW => SemanticTokenKind::TypeTemplateArg,
-                                    SyntaxKind::INSTANCE_KW => {
-                                        SemanticTokenKind::InstanceTemplateArg
-                                    }
-                                    _ => unreachable!(),
-                                },
-                                // Fall back to constant
+                            // The keyword is in the parameter, before the name
+                            let keyword = node.parent().and_then(|parameter| {
+                                parameter.first_child_or_token_by_kind(&|k| {
+                                    matches!(k, SyntaxKind::TYPE_KW | SyntaxKind::INSTANCE_KW)
+                                })
+                            });
+                            match keyword.map(|keyword| keyword.kind()) {
+                                Some(SyntaxKind::TYPE_KW) => SemanticTokenKind::TypeTemplateArg,
+                                Some(_) => SemanticTokenKind::InstanceTemplateArg,
                                 None => SemanticTokenKind::Constant,
                             }
                         }
