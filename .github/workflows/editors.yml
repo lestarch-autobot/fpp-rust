@@ -44,7 +44,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        neovim_version: [ 'stable', 'nightly' ]
+        # The first is the minimum that editors/nvim/README.md declares
+        neovim_version: [ 'v0.11.0', 'stable', 'nightly' ]
     steps:
       - name: Checkout
         uses: actions/checkout@v4

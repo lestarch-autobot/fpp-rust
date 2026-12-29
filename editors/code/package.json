@@ -14,7 +14,7 @@
     "version": "1.0.32",
     "icon": "fprime-logo.png",
     "engines": {
-        "vscode": "^1.81.0"
+        "vscode": "^1.82.0"
     },
     "categories": [
         "Programming Languages"
@@ -587,7 +587,7 @@
         "@mermaid-js/layout-elk": "^0.2",
         "@types/js-yaml": "^4.0.9",
         "@types/node": "^22",
-        "@types/vscode": "^1.81.0",
+        "@types/vscode": "~1.82.0",
         "@vscode/test-electron": "^3.1.0",
         "@vscode/vsce": "^3.2.1",
         "css-loader": "^7.1.2",
