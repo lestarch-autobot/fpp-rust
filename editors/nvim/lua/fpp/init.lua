@@ -30,15 +30,29 @@ function M.server_cmd()
   }
 end
 
+--- The workspace root of a buffer: the nearest directory above it with the
+--- first of `root_markers` that any directory above it has. (Neovim 0.11 takes a
+--- list of markers as of equal priority, so they are looked up one by one.)
+---@param bufnr integer
+---@return string
+function M.root_dir(bufnr)
+  for _, marker in ipairs(M.config.root_markers) do
+    local root = vim.fs.root(bufnr, marker)
+    if root then
+      return root
+    end
+  end
+  return vim.fn.getcwd()
+end
+
 --- Start (or reuse) the FPP language server for the current buffer.
 local function start_client()
   local bufnr = vim.api.nvim_get_current_buf()
-  local root_dir = vim.fs.root(bufnr, M.config.root_markers) or vim.fn.getcwd()
 
   vim.lsp.start({
     name = "fpp",
     cmd = M.server_cmd(),
-    root_dir = root_dir,
+    root_dir = M.root_dir(bufnr),
     cmd_env = { RUST_BACKTRACE = "1" },
   }, { bufnr = bufnr })
 end

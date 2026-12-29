@@ -163,6 +163,24 @@ describe("fpp.nvim", function()
       end, 20))
     end)
 
+    -- 5.F2: Neovim 0.11 took the nearest directory with any of the markers, so
+    -- a submodule was a root of its own, with a server of its own
+    it("takes .fpp-lsp above a nested git repository as the root of every file", function()
+      vim.fn.delete(dir .. "/locs.fpp")
+      vim.fn.writefile({ "scanWorkspace: true" }, dir .. "/.fpp-lsp")
+      vim.fn.mkdir(dir .. "/lib/fprime/.git", "p")
+      vim.fn.mkdir(dir .. "/lib/fprime/Svc", "p")
+      vim.fn.mkdir(dir .. "/Top", "p")
+      for _, file in ipairs({ "/lib/fprime/Svc/a.fpp", "/Top/b.fpp" }) do
+        vim.fn.writefile({ "" }, dir .. file)
+        vim.cmd.edit(dir .. file)
+        assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+        assert.equals(vim.uv.fs_realpath(dir), vim.uv.fs_realpath(attached().config.root_dir))
+      end
+      assert.equals(1, #vim.lsp.get_clients({ name = "fpp" }))
+      vim.cmd("silent! %bwipeout!")
+    end)
+
     -- Fourteenth review, finding 8: the root was the repository, where the
     -- server finds no `.fpp-lsp`, and nothing was analyzed
     it("takes the directory of .fpp-lsp below a git repository as the root", function()
@@ -241,10 +259,15 @@ describe("fpp.nvim", function()
           return #offered > 0
         end, 20)
         local at
+        local word = typed:match("[%w_]*$")
         for index, item in ipairs(offered) do
-          if vim.tbl_get(item, "user_data", "nvim", "lsp", "completion_item", "label") == label then
+          local name = vim.tbl_get(item, "user_data", "nvim", "lsp", "completion_item", "label")
+          if name == label then
             at = index - 1
           end
+          -- 5.F11: Neovim 0.11 does not filter what the server answers, so the
+          -- first of all the names was selected and accepted
+          assert.is_true(vim.startswith(name:lower(), word:lower()), said .. ": offered: " .. name)
         end
         if at == nil then
           keys("<C-e><Esc>")

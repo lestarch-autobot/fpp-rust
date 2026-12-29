@@ -504,8 +504,11 @@ A completion item carries an edit (`textEdit`): the word before the cursor
 with the `$` before it, if one is written, is replaced by the name, with
 `$` before it when the name is a keyword. So no editor has to know what a
 word of FPP is: to Neovim `$` is no part of a word, and with a name alone
-(`insertText`) it wrote `$$module` for `$m`. When a `$` is typed the item
-is filtered by `$name` (`filterText`) and no keyword is offered. The
+(`insertText`) it wrote `$$module` for `$m`. The server offers only what
+starts with that word, in any case of the letters, because not every editor
+filters an item that carries an edit (Neovim 0.11 does not). When a `$` is
+typed the item is filtered by `$name` (`filterText`) and no keyword is
+offered. The
 server sends no snippet and no `sortText`; the edits of the action and of
 formatting name their ranges. After a `$` with no letter behind it the
 server offers what it offers at an incomplete name there, which in the

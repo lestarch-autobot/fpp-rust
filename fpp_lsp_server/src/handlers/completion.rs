@@ -348,6 +348,9 @@ fn tagged(
 ///   scopes (a parameter of a template and a constant around the template),
 ///   the first is the innermost, which is the one that the name stands for
 ///   there;
+/// - only what starts with the word before the cursor, in any case, is
+///   offered: a client need not filter (Neovim 0.11 does not filter an item
+///   with an edit, and accepted the first of all the names);
 /// - a name that is spelled like a keyword is inserted with the `$` that
 ///   makes it a name (`$time`), so what is inserted names the candidate.
 pub fn handle_completion(
@@ -368,7 +371,12 @@ pub(crate) fn completion_at(
     let Some(CompletionResponse::Array(mut items)) = answer else {
         return Ok((arm, None));
     };
-    let (length, escaped) = word.unwrap_or_default();
+    let Word { typed, escaped } = word.unwrap_or_default();
+    let length = typed.len() as u32 + u32::from(escaped);
+    items.retain(|item| {
+        (item.label.as_bytes().get(..typed.len()))
+            .is_some_and(|start| start.eq_ignore_ascii_case(typed.as_bytes()))
+    });
     if escaped {
         // `$` makes what follows a name: no keyword and no type of the
         // language (which give their own text) is written after it
@@ -401,6 +409,9 @@ pub(crate) fn completion_at(
             range: lsp_types::Range::new(start, position),
             new_text: item.insert_text.clone().unwrap_or(item.label.clone()),
         }));
+        // Not without `$`: the label is what a client then filters by, and
+        // Neovim 0.13 inserts a filter text that starts with what is typed
+        // when the new text (`$constant` for `c`) does not
         if escaped {
             item.filter_text = Some(format!("${}", item.label));
         }
@@ -408,14 +419,18 @@ pub(crate) fn completion_at(
     Ok((arm, Some(CompletionResponse::Array(items))))
 }
 
-/// The word that ends at the cursor, as the language has it (the letters,
-/// digits and `_` before the cursor, and the `$` before them that makes
-/// them a name): its length, and whether it starts with `$`. All of it is
-/// ASCII, so the length is the same in every position encoding.
-fn word_before(
-    state: &GlobalState,
-    place: &lsp_types::TextDocumentPositionParams,
-) -> Option<(u32, bool)> {
+/// The word that ends at the cursor, as the language has it. All of it is
+/// ASCII, so its length is the same in every position encoding.
+#[derive(Default)]
+struct Word {
+    /// The letters, digits and `_` before the cursor
+    typed: String,
+    /// Whether the `$` that makes them a name is before them
+    escaped: bool,
+}
+
+/// The [`Word`] before the cursor
+fn word_before(state: &GlobalState, place: &lsp_types::TextDocumentPositionParams) -> Option<Word> {
     let text: String = state.vfs.read_sync(place.text_document.uri.as_str()).ok()?;
     let cursor = position_to_offset(state, &place.text_document.uri, &place.position)? as usize;
     let before = text.as_bytes().get(..cursor)?;
@@ -423,8 +438,8 @@ fn word_before(
         .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'_')
         .count();
     let escaped = before.len() > letters && before[before.len() - letters - 1] == b'$';
-    let length = (letters + usize::from(escaped)).min(place.position.character as usize);
-    Some((length as u32, escaped))
+    let typed = String::from_utf8_lossy(&before[before.len() - letters..]).into_owned();
+    Some(Word { typed, escaped })
 }
 
 /// The candidates at a position, by the place of the cursor in the syntax
