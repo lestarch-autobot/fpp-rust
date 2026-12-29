@@ -26,9 +26,10 @@ Checked for every model (`fpp_core::ReportedErrors` decides the set):
   scala   (`--scala`: needs the reference tools) `expected.tsv` is what the
           reference prints now
 
-A place of the reference in column 0 is the line break that ends the line
-before. `fpp-query` draws the text of the error and so marks the end of that
-line; `display` of the bindings has the place of the reference.
+`fpp-query` draws the text at the token. Where the reference has another
+place (it counts an error after the end of a line as column 0 of the next),
+a note of the error says the place of the reference; `display` of the
+bindings has it.
 
 `fpp_python/tests/test_reported_errors.py` runs `py` and `pyp` from the same
 file.
@@ -151,16 +152,12 @@ def parse(cell):
     return (file, int(line), int(column), message, int(errors))
 
 
-def at_place(text, want, break_before=False):
-    """Whether `text` names the place of `want`. `break_before`: a place in
-    column 0 may be given as the line before, whose break it is."""
+def at_place(text, want):
+    """Whether `text` names the place of `want`."""
     file, line, column = want[:3]
     if file is None:
         return True
-    if re.search(re.escape(file) + r":%d:%d\b" % (line, column), text):
-        return True
-    return (break_before and column == 0
-            and re.search(re.escape(file) + r":%d:\d+\b" % (line - 1), text) is not None)
+    return re.search(re.escape(file) + r":%d:%d\b" % (line, column), text) is not None
 
 
 def is_crash(want):
@@ -187,7 +184,7 @@ def check_query(case, expected, query):
     errors = len(re.findall(r"^\s*--> ", text, re.M))
     first = text.split("\n\n")[0]
     message = want[3].replace("$PWD", os.path.realpath(directory))
-    if errors != want[4] or message not in first or not at_place(first, want, True):
+    if errors != want[4] or message not in first or not at_place(first, want):
         return "%d errors %r, the reference reports %r" % (errors, text[:400], want)
     return None
 

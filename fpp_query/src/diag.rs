@@ -68,7 +68,21 @@ impl DiagnosticEmitter for &mut StderrEmitter {
             }
             return;
         }
-        let rendered = OwnedDiagnostic::from(&diagnostic).render(&self.renderer);
+        let mut owned = OwnedDiagnostic::from(&diagnostic);
+        let mut rendered = owned.render(&self.renderer);
+        // The text is drawn where the token is. `fpp-check` counts an error
+        // after the end of a line as of the next line: its place is said
+        // where it is another
+        if let Some(place) = owned.reference_place.clone()
+            && !rendered.contains(&format!("--> {place}\n"))
+        {
+            owned.children.push(fpp_errors::OwnedDiagnosticMessage {
+                kind: fpp_core::DiagnosticMessageKind::Note,
+                message: format!("`fpp-check` reports this at {place}"),
+                snippet: None,
+            });
+            rendered = owned.render(&self.renderer);
+        }
         // One write for a diagnostic: the stream otherwise writes every
         // piece between two color sequences by itself
         let stderr = std::io::stderr();
