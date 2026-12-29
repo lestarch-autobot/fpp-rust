@@ -74,6 +74,11 @@ cli)
     # docs/test-timing.md, with what the clock decides there
     python3 scripts/check-timing.py --self-test
     python3 scripts/check-timing.py
+    # A module over 1,500 lines is named in the debt of STATUS.md
+    python3 scripts/check-large-modules.py --self-test
+    python3 scripts/check-large-modules.py
+    # A column of the reference is a character of the editor
+    python3 scripts/lsp-diagnostics-vs-check.py --self-test
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;
