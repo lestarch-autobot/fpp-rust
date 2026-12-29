@@ -1,5 +1,5 @@
 use crate::lsp::capabilities::PositionEncoding;
-use fpp_core::{DiagnosticData, DiagnosticEmitter};
+use fpp_core::{Admitted, DiagnosticData, DiagnosticEmitter, ReportedErrors};
 use lsp_types::{Diagnostic, DiagnosticRelatedInformation, DiagnosticSeverity, Location, Uri};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
@@ -31,7 +31,7 @@ struct LspDiagnosticsEmitterInner {
     /// of a text and nothing else of it: what the parser reports after it
     /// are places where it read on, and what the analysis reports there
     /// is of a text that was not written.
-    syntax_errors: FxHashMap<String, String>,
+    syntax_errors: FxHashMap<String, (String, ReportedErrors)>,
 }
 
 /// The diagnostics of the analysis, as the client is told them: grouped by
@@ -69,7 +69,7 @@ impl LspDiagnosticsEmitter {
     /// Whether the text of `uri` has a syntax error
     pub fn has_a_syntax_error_in(&self, uri: &str) -> bool {
         let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        inner.syntax_errors.values().any(|file| file == uri)
+        inner.syntax_errors.values().any(|(file, _)| file == uri)
             || (inner.missing_names.values().flatten()).any(|(file, _)| file == uri)
     }
 
@@ -263,6 +263,8 @@ thread_local! {
     /// Whether what the analysis on this thread reports from now on is
     /// left out: see [`analysis_goes_on`]
     static AFTER_AN_ERROR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Which errors of the analysis running on this thread are published
+    static OF_THE_ANALYSIS: std::cell::RefCell<ReportedErrors> = std::cell::RefCell::default();
 }
 
 /// The analysis of the server goes on where `fpp-check` ends
@@ -303,6 +305,7 @@ pub fn analysis_starts() {
     ERROR_REPORTED.set(false);
     WORK_AT_FIRST_ERROR.set(None);
     AFTER_AN_ERROR.set(false);
+    OF_THE_ANALYSIS.take();
 }
 
 /// Whether the analysis on this thread, which has done `work`, has done
@@ -349,13 +352,19 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
             && let Some(file) = diagnostic.span.file.upgrade()
         {
             let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            // Which errors are published is the rule of every tool
+            // (`fpp_core::ReportedErrors`), asked once for the text of
+            // each unit and once for the analysis
             match state.parsing.clone() {
-                // The first syntax error of the unit is the one reported
+                // The syntax errors of the unit that `fpp-syntax` reports
                 Some(unit) => {
-                    if state.syntax_errors.contains_key(&unit) {
+                    let (_, reported) = state
+                        .syntax_errors
+                        .entry(unit)
+                        .or_insert_with(|| (file.uri.clone(), ReportedErrors::default()));
+                    if reported.admit(&diagnostic) == Admitted::No {
                         return;
                     }
-                    state.syntax_errors.insert(unit, file.uri.clone());
                 }
                 // `fpp-check` ends at a syntax error and reports nothing
                 // of the analysis, in any file: what the analysis finds
@@ -374,7 +383,10 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                     // is the one of `fpp-check`: of what it reports after
                     // it, some passes would tell what follows from the
                     // first and some would not
-                    AFTER_AN_ERROR.set(true);
+                    let admitted = OF_THE_ANALYSIS.with_borrow_mut(|of| of.admit(&diagnostic));
+                    if admitted == Admitted::No {
+                        return;
+                    }
                 }
             }
         }
@@ -520,7 +532,7 @@ fn uris_to_paths(message: String) -> String {
 }
 
 /// The errors that the analyses of this process reported outside the one
-/// rule (`Analysis::errors_outside_the_rule`): what depends on the cause of
+/// rule (`fpp_analysis::errors_outside_the_rule`): what depends on the cause of
 /// such an error is not left out, and reports errors that follow from it
 static ERRORS_OUTSIDE_THE_RULE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 

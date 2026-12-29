@@ -6,9 +6,27 @@ use std::io::Write;
 /// the rest is left out
 pub use fpp_core::stack::DIAGNOSTICS_LIMIT;
 
+thread_local! {
+    /// Whether the model is being read on this thread: see [`of_the_model`]
+    static READING_THE_MODEL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `read`, which reads the model. Of the errors it reports, those are
+/// printed that `fpp-syntax -i` prints of the same files
+/// (`fpp_core::ReportedErrors`); the errors of a rules file are no errors
+/// of the reference and are all printed.
+pub fn of_the_model<T>(read: impl FnOnce() -> T) -> T {
+    let before = READING_THE_MODEL.replace(true);
+    let result = read();
+    READING_THE_MODEL.set(before);
+    result
+}
+
 pub struct StderrEmitter {
     renderer: Renderer,
     seen_errors: bool,
+    /// Which errors of the model `fpp-syntax -i` reports: those are printed
+    errors: fpp_core::ReportedErrors,
     emitted: usize,
 }
 
@@ -17,6 +35,7 @@ impl StderrEmitter {
         StderrEmitter {
             renderer: renderer(true),
             seen_errors: false,
+            errors: fpp_core::ReportedErrors::default(),
             emitted: 0,
         }
     }
@@ -36,6 +55,9 @@ impl DiagnosticEmitter for &mut StderrEmitter {
     fn emit(&mut self, diagnostic: DiagnosticData) {
         if diagnostic.level == Level::Error {
             self.seen_errors = true;
+        }
+        if READING_THE_MODEL.get() && !self.errors.writes(&diagnostic) {
+            return;
         }
         self.emitted += 1;
         if self.emitted > DIAGNOSTICS_LIMIT {

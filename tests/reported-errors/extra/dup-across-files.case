@@ -1,0 +1,1 @@
+{"model": "constant zok = 3\nconstant zu = 4\n", "twin": "constant zok = 3\n\n", "users": "constant zu = zok + 1\n", "first": 1, "last": 1}

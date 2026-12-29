@@ -5,6 +5,12 @@ present state and lists the open items; history goes here and, with the
 measurements, to [HISTORY.md](../HISTORY.md), so that an open item is not
 buried in it.
 
+## Developer tools (unit F)
+
+| Pull request | What it did |
+| --- | --- |
+| close-out WP-4 | One rule for the errors a tool reports, `fpp_core::ReportedErrors`: the first error, or every invalid token of the first file that has one, as the reference. `fpp-check` and the other compiler tools, `fpp-diagram`, `fpp-query`, the language server and the Python bindings all ask it; `fpp-query` and the bindings reported what followed from the first error. `Diagnostic.display` of the bindings has the line and column of `fpp-check`. `Analysis.errors_outside_the_rule` is no longer in the bindings (it counted for the editor). `scripts/reported-errors.py` and `fpp_python/tests/test_reported_errors.py`: 413 models of one error against `fpp-check` and `fpp-syntax -i` of the reference. |
+
 ## Reference pin (unit P)
 
 | Pull request | What it did |

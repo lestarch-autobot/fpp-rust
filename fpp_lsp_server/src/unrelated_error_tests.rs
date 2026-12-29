@@ -743,7 +743,7 @@ fn an_instance_in_the_range_of_another_is_left_out() {
                 .to_string()
         )]
     );
-    assert_eq!(state.analysis.errors_outside_the_rule(), 0);
+    assert_eq!(fpp_analysis::errors_outside_the_rule(&state.analysis), 0);
 }
 
 /// The analysis is older than the texts between an edit and the next

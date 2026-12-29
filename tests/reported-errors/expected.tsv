@@ -1,0 +1,414 @@
+# name | fpp-check | fpp-syntax -i of the reference: file, line, column, message, errors printed (- when accepted)
+u0002	|	zz-planted.fpp	7	19	) expected	1	|				!Error: Unknown option -i	1
+u0005	|	zz-planted.fpp	25	13	-> expected	1	|				!Error: Unknown option -i	1
+u0008	|	zz-planted.fpp	3	0	: expected	1	|				!Error: Unknown option -i	1
+u0011	|	zz-planted.fpp	5	11	= expected	1	|				!Error: Unknown option -i	1
+u0014	|	zz-planted.fpp	42	30	aIn2 is not a port instance of interface A_I	1	|				!Error: Unknown option -i	1
+u0017	|	zz-planted.fpp	16	12	T is not a telemetry channel of component C	1	|				!Error: Unknown option -i	1
+u0020	|	zz-planted.fpp	2	14	Integer is not an array type	1	|				!Error: Unknown option -i	1
+u0023	|	zz-planted.fpp	2	19	F64 is not an integer or enum type	1	|				!Error: Unknown option -i	1
+u0026	|	zz-planted.fpp	7	1	active component must have async input	1	|				!Error: Unknown option -i	1
+u0029	|	zz-planted.fpp	19	37	ambiguous pattern: instance textEvents has text event input ports textEventIn, textEventIn1	1	|				!Error: Unknown option -i	1
+u0032	|	zz-planted.fpp	15	34	ambiguous pattern: instance c has ping input ports BB, BBAaBB	1	|				!Error: Unknown option -i	1
+u0035	|	zz-planted.fpp	14	34	ambiguous pattern: instance c has ping input ports AaBBBB, Aa, BBAa2	1	|				!Error: Unknown option -i	1
+u0038	|	zz-planted.fpp	14	34	ambiguous pattern: instance c has ping output ports AaBBAa, BBBB, BBAa	1	|				!Error: Unknown option -i	1
+u0041	|	zz-planted.fpp	23	34	ambiguous pattern: instance commands has command reg input ports cmdRegIn, cmdRegIn1	1	|				!Error: Unknown option -i	1
+u0044	|	zz-planted.fpp	19	32	ambiguous pattern: instance events has event input ports eventIn, eventIn1	1	|				!Error: Unknown option -i	1
+u0047	|	zz-planted.fpp	19	33	ambiguous pattern: instance health has ping input ports pingIn, pingIn1	1	|				!Error: Unknown option -i	1
+u0050	|	zz-planted.fpp	20	32	ambiguous pattern: instance parameters has param get input ports prmGetIn, prmGetIn1	1	|				!Error: Unknown option -i	1
+u0053	|	zz-planted.fpp	9	28	ambiguous pattern: instance s has time get input ports a, b	1	|				!Error: Unknown option -i	1
+u0056	|	zz-planted.fpp	13	29	ambiguous pattern: instance s has time get input ports tg, tg2	1	|				!Error: Unknown option -i	1
+u0059	|	zz-planted.fpp	19	36	ambiguous pattern: instance telemetry has telemetry input ports tlmIn, tlmIn1	1	|				!Error: Unknown option -i	1
+u0062	|	zz-planted.fpp	17	31	ambiguous pattern: instance time has time get input ports timeGetIn, timeGetIn1	1	|				!Error: Unknown option -i	1
+u0065	|	zz-planted.fpp	2	14	array expression may not be empty	1	|				!Error: Unknown option -i	1
+u0068	|	zz-planted.fpp	5	3	async input port may not return a value	1	|				!Error: Unknown option -i	1
+u0071	|	zz-planted.fpp	5	16	b is not a valid port instance for matching	1	|				!Error: Unknown option -i	1
+u0074	|	zz-planted.fpp	64	1	base ID 256 for instance i_ebHGv7lVVg lies inside the ID range [256, 257] for instance i_pYUJFF5n	1	|				!Error: Unknown option -i	1
+u0077	|	zz-planted.fpp	12	1	base ID 256 for instance c1 lies inside the ID range [256, 256] for instance c2	1	|				!Error: Unknown option -i	1
+u0080	|	zz-planted.fpp	16	1	base ID 340282366920938463463374607431768211459 for instance d lies inside the ID range [340282366920938463463374607431768211456, 680564733841876926926749214863536422917] for instance c	1	|				!Error: Unknown option -i	1
+u0083	|	zz-planted.fpp	10	1	base ID 256 for instance i1 lies inside the ID range [256, 256] for instance Big	1	|				!Error: Unknown option -i	1
+u0086	|	zz-planted.fpp	10	1	base ID 512 for instance i1 lies inside the ID range [512, 513] for instance i3	1	|				!Error: Unknown option -i	1
+u0089	|	zz-planted.fpp	2	14	bool is not an integer or enum type	1	|				!Error: Unknown option -i	1
+u0092	|	zz-planted.fpp	34	27	cannot compute common type of F64 and bool	1	|				!Error: Unknown option -i	1
+u0095	|	zz-planted.fpp	2	16	cannot compute common type of Integer and string	1	|				!Error: Unknown option -i	1
+u0098	|	zz-planted.fpp	2	21	cannot compute common type of [2] Integer and [3] Integer	1	|				!Error: Unknown option -i	1
+u0101	|	zz-planted.fpp	7	18	cannot compute common type of array A and array B	1	|				!Error: Unknown option -i	1
+u0104	|	zz-planted.fpp	4	18	cannot compute common type of bool and Integer	1	|				!Error: Unknown option -i	1
+u0107	|	zz-planted.fpp	3	18	cannot compute common type of string and Integer	1	|				!Error: Unknown option -i	1
+u0110	|	zz-planted.fpp	33	16	cannot compute common type of { mAaBBBB: F64, mAaAaAa: [2] Integer, mBBAaAa: bool, mAaAaBB: bool, mAaBBAa: enum E } and { mAaAaAa: F64, mAaBBBB: string, mAaAaBB: F64, mBBAaAa: F64, mAaBBAa: Integer }	1	|				!Error: Unknown option -i	1
+u0113	|	zz-planted.fpp	33	16	cannot compute common type of { m_O0HOK0uzMHj: F64, m_o9DFL: string, m_1: F64, m__zKG: string, m_bDjugG_vv9y: string, m_CM8kpoP: { a: Integer }, m_CUqnTafO: F64, m_4B: { a: Integer }, m_CSBWTIwrG: F64, m_FZcm7_heSGzT: bool, m_HXS3GQ: bool, m_6RcYRwjBHiF: F64, m_Gnd: [2] Integer, m_D7gTl4: { a: Integer }, m_WCp: { a: Integer }, m_5F4D_cfVcVHS: Integer, m_hDBVg: enum E, m_aGFyh: Integer, m_c3aQ: F64, m_rA_5MpqCTWE: { a: Integer }, m_CrR: bool, m_25J: [2] Integer, m_kXp12Jfme0a: F64, m_XimAHHz7m13L: [2] Integer, m_VR0lu_ckk: enum E, m_IJh439TMa: [2] Integer, m_lPwagMS6: F64, m_vt9m: Integer, m_sj6: enum E, m_HLKjm: F64, m_loy0lf: string, m_0Ucm: enum E, m_jIC0YpWYPhK: string } and { m_O0HOK0uzMHj: Integer, m_o9DFL: enum E, m_1: bool, m__zKG: string, m_bDjugG_vv9y: { a: Integer }, m_CM8kpoP: enum E, m_CUqnTafO: bool, m_4B: Integer, m_CSBWTIwrG: enum E, m_FZcm7_heSGzT: bool, m_6RcYRwjBHiF: string, m_Gnd: Integer, m_D7gTl4: [2] Integer, m_WCp: [2] Integer, m_5F4D_cfVcVHS: enum E, m_hDBVg: F64, m_aGFyh: enum E, m_c3aQ: Integer, m_rA_5MpqCTWE: Integer, m_CrR: Integer, m_25J: string, m_kXp12Jfme0a: string, m_XimAHHz7m13L: bool, m_VR0lu_ckk: [2] Integer, m_IJh439TMa: bool, m_lPwagMS6: [2] Integer, m_vt9m: bool, m_sj6: { a: Integer }, m_HLKjm: F64, m_loy0lf: bool, m_0Ucm: { a: Integer }, m_jIC0YpWYPhK: [2] Integer }	1	|				!Error: Unknown option -i	1
+u0116	|	zz-planted.fpp	33	16	cannot compute common type of { mAa: Integer, m0: string, mBB: F64, m1: F64 } and { m0: [2] Integer, m1: string, q_SZ0QzjNTl: Integer }	1	|				!Error: Unknown option -i	1
+u0119	|	zz-planted.fpp	33	16	cannot compute common type of { m_zDaSx: enum E, m_1uw8gC: { a: Integer }, m_Dx: F64, m_Ndu: [2] Integer, m_Haq4tEBcSz: [2] Integer, m_D: Integer } and { m_D: Integer, m_Haq4tEBcSz: Integer, m_1uw8gC: bool }	1	|				!Error: Unknown option -i	1
+u0122	|	zz-planted.fpp	33	16	cannot compute common type of { m_8dEXJGzXeCas: { a: Integer }, m_29MTVmk: { a: Integer } } and { m_8dEXJGzXeCas: string, qBBAaAa: { a: Integer }, qAaAaBB: F64, qAaBBBB: { a: Integer }, qAaBBAa: { a: Integer }, qAaAaAa: Integer }	1	|				!Error: Unknown option -i	1
+u0125	|	zz-planted.fpp	2	16	cannot compute common type of { alpha: { q: Integer, r: string, zz: F64 }, b_2: { q: Integer, r: string, zz: F64 }, Kq: { q: Integer, r: string, zz: F64 }, zeta: { q: Integer, r: string, zz: F64 }, m1: { q: Integer, r: string, zz: F64 } } and Integer	1	|				!Error: Unknown option -i	1
+u0128	|	zz-planted.fpp	2	16	cannot compute common type of { e: Integer, a: Integer, b: Integer, c: Integer, d: Integer } and { e: string, a: string, b: string, c: string, d: string }	1	|				!Error: Unknown option -i	1
+u0131	|	zz-planted.fpp	33	16	cannot compute common type of { m7: bool, m2: F64, m4: enum E, m8: enum E, m1: enum E, m0: { a: Integer }, m3: Integer, m5: { a: Integer }, m6: F64, mAaBBBB: string, mBBBBAa: enum E, mBBBBBB: F64, mAaBBAa: bool, mAaAaBB: enum E, mBBAaAa: { a: Integer }, mAaAaAa: [2] Integer, mBBAaBB: string } and { m7: Integer, m2: [2] Integer, m4: enum E, m8: { a: Integer }, q4: F64, q0: string, q3: F64, q1: string, mAaAaBB: { a: Integer }, mBBBBBB: Integer, mBBAaBB: enum E, m5: string, q2: string }	1	|				!Error: Unknown option -i	1
+u0134	|	zz-planted.fpp	33	16	cannot compute common type of { m2: enum E, m1: Integer, m0: [2] Integer, m3: enum E, m4: { a: Integer }, mAaBB: bool, mBBAa: string, mAaAa: enum E, mBBBB: enum E } and { mBBBB: { a: Integer }, m0: { a: Integer }, m1: Integer, mBBAa: enum E }	1	|				!Error: Unknown option -i	1
+u0137	|	zz-planted.fpp	4	16	cannot compute common type of { n1: [2] Integer, BBBB0: bool, n2: string, BB3: Integer } and Integer	1	|				!Error: Unknown option -i	1
+u0140	|	zz-planted.fpp	3	16	cannot compute common type of { x: Integer, y: F64 } and [2] F64	1	|				!Error: Unknown option -i	1
+u0143	|	zz-planted.fpp	14	5	cannot connect output port of type P, which returns a value, to serial input port	1	|				!Error: Unknown option -i	1
+u0146	|	zz-planted.fpp	15	5	cannot connect port types P1 and P2	1	|				!Error: Unknown option -i	1
+u0149	|	zz-planted.fpp	14	5	cannot connect serial output port to input port of type P, which returns a value	1	|				!Error: Unknown option -i	1
+u0152	|	zz-planted.fpp	12	5	cannot connect to internal port	1	|				!Error: Unknown option -i	1
+u0155	|	zz-planted.fpp	2	25	cannot convert Integer to array A	1	|				!Error: Unknown option -i	1
+u0158	|	zz-planted.fpp	3	31	cannot convert Integer to bool	1	|				!Error: Unknown option -i	1
+u0161	|	zz-planted.fpp	2	22	cannot convert Integer to enum E	1	|				!Error: Unknown option -i	1
+u0164	|	zz-planted.fpp	2	21	cannot convert [2] Integer to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0167	|	zz-planted.fpp	2	21	cannot convert [2] Integer to a numeric type	1	|				!Error: Unknown option -i	1
+u0170	|	zz-planted.fpp	2	25	cannot convert [2] Integer to array B	1	|				!Error: Unknown option -i	1
+u0173	|	zz-planted.fpp	9	62	cannot convert [2] Integer to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0176	|	zz-planted.fpp	4	29	cannot convert [3] bool to array A	1	|				!Error: Unknown option -i	1
+u0179	|	zz-planted.fpp	34	27	cannot convert [3] { mAa: F64, mBB: F64, q0: Integer, rAa: Integer } to array A	1	|				!Error: Unknown option -i	1
+u0182	|	zz-planted.fpp	2	14	cannot convert [2] { a: Integer, b: Integer, c: Integer, d: Integer, AaAa: Integer, AaBB: Integer, BBBB: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0185	|	zz-planted.fpp	3	25	cannot convert [1] { alpha: Integer, b_2: Integer, Kq: Integer, zeta: Integer, m1: Integer } to array B	1	|				!Error: Unknown option -i	1
+u0188	|	zz-planted.fpp	2	14	cannot convert [2] { e: Integer, a: Integer, b: Integer, c: Integer, d: Integer, AaBB: Integer, BBBB: Integer, AaAa: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0191	|	zz-planted.fpp	4	14	cannot convert [3] { e: Integer, a: Integer, b: Integer, c: Integer, d: Integer, AaAa: Integer, AaBB: Integer, BBBB: Integer, BBAa: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0194	|	zz-planted.fpp	2	14	cannot convert [3] { e: Integer, f: Integer, a: Integer, b: Integer, c: Integer, d: Integer, AaBB: Integer, BBBB: Integer, AaAa: Integer, BBAa: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0197	|	zz-planted.fpp	2	14	cannot convert [2] { e: Integer, f: Integer, a: Integer, b: Integer, g: Integer, c: Integer, d: Integer, BBBB: Integer, AaAa: Integer, AaBB: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0200	|	zz-planted.fpp	2	14	cannot convert [2] { e: Integer, f: Integer, a: Integer, b: Integer, g: Integer, d: Integer, AaAa: Integer, AaBB: Integer, BBBB: Integer, c: Integer, h: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0203	|	zz-planted.fpp	3	25	cannot convert [3] { e: Integer, f: Integer, a: Integer, b: Integer, g: Integer, zz: string, d: Integer, c: Integer, h: F64 } to array A	1	|				!Error: Unknown option -i	1
+u0206	|	zz-planted.fpp	2	14	cannot convert [3] { e: Integer, f: Integer, a: Integer, i: bool, b: Integer, g: Integer, d: Integer, c: Integer, h: F64 } to a numeric type	1	|				!Error: Unknown option -i	1
+u0209	|	zz-planted.fpp	2	14	cannot convert [2] { e: Integer, f: Integer, b: Integer, g: Integer, d: Integer, a: Integer, Aa: Integer, BB: Integer, c: Integer, h: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0212	|	zz-planted.fpp	2	14	cannot convert [2] { e: Integer, f: Integer, g: Integer, h: Integer, AaAa: Integer, AaBB: Integer, BBBB: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0215	|	zz-planted.fpp	2	16	cannot convert [2] { m24: Integer, m13: Integer, AaBB: Integer, m37: Integer, m16: Integer, BBAaBB: Integer, AaAaAa: Integer, m32: Integer, m21: Integer } to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0218	|	zz-planted.fpp	2	16	cannot convert [5] { m39: Integer, m31: Integer, m18: Integer, BBBBBB: Integer, m26: Integer, m38: Integer, m33: Integer, m25: Integer, m0: Integer, AaBB: Integer, BBAa: Integer } to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0221	|	zz-planted.fpp	2	16	cannot convert [2] { m39: Integer, m13: Integer, m36: Integer, m22: Integer, AaAaBB: Integer, AaAaAa: Integer } to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0224	|	zz-planted.fpp	4	27	cannot convert [2] { m39: Integer, m13: Integer, m36: Integer, m22: Integer, AaAaBB: Integer, AaAaAa: Integer } to array A	1	|				!Error: Unknown option -i	1
+u0227	|	zz-planted.fpp	2	16	cannot convert [4] { m13: Integer, m18: Integer, m1: Integer, m36: Integer, BBBB: Integer, m6: Integer, m15: Integer, m11: Integer } to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0230	|	zz-planted.fpp	34	27	cannot convert [3] { m7: F64, m2: F64, m4: Integer, m8: Integer, m1: F64, q_7N: Integer, r_5: F64, r_dPkKijWX6: Integer, m3: F64, m0: F64, r_1: Integer, r_OrXZrGoKwsKi: F64, m6: F64, mBBBBBB: F64, mAaAaBB: Integer, mBBAaBB: Integer, mBBBBAa: F64, mAaAaAa: F64, mAaBBAa: F64, mBBAaAa: F64, mAaBBBB: Integer, m5: Integer, r_nKLhubMwFoi: F64 } to array A	1	|				!Error: Unknown option -i	1
+u0233	|	zz-planted.fpp	2	16	cannot convert [4] { m4: Integer, m13: Integer, m8: Integer, m34: Integer, m12: Integer, m19: Integer, m11: Integer, m32: Integer, m2: Integer, m17: Integer, m29: Integer, m18: Integer, m22: Integer, BBAaAa: Integer, AaBBBB: Integer, AaAaAa: Integer, m0: Integer, BBBB: Integer, AaBB: Integer, BBAa: Integer } to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0236	|	zz-planted.fpp	34	27	cannot convert [3] { m2: F64, r0: Integer, m0: Integer, mBB: F64, mAa: Integer, q_1T: Integer, m1: Integer } to array A	1	|				!Error: Unknown option -i	1
+u0239	|	zz-planted.fpp	34	27	cannot convert [3] { m2: Integer, r0: Integer, m1: F64, m0: F64, m3: Integer } to array A	1	|				!Error: Unknown option -i	1
+u0242	|	zz-planted.fpp	3	25	cannot convert [2] { t: Integer } to array B	1	|				!Error: Unknown option -i	1
+u0245	|	zz-planted.fpp	7	27	cannot convert [3] { x: Integer, e: enum E } to array A	1	|				!Error: Unknown option -i	1
+u0248	|	zz-planted.fpp	3	25	cannot convert [2] { x: Integer, y: Integer, zz: Integer, BBBB: Integer, AaAa: Integer, BBAa: Integer, AaBB: Integer } to array A	1	|				!Error: Unknown option -i	1
+u0251	|	zz-planted.fpp	2	26	cannot convert bool to a numeric type	1	|				!Error: Unknown option -i	1
+u0254	|	zz-planted.fpp	2	26	cannot convert bool to array E	1	|				!Error: Unknown option -i	1
+u0257	|	zz-planted.fpp	3	61	cannot convert bool to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0260	|	zz-planted.fpp	3	25	cannot convert enum Y to array E	1	|				!Error: Unknown option -i	1
+u0263	|	zz-planted.fpp	2	25	cannot convert enum E to enum F	1	|				!Error: Unknown option -i	1
+u0266	|	zz-planted.fpp	6	185	cannot convert string to U32	1	|				!Error: Unknown option -i	1
+u0269	|	zz-planted.fpp	3	26	cannot convert string to a numeric type	1	|				!Error: Unknown option -i	1
+u0272	|	zz-planted.fpp	2	29	cannot convert string to array A	1	|				!Error: Unknown option -i	1
+u0275	|	zz-planted.fpp	2	27	cannot convert string to enum E	1	|				!Error: Unknown option -i	1
+u0278	|	zz-planted.fpp	10	19	cannot convert value { a = [ 1 ], b = [ 2, 3, 5 ] } to type struct S	1	|				!Error: Unknown option -i	1
+u0281	|	zz-planted.fpp	2	14	cannot convert { E: [2] { s: Integer, t: Integer, u: Integer, v: Integer, q: Integer, r: Integer, BB: Integer, Aa: Integer }, C: Integer, D: Integer, Aa: Integer, BB: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0284	|	zz-planted.fpp	2	27	cannot convert { alpha: Integer, b_2: Integer, Kq: Integer, zeta: Integer, m1: Integer } to array A	1	|				!Error: Unknown option -i	1
+u0287	|	zz-planted.fpp	2	59	cannot convert { e: Integer, f: Integer, a: Integer, b: Integer, c: Integer, d: Integer } to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0290	|	zz-planted.fpp	2	69	cannot convert { e: Integer, f: string, a: Integer, b: Integer, c: Integer, d: Integer } to struct S	1	|				!Error: Unknown option -i	1
+u0293	|	zz-planted.fpp	2	69	cannot convert { e: Integer, j: Integer, a: Integer, i: Integer, b: Integer, g: Integer, d: Integer, c: Integer, h: Integer } to struct S	1	|				!Error: Unknown option -i	1
+u0296	|	zz-planted.fpp	6	19	cannot convert { inner: { a: string } } to struct S	1	|				!Error: Unknown option -i	1
+u0299	|	zz-planted.fpp	2	14	cannot convert { m7: Integer, m2: Integer, m4: Integer, m8: Integer, m1: Integer, m9: Integer, m6: Integer, m3: Integer, m5: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0302	|	zz-planted.fpp	7	60	cannot convert { minutes: Integer } to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0305	|	zz-planted.fpp	9	27	cannot convert { n2: [2] Integer, n8: [2] Integer, Aa1: string, AaAa5: [2] Integer, n9: [2] Integer, BB11: bool, n0: [2] Integer, Aa10: string, n4: [2] Integer, n7: bool, BBBB3: [2] Integer, n12: bool, BBBB6: [2] Integer } to array A	1	|				!Error: Unknown option -i	1
+u0308	|	zz-planted.fpp	3	27	cannot convert { s: { x: [2] Integer } } to struct U	1	|				!Error: Unknown option -i	1
+u0311	|	zz-planted.fpp	5	11	cannot convert { seconds: Integer, minutes: Integer } to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0314	|	zz-planted.fpp	11	11	cannot convert { seconds: Integer, useconds: Integer, extra: Integer } to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0317	|	zz-planted.fpp	9	62	cannot convert { seconds: Integer, useconds: Integer, x: Integer } to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0320	|	zz-planted.fpp	9	62	cannot convert { seconds: [1] Integer } to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0323	|	zz-planted.fpp	9	62	cannot convert { seconds: bool } to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0326	|	zz-planted.fpp	9	62	cannot convert { seconds: string } to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0329	|	zz-planted.fpp	2	24	cannot convert { x: Integer } to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0332	|	zz-planted.fpp	2	14	cannot convert { x: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0335	|	zz-planted.fpp	2	27	cannot convert { x: Integer } to array A	1	|				!Error: Unknown option -i	1
+u0338	|	zz-planted.fpp	9	62	cannot convert { x: Integer } to { seconds: U32, useconds: U32 }	1	|				!Error: Unknown option -i	1
+u0341	|	zz-planted.fpp	2	14	cannot convert { x: Integer, AaAa: Integer, BBBB: Integer, AaBB: Integer, BBAa: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0344	|	zz-planted.fpp	5	13	cannot convert { x: Integer, e: enum E, a: [3] Integer, b: Integer } to struct S	1	|				!Error: Unknown option -i	1
+u0347	|	zz-planted.fpp	2	25	cannot convert { x: Integer, y: Integer } to a numeric or string type	1	|				!Error: Unknown option -i	1
+u0350	|	zz-planted.fpp	2	14	cannot convert { x: Integer, y: Integer, v: Integer, w: Integer, z: Integer, BBAa: Integer, AaBB: Integer, BBBB: Integer, AaAa: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0353	|	zz-planted.fpp	2	14	cannot convert { x: Integer, y: Integer, w: Integer, z: Integer, BBBB: Integer, AaAa: Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0356	|	zz-planted.fpp	2	14	cannot convert { x: Integer, y: [2] Integer } to a numeric type	1	|				!Error: Unknown option -i	1
+u0359	|	zz-planted.fpp	2	32	cannot convert { x: [3] Integer } to struct S	1	|				!Error: Unknown option -i	1
+u0362	|	zz-planted.fpp	2	14	cannot convert { x: bool } to a numeric type	1	|				!Error: Unknown option -i	1
+u0365	|	zz-planted.fpp	4	31	cannot convert { x: bool } to struct S	1	|				!Error: Unknown option -i	1
+u0368	|	zz-planted.fpp	2	28	cannot convert { x: string } to struct S	1	|				!Error: Unknown option -i	1
+u0374	|	zz-planted.fpp	2	1	redefinition of symbol a	1	|				!Error: Unknown option -i	1
+u0382	|	zz-planted.fpp	14	26	channel b.X is not in the dictionary for topology T	1	|				!Error: Unknown option -i	1
+u0385	|	zz-planted.fpp	5	2	choice C is unreachable	1	|				!Error: Unknown option -i	1
+u0388	|	zz-planted.fpp	6	3	choice alpha is unreachable	1	|				!Error: Unknown option -i	1
+u0391	|	zz-planted.fpp	11	3	choice gamma is unreachable	1	|				!Error: Unknown option -i	1
+u0394	|	zz-planted.fpp	6	2	choice m1 is unreachable	1	|				!Error: Unknown option -i	1
+u0397	|	zz-planted.fpp	3	3	command may not have ref parameters	1	|				!Error: Unknown option -i	1
+u0400	|	zz-planted.fpp	9	3	command recv port may not specify input kind	1	|				!Error: Unknown option -i	1
+u0403	|	zz-planted.fpp	16	3	component that specifies containers must specify at least one record	1	|				!Error: Unknown option -i	1
+u0406	|	zz-planted.fpp	16	3	component that specifies records must specify at least one container	1	|				!Error: Unknown option -i	1
+u0409	|	zz-planted.fpp	1	1	component with command specifiers must have command recv port	1	|				!Error: Unknown option -i	1
+u0412	|	zz-planted.fpp	1	1	component with data product specifiers must have product get port or product request port	1	|				!Error: Unknown option -i	1
+u0415	|	zz-planted.fpp	5	1	component with data product specifiers must have product send port	1	|				!Error: Unknown option -i	1
+u0418	|	zz-planted.fpp	1	1	component with event specifiers must have event port	1	|				!Error: Unknown option -i	1
+u0421	|	zz-planted.fpp	3	1	component with event specifiers must have text event port	1	|				!Error: Unknown option -i	1
+u0424	|	zz-planted.fpp	1	1	component with parameter specifiers must have param get port	1	|				!Error: Unknown option -i	1
+u0427	|	zz-planted.fpp	8	1	component with product request specifier must have product recv port	1	|				!Error: Unknown option -i	1
+u0430	|	zz-planted.fpp	1	1	component with telemetry specifiers must have telemetry port	1	|				!Error: Unknown option -i	1
+u0433	|	zz-planted.fpp	4	3	deployment topology cannot appear inside a module template	1	|				!Error: Unknown option -i	1
+u0436	|	zz-planted.fpp	5	3	deployment topology cannot appear inside a module template expansion	1	|				!Error: Unknown option -i	1
+u0439	|	zz-planted.fpp	2	1	dictionary constant must have a numeric, Boolean, string, or enum type	1	|				!Error: Unknown option -i	1
+u0442	|	zz-planted.fpp	2	1	dictionary type is not displayable	1	|				!Error: Unknown option -i	1
+u0445	|	zz-planted.fpp	3	16	division by zero	1	|				!Error: Unknown option -i	1
+u0448	|	zz-planted.fpp	4	3	duplicate command name C	1	|				!Error: Unknown option -i	1
+u0451	|	zz-planted.fpp	6	3	duplicate command pattern	1	|				!Error: Unknown option -i	1
+u0454	|	zz-planted.fpp	32	7	duplicate connection at matched port pIn[0]	1	|				!Error: Unknown option -i	1
+u0457	|	zz-planted.fpp	25	5	duplicate connection at output port 0	1	|				!Error: Unknown option -i	1
+u0460	|	zz-planted.fpp	29	5	duplicate connection between a matched port array and a single instance	1	|				!Error: Unknown option -i	1
+u0463	|	zz-planted.fpp	4	3	duplicate container name C	1	|				!Error: Unknown option -i	1
+u0466	|	zz-planted.fpp	3	17	duplicate enum value 2	1	|				!Error: Unknown option -i	1
+u0469	|	zz-planted.fpp	4	3	duplicate event name E	1	|				!Error: Unknown option -i	1
+u0472	|	zz-planted.fpp	7	3	duplicate health pattern	1	|				!Error: Unknown option -i	1
+u0475	|	zz-planted.fpp	5	3	duplicate identifier value (16 dec, 10 hex)	1	|				!Error: Unknown option -i	1
+u0478	|	zz-planted.fpp	10	3	duplicate initialization for phase 0	1	|				!Error: Unknown option -i	1
+u0481	|	zz-planted.fpp	8	3	duplicate instance A	1	|				!Error: Unknown option -i	1
+u0484	|	zz-planted.fpp	5	3	duplicate instance a1	1	|				!Error: Unknown option -i	1
+u0487	|	zz-planted.fpp	10	3	duplicate instance c	1	|				!Error: Unknown option -i	1
+u0490	|	zz-planted.fpp	25	3	duplicate instance c2	1	|				!Error: Unknown option -i	1
+u0493	|	zz-planted.fpp	5	2	duplicate instance ei	1	|				!Error: Unknown option -i	1
+u0496	|	zz-planted.fpp	6	5	duplicate interface I	1	|				!Error: Unknown option -i	1
+u0499	|	zz-planted.fpp	3	35	duplicate limit	1	|				!Error: Unknown option -i	1
+u0502	|	zz-planted.fpp	5	3	duplicate opcode value (16 dec, 10 hex)	1	|				!Error: Unknown option -i	1
+u0505	|	zz-planted.fpp	2	2	duplicate opcode value (99999999999999999999999999999999999999999999999 dec, 118427B3B4A05BC8A8A4DE8459867FFFFFFFFFFF hex)	1	|				!Error: Unknown option -i	1
+u0508	|	zz-planted.fpp	14	5	duplicate packet name P1	1	|				!Error: Unknown option -i	1
+u0511	|	zz-planted.fpp	3	26	duplicate parameter a	1	|				!Error: Unknown option -i	1
+u0514	|	zz-planted.fpp	4	3	duplicate parameter name P	1	|				!Error: Unknown option -i	1
+u0517	|	zz-planted.fpp	5	5	duplicate port instance P	1	|				!Error: Unknown option -i	1
+u0520	|	zz-planted.fpp	4	1	duplicate port instance a	1	|				!Error: Unknown option -i	1
+u0523	|	zz-planted.fpp	10	3	duplicate port instance command recv	1	|				!Error: Unknown option -i	1
+u0526	|	zz-planted.fpp	5	3	duplicate port instance p	1	|				!Error: Unknown option -i	1
+u0529	|	zz-planted.fpp	31	2	duplicate port instance ptau1	1	|				!Error: Unknown option -i	1
+u0532	|	zz-planted.fpp	7	3	duplicate port instance x	1	|				!Error: Unknown option -i	1
+u0535	|	zz-planted.fpp	4	3	duplicate record name R	1	|				!Error: Unknown option -i	1
+u0538	|	zz-planted.fpp	4	1	duplicate state machine instance name m	1	|				!Error: Unknown option -i	1
+u0541	|	zz-planted.fpp	4	3	duplicate state machine instance name s1	1	|				!Error: Unknown option -i	1
+u0544	|	zz-planted.fpp	2	26	duplicate struct member a	1	|				!Error: Unknown option -i	1
+u0547	|	zz-planted.fpp	2	23	duplicate struct member x	1	|				!Error: Unknown option -i	1
+u0550	|	zz-planted.fpp	7	1	duplicate system definition	1	|				!Error: Unknown option -i	1
+u0553	|	zz-planted.fpp	4	3	duplicate telemetry channel name T	1	|				!Error: Unknown option -i	1
+u0556	|	zz-planted.fpp	14	3	duplicate telemetry packet set P	1	|				!Error: Unknown option -i	1
+u0559	|	zz-planted.fpp	6	4	duplicate use of signal s in state S	1	|				!Error: Unknown option -i	1
+u0562	|	zz-planted.fpp	8	2	encountered a choice cycle:	1	|				!Error: Unknown option -i	1
+u0565	|	zz-planted.fpp	3	3	encountered a use-def cycle:	1	|				!Error: Unknown option -i	1
+u0568	|				end of input	1	|				!Error: Unknown option -i	1
+u0571	|	zz-planted.fpp	2	1	enum constants must be all explicit or all implied	1	|				!Error: Unknown option -i	1
+u0574	|	zz-planted.fpp	2	1	enum must define at least one constant	1	|				!Error: Unknown option -i	1
+u0577	|	zz-planted.fpp	3	3	event may not have ref parameters	1	|				!Error: Unknown option -i	1
+u0580	|	zz-planted.fpp	3	3	event throttle count must be greater than zero	1	|				!Error: Unknown option -i	1
+u0583	|	zz-planted.fpp	5	1	expected 1 template argument, got 0	1	|				!Error: Unknown option -i	1
+u0586	|	zz-planted.fpp	5	1	expected 0 template arguments, got 1	1	|				!Error: Unknown option -i	1
+u0589	|	zz-planted.fpp	3	1	expression expected	1	|				!Error: Unknown option -i	1
+u0592	|	zz-planted.fpp	9	5	failed to import interface	1	|				!Error: Unknown option -i	1
+u0595	|	zz-planted.fpp	14	19	group expected	1	|				!Error: Unknown option -i	1
+u0598	|	zz-planted.fpp	5	16	i is not a valid port instance for matching	1	|				!Error: Unknown option -i	1
+u0601	|	zz-planted.fpp	25	16	identifier expected	1	|				!Error: Unknown option -i	1
+u0604	|	zz-planted.fpp	32	7	implicit duplicate connection at matched port pIn[0]	1	|				!Error: Unknown option -i	1
+u0607	|	zz-planted.fpp	5	1	initial transition of state must go to state or choice defined in the same state	1	|				!Error: Unknown option -i	1
+u0610	|	zz-planted.fpp	18	37	instance textEvents has no text event input port	1	|				!Error: Unknown option -i	1
+u0613	|	zz-planted.fpp	8	33	instance a is not a member of topology T	1	|				!Error: Unknown option -i	1
+u0616	|	zz-planted.fpp	10	13	instance a2 is not a member of topology T	1	|				!Error: Unknown option -i	1
+u0619	|	zz-planted.fpp	16	34	instance alpha is not a member of topology Top	1	|				!Error: Unknown option -i	1
+u0622	|	zz-planted.fpp	25	30	instance beta has no event input port	1	|				!Error: Unknown option -i	1
+u0625	|	zz-planted.fpp	19	30	instance beta is not a member of topology Top	1	|				!Error: Unknown option -i	1
+u0628	|	zz-planted.fpp	21	45	instance c has no command reg port	1	|				!Error: Unknown option -i	1
+u0631	|	zz-planted.fpp	17	41	instance c has no event port	1	|				!Error: Unknown option -i	1
+u0634	|	zz-planted.fpp	18	45	instance c has no param get port	1	|				!Error: Unknown option -i	1
+u0637	|	zz-planted.fpp	8	30	instance c has no ping input port	1	|				!Error: Unknown option -i	1
+u0640	|	zz-planted.fpp	17	49	instance c has no telemetry port	1	|				!Error: Unknown option -i	1
+u0643	|	zz-planted.fpp	18	50	instance c has no text event port	1	|				!Error: Unknown option -i	1
+u0646	|	zz-planted.fpp	5	28	instance c has no time get input port	1	|				!Error: Unknown option -i	1
+u0649	|	zz-planted.fpp	16	39	instance c has no time get port	1	|				!Error: Unknown option -i	1
+u0652	|	zz-planted.fpp	5	12	instance c is not a member of topology A	1	|				!Error: Unknown option -i	1
+u0655	|	zz-planted.fpp	13	16	instance c2 is not a member of topology T	1	|				!Error: Unknown option -i	1
+u0658	|	zz-planted.fpp	21	34	instance commands has no command reg input port	1	|				!Error: Unknown option -i	1
+u0661	|	zz-planted.fpp	5	32	instance d has no command reg input port	1	|				!Error: Unknown option -i	1
+u0664	|	zz-planted.fpp	4	32	instance d is not a member of topology T	1	|				!Error: Unknown option -i	1
+u0667	|	zz-planted.fpp	18	32	instance events has no event input port	1	|				!Error: Unknown option -i	1
+u0670	|	zz-planted.fpp	17	33	instance health has no ping input port	1	|				!Error: Unknown option -i	1
+u0673	|	zz-planted.fpp	18	30	instance mu is not a member of topology Top	1	|				!Error: Unknown option -i	1
+u0676	|	zz-planted.fpp	20	17	instance omega is not a member of topology Top	1	|				!Error: Unknown option -i	1
+u0679	|	zz-planted.fpp	18	32	instance parameters has no param get input port	1	|				!Error: Unknown option -i	1
+u0682	|	zz-planted.fpp	11	33	instance q has no time get port	1	|				!Error: Unknown option -i	1
+u0685	|	zz-planted.fpp	10	30	instance s has no event input port	1	|				!Error: Unknown option -i	1
+u0688	|	zz-planted.fpp	11	30	instance s has no param set input port	1	|				!Error: Unknown option -i	1
+u0691	|	zz-planted.fpp	18	36	instance telemetry has no telemetry input port	1	|				!Error: Unknown option -i	1
+u0694	|	zz-planted.fpp	16	31	instance time has no time get input port	1	|				!Error: Unknown option -i	1
+u0697	|	zz-planted.fpp	3	3	internal port may not have ref parameters	1	|				!Error: Unknown option -i	1
+u0700	|	zz-planted.fpp	13	10	invalid argument for template parameter Ty: expected a type argument, got a instance argument	1	|				!Error: Unknown option -i	1
+u0703	|	zz-planted.fpp	13	10	invalid argument for template parameter i: expected a instance argument, got a constant argument	1	|				!Error: Unknown option -i	1
+u0706	|	zz-planted.fpp	13	10	invalid argument for template parameter p: expected a constant argument, got a instance argument	1	|				!Error: Unknown option -i	1
+u0709	|	zz-planted.fpp	2	12	invalid array size -1	1	|				!Error: Unknown option -i	1
+u0712	|	zz-planted.fpp	3	1	invalid component instance definition a: active component must have queue size	1	|				!Error: Unknown option -i	1
+u0715	|	zz-planted.fpp	9	1	invalid component instance definition c: active component must have queue size	1	|				!Error: Unknown option -i	1
+u0718	|	zz-planted.fpp	5	33	invalid component instance definition c: passive component may not have CPU affinity	1	|				!Error: Unknown option -i	1
+u0721	|	zz-planted.fpp	11	7	invalid component instance definition c: queued component may not have CPU affinity	1	|				!Error: Unknown option -i	1
+u0724	|	zz-planted.fpp	9	1	invalid component instance definition c: queued component must have queue size	1	|				!Error: Unknown option -i	1
+u0727	|	zz-planted.fpp	7	38	invalid component instance definition e8: passive component may not have queue size	1	|				!Error: Unknown option -i	1
+u0730	|	zz-planted.fpp	3	47	invalid component instance definition q: queued component may not have CPU affinity	1	|				!Error: Unknown option -i	1
+u0733	|	zz-planted.fpp	2	33	invalid component instance definition s: passive component may not have CPU affinity	1	|				!Error: Unknown option -i	1
+u0736	|	zz-planted.fpp	9	5	invalid directions input -> output (should be output -> input)	1	|				!Error: Unknown option -i	1
+u0739	|	zz-planted.fpp	31	5	invalid directions output -> output (should be output -> input)	1	|				!Error: Unknown option -i	1
+u0742	|	zz-planted.fpp	2	26	invalid format string: 	1	|				!Error: Unknown option -i	1
+u0745	|	zz-planted.fpp	2	24	invalid format string: T is not a floating-point type	1	|				!Error: Unknown option -i	1
+u0748	|	zz-planted.fpp	2	24	invalid format string: T is not an integer type	1	|				!Error: Unknown option -i	1
+u0751	|	zz-planted.fpp	2	25	invalid format string: array H is not an integer type	1	|				!Error: Unknown option -i	1
+u0754	|	zz-planted.fpp	3	49	invalid format string: bool is not an integer type	1	|				!Error: Unknown option -i	1
+u0757	|	zz-planted.fpp	2	26	invalid format string: missing replacement field	1	|				!Error: Unknown option -i	1
+u0760	|	zz-planted.fpp	2	26	invalid format string: precision value 1000 is out of range	1	|				!Error: Unknown option -i	1
+u0763	|	zz-planted.fpp	4	29	invalid format string: string is not a floating-point type	1	|				!Error: Unknown option -i	1
+u0766	|	zz-planted.fpp	5	24	invalid format string: struct S is not a floating-point type	1	|				!Error: Unknown option -i	1
+u0769	|	zz-planted.fpp	2	26	invalid format string: too many replacement fields	1	|				!Error: Unknown option -i	1
+u0772	|	zz-planted.fpp	3	26	invalid integer value -1	1	|				!Error: Unknown option -i	1
+u0775	|	zz-planted.fpp	9	12	invalid port number 1 for port c.pOut (max is 0)	1	|				!Error: Unknown option -i	1
+u0778	|	zz-planted.fpp	5	5	invalid qualifier Fw.DpCfg: not a module symbol	1	|				!Error: Unknown option -i	1
+u0781	|	zz-planted.fpp	2	19	invalid shift amount	1	|				!Error: Unknown option -i	1
+u0784	|	zz-planted.fpp	3	27	invalid string size -1	1	|				!Error: Unknown option -i	1
+u0787	|	zz-planted.fpp	2	3	invalid telemetry packet set P	1	|				!Error: Unknown option -i	1
+u0790	|	zz-planted.fpp	2	1	invalid token: '<'	2	|				!Error: Unknown option -i	1
+u0793	|	zz-planted.fpp	2	1	invalid token: '>'	2	|				!Error: Unknown option -i	1
+u0796	|	zz-planted.fpp	7	14	invalid token: Invalid literal number	1	|				!Error: Unknown option -i	1
+u0799	|	zz-planted.fpp	2	14	invalid token: invalid literal number	1	|				!Error: Unknown option -i	1
+u0802	|	zz-planted.fpp	2	16	invalid token: invalid usage of '$', expected identifier	1	|				!Error: Unknown option -i	1
+u0805	|	zz-planted.fpp	2	14	invalid token: missing string double quote closure	1	|				!Error: Unknown option -i	1
+u0808	|	zz-planted.fpp	2	15	invalid token: unicode value 0, hex 0x0	1	|				!Error: Unknown option -i	1
+u0811	|	zz-planted.fpp	2	14	invalid token: unicode value 126, hex 0x7e	1	|				!Error: Unknown option -i	1
+u0814	|	zz-planted.fpp	3	1	redefinition of symbol a	1	|				!Error: Unknown option -i	1
+u0817	|	zz-planted.fpp	3	14	invalid token: unicode value 55357, hex 0xd83d	2	|				!Error: Unknown option -i	1
+u0820	|	zz-planted.fpp	26	8	invalid token: unicode value 220, hex 0xdc	2	|				!Error: Unknown option -i	1
+u0823	|	zz-planted.fpp	3	13	invalid token: unicode value 233, hex 0xe9	1	|				!Error: Unknown option -i	1
+u0826	|	zz-planted.fpp	2	1	invalid token: unicode value 65279, hex 0xfeff	1	|				!Error: Unknown option -i	1
+u0829	|	zz-planted.fpp	5	14	invalid use of symbol M: not a component instance or topology symbol	1	|				!Error: Unknown option -i	1
+u0832	|	zz-planted.fpp	4	13	invalid use of symbol M: not a component symbol	1	|				!Error: Unknown option -i	1
+u0835	|	zz-planted.fpp	2	14	invalid use of symbol E: not a constant symbol	1	|				!Error: Unknown option -i	1
+u0838	|	zz-planted.fpp	5	10	invalid use of symbol M: not a interface symbol	1	|				!Error: Unknown option -i	1
+u0841	|	zz-planted.fpp	5	20	invalid use of symbol M: not a port symbol	1	|				!Error: Unknown option -i	1
+u0844	|	zz-planted.fpp	11	14	invalid use of symbol T: not a qualifier	1	|				!Error: Unknown option -i	1
+u0847	|	zz-planted.fpp	4	32	invalid use of symbol M: not a state machine symbol	1	|				!Error: Unknown option -i	1
+u0850	|	zz-planted.fpp	4	8	invalid use of symbol M: not a template symbol	1	|				!Error: Unknown option -i	1
+u0853	|	zz-planted.fpp	4	11	invalid use of symbol M: not a topology symbol	1	|				!Error: Unknown option -i	1
+u0856	|	zz-planted.fpp	2	10	invalid use of symbol C: not a type symbol	1	|				!Error: Unknown option -i	1
+u0859	|	zz-planted.fpp	2	1	invalid use of symbol T: topology used here must be a deployment topology	1	|				!Error: Unknown option -i	1
+u0862	|	zz-planted.fpp	3	25	invalid use of symbol U: use of deployment topology is not allowed here	1	|				!Error: Unknown option -i	1
+u0865	|	zz-planted.fpp	6	16	invalid use of symbol a: not a constant symbol	1	|				!Error: Unknown option -i	1
+u0868	|	zz-planted.fpp	3	11	invalid use of symbol c: not a topology symbol	1	|				!Error: Unknown option -i	1
+u0871	|	zz-planted.fpp	25	44	invalid use of symbol i: not a component instance symbol	1	|				!Error: Unknown option -i	1
+u0874	|	zz-planted.fpp	9	5	invalid use of symbol i: use of deployment topology is not allowed here	1	|				!Error: Unknown option -i	1
+u0877	|	zz-planted.fpp	11	20	ip is not a port instance of interface I	1	|				!Error: Unknown option -i	1
+u0880	|	zz-planted.fpp	9	8	ip is not a valid port instance for matching	1	|				!Error: Unknown option -i	1
+u0883	|	zz-planted.fpp	35	18	mismatched port numbers (1 vs. 0)	1	|				!Error: Unknown option -i	1
+u0886	|	zz-planted.fpp	7	3	mismatched port sizes (2 vs. 3)	1	|				!Error: Unknown option -i	1
+u0889	|				module member expected	1	|				!Error: Unknown option -i	1
+u0892	|	zz-planted.fpp	7	3	module template definitions cannot appear inside a template expansion	1	|				!Error: Unknown option -i	1
+u0895	|	zz-planted.fpp	3	5	module template definitions cannot be nested	1	|				!Error: Unknown option -i	1
+u0898	|	zz-planted.fpp	27	5	no match for this connection	1	|				!Error: Unknown option -i	1
+u0901	|	zz-planted.fpp	2	16	no member N in value of type Integer	1	|				!Error: Unknown option -i	1
+u0904	|	zz-planted.fpp	2	16	no member c in value of type Integer	1	|				!Error: Unknown option -i	1
+u0907	|	zz-planted.fpp	2	16	no member x in value of type Integer	1	|				!Error: Unknown option -i	1
+u0910	|	zz-planted.fpp	2	20	no member x in value of type bool	1	|				!Error: Unknown option -i	1
+u0913	|	zz-planted.fpp	2	16	no member x in value of type string	1	|				!Error: Unknown option -i	1
+u0916	|	zz-planted.fpp	2	16	no member y in anonymous struct value	1	|				!Error: Unknown option -i	1
+u0919	|	zz-planted.fpp	2	16	no member zzz in value of type [2] { AaAaAa: Integer, AaAaBB: Integer, AaBBAa: Integer, AaBBBB: Integer }	1	|				!Error: Unknown option -i	1
+u0922	|	zz-planted.fpp	2	16	no member zzz in value of type [2] { AaAaAa: Integer, AaAaBB: Integer, AaBBAa: Integer, AaBBBB: Integer, BBAaAa: Integer, BBAaBB: Integer, BBBBAa: Integer, BBBBBB: Integer }	1	|				!Error: Unknown option -i	1
+u0925	|	zz-planted.fpp	2	16	no member zzz in value of type [2] { m7: Integer, m2: Integer, m4: Integer, m8: Integer, m1: Integer, m0: Integer, m6: Integer, m3: Integer, m5: Integer, BBAaBB: Integer, BBBBAa: Integer, BBBBBB: Integer, AaAaAa: Integer, AaAaBB: Integer, AaBBAa: Integer, AaBBBB: Integer, BBAaAa: Integer }	1	|				!Error: Unknown option -i	1
+u0928	|	zz-planted.fpp	2	16	no member zzz in value of type [2] { s: Integer, t: Integer, u: Integer, q: Integer, p: Integer, r: Integer, AaBBBB: Integer, BBAaAa: Integer, BBAaBB: Integer, AaAaAa: Integer, AaAaBB: Integer, AaBBAa: Integer }	1	|				!Error: Unknown option -i	1
+u0931	|	zz-planted.fpp	2	16	no member zzz in value of type [2] { z: Integer, AaAaAa: Integer, AaAaBB: Integer, AaBBAa: Integer, AaBBBB: Integer, BBAaAa: Integer, BBAaBB: Integer, BBBBAa: Integer, BBBBBB: Integer }	1	|				!Error: Unknown option -i	1
+u0934	|	zz-planted.fpp	43	7	no port available for matched numbering	1	|				!Error: Unknown option -i	1
+u0937	|	zz-planted.fpp	8	20	nope is not a port instance of interface I	1	|				!Error: Unknown option -i	1
+u0940	|	zz-planted.fpp	11	14	nope is not a port instance of topology A	1	|				!Error: Unknown option -i	1
+u0943	|	zz-planted.fpp	10	20	o is not a port instance of topology E	1	|				!Error: Unknown option -i	1
+u0946	|	zz-planted.fpp	10	4	o2 is not a port instance of interface I	1	|				!Error: Unknown option -i	1
+u0949	|	zz-planted.fpp	3	27	only async input may have a priority	1	|				!Error: Unknown option -i	1
+u0952	|	zz-planted.fpp	3	18	only async input may have queue full behavior	1	|				!Error: Unknown option -i	1
+u0955	|	zz-planted.fpp	6	7	out is not a port instance of component c	1	|				!Error: Unknown option -i	1
+u0958	|	zz-planted.fpp	6	9	p1 is not a port instance of component C	1	|				!Error: Unknown option -i	1
+u0961	|	zz-planted.fpp	7	9	p1 is not a valid port instance for matching	1	|				!Error: Unknown option -i	1
+u0964	|	zz-planted.fpp	4	3	passive component may not have a state machine instance	1	|				!Error: Unknown option -i	1
+u0967	|	zz-planted.fpp	3	3	passive component may not have async input	1	|				!Error: Unknown option -i	1
+u0970	|	zz-planted.fpp	23	23	port interface not implemented	1	|				!Error: Unknown option -i	1
+u0973	|	zz-planted.fpp	5	9	primitive integer type required	1	|				!Error: Unknown option -i	1
+u0976	|	zz-planted.fpp	9	3	product recv port must specify input kind	1	|				!Error: Unknown option -i	1
+u0979	|	zz-planted.fpp	11	7	q is not a port instance of topology A	1	|				!Error: Unknown option -i	1
+u0982	|	zz-planted.fpp	2	1	queued component must have async input	1	|				!Error: Unknown option -i	1
+u0985	|	zz-planted.fpp	2	1	redefinition of symbol A	1	|				!Error: Unknown option -i	1
+u0986	|	zz-planted.fpp	2	1	redefinition of symbol a	1	|				!Error: Unknown option -i	1
+u0989	|	zz-planted.fpp	6	1	redefinition of symbol c	1	|				!Error: Unknown option -i	1
+u0992	|	zz-planted.fpp	1	38	redefinition of symbol d	1	|				!Error: Unknown option -i	1
+u0995	|	zz-planted.fpp	3	3	redefinition of symbol k0	1	|				!Error: Unknown option -i	1
+u0998	|	zz-planted.fpp	2	1	redefinition of symbol x	1	|				!Error: Unknown option -i	1
+u1001	|	zz-planted.fpp	4	3	repeated name a	1	|				!Error: Unknown option -i	1
+u1004	|	zz-planted.fpp	6	2	repeated name o	1	|				!Error: Unknown option -i	1
+u1007	|	zz-planted.fpp	6	3	repeated name p	1	|				!Error: Unknown option -i	1
+u1010	|	zz-planted.fpp	2	21	size of type T is not known in the model	1	|				!Error: Unknown option -i	1
+u1013	|	zz-planted.fpp	3	21	size of type array A is not known in the model	1	|				!Error: Unknown option -i	1
+u1016	|	zz-planted.fpp	9	21	size of type struct S is not known in the model	1	|				!Error: Unknown option -i	1
+u1019	|	zz-planted.fpp	10	1	state T is unreachable	1	|				!Error: Unknown option -i	1
+u1022	|	zz-planted.fpp	7	3	state beta is unreachable	1	|				!Error: Unknown option -i	1
+u1025	|	zz-planted.fpp	5	2	state m1 is unreachable	1	|				!Error: Unknown option -i	1
+u1028	|	zz-planted.fpp	1	1	state machine has 2 initial transitions; only one is allowed	1	|				!Error: Unknown option -i	1
+u1031	|	zz-planted.fpp	2	1	state machine must have initial transition	1	|				!Error: Unknown option -i	1
+u1034	|	zz-planted.fpp	7	2	state n2 is unreachable	1	|				!Error: Unknown option -i	1
+u1037	|	zz-planted.fpp	135	3	state s35288 is unreachable	1	|				!Error: Unknown option -i	1
+u1040	|	zz-planted.fpp	2	2	state with substates has 2 initial transitions; only one is allowed	1	|				!Error: Unknown option -i	1
+u1043	|	zz-planted.fpp	4	1	state with substates must have initial transition	1	|				!Error: Unknown option -i	1
+u1046	|	zz-planted.fpp	2	14	string is not an integer or enum type	1	|				!Error: Unknown option -i	1
+u1049	|	zz-planted.fpp	2	17	symbol T is not defined	1	|				!Error: Unknown option -i	1
+u1052	|	zz-planted.fpp	2	29	symbol a is not defined	1	|				!Error: Unknown option -i	1
+u1055	|	zz-planted.fpp	26	16	symbol a3 is not defined	1	|				!Error: Unknown option -i	1
+u1058	|	zz-planted.fpp	7	16	symbol b is not defined	1	|				!Error: Unknown option -i	1
+u1061	|	zz-planted.fpp	3	5	symbol c is not defined	1	|				!Error: Unknown option -i	1
+u1064	|	zz-planted.fpp	2	14	symbol d is not defined	1	|				!Error: Unknown option -i	1
+u1067	|	zz-planted.fpp	6	9	symbol g is not defined	1	|				!Error: Unknown option -i	1
+u1070	|	zz-planted.fpp	2	31	symbol health is not defined	1	|				!Error: Unknown option -i	1
+u1073	|	zz-planted.fpp	3	19	symbol nope is not defined	1	|				!Error: Unknown option -i	1
+u1076	|	zz-planted.fpp	2	14	symbol q is not defined	1	|				!Error: Unknown option -i	1
+u1079	|	zz-planted.fpp	5	4	symbol s is not defined	1	|				!Error: Unknown option -i	1
+u1082	|	zz-planted.fpp	2	14	symbol u is not defined	1	|				!Error: Unknown option -i	1
+u1085	|	zz-planted.fpp	6	207	symbol undef11 is not defined	1	|				!Error: Unknown option -i	1
+u1088	|	zz-planted.fpp	3	14	symbol undefined is not defined	1	|				!Error: Unknown option -i	1
+u1091	|	zz-planted.fpp	2	14	symbol undefined1 is not defined	1	|				!Error: Unknown option -i	1
+u1094	|	zz-planted.fpp	5	14	symbol undefinedkw is not defined	1	|				!Error: Unknown option -i	1
+u1097	|	zz-planted.fpp	4	18	symbol x is not defined	1	|				!Error: Unknown option -i	1
+u1100	|	zz-planted.fpp	2	14	symbol y is not defined	1	|				!Error: Unknown option -i	1
+u1103	|	zz-planted.fpp	2	14	symbol zz is not defined	1	|				!Error: Unknown option -i	1
+u1106	|	zz-planted.fpp	4	3	system definitions cannot appear inside a module template	1	|				!Error: Unknown option -i	1
+u1109	|	zz-planted.fpp	7	3	system definitions cannot appear inside a module template expansion	1	|				!Error: Unknown option -i	1
+u1112	|	zz-planted.fpp	7	3	template expansion specifiers cannot appear inside a module template	1	|				!Error: Unknown option -i	1
+u1115	|	zz-planted.fpp	7	3	template expansions cannot be nested	1	|				!Error: Unknown option -i	1
+u1118	|	zz-planted.fpp	2	19	template parameter a conflicts with a definition in the template body	1	|				!Error: Unknown option -i	1
+u1121	|	zz-planted.fpp	7	19	template parameter x conflicts with a definition in the template body	1	|				!Error: Unknown option -i	1
+u1124	|	zz-planted.fpp	1	1	the F Prime framework constant FW_ASSERT_COUNT_MAX must have an integer type	1	|				!Error: Unknown option -i	1
+u1127	|	zz-planted.fpp	2	1	the F Prime framework type FwIndexType must be an alias of a signed integer type	1	|				!Error: Unknown option -i	1
+u1130	|	zz-planted.fpp	3	1	the F Prime framework type FwAssertArgType must be an alias of an integer type	1	|				!Error: Unknown option -i	1
+u1133	|	zz-planted.fpp	2	1	the F Prime framework type FwSizeType must be an alias of an unsigned integer type	1	|				!Error: Unknown option -i	1
+u1136	|	zz-planted.fpp	3	3	the F Prime framework type Fw.DpState must be an enum	1	|				!Error: Unknown option -i	1
+u1139	|	zz-planted.fpp	5	3	too many ports connected here (found 2, max is 1)	1	|				!Error: Unknown option -i	1
+u1142	|	zz-planted.fpp	26	3	topology port cannot point to an internal port	1	|				!Error: Unknown option -i	1
+u1145	|	zz-planted.fpp	12	23	type mismatch at choice	1	|				!Error: Unknown option -i	1
+u1148	|	zz-planted.fpp	6	12	type mismatch at entry actions	1	|				!Error: Unknown option -i	1
+u1151	|	zz-planted.fpp	6	11	type mismatch at exit actions	1	|				!Error: Unknown option -i	1
+u1154	|	zz-planted.fpp	4	14	type mismatch at initial transition	1	|				!Error: Unknown option -i	1
+u1157	|	zz-planted.fpp	13	11	type mismatch at state transition	1	|				!Error: Unknown option -i	1
+u1160	|	zz-planted.fpp	2	31	type name expected	1	|				!Error: Unknown option -i	1
+u1163	|	zz-planted.fpp	20	23	type of command parameter is not displayable	1	|				!Error: Unknown option -i	1
+u1166	|	zz-planted.fpp	15	14	type of event is not displayable	1	|				!Error: Unknown option -i	1
+u1169	|	zz-planted.fpp	14	12	type of parameter is not displayable	1	|				!Error: Unknown option -i	1
+u1172	|	zz-planted.fpp	19	21	type of record is not displayable	1	|				!Error: Unknown option -i	1
+u1175	|	zz-planted.fpp	19	16	type of telemetry channel is not displayable	1	|				!Error: Unknown option -i	1
+u1178	|	zz-planted.fpp	2	1	unexpected token	1	|				!Error: Unknown option -i	1
+u1181	|	zz-planted.fpp	25	15	unmatched connection must go from or to a matched port	1	|				!Error: Unknown option -i	1
+u1184	|	zz-planted.fpp	4	16	zz is not a port instance of component C	1	|				!Error: Unknown option -i	1
+u1187	|	zz-planted.fpp	9	8	zz is not a port instance of component a1	1	|				!Error: Unknown option -i	1
+u1190	|	zz-planted.fpp	6	14	zz is not a port instance of component c	1	|				!Error: Unknown option -i	1
+u1193	|	zz-planted.fpp	9	13	zz is not a port instance of interface I	1	|				!Error: Unknown option -i	1
+u1196	|	zz-planted.fpp	2	14	{ x: Integer } is not an array type	1	|				!Error: Unknown option -i	1
+u1199	|	zz-planted.fpp	9	11	} expected	1	|				!Error: Unknown option -i	1
+x-div-zero	|	zz-planted.fpp	2	19	division by zero	1	|				!Error: Unknown option -i	1
+x-dup-across-files	|	zz-users.fpp	1	1	redefinition of symbol zu	1	|				!Error: Unknown option -i	1
+x-empty-file-eof	|				end of input	1	|				!Error: Unknown option -i	1
+x-framework-alias	|	zz-planted.fpp	2	1	the F Prime framework type FwOpcodeType must be an alias of an integer type	1	|				!Error: Unknown option -i	1
+x-include-cycle	|	zz-planted.fpp	2	9	include cycle:	1	|				!Error: Unknown option -i	1
+x-include-missing	|	zz-planted.fpp	2	9	cannot open file $PWD/nope.fppi	1	|				!Error: Unknown option -i	1
+x-int-overflow	|	zz-planted.fpp	3	13	invalid integer value 18446744073709551616	1	|				!Error: Unknown option -i	1
+x-lexer-char	|	zz-planted.fpp	2	19	invalid token: unicode value 96, hex 0x60	1	|				!Error: Unknown option -i	1
+x-lexer-cr	|	zz-planted.fpp	1	17	invalid token: unicode value 13, hex 0xd	1	|				!Error: Unknown option -i	1
+x-lexer-string	|	zz-planted.fpp	2	17	invalid token: missing string double quote closure	1	|				!Error: Unknown option -i	1
+x-lexer-tab	|	zz-planted.fpp	2	1	invalid token: unicode value 9, hex 0x9	1	|				!Error: Unknown option -i	1
+x-lexer-triple	|				!Exception in thread "main" java.lang.NegativeArraySizeException: -2147483648	1	|				!Error: Unknown option -i	1
+x-lexer-unicode	|	zz-planted.fpp	2	11	invalid token: unicode value 233, hex 0xe9	1	|				!Error: Unknown option -i	1
+x-struct-member	|	zz-planted.fpp	2	18	no member y in anonymous struct value	1	|				!Error: Unknown option -i	1
+x-use-def-cycle	|	zz-planted.fpp	2	1	encountered a use-def cycle:	1	|				!Error: Unknown option -i	1

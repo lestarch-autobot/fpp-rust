@@ -566,19 +566,6 @@ impl Analysis {
         ended
     }
 
-    /// The number of errors that this analysis, one that goes on past
-    /// its errors, has reported outside the visit of a member: none, when
-    /// every check that reports goes through [`Analysis::member`],
-    /// [`Analysis::or_leave_out`] or [`Analysis::report_of_members`]
-    /// (`docs/lsp-navigation.md`, "Errors outside the rule"). Such an error leaves nothing out, and what
-    /// depends on its cause reports errors that follow from it.
-    pub fn errors_outside_the_rule(&self) -> u64 {
-        match self.goes_on {
-            Some(_) => crate::errors::emitted_outside_the_rule() - self.members.outside_before,
-            None => 0,
-        }
-    }
-
     /// Leave `member` out of the passes that follow
     fn leave_out(&mut self, member: fpp_core::Node) {
         if !self.left_out.insert(member) {
@@ -1016,4 +1003,19 @@ impl Analysis {
 pub enum ComponentPrefix {
     Keep,
     Omit,
+}
+
+/// The number of errors that `analysis`, one that goes on past its errors,
+/// has reported outside the visit of a member: none, when every check that
+/// reports goes through [`Analysis::member`], [`Analysis::or_leave_out`] or
+/// [`Analysis::report_of_members`] (`docs/lsp-navigation.md`, "Errors
+/// outside the rule"). Such an error leaves nothing out, and what depends on
+/// its cause reports errors that follow from it. A function of the editor's
+/// rule, not a method: the bindings of other languages mirror the methods of
+/// [`Analysis`], and they never enter the rule.
+pub fn errors_outside_the_rule(analysis: &Analysis) -> u64 {
+    match analysis.goes_on {
+        Some(_) => crate::errors::emitted_outside_the_rule() - analysis.members.outside_before,
+        None => 0,
+    }
 }

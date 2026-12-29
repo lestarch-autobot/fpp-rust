@@ -9,6 +9,7 @@ mod native_path;
 mod node;
 pub mod output;
 mod reference_location;
+mod reported;
 mod span;
 pub mod stack;
 
@@ -23,4 +24,5 @@ pub use interface::*;
 pub use jvm_case::*;
 pub use native_path::*;
 pub use node::*;
+pub use reported::*;
 pub use span::*;

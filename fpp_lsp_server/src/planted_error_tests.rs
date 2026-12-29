@@ -627,10 +627,21 @@ impl Planted<'_> {
                 && one.1 != self.expected.1
                 && (self.any_more || self.more.contains(&(one.1, one.2.clone())))
         };
+        // The lexer of the reference reports every invalid token of the
+        // file (`fpp_core::ReportedErrors`); the row has its first
+        let token = fpp_core::INVALID_TOKEN_PREFIX;
+        let further_token = |one: &(String, usize, String)| {
+            message.starts_with(token) && one.0 == self.file && one.2.starts_with(token)
+        };
         let once = found.iter().collect::<BTreeSet<_>>().len() == found.len();
         let same = once
+            && found
+                .first()
+                .is_some_and(|one| first(one) || !message.starts_with(token))
             && found.iter().filter(|one| first(one)).count() == 1
-            && found.iter().all(|one| first(one) || other(one));
+            && found
+                .iter()
+                .all(|one| first(one) || other(one) || further_token(one));
         if !same {
             failures.push(format!(
                 "{}: the diagnostics are {found:?}, the reference reports {file}:{line}: {message}",
@@ -894,7 +905,7 @@ struct Counts {
 
 fn report(failures: &[String], counts: &Counts) {
     // Every error of every case was reported in the visit of a member,
-    // which the rule then left out (`Analysis::errors_outside_the_rule`)
+    // which the rule then left out (`fpp_analysis::errors_outside_the_rule`)
     assert_eq!(
         crate::diagnostics::errors_outside_the_rule(),
         0,

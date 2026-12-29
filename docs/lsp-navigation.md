@@ -473,7 +473,7 @@ another file got "channel ... is not in the dictionary"). Two proofs keep
 every check under the rule:
 
 - `SemanticError::emit` counts the errors reported while no member is
-  visited, in an analysis that goes on (`Analysis::errors_outside_the_rule`).
+  visited, in an analysis that goes on (`fpp_analysis::errors_outside_the_rule`).
   The planted sweeps (every class of the reference, on the reference
   models and on F Prime) and the tests of the edits require zero.
 - `every_step_of_the_list_is_a_pass` (`check_semantics.rs`) reads the list

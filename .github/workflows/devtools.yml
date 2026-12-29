@@ -225,9 +225,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build the tools
-        run: cargo build --release -p fpp -p fpp_lsp_server
+        run: cargo build --release -p fpp -p fpp_lsp_server -p fpp_query
       - name: Every model of tests/supplemental/fpp-check and of the fpp-check tests of the reference
         run: python3 scripts/lsp-diagnostics-vs-check.py --known conformance/lsp-diagnostics-known.txt
+      # The bindings run the same models in the Python workflow
+      # (fpp_python/tests/test_reported_errors.py)
+      - name: fpp-query reports the error that the reference reports, on 413 models of one error
+        run: python3 scripts/reported-errors.py
 
   # Every request that the server advertises, on every model, against what
   # the reference resolves (docs/lsp-oracles.md)
@@ -299,6 +303,9 @@ jobs:
       - name: The fixtures of the server tests are what the reference reports
         timeout-minutes: 10
         run: python3 scripts/server-fixtures.py
+      - name: The errors expected of fpp-query and the bindings are what the reference reports
+        timeout-minutes: 20
+        run: cargo build --release -p fpp_query && python3 scripts/reported-errors.py --scala
 
   # The edit of the omit action, applied and given to the reference, on
   # both architectures of Linux (seventeenth review, finding 6: as a step

@@ -695,7 +695,7 @@ thread_local! {
 /// The number of errors that this thread has emitted outside the visit of
 /// a member (`Analysis::member`, `Analysis::or_leave_out`). In an analysis that goes on past its errors such an error
 /// leaves nothing out, so what depends on its cause is analyzed as if it
-/// were valid: `Analysis::errors_outside_the_rule` counts them, and the
+/// were valid: `fpp_analysis::errors_outside_the_rule` counts them, and the
 /// tests of the editor require that there is none.
 pub(crate) fn emitted_outside_the_rule() -> u64 {
     OUTSIDE.get()

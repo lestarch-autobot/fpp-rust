@@ -5,5 +5,5 @@ mod write;
 
 pub use annotate_snippets::Renderer;
 pub use console::ConsoleEmitter;
-pub use owned::{OwnedDiagnostic, OwnedDiagnosticMessage, renderer};
+pub use owned::{OwnedDiagnostic, OwnedDiagnosticMessage, ReportedDiagnostics, renderer};
 pub use write::WriteEmitter;

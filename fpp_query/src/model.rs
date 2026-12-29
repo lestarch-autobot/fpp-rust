@@ -49,16 +49,18 @@ pub fn read(paths: &[PathBuf]) -> Result<Vec<Input>, String> {
 /// and unreadable includes are emitted through the context.
 pub fn parse(inputs: Vec<Input>) -> Vec<TransUnit> {
     let resolver = fpp_parser::ResolveIncludes::new(fpp_fs::BoundedReader {});
-    inputs
-        .into_iter()
-        .map(|input| {
-            let source = SourceFile::new(&input.uri, input.content);
-            let mut unit = fpp_parser::parse(source, |p| p.trans_unit(), None);
-            let mut include_context = Default::default();
-            let _ = resolver.visit_trans_unit(&mut include_context, &mut unit);
-            unit
-        })
-        .collect()
+    crate::diag::of_the_model(|| {
+        inputs
+            .into_iter()
+            .map(|input| {
+                let source = SourceFile::new(&input.uri, input.content);
+                let mut unit = fpp_parser::parse(source, |p| p.trans_unit(), None);
+                let mut include_context = Default::default();
+                let _ = resolver.visit_trans_unit(&mut include_context, &mut unit);
+                unit
+            })
+            .collect()
+    })
 }
 
 /// Synthesize the implicit `enum State` of each state machine that has a body, so
