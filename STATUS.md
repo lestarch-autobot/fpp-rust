@@ -125,6 +125,11 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   in the log; the cache is removed first). Any other failure fails the
   job at once, and the log and results of every attempt are kept with the
   run.
+- **The generators of the Python bindings have no measured coverage**:
+  `fpp_python_bindgen` and `fpp_python_macros` run when `fpp_python` is
+  built and are tested by pytest on the wheel, outside the instrumented
+  run of `scripts/coverage.sh`; their floor in
+  `conformance/coverage-floor.txt` is 0 (0 of 4,565 lines measured).
 - **`scripts/check-pipes.py` does not find every reader that ends early**:
   its `NOT_FOUND` list names the forms it does not see (a reader inside
   `python -c`, `xargs`, a function, a variable, a command substitution).

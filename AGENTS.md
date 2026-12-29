@@ -238,7 +238,9 @@ This prints line, function and region coverage per crate
 (`target/coverage/html/index.html`) and `lcov.info`. Branch coverage needs a
 nightly toolchain (`RUSTUP_TOOLCHAIN=nightly FPP_COVERAGE_BRANCH=1`). CI runs
 the script on every PR and attaches the reports; it fails if the line coverage
-of a crate is below its floor in `conformance/coverage-floor.txt`. Use the report to find code
+of a crate is below its floor in `conformance/coverage-floor.txt`. A floor is
+the measured coverage minus 2: the run also fails when a crate has no floor
+or one more than 5 points below the measurement, and says what to write. Use the report to find code
 that no test reaches, then add a supplemental test (for tool behavior) or a
 unit test (for internals).
 
