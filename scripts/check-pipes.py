@@ -44,15 +44,16 @@ when it is
 Not found (`NOT_FOUND` lists a form of each, and the self test requires
 that it is still not found, so the list is what the check does):
 
-- a program given to another interpreter that stops reading (`python3
-  -c`, `node -e`, `jq` with `first`);
-- `xargs` that ends on a failed command;
-- a reader named through a variable, a command substitution or a
-  function;
-- a command that takes its input from a file and so reads nothing of the
-  pipe (`cat file`, `wc -l < file`);
-- a pager or a program that may stop reading by itself (`less`, `look`,
-  `git apply --check`).
+- a program given to another interpreter that reads its input and stops
+  (`python3 -c` with `readline`, `node -e`, `jq` with `first`); one that
+  does not name `stdin` at all is found;
+- `xargs`, which reads its input itself and ends before it only when a
+  command of its fails with status 255 or on a signal;
+- a reader that is a function or a program of the repository (one named
+  through a variable or a command substitution is found: it is taken as
+  ending early);
+- a command that reads the files of its arguments and so nothing of the
+  pipe (`wc -l file`; `cat file` and a redirection `< file` are found).
 
 There is no `--self-test`: every call first runs the assertions of
 `self_test` (each form above, and forms that are no early end) and then
@@ -77,6 +78,8 @@ NOTHING = {
     "read", "true", "false", ":", "test", "[", "[[", "echo", "printf", "sleep", "kill", "ls", "date",
     "break", "exit", "return",
 }  # fmt: skip
+#: Programs that stop reading when their user does, or at what they look for
+PAGERS = {"less", "more", "look"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
 #: The words that start or continue a compound command
 KEYWORDS = {"if", "then", "else", "elif", "fi", "while", "until", "for", "do", "done", "case", "esac", "!"}
@@ -87,6 +90,8 @@ PIPE = re.compile(r"(?<!\|)\|&?(?!\|)|>\(")
 QUIT = re.compile(r"(?:^|[\s;{}/$\d!])[qQ]\s*\d*\s*(?:$|[;}\n])")
 #: The `|` of a block of YAML (`run: |`), which is no pipe
 YAML_BLOCK = re.compile(r"(?:^|\n)\s*(?:- )?[\w-]+:\s*\|$")
+#: A redirection of the output, with its target or before it
+OUTPUT = re.compile(r"\d*&?>>?")
 ASSIGNMENT = re.compile(r"^\w+=")
 
 
@@ -139,9 +144,30 @@ def ends_early(command):
         command = command[1:]
     if not command:
         return None
+    if command[0][:1] in ("$", "`"):
+        # Which command reads is not in the text: taken as one that ends early
+        return "a reader that is named by a variable or a substitution"
     name, arguments = os.path.basename(command[0]), command[1:]
-    if name == "head" or name in NOTHING:
+    if name == "head" or name in NOTHING or name in PAGERS:
         return name
+    if any(re.fullmatch(r"<[^<>(]*", a) for a in arguments):
+        return f"{name} with its input from elsewhere"
+    # Without the redirections of the output
+    plain, skip = [], False
+    for argument in arguments:
+        if not skip and not OUTPUT.match(argument):
+            plain.append(argument)
+        skip = bool(OUTPUT.fullmatch(argument))
+    arguments = plain
+    if name == "cat" and any(not a.startswith("-") for a in arguments):
+        return "cat of a file"
+    if name == "git" and arguments[:1] == ["apply"] and "--check" in arguments:
+        return "git apply --check"
+    if re.match(r"^python[\d.]*$", name) and "-c" in arguments[:-1]:
+        if "stdin" not in arguments[arguments.index("-c") + 1]:
+            return f"{name} -c that does not read"
+    if name == "node" and "-e" in arguments[:-1] and "stdin" not in arguments[arguments.index("-e") + 1]:
+        return "node -e that does not read"
     if name in SHELLS and "-c" in arguments[:-1]:
         program = arguments[arguments.index("-c") + 1]
         inner = [ends_early(words(part.lstrip())[0]) for part in commands_of(program)]
@@ -343,23 +369,40 @@ FORMS = [
     ("a | kill -0 $$", "kill"),
     ("a | ls", "ls"),
     ("a | date", "date"),
+    # Found since the close-out of unit F (WP-19); they were in NOT_FOUND
+    ("a | node -e '0'", "node -e that does not read"),
+    ("a | python3 -c 'print(1)'", "python3 -c that does not read"),
+    ("a | python3 -c 'import sys; print(len(sys.stdin.read()))'", None),
+    ("a | xargs -n1 echo", None),
+    ("a | $(echo head) -1", "a reader that is named by a variable or a substitution"),
+    ("a | $reader", "a reader that is named by a variable or a substitution"),
+    ('a | "$reader" -x', "a reader that is named by a variable or a substitution"),
+    ("a | `echo head`", "a reader that is named by a variable or a substitution"),
+    ("a | cat file", "cat of a file"),
+    ("a | cat - file", "cat of a file"),
+    ("a | cat", None),
+    ("a | cat -n -", None),
+    ("a | cat > file", None),
+    ("a | cat >file 2>&1", None),
+    ("a | wc -l </dev/null", "wc with its input from elsewhere"),
+    ("a | wc -l < file", "wc with its input from elsewhere"),
+    ("a | diff - <(b)", None),
+    ("a | less", "less"),
+    ("a | look x", "look"),
+    ("a | git apply --check", "git apply --check"),
+    ("a | git apply", None),
 ]
 
 
 #: Readers that end early, or may, and are not found (see the text above)
 NOT_FOUND = [
     "a | python3 -c 'import sys; sys.stdin.readline()'",
-    "a | node -e '0'",
+    "a | node -e 'process.stdin.once(\"data\", () => process.exit())'",
     "a | jq -e 'first(.[])'",
     "a | xargs -n1 false",
     "a | xargs head -1",
-    "a | $(echo head) -1",
-    "a | $reader",
-    "a | cat file",
-    "a | wc -l </dev/null",
-    "a | less",
-    "a | look x",
-    "a | git apply --check",
+    "a | reader",
+    "a | wc -l file",
 ]
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fails unless every check of a commit ran and passed, on every platform.
 
-usage: scripts/check-merge-head.py [--repo OWNER/REPO] --event EVENT SHA
+usage: scripts/check-merge-head.py [--repo OWNER/REPO] [--post] --event EVENT SHA
        scripts/check-merge-head.py --self-test
 
 EVENT is what made CI run on the commit: `pull_request` for the head of a
@@ -40,14 +40,25 @@ condition does not hold. A condition that the script cannot decide
 (`decide`) is refused, by the self-test too. Run it from a checkout of
 the commit: the workflows are read from the checkout.
 
-This script is advisory, not a required check of `main`: it reads the
-checks of a commit, so it cannot be one of them, and nothing in GitHub
-stops a merge that it refuses. Whoever merges runs it by hand and its exit
-status is the verdict: never read it through a pipe that hides the status.
-What CI does enforce (the required check `Differential`, part `cli`) is
-`--self-test`: the verdict on planted commits, and that the lists of jobs
-skipped by design are the conditional jobs of the workflows, both ways
-(every listed name is such a job, every such job is listed).
+With `--post` the verdict is written to the commit as the status
+`Merge head` (CONTEXT): `success` when every check
+passed, `failure` when one did not, `pending` while one is running and
+none has failed. The workflow `Merge head` does that each time a workflow
+ends on the commit (`workflow_run`, so it runs as `main` has it, also for
+a pull request that does not have it yet, and a workflow that a path
+filter does not start is not waited for). So one status is the verdict on
+every job of every workflow, with no list of required jobs to keep (review
+of area 6, finding C2: 13 jobs were required, the others were read by
+hand). The branch protection of `main` does not require the status
+(STATUS.md, open items): it is read before a merge, and this script run by
+hand is the gate before a release. A commit on which no workflow ended has
+no status.
+
+`--self-test` (the required check `Differential`, part `cli`): the verdict
+and the status on planted commits; that the lists of jobs skipped by
+design are the conditional jobs of the workflows, both ways (every listed
+name is such a job, every such job is listed); and that the workflow
+`Merge head` names every workflow that a pull request or a push starts.
 """
 
 import argparse
@@ -131,6 +142,44 @@ def verdict(runs, macos=True, expected=None):
             problems.append(f"{job['label']}: no such check on this commit, and {job['workflow']} "
                             f"starts for this event, where the job {what}")
     return problems, passed
+
+
+CONTEXT = "Merge head"
+WORKFLOW = "merge-head.yml"
+
+
+def state(problems):
+    """The status of a commit with these problems: `pending` while a check
+    is running (a job that waits for it has no check yet) and none has
+    failed; a check that is missing when nothing runs is a failure."""
+    waits = [problem for problem in problems if ": not ended (" in problem]
+    absent = [problem for problem in problems if ": no such check on this commit" in problem]
+    if len(problems) > len(waits) + len(absent):
+        return "failure"
+    if waits:
+        return "pending"
+    return "failure" if problems else "success"
+
+
+def workflow_name(text, file):
+    name = re.search(r"^name:\s*(.*?)\s*$", text, re.M)
+    return name.group(1).strip("'\"") if name else file
+
+
+def audit_listed(workflows):
+    """Fails unless the workflow that posts the status is started by the
+    end of every workflow that a pull request or a push starts."""
+    if WORKFLOW not in workflows:
+        sys.exit(f"error: no workflow {WORKFLOW}")
+    listed = set(workflow_events(workflows[WORKFLOW]).get("workflow_run", {}).get("workflows", []))
+    needed = {workflow_name(text, file) for file, text in workflows.items()
+              if file != WORKFLOW and {"pull_request", "push"} & set(workflow_events(text))}
+    problems = [f"`{name}` is started by a pull request or a push and {WORKFLOW} does not name it"
+                for name in sorted(needed - listed)]
+    problems += [f"{WORKFLOW} names `{name}`, which is no such workflow" for name in sorted(listed - needed)]
+    if problems:
+        sys.exit("error: " + "\n  ".join(problems))
+    print(f"{WORKFLOW}: started by the end of each of the {len(needed)} workflows of a pull request or a push")
 
 
 def workflow_events(text):
@@ -313,6 +362,9 @@ def audit():
     design, macos = set(), set()
     files = sorted(glob.glob(os.path.join(root, "*.yml")) + glob.glob(os.path.join(root, "*.yaml")))
     for path in files:
+        if os.path.basename(path) == WORKFLOW:
+            # Its job is no check of the commit that it gives the status of
+            continue
         with open(path) as workflow:
             of_design, of_macos = skippable(workflow.read())
         design |= of_design
@@ -495,8 +547,38 @@ env:
     for event in ("pull_request", "push"):
         for macos in (True, False):
             expected_jobs(read_workflows(), event, ["Cargo.lock", "fpp_analysis/src/lib.rs"], "lestarch-autobot/fpp-rust", macos)
+    # The status: a running check is waited for unless another has failed
+    running = run(wheel, None, status="in_progress")
+    assert state(verdict(green)[0]) == "success"
+    assert state(verdict(green + [running])[0]) == "pending"
+    assert state(verdict(green[:-1] + [running])[0]) == "pending", "a job that waits for a running job"
+    states = {
+        "a failed job beside a running one": green + [running, run("Pytest", "failure")],
+        "a cancelled job beside a running one": green + [running, run("Pytest", "cancelled")],
+        "a missing check when nothing runs": green[:-1],
+        "a failed job": green + [run(wheel, "failure")],
+    }
+    for what, runs in states.items():
+        assert state(verdict(runs)[0]) == "failure", f"no failure: {what}"
+    missing = verdict(green + on_pull, expected=jobs("pull_request", analysis))[0]
+    assert state(missing) == "failure", "no failure: a workflow that never started"
+    # The workflow of the status is started by every other one
+    listed = {"merge-head.yml": "name: Merge head\non:\n  workflow_run:\n    workflows: [ A ]\n",
+              "a.yml": "name: A\non:\n  push:\n", "c.yml": "name: C\non:\n  schedule:\n"}
+    audit_listed(listed)
+    for what, change in {"a workflow that is not named": {"b.yml": "name: B\non:\n  pull_request:\n"},
+                         "a name of no workflow": {"a.yml": "name: Z\non:\n  schedule:\n"},
+                         "no such workflow": {"merge-head.yml": None}}.items():
+        changed = {file: text for file, text in {**listed, **change}.items() if text is not None}
+        try:
+            audit_listed(changed)
+        except SystemExit:
+            continue
+        sys.exit(f"error: not refused: {what}")
+    planted = {**planted, **states, "a workflow that never started, as a status": None}
     print(f"self-test passed: {len(planted)} planted commits refused")
     audit()
+    audit_listed(read_workflows())
 
 
 def main():
@@ -505,6 +587,11 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--event", choices=["pull_request", "push"],
                         help="what made CI run on the commit: the head of a pull request, or a push to main")
+    parser.add_argument("--post", action="store_true",
+                        help=f"write the verdict to the commit as the status `{CONTEXT}`; the exit status is then "
+                             "that of writing it")
+    parser.add_argument("--macos", choices=["true", "false"],
+                        help="the repository variable MACOS_CI, for a caller that cannot read it")
     parser.add_argument("sha", nargs="?")
     args = parser.parse_args()
     if args.self_test:
@@ -517,7 +604,7 @@ def main():
         capture_output=True, text=True, check=True,
     ).stdout
     runs = [run for page in json.loads(pages) for run in page["check_runs"]]
-    macos = macos_ci(args.repo)
+    macos = macos_ci(args.repo) if args.macos is None else args.macos == "true"
     print(f"macOS jobs of CI: {'on' if macos else 'off'} (repository variable MACOS_CI)")
     files = changed_files(args.repo, args.sha, args.event)
     expected = expected_jobs(read_workflows(), args.event, files, args.repo, macos)
@@ -535,6 +622,15 @@ def main():
         print(f"{count:4} passed: {platform}")
     for problem in problems:
         print(f"NOT GREEN {problem}")
+    if args.post:
+        result = state(problems)
+        text = (f"{len(passed)} checks passed, {len(not_run)} skipped by design" if not problems
+                else f"{len(problems)} checks did not run to a pass: {problems[0]}")[:140]
+        subprocess.run(["gh", "api", "-X", "POST", f"repos/{args.repo}/statuses/{args.sha}",
+                        "-f", f"state={result}", "-f", f"context={CONTEXT}", "-f", f"description={text}"],
+                       stdout=subprocess.DEVNULL, check=True)
+        print(f"{args.sha}: status `{CONTEXT}` is {result}")
+        return
     if problems:
         sys.exit(f"{args.sha}: {len(problems)} checks did not run to a pass")
     for name in not_run:
