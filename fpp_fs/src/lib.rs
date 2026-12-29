@@ -4,8 +4,10 @@ use std::fs;
 mod bounded;
 pub mod fprime;
 pub mod reference;
+mod replace;
 
 pub use bounded::{MAX_FILE_BYTES, read_text};
+pub use replace::replace_text;
 
 /// The file reader of the compiler tools: any file that can be read to its
 /// end, as the reference reads it. See [`reference::read_text`].
