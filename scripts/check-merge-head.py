@@ -41,15 +41,18 @@ condition does not hold. A condition that the script cannot decide
 the commit: the workflows are read from the checkout.
 
 With `--post` the verdict is written to the commit as the status
-`Merge head` (CONTEXT), which `main` requires: `success` when every check
+`Merge head` (CONTEXT): `success` when every check
 passed, `failure` when one did not, `pending` while one is running and
 none has failed. The workflow `Merge head` does that each time a workflow
 ends on the commit (`workflow_run`, so it runs as `main` has it, also for
 a pull request that does not have it yet, and a workflow that a path
-filter does not start is not waited for). So every job of every workflow
-gates a merge, with no list of required jobs to keep (review of area 6,
-finding C2: 13 jobs were required, the others were read by hand). A
-commit on which no workflow ended has no status, and cannot be merged.
+filter does not start is not waited for). So one status is the verdict on
+every job of every workflow, with no list of required jobs to keep (review
+of area 6, finding C2: 13 jobs were required, the others were read by
+hand). The branch protection of `main` does not require the status
+(STATUS.md, open items): it is read before a merge, and this script run by
+hand is the gate before a release. A commit on which no workflow ended has
+no status.
 
 `--self-test` (the required check `Differential`, part `cli`): the verdict
 and the status on planted commits; that the lists of jobs skipped by
