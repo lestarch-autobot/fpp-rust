@@ -28,12 +28,7 @@ pub(super) fn port_interface_for_instance_symbol<'a>(
 ) -> Option<&'a PortInterface> {
     match symbol {
         Symbol::ComponentInstance(_) => {
-            let instance = state.analysis.component_instance_map.get(symbol)?;
-            let component = state
-                .analysis
-                .component_map
-                .get(&instance.component_symbol)?;
-            Some(&component.port_interface)
+            component_of_instance(state, symbol).map(|component| &component.port_interface)
         }
         Symbol::Topology(_) => Some(&state.analysis.topology_map.get(symbol)?.port_interface),
         Symbol::TemplateInterfaceArg { param_def, .. } => {
@@ -108,12 +103,29 @@ pub(super) fn channels_of_instance<'a>(
     state: &'a GlobalState,
     instance: &Symbol,
 ) -> Option<Names<'a, fpp_analysis::semantics::TlmChannel>> {
+    component_of_instance(state, instance).map(|component| &component.tlm_channel_name_map)
+}
+
+/// The component of the instance `instance`. An instance that the
+/// analysis left out for an error (in its identifiers, its sizes, its
+/// priority: `stack size Stac`) is not in its map of instances, but its
+/// name and its component are known ([`is_named`]): the component is the
+/// one that the definition names.
+fn component_of_instance<'a>(state: &'a GlobalState, instance: &Symbol) -> Option<&'a Component> {
     let analysis = &state.analysis;
-    let component = &analysis
-        .component_instance_map
-        .get(instance)?
-        .component_symbol;
-    Some(&analysis.component_map.get(component)?.tlm_channel_name_map)
+    let component = match analysis.component_instance_map.get(instance) {
+        Some(instance) => &instance.component_symbol,
+        None => {
+            let Symbol::ComponentInstance(definition) = instance else {
+                return None;
+            };
+            if !is_named(instance) {
+                return None;
+            }
+            analysis.use_def_map.get(&definition.component.id())?
+        }
+    };
+    analysis.component_map.get(component)
 }
 
 /// The port instance that the port name of `instance.port` names: the

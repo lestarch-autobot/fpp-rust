@@ -786,7 +786,8 @@ fn a_definition_left_out_is_asked_about_after_an_edit() {
     state.run_pending_tasks_except_analysis();
     let left_out = fpp_core::run_ref(&state.context, || {
         (state.analysis.symbol_map.values())
-            .filter(|symbol| crate::util::is_without_what_is_said(&state, symbol))
+            .filter(|symbol| state.analysis.is_by_what_is_left_out(symbol))
+            .filter(|symbol| crate::util::symbol_to_completion_item(&state, symbol).is_some())
             .count()
     });
     // Both structs: the second is of the type of the first

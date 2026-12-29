@@ -27,47 +27,25 @@ pub(crate) fn is_absolute(parts: &[SyntaxToken]) -> bool {
         .is_some_and(|before| before.kind() == SyntaxKind::DOT)
 }
 
-/// The completion item of `symbol`: none for a symbol that the analysis
-/// does not have, because it is inside a member that failed
-/// (`Analysis::is_inside_what_is_left_out`), or has without the value or
-/// the type that the item says ([`is_without_what_is_said`])
+/// The completion item of `symbol`: none for a definition without its
+/// name ([`is_named`])
 pub fn symbol_to_completion_item(state: &GlobalState, symbol: &Symbol) -> Option<CompletionItem> {
-    (!state.analysis.is_inside_what_is_left_out(symbol) && !is_without_what_is_said(state, symbol))
-        .then(|| completion_item_of(state, symbol))
+    is_named(symbol).then(|| completion_item_of(state, symbol))
 }
 
-/// Whether the analysis left `symbol` (or the definition that it is in)
-/// out before it had the value (of a constant) or the type (of a type, of
-/// a parameter of a port) that its hover and its completion item say:
-/// there is neither then, rather than one that says less than that of
-/// the valid definition. Not so in a file with a syntax error, a text
-/// that is being written: its names are described and offered with what
-/// is known of them.
-pub fn is_without_what_is_said(state: &GlobalState, symbol: &Symbol) -> bool {
-    let analysis = &state.analysis;
-    let lacks = match symbol {
-        Symbol::EnumConstant(_) | Symbol::Constant(_) | Symbol::TemplateConstantArg { .. } => {
-            !analysis.value_map.contains_key(&symbol.node())
-        }
-        Symbol::StructType(_)
-        | Symbol::AbsType(_)
-        | Symbol::AliasType(_)
-        | Symbol::ArrayType(_)
-        | Symbol::EnumType(_)
-        | Symbol::TemplateTypeArg { .. } => !analysis.type_map.contains_key(&symbol.node()),
-        Symbol::Port(port) => (port.params.iter())
-            .any(|param| !analysis.type_map.contains_key(&param.type_name.node_id)),
-        _ => false,
-    };
-    if !lacks || !analysis.is_by_what_is_left_out(symbol) {
-        return false;
-    }
-    // The analysis may be older than the texts (it is debounced): the
-    // definition of the symbol may be of a text read again since
-    let Some(span) = state.context.node_try_get_span(&symbol.node()) else {
-        return true;
-    };
-    !(span.file.upgrade()).is_some_and(|file| state.diagnostics.has_a_syntax_error_in(&file.uri))
+/// Whether the name, the kind and the members of the definition `symbol`
+/// are known: they are as soon as its name is written, whatever error the
+/// analysis reports in the definition and whether it left it out for
+/// that. Completion, hover and the ports of an instance ask this and not
+/// whether the definition has an error: a name that is being typed in a
+/// definition (`default B` of an enumeration, `stack size Stac` of an
+/// instance) is an error of the analysis, not of the syntax, and the
+/// definition is named, offered and described while it is typed. What
+/// the error makes unknown is all that is withheld: the value of a
+/// constant, the type of a type (neither is in the maps of the analysis
+/// then), the identifiers of an instance.
+pub fn is_named(symbol: &Symbol) -> bool {
+    symbol.name().data != fpp_parser::MISSING_NAME
 }
 
 fn completion_item_of(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
