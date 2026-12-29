@@ -15,6 +15,7 @@ rendered diagnostics come back.
 """
 
 import json
+import os
 import subprocess
 import sys
 
@@ -62,13 +63,13 @@ def _paths(name, value):
     """`value` as a list of paths: `None`, one path or an iterable of paths"""
     if value is None:
         return None
-    if isinstance(value, str):
-        return [_text(name, value)]
+    if isinstance(value, (str, bytes, os.PathLike)):
+        return [_text(name, os.fspath(value))]
     try:
         items = list(value)
     except TypeError:
-        raise ValueError("expected a file path (str) or an iterable of file paths") from None
-    return [_text(name, item) for item in items]
+        raise ValueError("expected a file path (str or os.PathLike) or an iterable of file paths") from None
+    return [_text(name, os.fspath(item) if isinstance(item, os.PathLike) else item) for item in items]
 
 
 def _number(name, value, least, most, kinds):

@@ -2,6 +2,8 @@
 # ruff: noqa: E501, F401, F403, F405
 
 import builtins
+import collections.abc
+import os
 import typing
 import typing_extensions
 from . import ast
@@ -2477,7 +2479,7 @@ class RationalFormatKind:
         The same string as `name` (`enum.StrEnum`).
         """
 
-def analyze(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = None, *, source: typing.Optional[builtins.str] = None, uri: builtins.str = '<string>', imports: typing.Optional[builtins.str | builtins.list[builtins.str]] = None, timeout: typing.Optional[builtins.float] = None) -> Model:
+def analyze(paths: typing.Optional[builtins.str | os.PathLike[builtins.str] | collections.abc.Iterable[builtins.str | os.PathLike[builtins.str]]] = None, *, source: typing.Optional[builtins.str] = None, uri: builtins.str = '<string>', imports: typing.Optional[builtins.str | os.PathLike[builtins.str] | collections.abc.Iterable[builtins.str | os.PathLike[builtins.str]]] = None, timeout: typing.Optional[builtins.float] = None) -> Model:
     r"""
     Parse and semantically analyze FPP sources, returning a `Model`.
 
@@ -2510,11 +2512,11 @@ def analyze(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] =
     Raises `OSError` if a path cannot be read, `ValueError` if no source is given.
     """
 
-def parse(paths: typing.Optional[builtins.str | builtins.list[builtins.str]] = None, *, source: typing.Optional[builtins.str] = None, uri: builtins.str = '<string>', timeout: typing.Optional[builtins.float] = None) -> SyntaxTree:
+def parse(paths: typing.Optional[builtins.str | os.PathLike[builtins.str] | collections.abc.Iterable[builtins.str | os.PathLike[builtins.str]]] = None, *, source: typing.Optional[builtins.str] = None, uri: builtins.str = '<string>', timeout: typing.Optional[builtins.float] = None) -> SyntaxTree:
     r"""
     Parse FPP sources into a syntax tree, without semantic analysis.
 
-    `paths` is a single `.fpp` file path or an iterable of them; `source` is
+    `paths` is a single `.fpp` file path (`str` or `os.PathLike`) or an iterable of them; `source` is
     in-memory FPP text labelled `uri`. Either or both may be given, and each input
     becomes one translation unit. `include` directives are resolved, which reads
     the included files.
