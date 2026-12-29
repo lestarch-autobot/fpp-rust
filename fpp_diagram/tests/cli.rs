@@ -369,3 +369,35 @@ fn of_the_errors_of_a_model_the_first_is_written() {
     assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert_eq!(stderr.matches(" --> ").count(), 1, "{stderr}");
 }
+
+/// `--hide-unused-ports` leaves out the ports that no connection names, and
+/// only those (review of area 4, finding 5).
+#[test]
+fn hide_unused_ports_leaves_out_the_ports_without_a_connection() {
+    let model = "port P\n\
+                 passive component C {\n\
+                 sync input port used: P\n\
+                 sync input port spare: P\n\
+                 output port out: P\n\
+                 output port idle: P\n\
+                 }\n\
+                 instance a: C base id 0x100\n\
+                 instance b: C base id 0x200\n\
+                 topology T {\n\
+                 instance a\n\
+                 instance b\n\
+                 connections X { a.out -> b.used }\n\
+                 }\n";
+    let texts = |flags: &[&str]| -> Vec<String> {
+        let out = run(&[TOPOLOGY, flags].concat(), model);
+        assert_eq!(out.status.code(), Some(0), "{}", output_text(&out));
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        ["out", "used", "idle", "spare"]
+            .into_iter()
+            .filter(|port| text.contains(&format!("\"text\":\"{port}\"")))
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(texts(&[]), ["out", "used", "idle", "spare"]);
+    assert_eq!(texts(&["--hide-unused-ports"]), ["out", "used"]);
+}

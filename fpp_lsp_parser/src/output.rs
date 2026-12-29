@@ -103,3 +103,30 @@ impl Output {
         self.leave_node();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A token is read back with the kind and the number of input tokens
+    /// that it was written with, whatever the other is.
+    #[test]
+    fn a_token_is_read_as_it_was_written() {
+        let mut output = Output::default();
+        let written = [(0u16, 0u8), (1, 1), (271, 2), (7, 255)];
+        for (kind, n_tokens) in written {
+            output.token(kind.into(), n_tokens);
+        }
+        let read: Vec<(u16, u8)> = output
+            .iter()
+            .map(|step| match step {
+                Step::Token {
+                    kind,
+                    n_input_tokens,
+                } => (kind as u16, n_input_tokens),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(read, written);
+    }
+}

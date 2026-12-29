@@ -266,6 +266,51 @@ describe("fpp.nvim", function()
       vim.fn.jobstop(editor)
     end)
 
+    -- Review of area 6, E2, and of area 5: what no case told from its defect
+    -- (`tests/plants/nvim`)
+    it("starts in the working directory where no marker is, with a backtrace", function()
+      vim.fn.delete(dir .. "/locs.fpp")
+      assert.is_nil(vim.fs.root(dir, fpp.config.root_markers))
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      assert.are.equal(vim.uv.fs_realpath(vim.fn.getcwd()), vim.uv.fs_realpath(attached().root_dir))
+      assert.are.same({ RUST_BACKTRACE = "1" }, attached().config.cmd_env)
+    end)
+
+    it("setup() a second time leaves one start for a file", function()
+      fpp.setup({ server_path = server() })
+      assert.are.equal(1, #vim.api.nvim_get_autocmds({ group = "FppLsp", event = "FileType" }))
+    end)
+
+    it("FppReloadWorkspace says the error of the server", function()
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      local client = attached()
+      local request = client.request
+      client.request = function(_, method, _, handler)
+        assert.are.equal("fpp/reloadWorkspace", method)
+        handler({ code = -32603, message = "no such workspace" })
+        return true, 1
+      end
+      vim.cmd("FppReloadWorkspace")
+      client.request = request
+      assert.are.same({ "FPP: reload failed: no such workspace", vim.log.levels.ERROR }, notices[#notices])
+    end)
+
+    it("FppReloadWorkspace asks the server of this buffer, not one of another", function()
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      vim.cmd("new")
+      assert.are.equal(1, #vim.lsp.get_clients({ name = "fpp" }))
+      vim.cmd("FppReloadWorkspace")
+      -- (the server may have said something of the workspace before)
+      assert.are.same(
+        { "FPP: no language server is attached to this buffer", vim.log.levels.WARN },
+        notices[#notices]
+      )
+      vim.cmd("silent! bwipeout!")
+    end)
+
     it("FppReloadWorkspace without a server says so and does not raise", function()
       vim.cmd("enew")
       vim.cmd("FppReloadWorkspace")
