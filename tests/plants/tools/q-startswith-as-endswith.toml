@@ -1,8 +1,9 @@
 what = "startswith as endswith (fpp_query)"
 source = "review of area 4, finding 5, plant q-startswith-as-endswith"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_query/src/query/eval.rs"
 old = '''RelOp::StartsWith => a.starts_with(b)'''
 new = '''RelOp::StartsWith => a.ends_with(b)'''
-test = ["cargo", "test", "-p", "fpp_query"]
+test = ["cargo", "test", "-p", "fpp_query", "--test", "query"]
+expect = ["each_operator_differs_from_its_neighbour"]

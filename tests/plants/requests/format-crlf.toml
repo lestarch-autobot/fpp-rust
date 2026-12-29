@@ -1,8 +1,9 @@
 what = "formatting writes LF into a CRLF file"
 source = "review of area 3, test strength, plant format_crlf"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_lsp_server/src/handlers/formatting.rs"
 old = '''eol => text.replace("\r\n", "\n").replace('\n', eol),'''
 new = '''_ => text,'''
-test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "--test", "capabilities", "--test", "completion_insert", "--test", "connection_annotations", "--test", "encoding", "--test", "line_ends", "--test", "lost_name", "--test", "protocol", "--test", "robustness", "--test", "sweep", "--test", "syntax_and_analysis"]
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "answers"]
+expect = ["the_edit_of_a_file_of_crlf_keeps_its_line_ends"]
