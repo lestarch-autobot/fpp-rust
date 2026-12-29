@@ -69,6 +69,15 @@ Indentation stops at the line length: a line nested deeper than
 a line, and unbounded indentation would make the output grow with the square
 of the nesting depth.
 
+## Writing the file
+
+The formatted text is written to a temporary file in the directory of the
+source, which then takes its name. An error (no space left, a directory that
+takes no new file, a read-only source) leaves the source as it was, with
+status 1. A symbolic link stays a link: the file it names is replaced. The
+permissions are kept, and the owner where the user may set it; other hard
+links to the file keep the old text, and access control lists are not copied.
+
 ## Entrypoint rule (`--entry`)
 
 The formatter parses input starting from a specific grammar rule. A whole

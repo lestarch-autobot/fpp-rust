@@ -5,7 +5,6 @@ use fpp_format::{
     FormatError, FormatOptions, PartialConfig, format_file_recursive, format_text, load_config,
 };
 use fpp_lsp_parser::TopEntryPoint;
-use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process;
@@ -154,7 +153,7 @@ fn apply_unit(
             Ok(true)
         }
     } else if changed {
-        fs::write(path, formatted)?;
+        fpp_fs::replace_text(path, formatted)?;
         fpp_core::error_line!("{}: formatted", path.display());
         Ok(true)
     } else {
