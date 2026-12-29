@@ -1,8 +1,9 @@
 what = "errors outside a member are not counted"
 source = "review of area 1, finding 4, plant g-outside-not-counted"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_analysis/src/errors.rs"
 old = '''                OUTSIDE.set(OUTSIDE.get() + 1);'''
 new = '''                {}'''
-test = ["cargo", "test", "-p", "fpp_lsp_server", "-p", "fpp_analysis", "-p", "fpp_parser", "--lib", "--bins"]
+test = ["cargo", "test", "-p", "fpp_analysis", "--lib", "an_error_outside_a_member_is_counted"]
+expect = ["errors::tests::an_error_outside_a_member_is_counted"]

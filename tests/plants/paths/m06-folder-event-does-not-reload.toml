@@ -1,8 +1,9 @@
 what = "folder event does not reload"
 source = "review of area 2, section 5, M06"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_lsp_server/src/handlers/documents.rs"
 old = '''if below || crate::uri::disk_path(&file.uri).is_dir() {'''
 new = '''if false {'''
-test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "--test", "moved_paths", "--test", "real_paths", "--test", "uri_forms", "--test", "workspace", "--test", "robustness", "--test", "protocol"]
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "watched"]
+expect = ["a_changed_folder_is_read_again"]

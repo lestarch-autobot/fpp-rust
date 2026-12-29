@@ -150,8 +150,7 @@ fn a_definition_in_error_is_described_only_at_its_name() {
 /// gives the tokens that a full request then answers.
 #[test]
 fn the_delta_of_the_tokens_gives_the_tokens_after_the_change() {
-    let (_workspace, mut client, uri) =
-        opened("answers_delta", "constant a = 1\nconstant b = 2\n");
+    let (_workspace, mut client, uri) = opened("answers_delta", "constant a = 1\nconstant b = 2\n");
     let document = json!({"uri": uri});
     let before = client.request(
         "textDocument/semanticTokens/full",
