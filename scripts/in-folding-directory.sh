@@ -9,7 +9,7 @@ mkdir -p "$dir"
 truncate -s 256M "$dir.img"
 mkfs.ext4 -q -O casefold "$dir.img"
 sudo mount -o loop "$dir.img" "$dir"
-trap 'sudo umount "$dir"; rm -rf "$dir" "$dir.img"' EXIT
+trap 'sudo umount "$dir"; "$root/scripts/remove-tree.sh" "$dir"; rm -f "$dir.img"' EXIT
 sudo chown "$(id -u)" "$dir"
 mkdir "$dir/trees"
 chattr +F "$dir/trees"

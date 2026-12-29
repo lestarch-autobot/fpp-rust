@@ -21,6 +21,7 @@
 4 fpp_diagram/tests/cli.rs
 5 fpp_dict_writer/src/tests.rs
 2 fpp_format/tests/config.rs
+2 fpp_format/tests/files.rs
 1 fpp_format/tests/includes.rs
 1 fpp_format/tests/out_of_memory.rs
 1 fpp_fs/src/bounded.rs
@@ -29,7 +30,7 @@
 1 fpp_layout_writer/src/layout.rs
 7 fpp_lsp_server/src/config.rs
 6 fpp_lsp_server/src/handlers/navigation.rs
-5 fpp_lsp_server/src/navigation_sweep_tests.rs
+7 fpp_lsp_server/src/navigation_sweep_tests.rs
 2 fpp_lsp_server/src/planted_error_tests.rs
 1 fpp_lsp_server/src/unrelated_error_tests.rs
 1 fpp_lsp_server/src/workspace_tests.rs
