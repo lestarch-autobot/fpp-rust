@@ -105,6 +105,22 @@ async function main() {
             (type) => [`type T = ${type}`, type, "support.type.primitive.fpp"],
         ),
     ];
+    // Every keyword of the language, written out: a list cut short is seen
+    const KEYWORDS = [
+        "action", "always", "array", "assert", "at", "base", "block", "bool", "change",
+        "choice", "command", "component", "connections", "constant", "container", "cpu",
+        "default", "do", "drop", "else", "enter", "entry", "enum", "event", "exit", "expand",
+        "format", "get", "group", "guard", "health", "hook", "id", "if", "import", "include",
+        "initial", "input", "instance", "interface", "internal", "locate", "machine", "match",
+        "module", "omit", "on", "opcode", "orange", "output", "packet", "packets", "param",
+        "phase", "port", "priority", "private", "product", "queue", "record", "recv", "red",
+        "ref", "reg", "request", "resp", "save", "send", "serial", "set", "severity", "signal",
+        "size", "sizeof", "stack", "state", "string", "struct", "telemetry", "template", "text",
+        "throttle", "time", "topology", "type", "unmatched", "update", "with", "yellow",
+    ];
+    for (const keyword of KEYWORDS) {
+        TOKENS.push([`${keyword} x`, keyword, "storage.type.class.fpp"]);
+    }
     for (const [line, text, scope] of TOKENS) {
         const found = grammar
             .tokenizeLine(line, textmate.INITIAL)
