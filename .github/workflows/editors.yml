@@ -6,6 +6,8 @@ on:
     paths:
       - "editors/nvim/**"
       - "editors/emacs/**"
+      # Its words are those of the Emacs mode, by a test
+      - "editors/code/syntaxes/**"
       # The server is built from every crate it depends on (fourteenth review,
       # finding 7: a change of `fpp_analysis` alone ran no editor)
       - "fpp*/**"
@@ -16,6 +18,8 @@ on:
     paths:
       - "editors/nvim/**"
       - "editors/emacs/**"
+      # Its words are those of the Emacs mode, by a test
+      - "editors/code/syntaxes/**"
       # The server is built from every crate it depends on (fourteenth review,
       # finding 7: a change of `fpp_analysis` alone ran no editor)
       - "fpp*/**"

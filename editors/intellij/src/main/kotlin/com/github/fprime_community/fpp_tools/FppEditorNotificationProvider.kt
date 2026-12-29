@@ -15,7 +15,8 @@ import javax.swing.JComponent
 import java.util.function.Function
 
 /**
- * Shows a banner error when the LSP can't run because no Python interpreter is configured.
+ * Shows a banner when the LSP can't run because no Python interpreter is configured,
+ * or when it stopped too often to be started again.
  */
 class FppEditorNotificationProvider : EditorNotificationProvider, DumbAware {
     override fun collectNotificationData(
@@ -23,6 +24,15 @@ class FppEditorNotificationProvider : EditorNotificationProvider, DumbAware {
         file: VirtualFile,
     ): Function<in FileEditor, out JComponent?>? {
         if ((file.fileType as? LanguageFileType)?.language != FppLanguage.INSTANCE) return null
+        val crashes = FppLspCrashes.getInstance(project)
+        if (crashes.gaveUp) {
+            return Function { _ ->
+                EditorNotificationPanel(EditorNotificationPanel.Status.Error).apply {
+                    text = FppBundle.message("fpp.lsp.crashed")
+                    createActionLabel(FppBundle.message("fpp.lsp.restart")) { crashes.restart() }
+                }
+            }
+        }
         if (FppSettings.getInstance(project).lspPath.isNotEmpty()) return null
         if (project.pythonSdk() != null) return null
 

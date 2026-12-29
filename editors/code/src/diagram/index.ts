@@ -8,11 +8,12 @@
  */
 import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/node";
-import { registerDefaultCommands } from "sprotty-vscode";
+import { Action, CenterAction, FitToScreenAction, RequestExportSvgAction } from "sprotty-protocol";
 import { FppWebviewPanelManager, ClientProvider } from "./manager";
 import { MermaidStateMachinePanel } from "./mermaid-panel";
 import { DiagramType } from "./layout-config";
 import * as lsp_ext from "../lsp_ext";
+import * as Settings from "../settings";
 
 /** Map a wire diagram-kind string to the internal `DiagramType` enum. */
 function toDiagramType(kind: lsp_ext.DiagramKind): DiagramType {
@@ -22,6 +23,47 @@ function toDiagramType(kind: lsp_ext.DiagramKind): DiagramType {
         case "connectionGroup": return DiagramType.connectionGroup;
         case "stateMachine": return DiagramType.stateMachine;
     }
+}
+
+/**
+ * The element that `fpp.diagram.open` shows for a document: the innermost one
+ * whose definition holds the cursor, else the only one of the document, else
+ * the one that the user picks. `undefined`, with a message if there is nothing
+ * to show, when there is none.
+ */
+async function elementToOpen(
+    client: LanguageClient,
+    uri: vscode.Uri
+): Promise<lsp_ext.DiagramElement | undefined> {
+    const elements = await client.sendRequest(lsp_ext.diagramElements, { uri: uri.toString() });
+    if (elements.length === 0) {
+        vscode.window.showInformationMessage(
+            "This file defines no component, topology or state machine to draw."
+        );
+        return undefined;
+    }
+    const editor = vscode.window.activeTextEditor;
+    if (editor?.document.uri.toString() === uri.toString()) {
+        const around = elements
+            .map(element => ({
+                element,
+                range: client.protocol2CodeConverter.asRange(element.definitionRange),
+            }))
+            .filter(({ range }) => range.contains(editor.selection.active));
+        const innermost = around.find(({ range }) =>
+            around.every(other => other.range.contains(range)));
+        if (innermost) {
+            return innermost.element;
+        }
+    }
+    if (elements.length === 1) {
+        return elements[0];
+    }
+    const picked = await vscode.window.showQuickPick(
+        elements.map(element => ({ label: element.name, description: element.kind, element })),
+        { placeHolder: "Select the element to draw" }
+    );
+    return picked?.element;
 }
 
 /** A CodeLens provider that offers "Open in Diagram" over diagrammable defs. */
@@ -41,7 +83,7 @@ class FppDiagramCodeLensProvider implements vscode.CodeLensProvider {
         token: vscode.CancellationToken
     ): Promise<vscode.CodeLens[]> {
         const client = this.clientProvider();
-        if (!client) {
+        if (!client || !Settings.enableCodeLens()) {
             return [];
         }
         let elements: lsp_ext.DiagramElement[];
@@ -85,8 +127,10 @@ export function registerDiagramSupport(
         clientProvider
     );
 
-    // Wires up fpp.diagram.open / fit / center / export.
-    registerDefaultCommands(webviewPanelManager, context, { extensionPrefix: "fpp" });
+    // Not `registerDefaultCommands` of sprotty-vscode: its `open` shows a panel
+    // with nothing in it, because a diagram is of an element, not of a file.
+    const inPanel = (action: () => Action) => () =>
+        webviewPanelManager.findActiveWebview()?.sendAction(action());
 
     const codeLensProvider = new FppDiagramCodeLensProvider(clientProvider);
     // State machines render with Mermaid in their own panel; topology/component
@@ -103,6 +147,29 @@ export function registerDiagramSupport(
                 return webviewPanelManager.displayDiagram(diagramType, name, uri);
             }
         ),
+        vscode.commands.registerCommand("fpp.diagram.open", async (target?: vscode.Uri) => {
+            const uri = target ?? vscode.window.activeTextEditor?.document.uri;
+            const client = clientProvider();
+            if (!uri || !client) {
+                vscode.window.showErrorMessage(uri
+                    ? "FPP language server is not running; cannot render diagram."
+                    : "Cannot open diagram: no source document.");
+                return;
+            }
+            const element = await elementToOpen(client, uri);
+            if (element) {
+                await vscode.commands.executeCommand(
+                    "fpp.displayDiagram", toDiagramType(element.kind), element.name, uri
+                );
+            }
+        }),
+        vscode.commands.registerCommand("fpp.diagram.fit",
+            inPanel(() => FitToScreenAction.create([], { animate: true }))),
+        vscode.commands.registerCommand("fpp.diagram.center",
+            inPanel(() => CenterAction.create([], { animate: true }))),
+        vscode.commands.registerCommand("fpp.diagram.export",
+            inPanel(() => RequestExportSvgAction.create())),
+        Settings.onEnableCodeLensChanged(() => codeLensProvider.refresh()),
         vscode.commands.registerCommand("fpp.diagram.toggle-unused-ports", () => {
             webviewPanelManager.diagramConfig.hideUnusedPorts =
                 !webviewPanelManager.diagramConfig.hideUnusedPorts;

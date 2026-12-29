@@ -220,7 +220,7 @@
                     "items": {
                         "type": "string"
                     },
-                    "markdownDescription": "Glob patterns in order of priority to search for an `locs.fpp` on project startup if no other locs is selected",
+                    "markdownDescription": "Glob patterns, in order of priority, of the `locs.fpp` files that the command `FPP: Select Locs file inside workspace` offers",
                     "default": [
                         "**/build-fprime-automatic-native/locs.fpp",
                         "**/build-fprime-*/locs.fpp"
@@ -232,6 +232,7 @@
                 },
                 "fpp.enableCodeLens": {
                     "type": "boolean",
+                    "markdownDescription": "Show \"Open in Diagram\" above the components, topologies and state machines of a file",
                     "default": true
                 },
                 "fpp.lspServerRunLogLevel": {
@@ -544,9 +545,6 @@
                     ],
                     "template": [
                         "entity.name.type.class"
-                    ],
-                    "templateParameter": [
-                        "entity.name.type.parameter"
                     ],
                     "annotation": [
                         "comment.block.documentation"

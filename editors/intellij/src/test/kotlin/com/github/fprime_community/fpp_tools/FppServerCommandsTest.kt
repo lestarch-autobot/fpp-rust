@@ -12,11 +12,13 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.ui.EditorNotificationPanel
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Path
@@ -135,6 +137,48 @@ class FppServerCommandsTest : BasePlatformTestCase() {
             ),
             ids,
         )
+    }
+
+    /** 5.F9: a server that died stayed dead, and its diagnostics with it */
+    fun testAServerThatDiesIsStartedAgainAFewTimes() {
+        fun processes() = ProcessHandle.current().children()
+            .filter { it.info().command().orElse("") == server().toRealPath().toString() }.toList()
+        fun banner(file: VirtualFile): EditorNotificationPanel? {
+            var panel: EditorNotificationPanel? = null
+            ApplicationManager.getApplication().invokeAndWait {
+                val editor = FileEditorManager.getInstance(project).getSelectedEditor(file)!!
+                panel = FppEditorNotificationProvider().collectNotificationData(project, file)
+                    ?.apply(editor) as EditorNotificationPanel?
+            }
+            return panel
+        }
+
+        val (file, _) = open()
+        val crashes = FppLspCrashes.getInstance(project)
+        val seen = mutableSetOf<Long>()
+        fun kill() {
+            val process = eventually("a new server process") {
+                project.fppLspClients().firstOrNull()
+                    ?.let { processes().singleOrNull { it.isAlive && it.pid() !in seen } }
+            }
+            assertFalse(crashes.gaveUp)
+            assertNull(banner(file))
+            seen.add(process.pid())
+            process.destroyForcibly()
+        }
+        // Started again after each of four ends; the fifth is the last
+        repeat(5) { kill() }
+        eventually("the end of the restarts") { crashes.gaveUp.takeIf { it } }
+        assertEquals(emptyList<LspClient>(), project.fppLspClients().toList())
+        assertEquals(emptyList<ProcessHandle>(), processes().filter { it.isAlive })
+
+        // The user restarts it, which is counted anew
+        val panel = banner(file) ?: error("no banner")
+        assertEquals(FppBundle.message("fpp.lsp.crashed"), panel.text)
+        crashes.restart()
+        repeat(2) { kill() }
+        eventually("the running server") { project.fppLspClients().firstOrNull() }
+        crashes.restart()
     }
 
     /** One server for all of them: the project of the tests is shared */
