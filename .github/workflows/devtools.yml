@@ -88,6 +88,9 @@ jobs:
       - name: Language server on the Ref deployment (LSP over stdio, diagnostics against fpp-check)
         run: python3 scripts/lsp-smoke.py --fprime fprime-model
 
+      - name: The scripts that drive the language server fail on a server that answers wrongly
+        run: python3 scripts/lsp-wrong-answers.py --fprime fprime-model
+
       - name: Half-typed input does not kill the language server, fpp-diagram or fpp-format
         run: python3 scripts/lsp-fuzz.py --count 3000 --seed "$GITHUB_RUN_NUMBER"
 

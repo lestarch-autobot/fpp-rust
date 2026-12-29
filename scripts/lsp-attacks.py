@@ -224,6 +224,9 @@ def main():
     parser.add_argument("--only", choices=["restarts", "missing", "rlimit", "starved"])
     args = parser.parse_args()
     binary = os.path.abspath(os.path.join(args.bin, "fpp_lsp_server"))
+    # Before anything else: a server that answers a known model wrongly
+    # is not one whose survival means anything
+    lsp_answers.known_model([binary, "--stdio"])
     attacks = {"restarts": lambda root: restarts(binary, root, args.restarts), "missing": lambda root: missing(binary, root),
                "rlimit": lambda root: rlimit(binary, root), "starved": lambda root: starved(binary, root)}
     for name, attack in attacks.items():
