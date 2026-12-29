@@ -8,7 +8,8 @@ usage: lsp-requests-vs-scala.py [--jobs N] [--fprime DIR] [--only TEXT] [--no-co
 The models: every `.fpp` file of the tests of the tools of the reference and
 of tests/supplemental (up to 20,000 bytes), each alone in a workspace with
 the files of its directory that are no models; with `--fprime`, the model of
-the Ref deployment of that checkout of F Prime as one workspace. A model
+the Ref deployment of that checkout of F Prime with its test models (the
+`test` directories and FppTestProject; not `cmake/test`) as one workspace. A model
 that the reference rejects, or whose lines an editor counts otherwise (form
 feeds, lone carriage returns), is counted and not compared.
 
@@ -95,8 +96,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVER = ROOT / "target/release/fpp_lsp_server"
 SCRATCH = ROOT / "target/lsp-requests-vs-scala"
 BYTES = 20_000
+# The `test` directories below them are models too, and FppTestProject:
+# they include one file at several places (a state machine in a module and
+# in a component), which no other model of F Prime does. Left out:
+# `cmake/test`, whose projects define the configuration again
+# (`FwSizeType`): the reference rejects them in one model with `default`
 MODEL_DIRS = ["CFDP", "Drv", "Fpp", "Fw", "Os", "Svc", "Utils", "cmake", "default",
-              "TestDeploymentsProject/Ref"]
+              "TestDeploymentsProject/Ref", "FppTestProject"]
 
 KEYWORDS = set("""F32 F64 I16 I32 I64 I8 U16 U32 U64 U8 action active activity always array
 assert async at base block bool change choice command component connections constant
@@ -1158,7 +1164,8 @@ def fprime(directory):
     workspace = SCRATCH / "fprime"
     for part in MODEL_DIRS:
         shutil.copytree(pathlib.Path(directory) / part, workspace / part,
-                        ignore=lambda _, names: [n for n in names if n == "test"])
+                        ignore=lambda at, names: [n for n in names if n == "test"
+                                                  and pathlib.Path(at).name == "cmake"])
     (workspace / ".fpp-lsp").write_text("scanWorkspace: true\n")
     workspace = workspace.resolve()
     return Model("fprime", workspace, sorted(str(p) for p in workspace.rglob("*.fpp")))
