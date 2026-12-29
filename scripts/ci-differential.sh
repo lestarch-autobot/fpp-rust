@@ -69,6 +69,7 @@ cli)
     python3 scripts/check-merge-head.py --self-test
     python3 scripts/lsp_answers.py --self-test
     python3 scripts/lsp-wrong-answers.py --self-test
+    python3 scripts/mutation-survivors.py --self-test
     python3 scripts/check-platform-legs.py --self-test
     python3 scripts/coverage-summary.py --self-test
     # Every file of the tests that reads a clock is named by
