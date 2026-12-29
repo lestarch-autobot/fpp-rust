@@ -5,6 +5,12 @@ present state and lists the open items; history goes here and, with the
 measurements, to [HISTORY.md](../HISTORY.md), so that an open item is not
 buried in it.
 
+## Developer tools (unit F)
+
+| Pull request | What it did |
+| --- | --- |
+| close-out WP-9 | Path identity of the language server, `uri::Paths`, owned by the server and not the process: a path is resolved name by name as its directory stores it (case and normalization), so a file that is replaced or gone keeps one identity; `..` of a URI is taken after links; a file that is itself a link resolves `include` and locations against the directory of the link first, as `fpp-check`; a hard link that only the client names is the file found on disk; `/.vol` paths of macOS are resolved. Every member of type `Uri`, `DocumentLink.target` included, is answered in the spelling of the client, byte for byte, and a closed document keeps its name. Emacs names a project by its true name, so a project behind a link has one server. |
+
 ## Reference pin (unit P)
 
 | Pull request | What it did |

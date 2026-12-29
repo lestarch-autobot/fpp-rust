@@ -258,7 +258,7 @@ impl GlobalState {
                 // Re-read the `.fpp-lsp` project config so external edits to it are
                 // picked up. This is the single source of truth for project setup.
                 let (workspace, unused) =
-                    crate::config::discover(self.workspace_folders.as_deref());
+                    crate::config::discover(self.workspace_folders.as_deref(), self.vfs.paths());
                 self.workspace = workspace;
                 // One project is analyzed: a folder whose configuration is
                 // not the one in use is told to the user, once per set
@@ -461,6 +461,7 @@ impl GlobalState {
                 // WalkBuilder automatically respects .gitignore rules by default
                 // Scan for all the .fpp files in the workspace
                 let mut files = vec![];
+                let paths = self.vfs.paths();
                 for workspace_file in workspace_folders {
                     for result in WalkBuilder::new(crate::uri::disk_path(&workspace_file.uri))
                         // A linked directory is a directory of the project
@@ -479,7 +480,7 @@ impl GlobalState {
                                 {
                                     // Under its real path: a file found
                                     // through a link is the file itself
-                                    match crate::uri::from_file_path(crate::uri::real_path(path)) {
+                                    match crate::uri::from_file_path(paths.real_path(path)) {
                                         Ok(uri_str) => match Uri::from_str(&uri_str) {
                                             Ok(uri) => {
                                                 files.push(uri);
