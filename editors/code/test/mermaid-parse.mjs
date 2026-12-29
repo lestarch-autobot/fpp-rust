@@ -5,8 +5,10 @@
 //       the words of the lexer of the state grammar, one per line
 //   node test/mermaid-parse.mjs DIRECTORY
 //       parse every `*.mmd` below DIRECTORY; `NAME.json` beside `NAME.mmd`
-//       holds what the diagram must be: {"states": N, "edges": N}, the
-//       states and choices and the transitions of the state machine.
+//       holds what the diagram must be: {"states": N, "choices": N, "edges": N},
+//       the states and choices, the choices alone and the transitions of the
+//       state machine. A choice is a node that Mermaid draws with the class
+//       `choice`, which it does not for every `class` line it accepts.
 //       Exit status 1 when a diagram is refused or is another diagram.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +20,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 const mermaid = (await import('mermaid')).default;
 
-/** The diagram of a text: the ids of its states and its transitions */
+/** The diagram of a text: the ids of its states, of its choices and its transitions */
 async function diagram(text) {
     await mermaid.parse(text);
     const db = (await mermaid.mermaidAPI.getDiagramFromText(text)).db;
@@ -44,7 +46,10 @@ async function diagram(text) {
     };
     const root = db.getRootDocV2();
     walk(Array.isArray(root) ? root : root.doc);
-    return { states, edges };
+    const choices = new Set(db.getData().nodes
+        .filter((node) => (node.cssClasses ?? '').split(' ').includes('choice'))
+        .map((node) => node.id));
+    return { states, choices, edges };
 }
 
 /** The words of the token rules of the lexer of the state grammar */
@@ -90,10 +95,11 @@ const all = files(argument, []).sort();
 for (const file of all) {
     const wanted = JSON.parse(fs.readFileSync(file.replace(/\.mmd$/, '.json'), 'utf8'));
     try {
-        const { states, edges } = await diagram(fs.readFileSync(file, 'utf8'));
-        if (states.size !== wanted.states || edges !== wanted.edges) {
+        const { states, choices, edges } = await diagram(fs.readFileSync(file, 'utf8'));
+        if (states.size !== wanted.states || choices.size !== wanted.choices || edges !== wanted.edges) {
             failed += 1;
             console.log(`DIFFERENT ${file}: ${states.size} states for ${wanted.states}, ` +
+                `${choices.size} drawn as choices for ${wanted.choices}, ` +
                 `${edges} edges for ${wanted.edges}`);
         }
     } catch (error) {

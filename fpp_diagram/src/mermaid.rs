@@ -122,6 +122,13 @@ pub fn state_machine_to_mermaid(
         }
     }
 
+    // At the top level: Mermaid drops a `class` statement inside a state's block
+    for node in &diagram.nodes {
+        if node.kind == SmNodeKind::Choice {
+            let _ = writeln!(out, "    class {} choice", sanitize(&node.id));
+        }
+    }
+
     // The state-machine-level initial transition(s): edges leaving the synthetic
     // initial pseudo-state become `[*] --> Target`.
     for edge in &diagram.edges {
@@ -209,9 +216,8 @@ fn emit_node(
         SmNodeKind::Choice => {
             // A `<<choice>>` diamond renders without a visible label, so instead
             // show the choice as a labeled node styled as a decision (via the
-            // `choice` classDef). The guards remain on the outgoing edges.
+            // `choice` classDef, applied after the blocks). The guards remain on the outgoing edges.
             let _ = writeln!(out, "{pad}state \"{}\" as {id}", escape_label(&node.label));
-            let _ = writeln!(out, "{pad}class {id} choice");
         }
         SmNodeKind::State => {
             let kids = children_of.get(&Some(node.id.as_str()));

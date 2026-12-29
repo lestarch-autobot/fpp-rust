@@ -487,6 +487,45 @@ fn state_entry_actions_go_to_detail() {
     });
 }
 
+/// In flattened mode the entry and exit actions are on the edges, so the detail
+/// of a state has only its internal transitions.
+#[test]
+fn flattened_mode_keeps_entry_exit_out_of_the_detail() {
+    let source = r#"
+state machine M {
+    action a
+    signal s
+    signal t
+    initial enter S
+    state S {
+        entry do { a }
+        exit do { a }
+        on s do { a }
+        on t enter T
+    }
+    state T { entry do { a } }
+}
+"#;
+    with_analysis(source, |a| {
+        let details = |mode| {
+            let model =
+                fpp_diagram::lower_to_smodel(a, DiagramKind::StateMachine, "M", false, mode)
+                    .expect("state machine M should lower");
+            let model = serde_json::to_value(&model).expect("the model is JSON");
+            let children = model["children"].as_array().expect("children").clone();
+            ["S", "T"].map(|id| {
+                let state = children.iter().find(|c| c["id"] == id).expect(id);
+                state["detail"].as_str().unwrap_or_default().to_string()
+            })
+        };
+        assert_eq!(
+            details(TransitionActionMode::Uml),
+            ["S\nentry / a\nexit / a\ns / a", "T\nentry / a"]
+        );
+        assert_eq!(details(TransitionActionMode::Flattened), ["S\ns / a", ""]);
+    });
+}
+
 #[test]
 fn lowers_to_sprotty_state_machine_graph() {
     with_analysis(SM, |a| {
@@ -689,7 +728,10 @@ fn generates_mermaid_state_diagram() {
         // label).
         assert!(mermaid.contains("state n_S {"), "\n{mermaid}");
         assert!(mermaid.contains("state \"C\" as n_S_dC"), "\n{mermaid}");
-        assert!(mermaid.contains("class n_S_dC choice"), "\n{mermaid}");
+        // Mermaid drops a `class` line inside a block, so it is after them
+        // (`scripts/mermaid-parse.sh` asks Mermaid itself).
+        let class = mermaid.find("\n    class n_S_dC choice\n");
+        assert!(class > mermaid.rfind('}'), "\n{mermaid}");
 
         // A signal transition from S to the choice, labelled with the signal.
         assert!(mermaid.contains("n_S --> n_S_dC : s"), "\n{mermaid}");

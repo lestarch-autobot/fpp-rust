@@ -349,6 +349,11 @@ fn write_mermaid(path: &str, text: &str, out: &Path, written: &mut usize) {
                     .iter()
                     .filter(|node| node.kind != SmNodeKind::Initial)
                     .count();
+                let choices = diagram
+                    .nodes
+                    .iter()
+                    .filter(|node| node.kind == SmNodeKind::Choice)
+                    .count();
                 // An initial transition of a state is drawn in the block
                 // of the state, with its substates. A state with none has
                 // no block: its initial transition, which `fpp-check`
@@ -368,7 +373,7 @@ fn write_mermaid(path: &str, text: &str, out: &Path, written: &mut usize) {
                 std::fs::write(
                     file.with_extension("json"),
                     format!(
-                        "{{\"states\": {states}, \"edges\": {edges}, \"model\": {:?}, \"name\": {name:?}}}\n",
+                        "{{\"states\": {states}, \"choices\": {choices}, \"edges\": {edges}, \"model\": {:?}, \"name\": {name:?}}}\n",
                         path
                     ),
                 )
