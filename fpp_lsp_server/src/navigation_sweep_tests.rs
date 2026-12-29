@@ -1719,13 +1719,37 @@ fn every_request(
     answers
 }
 
+/// An empty directory for the test `name` of this process. Two runs of one
+/// test in one checkout (two `cargo test`, a test under a tool that runs it
+/// again) each have their own: the name ends with the number of the process.
 pub(crate) fn scratch(name: &str) -> PathBuf {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../target/navigation-sweep")
-        .join(name);
+        .join(format!("{name}.{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     directory.canonicalize().unwrap()
+}
+
+/// What another process of the same test has written stays (review of area
+/// 6, finding H1: the directory was one per test, emptied at each start)
+#[test]
+fn the_scratch_directory_is_of_this_process() {
+    let name = "the_scratch_directory_is_of_this_process";
+    let mine = scratch(name);
+    let own = format!("{name}.{}", std::process::id());
+    assert_eq!(mine.file_name().unwrap().to_str(), Some(own.as_str()));
+    // The directory of a process with another number, as that process made it
+    let other = mine.with_file_name(format!("{name}.0"));
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("model.fpp"), "").unwrap();
+    std::fs::write(mine.join("model.fpp"), "").unwrap();
+    let again = scratch(name);
+    assert_eq!(again, mine);
+    assert!(!mine.join("model.fpp").exists(), "{mine:?} is not emptied");
+    assert!(other.join("model.fpp").exists(), "{other:?} was emptied");
+    let _ = std::fs::remove_dir_all(&other);
+    let _ = std::fs::remove_dir_all(&mine);
 }
 
 pub(crate) fn copy(from: &Path, to: &Path, skip: &dyn Fn(&Path) -> bool) {

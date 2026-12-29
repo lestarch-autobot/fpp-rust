@@ -11,6 +11,7 @@
 import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/node";
 import * as lsp_ext from "../lsp_ext";
+import { ui } from "../ui";
 
 /** A provider of the current language client (recreated on restart). */
 export type ClientProvider = () => LanguageClient | undefined;
@@ -268,7 +269,7 @@ export class MermaidStateMachinePanel {
         const defaultUri = baseFolder
             ? vscode.Uri.joinPath(baseFolder, `${defaultName}.svg`)
             : vscode.Uri.file(`${defaultName}.svg`);
-        const target = await vscode.window.showSaveDialog({
+        const target = await ui.showSaveDialog({
             saveLabel: "Export Diagram",
             filters: { "SVG image": ["svg"] },
             defaultUri,

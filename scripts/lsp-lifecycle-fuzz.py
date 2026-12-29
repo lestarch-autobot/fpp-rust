@@ -29,7 +29,6 @@ The same seed gives the same sequences.
 import argparse
 import importlib.util
 import os
-import queue
 import random
 import signal
 import subprocess
@@ -39,13 +38,14 @@ import threading
 import time
 from pathlib import Path
 
+import limits
 from fprime_model import REPO, Failure
 
 _spec = importlib.util.spec_from_file_location("lsp_smoke", Path(__file__).with_name("lsp-smoke.py"))
 lsp_smoke = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(lsp_smoke)
 # A server that died does not answer: do not wait long for it
-lsp_smoke.TIMEOUT = 20
+lsp_smoke.TIMEOUT = limits.seconds(20)
 
 # The most memory (RSS, MiB) of the server on these small files
 SERVER_MB = 128
@@ -68,13 +68,8 @@ class Client(lsp_smoke.Client):
         command = [str(server), "--stdio"]
         if plant:
             command = [sys.executable, str(SOAK), "--planted", plant, *command]
-        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        self.next_id = 0
-        self.diagnostics = {}
-        self.responses = queue.Queue()
-        self.notifications = queue.Queue()
         self.started = set()
-        threading.Thread(target=self._read, daemon=True).start()
+        super().__init__(server, command)
 
     def _send(self, message):
         try:
@@ -96,9 +91,10 @@ class Client(lsp_smoke.Client):
             raise Failure(f"a process of the server holds {held:.0f} MiB, above {SERVER_MB} MiB")
 
     def left(self):
-        """What the server started that is still there a second after it
-        stopped; it is ended here"""
-        deadline = time.monotonic() + 1.0
+        """What the server started that is still there after it stopped
+        (it is given the time of a hang guard to go, not a second of a busy
+        machine); it is ended here"""
+        deadline = time.monotonic() + limits.seconds(10)
         while True:
             left = sorted(self.started & set(processes()))
             if not left or time.monotonic() > deadline:
@@ -244,10 +240,7 @@ class Session:
         client = self.client
         client.next_id += 1
         client._send({"id": client.next_id, "method": "textDocument/" + method, "params": params})
-        try:
-            response = client.responses.get(timeout=lsp_smoke.TIMEOUT)
-        except queue.Empty:
-            raise Failure(f"no response to {method}") from None
+        response = client.answer(method)
         if response.get("id") != client.next_id:
             raise Failure(f"{method} has the answer of another request: {response}")
         code = response.get("error", {}).get("code")
@@ -325,7 +318,7 @@ def main():
     deaths = []
     if args.plant:
         # A fault is found at the first answer that does not come
-        lsp_smoke.TIMEOUT = 8
+        lsp_smoke.TIMEOUT = limits.seconds(8)
     at = [0]
 
     def give_up():

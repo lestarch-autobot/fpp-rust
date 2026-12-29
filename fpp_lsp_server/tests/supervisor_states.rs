@@ -39,7 +39,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
-use support::{Watched, Workspace, children, signal, watch};
+use support::{Watched, Workspace, children, limits, signal, watch};
 
 /// The limits of the worker in these runs
 const LIMITS: [(&str, &str); 3] = [
@@ -70,8 +70,8 @@ thread_local! {
 /// for a shorter time.
 fn bound() -> Duration {
     match PLANT.get() {
-        Some(_) => Duration::from_secs(30),
-        None => Duration::from_secs(300),
+        Some(_) => limits::guard(30),
+        None => limits::guard(300),
     }
 }
 
@@ -79,7 +79,9 @@ fn bound() -> Duration {
 /// started, a process is gone after its signal). It ends a test that would
 /// hang and is no claim of speed: these waits were 3 and 5 s, which a
 /// machine under load can take (seventeenth review, finding 9).
-const SOON: Duration = Duration::from_secs(60);
+fn soon() -> Duration {
+    limits::guard(60)
+}
 
 /// The state of the session when the message arrives
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1091,7 +1093,7 @@ fn workers_of(session: &mut Session, name: &str, end: End) -> Vec<u32> {
         if !workers.is_empty() {
             break workers;
         }
-        let late = since.elapsed() > SOON;
+        let late = since.elapsed() > soon();
         assert!(!late, "{name} {end:?}: there is no worker");
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -1101,7 +1103,7 @@ fn workers_of(session: &mut Session, name: &str, end: End) -> Vec<u32> {
 fn none_is_left(workers: &[u32], name: &str, end: End) {
     let start = Instant::now();
     while workers.iter().any(|worker| is_running(*worker)) {
-        let late = start.elapsed() > SOON;
+        let late = start.elapsed() > soon();
         assert!(
             !late,
             "{name} {end:?}: workers {workers:?} outlive the supervisor"
@@ -1123,7 +1125,7 @@ fn ended_though_ignored(session: &mut Session, code: i32, what: &str, end: End) 
         // Where the system drops the signal nothing comes, and the wait is
         // the whole of the case
         let wait = if cfg!(target_os = "linux") {
-            SOON
+            soon()
         } else {
             Duration::from_secs(3)
         };
@@ -1230,7 +1232,7 @@ fn a_worker_that_is_stopped_before_it_runs() {
                 let command = std::fs::read(format!("/proc/{child}/cmdline")).unwrap_or_default();
                 break !String::from_utf8_lossy(&command).contains("--worker");
             }
-            if since.elapsed() > SOON {
+            if since.elapsed() > soon() {
                 session.fail("no worker is started");
             }
         };
