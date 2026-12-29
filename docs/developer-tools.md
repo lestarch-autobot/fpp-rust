@@ -80,7 +80,8 @@ Topologies, components and connection groups are written as a sprotty model
 
 ### Action labels of a flattened state machine
 
-In `--mode flattened` the entry and exit actions are on the edges, in the
+In `--mode flattened` the entry and exit actions are on the edges alone (not in
+the Mermaid state nor in the `detail` of the sprotty node), in the
 order in which the generated C++ runs them. An edge ends where its target is
 entered; the initial transition of a composite target is the edge
 `[*] --> ...` inside it, with its own actions. So the actions of one signal
