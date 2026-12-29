@@ -57,7 +57,7 @@ The numbers are printed by the command named; they are not kept here.
 | Platform | State |
 | --- | --- |
 | Linux x86-64 | every check of CI |
-| Linux aarch64 | build and tests, conformance, F Prime framework and Ref on every pull request; the unit-test builds of F Prime weekly. nasa/fprime itself does not compile one unit there (below) |
+| Linux aarch64 | on every pull request: build and tests, conformance, F Prime framework and Ref, the end-to-end checks of the developer tools, the diagnostics against `fpp-check`, the omit action against the reference, the depth shapes below the file limit, the wheels. Weekly (`devtools.yml`, `schedule`): the editor requests against the reference with the planted errors, the three editor sweeps of the supplemental models, the unit-test builds of F Prime. **Not run there**: Neovim, Emacs, IntelliJ, the static checks of VS Code, codegen drift, Mypy, coverage, the depth shapes at the file limit, the differential checks against the reference other than conformance. nasa/fprime itself does not compile one unit there (below) |
 | macOS arm64 | **not run in CI**: the macOS jobs are kept and turned off behind the repository variable `MACOS_CI` ([docs/macos-ci.md](docs/macos-ci.md)). macOS is qualified by running these jobs on a macOS machine by hand, on the head of a pull request or the merged commit; such a run is a local run, never CI |
 | macOS x86-64 | the wheel is built, installed and run under Rosetta when `MACOS_CI` is on; no F Prime build |
 | Windows | the fpp-tools wheels (language server, formatter, query tool, Python bindings) are built, installed and run; the compiler tools are not built or tested there |

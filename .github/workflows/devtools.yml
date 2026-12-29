@@ -8,6 +8,10 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  # Weekly, and by hand: also the legs of Linux aarch64 of the sweeps that
+  # are too long for every pull request (`requests`, `supplemental`)
+  schedule:
+    - cron: "43 4 * * 2"
   workflow_dispatch:
 
 concurrency:
@@ -232,9 +236,19 @@ jobs:
   # Every request that the server advertises, on every model, against what
   # the reference resolves (docs/lsp-oracles.md)
   requests:
-    name: Editor requests against the reference (linux-x86_64)
-    runs-on: ubuntu-latest
+    name: Editor requests against the reference (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux aarch64 weekly and by hand only (close-out of unit F, 1.F5
+        # and 6.G1): the sweep takes as long there as on x86_64
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"name":"linux-x86_64","runner":"ubuntu-latest"}',
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && ',{"name":"linux-aarch64","runner":"ubuntu-24.04-arm"}' || '')) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -250,7 +264,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
-          key: devtools-linux-x86_64
+          key: devtools-${{ matrix.name }}
           save-if: false
           cache-bin: false
       # The tests edit named definitions of the Ref deployment, so the model
@@ -411,12 +425,19 @@ jobs:
   # the analysis alone 2; each
   # is bound to 45 minutes by the timeout of its step.
   supplemental:
-    name: Editor sweeps of the supplemental models (${{ matrix.sweep }})
-    runs-on: ubuntu-latest
+    name: Editor sweeps of the supplemental models (${{ matrix.sweep }}, ${{ matrix.platform.name }})
+    runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
+        # Linux aarch64 weekly and by hand only (close-out of unit F, 1.F5
+        # and 6.G1): the sweep takes as long there as on x86_64
+        platform: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"name":"linux-x86_64","runner":"ubuntu-latest"}',
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && ',{"name":"linux-aarch64","runner":"ubuntu-24.04-arm"}' || '')) }}
         sweep:
           - navigation_sweep_tests::the_supplemental_models
           - navigation_sweep_tests::no_supplemental_model_makes_the_analysis_panic
@@ -428,7 +449,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
-          key: devtools-linux-x86_64
+          key: devtools-${{ matrix.platform.name }}
           save-if: false
           cache-bin: false
       - name: Build the tests
