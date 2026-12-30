@@ -618,7 +618,13 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   written the same way. The text of a diagnostic names a file by its path
   below the folder as the client names it too, as `fpp-check` names the
   path it is given and not the real one (`Paths::path_in_a_message`,
-  `a_message_names_a_file_below_the_folder_of_the_client`). A document that is opened by another name than
+  `a_message_names_a_file_below_the_folder_of_the_client`). Limit: a
+  URI with the bytes of UTF-8 written out (`é` for `%C3%A9`) is no URI
+  (RFC 3986): a request that names a document by one is answered with
+  the error `-32602`, a `didOpen` with one opens nothing, and the file
+  is named with the escapes in what the server sends
+  (`a_uri_with_bytes_of_utf8_is_no_uri`; macOS run of the close-out, one
+  of seven forms). A document that is opened by another name than
   the client knew it by (the scan found it below the linked folder, the
   client opens it by its real path) takes its diagnostics along: nothing
   is published under the earlier name and they are published under the
@@ -655,7 +661,13 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   is gone keeps the spelling it was known by, compared decomposed and in
   lower case (Unit F review, area 2 F-N; macOS M4: a file renamed to
   another spelling is named by the new one;
-  `another_spelling_of_a_file_that_is_new_or_gone`). A name that was
+  `another_spelling_of_a_file_that_is_new_or_gone`). Limit: a file that
+  is not open and is renamed to another spelling of its name (case or
+  form only) with no event of a watched file and no
+  `fpp/reloadWorkspace` keeps the old spelling in the answers, since
+  nothing tells the server and the old name still opens the file; the
+  event gives the new one
+  (`a_file_renamed_to_another_spelling_without_an_event`). A name that was
   never on disk, below a directory that folds, is one file in every
   spelling too, under the spelling that came first, so a new server
   and one that saw the file agree

@@ -821,7 +821,7 @@ fn a_uri_is_answered_as_the_client_wrote_it() {
     ];
     for (form, written) in &forms {
         if written.parse::<lsp_types::Uri>().is_err() {
-            // (the server refuses what is no URI)
+            // (no URI: `a_uri_with_bytes_of_utf8_is_no_uri`)
             assert_eq!(*form, "raw UTF-8", "{written}");
             continue;
         }
@@ -829,6 +829,96 @@ fn a_uri_is_answered_as_the_client_wrote_it() {
         one_file_by_two_names(&format!("{root}/{directory}"), &a, &b);
         // (and with the folder itself written so)
         one_file_by_two_names(written, &a, &b);
+    }
+}
+
+/// A declared limit: a URI with the bytes of UTF-8 written out (`é` for
+/// `%C3%A9`) is no URI. A request that names a document by one is refused
+/// (`-32602`), a `didOpen` with one opens nothing, and the file is named
+/// with the escapes in what the server sends (macOS run of the Unit F
+/// close-out, I: one of seven forms of a URI not answered as written).
+#[test]
+fn a_uri_with_bytes_of_utf8_is_no_uri() {
+    let tree = two_constants("real_paths_raw", "caf\u{e9}", "a.fpp");
+    let (raw, escaped) = (tree.uri("caf\u{e9}"), tree.uri("caf%C3%A9"));
+    assert!(raw.contains('\u{e9}') && !escaped.contains('\u{e9}'));
+    let mut client = Client::start_at(&escaped);
+    // (text with an error: the document is not opened, so it is not seen)
+    client.open(&format!("{raw}/a.fpp"), "constant a = nosuch\n");
+    client.open(&format!("{escaped}/b.fpp"), "constant b = a\n");
+    client.sync();
+    let reported = client.all_diagnostics();
+    assert!(reported.is_empty(), "{reported:?}");
+    let a = format!("{escaped}/a.fpp");
+    assert_eq!(
+        definition(&mut client, &format!("{escaped}/b.fpp"), 0, 13),
+        a
+    );
+    let refused = client.answer(
+        "textDocument/definition",
+        json!({"textDocument": {"uri": format!("{raw}/b.fpp")},
+               "position": {"line": 0, "character": 13}}),
+    );
+    assert_eq!(refused["error"]["code"], -32602, "{refused}");
+    client.stop();
+}
+
+/// A declared limit: a file that is not open and is renamed to another
+/// spelling of its name (letter case, form of Unicode), where the
+/// directory takes the two for one, keeps the old spelling in the answers
+/// until the client says so (an event of a watched file): nothing else
+/// tells the server, and the old name still opens the file (macOS run of
+/// the Unit F close-out, J: three of nine such renames, each without an
+/// event).
+#[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "a file system that folds names: macOS, or FPP_TEST_TREES in a folding directory of ext4"
+)]
+fn a_file_renamed_to_another_spelling_without_an_event() {
+    let renames = [
+        ("case", "Old.fpp", "oLD.fpp"),
+        ("form", "n\u{e9}.fpp", "ne\u{301}.fpp"),
+    ];
+    let mut ran = vec![];
+    for (what, old, new) in renames {
+        let tree = two_constants(&format!("real_paths_renamed_{what}"), "ws", old);
+        if !tree.path("ws").join(new).exists() {
+            println!("skipped: the {what} of a name is not folded on this file system");
+            continue;
+        }
+        let mut client = Client::start_at(&tree.uri("ws"));
+        let b = tree.uri("ws/b.fpp");
+        client.open(&b, "constant b = a\n");
+        client.sync();
+        let before = definition(&mut client, &b, 0, 13);
+        assert_eq!(before, encoded(&tree.path("ws").join(old)), "{what}");
+        // (by a third name: ext4 that folds takes the rename for none)
+        let between = tree.path("ws").join("between");
+        std::fs::rename(tree.path("ws").join(old), &between).unwrap();
+        std::fs::rename(&between, tree.path("ws").join(new)).unwrap();
+        assert_eq!(
+            definition(&mut client, &b, 0, 13),
+            before,
+            "{what}: no event"
+        );
+        client.watched(&[(&before, 3), (&encoded(&tree.path("ws").join(new)), 1)]);
+        client.sync();
+        let after = definition(&mut client, &b, 0, 13);
+        assert_eq!(
+            after,
+            encoded(&tree.path("ws").join(new)),
+            "{what}: after the event"
+        );
+        let reported = client.all_diagnostics();
+        assert!(reported.is_empty(), "{what}: {reported:?}");
+        client.stop();
+        ran.push(what);
+    }
+    println!("ran: {ran:?}");
+    if let Ok(folds) = std::env::var("FPP_TEST_FOLDS") {
+        let must: Vec<_> = folds.split(',').filter(|fold| *fold != "none").collect();
+        assert_eq!(ran, must, "FPP_TEST_FOLDS");
     }
 }
 
@@ -1060,9 +1150,15 @@ fn a_file_that_was_never_on_disk_by_another_case() {
         ],
     );
     if !tree.path("WS").exists() {
-        println!("not a name of the directory on this file system");
-        let folds = cfg!(target_os = "macos") || std::env::var_os("FPP_TEST_TREES").is_some();
-        assert!(!folds, "the directory of the test does not fold names");
+        // What the run declares decides (`FPP_TEST_FOLDS`); without it, a
+        // directory that was made to fold (`FPP_TEST_TREES`) must. A
+        // case-sensitive volume of macOS has nothing to ask here.
+        let must = match std::env::var("FPP_TEST_FOLDS") {
+            Ok(folds) => folds.split(',').any(|fold| fold == "case"),
+            Err(_) => std::env::var_os("FPP_TEST_TREES").is_some(),
+        };
+        assert!(!must, "the directory of the test does not fold the case");
+        println!("skipped: the case of a name is not folded on this file system");
         return;
     }
     let mut client = Client::start_at(&tree.uri("ws"));
