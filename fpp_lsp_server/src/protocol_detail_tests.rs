@@ -132,6 +132,30 @@ fn a_definition_is_offered_inside_itself_only_where_it_may_be_used() {
         // body it has none, and no name starts with it
         ("state machine S\narray A = [2] |", "S", false),
         ("state machine S\nconstant a = |", "S", false),
+        // (the reference refuses one without a body wherever a type is
+        // written, "not a type symbol", and takes one with a body there)
+        ("state machine S\nstruct T { x: | }", "S", false),
+        ("state machine S\nport P(a: |)", "S", false),
+        (
+            "passive component K { state machine S }\ntype T = K.|",
+            "S",
+            false,
+        ),
+        (
+            "state machine S {\n initial enter X\n state X }\nstruct T { x: | }",
+            "S",
+            true,
+        ),
+        (
+            "state machine S {\n initial enter X\n state X }\nport P(a: |)",
+            "S",
+            true,
+        ),
+        (
+            "passive component K { state machine S {\n initial enter X\n state X } }\ntype T = K.|",
+            "S",
+            true,
+        ),
         (
             "state machine S {\n initial enter X\n state X }\narray A = [2] |",
             "S",
