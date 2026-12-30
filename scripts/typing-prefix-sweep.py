@@ -60,7 +60,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fprime_model import copy_model  # noqa: E402
-import lsp_answers
+import lsp_answers  # noqa: E402
 from scratch import remove_tree  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -187,6 +187,12 @@ class Client:
             self.process.wait()
 
 
+class ReferenceDied(RuntimeError):
+    """The reference tool ended with an exception of the JVM (a multiline
+    string that is not closed: `NegativeArraySizeException`): it reports no
+    error of the model"""
+
+
 def reference(tool, arguments, cwd):
     """The error of the reference tool as (file, line from 0, message), or
     None when it accepts. The file is relative to `cwd` (None without a
@@ -198,6 +204,8 @@ def reference(tool, arguments, cwd):
     error = re.search(r"(?m)^error: (.*)$", done.stderr)
     # (The reference names itself on the first line of an error of a model:
     # anything else is the launcher or a crash, and no expected result)
+    if done.returncode == 1 and done.stderr.startswith("Exception in thread"):
+        raise ReferenceDied(f"{tool} {arguments}: {done.stderr.strip()[:300]}")
     if (done.returncode != 1 or not error or "Exception in thread" in done.stderr
             or done.stderr.split("\n")[0].strip() != tool):
         raise RuntimeError(f"{tool} {arguments}: {done.stderr.strip()[:300]}")
@@ -271,17 +279,25 @@ def shapes(args):
 def units(text):
     """The statements that start a line: (kind, start, end)"""
     found, offset = [], 0
+    # (a line of a multiline string starts no statement)
+    strings = [(m.start(), m.end()) for m in re.finditer(r'(?s)""".*?(?:"""|\Z)', text)]
     for line in text.split("\n"):
         stripped = line.strip()
+        first = offset + len(line) - len(line.lstrip())
+        if any(a < first < b for a, b in strings):
+            stripped = ""
         if stripped and not stripped.startswith(("#", "@", "}", "]", ")")):
             start = at = offset + len(line) - len(line.lstrip())
             depth = 0
             while at < len(text):
                 c = text[at]
-                if c == '"':
+                if text.startswith('"""', at):
+                    at = text.find('"""', at + 3)
+                    at = len(text) if at < 0 else at + 2
+                elif c == '"':
                     at = text.find('"', at + 1)
                     at = len(text) if at < 0 else at
-                elif c == "#":
+                elif c in "#@":
                     at = text.find("\n", at)
                     at = len(text) if at < 0 else at
                     continue
@@ -294,8 +310,14 @@ def units(text):
                 elif c == "\n" and depth <= 0:
                     break
                 at += 1
+            words = NAME.findall(text[start:at])[:3]
+            # (with the annotation before it, which is of it)
+            while text[:start].rstrip(" \t").endswith("\n"):
+                before = text.rfind("\n", 0, text[:start].rstrip(" \t").__len__() - 1) + 1
+                if not text[before:start].lstrip().startswith("@"):
+                    break
+                start = before + len(text[before:start]) - len(text[before:start].lstrip())
             if depth >= 0 and text[start:at].strip():
-                words = NAME.findall(text[start:at])[:3]
                 kind = [word for word in words if word in KEYWORDS][:2] or ["(other)"]
                 found.append((" ".join(kind), start, at))
         offset += len(line) + 1
@@ -354,6 +376,35 @@ def answers(client, samples, texts, moved=None):
     return found
 
 
+HOVER_NAME = re.compile(r'\((?P<kind>[A-Z][A-Za-z ]*)\) (?P<name>[\w.]+)(?P<value>[^\\"]*)')
+
+
+def is_of(answer, valid, request):
+    """`answer` is the answer of the valid workspace, or (a hover) that
+    answer without what only the analysis knows: a definition that is
+    left out is named as it is written, without its type and value"""
+    if answer == valid or request != "hover" or valid is None:
+        return answer == valid
+    # (an annotation that is typed is of the definition after it, until its
+    # own definition is typed: that one then has more lines)
+    text = valid.find('"value": "') + len('"value": "')
+    if answer[:text] == valid[:text] and answer.endswith("\\n" + valid[text:]):
+        return True
+    here, there = HOVER_NAME.search(answer), HOVER_NAME.search(valid)
+    if not here or not there:
+        return False
+    # (the annotation before a definition that follows text in error may be
+    # read as part of that text, and the modules around it may be closed
+    # before it: the answer is then without the annotation, and names the
+    # modules that the text as it is read has)
+    return ((answer[:here.start()] == valid[:there.start()]
+             or answer[:here.start()].endswith('"value": "'))
+            and answer[here.end():] == valid[there.end():]
+            and here["kind"] == there["kind"]
+            and here["name"].split(".")[-1] == there["name"].split(".")[-1]
+            and here["value"] in ("", there["value"]))
+
+
 def samples_of(file, text, start, end, count, order):
     places = []
     for name in NAME.finditer(text):
@@ -376,7 +427,7 @@ def fprime(args):
     typed, other = base.parent / (base.name + "-typed"), base.parent / (base.name + "-scala")
     shutil.copytree(base, typed)
     shutil.copytree(base, other)
-    failures, states, done = [], 0, 0
+    failures, states, done, died = [], 0, 0, 0
     try:
         for index, (kind, file, start, end) in enumerate(chosen):
             if index % args.shard[1] != args.shard[0]:
@@ -385,6 +436,8 @@ def fprime(args):
             unit = text[start:end]
             tokens = list(TOKEN.finditer(unit))
             name = "%s at %s:%d" % (kind, file, text.count("\n", 0, start) + 1)
+            if args.only and args.only not in name:
+                continue
             includer = None
             if file.endswith(".fppi"):
                 includer = next((model for model in models
@@ -416,11 +469,19 @@ def fprime(args):
                     cut = tokens[count - 1].end() if count else 0
                     state = text[:start] + unit[:cut] + text[end:]
                     (other / file).write_text(state)
-                    wanted = (reference("fpp-syntax", ["-e", includer], other) if includer
-                              else reference("fpp-syntax", [file], other))
                     client.write(file, state)
                     errors = client.errors()
                     states += 1
+                    try:
+                        wanted = (reference("fpp-syntax", ["-e", includer], other) if includer
+                                  else reference("fpp-syntax", [file], other))
+                    except ReferenceDied:
+                        # (no error to compare with: the text is in error)
+                        died += 1
+                        if not errors:
+                            failed.append("%d tokens: nothing published, the reference dies" % count)
+                        continue
+                    now = wanted
                     if wanted is not None:
                         if len(errors) != 1 or not is_that(errors[0], wanted):
                             failed.append("%d tokens: published %s, the reference reports %s"
@@ -436,8 +497,13 @@ def fprime(args):
                     if count % 3 == 0 or count == len(tokens):
                         texts[file] = state
                         got = answers(client, samples, texts, (file, start, len(unit[:cut]) - len(unit)))
+                        # (a text that the reference reads before the unit
+                        # is typed to its end is another model: an enumerated
+                        # constant less, another value)
+                        other_model = count < len(tokens) and wanted is None
                         wrong = [key for key, answer in got.items()
-                                 if (answer is not None and answer != valid[key])
+                                 if (answer is not None and not other_model
+                                     and not is_of(answer, valid[key], key[2]))
                                  or (count == len(tokens) and answer != valid[key])]
                         for key in wrong[:3]:
                             failed.append("%d tokens: %s answers %s, in the valid workspace %s"
@@ -454,7 +520,7 @@ def fprime(args):
     finally:
         for directory in (base, typed, other):
             remove_tree(directory, ignore_errors=True)
-    print(f"{done} units, {states} states")
+    print(f"{done} units, {states} states, the reference died in {died}")
     return states, failures
 
 
@@ -532,6 +598,7 @@ def main():
     parser.add_argument("--sample", type=int, default=20)
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--shard", default="0/1")
+    parser.add_argument("--only", help="the units of --fprime whose name holds this text")
     parser.add_argument("--reference", default=str(reference.dir))
     args = parser.parse_args()
     reference.dir = Path(args.reference)

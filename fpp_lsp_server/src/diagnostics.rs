@@ -21,6 +21,9 @@ struct LspDiagnosticsEmitterInner {
     /// For each translation unit, the places where a name that is missing
     /// was read (`fpp_parser::parse_with_missing_name`): file and offset
     missing_names: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// For each translation unit, the qualifiers that a name that is
+    /// missing ends (`A.B.`): file, where it starts and where the name is
+    missing_qualifiers: FxHashMap<String, Vec<(String, fpp_core::BytePos, fpp_core::BytePos)>>,
     /// Those of them where the name of a definition is read, and not a
     /// use of a name
     missing_definitions: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
@@ -60,6 +63,7 @@ impl LspDiagnosticsEmitterInner {
         self.diagnostics.clear();
         self.missing_names.clear();
         self.missing_definitions.clear();
+        self.missing_qualifiers.clear();
         self.unread.clear();
         self.error_left.clear();
         self.skipped.clear();
@@ -156,6 +160,24 @@ impl LspDiagnosticsEmitter {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
+    }
+
+    /// The qualifiers that a name that is not written ends in the
+    /// translation unit `unit` (`A.B.`): file, start and the place of the
+    /// name. The qualifier is read as the whole use, which it is not: a
+    /// diagnostic that starts in one is left out as one at the name is.
+    pub fn set_missing_qualifiers(
+        &self,
+        unit: &str,
+        qualifiers: Vec<(String, fpp_core::BytePos, fpp_core::BytePos)>,
+    ) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match qualifiers.is_empty() {
+            true => state.missing_qualifiers.remove(unit),
+            false => state
+                .missing_qualifiers
+                .insert(unit.to_string(), qualifiers),
+        };
     }
 
     /// The places where the translation unit `unit` is read with a name
@@ -397,7 +419,9 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
             let is_of_missing_name = state.missing_names.values().flatten().any(|(uri, at)| {
                 *uri == file.uri && (span.start..=span.start + span.length).contains(at)
             });
-            if is_of_missing_name {
+            let is_of_its_qualifier = (state.missing_qualifiers.values().flatten())
+                .any(|(uri, from, at)| *uri == file.uri && (*from..*at).contains(&span.start));
+            if is_of_missing_name || is_of_its_qualifier {
                 return;
             }
         }
