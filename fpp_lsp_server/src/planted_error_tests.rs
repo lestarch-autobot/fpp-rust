@@ -26,7 +26,8 @@
 //!    one error of the row (file, line, message): no other, none twice.
 //! 2. In every other file, at the first character of an identifier, go to
 //!    definition and hover answer what they answer in the valid workspace,
-//!    or nothing where the place depends on the failed item; find
+//!    or nothing where the place depends on the failed item, or (a
+//!    hover) the name without the value where the definition does; find
 //!    references and completion answer no location and no label that the
 //!    valid workspace does not answer (but those of the planted text), and
 //!    lack only those of places that depend on the failed item;
@@ -158,6 +159,18 @@ fn without_quote(item: &Value) -> Value {
         item.remove("labelDetails");
     }
     item
+}
+
+/// Whether the hover `answer` is `expected` up to the value or the type
+/// of what it describes (`(Constant) a` of `(Constant) a = 1`)
+fn without_value(answer: &Value, expected: &Value) -> bool {
+    let text = |hover: &Value| hover["contents"]["value"].as_str().map(str::to_string);
+    let (Some(is), Some(was)) = (text(answer), text(expected)) else {
+        return false;
+    };
+    answer["range"] == expected["range"]
+        && (was.strip_prefix(&is))
+            .is_some_and(|rest| rest.starts_with(" = ") || rest.starts_with(": "))
 }
 
 /// The units of a text ([module documentation](self)): for every line, the
@@ -735,9 +748,12 @@ impl Planted<'_> {
                             Some(expected) if expected == item => {}
                             // What the item quotes of the failed definition
                             // is of the planted text, which the valid
-                            // workspace does not have: the rest is the same
+                            // workspace does not have, and what it quotes
+                            // of a definition that depends on the failed
+                            // one is unknown: the rest is the same
                             Some(expected)
-                                if self.failed_names(label)
+                                if (self.failed_names(label)
+                                    || self.names_what_depends(label, &depend))
                                     && without_quote(expected) == without_quote(item) => {}
                             Some(expected) => {
                                 fail(format!("{place}: `{label}` is {item}, was {expected}"))
@@ -757,6 +773,23 @@ impl Planted<'_> {
                     counts.absent += 1;
                 }
                 _ if answer.is_null() && depends(file, *line) => counts.absent += 1,
+                // A definition that depends on the failed item is still
+                // named (`crate::util::is_named`): described as in the
+                // valid workspace, without the value that is unknown
+                "hover"
+                    if without_value(answer, expected) && {
+                        let mut defined = vec![];
+                        if let Some((_, definition)) =
+                            valid.answers.at.get(&(file.clone(), *at, "definition"))
+                        {
+                            locations(&valid.directory, definition, &mut defined);
+                        }
+                        (defined.iter())
+                            .any(|(file, line, _)| in_planted(file, *line) || depends(file, *line))
+                    } =>
+                {
+                    counts.absent += 1
+                }
                 _ if answer.is_null() => fail(format!(
                     "{place}: no answer, and the place does not depend: was {expected:.300}"
                 )),
@@ -878,6 +911,13 @@ impl Planted<'_> {
                 .filter(|(_, unit)| *unit == first)
                 .flat_map(|(line, _)| line.split(|c: char| !c.is_alphanumeric() && c != '_'))
                 .any(|word| word == last)
+        }) || (self.valid.includes.iter()).any(|(included, unit)| {
+            // (the lines of a file that such a unit includes are of it)
+            depend.contains(unit)
+                && (self.valid.texts.get(included)).is_some_and(|text| {
+                    text.split(|c: char| !c.is_alphanumeric() && c != '_')
+                        .any(|word| word == last)
+                })
         })
     }
 
