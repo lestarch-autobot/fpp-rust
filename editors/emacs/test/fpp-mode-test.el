@@ -182,6 +182,7 @@ BODY sees `root', and `server' for the buffer of the first file, current."
      (unwind-protect
          (progn
            (pcase-dolist (`(,name . ,text) ,files)
+             (make-directory (file-name-directory (expand-file-name name root)) t)
              (with-temp-file (expand-file-name name root) (insert text)))
            (with-current-buffer (find-file-noselect (expand-file-name (caar ,files) root))
              (should (eq major-mode 'fpp-mode))
@@ -282,6 +283,21 @@ server after `eglot-reconnect'."
                             (lambda () (let ((got (fpp-test--published server file)))
                                          (and (consp got) got))))
                            '("symbol nosuch is not defined")))))))))
+
+(ert-deftest fpp-eglot-follows-a-configuration-that-moves-the-root ()
+  "What the README says to do when `.fpp-lsp' is written above the root so
+far, here the directory of the file: `M-x eglot' starts the server there."
+  (dolist (directory (list #'identity #'fpp-test--link))
+    (let ((fpp-test--directory directory)
+          (fpp-test--project #'ignore))
+      (fpp-test--with-project '(("below/a.fpp" . "constant a = 1\n"))
+        (with-temp-file (expand-file-name ".fpp-lsp" root) (insert "scanWorkspace: true\n"))
+        (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
+          (call-interactively #'eglot))
+        (should-not (eq (eglot-current-server) server))
+        (setq server (eglot-current-server))
+        (should server)
+        (should (equal (project-root (eglot--project server)) (file-truename root)))))))
 
 (ert-deftest fpp-mode-leaves-the-project-of-other-commands ()
   "Only Eglot is given the root of the server: `project-find-file' and the

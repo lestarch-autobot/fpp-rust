@@ -92,8 +92,9 @@ Project setup — which `locs.fpp` to index, or whether to scan the whole worksp
 language server discovers and loads it when it starts, so there is nothing
 editor-specific to configure. After changing the file, restart the server with `M-x eglot-reconnect`: the
 server reads it again when the editor reports the change, and Eglot is not asked
-to watch it. A first `.fpp-lsp` in a directory below the root so far (the
-repository) makes that directory another project: start its server with `M-x eglot`. Example:
+to watch it. When the change moves the root (a `.fpp-lsp` above or
+below the root so far, which is the repository, or the directory of the file),
+use `M-x eglot` instead: it starts the server of the new root. Example:
 
 ```yaml
 # .fpp-lsp
