@@ -570,5 +570,19 @@
    1,
    ": expected"
   ]
+ },
+ "use-qualifier-connection": {
+  "files": {
+   "a.fpp": "module Fw {\n  port Time\n  port Tlm\n}\nmodule N {\n  passive component C {\n    telemetry port tlmOut\n    time get port timeGetOut\n    telemetry T: U32\n    output port o: P\n    sync input port i: P\n  }\n  port P\n  instance c: C base id 0x100\n  instance d: C base id 0x200\n}\ntopology T {\n  instance N.c\n  instance N.d\n  connections X {\n    N.c.o -> N.\n  }\n}\n"
+  },
+  "open": "a.fpp",
+  "check": [
+   "a.fpp"
+  ],
+  "expected": [
+   "a.fpp",
+   21,
+   "identifier expected"
+  ]
  }
 }

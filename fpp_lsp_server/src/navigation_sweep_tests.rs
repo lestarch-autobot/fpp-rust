@@ -2107,7 +2107,7 @@ fn the_supplemental_models() {
         );
     }
     let left = match &only {
-        None => (0, 5),
+        None => (0, 0),
         Some(_) => (total.after_a_lexer_error, total.after_a_syntax_error),
     };
     report(&failures, &total, left);

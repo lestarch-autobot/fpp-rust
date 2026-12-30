@@ -193,6 +193,29 @@ fn in_a_definition(members: &[fpp_ast::ModuleMember], place: &(String, fpp_core:
     })
 }
 
+/// Where the qualifier starts that the name at `at` of `text` ends
+/// (`A.B.` before it), or `at` where the name has none
+fn start_of_qualifier(text: &str, at: usize) -> usize {
+    let text = &text.as_bytes()[..at.min(text.len())];
+    let without = |text: &[u8], is: fn(&u8) -> bool| {
+        text.len() - text.iter().rev().take_while(|byte| is(byte)).count()
+    };
+    let mut from = at;
+    let mut end = without(text, u8::is_ascii_whitespace);
+    while end > 0 && text[end - 1] == b'.' {
+        let name = without(&text[..end - 1], u8::is_ascii_whitespace);
+        let start = without(&text[..name], |byte| {
+            byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'$'
+        });
+        if start == name {
+            break;
+        }
+        from = start;
+        end = without(&text[..start], u8::is_ascii_whitespace);
+    }
+    from
+}
+
 impl GlobalState {
     fn new_translation_unit_cache(&self, uri: &str) -> anyhow::Result<TranslationUnitCache> {
         // Read the file from VFS before starting garbage collection so a read
@@ -203,6 +226,7 @@ impl GlobalState {
         self.diagnostics.start_garbage_collection();
         // The syntax error at a name that is missing is reported
         self.diagnostics.set_missing_names(uri, Vec::new());
+        self.diagnostics.set_missing_qualifiers(uri, Vec::new());
         self.diagnostics.set_unread(uri, Vec::new(), false, false);
         self.diagnostics.set_parsing(Some(uri));
 
@@ -274,6 +298,16 @@ impl GlobalState {
         self.diagnostics.set_parsing(None);
         tracing::debug!(file = %file, file_dbg = ?file, "computed translation unit cache");
         // What the analysis says of a name that is read there is not
+        // nor is what it says of the qualifier that the name ends
+        // (`CdhCore.`: the module is read as the whole use)
+        let qualifiers: Vec<(String, fpp_core::BytePos, fpp_core::BytePos)> = (missing.iter())
+            .filter_map(|name| {
+                let at = name.start().pos();
+                let from = start_of_qualifier(name.file().read().as_ref(), at as usize);
+                (from < at as usize).then(|| (name.file().uri(), from as fpp_core::BytePos, at))
+            })
+            .collect();
+        self.diagnostics.set_missing_qualifiers(uri, qualifiers);
         let missing: Vec<(String, fpp_core::BytePos)> = (missing.iter())
             .map(|name| (name.file().uri(), name.start().pos()))
             .collect();
