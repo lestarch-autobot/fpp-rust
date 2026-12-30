@@ -805,3 +805,27 @@ fn reload_reads_the_changed_files_from_the_disk() {
         client.stop();
     }
 }
+
+/// Two runs of one test at the same time, each in its process, do not share
+/// a workspace: the one that ends first removed the `.fpp-lsp` of the other,
+/// which then reported a workspace without a project (review of area 6, H1;
+/// found by repeating `no_request_on_any_model_panics` under load).
+#[test]
+fn the_workspace_is_of_this_process() {
+    let name = "the_workspace_is_of_this_process";
+    let mine = Workspace::new(name, &[("a.fpp", "constant a = 1\n")]);
+    let root = mine.path("");
+    let own = format!("{name}.{}", std::process::id());
+    assert_eq!(
+        root.components().next_back().unwrap().as_os_str().to_str(),
+        Some(own.as_str())
+    );
+    // The workspace of a process with another number, made and dropped as
+    // that process does
+    let other = root.parent().unwrap().join(format!("{name}.0"));
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join(".fpp-lsp"), "").unwrap();
+    drop(Workspace::new(name, &[]));
+    assert!(other.join(".fpp-lsp").exists(), "{other:?} was emptied");
+    let _ = std::fs::remove_dir_all(&other);
+}

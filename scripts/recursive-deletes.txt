@@ -38,5 +38,6 @@
 2 fpp_lsp_server/tests/output.rs
 2 fpp_lsp_server/tests/real_paths.rs
 2 fpp_lsp_server/tests/support/mod.rs
+1 fpp_lsp_server/tests/workspace.rs
 2 fpp_query/tests/common/mod.rs
 1 fpp_query/tests/output.rs
