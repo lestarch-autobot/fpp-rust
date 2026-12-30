@@ -677,3 +677,16 @@ fn sequences_2() {
 fn sequences_3() {
     sequences(45..60);
 }
+
+/// What the parse of a unit kept of its syntax error goes with the unit:
+/// a document with a text that ends early, whose file is gone, leaves no
+/// name unreported when it is closed (seed 28 of the sequences of area 2)
+#[test]
+fn a_closed_document_with_a_syntax_error_leaves_nothing() {
+    both("closed_with_a_syntax_error", |world| {
+        world.change(COMPONENT, "module P {\n  passive component C {\n");
+        world.remove(COMPONENT, Some(3));
+        world.settle();
+        world.close(COMPONENT);
+    });
+}
