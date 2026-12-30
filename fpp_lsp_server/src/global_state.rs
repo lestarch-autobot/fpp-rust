@@ -123,8 +123,12 @@ impl GlobalState {
         capabilities: lsp::capabilities::ClientCapabilities,
     ) -> GlobalState {
         let (task_tx, task_rx) = crossbeam_channel::unbounded();
-        let diagnostics = LspDiagnosticsEmitter::new(capabilities.negotiated_encoding());
+        let vfs = vfs::Vfs::new();
+        let paths = vfs.paths().clone();
+        let diagnostics =
+            LspDiagnosticsEmitter::new(capabilities.negotiated_encoding(), paths.clone());
         let names = crate::uri::Names::new(
+            paths,
             (workspace_folders.iter().flatten()).map(|folder| folder.uri.as_str()),
         );
         let client_folders = workspace_folders;
@@ -137,7 +141,7 @@ impl GlobalState {
             req_queue: Default::default(),
             task_rx,
             task_tx,
-            vfs: vfs::Vfs::new(),
+            vfs,
             shutdown_requested: false,
             no_project_notice_sent: false,
             unused_configurations_noticed: vec![],

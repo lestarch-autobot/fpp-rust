@@ -113,3 +113,8 @@ workspace follows linked directories; a link that changes while the
 server runs is seen at the next message for a workspace folder or an open
 document, and at the next reload or change notification otherwise. See
 `docs/fpp-lsp-config.md`, "Links and names of files".
+
+**Limit.** Eglot names a project that is opened through a symbolic link
+by its real path, so the server sees no link: when the link is given
+another target, the server stays on the old one until the client is
+started again (`M-x eglot-reconnect`) from a buffer of the new target.

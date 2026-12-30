@@ -43,9 +43,11 @@ absolute path, e.g.
 (defun fpp--project (dir)
   "The project of DIR: the nearest directory at or above it with `.fpp-lsp'.
 The server reads `.fpp-lsp' at the root that eglot names, which is otherwise
-the root of the repository."
+the root of the repository.  The root is named without symbolic links, so
+a file reached through a link and by its true name (where `xref' goes) is
+in one project, with one server."
   (let ((root (locate-dominating-file dir ".fpp-lsp")))
-    (and root (cons 'transient (expand-file-name root)))))
+    (and root (cons 'transient (file-name-as-directory (file-truename root))))))
 
 ;; What is highlighted without the server: Eglot has semantic tokens from
 ;; Emacs 31 only.  The words are those of the TextMate grammar of the VS Code
