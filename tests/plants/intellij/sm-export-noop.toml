@@ -1,7 +1,7 @@
 what = "sm export noop"
 source = "review of area 5, test strength"
-status = "required"
-owner = "WP-20"
+status = "pending"
+owner = "WP-15/16 (editors)"
 file = "editors/intellij/src/main/kotlin/com/github/fprime_community/fpp_tools/diagram/FppDiagramActions.kt"
 old = '''panel(e)?.export() ?: Unit'''
 new = '''Unit'''
