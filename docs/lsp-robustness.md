@@ -655,7 +655,13 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   is gone keeps the spelling it was known by, compared decomposed and in
   lower case (Unit F review, area 2 F-N; macOS M4: a file renamed to
   another spelling is named by the new one;
-  `another_spelling_of_a_file_that_is_new_or_gone`). What the server
+  `another_spelling_of_a_file_that_is_new_or_gone`). A name that was
+  never on disk, below a directory that folds, is one file in every
+  spelling too, under the spelling that came first, so a new server
+  and one that saw the file agree
+  (`a_file_that_was_never_on_disk_by_another_case`; whether a directory
+  folds is asked of one of its entries, or of the directory above:
+  `uri::folds_names`). What the server
   remembers of paths belongs to the server, not to the process
   (`uri::Paths`). A hard link: two links found on disk are two files, as
   to `fpp-check`; a link that only the client names is the file found on

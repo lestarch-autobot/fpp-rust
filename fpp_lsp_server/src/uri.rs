@@ -160,6 +160,57 @@ fn folded(name: &std::ffi::OsStr) -> String {
     nfd.normalize(&name).to_lowercase()
 }
 
+/// Whether `directory`, which exists, takes names that differ in letter
+/// case for one. An entry says it: the name in the other case is the same
+/// file. Without an entry that has a letter, the directory above says it
+/// of the name of this one.
+#[cfg(unix)]
+fn folds_names(directory: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::MetadataExt;
+    // Entries read of one directory at most: past that the one above is asked
+    const ENTRIES_MOST: usize = 64;
+    let same_in_other_case = |directory: &Path, name: &std::ffi::OsStr| -> Option<bool> {
+        let other: Vec<u8> = (name.as_bytes().iter())
+            .map(|byte| match byte.is_ascii_lowercase() {
+                true => byte.to_ascii_uppercase(),
+                false => byte.to_ascii_lowercase(),
+            })
+            .collect();
+        if other == name.as_bytes() {
+            return None;
+        }
+        let file = std::fs::symlink_metadata(directory.join(name)).ok()?;
+        // Two hard links of a file may be the two names
+        if !file.is_dir() && file.nlink() > 1 {
+            return None;
+        }
+        let other = std::fs::symlink_metadata(directory.join(std::ffi::OsStr::from_bytes(&other)));
+        Some(other.is_ok_and(|other| (other.dev(), other.ino()) == (file.dev(), file.ino())))
+    };
+    let mut directory = directory;
+    loop {
+        let entries = std::fs::read_dir(directory).into_iter().flatten();
+        for entry in entries.flatten().take(ENTRIES_MOST) {
+            if let Some(folds) = same_in_other_case(directory, &entry.file_name()) {
+                return folds;
+            }
+        }
+        let (Some(above), Some(name)) = (directory.parent(), directory.file_name()) else {
+            return false;
+        };
+        if let Some(folds) = same_in_other_case(above, name) {
+            return folds;
+        }
+        directory = above;
+    }
+}
+
+#[cfg(not(unix))]
+fn folds_names(_: &Path) -> bool {
+    false
+}
+
 /// `.` and `..` of `path` removed as text
 fn normalized(path: &Path) -> PathBuf {
     let mut normal = PathBuf::new();
@@ -253,6 +304,10 @@ impl Paths {
         // Whether `real` exists so far: after the first name that does not,
         // the system is no longer asked
         let mut exists = true;
+        // Whether the last directory that exists folds names: what is
+        // below it then does too (ext4 hands the attribute down, APFS
+        // has it for the volume)
+        let mut folds = false;
         for component in path.components() {
             match component {
                 std::path::Component::CurDir => {}
@@ -269,10 +324,11 @@ impl Paths {
                             Err(_) => {
                                 exists = false;
                                 real = self.stored(real);
+                                folds = folds_names(&real);
                             }
                         }
                     }
-                    let name = self.name_known(&real, name);
+                    let name = self.name_known(&real, name, folds);
                     real.push(name);
                 }
                 root => real.push(root),
@@ -374,16 +430,28 @@ impl Paths {
 
     /// The name of the entry `name` of `directory`, which is not there: the
     /// one it was stored by, where the directory folds names and had it.
-    fn name_known(&self, directory: &Path, name: &std::ffi::OsStr) -> PathBuf {
-        let known = self.known();
+    /// Where it `folds` and never had it, the name as it is written first
+    /// is the one of every other spelling, so a file that is not on disk
+    /// is one file whether it was there once or not (a document opened as
+    /// `TYPES.fpp` and the `types.fpp` of a location specifier; Unit F
+    /// close-out, fuzz of area 2).
+    fn name_known(&self, directory: &Path, name: &std::ffi::OsStr, folds: bool) -> PathBuf {
+        let mut known = self.known();
+        let key = folded(name);
         let stored = known
             .stored
             .get(directory)
-            .and_then(|names| names.get(&folded(name)));
+            .and_then(|names| names.get(&key));
         match stored {
             // An entry by the stored name alone: the directory does not fold
             Some(stored) if std::fs::symlink_metadata(directory.join(stored)).is_err() => {
                 stored.clone()
+            }
+            None if folds && known.stored_names < KNOWN_MOST => {
+                let names = known.stored.entry(directory.to_path_buf()).or_default();
+                names.insert(key, PathBuf::from(name));
+                known.stored_names += 1;
+                PathBuf::from(name)
             }
             _ => PathBuf::from(name),
         }

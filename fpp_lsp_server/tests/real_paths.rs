@@ -1021,6 +1021,48 @@ fn another_spelling_of_a_file_that_is_new_or_gone() {
     assert!(ran >= all, "{ran} of {all} cases ran");
 }
 
+/// On a file system that folds names, a document whose file is not on
+/// disk, opened by a name of another letter case, is the file that a
+/// location specifier and an `include` name, also to a server that never
+/// saw the file (Unit F close-out, fuzz of area 2, seeds 105, 484, 1248,
+/// 1549: only a server that had seen the file knew its other spelling,
+/// and a new one reported `cannot read the located file`)
+#[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "a file system that folds names: macOS, or FPP_TEST_TREES in a folding directory of ext4"
+)]
+fn a_file_that_was_never_on_disk_by_another_case() {
+    const USE: &str = "constant b = a\ninclude \"inc/gone.fppi\"\n";
+    let tree = Workspace::new(
+        "real_paths_never_on_disk",
+        &[
+            (".fpp-lsp", ""),
+            ("ws/.fpp-lsp", "locs: locs.fpp\n"),
+            (
+                "ws/locs.fpp",
+                "locate constant a at \"Fw/types.fpp\"\nlocate constant b at \"use.fpp\"\n",
+            ),
+            ("ws/Fw/other.fpp", ""),
+            ("ws/use.fpp", USE),
+        ],
+    );
+    if !tree.path("WS").exists() {
+        println!("not a name of the directory on this file system");
+        let folds = cfg!(target_os = "macos") || std::env::var_os("FPP_TEST_TREES").is_some();
+        assert!(!folds, "the directory of the test does not fold names");
+        return;
+    }
+    let mut client = Client::start_at(&tree.uri("ws"));
+    client.open(&tree.uri("ws/use.fpp"), USE);
+    client.open(&tree.uri("ws/FW/TYPES.fpp"), "constant a = 1\n");
+    client.open(&tree.uri("ws/INC/GONE.fppi"), "constant c = 2\n");
+    client.sync();
+    let reported = client.all_diagnostics();
+    assert!(reported.is_empty(), "{reported:?}");
+    client.stop();
+}
+
 /// A file named by its device and number (`/.vol/<device>/<number>`) is
 /// the file of the workspace (macOS run of the Unit F review, M5:
 /// `realpath` leaves such a path as written, and the file was a second
