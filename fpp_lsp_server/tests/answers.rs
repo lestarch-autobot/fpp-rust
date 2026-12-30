@@ -129,16 +129,19 @@ fn the_elements_are_named_in_full_and_have_no_state_machine_in_error() {
     client.stop();
 }
 
-/// A definition that failed before it had a value is described at its own
-/// name, by what is written, and not at a use.
+/// A definition that failed before it had a value is still named: it is
+/// described at its own name and at a use, without the value (3.A1).
 #[test]
-fn a_definition_in_error_is_described_only_at_its_name() {
+fn a_definition_in_error_is_described_without_its_value() {
     let (_workspace, mut client, uri) =
         opened("answers_hover", "constant a = zz\nconstant b = a\n");
     let hover = |client: &mut Client, line, character| {
         client.request("textDocument/hover", at(&uri, line, character))["result"].clone()
     };
-    assert_eq!(hover(&mut client, 1, 13), Value::Null);
+    assert_eq!(
+        hover(&mut client, 1, 13)["contents"]["value"],
+        json!("(Constant) a")
+    );
     assert_eq!(
         hover(&mut client, 0, 9)["contents"]["value"],
         json!("(Constant) a")
