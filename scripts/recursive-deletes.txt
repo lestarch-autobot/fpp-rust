@@ -35,6 +35,7 @@
 2 fpp_lsp_server/src/planted_error_tests.rs
 1 fpp_lsp_server/src/typing_tests.rs
 1 fpp_lsp_server/src/unrelated_error_tests.rs
+2 fpp_lsp_server/src/uri.rs
 1 fpp_lsp_server/src/workspace_tests.rs
 2 fpp_lsp_server/tests/output.rs
 2 fpp_lsp_server/tests/real_paths.rs
