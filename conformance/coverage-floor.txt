@@ -21,7 +21,7 @@ fpp_lsp_parser  95
 fpp_lsp_server  91
 fpp_macros      80
 fpp_parser      96
-fpp_query       81
+fpp_query       92
 fpp_scala       98
 fpp_xml_fpp_writer 95
 # The generators of the Python bindings run when `fpp_python` is built and

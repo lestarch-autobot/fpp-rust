@@ -111,3 +111,60 @@ impl ReportedDiagnostics {
         std::mem::take(&mut self.reported)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ReportedDiagnostics;
+    use fpp_core::{CompilerContext, DiagnosticData, Level, SourceFile, Span};
+
+    #[derive(Default)]
+    struct Kept(ReportedDiagnostics);
+
+    impl fpp_core::DiagnosticEmitter for &mut Kept {
+        fn emit(&mut self, diagnostic: DiagnosticData) {
+            self.0.add(&diagnostic);
+        }
+    }
+
+    /// Of the errors of a run the first is reported, as `fpp-check` does,
+    /// with the place it reports it at; what is not an error is reported
+    /// wherever it comes.
+    #[test]
+    fn the_first_error_and_every_warning_are_reported() {
+        let mut kept = Kept::default();
+        let mut ctx = CompilerContext::new(&mut kept);
+        fpp_core::run(&mut ctx, || {
+            let file = SourceFile::new("a.fpp", "constant a = b\nconstant c = d\n".to_string());
+            Span::new(file, 9, 1, None).warning("unused").emit();
+            Span::new(file, 13, 1, None)
+                .error("undefined symbol b")
+                .emit();
+            Span::new(file, 28, 1, None)
+                .error("undefined symbol d")
+                .emit();
+            Span::new(file, 24, 1, None).warning("unused").emit();
+        });
+        let reported = kept.0.take();
+        let shown: Vec<_> = reported
+            .iter()
+            .map(|diagnostic| (diagnostic.level, diagnostic.message.as_str()))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (Level::Warning, "unused"),
+                (Level::Error, "undefined symbol b"),
+                (Level::Warning, "unused"),
+            ]
+        );
+        assert!(
+            reported[1]
+                .reference_place
+                .as_deref()
+                .is_some_and(|place| place.contains("a.fpp")),
+            "{:?}",
+            reported[1].reference_place
+        );
+        assert!(kept.0.take().is_empty());
+    }
+}
