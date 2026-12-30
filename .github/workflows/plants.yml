@@ -152,6 +152,9 @@ jobs:
         working-directory: editors/code
         run: yarn install --frozen-lockfile
       - name: Each defect put back, its test fails
+        # The tests of the extension look for the release build
+        env:
+          FPP_LSP_SERVER: ${{ github.workspace }}/target/debug/fpp_lsp_server
         run: python3 scripts/plants.py --group vscode
 
   intellij:

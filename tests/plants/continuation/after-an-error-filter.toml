@@ -7,5 +7,5 @@ old = '''        if AFTER_AN_ERROR.get() && counted {
             return;
         }'''
 new = '''        let _ = counted;'''
-test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "a_definition_with_a_missing_name_is_read"]
-expect = ["a_definition_with_a_missing_name_is_read"]
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "lost_name", "a_syntax_error_is_published_alone"]
+expect = ["a_syntax_error_is_published_alone"]
