@@ -188,6 +188,8 @@ async function run(mode) {
         }
     } finally {
         fs.rmSync(workspace, { recursive: true, force: true });
+        // The picture that the suite exports
+        fs.rmSync(`${workspace}.svg`, { force: true });
         if (mode === "bundled") {
             fs.rmSync(bundleDir, { recursive: true, force: true });
         }

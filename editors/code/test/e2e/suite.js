@@ -148,6 +148,8 @@ async function commands(root, uses) {
 
     // What the extension sends to the server and what the server answers
     let sent = [];
+    // Answers given before the server is asked: `early(params)` of `fpp/diagram`
+    let early = () => undefined;
     const record = () => {
         const client = api.client();
         if (client.recorded) {
@@ -159,7 +161,8 @@ async function commands(root, uses) {
             const entry = { method: type.method || type, params: rest[0] };
             sent.push(entry);
             try {
-                entry.result = await request(type, ...rest);
+                entry.result = (entry.method === "fpp/diagram" && early(entry.params))
+                    || await request(type, ...rest);
             } catch (error) {
                 entry.error = error;
                 throw error;
@@ -355,14 +358,32 @@ async function commands(root, uses) {
         "fpp.diagram.fit": async () => inPanel("fpp.diagram.fit"),
         "fpp.diagram.center": async () => inPanel("fpp.diagram.center"),
         "fpp.diagram.export": async () => inPanel("fpp.diagram.export"),
-        // The state machine view: Mermaid text from the server
+        // The state machine view: Mermaid text from the server. The view and
+        // the server answer in either order, by the machine: here the text is
+        // there first, always, because it is asked before the view is opened.
+        // The view then draws it only if it was kept until the view is ready
         "fpp.stateMachine.view-source": async () => {
+            const asks = {
+                kind: "stateMachine", name: "Demo.Blink", hideUnusedPorts: false, transitionActionMode: "uml",
+            };
+            const text = await record().sendRequest("fpp/diagram", asks);
+            assert.match(String(text), /stateDiagram/);
             sent = [];
-            await run("fpp.displayDiagram", "stateMachine", "Demo.Blink", uses);
+            let given = false;
+            early = (params) => {
+                given = same(params, asks);
+                return given ? text : undefined;
+            };
+            try {
+                await run("fpp.displayDiagram", "stateMachine", "Demo.Blink", uses);
+            } finally {
+                early = () => undefined;
+            }
             const drawn = await answered("fpp/diagram", (p) => p.kind === "stateMachine");
-            assert.strictEqual(drawn.params.transitionActionMode, "uml");
-            assert.match(String(drawn.result), /stateDiagram/);
+            assert.deepStrictEqual(drawn.params, asks);
+            assert.ok(given, "the text is there before the view");
             await eventually("the panel of the state machine", () => webviews().length === 2);
+            await picture("the picture of the state machine");
             await run("fpp.stateMachine.view-source");
             const source = await eventually("the source", () => {
                 const editor = vscode.window.activeTextEditor;
@@ -386,10 +407,13 @@ async function commands(root, uses) {
         },
         // The diagram is asked again in the other mode, and back
         "fpp.stateMachine.toggle-action-mode": async () => {
+            const before = await picture("the picture of the state machine");
             sent = [];
             await run("fpp.stateMachine.toggle-action-mode");
             const flat = await answered("fpp/diagram", (p) => p.transitionActionMode === "flattened");
             assert.strictEqual(flat.params.name, "Demo.Blink");
+            // Each drawing has its own id, so the old picture is not this one
+            await picture("the picture in the other mode", (svg) => svg !== before);
             sent = [];
             await run("fpp.stateMachine.toggle-action-mode");
             await answered("fpp/diagram", (p) => p.transitionActionMode === "uml");
@@ -425,6 +449,27 @@ async function commands(root, uses) {
             }
         },
     };
+    /**
+     * What the state machine view shows: the SVG that it exports, written to
+     * a file by the extension, with every state and label of `Demo.Blink`.
+     */
+    async function picture(what, matches = () => true) {
+        const file = path.join(root, "..", `${path.basename(root)}.svg`);
+        fs.rmSync(file, { force: true });
+        const closed = api.ui.showSaveDialog;
+        api.ui.showSaveDialog = async () => vscode.Uri.file(file);
+        try {
+            return await eventually(what, async () => {
+                await run("fpp.stateMachine.export");
+                const svg = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+                const words = svg.replace(/<style[^]*?<\/style>/g, "").replace(/<[^>]*>/g, " ").split(/\s+/);
+                return svg.endsWith("</svg>") && matches(svg)
+                    && ["Off", "On", "toggle", "light"].every((word) => words.includes(word)) && svg;
+            });
+        } finally {
+            api.ui.showSaveDialog = closed;
+        }
+    }
     async function inPanel(command, ...args) {
         const panels = webviews().length;
         sent = [];

@@ -40,13 +40,24 @@ absolute path, e.g.
                  (const "off"))
   :group 'fpp)
 
+(defvar eglot-lsp-context)
+
 (defun fpp--project (dir)
   "The project of DIR: the nearest directory at or above it with `.fpp-lsp'.
 The server reads `.fpp-lsp' at the root that eglot names, which is otherwise
-the root of the repository.  The root is named without symbolic links, so
-a file reached through a link and by its true name (where `xref' goes) is
-in one project, with one server."
-  (let ((root (locate-dominating-file dir ".fpp-lsp")))
+the root of the project that Emacs finds (the repository), or DIR.  Eglot
+finds its server by the project, so the project of a root is one value
+whatever tells the root: with another one, a `.fpp-lsp' that is written while
+the server runs would leave the buffers without it after `eglot-reconnect'.
+The root is named without symbolic links, so a file reached through a link
+and by its true name (where `xref' goes) is in one project, with one server."
+  (let ((root (or (locate-dominating-file dir ".fpp-lsp")
+                  ;; Other commands keep the project that Emacs finds
+                  (and (bound-and-true-p eglot-lsp-context)
+                       (let* ((project-find-functions
+                               (remq #'fpp--project project-find-functions))
+                              (found (project-current nil dir)))
+                         (if found (project-root found) dir))))))
     (and root (cons 'transient (file-name-as-directory (file-truename root))))))
 
 ;; What is highlighted without the server: Eglot has semantic tokens from

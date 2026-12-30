@@ -1,0 +1,9 @@
+what = "a new .fpp-lsp makes another project of the same root"
+source = "macOS run of the unit F close-out, D"
+status = "required"
+owner = "WP-15/16 (editors)"
+file = "editors/emacs/fpp-mode.el"
+old = '''(and (bound-and-true-p eglot-lsp-context)'''
+new = '''(and nil'''
+test = ["emacs", "--batch", "-L", ".", "-l", "test/fpp-mode-test.el", "-f", "ert-run-tests-batch-and-exit"]
+cwd = "editors/emacs"

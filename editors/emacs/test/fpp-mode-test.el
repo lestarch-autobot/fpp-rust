@@ -161,16 +161,23 @@ The symbol `none' before it published any."
   (let ((entry (assoc file (process-get (jsonrpc--process server) 'fpp-test-published))))
     (if entry (cdr entry) 'none)))
 
+(defvar fpp-test--directory #'identity
+  "Gives the name under which the directory of a project is opened.")
+
+(defvar fpp-test--project (lambda (root) (cons 'transient root))
+  "Gives the project that Emacs finds for the root of the files.")
+
 (defmacro fpp-test--with-project (files &rest body)
   "Run BODY in a project of FILES (name . text) with the server attached.
 BODY sees `root', and `server' for the buffer of the first file, current."
   (declare (indent 1))
-  `(let* ((root (file-name-as-directory (make-temp-file "fpp-emacs-" t)))
+  `(let* ((directory (file-name-as-directory (make-temp-file "fpp-emacs-" t)))
+          (root (funcall fpp-test--directory directory))
           (fpp-lsp-server-path (fpp-test--server))
           (eglot-autoshutdown t)
           (eglot-sync-connect 30)
           (eglot-connect-timeout 30)
-          (project-find-functions (list (lambda (_dir) (cons 'transient root))))
+          (project-find-functions (list (lambda (_dir) (funcall fpp-test--project root))))
           server)
      (unwind-protect
          (progn
@@ -184,7 +191,8 @@ BODY sees `root', and `server' for the buffer of the first file, current."
              (should server)
              ,@body))
        (ignore-errors (when server (eglot-shutdown server nil 5)))
-       (delete-directory root t))))
+       (unless (equal root directory) (delete-file (directory-file-name root)))
+       (delete-directory directory t))))
 
 (cl-defmethod eglot-handle-notification :before
   (server (_method (eql textDocument/publishDiagnostics)) &key uri diagnostics &allow-other-keys)
@@ -243,6 +251,48 @@ Without a project nothing is reported; with one, the error is."
                       (lambda () (let ((got (fpp-test--published server file)))
                                    (and (consp got) got))))
                      '("symbol nosuch is not defined"))))))
+
+(defun fpp-test--link (directory)
+  "A symbolic link to DIRECTORY, as the name of a directory."
+  (let ((link (concat (directory-file-name directory) "-link")))
+    (make-symbolic-link directory link)
+    (file-name-as-directory link)))
+
+(ert-deftest fpp-reconnect-keeps-the-server-when-the-configuration-is-new ()
+  "macOS run of the close-out, D: `.fpp-lsp' written while the server runs
+made another project of the same root, through a link (all of the default
+`temporary-file-directory' there) and in a repository, so the buffer had no
+server after `eglot-reconnect'."
+  (dolist (directory (list #'identity #'fpp-test--link))
+    (dolist (project (list (lambda (root) (cons 'transient root))
+                           (lambda (root) (list 'vc 'Git root))
+                           #'ignore))
+      (let ((fpp-test--directory directory)
+            (fpp-test--project project))
+        (fpp-test--with-project `(("a.fpp" . ,fpp-test--model))
+          (let ((before (eglot--current-project))
+                (file (file-truename buffer-file-name)))
+            (with-temp-file (expand-file-name ".fpp-lsp" root) (insert "scanWorkspace: true\n"))
+            (should (equal (eglot--current-project) before))
+            (eglot-reconnect server)
+            (setq server (eglot-current-server))
+            (should server)
+            (should (equal (fpp-test--eventually
+                            "the error after the reconnect"
+                            (lambda () (let ((got (fpp-test--published server file)))
+                                         (and (consp got) got))))
+                           '("symbol nosuch is not defined")))))))))
+
+(ert-deftest fpp-mode-leaves-the-project-of-other-commands ()
+  "Only Eglot is given the root of the server: `project-find-file' and the
+like keep the repository, whose files are those that Git lists."
+  (let ((project-find-functions (list (lambda (dir) (list 'vc 'Git dir)))))
+    (with-temp-buffer
+      (setq default-directory (file-name-as-directory temporary-file-directory))
+      (fpp-mode)
+      (should (eq (car (project-current)) 'vc))
+      (should (equal (eglot--current-project)
+                     (cons 'transient (file-truename default-directory)))))))
 
 (ert-deftest fpp-mode-shows-the-diagnostics-of-a-file-opened-again ()
   "Flush-out review, area 5, finding 1: the server published the
