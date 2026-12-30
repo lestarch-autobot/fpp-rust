@@ -119,9 +119,10 @@ jobs:
           mkdir target/folding/trees
           chattr +F target/folding/trees
           touch target/folding/trees/A && test -e target/folding/trees/a
-          FPP_TEST_TREES=$PWD/target/folding/trees scripts/cargo-test-named.py --min-passed 1 -- cargo test --release -p fpp_lsp_server --test real_paths -- --include-ignored --skip the_layout_of_f_prime --nocapture > target/folding.log 2>&1 ||
+          FPP_TEST_TREES=$PWD/target/folding/trees FPP_TEST_FOLDS=case,form scripts/cargo-test-named.py --min-passed 1 -- cargo test --release -p fpp_lsp_server --test real_paths -- --include-ignored --skip the_layout_of_f_prime --nocapture > target/folding.log 2>&1 ||
             { tail -n 60 target/folding.log >&2; exit 1; }
           grep -F 'ran: ["file-case", "directory-case", "both-cases", "file-nfd", "file-nfc", "directory-nfd", "directory-nfc", "locs"]' target/folding.log
+          grep -F 'the directory of the trees folds: case,form' target/folding.log
           sudo umount target/folding
 
       - name: The lifecycle fuzz fails on a planted leak, hang, orphan, crash, duplicate and dropped answer

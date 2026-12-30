@@ -111,9 +111,17 @@ fn names_a_uri(name: &str) -> bool {
     name.ends_with("Uri") || ["uri", "target", "href", "document"].contains(&name)
 }
 
-/// `std::fs::canonicalize`, without the verbatim prefix (`\\?\`) that it
-/// puts before a path on Windows and that no URI is made of
+/// The real path of `path`, which exists: `realpath`. A path of macOS that
+/// exists and that `realpath` does not resolve (`/.vol/<device>/<number>`:
+/// the directory of the device is not one that can be asked) is given back
+/// as written, and [`Paths::stored`] asks the system for its path.
 fn fpp_fs_canonicalize(path: &Path) -> std::io::Result<PathBuf> {
+    #[cfg(target_os = "macos")]
+    let real = match std::fs::canonicalize(path) {
+        Err(_) if path.is_absolute() && may_be_opened(path) => path.to_path_buf(),
+        real => real?,
+    };
+    #[cfg(not(target_os = "macos"))]
     let real = std::fs::canonicalize(path)?;
     #[cfg(windows)]
     {
@@ -128,18 +136,34 @@ fn fpp_fs_canonicalize(path: &Path) -> std::io::Result<PathBuf> {
     Ok(real)
 }
 
+/// Whether the server may open `path` to ask which file it is: a regular
+/// file or a directory only. Opening a FIFO waits for a writer, and a
+/// device does what its driver does on an open; such a file is asked about
+/// by its name alone (`stat`), never opened (macOS run of the Unit F
+/// close-out, A: a FIFO in the workspace stopped the server).
+#[cfg(any(target_os = "macos", test))]
+fn may_be_opened(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|is| is.is_file() || is.is_dir())
+}
+
 /// The path that macOS itself has for the open file `path` (`F_GETPATH`):
 /// names as stored, and one path for `/.vol/..`, firmlinks and `/.nofollow`,
-/// which `realpath` leaves as written.
+/// which `realpath` leaves as written. `None` for what is not a regular
+/// file or a directory ([`may_be_opened`]); the open does not wait either,
+/// for a file that became another since it was asked.
 #[cfg(target_os = "macos")]
 fn path_of_the_system(path: &Path) -> Option<PathBuf> {
     use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    if !may_be_opened(path) {
+        return None;
+    }
     let name = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
     let mut buffer = vec![0u8; libc::PATH_MAX as usize];
     // SAFETY: `name` ends with NUL, `buffer` has the PATH_MAX bytes that
     // F_GETPATH writes at most, and the descriptor is closed here.
     let found = unsafe {
-        let file = libc::open(name.as_ptr(), libc::O_EVTONLY | libc::O_CLOEXEC);
+        let how = libc::O_EVTONLY | libc::O_CLOEXEC | libc::O_NONBLOCK;
+        let file = libc::open(name.as_ptr(), how);
         if file < 0 {
             return None;
         }
@@ -152,63 +176,194 @@ fn path_of_the_system(path: &Path) -> Option<PathBuf> {
     (found != -1 && end > 0).then(|| PathBuf::from(std::ffi::OsString::from_vec(buffer)))
 }
 
-/// A name as a directory that folds names compares it, nearly: decomposed
-/// (NFD) and in lower case. Used only for a name that is not on disk.
-fn folded(name: &std::ffi::OsStr) -> String {
-    let name = name.to_string_lossy();
-    let nfd = icu_normalizer::DecomposingNormalizerBorrowed::new_nfd();
-    nfd.normalize(&name).to_lowercase()
+/// What a directory takes for one name: names that differ in letter case,
+/// and names that differ in the form of Unicode (composed or decomposed).
+/// The two are asked apart: a case-sensitive volume of APFS has the second
+/// without the first (macOS run of the Unit F close-out, C).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Folds {
+    case: bool,
+    form: bool,
 }
 
-/// Whether `directory`, which exists, takes names that differ in letter
-/// case for one. An entry says it: the name in the other case is the same
-/// file. Without an entry that has a letter, the directory above says it
-/// of the name of this one.
-#[cfg(unix)]
-fn folds_names(directory: &Path) -> bool {
-    use std::os::unix::ffi::OsStrExt;
-    use std::os::unix::fs::MetadataExt;
-    // Entries read of one directory at most: past that the one above is asked
-    const ENTRIES_MOST: usize = 64;
-    let same_in_other_case = |directory: &Path, name: &std::ffi::OsStr| -> Option<bool> {
-        let other: Vec<u8> = (name.as_bytes().iter())
+impl Folds {
+    fn any(self) -> bool {
+        self.case || self.form
+    }
+}
+
+/// A name as a directory with `folds` compares it, nearly: decomposed (NFD)
+/// where it folds the form, in lower case where it folds the case.
+fn folded(name: &std::ffi::OsStr, folds: Folds) -> String {
+    let name = name.to_string_lossy();
+    let name = match folds.form {
+        true => {
+            let nfd = icu_normalizer::DecomposingNormalizerBorrowed::new_nfd();
+            nfd.normalize(&name).into_owned()
+        }
+        false => name.into_owned(),
+    };
+    match folds.case {
+        true => name.to_lowercase(),
+        false => name,
+    }
+}
+
+/// `name` in the other letter case; `None` if it has no letter. The ASCII
+/// letters alone where it has one: every file system that folds the case
+/// folds those, and each has its own table for the others.
+fn in_other_case(name: &std::ffi::OsStr) -> Option<std::ffi::OsString> {
+    let bytes = name.as_encoded_bytes();
+    if bytes.iter().any(u8::is_ascii_alphabetic) {
+        let other: Vec<u8> = (bytes.iter())
             .map(|byte| match byte.is_ascii_lowercase() {
                 true => byte.to_ascii_uppercase(),
                 false => byte.to_ascii_lowercase(),
             })
             .collect();
-        if other == name.as_bytes() {
-            return None;
-        }
-        let file = std::fs::symlink_metadata(directory.join(name)).ok()?;
-        // Two hard links of a file may be the two names
-        if !file.is_dir() && file.nlink() > 1 {
-            return None;
-        }
-        let other = std::fs::symlink_metadata(directory.join(std::ffi::OsStr::from_bytes(&other)));
-        Some(other.is_ok_and(|other| (other.dev(), other.ino()) == (file.dev(), file.ino())))
+        // SAFETY: only ASCII letters were replaced, by ASCII letters
+        return Some(unsafe { std::ffi::OsString::from_encoded_bytes_unchecked(other) });
+    }
+    let name = name.to_str()?;
+    let other: String = (name.chars())
+        .flat_map(|letter| match letter.is_lowercase() {
+            true => letter.to_uppercase().collect::<Vec<char>>(),
+            false => letter.to_lowercase().collect(),
+        })
+        .collect();
+    (other != name).then(|| other.into())
+}
+
+/// `name` in the other form of Unicode (decomposed for one that is
+/// composed, else composed); `None` if it has one form only.
+fn in_other_form(name: &std::ffi::OsStr) -> Option<std::ffi::OsString> {
+    let name = name.to_str()?;
+    if name.is_ascii() {
+        return None;
+    }
+    let nfd = icu_normalizer::DecomposingNormalizerBorrowed::new_nfd().normalize(name);
+    if nfd != name {
+        return Some(nfd.into_owned().into());
+    }
+    let nfc = icu_normalizer::ComposingNormalizerBorrowed::new_nfc().normalize(name);
+    (nfc != name).then(|| nfc.into_owned().into())
+}
+
+/// Whether the entry `name` of `directory` is the file `file` under the
+/// name `other` too: the directory then takes the two for one name
+#[cfg(unix)]
+fn is_also(directory: &Path, other: &std::ffi::OsStr, file: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::symlink_metadata(directory.join(other))
+        .is_ok_and(|other| (other.dev(), other.ino()) == (file.dev(), file.ino()))
+}
+
+/// Asks the entry `name` of `directory` what [`folds_names`] does not know
+/// yet (`None`), if the name can say it: it has a letter, or two forms.
+#[cfg(unix)]
+fn ask_entry(
+    directory: &Path,
+    name: &std::ffi::OsStr,
+    case: &mut Option<bool>,
+    form: &mut Option<bool>,
+) {
+    use std::os::unix::fs::MetadataExt;
+    let other_case = case.is_none().then(|| in_other_case(name)).flatten();
+    let other_form = form.is_none().then(|| in_other_form(name)).flatten();
+    if other_case.is_none() && other_form.is_none() {
+        return;
+    }
+    let Ok(file) = std::fs::symlink_metadata(directory.join(name)) else {
+        return;
     };
-    let mut directory = directory;
-    loop {
-        let entries = std::fs::read_dir(directory).into_iter().flatten();
-        for entry in entries.flatten().take(ENTRIES_MOST) {
-            if let Some(folds) = same_in_other_case(directory, &entry.file_name()) {
-                return folds;
-            }
+    // A hard link may have the other name
+    if !file.is_dir() && file.nlink() > 1 {
+        return;
+    }
+    if let Some(other) = other_case {
+        *case = Some(is_also(directory, &other, &file));
+    }
+    if let Some(other) = other_form {
+        *form = Some(is_also(directory, &other, &file));
+    }
+}
+
+/// What `directory`, which exists, folds ([`Folds`]). An entry says each:
+/// the name in the other case, or in the other form, is the same file.
+/// Without an entry that has a letter, the directory above says it of the
+/// name of this one, as far as the volume goes; the form is asked of the
+/// names met until the case is known. What no name says is
+/// [`folds_untold`].
+#[cfg(unix)]
+fn folds_names(directory: &Path) -> Folds {
+    use std::os::unix::fs::MetadataExt;
+    // The entries of one directory that are looked at: the work is bounded
+    const ENTRIES_MOST: usize = 64;
+    let (mut case, mut form) = (None, None);
+    let entries = std::fs::read_dir(directory).into_iter().flatten();
+    for entry in entries.flatten().take(ENTRIES_MOST) {
+        if case.is_some() && form.is_some() {
+            break;
         }
-        let (Some(above), Some(name)) = (directory.parent(), directory.file_name()) else {
-            return false;
+        ask_entry(directory, &entry.file_name(), &mut case, &mut form);
+    }
+    let mut below = directory;
+    while case.is_none() {
+        let (Some(above), Some(name)) = (below.parent(), below.file_name()) else {
+            break;
         };
-        if let Some(folds) = same_in_other_case(above, name) {
-            return folds;
+        // The directory above the root of a volume is of another volume
+        let device = |path: &Path| std::fs::metadata(path).map(|is| is.dev()).ok();
+        if device(above) != device(below) {
+            break;
         }
-        directory = above;
+        ask_entry(above, name, &mut case, &mut form);
+        below = above;
+    }
+    folds_untold(directory, case, form)
+}
+
+/// [`folds_names`] where no name said one of the two. On macOS the volume
+/// says whether it folds the case (`pathconf`), and every file system of
+/// macOS folds the form (APFS, also when case-sensitive, and HFS+). On
+/// another system a directory with no name that tells does not fold the
+/// case, and folds the form where it folds the case (ext4, F2FS and tmpfs
+/// fold both or neither).
+#[cfg(unix)]
+fn folds_untold(directory: &Path, case: Option<bool>, form: Option<bool>) -> Folds {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let case = case.unwrap_or_else(|| {
+            let Ok(name) = std::ffi::CString::new(directory.as_os_str().as_bytes()) else {
+                return true;
+            };
+            // SAFETY: `name` ends with NUL
+            // 0: the volume is not case-sensitive; -1: it does not say,
+            // and the default volume of macOS is not
+            unsafe { libc::pathconf(name.as_ptr(), libc::_PC_CASE_SENSITIVE) != 1 }
+        });
+        Folds {
+            case,
+            form: form.unwrap_or(true),
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = directory;
+        let case = case.unwrap_or(false);
+        Folds {
+            case,
+            form: form.unwrap_or(case),
+        }
     }
 }
 
 #[cfg(not(unix))]
-fn folds_names(_: &Path) -> bool {
-    false
+fn folds_names(_: &Path) -> Folds {
+    // Windows: `canonicalize` gives the stored name, and a name that is
+    // gone is kept as written (documented, docs/lsp-robustness.md)
+    Folds::default()
 }
 
 /// `.` and `..` of `path` removed as text
@@ -307,7 +462,7 @@ impl Paths {
         // Whether the last directory that exists folds names: what is
         // below it then does too (ext4 hands the attribute down, APFS
         // has it for the volume)
-        let mut folds = false;
+        let mut folds = Folds::default();
         for component in path.components() {
             match component {
                 std::path::Component::CurDir => {}
@@ -366,26 +521,24 @@ impl Paths {
     /// the name is the stored one already and is only remembered.
     #[cfg(unix)]
     fn stored_name(&self, directory: &Path, name: &std::ffi::OsStr, of_system: bool) -> PathBuf {
-        use std::os::unix::ffi::OsStrExt;
-        use std::os::unix::fs::{DirEntryExt, MetadataExt};
+        use std::os::unix::fs::DirEntryExt;
+        use std::os::unix::fs::MetadataExt;
         let written = PathBuf::from(name);
+        let (other_case, other_form) = (in_other_case(name), in_other_form(name));
+        if other_case.is_none() && other_form.is_none() {
+            return written;
+        }
         let Ok(file) = std::fs::symlink_metadata(directory.join(name)) else {
             return written;
         };
-        // The name in the other letter case: the same file where names fold
-        let other: Vec<u8> = (name.as_bytes().iter())
-            .map(|byte| match byte.is_ascii_lowercase() {
-                true => byte.to_ascii_uppercase(),
-                false => byte.to_ascii_lowercase(),
-            })
-            .collect();
-        let folds = match other == name.as_bytes() {
-            // No letter to probe with: the entries say it, below
-            true => !name.is_ascii() && !of_system,
-            false => std::fs::symlink_metadata(directory.join(std::ffi::OsStr::from_bytes(&other)))
-                .is_ok_and(|other| (other.dev(), other.ino()) == (file.dev(), file.ino())),
+        // The name in the other letter case, and in the other form: the
+        // same file where the directory folds that. A name that cannot
+        // differ in one of the two is the same for either answer.
+        let folds = Folds {
+            case: other_case.is_some_and(|other| is_also(directory, &other, &file)),
+            form: other_form.is_some_and(|other| is_also(directory, &other, &file)),
         };
-        if !folds {
+        if !folds.any() {
             return written;
         }
         let stored = match of_system {
@@ -398,13 +551,12 @@ impl Paths {
                     .filter(|entry| entry.ino() == file.ino())
                     .map(|entry| entry.file_name())
                     .collect();
-                // The name is an entry itself: it is the stored one, and
-                // is remembered for when the file is gone
                 if names.iter().any(|entry| entry == name) {
                     written
                 } else {
+                    // Hard links: the one that is this name, folded
                     if names.len() > 1 {
-                        names.retain(|entry| folded(entry) == folded(name));
+                        names.retain(|entry| folded(entry, folds) == folded(name, folds));
                     }
                     match names.pop() {
                         Some(entry) if names.is_empty() => PathBuf::from(entry),
@@ -416,7 +568,7 @@ impl Paths {
         let mut known = self.known();
         if known.stored_names < KNOWN_MOST {
             let names = known.stored.entry(directory.to_path_buf()).or_default();
-            if names.insert(folded(name), stored.clone()).is_none() {
+            if names.insert(folded(name, folds), stored.clone()).is_none() {
                 known.stored_names += 1;
             }
         }
@@ -435,9 +587,9 @@ impl Paths {
     /// is one file whether it was there once or not (a document opened as
     /// `TYPES.fpp` and the `types.fpp` of a location specifier; Unit F
     /// close-out, fuzz of area 2).
-    fn name_known(&self, directory: &Path, name: &std::ffi::OsStr, folds: bool) -> PathBuf {
+    fn name_known(&self, directory: &Path, name: &std::ffi::OsStr, folds: Folds) -> PathBuf {
         let mut known = self.known();
-        let key = folded(name);
+        let key = folded(name, folds);
         let stored = known
             .stored
             .get(directory)
@@ -447,7 +599,7 @@ impl Paths {
             Some(stored) if std::fs::symlink_metadata(directory.join(stored)).is_err() => {
                 stored.clone()
             }
-            None if folds && known.stored_names < KNOWN_MOST => {
+            None if folds.any() && known.stored_names < KNOWN_MOST => {
                 let names = known.stored.entry(directory.to_path_buf()).or_default();
                 names.insert(key, PathBuf::from(name));
                 known.stored_names += 1;
@@ -992,6 +1144,79 @@ mod tests {
     /// of this server is a member that [`each_uri`] rewrites (Unit F
     /// review, area 2 F-D: `DocumentLink.target` was not). The fields are
     /// read from the source of `lsp-types`, not from a list here.
+    /// macOS run of the Unit F close-out, A: the server asked macOS for
+    /// the path of a FIFO by opening it, and waited for a writer. What is
+    /// not a regular file or a directory is not opened, and its real path
+    /// is found by its name. (The open itself is of macOS; there the test
+    /// `a_fifo_does_not_block_the_server` has the server.)
+    #[test]
+    fn a_fifo_is_not_opened() {
+        use std::os::unix::ffi::OsStrExt;
+        let directory = std::env::temp_dir().join(format!("fpp-uri-fifo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let directory = directory.canonicalize().unwrap();
+        let (file, fifo) = (directory.join("a.fpp"), directory.join("z.fpp"));
+        std::fs::write(&file, "").unwrap();
+        let name = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        // SAFETY: `name` ends with NUL
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        std::os::unix::fs::symlink(&fifo, directory.join("link.fpp")).unwrap();
+        assert!(may_be_opened(&file) && may_be_opened(&directory));
+        assert!(!may_be_opened(&fifo), "a FIFO");
+        assert!(!may_be_opened(&directory.join("link.fpp")), "a link to it");
+        assert!(!may_be_opened(Path::new("/dev/null")), "a device");
+        assert!(!may_be_opened(&directory.join("none")));
+        let paths = Paths::default();
+        assert_eq!(paths.real_path(&fifo), fifo);
+        assert_eq!(paths.real_path(&directory.join("link.fpp")), fifo);
+        std::fs::remove_dir_all(&directory).unwrap();
+    }
+
+    /// macOS run of the Unit F close-out, C: the case and the form of
+    /// Unicode are folded apart. A case-sensitive volume of APFS takes
+    /// `é` composed and decomposed for one name, and `A` and `a` for two.
+    #[test]
+    fn the_case_and_the_form_are_folded_apart() {
+        let name = |text: &str| std::ffi::OsString::from(text);
+        let (nfc, nfd, upper) = (name("\u{e9}.fpp"), name("e\u{301}.fpp"), name("\u{c9}.FPP"));
+        let case = Folds {
+            case: true,
+            form: false,
+        };
+        let form = Folds {
+            case: false,
+            form: true,
+        };
+        let both = Folds {
+            case: true,
+            form: true,
+        };
+        let none = Folds::default();
+        assert_eq!(folded(&nfc, form), folded(&nfd, form));
+        assert_ne!(folded(&nfc, form), folded(&upper, form));
+        assert_ne!(folded(&name("A"), form), folded(&name("a"), form));
+        assert_eq!(folded(&nfc, case), folded(&upper, case));
+        assert_ne!(folded(&nfc, case), folded(&nfd, case));
+        assert_eq!(folded(&nfd, both), folded(&upper, both));
+        assert_ne!(folded(&nfc, none), folded(&nfd, none));
+        assert_ne!(folded(&nfc, none), folded(&upper, none));
+        assert!(!none.any() && case.any() && form.any());
+        // The names that can say what a directory folds
+        assert_eq!(in_other_case(&name("a.Fpp")), Some(name("A.fPP")));
+        assert_eq!(in_other_case(&name("\u{e9}")), Some(name("\u{c9}")));
+        assert_eq!(in_other_case(&name("1.2")), None);
+        assert_eq!(in_other_form(&nfc), Some(nfd.clone()));
+        assert_eq!(in_other_form(&nfd), Some(nfc));
+        assert_eq!(in_other_form(&name("a.fpp")), None);
+        assert_eq!(in_other_form(&name("\u{65e5}")), None);
+        // What no name says: not the answer for the other one
+        let untold = folds_untold(Path::new("/"), Some(false), Some(true));
+        assert_eq!(untold, form);
+        let untold = folds_untold(Path::new("/"), Some(true), Some(false));
+        assert_eq!(untold, case);
+    }
+
     #[test]
     fn every_uri_member_of_the_protocol() {
         let lock = include_str!("../../Cargo.lock");
