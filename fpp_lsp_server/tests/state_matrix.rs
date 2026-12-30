@@ -464,6 +464,28 @@ fn the_type_of_a_file_event_is_not_trusted() {
     }
 }
 
+/// The locations file is read at each change of it, not at the first
+/// only: the project is what the file says now (a change of branch
+/// writes it more than once)
+#[test]
+fn each_change_of_the_locations_file_is_read() {
+    for (times, back) in [(2, false), (3, false), (2, true)] {
+        let name = format!("state_locations_{times}_times_{back}");
+        let mut world = World::new(&name, LOCS);
+        for time in 0..times {
+            let locations =
+                format!("{LOCATIONS}locate constant Zed.z{time} at \"nothere{time}.fpp\"\n");
+            world.write("build/locs.fpp", &locations, Some(2));
+            world.settle();
+        }
+        if back {
+            // The first text again: no location is left of the others
+            world.write("build/locs.fpp", LOCATIONS, Some(2));
+        }
+        world.is_as_a_fresh_server();
+    }
+}
+
 /// A document that is closed and opened again is told its diagnostics
 /// again, though nothing changed: an editor that keeps them by buffer
 /// dropped them (finding 1 of area 5; row M3 of the macOS report)
