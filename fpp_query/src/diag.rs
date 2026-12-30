@@ -75,7 +75,9 @@ impl DiagnosticEmitter for &mut StderrEmitter {
         // after the end of a line as of the next line: its place is said
         // where it is another
         if let Some(place) = owned.reference_place.clone()
-            && !rendered.contains(&format!("--> {place}\n"))
+            && !anstream::adapter::strip_str(&rendered)
+                .to_string()
+                .contains(&format!("--> {place}\n"))
         {
             owned.children.push(fpp_errors::OwnedDiagnosticMessage {
                 kind: fpp_core::DiagnosticMessageKind::Note,
