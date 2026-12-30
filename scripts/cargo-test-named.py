@@ -41,7 +41,15 @@ def results(output):
         end = starts[index + 1].start() if index + 1 < len(starts) else len(output)
         summary = output.find("\ntest result:", match.end(), end)
         text = output[match.end() : summary if summary != -1 else end].rstrip()
-        result = "ok" if text.endswith("ok") else text.splitlines()[-1] if text else "nothing"
+        lines = text.splitlines()
+        # The result is the rest of the line of the test, or, where the test
+        # wrote something first, the last line before the next test. What
+        # another process writes after the result (a test that runs cargo)
+        # is not the result
+        if lines and lines[0] in ("ok", "FAILED", "ignored"):
+            result = lines[0]
+        else:
+            result = "ok" if text.endswith("ok") else lines[-1] if lines else "nothing"
         found.setdefault(match.group(1), []).append(result)
     return found
 
@@ -117,6 +125,8 @@ PLANTED = [
     ("a failed test", "test a::b ... FAILED\ntest result: FAILED. 0 passed; 1 failed;\n", ["b"], None, True),
     ("output before the result", "test a::b ... some output\nmore\nok\n\ntest result: ok. 1 passed; 0 failed;\n", ["b"], None, False),
     ("output that ends in ok, then a failure", "test a::b ... look\nFAILED\n\ntest result: FAILED. 0 passed; 1 failed;\n", ["b"], None, True),
+    ("output of another process after the result", "test a::b ... ok\n   Compiling syn v2.0.119\ntest a::c ... ok\n\ntest result: ok. 2 passed; 0 failed;\n", ["b"], None, False),
+    ("output of another process after a failure", "test a::b ... FAILED\nlook\nok\ntest a::c ... ok\n\ntest result: FAILED. 1 passed; 1 failed;\n", ["b"], None, True),
     ("one of two names", "test a::b ... ok\ntest result: ok. 1 passed; 0 failed;\n", ["b", "c"], None, True),
     ("no test at all", "running 0 tests\n\ntest result: ok. 0 passed; 0 failed;\n", [], 1, True),
     ("fewer tests than required", "test a ... ok\ntest result: ok. 1 passed; 0 failed;\n", [], 2, True),
