@@ -24,6 +24,7 @@ on:
       - Python bindings
       - Release artifacts
       - Release
+      - Typing prefix sweep
       - VS Code extension (static checks, no language server)
     types: [ completed ]
 

@@ -693,10 +693,10 @@ def test_a_syntax_tree_is_freed_with_its_last_reference(read):
     tree = fpp.parse(source=SMALL)
     unit = tree.units[0]
     held = {
-        "units": lambda: None,
-        "members": lambda: unit.members[0].children,
-        "visitor": lambda: fpp.AstVisitor().visit(tree),
-    }[read]()
+        "units": lambda tree, unit: None,
+        "members": lambda tree, unit: unit.members[0].children,
+        "visitor": lambda tree, unit: fpp.AstVisitor().visit(tree),
+    }[read](tree, unit)
     alive = [weakref.ref(tree), weakref.ref(unit), weakref.ref(unit.members[0])]
     del tree, unit, held
     assert [reference() for reference in alive] == [None] * 3
