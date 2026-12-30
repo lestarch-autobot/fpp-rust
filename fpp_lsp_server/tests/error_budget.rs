@@ -277,15 +277,20 @@ fn an_edit_ends_the_analysis_of_the_text_before_it() {
 /// past the edit limit of a user (5 s) goes on after an edit, and the
 /// worker that began it answers. With the limits of a user the worker is
 /// stopped there, as it is for every test on a machine that is busy enough.
-/// The slowness is a planted one and only a lower bound: a slower machine
-/// makes the analysis longer, never shorter.
+/// The slowness is a planted one, a wait at every step of the analysis: the
+/// time from the edit to the answer is at least the steps of one analysis
+/// times the wait, on any machine, and the wait is chosen so that this is
+/// twice the limit. (With a wait of half that, the analysis of the text
+/// after the edit alone took 5.8 s to 6 s, and the test asked for 6 s since
+/// the text was opened: it failed whenever the server read the edit before
+/// it began the analysis of the text before it, 6 of 60 runs.)
 #[test]
 fn a_test_that_names_no_limit_does_not_meet_the_clock_of_the_product() {
     let text = model(LEVELS_WITHIN_BUDGET);
     let workspace = Workspace::new("error_budget_no_limit", &[("a.fpp", "")]);
     let client = Client::spawn_with(
         &["--fault-injection"],
-        &[("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "3")],
+        &[("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "6")],
     );
     let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
     let workers = client.workers();
@@ -293,17 +298,19 @@ fn a_test_that_names_no_limit_does_not_meet_the_clock_of_the_product() {
     let hover =
         serde_json::json!({"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}});
     client.open(&uri, &text);
-    let start = std::time::Instant::now();
     // A request, so that the analysis of the text is under way at the edit
+    // when the server has begun it
     client.request_async("textDocument/hover", hover.clone());
+    let edit = std::time::Instant::now();
     client.change(&uri, 2, "constant probe = 1\n");
     let answer = client.request("textDocument/hover", hover);
     assert!(answer.to_string().contains("probe"), "{answer}");
-    // The test is about a server that was slow enough to meet the limit
+    // The test is about a server that was busy past the edit limit of a
+    // user after the edit: the waits of one analysis are twice that
     assert!(
-        start.elapsed() > std::time::Duration::from_secs(6),
+        edit.elapsed() > std::time::Duration::from_secs(5),
         "the analysis was not slowed past the edit limit: {:?}",
-        start.elapsed()
+        edit.elapsed()
     );
     assert_eq!(client.workers(), workers, "the worker was stopped");
     assert_eq!(client.messages_shown(), Vec::<String>::new());
