@@ -629,6 +629,14 @@ impl GlobalState {
                 }
             },
         };
+        // The file that names the files of the project: the project is
+        // what it says now, at each event and not at the first only (its text
+        // was read again above)
+        if let Workspace::LocsFile(locs) | Workspace::LocsUnreadable(locs) = &self.workspace
+            && locs.as_str() == name
+        {
+            return FileEvent::Reload;
+        }
         match (named, there) {
             // A file that the project names and that has no unit: it could
             // not be read when the project was
