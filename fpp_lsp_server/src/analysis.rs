@@ -484,7 +484,7 @@ impl GlobalState {
         if self.state.project.contains(uri) {
             return true;
         }
-        if self.workspace == Workspace::None || !self.vfs.is_open(uri) {
+        if !self.workspace.is_project() || !self.vfs.is_open(uri) {
             return false;
         }
         // The locations file, which no location names, and the files
@@ -628,6 +628,19 @@ impl GlobalState {
         );
     }
 
+    /// There is no project (any more): what was analyzed and published of
+    /// one is taken back.
+    fn forget_project(&mut self) {
+        self.diagnostics.clear();
+        self.cache = Default::default();
+        self.units = Default::default();
+        self.files = Default::default();
+        self.analysis = Arc::new(Analysis::new());
+        self.analysis_gc = Default::default();
+        self.state = UnitIndex::default();
+        self.publish_diagnostics();
+    }
+
     pub(crate) fn on_task(&mut self, task: Task) {
         let span = tracing::info_span!("", task = %task);
         let _enter = span.enter();
@@ -646,6 +659,9 @@ impl GlobalState {
                 let (workspace, unused) =
                     crate::config::discover(self.workspace_folders.as_deref());
                 self.workspace = workspace;
+                if self.workspace.locs_file().is_none() {
+                    self.locs_unreadable_noticed = None;
+                }
                 // One project is analyzed: a folder whose configuration is
                 // not the one in use is told to the user, once per set
                 if !unused.is_empty() && self.unused_configurations_noticed != unused {
@@ -672,14 +688,7 @@ impl GlobalState {
                         // was analyzed and reported of it: an editor that keeps
                         // the errors of a closed project shows a state that no
                         // longer exists (found by the VS Code command `fpp.close`)
-                        self.diagnostics.clear();
-                        self.cache = Default::default();
-                        self.units = Default::default();
-                        self.files = Default::default();
-                        self.analysis = Arc::new(Analysis::new());
-                        self.analysis_gc = Default::default();
-                        self.state = UnitIndex::default();
-                        self.publish_diagnostics();
+                        self.forget_project();
                         // Without a project there is nothing to analyze, and an
                         // editor without diagnostics looks like a clean model.
                         if !mem::replace(&mut self.no_project_notice_sent, true) {
@@ -695,7 +704,9 @@ impl GlobalState {
                             );
                         }
                     }
-                    Workspace::LocsFile(uri) => self.task(Task::LoadLocsFile(uri)),
+                    Workspace::LocsFile(uri) | Workspace::LocsUnreadable(uri) => {
+                        self.task(Task::LoadLocsFile(uri))
+                    }
                     Workspace::Full => self.task(Task::LoadFullWorkspace),
                 }
             }
@@ -709,9 +720,29 @@ impl GlobalState {
                     Ok(locs_content) => locs_content,
                     Err(err) => {
                         tracing::warn!(err = ?err, "failed to read locs file during workspace reload");
+                        // A project that cannot be read is not an empty
+                        // project: nothing is analyzed until the file is there
+                        self.forget_project();
+                        self.workspace = Workspace::LocsUnreadable(locs_uri.clone());
+                        let path = crate::uri::disk_path(&locs_uri).display().to_string();
+                        if self.locs_unreadable_noticed.as_deref() != Some(&path) {
+                            self.send_notification::<lsp_types::notification::ShowMessage>(
+                                lsp_types::ShowMessageParams {
+                                    typ: lsp_types::MessageType::WARNING,
+                                    message: format!(
+                                        "FPP: the locs file that .fpp-lsp names cannot be read \
+                                         ({path}: {err}); files are not analyzed and no errors \
+                                         are reported until it is there. Generate the build \
+                                         cache (`fprime-util generate`) or correct .fpp-lsp."
+                                    ),
+                                },
+                            );
+                            self.locs_unreadable_noticed = Some(path);
+                        }
                         return;
                     }
                 };
+                self.locs_unreadable_noticed = None;
 
                 // Refresh the context and all caches
                 self.diagnostics.clear();
@@ -837,8 +868,9 @@ impl GlobalState {
 
                 tracing::info!("scanning workspace for FPP files");
 
-                // WalkBuilder automatically respects .gitignore rules by default
-                // Scan for all the .fpp files in the workspace
+                // Every .fpp file below the folders, also one that an ignore
+                // file names (a fetched framework is often git-ignored);
+                // not below a directory whose name starts with a dot
                 let mut files = vec![];
                 for workspace_file in workspace_folders {
                     for result in WalkBuilder::new(crate::uri::disk_path(&workspace_file.uri))
@@ -846,6 +878,8 @@ impl GlobalState {
                         // (`lib/fprime` of a project of F Prime); the walk
                         // itself ends on a directory that is below itself
                         .follow_links(true)
+                        .standard_filters(false)
+                        .hidden(true)
                         .build()
                     {
                         match result {
@@ -940,7 +974,7 @@ impl GlobalState {
                 tracing::info!("updating file");
 
                 // Check if this file is the locs file
-                if self.workspace == Workspace::LocsFile(uri.clone()) {
+                if self.workspace.locs_file() == Some(&uri) {
                     tracing::info!("workspace locs has updated, refreshing workspace");
                     self.task(Task::ReloadWorkspace);
                     return;
