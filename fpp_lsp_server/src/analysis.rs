@@ -473,10 +473,7 @@ impl GlobalState {
         };
         self.diagnostics
             .cleanup_garbage_collection(&unit.diagnostics);
-        self.diagnostics.set_missing_names(uri, Vec::new());
-        self.diagnostics.set_missing_definitions(uri, Vec::new());
-        self.diagnostics.set_parsing(Some(uri));
-        self.diagnostics.set_parsing(None);
+        self.diagnostics.forget_unit(uri);
         fpp_core::run(&mut self.context, || unit.gc.cleanup());
         self.forget_collected_files();
         true

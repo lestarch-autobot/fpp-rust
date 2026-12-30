@@ -217,6 +217,19 @@ impl LspDiagnosticsEmitter {
             .collect()
     }
 
+    /// The translation unit `unit` is no longer of the analysis: nothing
+    /// that was kept of its parse is left
+    pub fn forget_unit(&self, unit: &str) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        state.missing_names.remove(unit);
+        state.missing_qualifiers.remove(unit);
+        state.missing_definitions.remove(unit);
+        state.unread.remove(unit);
+        state.error_left.remove(unit);
+        state.skipped.remove(unit);
+        state.syntax_errors.remove(unit);
+    }
+
     /// Start tracking all diagnostics
     /// The syntax errors reported from now on are of the translation unit
     /// `unit`, which is parsed again (`None`: the parse is over)
