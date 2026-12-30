@@ -195,6 +195,10 @@ struct Counts {
     /// The uses of a definition inside itself in a model that is refused
     /// for them: completion does not offer the name there
     inside_itself: usize,
+    /// The uses at which the model is refused (`struct S { x: SM }` of a
+    /// state machine `SM`, "not a type symbol"): the name is of a
+    /// definition and completion offers what may be written there
+    refused_there: usize,
 }
 
 /// The errors of the texts as they are, before a name is taken out
@@ -208,6 +212,9 @@ struct OtherErrors {
     syntax_lines: HashMap<String, Vec<u32>>,
     /// Whether there is an error of any kind
     refused: bool,
+    /// Where the errors of the analysis are: the line, and the characters
+    /// from and to
+    refused_at: HashMap<String, Vec<(u32, u32, u32)>>,
 }
 
 impl OtherErrors {
@@ -248,6 +255,17 @@ impl OtherErrors {
                     *errors.syntax.entry(uri.clone()).or_default() += 1;
                     (errors.syntax_lines.entry(uri.clone()).or_default())
                         .push(diagnostic.range.start.line);
+                } else {
+                    let (from, to) = (diagnostic.range.start, diagnostic.range.end);
+                    let to = match to.line == from.line {
+                        true => to.character,
+                        false => u32::MAX,
+                    };
+                    (errors.refused_at.entry(uri.clone()).or_default()).push((
+                        from.line,
+                        from.character,
+                        to,
+                    ));
                 }
             }
         }
@@ -284,6 +302,17 @@ impl OtherErrors {
             }
         }
         errors.iter().any(|error| (first..=line).contains(error))
+    }
+
+    /// Whether the model is refused at the name from `start` to `end` of
+    /// `text`: an error of the analysis is at it or at the qualified name
+    /// that it ends
+    fn there(&self, uri: &str, text: &str, start: usize, end: usize) -> bool {
+        let line = text[..start].matches('\n').count() as u32;
+        let of_line = text[..start].rfind('\n').map_or(0, |at| at + 1);
+        let (start, end) = ((start - of_line) as u32, (end - of_line) as u32);
+        (self.refused_at.get(uri).into_iter().flatten())
+            .any(|(at, from, to)| *at == line && *from < end && start < *to)
     }
 
     /// Whether the line of the byte `at` of `text` has a lexer error
@@ -1117,6 +1146,10 @@ impl<'a> Sweep<'a> {
                                 self.counts.inside_itself += 1;
                                 break;
                             }
+                            if (self.other_errors).there(&uri, &self.files[&uri].text, start, end) {
+                                self.counts.refused_there += 1;
+                                break;
+                            }
                             if self
                                 .other_errors
                                 .in_line(&uri, &self.files[&uri].text, start)
@@ -1266,6 +1299,10 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
                 counts.inside_itself += 1;
                 continue;
             }
+            if other_errors.there(uri, &text, start, end) {
+                counts.refused_there += 1;
+                continue;
+            }
             if other_errors.in_line(uri, &text, start) {
                 counts.after_a_lexer_error += 1;
                 continue;
@@ -1397,6 +1434,10 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
             if other_errors.inside_itself(&text, start) {
                 counts.inside_itself += 1;
+                continue;
+            }
+            if other_errors.there(&uri, &text, start, end) {
+                counts.refused_there += 1;
                 continue;
             }
             if other_errors.in_line(&uri, &text, start) {
@@ -1812,6 +1853,7 @@ fn add(total: &mut Counts, counts: Counts) {
     total.beside_a_lexer_error += counts.beside_a_lexer_error;
     total.after_a_syntax_error += counts.after_a_syntax_error;
     total.inside_itself += counts.inside_itself;
+    total.refused_there += counts.refused_there;
     for (kind, count) in counts.completed {
         *total.completed.entry(kind).or_default() += count;
     }
@@ -2114,6 +2156,9 @@ fn the_supplemental_models() {
     assert!(only.is_none(), "a part of the corpus: {total:?}");
     assert!(total.files > 10_000, "{total:?}");
     assert!(total.in_templates > 0, "{total:?}");
+    // A state machine where a type is expected, in three models
+    // (`fpp-check/advb_sm_external_not_a_type`): "not a type symbol"
+    assert_eq!(total.refused_there, 9, "{total:?}");
 }
 
 /// Models on which a pass that the compiler tools never reach after the

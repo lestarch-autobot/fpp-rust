@@ -358,8 +358,10 @@ pub fn parse_with_missing_name<T>(
             }
         }
         // A name that is a keyword so far (`typeDemo` when `type` is
-        // written): the keyword of the error is read as the name
+        // written): the keyword of the error is read as the name. Not in
+        // a text with a lexer error, whose tokens are not the ones written
         if !found
+            && !has_lexer_errors
             && let Some(keyword) = tokens.get(at)
             && matches!(keyword.kind, TokenKind::Keyword(_))
         {

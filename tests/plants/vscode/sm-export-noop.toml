@@ -1,6 +1,6 @@
 what = "sm export noop"
 source = "review of area 5, test strength"
-status = "pending"
+status = "required"
 owner = "WP-15/16 (editors)"
 file = "editors/code/src/diagram/index.ts"
 old = '''() => mermaidPanel.export()'''

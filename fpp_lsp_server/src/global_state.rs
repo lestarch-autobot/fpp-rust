@@ -463,9 +463,9 @@ impl GlobalState {
     /// Resolves every name of the client again. Where one is another file
     /// than it was: what was published is taken back (it went under names
     /// that are other files now), an open document of such a name with
-    /// nothing unsaved has the text of the file that the name is now (a
-    /// document whose file is not there is no longer open; one with a
-    /// change that is not saved keeps the text of the client), every text read from disk is forgotten and the workspace is
+    /// nothing unsaved has the text of the file that the name is now (one
+    /// whose file is not there, and one with a change that is not saved,
+    /// keeps the text of the client), every text read from disk is forgotten and the workspace is
     /// loaded again, at once.
     pub(crate) fn paths_moved(&mut self) {
         let before: Vec<String> = (self.published_uris.iter())

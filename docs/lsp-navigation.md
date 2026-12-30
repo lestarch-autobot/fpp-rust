@@ -204,7 +204,8 @@ The server now reads such a text with a name at the place
   keyword is read as that identifier, by the same rule: a name is a keyword
   while it is typed (`typeDemo` when `type` is written), and the uses in
   the definition around it answer as before. The diagnostic at the keyword
-  stays.
+  stays. A text with a lexer error is left as it is: its tokens are
+  not the ones that are written.
 - The other errors of the text stay: a lexer error, a keyword where no
   name makes the error go, a brace that is not closed. Their elements are
   skipped as before, and a name is tried at sixteen syntax errors of a
@@ -267,6 +268,12 @@ supplemental corpus): a definition whose identifier is next to a character
 of a lexer error (`constant café = 1`). The parser reads the supplied name
 there, not `caf`, so the sweep does not require that the definition is
 named as written; no answer names it.
+
+Counted apart too (`refused_there`, 9 places in 3 models of the
+supplemental corpus): a use at which the analysis reports an error of the
+model (`struct S { x: SM }` of a state machine `SM`, "not a type symbol").
+The name goes to its definition, and completion offers what may be written
+there, which the name is not.
 
 `a_definition_with_a_missing_name_is_read` has a model of each place, of a
 text with a lexer error and of a text with a second missing name, and
