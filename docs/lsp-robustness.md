@@ -756,7 +756,7 @@ each. "Another file" is one that does not use the file in that state.
 
 | File | Text | Open document | On the disk only | Deleted |
 | --- | --- | --- | --- | --- |
-| Model | valid | navigation sweeps, Scala request oracle | `every_state_of_a_file_of_the_project`, `lsp-lifecycle-fuzz.py` | the same two |
+| Model | valid | navigation sweeps, Scala request oracle | `every_state_of_a_file_…` (two tests), `lsp-lifecycle-fuzz.py` | the same two |
 | Model | syntax error | name-removed sweep (every use of the corpus), `lsp-diagnostics-vs-check.py` | `every_state…`; `unrelated_error_tests` (kind `syntax-error`) | n/a |
 | Model | semantic error, by pass | `every_state…` (one error for each of seven passes) | `unrelated_error_tests` (eight kinds, every identifier of every other file), Scala oracle `--planted`, `lsp-diagnostics-vs-check.py` (first error equal to `fpp-check`) | n/a |
 | Included file | valid, syntax error, each pass | `every_state…` | `every_state…`; sweep kind "in an included file" (valid) | `every_state…` |
@@ -766,9 +766,10 @@ each. "Another file" is one that does not use the file in that state.
 | `.fpp-lsp` | syntax error, unknown key, missing locations file, empty | `every_state…` | `every_state…` | n/a |
 | `settings.ini` | valid | `configuration_files_are_opened…` | the same | not covered: read only to find the build cache |
 
-`every_state_of_a_file_of_the_project` (`fpp_lsp_server/tests/workspace.rs`)
-goes through 104 states in two projects (one with a locations file, one
-that scans). In each, a hover in another file is answered, with the answer
+`every_state_of_a_file_of_a_project_with_locations` and
+`every_state_of_a_file_of_a_scanned_project`
+(`fpp_lsp_server/tests/workspace.rs`) go through 128 states, 64 in each
+project. In each state, a hover in another file is answered, with the answer
 of the valid project when the state is of a model or an included file; the
 project is read at most twice and then no more; and back in the valid state
 the answer and the diagnostics are those of the start.
