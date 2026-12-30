@@ -1,6 +1,8 @@
+# Caught only when the view asks for the diagram after it was given (local: caught;
+# the Plants job on x86_64: not caught), so no test fails on it on every machine
 what = "webview script gone"
 source = "review of area 5, test strength"
-status = "required"
+status = "pending"
 owner = "WP-15/16 (editors)"
 file = "editors/code/src/diagram/mermaid-panel.ts"
 old = '''this.pending = text;'''

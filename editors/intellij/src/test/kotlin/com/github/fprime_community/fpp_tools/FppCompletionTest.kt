@@ -101,9 +101,15 @@ class FppCompletionTest : BasePlatformTestCase() {
                     }
                     myFixture.editor.caretModel.moveToOffset(at + typed.length)
                     val offered = myFixture.completeBasic()
+                    // A candidate of the server, not a word of the text: while
+                    // the server has not answered, the editor offers the words
+                    // of the document by itself (`constant`, a string), and one
+                    // of them accepted writes the keyword and not the name
+                    // (1 of 4 runs under load, and once in CI)
                     val candidate = offered?.firstOrNull {
-                        it.lookupString == label || it.lookupString == "\$$label" ||
-                            it.allLookupStrings.contains(label)
+                        it.`object` !is String &&
+                            (it.lookupString == label || it.lookupString == "\$$label" ||
+                                it.allLookupStrings.contains(label))
                     }
                     if (offered == null && myFixture.editor.document.text != text) {
                         // The only candidate was written at once
