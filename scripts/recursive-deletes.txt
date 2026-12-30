@@ -29,7 +29,7 @@
 7 fpp_fs/src/fprime.rs
 2 fpp_layout_writer/src/java_files.rs
 1 fpp_layout_writer/src/layout.rs
-7 fpp_lsp_server/src/config.rs
+9 fpp_lsp_server/src/config.rs
 6 fpp_lsp_server/src/handlers/navigation.rs
 7 fpp_lsp_server/src/navigation_sweep_tests.rs
 2 fpp_lsp_server/src/planted_error_tests.rs
