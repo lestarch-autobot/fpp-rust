@@ -1,9 +1,9 @@
-what = "hover describes a symbol left out by an error"
-source = "review of area 3, test strength, plant hover_incomplete_shown"
+what = "hover says nothing at a use of a definition that an error left without its value"
+source = "review of area 3, test strength, plant hover_incomplete_shown; since WP-3 (3.A1) such a definition is named and described without the value, so the defect is the silence"
 status = "required"
 owner = "WP-20"
 file = "fpp_lsp_server/src/handlers/navigation.rs"
-old = '''|| !crate::util::is_without_what_is_said(state, symbol))'''
-new = '''|| true)'''
+old = '''|| crate::util::is_named(symbol))'''
+new = '''|| false)'''
 test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "answers"]
-expect = ["a_definition_in_error_is_described_only_at_its_name"]
+expect = ["a_definition_in_error_is_described_without_its_value"]
