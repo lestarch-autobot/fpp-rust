@@ -681,6 +681,54 @@ fn a_linked_file_includes_as_fpp_check() {
     client.stop();
 }
 
+/// The same of a link that the project does not name, which the client
+/// opens: the server learns of the link from the client alone, and joins
+/// the path to its directory. Opened by its real name the file is another
+/// model, as it is to `fpp-check`: the path is joined to the real
+/// directory, where the file is not. (The matrix of the review compared a
+/// server that had the link with one that was given the real name only.)
+#[test]
+fn a_linked_file_that_only_the_client_names() {
+    const C: &str = "include \"../inc/tlm.fppi\"\n";
+    let tree = Workspace::new(
+        "real_paths_linked_file_of_the_client",
+        &[
+            (".fpp-lsp", ""),
+            ("ws/.fpp-lsp", "locs: locs.fpp\n"),
+            ("ws/locs.fpp", ""),
+            ("ws/proj/inc/tlm.fppi", "constant k = 1\n"),
+            ("ext/Comp/C.fpp", C),
+        ],
+    );
+    std::fs::create_dir_all(tree.path("ws/proj/Comp")).unwrap();
+    symlink("../../../ext/Comp/C.fpp", tree.path("ws/proj/Comp/C.fpp")).unwrap();
+    let mut client = Client::start_at(&tree.uri("ws"));
+    let c = tree.uri("ws/proj/Comp/C.fpp");
+    client.open(&c, C);
+    client.sync();
+    let reported = client.all_diagnostics();
+    assert!(reported.is_empty(), "{reported:?}");
+    assert_eq!(
+        link_targets(&mut client, &c),
+        [tree.uri("ws/proj/inc/tlm.fppi")]
+    );
+    client.stop();
+
+    let mut client = Client::start_at(&tree.uri("ws"));
+    let real = tree.uri("ext/Comp/C.fpp");
+    client.open(&real, C);
+    client.sync();
+    let reported = client.all_diagnostics();
+    let expected = format!(
+        "cannot open file {}",
+        tree.path("ext/inc/tlm.fppi").display()
+    );
+    assert_eq!(reported.len(), 1, "{reported:?}");
+    assert_eq!(reported[0].0, real);
+    assert_eq!(reported[0].1[0].4.lines().next(), Some(expected.as_str()));
+    client.stop();
+}
+
 /// The target of a document link names the file as the client names the
 /// folder (Unit F review, area 2 F-D: it was the real path, and following
 /// the link opened a second document for the file)
@@ -702,6 +750,37 @@ fn a_document_link_names_the_file_as_the_client_does() {
     client.open(&a, A);
     client.sync();
     assert_eq!(link_targets(&mut client, &a), [tree.uri("link/inc/k.fppi")]);
+    client.stop();
+}
+
+/// The text of a diagnostic names a file as `fpp-check` does, by the path
+/// it is given: below the name that the client gave the folder, not below
+/// the real directory (Unit F review, area 2, the cells `include-deleted`
+/// of the matrix: with the folder opened through a link the reference
+/// prints `cannot open file <link>/inc/gone.fppi`)
+#[test]
+fn a_message_names_a_file_below_the_folder_of_the_client() {
+    const A: &str = "include \"inc/gone.fppi\"\n";
+    let tree = Workspace::new(
+        "real_paths_message",
+        &[
+            (".fpp-lsp", ""),
+            ("real/.fpp-lsp", "scanWorkspace: true\n"),
+            ("real/a.fpp", A),
+        ],
+    );
+    symlink(tree.path("real"), tree.path("link")).unwrap();
+    let mut client = Client::start_at(&tree.uri("link"));
+    let published = client.all_diagnostics();
+    assert_eq!(published.len(), 1, "{published:?}");
+    let (file, diagnostics) = &published[0];
+    assert_eq!(file, &tree.uri("link/a.fpp"));
+    let expected = format!(
+        "cannot open file {}",
+        tree.path("link/inc/gone.fppi").display()
+    );
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(diagnostics[0].4.lines().next(), Some(expected.as_str()));
     client.stop();
 }
 

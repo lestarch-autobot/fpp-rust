@@ -200,11 +200,17 @@ The server now reads such a text with a name at the place
   first of these with which that error is gone, with no more errors than
   before and the next one after the place, is kept. An included file is
   read the same way.
-- The other errors of the text stay: a lexer error, a keyword in the place
-  of a name, a brace that is not closed. Their elements are skipped as
-  before, and a name is tried at sixteen syntax errors of a text at most
-  (`MISSING_NAMES_TRIED`), each at most five parses. So a text costs at
-  most eighty more parses, and only when it has a syntax error.
+- When none of them does and the token of the error is a keyword, the
+  keyword is read as that identifier, by the same rule: a name is a keyword
+  while it is typed (`typeDemo` when `type` is written), and the uses in
+  the definition around it answer as before. The diagnostic at the keyword
+  stays.
+- The other errors of the text stay: a lexer error, a keyword where no
+  name makes the error go, a brace that is not closed. Their elements are
+  skipped as before, and a name is tried at sixteen syntax errors of a
+  text at most (`MISSING_NAMES_TRIED`), each at most six parses. So a text
+  costs at most ninety-six more parses, and only when it has a syntax
+  error.
 - `<missing>` is never a candidate of completion, and a diagnostic of the
   analysis at a location that holds the name is left out: the syntax error
   says what is wrong there. The definitions after the place are analyzed

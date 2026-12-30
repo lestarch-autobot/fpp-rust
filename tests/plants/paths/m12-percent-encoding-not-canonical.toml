@@ -3,12 +3,7 @@ source = "review of area 2, section 5, M12"
 status = "required"
 owner = "WP-20"
 file = "fpp_lsp_server/src/uri.rs"
-old = '''pub fn canonical(uri: &str) -> std::borrow::Cow<'_, str> {
-    use std::borrow::Cow;
-'''
-new = '''pub fn canonical(uri: &str) -> std::borrow::Cow<'_, str> {
-    use std::borrow::Cow;
-    if true { return Cow::Borrowed(uri); }
-'''
-test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "uri_forms", "dot_segments"]
-expect = ["dot_segments"]
+old = '''let bytes: Vec<u8> = percent_encoding::percent_decode_str(path).collect();'''
+new = '''let bytes: Vec<u8> = path.bytes().collect();'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "uri_forms"]
+expect = []

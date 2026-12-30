@@ -115,6 +115,26 @@ pub fn hover_for_node(
     hover_node: &Name,
     def_node: Node,
 ) -> Option<Hover> {
+    // A port of a component that the analysis left out is described as
+    // one that it has: what is written says which way it goes
+    let direction = match def_node {
+        Node::SpecGeneralPortInstance(port) => Some(match port.kind {
+            fpp_ast::GeneralPortInstanceKind::Output => Some(Direction::Output),
+            fpp_ast::GeneralPortInstanceKind::Input(_) => Some(Direction::Input),
+        }),
+        Node::SpecSpecialPortInstance(port) => Some(Some(match port.kind {
+            fpp_ast::SpecialPortInstanceKind::CommandRecv
+            | fpp_ast::SpecialPortInstanceKind::ProductRecv => Direction::Input,
+            _ => Direction::Output,
+        })),
+        Node::SpecInternalPort(_) => Some(None),
+        _ => None,
+    };
+    if let Some(direction) = direction {
+        let kind_line = format!("({} port) {}", Direction::show(&direction), hover_node.data);
+        let node_data = state.context.node_get(&def_node.id());
+        return Some(hover(at, kind_line, node_data));
+    }
     let symbol_kind = match def_node {
         Node::DefAbsType(_) => "Abstract Type",
         Node::DefAliasType(_) => "Type Alias",
