@@ -661,7 +661,18 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   and one that saw the file agree
   (`a_file_that_was_never_on_disk_by_another_case`; whether a directory
   folds is asked of one of its entries, or of the directory above:
-  `uri::folds_names`). What the server
+  `uri::folds_names`). The letter case and the form of Unicode are
+  asked apart: a case-sensitive volume of APFS folds the form only, so
+  `é.fpp` composed and decomposed are one file there and `A.fpp` and
+  `a.fpp` two (`a_file_that_was_never_on_disk_by_another_case_or_form`,
+  which asks the file system of its run what it folds). Where no name
+  on the volume says it, macOS says the case (`pathconf`) and folds the
+  form; elsewhere such a directory does not fold. The server opens a
+  file to ask its path (macOS, `F_GETPATH`) only when it is a regular
+  file or a directory: a FIFO or a device is asked about by name
+  (`a_fifo_is_not_opened`, `a_fifo_does_not_block_the_server`). Limit:
+  a name that does not exist below `/.vol/<device>/<number>` of a
+  directory is kept as written. What the server
   remembers of paths belongs to the server, not to the process
   (`uri::Paths`). A hard link: two links found on disk are two files, as
   to `fpp-check`; a link that only the client names is the file found on
