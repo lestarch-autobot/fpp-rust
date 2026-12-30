@@ -3,7 +3,8 @@
 # hold. Every site was read: it removes a directory that the test made below
 # the directory of temporary files or `target/`. Read a new site before
 # counting it.
-2 editors/code/test/e2e/run.js
+3 editors/code/test/e2e/run.js
+1 editors/code/test/e2e/suite.js
 1 fpp/src/implementation.rs
 4 fpp/src/locale.rs
 3 fpp/src/locale/glibc.rs
@@ -35,6 +36,7 @@
 2 fpp_lsp_server/src/planted_error_tests.rs
 1 fpp_lsp_server/src/typing_tests.rs
 1 fpp_lsp_server/src/unrelated_error_tests.rs
+2 fpp_lsp_server/src/uri.rs
 1 fpp_lsp_server/src/workspace_tests.rs
 2 fpp_lsp_server/tests/output.rs
 2 fpp_lsp_server/tests/real_paths.rs
