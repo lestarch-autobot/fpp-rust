@@ -629,6 +629,14 @@ impl GlobalState {
                 }
             },
         };
+        // The file that names the files of the project: the project is
+        // what it says now, at each event and not at the first only (its text
+        // was read again above)
+        if let Workspace::LocsFile(locs) | Workspace::LocsUnreadable(locs) = &self.workspace
+            && locs.as_str() == name
+        {
+            return FileEvent::Reload;
+        }
         match (named, there) {
             // A file that the project names and that has no unit: it could
             // not be read when the project was
@@ -849,7 +857,7 @@ impl GlobalState {
                                 // file are missing from every answer.
                                 Err(err) => {
                                     tracing::warn!(uri = %file_uri, err = ?err, "cannot read a located file");
-                                    let path = crate::uri::to_file_path(&file_uri)
+                                    let path = (vfs.paths().path_in_a_message(&file_uri))
                                         .map_or(file_uri.clone(), |path| path.display().to_string());
                                     Diagnostic::new(
                                         at,

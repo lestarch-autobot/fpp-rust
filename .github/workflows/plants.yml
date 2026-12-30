@@ -35,6 +35,10 @@ jobs:
           - {name: linux-aarch64, runner: ubuntu-24.04-arm}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The sweeps of fpp_diagram and fpp_query read the models of the
+          # reference
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:

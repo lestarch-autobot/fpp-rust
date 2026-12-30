@@ -200,6 +200,9 @@ struct Known {
     /// By the URI of a real path, the URI a specifier named it by first,
     /// where that is another: a message names the file as it is written
     written_as: std::collections::BTreeMap<String, String>,
+    /// The folders as [`Names`] has them: a message names a file below
+    /// one as the client names the folder ([`Paths::path_in_a_message`])
+    folders: Vec<(String, String)>,
 }
 
 /// The names of one file with several hard links. Two links found on disk
@@ -576,6 +579,7 @@ impl Names {
             paths,
             ..Names::default()
         };
+        names.paths.known().folders = names.folders.clone();
         names.directories_again();
         names
     }
@@ -611,17 +615,7 @@ impl Names {
         if let Some(document) = self.documents.get(uri).or_else(|| self.was_open.get(uri)) {
             return Cow::Owned(document.clone());
         }
-        let folder = (self.folders.iter())
-            .filter(|(client, real)| {
-                client != real
-                    && (uri.strip_prefix(real.as_str()))
-                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-            })
-            .max_by_key(|(_, real)| real.len());
-        match folder {
-            Some((client, real)) => Cow::Owned(format!("{client}{}", &uri[real.len()..])),
-            None => Cow::Borrowed(uri),
-        }
+        below_a_folder(&self.folders, uri)
     }
 
     /// Rewrite every URI of a message of the client to the URI of the real
@@ -712,6 +706,7 @@ impl Names {
                 any = true;
             }
         }
+        self.paths.known().folders = self.folders.clone();
         let mut moved = vec![];
         for (known, client) in &self.documents {
             // A document that was opened again since is kept under the
@@ -776,6 +771,24 @@ impl Names {
             },
         };
         each_uri(value, &mut |uri| self.of_client(uri).into_owned());
+    }
+}
+
+/// The URI of the file `uri` below the name that the client gave the
+/// folder it is in (the innermost of `folders`, each the name of the
+/// client and the URI of the real path); else `uri`.
+fn below_a_folder<'a>(folders: &[(String, String)], uri: &'a str) -> std::borrow::Cow<'a, str> {
+    use std::borrow::Cow;
+    let folder = (folders.iter())
+        .filter(|(client, real)| {
+            client != real
+                && (uri.strip_prefix(real.as_str()))
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+        .max_by_key(|(_, real)| real.len());
+    match folder {
+        Some((client, real)) => Cow::Owned(format!("{client}{}", &uri[real.len()..])),
+        None => Cow::Borrowed(uri),
     }
 }
 
@@ -870,10 +883,15 @@ impl Paths {
         Some(real)
     }
 
-    /// The path that a message names the file `uri` by
+    /// The path that a message names the file `uri` by: as `fpp-check`
+    /// does, the path it is given and not the real one. That is the path
+    /// as a specifier wrote it, below the name that the client gave the
+    /// folder (Unit F review, area 2: `cannot open file` named the real
+    /// directory of a workspace opened through a link or in another case).
     pub fn path_in_a_message(&self, uri: &str) -> Option<PathBuf> {
         let known = self.known();
-        to_file_path(known.written_as.get(uri).map_or(uri, String::as_str))
+        let written = known.written_as.get(uri).map_or(uri, String::as_str);
+        to_file_path(&below_a_folder(&known.folders, written))
     }
 }
 
