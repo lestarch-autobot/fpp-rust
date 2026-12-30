@@ -175,14 +175,27 @@ pub fn generate_config(dir: &Path) -> std::io::Result<PathBuf> {
 
 /// Compute the default build cache path relative to `dir`, honoring the F´
 /// `settings.ini` `project_root` when present.
+/// The build cache of the F Prime project that `dir` is in, relative to
+/// `dir`: `settings.ini` is looked for in `dir` and then in each directory
+/// above it, as `fprime-util` does, and `project_root` is relative to the
+/// directory that has it.
 fn default_build_cache(dir: &Path) -> String {
-    match read_fprime_project_root(dir) {
-        Some(root) if root != "." && !root.is_empty() => {
-            // Keep it forward-slashed and relative for the YAML.
-            format!("{}/{DEFAULT_BUILD_CACHE}", root.trim_end_matches('/'))
+    let mut up = String::new();
+    for settings_dir in dir.ancestors() {
+        if settings_dir.join(FPRIME_SETTINGS_FILE).is_file() {
+            return match read_fprime_project_root(settings_dir) {
+                Some(root) if Path::new(&root).is_absolute() => {
+                    format!("{}/{DEFAULT_BUILD_CACHE}", root.trim_end_matches('/'))
+                }
+                Some(root) if root != "." => {
+                    format!("{up}{}/{DEFAULT_BUILD_CACHE}", root.trim_end_matches('/'))
+                }
+                _ => format!("{up}{DEFAULT_BUILD_CACHE}"),
+            };
         }
-        _ => DEFAULT_BUILD_CACHE.to_string(),
+        up.push_str("../");
     }
+    DEFAULT_BUILD_CACHE.to_string()
 }
 
 /// Whether `uri` names a file that configures the project and is not FPP:
@@ -387,6 +400,65 @@ mod tests {
             cfg.build_cache.as_deref(),
             Some("build-fprime-automatic-native")
         );
+    }
+
+    /// `settings.ini` of a deployment is in a directory above it
+    /// (`TestDeploymentsProject/Ref` of F Prime): the build cache is there.
+    #[test]
+    fn generate_finds_settings_ini_above() {
+        let cases = [
+            (
+                "project_root: .\n",
+                "Ref",
+                "../build-fprime-automatic-native",
+            ),
+            ("", "Ref", "../build-fprime-automatic-native"),
+            (
+                "project_root: .\n",
+                "a/Ref",
+                "../../build-fprime-automatic-native",
+            ),
+            (
+                "project_root: sub\n",
+                "Ref",
+                "../sub/build-fprime-automatic-native",
+            ),
+            (
+                "project_root: /abs/\n",
+                "Ref",
+                "/abs/build-fprime-automatic-native",
+            ),
+            (
+                "project_root: sub\n",
+                ".",
+                "sub/build-fprime-automatic-native",
+            ),
+        ];
+        for (n, (root, below, expected)) in cases.into_iter().enumerate() {
+            let dir = temp_dir(&format!("settings-above-{n}"));
+            std::fs::write(dir.join("settings.ini"), format!("[fprime]\n{root}")).unwrap();
+            let deployment = dir.join(below);
+            std::fs::create_dir_all(&deployment).unwrap();
+            let path = generate_config(&deployment).unwrap();
+            let cfg = FppLspConfig::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            assert_eq!(cfg.build_cache.as_deref(), Some(expected), "case {n}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// The nearest `settings.ini` is the one of the project.
+    #[test]
+    fn generate_uses_the_nearest_settings_ini() {
+        let dir = temp_dir("settings-nearest");
+        std::fs::write(dir.join("settings.ini"), "[fprime]\nproject_root: far\n").unwrap();
+        let project = dir.join("project");
+        std::fs::create_dir_all(project.join("Ref")).unwrap();
+        std::fs::write(project.join("settings.ini"), "[fprime]\n").unwrap();
+        assert_eq!(
+            default_build_cache(&project.join("Ref")),
+            "../build-fprime-automatic-native"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

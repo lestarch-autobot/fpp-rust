@@ -466,10 +466,44 @@ fn an_event_for_a_directory_is_for_the_files_below() {
     assert!(failed.is_empty(), "{failed:#?}");
 }
 
+/// Anything else in the place of the parameters is not this request: it is
+/// refused as invalid parameters (`-32602`) and nothing is read again
+/// (macOS qualification, M7).
+#[test]
+fn a_reload_with_parameters_is_refused() {
+    let tree = two_copies("moved_paths_reload_refused");
+    let folder = tree.path("c1");
+    let mut client = Client::start_at(&uri(&folder));
+    assert_eq!(client.all_diagnostics(), vec![]);
+    let other = TOP.replace("c1.out -> c2.run", "c1.out -> c2.nope");
+    tree.write("c1/proj/Top/top.fpp", &other);
+    for params in [
+        json!({"x": 1}),
+        json!([1]),
+        json!([]),
+        json!("s"),
+        json!(7),
+        json!(true),
+    ] {
+        let response = client.answer("fpp/reloadWorkspace", params.clone());
+        assert_eq!(response["error"]["code"], -32602, "{params}: {response}");
+        assert_eq!(client.all_diagnostics(), vec![], "{params}");
+    }
+    // The server is as it was: the request as it is defined is answered
+    let response = client.request("fpp/reloadWorkspace", json!(null));
+    assert!(response.get("error").is_none(), "{response}");
+    let after = client.all_diagnostics();
+    client.stop();
+    assert!(
+        matches!(&after[..], [(_, list)] if list[0].4.contains("nope")),
+        "{after:?}"
+    );
+}
+
 /// `fpp/reloadWorkspace` has no parameters, which a client may write as
 /// `null`, as `{}` or not at all: each reads the workspace again
 #[test]
-fn a_reload_is_asked_with_any_parameters() {
+fn a_reload_is_asked_without_parameters() {
     for params in [Some(json!(null)), Some(json!({})), None] {
         let tree = two_copies("moved_paths_reload_parameters");
         let folder = tree.path("c1");
