@@ -257,6 +257,27 @@ fn a_port_has_one_hover() {
     }
 }
 
+/// 1.F2: a port of a component that is left out (its text is not all read)
+/// is described with the kind that it has in the analysis, without its type
+#[test]
+fn a_port_of_a_component_that_is_left_out_keeps_its_kind() {
+    let text = "port P\npassive component C {\n  sync input port pin: P\n  output port pout: P\n  \
+                command recv port cmdIn\n  time get port timeOut\n  internal port ip\n  \
+                event E severity warning high id 2 \\\n    throttle 5\n}\n";
+    let (state, file) = workspace_of("hover-left-out", &[("a.fpp", text)]);
+    assert_eq!(state.diagnostics.all().len(), 1);
+    for (name, wanted) in [
+        ("pin", "(input port) pin"),
+        ("pout", "(output port) pout"),
+        ("cmdIn", "(input port) cmdIn"),
+        ("timeOut", "(output port) timeOut"),
+        ("ip", "(none port) ip"),
+    ] {
+        let at = text.find(name).unwrap();
+        assert_eq!(hover(&state, &file, position(text, at)), wanted, "{name}");
+    }
+}
+
 /// 3.X1: a parameter of a template has one token type, where it is declared
 /// and where it is used
 #[test]

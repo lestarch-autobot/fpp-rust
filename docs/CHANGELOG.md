@@ -16,6 +16,7 @@ buried in it.
 
 | Pull request | What it did |
 | --- | --- |
+| close-out, a name that is a keyword so far | `instance typeDemo` typed as far as `instance type` took definition, references and hover from every identifier of the topology around it (335 in topology Ref of F Prime). The recovery of the parser for the editor (`parse_with_missing_name`) now reads a keyword at a syntax error as the name when that repairs the error; the diagnostic stays. |
 | close-out WP-8 (project configuration) | A locs file that `.fpp-lsp` names and that cannot be read is one stated state: no project, nothing reported, one message, read when it is there (it was a project without files: `symbol Fw is not defined` in every open file). `scanWorkspace` reads the files that an ignore file names (not hidden ones, as before). `--generate-config` finds `settings.ini` in a directory above. `fpp/reloadWorkspace` refuses parameters other than none, `null` and `{}`. |
 
 ## Reference pin (unit P)

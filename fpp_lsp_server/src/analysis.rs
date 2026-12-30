@@ -857,7 +857,7 @@ impl GlobalState {
                                 // file are missing from every answer.
                                 Err(err) => {
                                     tracing::warn!(uri = %file_uri, err = ?err, "cannot read a located file");
-                                    let path = crate::uri::to_file_path(&file_uri)
+                                    let path = (vfs.paths().path_in_a_message(&file_uri))
                                         .map_or(file_uri.clone(), |path| path.display().to_string());
                                     Diagnostic::new(
                                         at,

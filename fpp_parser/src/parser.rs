@@ -100,7 +100,9 @@ pub struct TextNotRead {
 /// around a name that is not written yet is read, and what it defines is
 /// known. Where an enclosure is open at the place (`struct S { z:`), the
 /// tokens that close it and the ones around it are read there as well, of
-/// no length. The other errors of the text (lexer errors, elements that do not
+/// no length. A keyword at an error that no name written around it repairs
+/// is read as the name itself: a name is a keyword while it is typed
+/// (`typeDemo` when `type` is written). The other errors of the text (lexer errors, elements that do not
 /// parse with a name either) are skipped as [`parse`] skips them, but an
 /// identifier next to a character of a lexer error is read as [`MISSING_NAME`]; a name is
 /// tried at the first [`MISSING_NAMES_TRIED`] errors. The diagnostics are
@@ -353,6 +355,32 @@ pub fn parse_with_missing_name<T>(
                     break 'places;
                 }
                 tokens.drain(place..place + count);
+            }
+        }
+        // A name that is a keyword so far (`typeDemo` when `type` is
+        // written): the keyword of the error is read as the name
+        if !found
+            && let Some(keyword) = tokens.get(at)
+            && matches!(keyword.kind, TokenKind::Keyword(_))
+        {
+            let name = Token::new(
+                TokenKind::Identifier,
+                Some(MISSING_NAME.to_string()),
+                source_file,
+                keyword.start,
+                0,
+                include_span,
+            );
+            let written = std::mem::replace(&mut tokens[at], name);
+            let (with_name, left) = silent(&tokens);
+            let gone = left.len() + 2 * usize::from(hidden) <= errors.len()
+                && left[..nth.min(left.len())] == errors[..nth]
+                && left.get(nth).is_none_or(|next| *next > at);
+            if gone {
+                names.push(tokens[at].span);
+                (result, errors, found, hidden) = (with_name, left, true, false);
+            } else {
+                tokens[at] = written;
             }
         }
         if hidden {

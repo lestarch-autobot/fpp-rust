@@ -376,7 +376,7 @@ def answers(client, samples, texts, moved=None):
     return found
 
 
-HOVER_NAME = re.compile(r'\((?P<kind>[A-Z][A-Za-z ]*)\) (?P<name>[\w.]+)(?P<value>[^\\"]*)')
+HOVER_NAME = re.compile(r'\((?P<kind>[A-Za-z][A-Za-z ]*)\) (?P<name>[\w.]+)(?P<value>[^\\"]*)')
 
 
 def is_of(answer, valid, request):
