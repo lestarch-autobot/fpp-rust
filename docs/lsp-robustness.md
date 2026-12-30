@@ -615,7 +615,10 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   (`a_document_opened_again_by_another_name`; macOS M2); a file below a folder of the
   workspace by the name of the folder as the client gave it and the path
   below it. The keys of `changes` of a workspace edit are URIs and are
-  written the same way. A document that is opened by another name than
+  written the same way. The text of a diagnostic names a file by its path
+  below the folder as the client names it too, as `fpp-check` names the
+  path it is given and not the real one (`Paths::path_in_a_message`,
+  `a_message_names_a_file_below_the_folder_of_the_client`). A document that is opened by another name than
   the client knew it by (the scan found it below the linked folder, the
   client opens it by its real path) takes its diagnostics along: nothing
   is published under the earlier name and they are published under the
