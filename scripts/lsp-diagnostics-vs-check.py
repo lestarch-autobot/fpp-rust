@@ -315,14 +315,20 @@ def check(path):
 
 
 def main():
+    global RELEASE
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--known")
+    parser.add_argument("--bin", default=RELEASE, help="directory of fpp_lsp_server and fpp-check")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("directories", nargs="*")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
+    RELEASE = os.path.abspath(args.bin)
+    # Before anything else: a server that answers a known model wrongly
+    # is not one whose diagnostics are compared
+    lsp_answers.known_model([os.path.join(RELEASE, "fpp_lsp_server"), "--stdio"])
     directories = args.directories or [
         os.path.join(ROOT, "tests", "supplemental", "fpp-check"),
         os.path.join(ROOT, "reference", "fpp", "compiler", "tools", "fpp-check", "test"),

@@ -6,7 +6,9 @@ const fs = require("fs");
 const path = require("path");
 const vscode = require("vscode");
 
-const TIMEOUT_MS = 60000;
+// A hang guard, not an expectation: the factor is the one of every limit of
+// the tests (docs/test-timing.md, `FPP_TEST_TIME_FACTOR`)
+const TIMEOUT_MS = 60000 * Math.max(1, Number(process.env.FPP_TEST_TIME_FACTOR) || 1);
 
 /** Poll `probe` until it returns a truthy value. */
 async function eventually(what, probe) {
@@ -208,9 +210,21 @@ async function commands(root, uses) {
             offered = (await items).map((item) => item.label);
             return (await items).find((item) => label.test(item.label));
         };
+        // A command that asks the editor itself and not `api.ui` shows a
+        // list that nothing answers: the guard ends the wait
+        let guard;
         try {
-            await run(command);
+            await Promise.race([
+                run(command),
+                new Promise((_, reject) => {
+                    guard = setTimeout(
+                        () => reject(new Error(`${command} did not end: it asked nothing of api.ui`)),
+                        TIMEOUT_MS
+                    );
+                }),
+            ]);
         } finally {
+            clearTimeout(guard);
             api.ui.showQuickPick = closed;
         }
         assert.ok(offered, `${command} shows no list`);
@@ -429,9 +443,15 @@ async function commands(root, uses) {
         // The view answers with its picture and the editor asks where to
         // save it: closing that dialog writes nothing
         "fpp.stateMachine.export": async () => {
+            // A view that has not drawn yet answers that it has no picture,
+            // and nothing is asked (seen on a loaded machine, where the view
+            // was still drawing the other mode): the export is given again
+            // until the view has one
             asked.length = 0;
-            await inPanel("fpp.stateMachine.export");
-            await eventually("the question where to save", () => asked.includes("showSaveDialog"));
+            await eventually("the question where to save", async () => {
+                await inPanel("fpp.stateMachine.export");
+                return asked.includes("showSaveDialog");
+            });
             assert.deepStrictEqual(
                 fs.readdirSync(root).filter((name) => name.endsWith(".svg")), [], "nothing is written"
             );

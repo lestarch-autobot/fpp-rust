@@ -129,9 +129,12 @@ impl Workspace {
         // file system with a property to test (names that fold)
         let trees = std::env::var_os("FPP_TEST_TREES");
         let trees = trees.as_deref().map(Path::new);
+        // The directory is of this process: a second run of the test in
+        // another process, at the same time, has its own, and neither
+        // empties nor removes this one
         let root = trees
             .unwrap_or(Path::new(env!("CARGO_TARGET_TMPDIR")))
-            .join(name);
+            .join(format!("{name}.{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         // The server reports the paths it resolved

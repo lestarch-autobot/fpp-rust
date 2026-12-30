@@ -305,6 +305,9 @@ def main():
     # The path is made absolute, not resolved: the entry point of a wheel
     # may be a link, and it is the entry point that is checked
     server = pathlib.Path(os.path.abspath(args.server or pathlib.Path(args.bin) / "fpp_lsp_server"))
+    # Before anything else: a server that answers a known model wrongly
+    # is not one whose survival means anything
+    lsp_answers.known_model([str(server), "--stdio"])
     directory = server.parent
     applied = "0" if MACOS else None
     failures = []

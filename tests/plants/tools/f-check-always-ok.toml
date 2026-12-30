@@ -1,6 +1,6 @@
 what = "check always ok (fpp_format)"
 source = "review of area 4, finding 5, plant f-check-always-ok"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_format/src/main.rs"
 old = '''fpp_core::error_line!("{}: not formatted", path.display());
@@ -8,3 +8,4 @@ old = '''fpp_core::error_line!("{}: not formatted", path.display());
 new = '''fpp_core::error_line!("{}: not formatted", path.display());
             Ok(true)'''
 test = ["cargo", "test", "-p", "fpp_format"]
+expect = ["check_tells_a_file_that_is_not_formatted_and_writes_nothing"]
