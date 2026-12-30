@@ -154,7 +154,13 @@ What is offered less than the lookup has:
   machine, an enumeration for its constants), and so does a state.
 - **A state machine without a body** where a type or a value is expected: one
   with a body has the enumeration `State` in it (`SM.State`), so its name
-  starts the name of a type; without a body nothing follows it.
+  starts the name of a type; without a body nothing follows it. The
+  reference agrees at every place of a type (the element of an array, the
+  member of a struct, an alias, a parameter of a port, of a command, of an
+  event or of an internal port, a telemetry channel, a parameter, a record,
+  the type of a signal or of an action): it takes a state machine with a
+  body as the type, defined in a module or in a component, and refuses one
+  without a body, `invalid use of symbol SM: not a type symbol`.
 
 What is not a lookup of the analysis, and why it stays:
 
