@@ -369,63 +369,18 @@ async function commands(root, uses) {
                 return editor && editor.document.isUntitled && editor.document;
             });
             assert.strictEqual(source.getText(), String(drawn.result));
-            // The source is beside the panel, and the command closes the
-            // editor that has the focus: the focus is given to the source
-            // and read back, until this side sees the tab of the source as
-            // the active one (a focus that arrives late would close
-            // nothing, or the panel). Then the command runs, and the test
-            // waits for an event of the tabs after which the source has no
-            // tab: what this side knows of the window arrives after the
-            // command returns, however late on a loaded machine, and a
-            // close that follows blindly would take the panel (eighteenth
-            // review, finding 4). A command that closed nothing (seen once
-            // in CI: no event in 60 s) is given again only after RETRY_MS
-            // without an event, and only with the focus read back again
+            // The source is closed as the tab it is, not as the editor that
+            // has the focus: what this side knows of the focus arrives late
+            // on a loaded machine, and a close of "the active editor" then
+            // took the panel (eighteenth review, finding 4; seen again under
+            // load, 1 panel left of 2). The editor asks nothing about the text
+            // that is not saved when it runs the tests of an extension
             const isSource = (tab) =>
                 tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === source.uri.toString();
-            const open = () => vscode.window.tabGroups.all.some((group) => group.tabs.some(isSource));
-            const focused = async () => {
-                const shown = vscode.window.visibleTextEditors.find((e) => e.document === source);
-                if (!shown) {
-                    return false;
-                }
-                await vscode.window.showTextDocument(source, { viewColumn: shown.viewColumn });
-                const active = vscode.window.activeTextEditor;
-                const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
-                return active && active.document === source && tab && isSource(tab);
-            };
-            const tabs = () =>
-                vscode.window.tabGroups.all
-                    .map((group) => group.tabs.map((tab) => `${tab.label}${tab.isActive ? "*" : ""}`).join(","))
-                    .join(" | ");
-            const RETRY_MS = 15000;
-            const deadline = Date.now() + TIMEOUT_MS;
-            let commands = 0;
-            while (open()) {
-                if (Date.now() > deadline) {
-                    throw new Error(
-                        `timed out waiting for the source to close after ${commands} commands; tabs: ${tabs()}`,
-                    );
-                }
-                await eventually("the focus on the source", async () => !open() || (await focused()));
-                if (!open()) {
-                    break;
-                }
-                let listener;
-                let timer;
-                const event = new Promise((resolve) => {
-                    listener = vscode.window.tabGroups.onDidChangeTabs(() => {
-                        if (!open()) {
-                            resolve();
-                        }
-                    });
-                    timer = setTimeout(resolve, RETRY_MS);
-                });
-                commands += 1;
-                await Promise.all([run("workbench.action.revertAndCloseActiveEditor"), event]);
-                clearTimeout(timer);
-                listener.dispose();
-            }
+            const sourceTabs = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter(isSource);
+            const open = () => sourceTabs().length > 0;
+            assert.ok(await vscode.window.tabGroups.close(sourceTabs()), "the tab of the source closes");
+            await eventually("the tab of the source to be gone", () => !open());
             assert.ok(!open(), "the tab of the source is closed");
             assert.strictEqual(webviews().length, 2);
         },
