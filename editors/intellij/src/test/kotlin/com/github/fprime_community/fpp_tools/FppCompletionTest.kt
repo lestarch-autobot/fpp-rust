@@ -88,6 +88,9 @@ class FppCompletionTest : BasePlatformTestCase() {
             Triple("constant x = \$module", "constant x = \$m", "module"),
             Triple("constant z = \$module.plain", "constant z = \$module.p", "plain"),
         )
+        // Until the server has read the project, the IDE offers the words of
+        // the text, which are written as they are: they are not what is tested
+        var answered = false
         for ((use, typed, label) in cases) {
             val at = whole.indexOf(use)
             assertTrue(use, at >= 0)
@@ -101,11 +104,13 @@ class FppCompletionTest : BasePlatformTestCase() {
                     }
                     myFixture.editor.caretModel.moveToOffset(at + typed.length)
                     val offered = myFixture.completeBasic()
-                    val candidate = offered?.firstOrNull {
+                    val served = offered?.filter { it.`object` !is String }
+                    answered = answered || !served.isNullOrEmpty()
+                    val candidate = served?.firstOrNull {
                         it.lookupString == label || it.lookupString == "\$$label" ||
                             it.allLookupStrings.contains(label)
                     }
-                    if (offered == null && myFixture.editor.document.text != text) {
+                    if (answered && offered == null && myFixture.editor.document.text != text) {
                         // The only candidate was written at once
                         accepted = true
                     } else if (candidate != null) {

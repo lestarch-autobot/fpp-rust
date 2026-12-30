@@ -38,6 +38,41 @@ output is not for macOS (`conformance/platform-differentials.txt`) are
 compared with the reference there by `scripts/differential-locales.py
 --system`, which CI does not run while the variable is not set.
 
+### `./gradlew verifyPlugin` is run on Linux only
+
+The plugin verifier (`verifier-cli` 1.411) fails on macOS, and the plugin is
+not the cause. It ends with
+
+```text
+Plugin com.github.fprime_community.fpp_tools:1.0.0 against CL-262.8665.262: 1 missing mandatory dependency. 1 possible compatibility problem, ...
+Missing dependencies:
+    com.intellij.modules.python: ... is not resolved.
+Compatibility problems (1):
+    Package 'com.jetbrains.python' is not found along with its 13 classes.
+```
+
+CLion for macOS has that dependency: its `product-info.json` has the same
+1511 layout entries as the one for Linux, `com.intellij.modules.python` and
+`PythonCore` among them, and `plugins/python-ce/lib/python-ce.jar` is the
+same file. What differs is the place of `product-info.json`: `Resources/` in
+the application of macOS, the root of the IDE on Linux. The verifier, run on
+Linux with the same plugin against the unpacked IDEs, gives:
+
+| IDE (262.8665.262) | `product-info.json` | Result |
+| --- | --- | --- |
+| Linux | root | Compatible |
+| Linux | moved to `Resources/` | 1 missing mandatory dependency |
+| macOS (`CLion.app/Contents`) | `Resources/` | 1 missing mandatory dependency |
+| macOS | copied to the root | Compatible |
+
+The warnings about 30 nonexistent `classPath` elements are the same in all
+of them, and are not the cause.
+
+CI runs `./gradlew verifyPlugin` on Linux x86-64
+(`.github/workflows/intellij.yml`), against the same build of the IDE. The
+last row is the result for the classes of the macOS IDE, so a macOS run
+leaves this one command out and runs `./gradlew test`.
+
 ## To turn it on again
 
 1. Set the repository variable (Settings, Secrets and variables, Actions,
