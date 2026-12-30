@@ -192,29 +192,9 @@ struct Counts {
     /// ... the text as it is written has a syntax error before the place,
     /// in the definition of the file that the place is in
     after_a_syntax_error: usize,
-    /// ... the name is of a definition that the analysis left out, for an
-    /// error of the model, before it had the value or the type that a
-    /// hover and a completion item say ([`left_without`]): no hover at a
-    /// use of it and no item then, rather than those of less
-    /// (`planted_error_tests` asserts that, against the valid model)
-    left_without: usize,
     /// The uses of a definition inside itself in a model that is refused
     /// for them: completion does not offer the name there
     inside_itself: usize,
-}
-
-/// Whether `name` is the name of a symbol that is left without what is
-/// said of it (`crate::util::is_without_what_is_said`)
-fn left_without(state: &GlobalState, name: &str) -> bool {
-    use fpp_analysis::semantics::SymbolInterface;
-    let analysis = &state.analysis;
-    (analysis.use_def_map.values())
-        .chain(analysis.symbol_map.values())
-        .any(|symbol| {
-            symbol.name().data == name
-                && (crate::util::is_without_what_is_said(state, symbol)
-                    || analysis.is_inside_what_is_left_out(symbol))
-        })
 }
 
 /// The errors of the texts as they are, before a name is taken out
@@ -992,9 +972,9 @@ impl<'a> Sweep<'a> {
                                     ),
                                 );
                             }
-                            if hover.is_none() && left_without(self.state, plain(&text)) {
-                                self.counts.left_without += 1;
-                            } else if hover.is_none() {
+                            // (also of a definition that the analysis left
+                            // out for an error: `crate::util::is_named`)
+                            if hover.is_none() {
                                 fail(self, byte, "no hover on a symbol".into());
                             }
                             // Every use that the references list names the
@@ -1135,10 +1115,6 @@ impl<'a> Sweep<'a> {
                         if !offered.iter().any(|name| name == plain(&text)) {
                             if (self.other_errors).inside_itself(&self.files[&uri].text, start) {
                                 self.counts.inside_itself += 1;
-                                break;
-                            }
-                            if left_without(self.state, plain(&text)) {
-                                self.counts.left_without += 1;
                                 break;
                             }
                             if self
@@ -1290,10 +1266,6 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
                 counts.inside_itself += 1;
                 continue;
             }
-            if left_without(&state, plain(&text[start..end])) {
-                counts.left_without += 1;
-                continue;
-            }
             if other_errors.in_line(uri, &text, start) {
                 counts.after_a_lexer_error += 1;
                 continue;
@@ -1361,11 +1333,6 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         state.on_task(Task::Analysis);
         let (arm, offered) =
             fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
-        // Asked of the state that the completion was asked of (after the
-        // text is closed, the analysis is older than the texts)
-        let is_left_without = fpp_core::run_ref(&state.context, || {
-            left_without(&state, plain(&text[start..end]))
-        });
         // And no request is answered with the name that is read there
         // (`crate::missing`), nor is a diagnostic published with it
         let offsets = offsets_around(&changed, start, whole);
@@ -1430,10 +1397,6 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
             if other_errors.inside_itself(&text, start) {
                 counts.inside_itself += 1;
-                continue;
-            }
-            if is_left_without {
-                counts.left_without += 1;
                 continue;
             }
             if other_errors.in_line(&uri, &text, start) {
@@ -1848,7 +1811,6 @@ fn add(total: &mut Counts, counts: Counts) {
     total.asked_in_a_line_with_a_lexer_error += counts.asked_in_a_line_with_a_lexer_error;
     total.beside_a_lexer_error += counts.beside_a_lexer_error;
     total.after_a_syntax_error += counts.after_a_syntax_error;
-    total.left_without += counts.left_without;
     total.inside_itself += counts.inside_itself;
     for (kind, count) in counts.completed {
         *total.completed.entry(kind).or_default() += count;
@@ -2053,8 +2015,10 @@ fn the_reference_models() {
     let erased: usize = total.erased.values().sum();
     assert!(erased > 3_000, "{total:?}");
     // The cycles and the hidden names of the reference tests, which `fpp-check`
-    // refuses: each use is asked where it is written and without it
-    assert_eq!(total.inside_itself, 19, "{total:?}");
+    // refuses: each use is asked where it is written and without it. (4 of
+    // them where a definition outside has the same name: the one inside is
+    // named, `crate::util::is_named`, and hides it.)
+    assert_eq!(total.inside_itself, 23, "{total:?}");
 }
 
 /// The models of the twelfth external review (`tests/models/reviewed`),

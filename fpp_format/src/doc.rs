@@ -376,3 +376,28 @@ fn finish(text: String, verbatim_lines: &[usize]) -> String {
     out.push('\n');
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The column after a line that is written flat is the column before
+    /// it and its text: what is aligned after it is aligned from there.
+    #[test]
+    fn a_flat_line_moves_the_column_by_its_text() {
+        let equals = |value: &str| Doc::anchor(AnchorKind::Equals, Doc::text(value));
+        let doc = Doc::concat(vec![
+            Doc::group(Doc::concat(vec![
+                Doc::text("aa"),
+                Doc::softline(),
+                Doc::text("b"),
+                Doc::softline(),
+                equals("= 1"),
+            ])),
+            Doc::hardline(),
+            Doc::text("cccccccc "),
+            equals("= 2"),
+        ]);
+        assert_eq!(render(&doc, 80, 2), "aa b     = 1\ncccccccc = 2\n");
+    }
+}

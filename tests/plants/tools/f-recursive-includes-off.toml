@@ -1,8 +1,9 @@
 what = "recursive includes off (fpp_format)"
 source = "review of area 4, finding 5, plant f-recursive-includes-off"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_format/src/main.rs"
 old = '''    if recursive_includes {'''
 new = '''    if false && recursive_includes {'''
 test = ["cargo", "test", "-p", "fpp_format"]
+expect = ["included_files_are_formatted_only_when_asked"]

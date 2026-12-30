@@ -114,6 +114,15 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   member is repaired. An error that leaves no member out (a parameter
   defined twice, a choice that no transition reaches) leaves the diagram:
   it is of the whole text.
+  The definition is still named: completion offers it, hover describes
+  it without what the error makes unknown (a value), and an instance has
+  the ports of its component; a name that is half typed silences nothing
+  else (`docs/lsp-navigation.md`, "An error somewhere else in the project").
+  Not so through a topology: a topology with an instance that is left
+  out is left out, and its ports (`port p = instance.port`) are unknown
+  where another topology names them, until the error is repaired.
+- **A file included at n places answers for each inclusion**: references
+  at a definition in it are those of every inclusion, hover names each.
 - **One syntax error for each file and one analysis error are published**,
   the first of each, as `fpp-syntax` and `fpp-check` report them.
 - **Files are identified by their real path.** The limits that remain (a

@@ -8,8 +8,8 @@ use crate::util::{
 };
 use anyhow::Result;
 use lsp_types::{
-    GotoDefinitionParams, GotoDefinitionResponse, Hover, HoverParams, Location, ReferenceParams,
-    TextDocumentPositionParams,
+    GotoDefinitionParams, GotoDefinitionResponse, Hover, HoverContents, HoverParams, Location,
+    ReferenceParams, TextDocumentPositionParams,
 };
 
 fn target<'a>(state: &'a GlobalState, at: &TextDocumentPositionParams) -> Option<Target<'a>> {
@@ -46,17 +46,36 @@ pub fn handle_hover(state: &GlobalState, request: HoverParams) -> Result<Option<
         return Ok(None);
     };
     let at = target.range(state);
-    Ok(match &target.named {
-        // At its own name a definition is described by what is written;
-        // at a use, one that failed before it had what a hover says of it
-        // is not described at all, rather than with less
+    let describe = |named: &Named| match named {
+        // A definition that the analysis left out for an error is
+        // described without what the error makes unknown (its value)
         Named::Symbol(symbol) => (matches!(target.at, fpp_ast::Node::Name(_))
-            || !crate::util::is_without_what_is_said(state, symbol))
+            || crate::util::is_named(symbol))
         .then(|| hover_for_symbol(state, at, symbol)),
         Named::Member(machine, member) => Some(hover_for_sm_symbol(state, at, machine, member)),
         Named::Port(port) => Some(hover_for_port_instance(state, at, port)),
         Named::Definition(name, def) => hover_for_node(state, at, name, *def),
-    })
+    };
+    // An identifier in a file that is included n times, or in the body of
+    // a template that is expanded n times, names up to n things: each is
+    // described, once
+    let mut hovers = target.all().filter_map(describe);
+    let Some(mut hover) = hovers.next() else {
+        return Ok(None);
+    };
+    if let HoverContents::Markup(contents) = &mut hover.contents {
+        let mut shown = vec![contents.value.clone()];
+        for other in hovers {
+            if let HoverContents::Markup(other) = other.contents
+                && !shown.contains(&other.value)
+            {
+                contents.value.push_str("\n\n---\n\n");
+                contents.value.push_str(&other.value);
+                shown.push(other.value);
+            }
+        }
+    }
+    Ok(Some(hover))
 }
 
 /// The uses of what the identifier names, each as the identifier of the use,

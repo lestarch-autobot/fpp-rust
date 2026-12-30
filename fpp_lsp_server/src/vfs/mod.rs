@@ -15,6 +15,7 @@ use crate::lsp::capabilities::PositionEncoding;
 #[derive(Clone)]
 pub struct Vfs {
     files: Arc<RwLock<FxHashMap<String, File>>>,
+    paths: crate::uri::Paths,
 }
 
 impl Default for Vfs {
@@ -34,7 +35,13 @@ impl Vfs {
     pub fn new() -> Vfs {
         Vfs {
             files: Default::default(),
+            paths: Default::default(),
         }
+    }
+
+    /// What this server remembers of the paths it resolved
+    pub fn paths(&self) -> &crate::uri::Paths {
+        &self.paths
     }
 
     pub(crate) fn get_lines(&self, path: &str) -> anyhow::Result<Arc<LineIndex>> {
@@ -359,13 +366,14 @@ impl Vfs {
 
     /// The URI of the file that the specifier `relative` of an `include`
     /// or of a location names in `base_file`, resolved by the file system
-    /// ([`crate::uri::join_relative`]).
+    /// ([`crate::uri::Paths::join_relative`]).
     pub fn resolve_uri_relative_path(
         &self,
         base_file: &str,
         relative: &str,
     ) -> Result<String, Error> {
-        crate::uri::join_relative(base_file, relative)
+        self.paths
+            .join_relative(base_file, relative)
             .ok_or_else(|| format!("Failed to resolve `{relative}` relative to {base_file}").into())
     }
 }

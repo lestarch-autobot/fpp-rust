@@ -206,6 +206,8 @@ jobs:
           echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
       - name: Install what localedef makes the locales of the tests from
         run: scripts/ci-locales.sh
+      - name: The list of the mutants that no test sees has no line that the base has not
+        run: python3 scripts/mutation-survivors.py --base ${{ steps.base.outputs.sha }}
       # First, so that the reports below are those of the run after it. A
       # change cannot weaken the ratchet and the tests in one commit: the
       # rules of the base commit are applied to this tree. (This workflow

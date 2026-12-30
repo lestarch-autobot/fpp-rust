@@ -39,6 +39,7 @@ import time
 from pathlib import Path
 
 import limits
+import lsp_answers
 from fprime_model import REPO, Failure
 
 _spec = importlib.util.spec_from_file_location("lsp_smoke", Path(__file__).with_name("lsp-smoke.py"))
@@ -314,6 +315,9 @@ def main():
     if args.self_test:
         return self_test(["--bin", str(args.bin), "--seed", str(args.seed)])
     server = args.bin.resolve() / "fpp_lsp_server"
+    # Before anything else: a server that answers a known model wrongly
+    # is not one whose survival means anything
+    lsp_answers.known_model([str(server), "--stdio"])
     rng = random.Random(args.seed)
     deaths = []
     if args.plant:

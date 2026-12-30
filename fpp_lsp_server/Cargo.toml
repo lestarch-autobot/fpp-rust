@@ -38,6 +38,12 @@ clap = { version = "4.5.60", features = ["derive"] }
 # (`src/memory.rs`): the limit of the worker, the accounting of the supervisor
 cap = { version = "=0.1.2", features = ["stats"] }
 ropey = { version = "1.6", default-features = false, features = ["cr_lines", "simd"] }
+# The name of a file that is gone, as a directory that folds names compares it (uri.rs)
+icu_normalizer = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# F_GETPATH: the path that macOS has for a file (uri.rs)
+libc = "0.2"
 
 [dev-dependencies]
 # The processor time of a test (fpp_core/tests/support/growth.rs)

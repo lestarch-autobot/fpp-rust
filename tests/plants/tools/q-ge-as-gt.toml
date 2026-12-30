@@ -1,8 +1,9 @@
 what = "ge as gt (fpp_query)"
 source = "review of area 4, finding 5, plant q-ge-as-gt"
-status = "pending"
+status = "required"
 owner = "WP-20"
 file = "fpp_query/src/query/eval.rs"
 old = '''_ => ordering.is_ge()'''
 new = '''_ => ordering.is_gt()'''
-test = ["cargo", "test", "-p", "fpp_query"]
+test = ["cargo", "test", "-p", "fpp_query", "--test", "query"]
+expect = ["each_operator_differs_from_its_neighbour"]

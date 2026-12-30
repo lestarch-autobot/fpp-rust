@@ -742,7 +742,7 @@ impl Planted<'_> {
                             Some(expected) => {
                                 fail(format!("{place}: `{label}` is {item}, was {expected}"))
                             }
-                            None if self.names(label) => {}
+                            None if self.names(label) || self.expands(label) => {}
                             None => fail(format!("{place}: `{label}` is new")),
                         }
                     }
@@ -832,6 +832,20 @@ impl Planted<'_> {
         self.text
             .split(|c: char| !c.is_alphanumeric() && c != '_')
             .any(|word| word == last)
+    }
+
+    /// Whether the planted text expands a template and its file names
+    /// `label`: what an expansion that failed defines is named (a use of
+    /// it resolves, `crate::util::is_named`), and the valid workspace,
+    /// which has no such expansion, does not have it
+    fn expands(&self, label: &str) -> bool {
+        let last = label.rsplit('.').next().unwrap_or(label);
+        let is_word = |text: &str, wanted: &str| {
+            text.split(|c: char| !c.is_alphanumeric() && c != '_')
+                .any(|word| word == wanted)
+        };
+        is_word(self.text, "expand")
+            && (self.valid.texts.get(self.file)).is_some_and(|text| is_word(text, last))
     }
 
     /// Whether the unit with the planted lines opens with the name `label`

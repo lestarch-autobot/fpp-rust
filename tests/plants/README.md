@@ -27,3 +27,13 @@ python3 scripts/plants.py --list                 # every plant, its status and o
 python3 scripts/plants.py tools/q-le-as-lt       # one plant
 python3 scripts/plants.py --group paths --shard 1/2
 ```
+
+## Wrong answers of the server
+
+The eight wrong answers of the review of area 6 (section 4.3) are not
+mutations of a source file, so they are no descriptors here:
+`scripts/lsp-wrong-answers.py` puts a proxy before the built server and runs
+the six scripts that drive it (the Developer tools workflow, step "The
+scripts that drive the language server fail on a server that answers
+wrongly"). `symbols-empty` changes no message: the server has no
+`textDocument/documentSymbol`.

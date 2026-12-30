@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::{MODEL, TempDir, group, names, stderr};
+use common::{MODEL, TempDir, group, names, query, stderr};
 
 #[test]
 fn stem_prefixes_component_and_state_machine_but_not_module() {
@@ -403,6 +403,13 @@ fn the_place_of_fpp_check_is_said_only_where_it_is_another() {
             "{error}"
         );
     }
+
+    // `fpp-check` reads no rules file, so it reports no place in one
+    let out = query(&dir, "[[group]]\nwhere =\n", MODEL);
+    assert_eq!(out.status.code(), Some(1));
+    let error = stderr(&out);
+    assert!(error.contains("rules.toml:2:8"), "{error}");
+    assert!(!error.contains("fpp-check"), "{error}");
 }
 
 /// Every error of the rule language, as the whole standard error: the cases of
@@ -455,4 +462,44 @@ fn plus_takes_two_strings_or_two_numbers() {
     assert_eq!(stem(r#"$.name + "1""#), ["C1.x"]);
     assert_eq!(stem("$.name + str(1 + 2)"), ["C3.x"]);
     assert_eq!(stem("$.name + str(true) + str($.name)"), ["CtrueC.x"]);
+}
+
+/// Each operator and function on a model where its neighbour answers
+/// otherwise: `<` beside `<=`, `ends_with` beside `contains`, `lower` beside
+/// `upper`, a separator of `join` beside none.
+#[test]
+fn each_operator_differs_from_its_neighbour() {
+    let dir = TempDir::new("neighbour");
+    let model = "@ one\n@ two\npassive component C { }\nactive component Act { }\n";
+    let select = |where_: &str, name: &str| {
+        let out = group(
+            &dir,
+            &format!(
+                "node = \"DefComponent\"\nwhere = '{where_}'\nname = '{name}'\ngenerate = [\".x\"]"
+            ),
+            model,
+        );
+        assert!(out.status.success(), "{where_}: {}", stderr(&out));
+        names(&out, dir.path())
+    };
+    let none: [&str; 0] = [];
+
+    // `C` has two lines of annotation and `Act` none
+    assert_eq!(select("len($@) < 2", "$.name"), ["Act.x"]);
+    assert_eq!(select("len($@) <= 0", "$.name"), ["Act.x"]);
+    assert_eq!(select("len($@) <= 2", "$.name"), ["Act.x", "C.x"]);
+    assert_eq!(select("len($@) > 0", "$.name"), ["C.x"]);
+    assert_eq!(select("len($@) >= 2", "$.name"), ["C.x"]);
+    assert_eq!(select("len($@) >= 3", "$.name"), none);
+
+    // `Act` starts with `A`, has a `c` inside and ends with `t`
+    assert_eq!(select(r#"$.name starts_with "A""#, "$.name"), ["Act.x"]);
+    assert_eq!(select(r#"$.name starts_with "t""#, "$.name"), none);
+    assert_eq!(select(r#"$.name ends_with "ct""#, "$.name"), ["Act.x"]);
+    assert_eq!(select(r#"$.name ends_with "c""#, "$.name"), none);
+    assert_eq!(select(r#"$.name contains "c""#, "$.name"), ["Act.x"]);
+
+    assert_eq!(select("true", "lower($.name)"), ["act.x", "c.x"]);
+    assert_eq!(select("true", "upper($.name)"), ["ACT.x", "C.x"]);
+    assert_eq!(select("len($@) > 0", r#"join($@, "_")"#), ["one_two.x"]);
 }
