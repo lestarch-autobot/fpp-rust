@@ -73,8 +73,9 @@ impl DiagnosticEmitter for &mut StderrEmitter {
         let mut rendered = owned.render(&self.renderer);
         // The text is drawn where the token is. `fpp-check` counts an error
         // after the end of a line as of the next line: its place is said
-        // where it is another
-        if let Some(place) = owned.reference_place.clone()
+        // where it is another. It does not read a rules file
+        if READING_THE_MODEL.get()
+            && let Some(place) = owned.reference_place.clone()
             && !anstream::adapter::strip_str(&rendered)
                 .to_string()
                 .contains(&format!("--> {place}\n"))

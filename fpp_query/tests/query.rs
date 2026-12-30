@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::{MODEL, TempDir, group, names, stderr};
+use common::{MODEL, TempDir, group, names, query, stderr};
 
 #[test]
 fn stem_prefixes_component_and_state_machine_but_not_module() {
@@ -377,6 +377,39 @@ fn a_bare_question_mark_is_not_an_operator() {
         MODEL,
     );
     assert_eq!(names(&glob, dir.path()), ["T1Ac.cpp", "T2Ac.cpp"]);
+}
+
+/// The place of `fpp-check` is said where it is another than the one shown,
+/// and nowhere else. (`fpp-check` says 2.0 of the first model, 3.1 of the
+/// second.)
+#[test]
+fn the_place_of_fpp_check_is_said_only_where_it_is_another() {
+    let dir = TempDir::new("place_of_fpp_check");
+    let body = "node = \"DefComponent\"\ngenerate = [\".x\"]";
+    for (model, place) in [
+        ("constant\nconstant b = 1\n", Some(":2:0")),
+        ("module M {\n  constant a =\n}\n", None),
+    ] {
+        let out = group(&dir, body, model);
+        assert_eq!(out.status.code(), Some(1), "{model}");
+        let error = stderr(&out);
+        let said: Vec<&str> = error
+            .lines()
+            .filter(|line| line.contains("`fpp-check` reports this at"))
+            .collect();
+        assert_eq!(said.len(), usize::from(place.is_some()), "{error}");
+        assert!(
+            place.is_none_or(|place| said[0].ends_with(place)),
+            "{error}"
+        );
+    }
+
+    // `fpp-check` reads no rules file, so it reports no place in one
+    let out = query(&dir, "[[group]]\nwhere =\n", MODEL);
+    assert_eq!(out.status.code(), Some(1));
+    let error = stderr(&out);
+    assert!(error.contains("rules.toml:2:8"), "{error}");
+    assert!(!error.contains("fpp-check"), "{error}");
 }
 
 /// Every error of the rule language, as the whole standard error: the cases of
