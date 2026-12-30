@@ -1,0 +1,11 @@
+what = "a file that is not a regular file or a directory is opened to ask which file it is (a FIFO then stops the server on macOS)"
+source = "Unit F close-out, macOS run of integ/unit-f-closeout, A"
+status = "required"
+owner = "WP-9"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''    std::fs::metadata(path).is_ok_and(|is| is.is_file() || is.is_dir())
+'''
+new = '''    std::fs::metadata(path).is_ok()
+'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "a_fifo"]
+expect = ["a_fifo_is_not_opened"]

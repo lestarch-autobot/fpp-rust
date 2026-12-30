@@ -347,6 +347,18 @@ fn the_other_names_of_a_file() {
         ran.push(case);
     }
 
+    // A file by its device and number: `realpath` does not give its
+    // path, the system is asked ([`a_path_of_the_volume_file_system`])
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let tree = two_constants("real_paths_macos_volume", "Real", "a.fpp");
+        let is = std::fs::metadata(tree.path("Real/a.fpp")).unwrap();
+        let name = format!("file:///.vol/{}/{}", is.dev(), is.ino());
+        one_file_by_two_names(&tree.uri("Real"), &name, &tree.uri("Real/b.fpp"));
+        ran.push("volume");
+    }
+
     // `/tmp` is a link to `/private/tmp`, and `/var` one to `/private/var`
     for (case, short) in [("tmp", "/tmp"), ("var", "/var/tmp")] {
         let short = std::path::Path::new(short);
@@ -408,7 +420,7 @@ fn the_other_names_of_a_file() {
         cfg!(target_os = "macos"),
         std::env::var_os("FPP_TEST_TREES"),
     ) {
-        (true, _) => 10,
+        (true, _) => 11,
         (false, Some(_)) => 8,
         (false, None) => 0,
     };
@@ -1061,6 +1073,85 @@ fn a_file_that_was_never_on_disk_by_another_case() {
     let reported = client.all_diagnostics();
     assert!(reported.is_empty(), "{reported:?}");
     client.stop();
+}
+
+/// What the directory of `tree` takes for one name, asked of the file
+/// system with a file that is made and removed: names that differ in
+/// letter case, names that differ in the form of Unicode
+fn folds(tree: &Workspace) -> (bool, bool) {
+    tree.write("Probe-\u{e9}", "");
+    let folds = (
+        tree.path("pROBE-\u{e9}").exists(),
+        tree.path("Probe-e\u{301}").exists(),
+    );
+    tree.remove("Probe-\u{e9}");
+    folds
+}
+
+/// A file that was never on disk, opened by two names that differ in
+/// letter case, or in the form of Unicode, is one file where the directory
+/// takes such names for one, and two files where it does not; each is
+/// asked apart (macOS run of the Unit F close-out, C: a case-sensitive
+/// volume of APFS folds the form and not the case, the server asked for
+/// the case alone, and `é.fpp` composed and decomposed were two files:
+/// `redefinition of symbol a`). Runs on every file system and says what
+/// it found there; `FPP_TEST_FOLDS` (`case,form`, `form`, `case` or
+/// `none`) is what the directory of the trees must fold, where the run is
+/// for one kind (`scripts/in-folding-directory.sh`; on macOS
+/// `FPP_TEST_TREES` on a case-sensitive volume with `FPP_TEST_FOLDS=form`).
+#[test]
+fn a_file_that_was_never_on_disk_by_another_case_or_form() {
+    // (what differs, the two names, an entry that is on disk)
+    let cases = [
+        ("case", "New.fpp", "nEW.FPP", "b.fpp"),
+        ("case", "New.fpp", "nEW.FPP", "1.2"),
+        ("form", "n\u{e9}.fpp", "ne\u{301}.fpp", "b.fpp"),
+        ("form", "n\u{e9}.fpp", "ne\u{301}.fpp", "\u{e9}.txt"),
+        ("form", "ne\u{301}.fpp", "n\u{e9}.fpp", "1.2"),
+    ];
+    let mut found = None;
+    for (number, (what, first, second, entry)) in cases.into_iter().enumerate() {
+        let tree = Workspace::new(
+            &format!("real_paths_never_{what}_{number}"),
+            &[
+                (".fpp-lsp", ""),
+                ("ws/.fpp-lsp", "scanWorkspace: true\n"),
+                (&format!("ws/sub/{entry}"), "constant b = a\n"),
+            ],
+        );
+        let (case, form) = folds(&tree);
+        found = Some((case, form));
+        let one = if what == "case" { case } else { form };
+        // Below a directory that exists, and below one that does not
+        for directory in ["ws/sub", "ws/sub/gone/deeper"] {
+            let mut client = Client::start_at(&tree.uri("ws"));
+            let name = |file: &str| encoded(&tree.path(directory).join(file));
+            client.open(&name(first), "constant a = 1\n");
+            client.open(&name(second), "constant a = 1\n");
+            client.sync();
+            let reported: Vec<String> = (client.all_diagnostics().into_iter())
+                .flat_map(|(_, list)| list.into_iter().map(|d| d.4))
+                .collect();
+            let twice = reported.iter().any(|m| m.contains("redefinition"));
+            assert_eq!(
+                !twice, one,
+                "{what} ({first:?}, {second:?} in {directory} beside {entry:?}): the directory \
+                 takes them for one name: {one}; reported {reported:?}"
+            );
+            client.stop();
+        }
+    }
+    let (case, form) = found.unwrap();
+    let found = match (case, form) {
+        (true, true) => "case,form",
+        (true, false) => "case",
+        (false, true) => "form",
+        (false, false) => "none",
+    };
+    println!("the directory of the trees folds: {found}");
+    if let Ok(must) = std::env::var("FPP_TEST_FOLDS") {
+        assert_eq!(found, must, "FPP_TEST_FOLDS");
+    }
 }
 
 /// A file named by its device and number (`/.vol/<device>/<number>`) is
