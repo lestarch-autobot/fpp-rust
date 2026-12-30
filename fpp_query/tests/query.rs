@@ -379,6 +379,32 @@ fn a_bare_question_mark_is_not_an_operator() {
     assert_eq!(names(&glob, dir.path()), ["T1Ac.cpp", "T2Ac.cpp"]);
 }
 
+/// The place of `fpp-check` is said where it is another than the one shown,
+/// and nowhere else. (`fpp-check` says 2.0 of the first model, 3.1 of the
+/// second.)
+#[test]
+fn the_place_of_fpp_check_is_said_only_where_it_is_another() {
+    let dir = TempDir::new("place_of_fpp_check");
+    let body = "node = \"DefComponent\"\ngenerate = [\".x\"]";
+    for (model, place) in [
+        ("constant\nconstant b = 1\n", Some(":2:0")),
+        ("module M {\n  constant a =\n}\n", None),
+    ] {
+        let out = group(&dir, body, model);
+        assert_eq!(out.status.code(), Some(1), "{model}");
+        let error = stderr(&out);
+        let said: Vec<&str> = error
+            .lines()
+            .filter(|line| line.contains("`fpp-check` reports this at"))
+            .collect();
+        assert_eq!(said.len(), usize::from(place.is_some()), "{error}");
+        assert!(
+            place.is_none_or(|place| said[0].ends_with(place)),
+            "{error}"
+        );
+    }
+}
+
 /// Every error of the rule language, as the whole standard error: the cases of
 /// `query_errors.txt`, each the key and its query after `>>> `, then what is
 /// written. (nasa/fpp has no such language to compare with.)

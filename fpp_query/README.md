@@ -198,7 +198,8 @@ while `fpp-to-cpp` writes them. The presets list the files `fpp-to-cpp` writes
 (for `tests/filenames/template.fpp`, also `TemplateArrArrayAc.*` and
 `TemplateCompComponentAc.*`; for `tools/fpp-to-cpp/test/template/primitive.fpp`
 of the reference, also `AArrayAc.cpp`), so on such a model they name more files than
-`fpp-filenames`. Inside an `expand` block `fpp-filenames` also leaves out the name of
+`fpp-filenames`, and refuse it where two of those files are the same, as `fpp-to-cpp` does
+(`tools/fpp-to-cpp/test/template/duplicate.fpp` of the reference), while `fpp-filenames` accepts it. Inside an `expand` block `fpp-filenames` also leaves out the name of
 the component or state machine around a definition (`StateEnumAc.*` for
 `U1_StateEnumAc.*`), and so may refuse a model that `fpp-to-cpp` accepts; the expected names of those cases are in
 `tests/filenames/expansion*.ref.txt`. On models without template expansions the
