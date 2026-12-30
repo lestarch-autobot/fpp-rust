@@ -83,7 +83,7 @@ jobs:
       - name: The load is there (self-test)
         run: python3 scripts/under-load.py --self-test
       - name: Tests under load
-        run: python3 scripts/under-load.py -- python3 scripts/cargo-test-named.py --expect deep_modules --expect an_edit_ends_the_analysis_of_the_text_before_it --expect the_budget_is_counted_work --expect every_state_of_a_file_of_the_project --expect no_number_of_a_model_ends_the_worker -- cargo test -p fpp_lsp_server --test deep --test error_budget --test workspace --test sweep
+        run: python3 scripts/under-load.py -- python3 scripts/cargo-test-named.py --expect deep_modules --expect an_edit_ends_the_analysis_of_the_text_before_it --expect the_budget_is_counted_work --expect every_state_of_a_file_of_a_project_with_locations --expect every_state_of_a_file_of_a_scanned_project --expect no_number_of_a_model_ends_the_worker -- cargo test -p fpp_lsp_server --test deep --test error_budget --test workspace --test sweep
       - name: Lifecycle fuzzer under load, five times
         run: |
           for round in 1 2 3 4 5; do
