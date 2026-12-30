@@ -315,11 +315,14 @@ fn an_accepted_completion_writes_the_name() {
         assert_eq!(accepted, wanted, "{case}: {item}");
         // What a client compares with what is written in the range. Only
         // what starts with that is offered: a client that does not filter
-        // (Neovim 0.11) accepted the first of all the names
+        // (Neovim 0.11) accepted the first of all the names. In any case,
+        // as the server filters (`completion_at`): `A` after `$a`
         for item in &items {
             let filter = (item["filterText"].as_str()).unwrap_or(item["label"].as_str().unwrap());
+            let written = &text[start..cursor];
             assert!(
-                filter.starts_with(&text[start..cursor]),
+                (filter.get(..written.len()))
+                    .is_some_and(|start| start.eq_ignore_ascii_case(written)),
                 "{case}: `{}` is written in the range, the filter text is `{filter}`: {item}",
                 &text[start..cursor]
             );

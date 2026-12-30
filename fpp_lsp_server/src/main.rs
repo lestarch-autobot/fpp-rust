@@ -274,6 +274,8 @@ mod planted_error_tests;
 #[cfg(test)]
 mod protocol_detail_tests;
 #[cfg(test)]
+mod typing_tests;
+#[cfg(test)]
 mod unrelated_error_tests;
 mod workspace_tests;
 
